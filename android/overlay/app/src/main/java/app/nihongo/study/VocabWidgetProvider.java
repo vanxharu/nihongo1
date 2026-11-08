@@ -122,20 +122,26 @@ public class VocabWidgetProvider extends AppWidgetProvider {
             v.setImageViewBitmap(R.id.widget_image, img != null ? rounded(img, (int) (76 * d), 12 * d)
                     : placeholder(w.word, (int) (76 * d), 12 * d));
 
-            // 4x2 (~110-150dp tall): word + one example line; taller (resized to 3 rows): + translation.
-            boolean hasExample = w.exampleRuby.length() > 0 && heightDp >= 120;
+            // The example always comes with its Vietnamese translation. In a 4x2 widget the meaning and the
+            // translation take one line each; resized taller they get two, and the example a second line.
+            boolean tall = heightDp >= 190;
+            v.setInt(R.id.widget_meaning, "setMaxLines", tall ? 2 : 1);
+            boolean hasExample = w.exampleRuby.length() > 0;
             v.setViewVisibility(R.id.widget_divider, hasExample ? View.VISIBLE : View.GONE);
             v.setViewVisibility(R.id.widget_example, hasExample ? View.VISIBLE : View.GONE);
             if (hasExample) {
                 RubyRenderer.Style es = new RubyRenderer.Style();
                 es.textPx = 14 * sp; es.rubyPx = 8 * sp; es.bold = false;
-                es.maxLines = heightDp >= 220 ? 2 : 1;
+                es.maxLines = heightDp >= 230 ? 2 : 1;
                 es.textColor = 0xFFE2E8F0; es.rubyColor = 0xFF94A3B8;
                 v.setImageViewBitmap(R.id.widget_example, RubyRenderer.render(w.exampleRuby, Math.max(contentPx, 1), es));
             }
-            boolean showVi = hasExample && !TextUtils.isEmpty(w.exampleVi) && heightDp >= 170;
+            boolean showVi = hasExample && !TextUtils.isEmpty(w.exampleVi);
             v.setViewVisibility(R.id.widget_example_vi, showVi ? View.VISIBLE : View.GONE);
-            if (showVi) v.setTextViewText(R.id.widget_example_vi, w.exampleVi);
+            if (showVi) {
+                v.setTextViewText(R.id.widget_example_vi, w.exampleVi);
+                v.setInt(R.id.widget_example_vi, "setMaxLines", tall ? 2 : 1);
+            }
         }
 
         v.setOnClickPendingIntent(R.id.widget_root, DailyWord.openApp(context, "/tango", 1));
