@@ -1,7 +1,8 @@
 """Pick Japanese sentences with reusable native-speaker audio from Tatoeba for Nghe chép.
 
 Runs in GitHub Actions (.github/workflows/tatoeba-data.yml): downloads Tatoeba's public exports,
-keeps sentences whose audio licence allows reuse (CC BY / CC BY-SA / CC0, no NC or ND), estimates a
+keeps sentences whose audio licence allows reuse on this non-commercial site (CC BY, CC BY-SA, CC BY-NC,
+CC0; never ND or unlicensed), estimates a
 JLPT level from the kanji used, downloads the chosen recordings to public/audio/tatoeba/ and writes
 scripts/tatoeba/selected.json with author, licence and attribution for every clip.
 
@@ -36,7 +37,8 @@ def tsv_tar_bz2(url):
 
 def reusable(lic):
     lic = (lic or '').upper()
-    if not lic or 'NC' in lic or 'ND' in lic: return False
+    # The site is non-commercial (owner's decision, 2026-11-08), so NC licences are allowed.
+    if not lic or 'ND' in lic: return False
     return lic.startswith('CC BY') or lic.startswith('CC0')
 
 
@@ -105,7 +107,7 @@ def main():
         for sid in pool:
             if len(picked) >= n: break
             a = audio[sid]['author']
-            if per_author[a] >= max(25, n // 3): continue
+            if per_author[a] >= max(30, n // 2): continue
             per_author[a] += 1; picked.append(sid)
         chosen += [(lv, s) for s in picked]
 
