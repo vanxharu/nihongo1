@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { romajiToKana, chunkTokens, pickBlanks, isCorrect, type DictationLesson } from '../src/utils/dictation';
 import type { JaToken } from '../src/utils/jaWords';
 import lessons from '../src/data/dictationLessons.json';
+import { lineHash } from '../src/utils/lineHash';
 
 test('romaji typing becomes hiragana, unfinished letters stay', () => {
   const cases: [string, string][] = [['ga', 'が'], ['sensei', 'せんせい'], ['gakkou', 'がっこう'], ['konnichiha', 'こんにちは'],
@@ -49,6 +50,12 @@ test('lesson data: every lesson has lines, voices and a level', () => {
   for (const l of list) {
     assert.match(l.level, /^N[1-5]$/);
     assert.ok(l.lines.length >= 3, l.id);
-    for (const line of l.lines) { assert.match(line.sp, /^[MFNR]$/); if (line.sp === 'R') assert.ok(line.audio ? !!line.credit?.lic : l.audio && line.t && line.t[1] > line.t[0], l.id); assert.ok(line.ja.length > 0); assert.ok(line.vi, `no translation: ${line.ja}`); }
+    for (const line of l.lines) { assert.match(line.sp, /^[MFNR]$/); if (line.sp === 'R') assert.ok(l.audio && line.t && line.t[1] > line.t[0], l.id); assert.ok(line.ja.length > 0); assert.ok(line.vi, `no translation: ${line.ja}`); }
   }
+});
+
+test('voice URLs: line hash is stable and short', () => {
+  assert.equal(lineHash('はい、わかりました。'), lineHash('はい、わかりました。'));
+  assert.notEqual(lineHash('はい。'), lineHash('いいえ。'));
+  assert.match(lineHash('先生'), /^[0-9a-z]{1,7}$/);
 });

@@ -4,6 +4,7 @@ import { ArrowLeft, Check, ChevronRight, Eye, Headphones, Lightbulb, Loader2, Pa
 import LESSONS from '../../data/dictationLessons.json';
 import type { JaToken } from '../../utils/jaWords';
 import { chunkTokens, DICTATION_RATIOS, isCorrect, pickBlanks, ratioHint, romajiToKana, toHira, type DictationChunk, type DictationLesson } from '../../utils/dictation';
+import { lineHash } from '../../utils/lineHash';
 import { playCorrectSound, playIncorrectSound, speakJapanese, stopJapaneseSpeech, type JapaneseSpeechHandle } from '../../utils/audio';
 
 const lessons = LESSONS as DictationLesson[];
@@ -26,26 +27,34 @@ const waveBars = (text: string) => {
     return 25 + (h % 75);
   });
 };
+const voiceUrl = (lesson: DictationLesson, i: number) => `/api/dictation/voice?l=${encodeURIComponent(lesson.id)}&i=${i}&h=${lineHash(lesson.lines[i].ja)}`;
 const voiceOf = (sp: string) => (sp === 'F' ? 'nanami' : 'keita');
 const speakerTag = (line: DictationLesson['lines'][number]) => (line.sp === 'R' ? '' : line.sp === 'N' ? 'Dẫn' : line.who || (line.sp === 'M' ? 'A' : 'B'));
 
-/** Plays [start, end] of a recording; onEnd when the slice finishes, never after stop(). */
+/** Plays [start, end] of a recording; onEnd when the slice finishes, never after stop(). onFail if it cannot play. */
 function playClip(audio: HTMLAudioElement, start: number, end: number, rate: number, onEnd: () => void, onFail: () => void): JapaneseSpeechHandle {
   stopJapaneseSpeech();
-  let raf = 0, stopped = false;
+  let raf = 0, stopped = false, timer = 0;
+  const cleanup = () => { cancelAnimationFrame(raf); window.clearTimeout(timer); audio.removeEventListener('loadedmetadata', go); audio.removeEventListener('error', fail); };
   const finish = (ended: boolean) => {
     if (stopped) return;
-    stopped = true; cancelAnimationFrame(raf); audio.pause();
+    stopped = true; cleanup(); audio.pause();
     if (ended) onEnd();
   };
+  const fail = () => { if (stopped) return; stopped = true; cleanup(); onFail(); };
   const tick = () => { if (audio.currentTime >= end || audio.ended) finish(true); else raf = requestAnimationFrame(tick); };
-  audio.pause();
-  const go = () => {
+  function go() {
     if (stopped) return;
+    window.clearTimeout(timer);
     audio.playbackRate = rate;
     audio.currentTime = start;
-    audio.play().then(() => { raf = requestAnimationFrame(tick); }).catch(e => { if (e?.name !== 'AbortError' && !stopped) { stopped = true; onFail(); } });
-  };
+    audio.play().then(() => { raf = requestAnimationFrame(tick); }).catch(e => { if (e?.name !== 'AbortError') fail(); });
+  }
+  audio.pause();
+  if (audio.error) { window.setTimeout(fail, 0); return { stop: () => finish(false) }; }
+  audio.addEventListener('error', fail);
+  // A generated voice can take a few seconds the first time; give up after 25 s.
+  timer = window.setTimeout(fail, 25000);
   // Seeking before the metadata has loaded is ignored by some browsers.
   if (audio.readyState >= 1) go(); else audio.addEventListener('loadedmetadata', go, { once: true });
   return { stop: () => finish(false) };
@@ -160,6 +169,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
   const speech = useRef<JapaneseSpeechHandle | null>(null);
   const recording = useRef<HTMLAudioElement | null>(null);
   const clips = useRef<Record<string, HTMLAudioElement>>({});
+  const geminiDown = useRef(false);
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const composing = useRef(false);
   const ratio = prefs.ratio;
@@ -193,17 +203,19 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
       if (all && line + 1 < lesson.lines.length) window.setTimeout(() => play(line + 1, true), 900);
       else setPlaying(null);
     };
-    const t = lesson.lines[line].t, own = lesson.lines[line].audio;
-    if (own) {
-      const el = (clips.current[own] ||= Object.assign(new Audio(own), { preload: 'auto' }));
-      speech.current = playClip(el, 0, Number.POSITIVE_INFINITY, prefs.speed + 0.15, done, () => setPlaying(null));
-    } else if (lesson.audio && t) {
+    const t = lesson.lines[line].t;
+    if (lesson.audio && t) {
       // Real recording: play this sentence's slice. "Vừa" is the recording's own pace.
       recording.current ||= Object.assign(new Audio(lesson.audio), { preload: 'auto' });
       speech.current = playClip(recording.current, t[0], t[1], prefs.speed + 0.15, done, () => setPlaying(null));
-    } else {
-      speech.current = speakJapanese(text, prefs.speed, done, { isSentence: true, voice: voiceOf(lesson.lines[line].sp) });
+      return;
     }
+    // Gemini voice (generated once per line, then cached); the browser/Azure voice if it is unavailable.
+    const fallback = () => { geminiDown.current = true; speech.current = speakJapanese(text, prefs.speed, done, { isSentence: true, voice: voiceOf(lesson.lines[line].sp) }); };
+    if (geminiDown.current) { fallback(); return; }
+    const clip = (i: number) => { const url = voiceUrl(lesson, i); return (clips.current[url] ||= Object.assign(new Audio(url), { preload: 'auto' })); };
+    speech.current = playClip(clip(line), 0, Number.POSITIVE_INFINITY, prefs.speed + 0.15, done, fallback);
+    if (line + 1 < lesson.lines.length) clip(line + 1); // start generating the next sentence
   }, [lesson, prefs.speed]);
 
   /** Focus the first unfinished blank of `line` (after `after`, wrapping), judged by `state` — the state just set, not the last render's. */
@@ -473,14 +485,6 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
           </div>
         )}
       </section>
-      {lesson.lines.some(l => l.credit) && (
-        <p className="px-1 text-[11px] leading-relaxed text-[var(--ui-muted)]">
-          Câu và ghi âm từ <a className="underline" href="https://tatoeba.org" target="_blank" rel="noreferrer">Tatoeba</a> (câu: CC BY 2.0 FR). Giọng đọc:{' '}
-          {[...new Map(lesson.lines.filter(l => l.credit).map(l => [l.credit!.by, l.credit!])).values()].map((c, i) => (
-            <React.Fragment key={c.by}>{i ? ', ' : ''}<a className="underline" href={`https://tatoeba.org/user/profile/${encodeURIComponent(c.by)}`} target="_blank" rel="noreferrer">{c.by}</a> ({c.lic})</React.Fragment>
-          ))}. Câu {current + 1}: <a className="underline" href={lesson.lines[current]?.credit?.url} target="_blank" rel="noreferrer">xem trên Tatoeba</a>.
-        </p>
-      )}
     </div>
   );
 }

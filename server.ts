@@ -14,6 +14,7 @@ import axios from 'axios';
 import * as cheerio from 'cheerio';
 import { GoogleGenAI, Type } from "@google/genai";
 import OpenAI from "openai";
+import { dictationVoice, dictationTranscribe } from "./src/server/dictationVoice.js";
 import { callLLM, callLLMWithInfo, generateGemini, getGeminiClient, getLlmConfig, userLlmMiddleware, DEFAULT_GEMINI_MODEL } from "./src/server/llm.js";
 import Kuroshiro from 'kuroshiro';
 import KuromojiAnalyzer from 'kuroshiro-analyzer-kuromoji';
@@ -160,6 +161,10 @@ app.post('/api/shadowing/prepare', shadowingPrepare);
 app.post('/api/ja-sense-lookup', senseLookup); // outside the rate-limited /api/ja/sense prefix
 app.post('/api/ja/sense', senseCreate);
 // Word boundaries for tap-to-look-up (kuromoji): clients look words up in their own dictionary.
+// Nghe chép: Gemini voice for one line of a lesson (bounded to lesson data, cached immutably).
+app.get('/api/dictation/voice', dictationVoice);
+app.get('/api/dictation/transcribe', dictationTranscribe); // TEMPORARY
+
 app.post('/api/ja/tokens', async (req, res) => {
   const text = req.body?.text;
   if (typeof text !== 'string' || !text.trim() || text.length > 6000) return res.status(400).json({ error: 'Văn bản không hợp lệ.' });
