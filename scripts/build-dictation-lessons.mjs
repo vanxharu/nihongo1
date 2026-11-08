@@ -1,6 +1,6 @@
 // Builds src/data/dictationLessons.json (Nghe chép) from the listening scripts already in the repo.
 // Run: node scripts/build-dictation-lessons.mjs
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const collect = (node, out = []) => {
   if (Array.isArray(node)) node.forEach(n => collect(n, out));
@@ -84,11 +84,27 @@ for (const l of long) {
   lessons.push({ id: l.id, level: l.level, source: 'Hội thoại dài', q: l.q, lines: l.lines.map(([sp, who, ja, vi]) => ({ sp, who, ja, vi })) });
 }
 
-// Real JLPT recordings cut into sentences by scripts/align-dictation-audio.py (lines carry [start, end] seconds).
+// Real JLPT recordings cut into sentences by scripts/align-dictation-whisper.py (lines carry [start, end] seconds).
+// Each one ends with the real exam question of that recording (official N4 sample 2018, with its 正答).
+const officialSrc = readFileSync('src/data/realExamsN4_Official2018.ts', 'utf8');
+const officialQuestion = id => {
+  const at = officialSrc.indexOf(`"id": "${id}"`);
+  if (at < 0) return null;
+  let start = officialSrc.lastIndexOf('{', at), depth = 0, end = start;
+  for (; end < officialSrc.length; end++) {
+    if (officialSrc[end] === '{') depth++;
+    else if (officialSrc[end] === '}' && --depth === 0) break;
+  }
+  return JSON.parse(officialSrc.slice(start, end + 1));
+};
 const recorded = JSON.parse(readFileSync('scripts/dictation-audio.json', 'utf8'));
 for (const r of recorded) {
   const q = r.lines.find(l => /か[?？]?$/.test(l.ja))?.ja || r.lines[0].ja;
-  lessons.push({ id: `rec_${r.id}`, level: 'N4', source: 'Đề mẫu JLPT · giọng thật', q, audio: r.audio, lines: r.lines.map(l => ({ sp: 'R', who: '', ja: l.ja, t: l.t })) });
+  const exam = officialQuestion(r.id);
+  const quiz = exam && Array.isArray(exam.options) && Number.isInteger(exam.correctIndex)
+    ? { q, options: exam.options, correct: exam.correctIndex, image: exam.imageUrl || undefined, note: exam.explanation || undefined }
+    : undefined;
+  lessons.push({ id: `rec_${r.id}`, level: 'N4', source: 'Đề mẫu JLPT · giọng thật', q, audio: r.audio, quiz, lines: r.lines.map(l => ({ sp: 'R', who: '', ja: l.ja, t: l.t })) });
 }
 
 // Vietnamese translations of the exam scripts (scripts/dictation-vi.json, keyed by the Japanese line).
@@ -99,6 +115,25 @@ for (const l of lessons) for (const line of l.lines) {
   if (!line.vi) missing.push(line.ja);
 }
 if (missing.length) console.warn('No translation for', missing.length, 'lines:', missing.slice(0, 5));
+
+// VOICEVOX files made by scripts/voices/generate.py (GitHub Actions): attach the ones that match the
+// current text (the file name carries the same hash as src/utils/lineHash.ts), plus the voice credits.
+const lineHash = text => {
+  let h = 2166136261;
+  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0).toString(36);
+};
+const credits = existsSync('public/audio/dictation/voices.json') ? JSON.parse(readFileSync('public/audio/dictation/voices.json', 'utf8')) : {};
+let voiced = 0;
+for (const l of lessons) {
+  if (l.audio) continue;
+  l.lines.forEach((line, i) => {
+    const file = `/audio/dictation/${l.id}/${i}-${lineHash(line.ja)}.mp3`;
+    if (existsSync(`public${file}`)) { line.a = file; voiced++; }
+  });
+  if (credits[l.id]) l.voices = credits[l.id];
+}
+console.log('VOICEVOX lines:', voiced);
 
 const order = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
 // Per level: long conversations first, then the short exam scripts.

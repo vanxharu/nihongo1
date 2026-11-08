@@ -3,8 +3,12 @@ import type { JaToken } from './jaWords';
 import { alignWordFurigana, type FuriganaPart } from './japaneseUtils';
 
 /** sp: male / female / narrator voice for TTS; R = a real recording (`t` is its [start, end] in `lesson.audio`). */
-export interface DictationLine { sp: 'M' | 'F' | 'N' | 'R'; who: string; ja: string; vi?: string; t?: [number, number] }
-export interface DictationLesson { id: string; level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1'; source: string; q: string; lines: DictationLine[]; audio?: string }
+/** a: VOICEVOX recording of this line (public/audio/dictation), when generated. */
+export interface DictationLine { sp: 'M' | 'F' | 'N' | 'R'; who: string; ja: string; vi?: string; t?: [number, number]; a?: string }
+export interface DictationLesson { id: string; level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1'; source: string; q: string; lines: DictationLine[]; audio?: string; voices?: string[];
+  /** The real exam question of a recorded lesson (official JLPT sample): options, index of the right one, picture. */
+  quiz?: { q: string; options: string[]; correct: number; image?: string; note?: string };
+}
 
 /** One word as heard: a content token with its endings (話して/い/ます → 話しています). */
 export interface DictationChunk { text: string; reading: string; parts: FuriganaPart[]; blankable: boolean }

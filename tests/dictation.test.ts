@@ -59,3 +59,13 @@ test('voice URLs: line hash is stable and short', () => {
   assert.notEqual(lineHash('はい。'), lineHash('いいえ。'));
   assert.match(lineHash('先生'), /^[0-9a-z]{1,7}$/);
 });
+
+test('recorded lessons carry the real exam question', () => {
+  const rec = (lessons as DictationLesson[]).filter(l => l.audio);
+  assert.ok(rec.length >= 10);
+  for (const l of rec) {
+    assert.ok(l.quiz, l.id);
+    assert.equal(l.quiz!.options.length, 4, l.id);
+    assert.ok(l.quiz!.correct >= 0 && l.quiz!.correct < 4, l.id);
+  }
+});

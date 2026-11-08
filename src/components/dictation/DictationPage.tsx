@@ -4,7 +4,6 @@ import { ArrowLeft, Check, ChevronRight, Eye, Headphones, Lightbulb, Loader2, Pa
 import LESSONS from '../../data/dictationLessons.json';
 import type { JaToken } from '../../utils/jaWords';
 import { chunkTokens, DICTATION_RATIOS, isCorrect, pickBlanks, ratioHint, romajiToKana, toHira, type DictationChunk, type DictationLesson } from '../../utils/dictation';
-import { lineHash } from '../../utils/lineHash';
 import { playCorrectSound, playIncorrectSound, speakJapanese, stopJapaneseSpeech, type JapaneseSpeechHandle } from '../../utils/audio';
 
 const lessons = LESSONS as DictationLesson[];
@@ -27,17 +26,6 @@ const waveBars = (text: string) => {
     return 25 + (h % 75);
   });
 };
-const voiceUrl = (lesson: DictationLesson, i: number) => `/api/dictation/voice?l=${encodeURIComponent(lesson.id)}&i=${i}&h=${lineHash(lesson.lines[i].ja)}`;
-/** Gemini clip of a lesson line, fetched once (fetch carries the learner's own key, if any). */
-function voiceClip(lesson: DictationLesson, i: number, cache: Record<string, Promise<HTMLAudioElement>>) {
-  const url = voiceUrl(lesson, i);
-  const job = cache[url] ||= fetch(url).then(r => {
-    if (!r.ok || !(r.headers.get('content-type') || '').startsWith('audio')) throw new Error(String(r.status));
-    return r.blob();
-  }).then(b => Object.assign(new Audio(URL.createObjectURL(b)), { preload: 'auto' }));
-  job.catch(() => { delete cache[url]; });
-  return job;
-}
 const voiceOf = (sp: string) => (sp === 'F' ? 'nanami' : 'keita');
 const speakerTag = (line: DictationLesson['lines'][number]) => (line.sp === 'R' ? '' : line.sp === 'N' ? 'Dẫn' : line.who || (line.sp === 'M' ? 'A' : 'B'));
 
@@ -149,7 +137,7 @@ export default function DictationPage({ onStudyReward }: { onStudyReward?: (acti
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-jp text-[15px] font-semibold" lang="ja">{l.q || l.lines[0].ja}</span>
                   <span className="mt-0.5 block text-xs text-[var(--ui-muted)]">
-                    {l.level} · {l.lines.length} câu · {l.source}{done ? ` · đúng ${done.best}% (mức ${Math.round(done.ratio * 100)}%)` : ''}
+                    {l.level} · {l.lines.length} câu · {l.source}{l.quiz ? ' · có câu hỏi đề thật' : ''}{done ? ` · đúng ${done.best}% (mức ${Math.round(done.ratio * 100)}%)` : ''}
                   </span>
                 </span>
                 <ChevronRight className="mt-1.5 h-4 w-4 shrink-0 text-[var(--ui-muted)]" />
@@ -178,9 +166,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
   const [finished, setFinished] = useState<{ pct: number; reward: boolean } | null>(null);
   const speech = useRef<JapaneseSpeechHandle | null>(null);
   const recording = useRef<HTMLAudioElement | null>(null);
-  const clips = useRef<Record<string, Promise<HTMLAudioElement>>>({});
-  const geminiDown = useRef(false);
-  const [voiceLoading, setVoiceLoading] = useState(false);
+  const clips = useRef<Record<string, HTMLAudioElement>>({});
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const composing = useRef(false);
   const ratio = prefs.ratio;
@@ -221,18 +207,14 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
       speech.current = playClip(recording.current, t[0], t[1], prefs.speed + 0.15, done, () => setPlaying(null));
       return;
     }
-    // Gemini voice (generated once per line, then cached); the browser/Azure voice if it is unavailable.
-    const fallback = () => { geminiDown.current = true; speech.current = speakJapanese(text, prefs.speed, done, { isSentence: true, voice: voiceOf(lesson.lines[line].sp) }); };
-    if (geminiDown.current) { fallback(); return; }
-    let cancelled = false;
-    speech.current = { stop: () => { cancelled = true; setVoiceLoading(false); } };
-    setVoiceLoading(true);
-    voiceClip(lesson, line, clips.current).then(el => {
-      setVoiceLoading(false);
-      if (cancelled) return;
-      speech.current = playClip(el, 0, Number.POSITIVE_INFINITY, prefs.speed + 0.15, done, fallback);
-    }, () => { setVoiceLoading(false); if (!cancelled) fallback(); });
-    if (line + 1 < lesson.lines.length) voiceClip(lesson, line + 1, clips.current).catch(() => {}); // prepare the next sentence
+    // VOICEVOX file for this line; the Azure/browser voice when there is none (or it fails to play).
+    const fallback = () => { speech.current = speakJapanese(text, prefs.speed, done, { isSentence: true, voice: voiceOf(lesson.lines[line].sp) }); };
+    const file = lesson.lines[line].a;
+    if (!file) { fallback(); return; }
+    const clip = (f: string) => (clips.current[f] ||= Object.assign(new Audio(f), { preload: 'auto' }));
+    speech.current = playClip(clip(file), 0, Number.POSITIVE_INFINITY, prefs.speed + 0.15, done, fallback);
+    const next = lesson.lines[line + 1]?.a;
+    if (next) clip(next); // start loading the next sentence
   }, [lesson, prefs.speed]);
 
   /** Focus the first unfinished blank of `line` (after `after`, wrapping), judged by `state` — the state just set, not the last render's. */
@@ -376,7 +358,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
               })}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p className="text-xs font-semibold opacity-90">文 {(playing?.line ?? current) + 1} / {lesson.lines.length} · đã xong {doneCount}{voiceLoading ? ' · đang tạo giọng…' : ''}</p>
+              <p className="text-xs font-semibold opacity-90">文 {(playing?.line ?? current) + 1} / {lesson.lines.length} · đã xong {doneCount}</p>
               <div className="ml-auto flex rounded-full bg-black/15 p-0.5" role="group" aria-label="Tốc độ đọc">
                 {SPEEDS.map(([v, label]) => (
                   <button key={v} type="button" aria-pressed={prefs.speed === v} onClick={() => setPrefs({ speed: v })}
@@ -502,6 +484,59 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
           </div>
         )}
       </section>
+      {lesson.quiz && <ExamQuestion lesson={lesson} onPlayAll={() => play(0, true)} onStudyReward={onStudyReward} />}
+      {lesson.voices?.length ? (
+        <p className="px-1 text-[11px] text-[var(--ui-muted)]">Giọng đọc: {lesson.voices.map(v => `VOICEVOX:${v}`).join(', ')}</p>
+      ) : null}
     </div>
+  );
+}
+
+/** The real exam question of a recorded lesson: answer once, then see the official answer. */
+function ExamQuestion({ lesson, onPlayAll, onStudyReward }: {
+  lesson: DictationLesson; onPlayAll: () => void; onStudyReward?: (activity: string, amount: number) => boolean;
+}) {
+  const quiz = lesson.quiz!;
+  const [picked, setPicked] = useState<number | null>(null);
+  const choose = (i: number) => {
+    if (picked !== null) return;
+    setPicked(i);
+    if (i === quiz.correct) { playCorrectSound(); onStudyReward?.(`dictation-quiz:${lesson.id}`, 10); } else playIncorrectSound();
+  };
+  return (
+    <section className="rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface)] p-3 sm:p-4" aria-label="Câu hỏi đề thi">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-full bg-[var(--ui-tint)] px-2.5 py-1 text-[11px] font-bold text-[var(--ui-primary)]">Câu hỏi thật · JLPT N4 đề mẫu 2018</span>
+        <button type="button" onClick={onPlayAll} className="ml-auto inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[var(--ui-muted)] hover:text-[var(--ui-ink)]">
+          <Play className="h-3.5 w-3.5" /> Nghe cả bài
+        </button>
+      </div>
+      <p lang="ja" className="mt-3 font-jp text-base font-semibold sm:text-lg">{quiz.q}</p>
+      {quiz.image && (
+        <img src={quiz.image} alt="Hình của câu hỏi trong đề" loading="lazy"
+          className="mt-3 max-h-80 w-full rounded-xl border border-[var(--ui-line)] bg-white object-contain" />
+      )}
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {quiz.options.map((o, i) => {
+          const state = picked === null ? '' : i === quiz.correct ? 'ok' : i === picked ? 'bad' : 'dim';
+          return (
+            <button key={i} type="button" onClick={() => choose(i)} disabled={picked !== null}
+              className={`flex items-center gap-2.5 rounded-xl border-2 px-3 py-2.5 text-left transition-colors ${
+                state === 'ok' ? 'border-[var(--ui-success)] bg-[var(--ui-success-soft)]'
+                : state === 'bad' ? 'border-[var(--ui-error)] bg-[var(--ui-error-soft)]'
+                : state === 'dim' ? 'border-[var(--ui-line)] opacity-60' : 'border-[var(--ui-line)] hover:border-[var(--ui-primary)]'}`}>
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--ui-soft)] text-sm font-bold">{i + 1}</span>
+              <span lang="ja" className="font-jp text-[15px]">{o}</span>
+            </button>
+          );
+        })}
+      </div>
+      {picked !== null && (
+        <p className={`mt-3 text-sm font-semibold ${picked === quiz.correct ? 'text-[var(--ui-success)]' : 'text-[var(--ui-error)]'}`}>
+          {picked === quiz.correct ? 'Chính xác! ' : `Chưa đúng — đáp án là ${quiz.correct + 1}. `}
+          <span className="font-normal text-[var(--ui-muted)]">{quiz.note}</span>
+        </p>
+      )}
+    </section>
   );
 }
