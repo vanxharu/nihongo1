@@ -2191,7 +2191,7 @@ ${level ? `Trình độ JLPT mục tiêu: "${level}"` : ''}
 
 Yêu cầu trả về đúng cú pháp JSON như sau:
 {
-  "word": "${cleanWord}",
+  "word": "từ tiếng Nhật chuẩn (viết bằng chữ Hán nếu thường viết như vậy). Nếu từ nhập là romaji hoặc tiếng Việt thì đây là từ tiếng Nhật tương ứng phổ biến nhất, ví dụ taberu hoặc ăn → 食べる",
   "reading": "cách đọc hiragana/katakana chuẩn (nếu có nhiều cách đọc thì ngăn cách bởi dấu cách, ví dụ: にっぽん にほん)",
   "furigana": "[漢字](かんじ) theo định dạng markdown ruby",
   "hanViet": "${hanVietWord || 'HÁN VIỆT'}",
@@ -2265,8 +2265,11 @@ Yêu cầu trả về đúng cú pháp JSON như sau:
     }
 
     // Combine AI result with local fallbacks
+    // Romaji / Vietnamese queries ("taberu", "ăn"): show the Japanese headword the AI found, not the query.
+    const isJapanese = (s: unknown) => typeof s === 'string' && /[\u3040-\u30ff\u4e00-\u9faf]/.test(s);
+    const headword = !isJapanese(cleanWord) && isJapanese(aiEnriched?.word) ? String(aiEnriched.word).trim() : cleanWord;
     const finalResult = {
-      word: cleanWord,
+      word: headword,
       reading: aiEnriched?.reading || reading || matchedLocal?.reading || matchedLocal?.hiragana || cleanWord,
       furigana: aiEnriched?.furigana || `[${cleanWord}](${reading || matchedLocal?.reading || ''})`,
       hanViet: aiEnriched?.hanViet || hanVietWord || '',
