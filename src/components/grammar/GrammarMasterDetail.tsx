@@ -36,7 +36,7 @@ export const GrammarMasterDetail: React.FC<Props> = ({
   const lessons = useMemo(() => {
     const out = [];
     for (let n = start; n <= end; n++) {
-      const items = levelGrammars.filter(g => g.lessonNumber === n || g.lessonName?.includes(`Bài ${n}`));
+      const items = levelGrammars.filter(g => g.lessonNumber === n || (new RegExp(`Bài ${n}(?!\\d)`).test(g.lessonName || '')));
       out.push({ n, items });
     }
     return out;

@@ -309,7 +309,7 @@ export default function GrammarPractice({
   // Grammars in current selected lesson
   const allGrammarsInCurrentLesson = useMemo(() => {
     const raw = grammars.filter(
-      g => g.level === selectedLevel && (g.lessonNumber === selectedLessonNumber || g.lessonName?.includes(`Bài ${selectedLessonNumber}`))
+      g => g.level === selectedLevel && (g.lessonNumber === selectedLessonNumber || (new RegExp(`Bài ${selectedLessonNumber}(?!\\d)`).test(g.lessonName || '')))
     );
     return deduplicateGrammars(raw);
   }, [grammars, selectedLevel, selectedLessonNumber]);
