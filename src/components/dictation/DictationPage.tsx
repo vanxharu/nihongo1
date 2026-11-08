@@ -202,11 +202,13 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
     }
   }, [lesson, prefs.speed]);
 
-  const focusFirstOpen = useCallback((line: number) => {
-    window.setTimeout(() => {
-      const idx = hidden[line]?.find(i => !['ok', 'shown'].includes((blanks[key(line, i)]?.status) || 'empty'));
-      if (idx !== undefined) inputs.current[key(line, idx)]?.focus({ preventScroll: true });
-    }, 30);
+  /** Focus the first unfinished blank of `line` (after `after`, wrapping), judged by `state` — the state just set, not the last render's. */
+  const focusFirstOpen = useCallback((line: number, state: Record<string, BlankState> = blanks, after = -1) => {
+    const open = (hidden[line] || []).filter(i => !['ok', 'shown'].includes(state[key(line, i)]?.status || 'empty'));
+    const idx = open.find(i => i > after) ?? open[0];
+    if (idx === undefined) return;
+    // Wait for React to render the new state (a finished blank turns from <input> into text).
+    window.setTimeout(() => inputs.current[key(line, idx)]?.focus({ preventScroll: true }), 30);
   }, [hidden, blanks]);
 
   const goTo = (line: number, autoplay: boolean) => {
@@ -247,15 +249,35 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
     if (lineDone(current)) { advance(blanks); return; }
     const next = { ...blanks };
     let wrong = 0;
+    let empty = 0;
     for (const idx of hidden[current] || []) {
       const k = key(current, idx), b = get(k);
       if (b.status === 'ok' || b.status === 'shown') continue;
+      if (!b.value.trim()) { empty++; continue; } // not answered yet: not a mistake
       if (isCorrect(b.value, chunks[current][idx])) next[k] = { ...b, status: 'ok' };
-      else { next[k] = { ...b, status: 'bad', missed: b.missed || !!b.value.trim() }; wrong++; }
+      else { next[k] = { ...b, status: 'bad', missed: true }; wrong++; }
     }
     setBlanks(next);
-    if (wrong) { playIncorrectSound(); focusFirstOpen(current); return; }
+    if (wrong) playIncorrectSound();
+    if (wrong || empty) { focusFirstOpen(current, next); return; }
     if (hidden[current]?.length) playCorrectSound();
+    advance(next);
+  };
+
+  /** Enter in one blank: check just that blank, then move to the next unfinished one (or the next sentence). */
+  const checkBlank = (idx: number) => {
+    const k = key(current, idx), b = get(k);
+    if (!b.value.trim()) { focusFirstOpen(current, blanks, idx); return; }
+    if (!isCorrect(b.value, chunks[current][idx])) {
+      setBlanks(s => ({ ...s, [k]: { ...b, status: 'bad', missed: true } }));
+      playIncorrectSound();
+      return;
+    }
+    const next = { ...blanks, [k]: { ...b, status: 'ok' as const } };
+    setBlanks(next);
+    const remaining = (hidden[current] || []).some(i => !['ok', 'shown'].includes(next[key(current, i)]?.status || 'empty'));
+    if (remaining) { playCorrectSound(); focusFirstOpen(current, next, idx); return; }
+    playCorrectSound();
     advance(next);
   };
 
@@ -420,13 +442,13 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
                 }
                 return (
                   <input key={idx} ref={el => { inputs.current[k] = el; }} value={b.value} lang="ja" aria-label={`Ô trống ${idx + 1}`}
-                    autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="done"
+                    autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="next"
                     style={{ width: `calc(${Math.max(3, c.reading.length) * 1.05}em + 14px)` }}
                     className={`mx-0.5 h-9 max-w-full rounded-md border-2 bg-[var(--ui-canvas)] px-1.5 text-center align-middle font-jp text-base outline-none focus:border-[var(--ui-primary)] ${b.status === 'bad' ? 'border-[var(--ui-error)]' : 'border-[var(--ui-line)]'}`}
                     onCompositionStart={() => { composing.current = true; }}
                     onCompositionEnd={e => { composing.current = false; const v = e.currentTarget.value; setBlanks(s => ({ ...s, [k]: { ...get(k), value: v, status: 'empty' } })); }}
                     onChange={e => { const v = composing.current ? e.target.value : romajiToKana(e.target.value); setBlanks(s => ({ ...s, [k]: { ...(s[k] || get(k)), value: v, status: 'empty' } })); }}
-                    onKeyDown={e => { if (e.key === 'Enter' && !composing.current && !e.nativeEvent.isComposing) { e.preventDefault(); check(); } }} />
+                    onKeyDown={e => { if (e.key === 'Enter' && !composing.current && !e.nativeEvent.isComposing) { e.preventDefault(); checkBlank(idx); } }} />
                 );
               })}
             </p>
