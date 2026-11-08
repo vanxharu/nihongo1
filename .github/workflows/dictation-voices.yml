@@ -31,6 +31,7 @@ jobs:
       - name: Generate voices
         run: python3 scripts/voices/generate.py
       - name: Transcribe JLPT sample recordings
+        continue-on-error: true
         run: |
           [ -d scripts/voices/whisper ] && echo "already transcribed" || python3 scripts/voices/whisper.py
       - name: Commit results
