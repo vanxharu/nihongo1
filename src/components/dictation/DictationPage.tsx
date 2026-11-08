@@ -12,7 +12,7 @@ const PROGRESS_KEY = 'nihon_dictation_progress_v1';
 const PREFS_KEY = 'nihon_dictation_prefs_v1';
 
 type Progress = Record<string, { best: number; ratio: number }>;
-type Prefs = { ratio: number; tapToPlay: boolean; autoNext: boolean; level: string };
+type Prefs = { ratio: number; tapToPlay: boolean; autoNext: boolean; level: string; showVi: boolean };
 const readJson = <T,>(key: string, fallback: T): T => { try { return { ...fallback, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch { return fallback; } };
 const writeJson = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } };
 
@@ -36,7 +36,7 @@ function Ruby({ parts }: { parts: DictationChunk['parts'] }) {
 
 export default function DictationPage({ onStudyReward }: { onStudyReward?: (activity: string, amount: number) => boolean }) {
   const [params, setParams] = useSearchParams();
-  const [prefs, setPrefsState] = useState<Prefs>(() => readJson(PREFS_KEY, { ratio: 0.5, tapToPlay: true, autoNext: true, level: 'N4' }));
+  const [prefs, setPrefsState] = useState<Prefs>(() => readJson(PREFS_KEY, { ratio: 0.5, tapToPlay: true, autoNext: true, level: 'N4', showVi: false }));
   const [progress, setProgress] = useState<Progress>(() => readJson(PROGRESS_KEY, {}));
   const setPrefs = (patch: Partial<Prefs>) => setPrefsState(p => { const next = { ...p, ...patch }; writeJson(PREFS_KEY, next); return next; });
   const lesson = lessons.find(l => l.id === params.get('bai'));
@@ -291,6 +291,10 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
             className={`rounded-lg px-3.5 py-2 text-sm font-bold ${ratio === r ? 'bg-[var(--ui-primary)] text-[var(--ui-on-primary)]' : 'bg-[var(--ui-soft)] text-[var(--ui-muted)]'}`}>{Math.round(r * 100)}%</button>
         ))}
         <p className="min-w-[12rem] flex-1 text-xs text-[var(--ui-muted)]">{ratioHint[ratio]}</p>
+        <button type="button" onClick={() => setPrefs({ showVi: !prefs.showVi })} aria-pressed={prefs.showVi}
+          className={`rounded-lg px-3 py-2 text-xs font-bold ${prefs.showVi ? 'bg-[var(--ui-ink)] text-[var(--ui-surface)]' : 'bg-[var(--ui-soft)] text-[var(--ui-muted)]'}`}>
+          {prefs.showVi ? 'Ẩn bản dịch' : 'Xem bản dịch'}
+        </button>
       </section>
 
       <section className="rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface)] p-3 sm:p-4">
@@ -321,6 +325,20 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
               {ratio < 1 && <button type="button" onClick={() => changeRatio(ratio < 0.8 ? 0.8 : 1)} className="rounded-lg border border-[var(--ui-line)] bg-[var(--ui-surface)] px-3 py-2 text-sm font-bold">Thử mức {ratio < 0.8 ? '80' : '100'}%</button>}
               <button type="button" onClick={onNext} className="inline-flex items-center gap-1 rounded-lg bg-[var(--ui-primary)] px-3 py-2 text-sm font-bold text-[var(--ui-on-primary)]">Bài tiếp <ChevronRight className="h-4 w-4" /></button>
             </div>
+            {/* Whole transcript for review: tap a line to hear it again. */}
+            <ol className="mt-4 space-y-2 text-left">
+              {lesson.lines.map((l, i) => (
+                <li key={i}>
+                  <button type="button" onClick={() => play(i)} className="flex w-full gap-2 rounded-lg bg-[var(--ui-surface)] p-2.5 text-left">
+                    <span className="mt-1 shrink-0 rounded bg-[var(--ui-soft)] px-1.5 text-[11px] font-bold" lang="ja">{speakerTag(l)}</span>
+                    <span className="min-w-0">
+                      <span lang="ja" className="block font-jp leading-[2.2]">{(chunks[i] || []).map((c, k) => <Ruby key={k} parts={c.parts} />)}</span>
+                      {l.vi && <span className="block text-xs text-[var(--ui-muted)]">{l.vi}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
           </div>
         ) : (
           <div className="mt-4 border-l-4 border-[var(--ui-primary)] pl-3 sm:pl-4">
@@ -355,6 +373,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
               })}
             </p>
             {isFiller && <p className="text-xs text-[var(--ui-muted)]">Câu đệm — chỉ cần nghe.</p>}
+            {prefs.showVi && line.vi && <p className="mt-1 text-sm italic text-[var(--ui-muted)]">{line.vi}</p>}
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {!isFiller && !currentDone && <>

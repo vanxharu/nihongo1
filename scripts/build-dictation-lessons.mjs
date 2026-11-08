@@ -78,7 +78,23 @@ for (const [file, level] of [['src/data/realExamsN5.ts', 'N5'], ['src/data/realE
   }
 }
 
+// Longer conversations written for Nghe chép (each line already carries its Vietnamese translation).
+const long = JSON.parse(readFileSync('scripts/dictation-long.json', 'utf8'));
+for (const l of long) {
+  lessons.push({ id: l.id, level: l.level, source: 'Hội thoại dài', q: l.q, lines: l.lines.map(([sp, who, ja, vi]) => ({ sp, who, ja, vi })) });
+}
+
+// Vietnamese translations of the exam scripts (scripts/dictation-vi.json, keyed by the Japanese line).
+const vi = JSON.parse(readFileSync('scripts/dictation-vi.json', 'utf8'));
+const missing = [];
+for (const l of lessons) for (const line of l.lines) {
+  line.vi ||= vi[line.ja] || '';
+  if (!line.vi) missing.push(line.ja);
+}
+if (missing.length) console.warn('No translation for', missing.length, 'lines:', missing.slice(0, 5));
+
 const order = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
-lessons.sort((a, b) => order[a.level] - order[b.level]);
+// Per level: long conversations first, then the short exam scripts.
+lessons.sort((a, b) => order[a.level] - order[b.level] || Number(b.lines.length >= 10) - Number(a.lines.length >= 10));
 writeFileSync('src/data/dictationLessons.json', JSON.stringify(lessons) + '\n');
 console.log(lessons.length, 'lessons', Object.entries(lessons.reduce((m, l) => (m[l.level] = (m[l.level] || 0) + 1, m), {})));

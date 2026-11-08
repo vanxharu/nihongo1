@@ -2,7 +2,7 @@
 import type { JaToken } from './jaWords';
 import { alignWordFurigana, type FuriganaPart } from './japaneseUtils';
 
-export interface DictationLine { sp: 'M' | 'F' | 'N'; who: string; ja: string }
+export interface DictationLine { sp: 'M' | 'F' | 'N'; who: string; ja: string; vi?: string }
 export interface DictationLesson { id: string; level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1'; source: string; q: string; lines: DictationLine[] }
 
 /** One word as heard: a content token with its endings (話して/い/ます → 話しています). */

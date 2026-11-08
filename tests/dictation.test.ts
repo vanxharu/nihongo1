@@ -43,11 +43,12 @@ test('answers: kana, romaji, katakana or the written word', () => {
 
 test('lesson data: every lesson has lines, voices and a level', () => {
   const list = lessons as DictationLesson[];
-  assert.ok(list.length >= 40);
+  assert.ok(list.length >= 60);
+  assert.ok(list.filter(l => l.lines.length >= 10).length >= 12, 'long conversations');
   assert.equal(new Set(list.map(l => l.id)).size, list.length);
   for (const l of list) {
     assert.match(l.level, /^N[1-5]$/);
     assert.ok(l.lines.length >= 3, l.id);
-    for (const line of l.lines) { assert.match(line.sp, /^[MFN]$/); assert.ok(line.ja.length > 0); }
+    for (const line of l.lines) { assert.match(line.sp, /^[MFN]$/); assert.ok(line.ja.length > 0); assert.ok(line.vi, `no translation: ${line.ja}`); }
   }
 });
