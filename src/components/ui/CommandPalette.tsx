@@ -11,6 +11,7 @@ const COMMANDS: [string, string, string][] = [
   ['Lộ trình', '/lo-trinh', 'roadmap lo trinh'],
   ['Đọc hiểu', '/doc-hieu', 'reading doc hieu'],
   ['Shadowing', '/shadowing', 'shadowing nghe'],
+  ['Nghe chép', '/nghe-chep', 'nghe chep dictation dien tu listening'],
   ['Sổ tay', '/so-tay', 'notebook so tay'],
   ['Từ điển', '/tu-dien', 'dictionary tu dien'],
   ['Chat AI', '/chat-ai', 'chat ai'],

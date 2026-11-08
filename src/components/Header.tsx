@@ -122,6 +122,8 @@ export default function Header({
         return 'JLPT Listening (聴解)';
       case 'shadowing':
         return 'Shadowing tiếng Nhật';
+      case 'dictation':
+        return 'Nghe chép (ディクテーション)';
       case 'kanji':
         return 'Thư viện Hán tự (Kanji)';
       case 'myvocab':

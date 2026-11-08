@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { romajiToKana, chunkTokens, pickBlanks, isCorrect, type DictationLesson } from '../src/utils/dictation';
+import type { JaToken } from '../src/utils/jaWords';
+import lessons from '../src/data/dictationLessons.json';
+
+test('romaji typing becomes hiragana, unfinished letters stay', () => {
+  const cases: [string, string][] = [['ga', 'が'], ['sensei', 'せんせい'], ['gakkou', 'がっこう'], ['konnichiha', 'こんにちは'],
+    ['onna', 'おんな'], ['chotto', 'ちょっと'], ['ryokou', 'りょこう'], ['kopi-', 'こぴー'], ['shinbun', 'しんぶn'], ['k', 'k']];
+  for (const [r, k] of cases) assert.equal(romajiToKana(r), k, r);
+  assert.equal(romajiToKana('shinbun', true), 'しんぶん');
+});
+
+const tk = (s: string, p: string, d: string, r: string): JaToken => ({ s, b: s, p, d, r });
+const sentence = [tk('先生', '名詞', '一般', 'センセイ'), tk('が', '助詞', '格助詞', 'ガ'), tk('学生', '名詞', '一般', 'ガクセイ'), tk('に', '助詞', '格助詞', 'ニ'),
+  tk('話し', '動詞', '自立', 'ハナシ'), tk('て', '助詞', '接続助詞', 'テ'), tk('い', '動詞', '非自立', 'イ'), tk('ます', '助動詞', '*', 'マス'), tk('。', '記号', '句点', '。')];
+
+test('verbs keep their endings as one word; particles are never blanks', () => {
+  const chunks = chunkTokens(sentence);
+  assert.deepEqual(chunks.map(c => c.text), ['先生', 'が', '学生', 'に', '話しています', '。']);
+  assert.deepEqual(chunks.map(c => c.blankable), [true, false, true, false, true, false]);
+  assert.equal(chunks[4].reading, 'はなしています');
+});
+
+test('blanks: stable per seed, at least one, all at 100%', () => {
+  const chunks = chunkTokens(sentence);
+  assert.deepEqual(pickBlanks(chunks, 0.5, 'x'), pickBlanks(chunks, 0.5, 'x'));
+  assert.equal(pickBlanks(chunks, 0.5, 'x').length, 2);
+  assert.deepEqual(pickBlanks(chunks, 1, 'x'), [0, 2, 4]);
+  assert.deepEqual(pickBlanks(chunkTokens([tk('はい', '感動詞', '*', 'ハイ'), tk('。', '記号', '句点', '。')]), 0.5, 'x'), []);
+});
+
+test('answers: kana, romaji, katakana or the written word', () => {
+  const [sensei, , , , hanashite] = chunkTokens(sentence);
+  assert.ok(isCorrect('せんせい', sensei));
+  assert.ok(isCorrect('sensei', sensei));
+  assert.ok(isCorrect('センセイ', sensei));
+  assert.ok(isCorrect('先生', sensei));
+  assert.ok(isCorrect('hanashiteimasu', hanashite));
+  assert.ok(!isCorrect('はなします', hanashite));
+  assert.ok(!isCorrect('', sensei));
+});
+
+test('lesson data: every lesson has lines, voices and a level', () => {
+  const list = lessons as DictationLesson[];
+  assert.ok(list.length >= 40);
+  assert.equal(new Set(list.map(l => l.id)).size, list.length);
+  for (const l of list) {
+    assert.match(l.level, /^N[1-5]$/);
+    assert.ok(l.lines.length >= 3, l.id);
+    for (const line of l.lines) { assert.match(line.sp, /^[MFN]$/); assert.ok(line.ja.length > 0); }
+  }
+});
