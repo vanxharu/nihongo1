@@ -12,10 +12,20 @@ const PROGRESS_KEY = 'nihon_dictation_progress_v1';
 const PREFS_KEY = 'nihon_dictation_prefs_v1';
 
 type Progress = Record<string, { best: number; ratio: number }>;
-type Prefs = { ratio: number; tapToPlay: boolean; autoNext: boolean; level: string; showVi: boolean };
+type Prefs = { ratio: number; tapToPlay: boolean; autoNext: boolean; level: string; showVi: boolean; speed: number };
 const readJson = <T,>(key: string, fallback: T): T => { try { return { ...fallback, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch { return fallback; } };
 const writeJson = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } };
 
+// Speaking rates: JLPT recordings are slower and more deliberate than everyday TTS.
+const SPEEDS = [[0.7, 'Chậm'], [0.85, 'Vừa'], [1, 'Thường']] as const;
+/** Decorative waveform bars for a sentence: stable heights from its text. */
+const waveBars = (text: string) => {
+  let h = 7;
+  return Array.from({ length: Math.min(28, Math.max(5, Math.round(text.length / 1.6))) }, (_, i) => {
+    h = (h * 31 + text.charCodeAt(i % text.length)) % 997;
+    return 25 + (h % 75);
+  });
+};
 const voiceOf = (sp: string) => (sp === 'F' ? 'nanami' : 'keita');
 const speakerTag = (line: DictationLesson['lines'][number]) => (line.sp === 'N' ? 'Dẫn' : line.who || (line.sp === 'M' ? 'A' : 'B'));
 
@@ -36,7 +46,7 @@ function Ruby({ parts }: { parts: DictationChunk['parts'] }) {
 
 export default function DictationPage({ onStudyReward }: { onStudyReward?: (activity: string, amount: number) => boolean }) {
   const [params, setParams] = useSearchParams();
-  const [prefs, setPrefsState] = useState<Prefs>(() => readJson(PREFS_KEY, { ratio: 0.5, tapToPlay: true, autoNext: true, level: 'N4', showVi: false }));
+  const [prefs, setPrefsState] = useState<Prefs>(() => readJson(PREFS_KEY, { ratio: 0.5, tapToPlay: true, autoNext: true, level: 'N4', showVi: false, speed: 0.85 }));
   const [progress, setProgress] = useState<Progress>(() => readJson(PROGRESS_KEY, {}));
   const setPrefs = (patch: Partial<Prefs>) => setPrefsState(p => { const next = { ...p, ...patch }; writeJson(PREFS_KEY, next); return next; });
   const lesson = lessons.find(l => l.id === params.get('bai'));
@@ -152,12 +162,12 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
     const text = lesson.lines[line]?.ja;
     if (!text) { setPlaying(null); return; }
     setPlaying({ line, all });
-    speech.current = speakJapanese(text, 1, () => {
+    speech.current = speakJapanese(text, prefs.speed, () => {
       setHeard(h => new Set(h).add(line));
-      if (all && line + 1 < lesson.lines.length) window.setTimeout(() => play(line + 1, true), 350);
+      if (all && line + 1 < lesson.lines.length) window.setTimeout(() => play(line + 1, true), 900);
       else setPlaying(null);
     }, { isSentence: true, voice: voiceOf(lesson.lines[line].sp) });
-  }, [lesson]);
+  }, [lesson, prefs.speed]);
 
   const focusFirstOpen = useCallback((line: number) => {
     window.setTimeout(() => {
@@ -264,13 +274,28 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
             {playing?.all ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
           </button>
           <div className="min-w-0 flex-1">
-            <div className="flex h-7 items-center gap-1">
-              {lesson.lines.map((l, i) => (
-                <button key={i} type="button" aria-label={`Nghe câu ${i + 1}`} onClick={() => play(i)} style={{ flexGrow: Math.max(4, l.ja.length) }}
-                  className={`h-full min-w-[6px] rounded-sm transition-opacity ${playing?.line === i ? 'bg-[var(--ui-on-primary)] opacity-100' : lineDone(i) ? 'bg-[var(--ui-on-primary)] opacity-60' : 'bg-[var(--ui-on-primary)] opacity-25'}`} />
-              ))}
+            <div className="flex h-8 items-center gap-1.5">
+              {lesson.lines.map((l, i) => {
+                const tone = playing?.line === i ? 'opacity-100' : lineDone(i) ? 'opacity-70' : 'opacity-35';
+                return (
+                  <button key={i} type="button" aria-label={`Nghe câu ${i + 1}`} onClick={() => play(i)} style={{ flexGrow: Math.max(4, l.ja.length) }}
+                    className={`flex h-full min-w-[8px] items-center gap-[2px] overflow-hidden transition-opacity ${tone}`}>
+                    {waveBars(l.ja).map((h, k) => (
+                      <span key={k} className={`w-[3px] min-w-[2px] flex-1 rounded-full bg-[var(--ui-on-primary)] ${playing?.line === i ? 'animate-pulse' : ''}`} style={{ height: `${h}%` }} />
+                    ))}
+                  </button>
+                );
+              })}
             </div>
-            <p className="mt-1 text-xs font-semibold opacity-90">文 {(playing?.line ?? current) + 1} / {lesson.lines.length} · đã xong {doneCount}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="text-xs font-semibold opacity-90">文 {(playing?.line ?? current) + 1} / {lesson.lines.length} · đã xong {doneCount}</p>
+              <div className="ml-auto flex rounded-full bg-black/15 p-0.5" role="group" aria-label="Tốc độ đọc">
+                {SPEEDS.map(([v, label]) => (
+                  <button key={v} type="button" aria-pressed={prefs.speed === v} onClick={() => setPrefs({ speed: v })}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${prefs.speed === v ? 'bg-[var(--ui-on-primary)] text-[var(--ui-primary)]' : 'opacity-80'}`}>{label}</button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
