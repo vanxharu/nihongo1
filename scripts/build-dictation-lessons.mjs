@@ -84,6 +84,13 @@ for (const l of long) {
   lessons.push({ id: l.id, level: l.level, source: 'Hội thoại dài', q: l.q, lines: l.lines.map(([sp, who, ja, vi]) => ({ sp, who, ja, vi })) });
 }
 
+// Real JLPT recordings cut into sentences by scripts/align-dictation-audio.py (lines carry [start, end] seconds).
+const recorded = JSON.parse(readFileSync('scripts/dictation-audio.json', 'utf8'));
+for (const r of recorded) {
+  const q = r.lines.find(l => /か[?？]?$/.test(l.ja))?.ja || r.lines[0].ja;
+  lessons.push({ id: `rec_${r.id}`, level: 'N4', source: 'Đề mẫu JLPT · giọng thật', q, audio: r.audio, lines: r.lines.map(l => ({ sp: 'R', who: '', ja: l.ja, t: l.t })) });
+}
+
 // Vietnamese translations of the exam scripts (scripts/dictation-vi.json, keyed by the Japanese line).
 const vi = JSON.parse(readFileSync('scripts/dictation-vi.json', 'utf8'));
 const missing = [];
@@ -95,6 +102,8 @@ if (missing.length) console.warn('No translation for', missing.length, 'lines:',
 
 const order = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
 // Per level: long conversations first, then the short exam scripts.
-lessons.sort((a, b) => order[a.level] - order[b.level] || Number(b.lines.length >= 10) - Number(a.lines.length >= 10));
+// Per level: real recordings first, then long conversations, then the short exam scripts.
+const rank = l => (l.audio ? 2 : l.lines.length >= 10 ? 1 : 0);
+lessons.sort((a, b) => order[a.level] - order[b.level] || rank(b) - rank(a));
 writeFileSync('src/data/dictationLessons.json', JSON.stringify(lessons) + '\n');
 console.log(lessons.length, 'lessons', Object.entries(lessons.reduce((m, l) => (m[l.level] = (m[l.level] || 0) + 1, m), {})));

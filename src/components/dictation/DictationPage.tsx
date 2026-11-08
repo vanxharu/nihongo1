@@ -27,7 +27,29 @@ const waveBars = (text: string) => {
   });
 };
 const voiceOf = (sp: string) => (sp === 'F' ? 'nanami' : 'keita');
-const speakerTag = (line: DictationLesson['lines'][number]) => (line.sp === 'N' ? 'Dẫn' : line.who || (line.sp === 'M' ? 'A' : 'B'));
+const speakerTag = (line: DictationLesson['lines'][number]) => (line.sp === 'R' ? '' : line.sp === 'N' ? 'Dẫn' : line.who || (line.sp === 'M' ? 'A' : 'B'));
+
+/** Plays [start, end] of a recording; onEnd when the slice finishes, never after stop(). */
+function playClip(audio: HTMLAudioElement, start: number, end: number, rate: number, onEnd: () => void, onFail: () => void): JapaneseSpeechHandle {
+  stopJapaneseSpeech();
+  let raf = 0, stopped = false;
+  const finish = (ended: boolean) => {
+    if (stopped) return;
+    stopped = true; cancelAnimationFrame(raf); audio.pause();
+    if (ended) onEnd();
+  };
+  const tick = () => { if (audio.currentTime >= end || audio.ended) finish(true); else raf = requestAnimationFrame(tick); };
+  audio.pause();
+  const go = () => {
+    if (stopped) return;
+    audio.playbackRate = rate;
+    audio.currentTime = start;
+    audio.play().then(() => { raf = requestAnimationFrame(tick); }).catch(e => { if (e?.name !== 'AbortError' && !stopped) { stopped = true; onFail(); } });
+  };
+  // Seeking before the metadata has loaded is ignored by some browsers.
+  if (audio.readyState >= 1) go(); else audio.addEventListener('loadedmetadata', go, { once: true });
+  return { stop: () => finish(false) };
+}
 
 // ── Tokens: one request per line, cached per lesson ─────────────────────────
 async function loadTokens(lesson: DictationLesson): Promise<JaToken[][]> {
@@ -136,6 +158,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
   const [playing, setPlaying] = useState<{ line: number; all: boolean } | null>(null);
   const [finished, setFinished] = useState<{ pct: number; reward: boolean } | null>(null);
   const speech = useRef<JapaneseSpeechHandle | null>(null);
+  const recording = useRef<HTMLAudioElement | null>(null);
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const composing = useRef(false);
   const ratio = prefs.ratio;
@@ -145,6 +168,8 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
     loadTokens(lesson).then(setTokens).catch(() => setLoadError(true));
   }, [lesson]);
   useEffect(() => { load(); return () => { speech.current?.stop(); }; }, [load]);
+  // Recordings: start downloading the file with the page, so the first sentence plays without a wait.
+  useEffect(() => { if (lesson.audio && !recording.current) recording.current = Object.assign(new Audio(lesson.audio), { preload: 'auto' }); }, [lesson.audio]);
 
   const chunks = useMemo(() => tokens?.map(chunkTokens) ?? [], [tokens]);
   const hidden = useMemo(() => chunks.map((c, i) => pickBlanks(c, ratio, `${lesson.id}:${i}:${ratio}`)), [chunks, ratio, lesson.id]);
@@ -162,11 +187,19 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
     const text = lesson.lines[line]?.ja;
     if (!text) { setPlaying(null); return; }
     setPlaying({ line, all });
-    speech.current = speakJapanese(text, prefs.speed, () => {
+    const done = () => {
       setHeard(h => new Set(h).add(line));
       if (all && line + 1 < lesson.lines.length) window.setTimeout(() => play(line + 1, true), 900);
       else setPlaying(null);
-    }, { isSentence: true, voice: voiceOf(lesson.lines[line].sp) });
+    };
+    const t = lesson.lines[line].t;
+    if (lesson.audio && t) {
+      // Real recording: play this sentence's slice. "Vừa" is the recording's own pace.
+      recording.current ||= Object.assign(new Audio(lesson.audio), { preload: 'auto' });
+      speech.current = playClip(recording.current, t[0], t[1], prefs.speed + 0.15, done, () => setPlaying(null));
+    } else {
+      speech.current = speakJapanese(text, prefs.speed, done, { isSentence: true, voice: voiceOf(lesson.lines[line].sp) });
+    }
   }, [lesson, prefs.speed]);
 
   const focusFirstOpen = useCallback((line: number) => {
@@ -355,7 +388,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
               {lesson.lines.map((l, i) => (
                 <li key={i}>
                   <button type="button" onClick={() => play(i)} className="flex w-full gap-2 rounded-lg bg-[var(--ui-surface)] p-2.5 text-left">
-                    <span className="mt-1 shrink-0 rounded bg-[var(--ui-soft)] px-1.5 text-[11px] font-bold" lang="ja">{speakerTag(l)}</span>
+                    {speakerTag(l) && <span className="mt-1 shrink-0 rounded bg-[var(--ui-soft)] px-1.5 text-[11px] font-bold" lang="ja">{speakerTag(l)}</span>}
                     <span className="min-w-0">
                       <span lang="ja" className="block font-jp leading-[2.2]">{(chunks[i] || []).map((c, k) => <Ruby key={k} parts={c.parts} />)}</span>
                       {l.vi && <span className="block text-xs text-[var(--ui-muted)]">{l.vi}</span>}
@@ -372,7 +405,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
                 className="grid h-9 w-9 place-items-center rounded-full bg-[var(--ui-primary)] text-[var(--ui-on-primary)]">
                 {playing && playing.line === current ? <Pause className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
               </button>
-              <span className={`rounded px-1.5 py-0.5 font-jp ${line.sp === 'F' ? 'bg-[var(--ui-tint)] text-[var(--ui-primary)]' : 'bg-[var(--ui-soft)]'}`} lang="ja">{speakerTag(line)}</span>
+              {speakerTag(line) && <span className={`rounded px-1.5 py-0.5 font-jp ${line.sp === 'F' ? 'bg-[var(--ui-tint)] text-[var(--ui-primary)]' : 'bg-[var(--ui-soft)]'}`} lang="ja">{speakerTag(line)}</span>}
               <span>文 {current + 1}/{lesson.lines.length} · {isFiller ? 'câu đệm' : `${lineHidden.size} ô trống`}</span>
             </div>
 

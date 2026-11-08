@@ -2,8 +2,9 @@
 import type { JaToken } from './jaWords';
 import { alignWordFurigana, type FuriganaPart } from './japaneseUtils';
 
-export interface DictationLine { sp: 'M' | 'F' | 'N'; who: string; ja: string; vi?: string }
-export interface DictationLesson { id: string; level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1'; source: string; q: string; lines: DictationLine[] }
+/** sp: male / female / narrator voice for TTS; R = a real recording (`t` is its [start, end] in `lesson.audio`). */
+export interface DictationLine { sp: 'M' | 'F' | 'N' | 'R'; who: string; ja: string; vi?: string; t?: [number, number] }
+export interface DictationLesson { id: string; level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1'; source: string; q: string; lines: DictationLine[]; audio?: string }
 
 /** One word as heard: a content token with its endings (話して/い/ます → 話しています). */
 export interface DictationChunk { text: string; reading: string; parts: FuriganaPart[]; blankable: boolean }

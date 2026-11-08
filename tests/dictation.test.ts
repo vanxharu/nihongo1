@@ -49,6 +49,6 @@ test('lesson data: every lesson has lines, voices and a level', () => {
   for (const l of list) {
     assert.match(l.level, /^N[1-5]$/);
     assert.ok(l.lines.length >= 3, l.id);
-    for (const line of l.lines) { assert.match(line.sp, /^[MFN]$/); assert.ok(line.ja.length > 0); assert.ok(line.vi, `no translation: ${line.ja}`); }
+    for (const line of l.lines) { assert.match(line.sp, /^[MFNR]$/); if (line.sp === 'R') assert.ok(l.audio && line.t && line.t[1] > line.t[0], l.id); assert.ok(line.ja.length > 0); assert.ok(line.vi, `no translation: ${line.ja}`); }
   }
 });
