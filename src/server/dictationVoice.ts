@@ -3,7 +3,7 @@
 // endpoint cannot be used as a general TTS service. Responses are immutable and cached by the CDN/browser.
 import type { Request, Response } from 'express';
 import LESSONS from '../data/dictationLessons.json';
-import { getGeminiClient } from './llm.js';
+import { getGeminiClient, DEFAULT_GEMINI_MODEL } from './llm.js';
 import { lineHash } from '../utils/lineHash.js';
 
 type Line = { sp: string; who: string; ja: string; audio?: string; t?: number[] };
@@ -50,18 +50,19 @@ async function generate(text: string, voice: string, narrator: boolean): Promise
     ? 'Read this like the clear, calm announcer of a JLPT listening test'
     : 'Say this naturally, as one line of an everyday Japanese conversation, at a calm pace';
   let lastError: unknown;
-  for (const model of MODELS) {
+  // Newest model first (3.8: verbatim text + style metadata), then the older prompt-styled models.
+  const attempts: [string, any, any][] = [
+    ['gemini-3.8-flash-tts', [{ role: 'user', parts: [{ text, speech_metadata: { style: narrator ? 'clear, calm test announcer' : 'natural, calm everyday conversation' } }] }], { voice }],
+    ...MODELS.map(m => [m, [{ parts: [{ text: `${style}: ${text}` }] }], { prebuiltVoiceConfig: { voiceName: voice } }] as [string, any, any]),
+  ];
+  for (const [model, contents, voiceConfig] of attempts) {
     try {
-      const res = await ai.models.generateContent({
-        model,
-        contents: [{ parts: [{ text: `${style}: ${text}` }] }],
-        config: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
-      });
+      const res = await ai.models.generateContent({ model, contents, config: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig } } as any });
       const part = res.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
       if (!part?.inlineData?.data) throw new Error('no audio in response');
       const rate = Number(/rate=(\d+)/.exec(part.inlineData.mimeType || '')?.[1]) || 24000;
       return wav(Buffer.from(part.inlineData.data, 'base64'), rate);
-    } catch (e) { lastError = e; }
+    } catch (e) { lastError = e; console.warn('dictation voice model failed', model, String((e as any)?.message || e).slice(0, 200)); }
   }
   throw lastError;
 }
@@ -108,7 +109,7 @@ export async function dictationTranscribe(req: Request, res: Response) {
     });
     const ai = getGeminiClient(process.env.GEMINI_API_KEY || '');
     const out = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: DEFAULT_GEMINI_MODEL,
       contents: [{ parts: [
         { inlineData: { mimeType: 'audio/mp3', data: Buffer.from(mp3).toString('base64') } },
         { text: 'Transcribe this Japanese JLPT listening recording exactly as spoken, in Japanese only. Put every utterance (each sentence or each turn of a speaker, and every announcement such as 一番 or the question) on its own line, in order. No speaker names, no timestamps, no translation, no extra text.' },
