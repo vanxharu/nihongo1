@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { pickWordOfDay, WeekStrip } from '../src/components/home/HomeToday';
 import { TANGO_N4_VOCABULARY } from '../src/data/tangoN4Vocab';
-import { localDateStr } from '../src/utils/localDate';
+import { vnDate } from '../src/utils/streak';
 
 test('word of the day is stable within a day and changes the next day', () => {
   const a = pickWordOfDay(TANGO_N4_VOCABULARY, '2026-10-27');
@@ -15,7 +15,7 @@ test('word of the day is stable within a day and changes the next day', () => {
 });
 
 test('week strip marks today as studied and counts it', () => {
-  const html = renderToStaticMarkup(<WeekStrip userProfile={{ studyDays: [localDateStr()], streak: 3 } as any} />);
+  const html = renderToStaticMarkup(<WeekStrip userProfile={{ studyDays: [vnDate()], streak: 3 } as any} />);
   assert.match(html, /1\/7 ngày · chuỗi 3 ngày/);
 });
 

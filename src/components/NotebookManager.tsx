@@ -50,6 +50,7 @@ import HoldButton from './ui/HoldButton';
 import SlidingTabs from './ui/SlidingTabs';
 import { toast } from './ui/Toasts';
 import { useEscape } from '../hooks/useEscape';
+import { shuffled, pickDistractors } from '../utils/quizShuffle';
 
 interface NotebookManagerProps {
   onStudyReward?: (activity: string, amount: number) => boolean;
@@ -182,8 +183,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
   const handleShuffleCards = () => {
     setIsFlipped(false);
     setCurrentCardIndex(0);
-    const shuffled = [...words].sort(() => Math.random() - 0.5);
-    setWords(shuffled);
+    setWords(shuffled(words));
   };
 
   // Play audio on card change
@@ -197,13 +197,8 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
   const quizQuestions = useMemo(() => {
     if (filteredWords.length < 2) return [];
     return filteredWords.slice(0, 15).map(target => {
-      const otherWords = words.filter(w => w.id !== target.id);
-      const wrongPool = otherWords.length >= 3 ? otherWords : words;
-      const shuffledWrongs = [...wrongPool].sort(() => Math.random() - 0.5).slice(0, 3);
-      const options = [target.meaning, ...shuffledWrongs.map(w => w.meaning)]
-        .filter((v, i, a) => a.indexOf(v) === i)
-        .slice(0, 4)
-        .sort(() => Math.random() - 0.5);
+      // Distractors: other words' meanings (never the target's own), in an unbiased random order.
+      const options = shuffled([target.meaning, ...pickDistractors(words.filter(w => w.id !== target.id).map(w => w.meaning), target.meaning)]);
       
       const correctIndex = options.indexOf(target.meaning);
       return {

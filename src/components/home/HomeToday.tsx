@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Volume2 } from 'lucide-react';
 import type { JLPTLevel, UserProfile, VocabularyItem } from '../../types';
-import { localDateStr } from '../../utils/localDate';
+import { vnDate, addDays } from '../../utils/streak';
 import { speakJapanese } from '../../utils/audio';
 import VocabularyIllustration, { getVocabularyIllustration } from '../VocabularyIllustration';
 
@@ -16,15 +16,13 @@ const dayNumber = (ymd: string) => {
 
 /** T2–CN dots for the current week, filled on days found in studyDays. */
 export function WeekStrip({ userProfile }: { userProfile: UserProfile }) {
-  const today = new Date();
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  // Same calendar as study days and the streak: Vietnam time.
+  const todayStr = vnDate();
+  const weekday = (new Date(`${todayStr}T00:00:00Z`).getUTCDay() + 6) % 7; // 0 = Monday
+  const monday = addDays(todayStr, -weekday);
   const studied = new Set(userProfile.studyDays || []);
-  const todayStr = localDateStr(today);
   const days = WEEK.map((label, i) => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + i);
-    const ymd = localDateStr(d);
+    const ymd = addDays(monday, i);
     return { label, ymd, done: studied.has(ymd), isToday: ymd === todayStr, future: ymd > todayStr };
   });
   const count = days.filter(d => d.done).length;
@@ -73,7 +71,7 @@ export function WordOfDay({ level }: { level: JLPTLevel | 'BIZ' }) {
   const [word, setWord] = useState<VocabularyItem>();
   useEffect(() => {
     let live = true;
-    loadDeck(level).then(deck => { if (live) setWord(pickWordOfDay(deck, localDateStr())); }).catch(() => {});
+    loadDeck(level).then(deck => { if (live) setWord(pickWordOfDay(deck, vnDate())); }).catch(() => {});
     return () => { live = false; };
   }, [level]);
   if (!word) return null;

@@ -23,8 +23,10 @@ export function calculateSRS(
       interval = Math.round(interval * easeFactor);
     }
     repetitions += 1;
-    easeFactor = Math.max(1.3, easeFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
   }
+  // SM-2 updates the ease factor after every answer: a wrong answer makes the card come back more often
+  // (before, only right answers changed it, so cards that kept failing were spaced like easy ones).
+  easeFactor = Math.max(1.3, easeFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
 
   const nextReviewDate = new Date();
   nextReviewDate.setDate(nextReviewDate.getDate() + interval);

@@ -1,8 +1,8 @@
-import { localDateStr } from './localDate';
+import { vnDate } from './streak';
 
 export type Skill = 'vocab' | 'grammar' | 'kanji';
 type Tally = Record<Skill, [number, number]>; // [đúng, tổng]
-const key = () => `nhai_daily_acc_v1_${localDateStr()}`;
+const key = () => `nhai_daily_acc_v1_${vnDate()}`;
 const skillOf = (path: string): Skill | null =>
   /tango|vocab/.test(path) ? 'vocab' : /bunpo|grammar/.test(path) ? 'grammar' : /kanji/.test(path) ? 'kanji' : null;
 

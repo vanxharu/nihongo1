@@ -17,7 +17,7 @@ import { isBlankImage } from '../utils/blankImage';
 import { auth } from '../lib/firebase';
 import { UserProfile } from '../types';
 
-import { localDateStr } from '../utils/localDate';
+import { vnDate } from '../utils/streak';
 export const getAuthPlatform = (): 'pwa' | 'mobile' | 'desktop' => {
   if (typeof window === 'undefined') return 'desktop';
   const isPwa = window.matchMedia?.('(display-mode: standalone)')?.matches || (window.navigator as any)?.standalone === true;
@@ -377,8 +377,8 @@ const parseDbUser = (dbData: any): UserProfile => {
       xp: 0,
       streak: 1,
       coins: 0,
-      lastActiveDate: localDateStr(),
-      studyDays: [localDateStr()],
+      lastActiveDate: vnDate(),
+      studyDays: [], // a study day is a day with XP; a new account has none yet
       completedLessons: [],
       vocabStatus: {},
       grammarStatus: {},

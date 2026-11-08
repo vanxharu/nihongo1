@@ -2137,7 +2137,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
 
     // Shadowing chips
     const chips = splitJapaneseSentence(currentItem.exampleSentence);
-    setShadowingChips([...chips].sort(() => Math.random() - 0.5));
+    setShadowingChips(shuffled(chips));
     setShadowingSelectedIndices([]);
     setShadowingIsCorrect(null);
 
