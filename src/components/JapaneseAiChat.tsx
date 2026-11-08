@@ -1522,7 +1522,7 @@ export default function JapaneseAiChat({ onBack }: JapaneseAiChatProps = {}) {
                             </button>
                           </div>
 
-                          <span className="text-[10px] text-slate-400 font-mono ml-auto">
+                          <span className="text-[10px] text-slate-400 font-mono ml-auto whitespace-nowrap shrink-0">
                             {m.timestamp}
                           </span>
                         </div>
@@ -1530,7 +1530,7 @@ export default function JapaneseAiChat({ onBack }: JapaneseAiChatProps = {}) {
 
                       {/* User message timestamp */}
                       {!isAi && (
-                        <div className="flex justify-end pt-1 text-[10px] text-blue-100 font-mono">
+                        <div className="flex justify-end pt-1 text-[10px] text-blue-100 font-mono whitespace-nowrap">
                           {m.timestamp}
                         </div>
                       )}

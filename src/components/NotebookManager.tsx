@@ -346,13 +346,13 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
       </div>
 
       {/* Mode Navigation Tabs (List, Flashcard, Quiz, Presets) */}
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-        <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800/80 rounded-lg">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+        <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800/80 rounded-lg min-w-0 overflow-x-auto [scrollbar-width:none]">
           <button
             id="tab-mode-list"
             type="button"
             onClick={() => setActiveTab('list')}
-            className={`px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+            className={`px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'list'
                 ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
@@ -365,7 +365,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
             id="tab-mode-flashcard"
             type="button"
             onClick={() => { setActiveTab('flashcard'); setIsFlipped(false); }}
-            className={`px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+            className={`px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'flashcard'
                 ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
@@ -378,7 +378,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
             id="tab-mode-quiz"
             type="button"
             onClick={() => { setActiveTab('quiz'); handleResetQuiz(); }}
-            className={`px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+            className={`px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'quiz'
                 ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
@@ -391,7 +391,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
             id="tab-mode-presets"
             type="button"
             onClick={() => setActiveTab('presets')}
-            className={`px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+            className={`px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'presets'
                 ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
