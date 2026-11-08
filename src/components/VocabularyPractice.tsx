@@ -4061,7 +4061,7 @@ if (loading) {
             </div>
           );
         })() : (
-        <div className="grid grid-cols-7 gap-0.5 p-0.5 bg-[#151a2e] rounded-xl sm:rounded-2xl border border-[#2b3353] shadow-inner">
+        <div className="vocab-mode-tabs grid grid-cols-7 gap-0.5 p-0.5 bg-[#151a2e] rounded-xl sm:rounded-2xl border border-[#2b3353] shadow-inner">
           <button 
             type="button"
             onClick={() => handleSwitchMode('flashcard')} 

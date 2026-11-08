@@ -13,7 +13,9 @@ export default function SlidingTabs<T extends string>({ value, onChange, items, 
           role="tab"
           aria-selected={value === k}
           onClick={() => onChange(k)}
-          className={`relative px-3.5 py-1.5 text-xs font-bold rounded-full transition-colors ${value === k ? 'text-[color:var(--ui-accent-contrast,#fff)]' : 'text-[color:var(--ui-muted)]'}`}
+          type="button"
+          style={{ color: value === k ? 'var(--ui-accent-contrast, #1b1407)' : 'var(--ui-muted)' }}
+          className="relative px-3.5 py-1.5 text-xs font-bold rounded-full transition-colors whitespace-nowrap"
         >
           {value === k && (
             <motion.span layoutId={`pill-${id}`} className="absolute inset-0 rounded-full bg-[color:var(--ui-accent)]" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />
