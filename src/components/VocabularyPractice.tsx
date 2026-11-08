@@ -700,6 +700,8 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
   const businessMode = !kanjiMode && !myMode && !initialLevel && userProfile.studyTrack === 'business';
   const [vocabData, setVocabData] = useState<VocabularyItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
 
 
@@ -730,7 +732,8 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       }
       if (kanjiMode) {
         const r = await safeFetchJson<KanjiRow[]>('/api/kanji-master');
-        if (isMounted) { setVocabData(r.ok && Array.isArray(r.data) ? kanjiRowsToVocab(r.data).map(v => sanitizeVocabItem(v)) : []); setLoading(false); }
+        const ok = r.ok && Array.isArray(r.data);
+        if (isMounted) { setVocabData(ok ? kanjiRowsToVocab(r.data!).map(v => sanitizeVocabItem(v)) : []); setLoadError(!ok); setLoading(false); }
         return;
       }
       try {
@@ -760,7 +763,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       isMounted = false;
       cleanup();
     };
-  }, [kanjiMode, myMode, businessMode]);
+  }, [kanjiMode, myMode, businessMode, reloadKey]);
 
 
   const { user } = useAuth();
@@ -2916,6 +2919,20 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
 
 if (loading) {
     return <div className="flex items-center justify-center h-full"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div></div>;
+  }
+
+  if (loadError && lessonItems.length === 0) {
+    // The kanji lessons come from the server: say so and offer a retry instead of "no lessons for this level".
+    return (
+      <div className="p-8 text-center bg-white border border-slate-100 rounded-[2rem] shadow-xs max-w-2xl mx-auto my-12">
+        <HelpCircle className="w-12 h-12 text-slate-600 mx-auto mb-4" />
+        <h3 className="text-xl font-bold text-slate-950 mb-2">Không tải được dữ liệu Kanji</h3>
+        <p className="text-slate-500 mb-6">Kiểm tra kết nối mạng rồi thử lại.</p>
+        <button onClick={() => { setLoading(true); setReloadKey(k => k + 1); }} className="px-5 py-2.5 bg-slate-600 hover:bg-slate-500 text-white rounded-xl font-bold text-sm transition-all shadow-md">
+          Thử lại
+        </button>
+      </div>
+    );
   }
 
   if (lessonItems.length === 0) {
