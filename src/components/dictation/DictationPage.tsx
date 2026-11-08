@@ -28,6 +28,16 @@ const waveBars = (text: string) => {
   });
 };
 const voiceUrl = (lesson: DictationLesson, i: number) => `/api/dictation/voice?l=${encodeURIComponent(lesson.id)}&i=${i}&h=${lineHash(lesson.lines[i].ja)}`;
+/** Gemini clip of a lesson line, fetched once (fetch carries the learner's own key, if any). */
+function voiceClip(lesson: DictationLesson, i: number, cache: Record<string, Promise<HTMLAudioElement>>) {
+  const url = voiceUrl(lesson, i);
+  const job = cache[url] ||= fetch(url).then(r => {
+    if (!r.ok || !(r.headers.get('content-type') || '').startsWith('audio')) throw new Error(String(r.status));
+    return r.blob();
+  }).then(b => Object.assign(new Audio(URL.createObjectURL(b)), { preload: 'auto' }));
+  job.catch(() => { delete cache[url]; });
+  return job;
+}
 const voiceOf = (sp: string) => (sp === 'F' ? 'nanami' : 'keita');
 const speakerTag = (line: DictationLesson['lines'][number]) => (line.sp === 'R' ? '' : line.sp === 'N' ? 'Dẫn' : line.who || (line.sp === 'M' ? 'A' : 'B'));
 
@@ -168,8 +178,9 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
   const [finished, setFinished] = useState<{ pct: number; reward: boolean } | null>(null);
   const speech = useRef<JapaneseSpeechHandle | null>(null);
   const recording = useRef<HTMLAudioElement | null>(null);
-  const clips = useRef<Record<string, HTMLAudioElement>>({});
+  const clips = useRef<Record<string, Promise<HTMLAudioElement>>>({});
   const geminiDown = useRef(false);
+  const [voiceLoading, setVoiceLoading] = useState(false);
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const composing = useRef(false);
   const ratio = prefs.ratio;
@@ -213,9 +224,15 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
     // Gemini voice (generated once per line, then cached); the browser/Azure voice if it is unavailable.
     const fallback = () => { geminiDown.current = true; speech.current = speakJapanese(text, prefs.speed, done, { isSentence: true, voice: voiceOf(lesson.lines[line].sp) }); };
     if (geminiDown.current) { fallback(); return; }
-    const clip = (i: number) => { const url = voiceUrl(lesson, i); return (clips.current[url] ||= Object.assign(new Audio(url), { preload: 'auto' })); };
-    speech.current = playClip(clip(line), 0, Number.POSITIVE_INFINITY, prefs.speed + 0.15, done, fallback);
-    if (line + 1 < lesson.lines.length) clip(line + 1); // start generating the next sentence
+    let cancelled = false;
+    speech.current = { stop: () => { cancelled = true; setVoiceLoading(false); } };
+    setVoiceLoading(true);
+    voiceClip(lesson, line, clips.current).then(el => {
+      setVoiceLoading(false);
+      if (cancelled) return;
+      speech.current = playClip(el, 0, Number.POSITIVE_INFINITY, prefs.speed + 0.15, done, fallback);
+    }, () => { setVoiceLoading(false); if (!cancelled) fallback(); });
+    if (line + 1 < lesson.lines.length) voiceClip(lesson, line + 1, clips.current).catch(() => {}); // prepare the next sentence
   }, [lesson, prefs.speed]);
 
   /** Focus the first unfinished blank of `line` (after `after`, wrapping), judged by `state` — the state just set, not the last render's. */
@@ -359,7 +376,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
               })}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p className="text-xs font-semibold opacity-90">文 {(playing?.line ?? current) + 1} / {lesson.lines.length} · đã xong {doneCount}</p>
+              <p className="text-xs font-semibold opacity-90">文 {(playing?.line ?? current) + 1} / {lesson.lines.length} · đã xong {doneCount}{voiceLoading ? ' · đang tạo giọng…' : ''}</p>
               <div className="ml-auto flex rounded-full bg-black/15 p-0.5" role="group" aria-label="Tốc độ đọc">
                 {SPEEDS.map(([v, label]) => (
                   <button key={v} type="button" aria-pressed={prefs.speed === v} onClick={() => setPrefs({ speed: v })}

@@ -3,10 +3,10 @@
 // endpoint cannot be used as a general TTS service. Responses are immutable and cached by the CDN/browser.
 import type { Request, Response } from 'express';
 import LESSONS from '../data/dictationLessons.json';
-import { getGeminiClient, DEFAULT_GEMINI_MODEL } from './llm.js';
+import { getGeminiClient, getLlmConfig, DEFAULT_GEMINI_MODEL } from './llm.js';
 import { lineHash } from '../utils/lineHash.js';
 
-type Line = { sp: string; who: string; ja: string; audio?: string; t?: number[] };
+type Line = { sp: string; who: string; ja: string; t?: number[] };
 type Lesson = { id: string; lines: Line[]; audio?: string };
 const lessons = new Map((LESSONS as Lesson[]).map(l => [l.id, l]));
 
@@ -45,7 +45,8 @@ const memo = new Map<string, Buffer>();
 const pending = new Map<string, Promise<Buffer>>();
 
 async function generate(text: string, voice: string, narrator: boolean): Promise<Buffer> {
-  const ai = getGeminiClient(process.env.GEMINI_API_KEY || '');
+  // The site's key, or the learner's own key (x-llm-key) when the site has none.
+  const ai = getGeminiClient(getLlmConfig().apiKey);
   const style = narrator
     ? 'Read this like the clear, calm announcer of a JLPT listening test'
     : 'Say this naturally, as one line of an everyday Japanese conversation, at a calm pace';
@@ -71,13 +72,14 @@ export async function dictationVoice(req: Request, res: Response) {
   const lesson = lessons.get(String(req.query.l || ''));
   const index = Number(req.query.i);
   const line = lesson?.lines[index];
-  if (!lesson || !line || line.audio || lesson.audio || String(req.query.h || '') !== lineHash(line.ja)) {
+  res.setHeader('Cache-Control', 'no-store'); // errors must not be cached; success overrides below
+  if (!lesson || !line || lesson.audio || String(req.query.h || '') !== lineHash(line.ja)) {
     return res.status(404).json({ error: 'Không có câu này.' });
   }
-  if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: 'Chưa cấu hình giọng Gemini.' });
   const key = `${lesson.id}:${index}:${lineHash(line.ja)}`;
   try {
     let audio = memo.get(key);
+    if (!audio && !getLlmConfig().apiKey) return res.status(503).json({ error: 'Chưa có Gemini API key.' });
     if (!audio) {
       let job = pending.get(key);
       if (!job) {
@@ -107,7 +109,7 @@ export async function dictationTranscribe(req: Request, res: Response) {
       if (!r.ok) throw new Error(`audio ${r.status}`);
       return r.arrayBuffer();
     });
-    const ai = getGeminiClient(process.env.GEMINI_API_KEY || '');
+    const ai = getGeminiClient(getLlmConfig().apiKey);
     const out = await ai.models.generateContent({
       model: DEFAULT_GEMINI_MODEL,
       contents: [{ parts: [
