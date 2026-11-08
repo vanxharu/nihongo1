@@ -1,0 +1,9 @@
+Tatoeba (https://tatoeba.org) — sentences CC BY 2.0 FR; recordings under each speaker's licence.
+Used in Nghe chép (/nghe-chep) as-is (not modified). This site is non-commercial.
+Speakers and licences:
+- huizi99 (https://tatoeba.org/user/profile/huizi99): 148 recordings, CC BY-NC 4.0
+- Mizu (https://tatoeba.org/user/profile/Mizu): 131 recordings, CC BY-NC 4.0
+- yomi (https://tatoeba.org/user/profile/yomi): 110 recordings, CC BY-NC 4.0
+- fal (https://tatoeba.org/user/profile/fal): 1 recordings, CC BY 4.0
+Per-sentence source links: scripts/tatoeba/selected.json (field "source").
+Selection script: scripts/tatoeba/fetch.py

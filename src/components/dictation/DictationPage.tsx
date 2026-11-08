@@ -159,6 +159,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
   const [finished, setFinished] = useState<{ pct: number; reward: boolean } | null>(null);
   const speech = useRef<JapaneseSpeechHandle | null>(null);
   const recording = useRef<HTMLAudioElement | null>(null);
+  const clips = useRef<Record<string, HTMLAudioElement>>({});
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const composing = useRef(false);
   const ratio = prefs.ratio;
@@ -192,8 +193,11 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
       if (all && line + 1 < lesson.lines.length) window.setTimeout(() => play(line + 1, true), 900);
       else setPlaying(null);
     };
-    const t = lesson.lines[line].t;
-    if (lesson.audio && t) {
+    const t = lesson.lines[line].t, own = lesson.lines[line].audio;
+    if (own) {
+      const el = (clips.current[own] ||= Object.assign(new Audio(own), { preload: 'auto' }));
+      speech.current = playClip(el, 0, Number.POSITIVE_INFINITY, prefs.speed + 0.15, done, () => setPlaying(null));
+    } else if (lesson.audio && t) {
       // Real recording: play this sentence's slice. "Vừa" is the recording's own pace.
       recording.current ||= Object.assign(new Audio(lesson.audio), { preload: 'auto' });
       speech.current = playClip(recording.current, t[0], t[1], prefs.speed + 0.15, done, () => setPlaying(null));
@@ -469,6 +473,14 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
           </div>
         )}
       </section>
+      {lesson.lines.some(l => l.credit) && (
+        <p className="px-1 text-[11px] leading-relaxed text-[var(--ui-muted)]">
+          Câu và ghi âm từ <a className="underline" href="https://tatoeba.org" target="_blank" rel="noreferrer">Tatoeba</a> (câu: CC BY 2.0 FR). Giọng đọc:{' '}
+          {[...new Map(lesson.lines.filter(l => l.credit).map(l => [l.credit!.by, l.credit!])).values()].map((c, i) => (
+            <React.Fragment key={c.by}>{i ? ', ' : ''}<a className="underline" href={`https://tatoeba.org/user/profile/${encodeURIComponent(c.by)}`} target="_blank" rel="noreferrer">{c.by}</a> ({c.lic})</React.Fragment>
+          ))}. Câu {current + 1}: <a className="underline" href={lesson.lines[current]?.credit?.url} target="_blank" rel="noreferrer">xem trên Tatoeba</a>.
+        </p>
+      )}
     </div>
   );
 }

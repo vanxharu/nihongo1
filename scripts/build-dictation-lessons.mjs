@@ -1,6 +1,6 @@
 // Builds src/data/dictationLessons.json (Nghe chép) from the listening scripts already in the repo.
 // Run: node scripts/build-dictation-lessons.mjs
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const collect = (node, out = []) => {
   if (Array.isArray(node)) node.forEach(n => collect(n, out));
@@ -91,6 +91,27 @@ for (const r of recorded) {
   lessons.push({ id: `rec_${r.id}`, level: 'N4', source: 'Đề mẫu JLPT · giọng thật', q, audio: r.audio, lines: r.lines.map(l => ({ sp: 'R', who: '', ja: l.ja, t: l.t })) });
 }
 
+// Tatoeba: single sentences read by native speakers (scripts/tatoeba/fetch.py), 10 per lesson, short to long.
+// Every line keeps its own clip and credit (speaker, audio licence, sentence page).
+// scripts/tatoeba/vi.json: our Vietnamese translations (by sentence id) and sentences left out.
+const ttVi = existsSync('scripts/tatoeba/vi.json') ? JSON.parse(readFileSync('scripts/tatoeba/vi.json', 'utf8')) : { vi: {}, drop: [] };
+const tidy = s => s.trim().replace(/\s+([?!.,])/g, '$1').replace(/^./, c => c.toUpperCase());
+const tatoeba = (existsSync('scripts/tatoeba/selected.json') ? JSON.parse(readFileSync('scripts/tatoeba/selected.json', 'utf8')) : [])
+  .filter(s => !ttVi.drop.includes(s.id))
+  .map(s => ({ ...s, vi: s.vi ? tidy(s.vi) : ttVi.vi[s.id] || '' }));
+for (const level of ['N5', 'N4', 'N3']) {
+  const list = tatoeba.filter(s => s.level === level).sort((a, b) => a.ja.length - b.ja.length || Number(a.id) - Number(b.id));
+  const size = 10;
+  for (let i = 0; i + 5 <= list.length; i += size) {
+    const part = list.slice(i, i + size);
+    const n = i / size + 1;
+    lessons.push({
+      id: `tt_${level.toLowerCase()}_${String(n).padStart(2, '0')}`, level, source: 'Tatoeba · giọng thật', q: `Câu ngắn ${level} · bài ${n}`,
+      lines: part.map(s => ({ sp: 'R', who: '', ja: s.ja, vi: s.vi || undefined, audio: s.audio, credit: { by: s.author, lic: s.license, url: s.source } })),
+    });
+  }
+}
+
 // Vietnamese translations of the exam scripts (scripts/dictation-vi.json, keyed by the Japanese line).
 const vi = JSON.parse(readFileSync('scripts/dictation-vi.json', 'utf8'));
 const missing = [];
@@ -103,7 +124,7 @@ if (missing.length) console.warn('No translation for', missing.length, 'lines:',
 const order = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
 // Per level: long conversations first, then the short exam scripts.
 // Per level: real recordings first, then long conversations, then the short exam scripts.
-const rank = l => (l.audio ? 2 : l.lines.length >= 10 ? 1 : 0);
+const rank = l => (l.audio ? 3 : l.lines[0]?.audio ? 2 : l.lines.length >= 10 ? 1 : 0);
 lessons.sort((a, b) => order[a.level] - order[b.level] || rank(b) - rank(a));
 writeFileSync('src/data/dictationLessons.json', JSON.stringify(lessons) + '\n');
 console.log(lessons.length, 'lessons', Object.entries(lessons.reduce((m, l) => (m[l.level] = (m[l.level] || 0) + 1, m), {})));
