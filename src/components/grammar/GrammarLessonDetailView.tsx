@@ -48,7 +48,7 @@ export const GrammarLessonDetailView: React.FC<GrammarLessonDetailViewProps> = (
   // Filter and deduplicate grammars belonging to this lesson
   const rawLessonGrammars = useMemo(() => {
     return grammars.filter(
-      g => g.level === level && (g.lessonNumber === lessonNumber || g.lessonName?.includes(`Bài ${lessonNumber}`))
+      g => g.level === level && (g.lessonNumber === lessonNumber || (new RegExp(`Bài ${lessonNumber}(?!\\d)`).test(g.lessonName || '')))
     );
   }, [grammars, level, lessonNumber]);
 

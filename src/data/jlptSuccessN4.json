@@ -430,12 +430,12 @@
     "question": "あした、二人は どこで 会いますか。",
     "hint": "",
     "options": [
-     "えきの 前",
-     "デパートの 前",
      "えいがかんの 前",
-     "こうえんの 前"
+     "こうえんの 前",
+     "えきの 前",
+     "デパートの 前"
     ],
-    "correctIndex": 1,
+    "correctIndex": 3,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.003.mp3",
     "audioScript": "男の人と 女の人が 話しています。あした、二人は どこで 会いますか。\n男：あした、ご時に 会いませんか。\n女：いいですね。どこで 会いますか。\n男：えきの 前で どうですか。\n女：デパートの 前の ほうが いいです。\n男：はい、わかりました。",
@@ -446,12 +446,12 @@
     "question": "あした、二人は どこで 会いますか。",
     "hint": "",
     "options": [
+     "こうえんの 前",
      "病院の 前",
      "本やの 前",
-     "えいがかんの 前",
-     "こうえんの 前"
+     "えいがかんの 前"
     ],
-    "correctIndex": 1,
+    "correctIndex": 2,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.004.mp3",
     "audioScript": "男の人と 女の人が 話しています。あした、二人は どこで 会いますか。\n男：あした、はち時に 会いませんか。\n女：いいですね。どこで 会いますか。\n男：病院の 前で どうですか。\n女：本やの 前の ほうが いいです。\n男：はい、わかりました。",
@@ -478,12 +478,12 @@
     "question": "あした、二人は どこで 会いますか。",
     "hint": "",
     "options": [
-     "カフェの 前",
      "ホテルの 前",
      "えいがかんの 前",
-     "こうえんの 前"
+     "こうえんの 前",
+     "カフェの 前"
     ],
-    "correctIndex": 1,
+    "correctIndex": 0,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.006.mp3",
     "audioScript": "男の人と 女の人が 話しています。あした、二人は どこで 会いますか。\n男：あした、さん時に 会いませんか。\n女：いいですね。どこで 会いますか。\n男：カフェの 前で どうですか。\n女：ホテルの 前の ほうが いいです。\n男：はい、わかりました。",
@@ -494,12 +494,12 @@
     "question": "あした、二人は どこで 会いますか。",
     "hint": "",
     "options": [
+     "こうえんの 前",
      "カフェの 前",
      "えきの 前",
-     "えいがかんの 前",
-     "こうえんの 前"
+     "えいがかんの 前"
     ],
-    "correctIndex": 1,
+    "correctIndex": 2,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.008.mp3",
     "audioScript": "男の人と 女の人が 話しています。あした、二人は どこで 会いますか。\n男：あした、ご時に 会いませんか。\n女：いいですね。どこで 会いますか。\n男：カフェの 前で どうですか。\n女：えきの 前の ほうが いいです。\n男：はい、わかりました。",
@@ -526,12 +526,12 @@
     "question": "あした、二人は どこで 会いますか。",
     "hint": "",
     "options": [
-     "えきの 前",
-     "本やの 前",
      "えいがかんの 前",
-     "こうえんの 前"
+     "こうえんの 前",
+     "えきの 前",
+     "本やの 前"
     ],
-    "correctIndex": 1,
+    "correctIndex": 3,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.010.mp3",
     "audioScript": "男の人と 女の人が 話しています。あした、二人は どこで 会いますか。\n男：あした、く時に 会いませんか。\n女：いいですね。どこで 会いますか。\n男：えきの 前で どうですか。\n女：本やの 前の ほうが いいです。\n男：はい、わかりました。",
@@ -542,12 +542,12 @@
     "question": "おとこの ひとは なにを かいましたか。",
     "hint": "",
     "options": [
-     "りんごを ひとつ",
      "りんごを ふたつ",
      "りんごを みっつ",
-     "なにも かいませんでした"
+     "なにも かいませんでした",
+     "りんごを ひとつ"
     ],
-    "correctIndex": 1,
+    "correctIndex": 0,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.011.mp3",
     "audioScript": "おとこの ひとが みせで かいものを しています。なにを かいましたか。\n男：すみません、りんごは ありますか。\n店：はい、こちらです。200円です。\n男：じゃあ、ふたつ ください。",
@@ -574,12 +574,12 @@
     "question": "おとこの ひとは なにを かいましたか。",
     "hint": "",
     "options": [
+     "なにも かいませんでした",
      "ぎゅうにゅうを ひとつ",
      "ぎゅうにゅうを ふたつ",
-     "ぎゅうにゅうを みっつ",
-     "なにも かいませんでした"
+     "ぎゅうにゅうを みっつ"
     ],
-    "correctIndex": 1,
+    "correctIndex": 2,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.013.mp3",
     "audioScript": "おとこの ひとが みせで かいものを しています。なにを かいましたか。\n男：すみません、ぎゅうにゅうは ありますか。\n店：はい、こちらです。180円です。\n男：じゃあ、ふたつ ください。",
@@ -590,12 +590,12 @@
     "question": "おとこの ひとは なにを かいましたか。",
     "hint": "",
     "options": [
-     "お茶を ひとつ",
-     "お茶を ふたつ",
      "お茶を みっつ",
-     "なにも かいませんでした"
+     "なにも かいませんでした",
+     "お茶を ひとつ",
+     "お茶を ふたつ"
     ],
-    "correctIndex": 1,
+    "correctIndex": 3,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.014.mp3",
     "audioScript": "おとこの ひとが みせで かいものを しています。なにを かいましたか。\n男：すみません、お茶は ありますか。\n店：はい、こちらです。120円です。\n男：じゃあ、ふたつ ください。",
@@ -606,12 +606,12 @@
     "question": "おとこの ひとは なにを かいましたか。",
     "hint": "",
     "options": [
-     "みずを ひとつ",
      "みずを ふたつ",
      "みずを みっつ",
-     "なにも かいませんでした"
+     "なにも かいませんでした",
+     "みずを ひとつ"
     ],
-    "correctIndex": 1,
+    "correctIndex": 0,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.015.mp3",
     "audioScript": "おとこの ひとが みせで かいものを しています。なにを かいましたか。\n男：すみません、みずは ありますか。\n店：はい、こちらです。100円です。\n男：じゃあ、ふたつ ください。",
@@ -638,12 +638,12 @@
     "question": "おとこの ひとは なにを かいましたか。",
     "hint": "",
     "options": [
+     "なにも かいませんでした",
      "くつを ひとつ",
      "くつを ふたつ",
-     "くつを みっつ",
-     "なにも かいませんでした"
+     "くつを みっつ"
     ],
-    "correctIndex": 1,
+    "correctIndex": 2,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.017.mp3",
     "audioScript": "おとこの ひとが みせで かいものを しています。なにを かいましたか。\n男：すみません、くつは ありますか。\n店：はい、こちらです。5000円です。\n男：じゃあ、ふたつ ください。",
@@ -654,12 +654,12 @@
     "question": "おとこの ひとは なにを かいましたか。",
     "hint": "",
     "options": [
-     "シャツを ひとつ",
-     "シャツを ふたつ",
      "シャツを みっつ",
-     "なにも かいませんでした"
+     "なにも かいませんでした",
+     "シャツを ひとつ",
+     "シャツを ふたつ"
     ],
-    "correctIndex": 1,
+    "correctIndex": 3,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.018.mp3",
     "audioScript": "おとこの ひとが みせで かいものを しています。なにを かいましたか。\n男：すみません、シャツは ありますか。\n店：はい、こちらです。2500円です。\n男：じゃあ、ふたつ ください。",
@@ -670,12 +670,12 @@
     "question": "おとこの ひとは なにを かいましたか。",
     "hint": "",
     "options": [
-     "ぼうしを ひとつ",
      "ぼうしを ふたつ",
      "ぼうしを みっつ",
-     "なにも かいませんでした"
+     "なにも かいませんでした",
+     "ぼうしを ひとつ"
     ],
-    "correctIndex": 1,
+    "correctIndex": 0,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.019.mp3",
     "audioScript": "おとこの ひとが みせで かいものを しています。なにを かいましたか。\n男：すみません、ぼうしは ありますか。\n店：はい、こちらです。1500円です。\n男：じゃあ、ふたつ ください。",
@@ -686,12 +686,12 @@
     "question": "おとこの ひとは なにを かいましたか。",
     "hint": "",
     "options": [
-     "じてんしゃを ひとつ",
      "じてんしゃを ふたつ",
      "じてんしゃを みっつ",
-     "なにも かいませんでした"
+     "なにも かいませんでした",
+     "じてんしゃを ひとつ"
     ],
-    "correctIndex": 1,
+    "correctIndex": 0,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.020.mp3",
     "audioScript": "おとこの ひとが みせで かいものを しています。なにを かいましたか。\n男：すみません、じてんしゃは ありますか。\n店：はい、こちらです。12000円です。\n男：じゃあ、ふたつ ください。",
@@ -702,12 +702,12 @@
     "question": "おとこの ひとは なにに ついて はなしていますか。",
     "hint": "",
     "options": [
-     "day after tomorrow",
      "てんき",
      "りょこう",
-     "しごと"
+     "しごと",
+     "day after tomorrow"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.021.mp3",
     "audioScript": "あさっては とても いいです。",
@@ -718,12 +718,12 @@
     "question": "おとこの ひとは なにに ついて はなしていますか。",
     "hint": "",
     "options": [
-     "evening",
-     "てんき",
      "りょこう",
-     "しごと"
+     "しごと",
+     "evening",
+     "てんき"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.022.mp3",
     "audioScript": "ゆうがたは とても いいです。",
@@ -734,12 +734,12 @@
     "question": "おとこの ひとは なにに ついて はなしていますか。",
     "hint": "",
     "options": [
+     "しごと",
      "company employee",
      "てんき",
-     "りょこう",
-     "しごと"
+     "りょこう"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.023.mp3",
     "audioScript": "会社員は とても いいです。",
@@ -766,12 +766,12 @@
     "question": "おとこの ひとは なにに ついて はなしていますか。",
     "hint": "",
     "options": [
-     "grandmother, elderly woman",
      "てんき",
      "りょこう",
-     "しごと"
+     "しごと",
+     "grandmother, elderly woman"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.025.mp3",
     "audioScript": "おばあさんは とても いいです。",
@@ -782,12 +782,12 @@
     "question": "おとこの ひとは なにに ついて はなしていますか。",
     "hint": "",
     "options": [
-     "woman",
-     "てんき",
      "りょこう",
-     "しごと"
+     "しごと",
+     "woman",
+     "てんき"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.026.mp3",
     "audioScript": "女は とても いいです。",
@@ -798,12 +798,12 @@
     "question": "おとこの ひとは なにに ついて はなしていますか。",
     "hint": "",
     "options": [
+     "しごと",
      "mouth",
      "てんき",
-     "りょこう",
-     "しごと"
+     "りょこう"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.027.mp3",
     "audioScript": "くちは とても いいです。",
@@ -830,12 +830,12 @@
     "question": "おとこの ひとは なにに ついて はなしていますか。",
     "hint": "",
     "options": [
-     "parents",
      "てんき",
      "りょこう",
-     "しごと"
+     "しごと",
+     "parents"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.029.mp3",
     "audioScript": "りょうしんは とても いいです。",
@@ -846,12 +846,12 @@
     "question": "おとこの ひとは なにに ついて はなしていますか。",
     "hint": "",
     "options": [
+     "しごと",
      "this morning",
      "てんき",
-     "りょこう",
-     "しごと"
+     "りょこう"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "choukai",
     "audioUrl": "/audio/jlptsuccess/n4.listen.030.mp3",
     "audioScript": "けさは とても いいです。",
@@ -873,12 +873,12 @@
     "question": "母は毎日私に弁当を（　　）。",
     "hint": "",
     "options": [
-     "作ってくれます",
-     "作ってあげます",
      "作ってもらいます",
-     "作ってくれません"
+     "作ってくれません",
+     "作ってくれます",
+     "作ってあげます"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "Người khác làm cho 「tôi」 → 〜てくれる."
    },
@@ -887,12 +887,12 @@
     "question": "辞書を（　　）、自分の力で考えてみてください。",
     "hint": "",
     "options": [
-     "見ないで",
      "見なくて",
      "見ないと",
-     "見なければ"
+     "見なければ",
+     "見ないで"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "〜ないで＝không … mà …."
    },
@@ -915,12 +915,12 @@
     "question": "大切な写真を（　　）。",
     "hint": "",
     "options": [
+     "なくすところです",
      "なくしてしまいました",
      "なくしてみました",
-     "なくしておきました",
-     "なくすところです"
+     "なくしておきました"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜てしまう＝lỡ … mất (tiếc nuối)."
    },
@@ -929,12 +929,12 @@
     "question": "このケーキ、（　　）？",
     "hint": "",
     "options": [
-     "食べてみてください",
-     "食べてしまいます",
      "食べておきます",
-     "食べたばかりです"
+     "食べたばかりです",
+     "食べてみてください",
+     "食べてしまいます"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜てみる＝thử …."
    },
@@ -943,12 +943,12 @@
     "question": "天気がいいと、富士山（　　）。",
     "hint": "",
     "options": [
-     "が見えます",
      "を見ます",
      "が聞こえます",
-     "を話せます"
+     "を話せます",
+     "が見えます"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "見える＝nhìn thấy được (tự hiện ra trong tầm mắt)."
    },
@@ -971,12 +971,12 @@
     "question": "（　　）も、毎日運動しています。",
     "hint": "",
     "options": [
+     "忙しいなくて",
      "忙しくて",
      "忙しいたら",
-     "忙しくば",
-     "忙しいなくて"
+     "忙しくば"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜ても＝dù … cũng …."
    },
@@ -985,12 +985,12 @@
     "question": "もっと早く（　　）よかった。",
     "hint": "",
     "options": [
-     "起きれば",
-     "起きても",
      "起きるところだった",
-     "起きるはずだった"
+     "起きるはずだった",
+     "起きれば",
+     "起きても"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜ばよかった＝giá mà … thì tốt (hối tiếc)."
    },
@@ -1013,12 +1013,12 @@
     "question": "母は私に部屋を（　　）。",
     "hint": "",
     "options": [
-     "掃除させました",
      "掃除されました",
      "掃除してくれました",
-     "掃除してもらいました"
+     "掃除してもらいました",
+     "掃除させました"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "Sai khiến: 〜させる＝bắt/cho … làm."
    },
@@ -1027,12 +1027,12 @@
     "question": "彼は（　　）疲れているようです。",
     "hint": "",
     "options": [
+     "とてもはずで",
      "とても",
      "とてもそうで",
-     "とてもらしいで",
-     "とてもはずで"
+     "とてもらしいで"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜ようだ＝có vẻ … (suy đoán); とても bổ nghĩa cho 疲れている."
    },
@@ -1055,12 +1055,12 @@
     "question": "週末は山に（　　）つもりです。",
     "hint": "",
     "options": [
-     "登る",
      "登るはずだ",
      "登るようだ",
-     "登ったそうだ"
+     "登ったそうだ",
+     "登る"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "〜つもり＝dự định …."
    },
@@ -1069,12 +1069,12 @@
     "question": "今ご飯を（　　）ところです。",
     "hint": "",
     "options": [
-     "食べている",
-     "食べたばかりだ",
      "食べたことがある",
-     "食べてしまう"
+     "食べてしまう",
+     "食べている",
+     "食べたばかりだ"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜ているところ＝đang …."
    },
@@ -1083,12 +1083,12 @@
     "question": "さっき昼ご飯を（　　）。",
     "hint": "",
     "options": [
+     "食べるはずです",
      "食べたばかりです",
      "食べているところです",
-     "食べてみます",
-     "食べるはずです"
+     "食べてみます"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜たばかり＝vừa mới …."
    },
@@ -1111,12 +1111,12 @@
     "question": "今日は傘を（　　）もいいです。",
     "hint": "",
     "options": [
-     "持って行かなくて",
      "持って行かなければなりません",
      "持って行ってはいけません",
-     "持って行くところだ"
+     "持って行くところだ",
+     "持って行かなくて"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "〜なくてもいい＝không … cũng được."
    },
@@ -1125,12 +1125,12 @@
     "question": "日本語が（　　）ようになりました。",
     "hint": "",
     "options": [
-     "話せる",
      "話すそうだ",
      "話されよう",
-     "話してみる"
+     "話してみる",
+     "話せる"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "〜ようになる＝trở nên có thể …."
    },
@@ -1153,12 +1153,12 @@
     "question": "このラーメンは（　　）すぎます。",
     "hint": "",
     "options": [
+     "熱すぎることだ",
      "熱",
      "熱なさ",
-     "熱くて",
-     "熱すぎることだ"
+     "熱くて"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜すぎる＝quá …; 熱い→熱すぎる."
    },
@@ -1167,12 +1167,12 @@
     "question": "旅行の前に、切符を（　　）。",
     "hint": "",
     "options": [
-     "買っておきます",
-     "買ってみます",
      "買ってしまいます",
-     "買ったばかりです"
+     "買ったばかりです",
+     "買っておきます",
+     "買ってみます"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜ておく＝làm sẵn/chuẩn bị trước."
    },
@@ -1195,12 +1195,12 @@
     "question": "先生に作文を（　　）。",
     "hint": "",
     "options": [
+     "直さなかった",
      "直してもらった",
      "直してくれた",
-     "直してあげた",
-     "直さなかった"
+     "直してあげた"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "に＋〜てもらう＝nhờ ai đó làm cho tôi."
    },
@@ -1209,12 +1209,12 @@
     "question": "一人で全部（　　）。",
     "hint": "",
     "options": [
-     "食べられる",
-     "食べさせる",
      "食べたい",
-     "食べる"
+     "食べる",
+     "食べられる",
+     "食べさせる"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "Thể khả năng nhóm 2: bỏ る＋られる."
    },
@@ -1223,12 +1223,12 @@
     "question": "この漢字が（　　）。",
     "hint": "",
     "options": [
-     "読める",
      "読まれる",
      "読ませる",
-     "読みたい"
+     "読みたい",
+     "読める"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "Thể khả năng nhóm 1: đuôi đổi sang cột え (読む→読める)."
    },
@@ -1251,12 +1251,12 @@
     "question": "私は先生に（　　）。",
     "hint": "",
     "options": [
-     "ほめられた",
-     "ほめた",
      "ほめさせる",
-     "ほめれる"
+     "ほめれる",
+     "ほめられた",
+     "ほめた"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "Bị động: 先生に＋られる＝bị/được thầy …."
    },
@@ -1265,12 +1265,12 @@
     "question": "昨日、母は弟に野菜を（　　）。",
     "hint": "",
     "options": [
+     "食べさせる",
      "食べさせた",
      "食べられた",
-     "食べた",
-     "食べさせる"
+     "食べた"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "Sai khiến nhóm 2: bỏ る＋させる (bắt … làm)."
    },
@@ -1293,12 +1293,12 @@
     "question": "京都に行く（　　）、清水寺がおすすめです。",
     "hint": "",
     "options": [
-     "なら",
-     "と",
      "ば",
-     "たら"
+     "たら",
+     "なら",
+     "と"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜なら＝nếu nói đến … (đi kèm gợi ý/nhận định)."
    },
@@ -1307,12 +1307,12 @@
     "question": "雨が（　　）、試合をします。",
     "hint": "",
     "options": [
+     "降るなら",
      "降っても",
      "降ると",
-     "降れば",
-     "降るなら"
+     "降れば"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜ても＝dù … cũng …."
    },
@@ -1335,12 +1335,12 @@
     "question": "このケーキ、（　　）ね。",
     "hint": "",
     "options": [
-     "おいしそうだ",
      "おいしいそうだ",
      "おいしかったそうだ",
-     "おいしそうな"
+     "おいしそうな",
+     "おいしそうだ"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "様態のそうだ: bỏ い＋そうだ＝trông có vẻ …."
    },
@@ -1349,12 +1349,12 @@
     "question": "彼は真面目だから、嘘を（　　）。",
     "hint": "",
     "options": [
+     "つくそうだ",
      "つくはずがない",
      "つくはずだ",
-     "つくらしい",
-     "つくそうだ"
+     "つくらしい"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜はずがない＝không thể nào … (phủ định mạnh)."
    },
@@ -1363,12 +1363,12 @@
     "question": "日本に留学する（　　）、日本語を勉強している。",
     "hint": "",
     "options": [
+     "おかげで",
      "ために",
      "ように",
-     "せいで",
-     "おかげで"
+     "せいで"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜ために＝để … (mục đích)."
    },
@@ -1377,12 +1377,12 @@
     "question": "忘れない（　　）、メモしておきます。",
     "hint": "",
     "options": [
-     "ように",
-     "ために",
      "し",
-     "から"
+     "から",
+     "ように",
+     "ために"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜ない＋ように＝để không …."
    },
@@ -1391,12 +1391,12 @@
     "question": "この店は安い（　　）、おいしいし、また来たい。",
     "hint": "",
     "options": [
-     "し",
      "から",
      "ので",
-     "けど"
+     "けど",
+     "し"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "〜し〜し＝vừa … vừa … (liệt kê lý do)."
    },
@@ -1419,12 +1419,12 @@
     "question": "台風の（　　）、飛行機が欠航になった。",
     "hint": "",
     "options": [
+     "し",
      "せいで",
      "おかげで",
-     "ために",
-     "し"
+     "ために"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜せいで＝tại … (kết quả xấu, mang ý trách)."
    },
@@ -1447,12 +1447,12 @@
     "question": "暗く（　　）、家に帰ろう。",
     "hint": "",
     "options": [
-     "ならないうちに",
-     "なってから",
      "なったあとで",
-     "なるたびに"
+     "なるたびに",
+     "ならないうちに",
+     "なってから"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜ない＋うちに＝nhân lúc chưa …."
    },
@@ -1475,12 +1475,12 @@
     "question": "今から出かける（　　）です。",
     "hint": "",
     "options": [
-     "ところ",
      "ばかり",
      "あいだ",
-     "たび"
+     "たび",
+     "ところ"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "Thể từ điển＋ところ＝sắp sửa …."
    },
@@ -1489,12 +1489,12 @@
     "question": "弟はゲームをして（　　）いる。",
     "hint": "",
     "options": [
-     "ばかり",
-     "ところ",
      "まえに",
-     "たびに"
+     "たびに",
+     "ばかり",
+     "ところ"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜てばかりいる＝cứ suốt … (mang ý phàn nàn)."
    },
@@ -1503,12 +1503,12 @@
     "question": "財布には100円（　　）入っていない。",
     "hint": "",
     "options": [
+     "ほど",
      "しか",
      "だけ",
-     "さえ",
-     "ほど"
+     "さえ"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜しか＋phủ định＝chỉ có … (nhấn mạnh ít)."
    },
@@ -1531,12 +1531,12 @@
     "question": "東京は大阪（　　）寒くない。",
     "hint": "",
     "options": [
-     "ほど",
      "くらい",
      "だけ",
-     "しか"
+     "しか",
+     "ほど"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "〜ほど〜ない＝không … bằng …."
    },
@@ -1545,12 +1545,12 @@
     "question": "昨日は3時間（　　）寝た。",
     "hint": "",
     "options": [
-     "くらい",
-     "ほど",
      "しか",
-     "さえ"
+     "さえ",
+     "くらい",
+     "ほど"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "Số lượng＋くらい＝khoảng …."
    },
@@ -1559,12 +1559,12 @@
     "question": "窓を（　　）寝てしまった。",
     "hint": "",
     "options": [
+     "開けながら",
      "開けたまま",
      "開けてから",
-     "開けるまえに",
-     "開けながら"
+     "開けるまえに"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜た＋まま＝cứ để nguyên trạng thái …."
    },
@@ -1587,12 +1587,12 @@
     "question": "私の夢は医者に（　　）です。",
     "hint": "",
     "options": [
-     "なること",
      "なったこと",
      "なるため",
-     "なりかた"
+     "なりかた",
+     "なること"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "Thể từ điển＋こと＝danh từ hoá động từ (việc ….)."
    },
@@ -1615,12 +1615,12 @@
     "question": "毎日、日本語で日記を（　　）にしている。",
     "hint": "",
     "options": [
+     "書くし",
      "書くよう",
      "書いたよう",
-     "書くため",
-     "書くし"
+     "書くため"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "Thể từ điển＋ようにしている＝cố gắng duy trì thói quen …."
    },
@@ -1629,12 +1629,12 @@
     "question": "約束は（　　）。",
     "hint": "",
     "options": [
-     "守るべきだ",
-     "守るはずだ",
      "守るみたいだ",
-     "守るそうだ"
+     "守るそうだ",
+     "守るべきだ",
+     "守るはずだ"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜べきだ＝nên … (đạo lý/nghĩa vụ)."
    },
@@ -1643,12 +1643,12 @@
     "question": "この漢字の（　　）を教えてください。",
     "hint": "",
     "options": [
-     "読み方",
      "読みこと",
      "読むの",
-     "読みため"
+     "読みため",
+     "読み方"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "Thể ます bỏ ます＋方＝cách …."
    },
@@ -1671,12 +1671,12 @@
     "question": "この肉はかたくて（　　）。",
     "hint": "",
     "options": [
+     "食べたい",
      "食べにくい",
      "食べやすい",
-     "食べそうだ",
-     "食べたい"
+     "食べそうだ"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "Thể ます bỏ ます＋にくい＝khó …."
    },
@@ -1685,12 +1685,12 @@
     "question": "明日、弟に部屋を（　　）。",
     "hint": "",
     "options": [
-     "掃除してほしい",
-     "掃除してくれた",
      "掃除してもらった",
-     "掃除してあげた"
+     "掃除してあげた",
+     "掃除してほしい",
+     "掃除してくれた"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜てほしい＝muốn người khác …."
    },
@@ -1713,12 +1713,12 @@
     "question": "もう8時だ。早く（　　）。",
     "hint": "",
     "options": [
-     "行かなくちゃ",
-     "行かなかったら",
      "行かないで",
-     "行ってみる"
+     "行ってみる",
+     "行かなくちゃ",
+     "行かなかったら"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜なくちゃ＝phải … (văn nói của 〜なくてはいけない)."
    },
@@ -1727,12 +1727,12 @@
     "question": "傘を（　　）出かけたから、びしょぬれになった。",
     "hint": "",
     "options": [
+     "さして",
      "持たないで",
      "持って",
-     "忘れないで",
-     "さして"
+     "忘れないで"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜ないで＝không … mà …."
    },
@@ -1755,12 +1755,12 @@
     "question": "あ、財布を（　　）！",
     "hint": "",
     "options": [
-     "忘れちゃった",
      "忘れてみた",
      "忘れておいた",
-     "忘れないで"
+     "忘れないで",
+     "忘れちゃった"
     ],
-    "correctIndex": 0,
+    "correctIndex": 3,
     "section": "bunpou",
     "explanation": "〜ちゃう＝văn nói của 〜てしまう (lỡ … mất)."
    },
@@ -1769,12 +1769,12 @@
     "question": "黒板に明日の予定が（　　）。",
     "hint": "",
     "options": [
-     "書いてある",
-     "書いておく",
      "書いている",
-     "書いてみる"
+     "書いてみる",
+     "書いてある",
+     "書いておく"
     ],
-    "correctIndex": 0,
+    "correctIndex": 2,
     "section": "bunpou",
     "explanation": "〜てある＝đã được … sẵn (trạng thái còn lại do ai đó cố ý làm)."
    },
@@ -1783,12 +1783,12 @@
     "question": "ちょっとコンビニへ（　　）。",
     "hint": "",
     "options": [
+     "行っておく",
      "行ってくる",
      "行っていく",
-     "行ってみる",
-     "行っておく"
+     "行ってみる"
     ],
-    "correctIndex": 0,
+    "correctIndex": 1,
     "section": "bunpou",
     "explanation": "〜てくる＝đi … (rồi quay lại)."
    },

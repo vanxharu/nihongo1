@@ -365,7 +365,7 @@ export default function MobileProfileView({
       <ConfirmModal
         isOpen={isResetConfirmOpen}
         title="Đặt lại toàn bộ tiến độ?"
-        message="Hành động này sẽ xóa toàn bộ điểm kinh nghiệm (XP), chuỗi streak và lịch sử học tập trên thiết bị này. Bạn có chắc chắn muốn tiếp tục?"
+        message="XP, trạng thái từ vựng, ngữ pháp, kanji và lịch sử bài thi sẽ bị xóa. Nếu bạn đã đăng nhập, những ngày đã học (chuỗi ngày) vẫn được giữ trên tài khoản. Bạn có chắc chắn muốn tiếp tục?"
         confirmText="Xác nhận đặt lại"
         cancelText="Hủy bỏ"
         onConfirm={() => {

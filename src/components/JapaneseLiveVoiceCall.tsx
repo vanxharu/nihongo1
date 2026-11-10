@@ -115,6 +115,9 @@ export default function JapaneseLiveVoiceCall({
   const isSpeakingRef = useRef<boolean>(false);
   const isProcessingRef = useRef<boolean>(false);
   const isMutedRef = useRef<boolean>(false);
+  // Set when the browser refuses the microphone: recognition must not restart until the learner allows it
+  // (it used to restart on every 'not-allowed' error, thousands of times per minute).
+  const micBlockedRef = useRef<boolean>(false);
   const silenceTimerRef = useRef<any>(null);
   const conversationHistoryRef = useRef<Array<{ sender: 'user' | 'ai'; text: string }>>([]);
 
@@ -157,6 +160,7 @@ export default function JapaneseLiveVoiceCall({
       });
 
       mediaStreamRef.current = stream;
+      micBlockedRef.current = false;
       setMicErrorMsg(null);
 
       // Web Audio API volume detection
@@ -193,6 +197,7 @@ export default function JapaneseLiveVoiceCall({
       return true;
     } catch (err: any) {
       console.warn("Microphone access error:", err);
+      micBlockedRef.current = true;
       setMicErrorMsg("Không thể truy cập Microphone. Vui lòng cấp quyền Microphone trên trình duyệt.");
       return false;
     }
@@ -200,7 +205,7 @@ export default function JapaneseLiveVoiceCall({
 
   // Start Real-time Speech Recognition
   const startSpeechRecognition = () => {
-    if (isMutedRef.current || isSpeakingRef.current || isProcessingRef.current) return;
+    if (isMutedRef.current || micBlockedRef.current || isSpeakingRef.current || isProcessingRef.current) return;
 
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     
@@ -276,18 +281,27 @@ export default function JapaneseLiveVoiceCall({
           if (err.error !== 'no-speech' && err.error !== 'aborted') {
             console.warn("Speech recognition error:", err.error);
           }
-          if (err.error === 'not-allowed') {
-            setMicErrorMsg("Quyền Micro bị chặn. Vui lòng cho phép Micro trên thanh địa chỉ.");
+          if (err.error === 'not-allowed' || err.error === 'service-not-allowed' || err.error === 'audio-capture') {
+            micBlockedRef.current = true;
+            setMicErrorMsg(err.error === 'audio-capture'
+              ? "Không tìm thấy Micro. Hãy kiểm tra thiết bị rồi bấm Cấp quyền Micro."
+              : "Quyền Micro bị chặn. Vui lòng cho phép Micro trên thanh địa chỉ.");
             setCallStatus('muted');
           }
         };
 
         rec.onend = () => {
-          if (!isMutedRef.current && !isSpeakingRef.current && !isProcessingRef.current && isOpen) {
-            try {
-              rec.start();
-            } catch (e) {}
-          }
+          // Keep listening between utterances, but never in a tight loop: not after a blocked microphone,
+          // not once this recognizer was replaced or stopped, and with a short pause before restarting.
+          if (micBlockedRef.current || recognitionRef.current !== rec) return;
+          window.setTimeout(() => {
+            if (recognitionRef.current !== rec || micBlockedRef.current) return;
+            if (!isMutedRef.current && !isSpeakingRef.current && !isProcessingRef.current && isOpen) {
+              try {
+                rec.start();
+              } catch (e) {}
+            }
+          }, 250);
         };
 
         recognitionRef.current = rec;

@@ -46,10 +46,18 @@ export function conjugate(dict: string, g: VerbGroup, form: FormId, asKanji = fa
   }
   if (g === 2) {
     const base = dict.slice(0, -1);
+    if (form === 'imperative' && (dict === 'くれる' || dict === '呉れる')) return 'くれ';
     return base + G2[form];
   }
   const base = dict.slice(0, -1), end = dict.slice(-1), r = ROWS[end];
-  const iku = dict === 'いく' || dict === '行く';
+  const iku = /(^|[てでに])いく$/.test(dict) || dict.endsWith('行く');
+  // ある: phủ định là ない (không phải あらない).
+  if ((dict === 'ある' || dict === '有る' || dict === '在る') && form === 'nai') return 'ない';
+  // Kính ngữ いらっしゃる・おっしゃる・くださる・なさる・ござる: ます形 và mệnh lệnh dùng い.
+  if (/(いらっしゃる|おっしゃる|くださる|下さる|なさる|ござる)$/.test(dict)) {
+    if (form === 'masu') return base + 'います';
+    if (form === 'imperative' && !dict.endsWith('ござる')) return base + 'い';
+  }
   switch (form) {
     case 'masu': return base + r[1] + 'ます';
     case 'te': return iku ? base + 'って' : base + TE[end][0];
@@ -74,3 +82,43 @@ export const VERBS: Verb[] = [
   V('食べる', 'たべる', 2, 'ăn'), V('見る', 'みる', 2, 'xem'), V('起きる', 'おきる', 2, 'thức dậy'),
   V('する', 'する', 3, 'làm'), V('来る', 'くる', 3, 'đến'),
 ];
+
+// Động từ nhóm 1 có đuôi る nhưng nhìn giống nhóm 2 (đuôi -iru / -eru). Xét theo đuôi nên 横切る, 裏切る… cũng đúng.
+const G1_RU_KANJI = ['帰る', '入る', '走る', '知る', '切る', '要る', '参る', '減る', '照る', '滑る', '握る', '散る', '蹴る', '限る', '焦る', '茂る', '湿る', '練る', '返る', '喋る', '混じる', '交じる', '陥る', '遮る', '覆る', '蘇る', '捻る', '煎る', '炒る', '競る', '弄る', '齧る', '罵る', '嘲る', '翻る', '耽る', '契る', '千切る'];
+const G1_RU_KANA = ['しゃべる', 'かじる', 'いじる', 'ひねる', 'あせる', 'すべる', 'にぎる', 'はしる', 'まいる', 'まじる', 'ちぎる', 'けちる', 'しくじる', 'やじる', 'ねじる', 'よみがえる', 'ひるがえる', 'くつがえる', 'さえぎる', 'おちいる', 'ののしる', 'あざける', 'ふける', 'うらぎる', 'よこぎる', 'くぎる', 'かぎる', 'みなぎる'];
+const E_I_ROW = 'いきぎしじちぢにひびぴみりえけげせぜてでねへべぺめれ';
+const cleanWord = (s: string) => s.replace(/〈する〉/g, 'する').replace(/[(（][^)）]*[)）]/g, '').replace(/\s/g, '');
+
+/** Nhóm của động từ từ dạng từ điển (chữ Hán + kana). */
+export function verbGroup(kanji: string, kana: string): VerbGroup {
+  // する: chỉ khi chữ viết cũng kết thúc bằng する (刷る・擦る đọc する nhưng là nhóm 1).
+  if (kana.endsWith('する') && (kanji.endsWith('する') || kanji === kana)) return 3;
+  // くる: chỉ 来る và 〜てくる (作る つくる, 送る おくる là nhóm 1 — trước đây bị chia thành 来ます).
+  if (kanji.endsWith('来る') || kana === 'くる' || (/[てで]くる$/.test(kana) && kanji === kana)) return 3;
+  if (kana.endsWith('る') && kana.length > 1 && E_I_ROW.includes(kana[kana.length - 2])) {
+    const godan = kanji !== kana ? G1_RU_KANJI.some(v => kanji.endsWith(v)) : G1_RU_KANA.some(v => kana.endsWith(v));
+    return godan ? 1 : 2;
+  }
+  return 1;
+}
+
+/** Thể không dùng với động từ này (ví dụ: できる, わかる, ある không có thể khả năng). */
+export function formApplies(verb: Verb, form: FormId): boolean {
+  const k = verb.kana;
+  if (form === 'potential') return !/^(できる|わかる|ある|みえる|きこえる)$/.test(k) && verb.kanji !== '要る';
+  if (form === 'passive' || form === 'causative' || form === 'imperative' || form === 'prohibitive' || form === 'volitional') return !/^(ある|できる|わかる|みえる|きこえる)$/.test(k) && verb.kanji !== '要る';
+  return true;
+}
+
+/** Lấy động từ từ từ vựng bài học (thẻ có partOfSpeech '動'); bỏ những thẻ không chia được. */
+export function verbsFromItems(items: { kanji?: string; hiragana?: string; partOfSpeech?: string; meaning: string }[]): Verb[] {
+  const out: Verb[] = [];
+  for (const it of items) {
+    if (it.partOfSpeech !== '動') continue;
+    let kanji = cleanWord(it.kanji || ''); const kana = cleanWord(it.hiragana || '');
+    if (!kana || /[～〜~/／・、,]/.test(kanji + kana) || !/[うくぐすつぬぶむる]$/.test(kana)) continue;
+    if (kanji.slice(-1) !== kana.slice(-1)) kanji = kana;
+    out.push({ kanji, kana, g: verbGroup(kanji, kana), vi: it.meaning });
+  }
+  return out;
+}

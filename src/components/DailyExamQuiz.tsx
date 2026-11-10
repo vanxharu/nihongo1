@@ -58,7 +58,8 @@ import { PrintableExamBooklet } from './PrintableExamBooklet';
 import { showLearningFeedback } from '../utils/learningMotion';
 const PdfExamBookletViewer = React.lazy(() => import('./PdfExamBookletViewer').then(m => ({ default: m.PdfExamBookletViewer }))); // pdfjs ~550KB: chỉ nạp khi mở đề PDF
 
-import { localDateStr } from '../utils/localDate';
+import { vnDate } from '../utils/streak';
+import { shuffled } from '../utils/quizShuffle';
 const EXAM_PRAISES = [
   'Đỉnh nóc kịch trần! Bạn chọn chuẩn không cần chỉnh! 🎉',
   'Xuất sắc! Giám khảo JLPT nhìn thấy cũng phải gật đầu bái phục! 🌟',
@@ -758,7 +759,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
     const keep = new Set<string>();
     (Object.keys(cap) as (keyof typeof cap)[]).forEach(sec => {
       const qs = exam.questions.filter(q => q.section === sec);
-      (qs.length <= cap[sec] * 1.5 ? qs : [...qs].sort(() => Math.random() - 0.5).slice(0, cap[sec])).forEach(q => keep.add(q.id));
+      (qs.length <= cap[sec] * 1.5 ? qs : shuffled(qs).slice(0, cap[sec])).forEach(q => keep.add(q.id));
     });
     return { ...exam, questions: exam.questions.filter(q => keep.has(q.id)) };
   };
@@ -923,11 +924,23 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
       writeSrsQuestions(rec);
     }
 
-    const xpEarned = correctCount * 30 + 30; // 30 XP per correct + 30 completion bonus
-    onEarnXp(xpEarned);
+    // XP follows the score (up to 100, +20 for finishing) and is given once per exam part per day:
+    // the old 30 XP per correct answer gave ~3000 XP per full paper and could be farmed by resubmitting.
+    const answered = relevantQuestions.filter(q => userAnswers[q.id] !== undefined).length;
+    if (answered > 0) {
+      const claimKey = `nihon_exam_xp_v1:${userProfile.uid || 'guest'}:${vnDate()}`;
+      try {
+        const claimed: string[] = JSON.parse(localStorage.getItem(claimKey) || '[]');
+        const part = `${selectedExam.id}:${selectedSectionMode}`;
+        if (!claimed.includes(part)) {
+          localStorage.setItem(claimKey, JSON.stringify([...claimed, part]));
+          onEarnXp(Math.round((100 * correctCount) / Math.max(1, relevantQuestions.length)) + 20);
+        }
+      } catch { /* storage blocked: no XP rather than unlimited XP */ }
+    }
 
     // Save test results to user history
-    const todayStr = localDateStr();
+    const todayStr = vnDate();
     const sections = { knowledge:{correct:0,total:0}, reading:{correct:0,total:0}, listening:{correct:0,total:0} };
     relevantQuestions.forEach(q => { const key = q.section === 'dokkai' ? 'reading' : q.section === 'choukai' ? 'listening' : 'knowledge'; sections[key].total++; if (userAnswers[q.id] === q.correctIndex) sections[key].correct++; });
     const updatedHistory = [

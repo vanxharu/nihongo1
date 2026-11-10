@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useSrsAuto } from '../../utils/srsMode';
-import { localDateStr } from '../../utils/localDate';
+import { vnDate } from '../../utils/streak';
 import {
   BookOpen,
   MessagesSquare,
@@ -81,7 +81,7 @@ export default function MobilePracticeHub({ userProfile, onNavigate }: MobilePra
 
   // A stable daily rotation: same goals all day, new challenges on the next local date.
   // Use UTC calendar arithmetic on the local YYYY-MM-DD to avoid timezone/DST drift.
-  const todayStr = localDateStr();
+  const todayStr = vnDate();
   const [year, month, day] = todayStr.split('-').map(Number);
   const dayNumber = Math.floor(Date.UTC(year, month - 1, day) / 86400000);
   const dailyRotation = ((dayNumber % 7) + 7) % 7;
