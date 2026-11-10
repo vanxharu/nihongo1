@@ -36,3 +36,10 @@ test('khoá câu SRS: đề AI gắn mã đề, đề thường giữ id', () =>
   assert.equal(srsQuestionKey('jlpt_n4_official_sample', 'n4_of_v1'), 'n4_of_v1');
   assert.equal(srsQuestionKey('srs-review', 'ai_exam_1:ai_n4_5'), 'ai_exam_1:ai_n4_5');
 });
+
+test('a wrong answer lowers the ease factor (SM-2), never below 1.3', () => {
+  const s = calculateSRS({ interval: 6, easeFactor: 2.5, repetitions: 2, nextReviewDate: '' }, 2);
+  assert.ok(s.easeFactor < 2.5);
+  assert.equal(s.interval, 1);
+  assert.equal(calculateSRS({ interval: 1, easeFactor: 1.3, repetitions: 0, nextReviewDate: '' }, 2).easeFactor, 1.3);
+});

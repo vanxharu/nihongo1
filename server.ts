@@ -2191,7 +2191,7 @@ ${level ? `Trình độ JLPT mục tiêu: "${level}"` : ''}
 
 Yêu cầu trả về đúng cú pháp JSON như sau:
 {
-  "word": "${cleanWord}",
+  "word": "từ tiếng Nhật chuẩn (viết bằng chữ Hán nếu thường viết như vậy). Nếu từ nhập là romaji hoặc tiếng Việt thì đây là từ tiếng Nhật tương ứng phổ biến nhất, ví dụ taberu hoặc ăn → 食べる",
   "reading": "cách đọc hiragana/katakana chuẩn (nếu có nhiều cách đọc thì ngăn cách bởi dấu cách, ví dụ: にっぽん にほん)",
   "furigana": "[漢字](かんじ) theo định dạng markdown ruby",
   "hanViet": "${hanVietWord || 'HÁN VIỆT'}",
@@ -2265,8 +2265,11 @@ Yêu cầu trả về đúng cú pháp JSON như sau:
     }
 
     // Combine AI result with local fallbacks
+    // Romaji / Vietnamese queries ("taberu", "ăn"): show the Japanese headword the AI found, not the query.
+    const isJapanese = (s: unknown) => typeof s === 'string' && /[\u3040-\u30ff\u4e00-\u9faf]/.test(s);
+    const headword = !isJapanese(cleanWord) && isJapanese(aiEnriched?.word) ? String(aiEnriched.word).trim() : cleanWord;
     const finalResult = {
-      word: cleanWord,
+      word: headword,
       reading: aiEnriched?.reading || reading || matchedLocal?.reading || matchedLocal?.hiragana || cleanWord,
       furigana: aiEnriched?.furigana || `[${cleanWord}](${reading || matchedLocal?.reading || ''})`,
       hanViet: aiEnriched?.hanViet || hanVietWord || '',
@@ -2623,7 +2626,7 @@ Yêu cầu bắt buộc:
    - Câu 3: Đặt câu hỏi mở hoặc gợi mở hành động tiếp theo để dẫn dắt hội thoại.
 2. Trả về câu tiếng Nhật (kanji/kana), kèm theo phiên âm romaji, và bản dịch tiếng Việt chính xác, mượt mà.
 3. Nếu câu của người dùng (sender: user) ở tin nhắn cuối có lỗi ngữ pháp hoặc dùng từ không tự nhiên, hãy ghi chú lại phần sửa lỗi ngắn gọn (correction) bằng tiếng Việt để giúp người học tiến bộ, nếu câu đã hoàn hảo hoặc không có gì cần sửa hãy trả về chuỗi rỗng "". KHÔNG ĐƯỢC trả về null.
-4. Đề xuất đúng 3 câu gợi ý (hints) bằng tiếng Nhật tự nhiên, phù hợp làm câu trả lời tiếp theo ở trình độ ${difficulty || 'N5'}.
+4. Đề xuất đúng 3 câu gợi ý (hints) bằng tiếng Nhật tự nhiên mà NGƯỜI HỌC có thể nói tiếp để đáp lại câu bạn vừa nói, ở trình độ ${difficulty || 'N5'}. Gợi ý là lời của người học (ví dụ trong quán ăn người học là khách: 「メニューをください」), TUYỆT ĐỐI KHÔNG phải câu của nhân vật bạn đang đóng (không gợi ý 「ご注文はお決まりですか？」 khi bạn là nhân viên).
 
 Bạn bắt buộc phải trả về JSON đúng chuẩn với cấu trúc sau:
 {
@@ -2710,6 +2713,7 @@ app.post("/api/japanese-chat", async (req, res) => {
 4. 学習者の発言（最後のメッセージ）に文法ミスや不自然な表現があった場合、親切に日本語でアドバイス（correctionAdvice）を行ってください（例: 「〜と言った方がより自然ですよ！」）。問題がなければ空文字 "" を返してください。
 5. 次に学習者が使える自然な日本語の返信ヒント（hints）を3つ、100%日本語で提示してください。ヒントも単語だけでなく、自然な会話の文にしてください。
 6. ひらがな・読み仮名（furiganaText）、ローマ字（romajiText）、日本語でのワンポイント解説（japaneseExplanation）、参考用ベトナム語訳（vietnameseTranslation）をJSONに含めてください。
+7. 相手を「学習者さん」「学習者」と呼ばないでください（不自然です）。会話の相手として、主語を省略するか、必要なときだけ「〇〇さん」（名前が分かる場合）や「あなた」を使ってください。
 
 JSON形式で返答してください:
 {

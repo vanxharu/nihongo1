@@ -85,135 +85,7 @@ import AiAnalyzeButton from './ai/AiAnalyzeButton';
 // Module-level client cache for Kanji Breakdowns
 const clientKanjiBreakdownCache = new Map<string, any>();
 
-// Romaji to Hiragana basic converter for Cram mode
-const ROMAJI_TO_KANA: Record<string, string> = {
-  'a':'あ','i':'い','u':'う','e':'え','o':'お',
-  'ka':'か','ki':'き','ku':'く','ke':'け','ko':'こ',
-  'sa':'さ','shi':'し','si':'し','su':'す','se':'せ','so':'そ',
-  'ta':'た','chi':'ち','ti':'てぃ','tsu':'つ','tu':'つ','te':'て','to':'と',
-  'na':'な','ni':'に','nu':'ぬ','ne':'ね','no':'の',
-  'ha':'は','hi':'ひ','fu':'ふ','hu':'ふ','he':'へ','ho':'ほ',
-  'ma':'ま','mi':'み','mu':'む','me':'め','mo':'も',
-  'ya':'や','yu':'ゆ','yo':'よ',
-  'ra':'ら','ri':'り','ru':'る','re':'れ','ro':'ろ',
-  'la':'ら','li':'り','lu':'る','le':'れ','lo':'ろ',
-  'wa':'わ','wo':'を','yi':'い','ye':'いぇ','wi':'うぃ','we':'うぇ',
-  'ga':'が','gi':'ぎ','gu':'ぐ','ge':'げ','go':'ご',
-  'za':'ざ','ji':'じ','zi':'じ','zu':'ず','ze':'ぜ','zo':'ぞ',
-  'da':'だ','di':'でぃ','du':'づ','de':'で','do':'ど',
-  'ba':'ば','bi':'び','bu':'ぶ','be':'べ','bo':'ぼ',
-  'pa':'ぱ','pi':'ぴ','pu':'ぷ','pe':'ぺ','po':'ぽ',
-  // Combos
-  'kya':'きゃ','kyu':'きゅ','kyo':'きょ','kye':'きぇ','kyi':'きぃ',
-  'sha':'しゃ','shu':'しゅ','sho':'しょ','she':'しぇ','sya':'しゃ','syu':'しゅ','syo':'しょ','sye':'しぇ',
-  'cha':'ちゃ','chu':'ちゅ','cho':'ちょ','che':'ちぇ','cya':'ちゃ','cyu':'ちゅ','cyo':'ちょ','cye':'ちぇ','tya':'ちゃ','tyu':'ちゅ','tyo':'ちょ','tye':'ちぇ',
-  'nya':'にゃ','nyu':'にゅ','nyo':'にょ','nye':'にぇ','nyi':'にぃ',
-  'hya':'ひゃ','hyu':'ひゅ','hyo':'ひょ','hye':'ひぇ','hyi':'ひぃ',
-  'mya':'みゃ','myu':'みゅ','myo':'みょ','mye':'みぇ','myi':'みぃ',
-  'rya':'りゃ','ryu':'りゅ','ryo':'りょ','rye':'りぇ','ryi':'りぃ',
-  'gya':'ぎゃ','gyu':'ぎゅ','gyo':'ぎょ','gye':'ぎぇ','gyi':'ぎぃ',
-  'ja':'じゃ','ju':'じゅ','jo':'じょ','je':'じぇ','jya':'じゃ','jyu':'じゅ','jyo':'じょ','jye':'じぇ','zya':'じゃ','zyu':'じゅ','zyo':'じょ','zye':'じぇ',
-  'bya':'びゃ','byu':'びゅ','byo':'びょ','bye':'びぇ','byi':'びぃ',
-  'pya':'ぴゃ','pyu':'ぴゅ','pyo':'ぴょ','pye':'ぴぇ','pyi':'ぴぃ',
-  // Foreign/Katakana extended sounds
-  'fa':'ふぁ','fi':'ふぃ','fe':'ふぇ','fo':'ふぉ','fyu':'ふゅ',
-  'thi':'てぃ','thu':'とぅ',
-  'dhi':'でぃ','dhu':'どぅ',
-  'tsa':'つぁ','tsi':'つぃ','tse':'つぇ','tso':'つぉ',
-  'va':'ゔぁ','vi':'ゔぃ','vu':'ゔ','ve':'ゔぇ','vo':'ゔぉ',
-  'wha':'うぁ','whi':'うぃ','whe':'うぇ','who':'うぉ',
-  'xa':'ぁ','xi':'ぃ','xu':'ぅ','xe':'ぇ','xo':'ぉ',
-  'xtu':'っ','ltu':'っ','xtsu':'っ','ltsu':'っ',
-  'xya':'ゃ','xyu':'ゅ','xyo':'ょ',
-  'lya':'ゃ','lyu':'ゅ','lyo':'ょ',
-};
-
-function convertRomajiToHiragana(text: string, isFinal = false): string {
-  let result = '';
-  let i = 0;
-  const str = text.toLowerCase();
-  while (i < str.length) {
-    // 0. Convert tildes (~ or ～) to Japanese wave dash (〜) and hyphen (-) to (ー)
-    if (str[i] === '~' || str[i] === '～') {
-      result += '〜';
-      i += 1;
-      continue;
-    }
-    if (str[i] === '-') {
-      result += 'ー';
-      i += 1;
-      continue;
-    }
-
-    // 1. Check for double consonants (sokuon) e.g., 'kk', 'tt', etc.
-    if (
-      i + 1 < str.length &&
-      str[i] === str[i + 1] &&
-      !'aeiouyn'.includes(str[i])
-    ) {
-      result += 'っ';
-      i += 1;
-      continue;
-    }
-
-    // 2. Check for Hepburn double consonant 'tch' -> 'っち'
-    if (
-      i + 2 < str.length &&
-      str[i] === 't' &&
-      str[i + 1] === 'c' &&
-      str[i + 2] === 'h'
-    ) {
-      result += 'っ';
-      i += 1;
-      continue;
-    }
-
-    // 3. Match 4-character romaji syllables
-    if (i + 4 <= str.length && ROMAJI_TO_KANA[str.slice(i, i + 4)]) {
-      result += ROMAJI_TO_KANA[str.slice(i, i + 4)];
-      i += 4;
-    }
-    // 4. Match 3-character romaji syllables
-    else if (i + 3 <= str.length && ROMAJI_TO_KANA[str.slice(i, i + 3)]) {
-      result += ROMAJI_TO_KANA[str.slice(i, i + 3)];
-      i += 3;
-    }
-    // 5. Match 2-character romaji syllables
-    else if (i + 2 <= str.length && ROMAJI_TO_KANA[str.slice(i, i + 2)]) {
-      result += ROMAJI_TO_KANA[str.slice(i, i + 2)];
-      i += 2;
-    }
-    // 6. Match 1-character romaji syllables
-    else if (ROMAJI_TO_KANA[str[i]]) {
-      result += ROMAJI_TO_KANA[str[i]];
-      i += 1;
-    }
-    // 7. Special handle for 'n'
-    else if (str[i] === 'n') {
-      if (i + 1 < str.length && str[i + 1] === 'n') {
-        result += 'ん';
-        i += 2;
-      }
-      else if (i + 1 < str.length && !'aeiouy'.includes(str[i + 1])) {
-        result += 'ん';
-        i += 1;
-      }
-      else if (i + 1 === str.length && isFinal) {
-        result += 'ん';
-        i += 1;
-      }
-      else {
-        result += text[i];
-        i += 1;
-      }
-    }
-    else {
-      result += text[i];
-      i += 1;
-    }
-  }
-  return result;
-}
+import { convertRomajiToHiragana } from '../utils/romajiInput';
 
 // Splits a sentence into 3-4 semantic pieces for shadowing reorder
 function splitJapaneseSentence(sentence: string): string[] {
@@ -661,7 +533,7 @@ export const VOCAB_MODE_DEFAULTS: Record<'flashcard' | 'quiz' | 'cram' | 'conjug
   cram: { showFurigana: false, showExampleFurigana: false, showPitchAccent: false, showRomaji: false, autoAdvance: true, studyDirection: 'JP_VI' },
   // Chia từ: bài tập tự chứa dữ liệu động từ riêng, không dùng furigana của thẻ.
   conjugate: { showFurigana: false, showExampleFurigana: false, showPitchAccent: false, showRomaji: false, autoAdvance: false, studyDirection: 'JP_VI' },
-  // Đặt câu: gõ cả câu nên ẩn furigana câu ví dụ (đó là đáp án).
+  // Điền từ (vào câu ví dụ): ẩn furigana câu ví dụ (đó là đáp án).
   sentence: { showFurigana: false, showExampleFurigana: false, showPitchAccent: false, showRomaji: false, autoAdvance: false, studyDirection: 'JP_VI' },
   // Viết Hán (tab Kanji): đề là hiragana, đáp án là chữ Hán nên ẩn furigana.
   write: { showFurigana: false, showExampleFurigana: false, showPitchAccent: false, showRomaji: false, autoAdvance: false, studyDirection: 'JP_VI' },
@@ -700,6 +572,8 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
   const businessMode = !kanjiMode && !myMode && !initialLevel && userProfile.studyTrack === 'business';
   const [vocabData, setVocabData] = useState<VocabularyItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
 
 
@@ -730,7 +604,8 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       }
       if (kanjiMode) {
         const r = await safeFetchJson<KanjiRow[]>('/api/kanji-master');
-        if (isMounted) { setVocabData(r.ok && Array.isArray(r.data) ? kanjiRowsToVocab(r.data).map(v => sanitizeVocabItem(v)) : []); setLoading(false); }
+        const ok = r.ok && Array.isArray(r.data);
+        if (isMounted) { setVocabData(ok ? kanjiRowsToVocab(r.data!).map(v => sanitizeVocabItem(v)) : []); setLoadError(!ok); setLoading(false); }
         return;
       }
       try {
@@ -760,7 +635,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       isMounted = false;
       cleanup();
     };
-  }, [kanjiMode, myMode, businessMode]);
+  }, [kanjiMode, myMode, businessMode, reloadKey]);
 
 
   const { user } = useAuth();
@@ -2137,7 +2012,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
 
     // Shadowing chips
     const chips = splitJapaneseSentence(currentItem.exampleSentence);
-    setShadowingChips([...chips].sort(() => Math.random() - 0.5));
+    setShadowingChips(shuffled(chips));
     setShadowingSelectedIndices([]);
     setShadowingIsCorrect(null);
 
@@ -2918,6 +2793,20 @@ if (loading) {
     return <div className="flex items-center justify-center h-full"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div></div>;
   }
 
+  if (loadError && lessonItems.length === 0) {
+    // The kanji lessons come from the server: say so and offer a retry instead of "no lessons for this level".
+    return (
+      <div className="p-8 text-center bg-white border border-slate-100 rounded-[2rem] shadow-xs max-w-2xl mx-auto my-12">
+        <HelpCircle className="w-12 h-12 text-slate-600 mx-auto mb-4" />
+        <h3 className="text-xl font-bold text-slate-950 mb-2">Không tải được dữ liệu Kanji</h3>
+        <p className="text-slate-500 mb-6">Kiểm tra kết nối mạng rồi thử lại.</p>
+        <button onClick={() => { setLoading(true); setReloadKey(k => k + 1); }} className="px-5 py-2.5 bg-slate-600 hover:bg-slate-500 text-white rounded-xl font-bold text-sm transition-all shadow-md">
+          Thử lại
+        </button>
+      </div>
+    );
+  }
+
   if (lessonItems.length === 0) {
     return (
       <div className="p-8 text-center bg-white border border-slate-100 rounded-[2rem] shadow-xs max-w-2xl mx-auto my-12">
@@ -3103,7 +2992,7 @@ if (loading) {
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[#343d5f]/70 text-xs">
                 <div className="flex items-center gap-2 text-slate-300 font-medium">
                   <span className="px-2.5 py-0.5 rounded-lg bg-indigo-950/90 text-indigo-300 border border-indigo-500/40 font-bold uppercase text-[11px]">
-                    Chế độ {selectedMode === 'flashcard' ? 'Lật thẻ' : selectedMode === 'quiz' ? 'Trắc nghiệm' : selectedMode === 'cram' ? 'Luyện gõ' : selectedMode === 'sentence' ? 'Đặt câu' : selectedMode === 'write' ? 'Viết Hán' : selectedMode === 'conjugate' ? 'Chia từ' : selectedMode === 'dokkai' ? 'Đọc hiểu' : 'Ghép câu'}
+                    Chế độ {selectedMode === 'flashcard' ? 'Lật thẻ' : selectedMode === 'quiz' ? 'Trắc nghiệm' : selectedMode === 'cram' ? 'Luyện gõ' : selectedMode === 'sentence' ? 'Điền từ' : selectedMode === 'write' ? 'Viết Hán' : selectedMode === 'conjugate' ? 'Chia từ' : selectedMode === 'dokkai' ? 'Đọc hiểu' : 'Ghép câu'}
                   </span>
                   <span className="text-slate-400 text-[11px] leading-tight">
                     {selectedMode === 'flashcard' && '💡 Bật Furigana & Dấu nhấn âm điệu để ghi nhớ chữ Nhật và âm đọc chuẩn xác nhất.'}
@@ -4034,7 +3923,7 @@ if (loading) {
             { label: 'Trắc nghiệm', Icon: Layers, modes: [{ id: 'quiz', label: 'Trắc nghiệm' }, { id: 'dokkai', label: 'Đọc hiểu' }] },
             { label: 'Luyện gõ', Icon: TrendingUp, modes: [{ id: 'cram', label: 'Gõ cách đọc' }, { id: 'write', label: 'Viết Hán' }] },
             { label: 'Chia từ', Icon: Layers, modes: [{ id: 'conjugate', label: 'Chia từ' }] },
-            { label: 'Luyện câu', Icon: PenLine, modes: [{ id: 'sentence', label: 'Đặt câu' }, { id: 'shadowing', label: 'Ghép câu' }] },
+            { label: 'Luyện câu', Icon: PenLine, modes: [{ id: 'sentence', label: 'Điền từ' }, { id: 'shadowing', label: 'Ghép câu' }] },
           ];
           const cur = GROUPS.find(g => g.modes.some(m => m.id === selectedMode)) || GROUPS[0];
           return (
@@ -4124,7 +4013,7 @@ if (loading) {
             }`}
           >
             <PenLine className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Đặt câu</span>
+            <span className="truncate">Điền từ</span>
           </button>
 
           {kanjiMode && (

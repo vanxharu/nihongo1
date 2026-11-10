@@ -55,8 +55,7 @@ import Toasts, { toast } from './components/ui/Toasts';
 import CommandPalette from './components/ui/CommandPalette';
 import OrbitLoader from './components/ui/OrbitLoader';
 
-import { localDateStr } from './utils/localDate';
-import { computeStreak } from './utils/streak';
+import { computeStreak, vnDate, addDays } from './utils/streak';
 const LOCAL_STORAGE_KEY = 'nhai_kanji_user_profile_v1';
 const GUEST_STORAGE_KEY = 'nhai_kanji_guest_profile_v1';
 
@@ -214,7 +213,7 @@ export default function App() {
     }
 
     // Initialize daily goal tracking from localStorage
-    const todayStr = localDateStr();
+    const todayStr = vnDate();
     const storedXp = user ? Number(localStorage.getItem(`nhai_kanji_today_xp_v1_${todayStr}`) || '0') : 0;
     setTodayXp(storedXp);
     
@@ -239,16 +238,9 @@ export default function App() {
   }, []);
 
   // Save profile to localStorage whenever it updates
-  const saveProfile = (newProfile: UserProfile) => {
-    setUserProfile(newProfile);
-    try {
-      localStorage.setItem(user ? LOCAL_STORAGE_KEY : GUEST_STORAGE_KEY, JSON.stringify(newProfile));
-    } catch { /* storage full/blocked: keep in-memory only */ }
-  };
-
   const activeProfile = useMemo<UserProfile>(() => {
     // Streak is always derived from study days (one rule for header, home, server): see utils/streak.
-    const streak = (p: UserProfile) => computeStreak(p.studyDays, localDateStr());
+    const streak = (p: UserProfile) => computeStreak(p.studyDays, vnDate());
     if (!user && !dbUser) {
       // Guests learn with their own local profile; never any elevated role.
       return { ...userProfile, streak: streak(userProfile), role: 'user' as const };
@@ -263,6 +255,10 @@ export default function App() {
       role: currentRole as 'user' | 'admin'
     };
   }, [dbUser, userProfile, user]);
+  // The newest profile, including XP given since the last render: rewards that arrive back to back
+  // (two quick answers, XP then an exam result) must add up instead of overwriting each other.
+  const latestProfileRef = useRef(activeProfile);
+  latestProfileRef.current = activeProfile;
 
   const lastPositionTimeoutRef = useRef<any>(null);
 
@@ -291,13 +287,16 @@ export default function App() {
 
     if (dbUser) {
       await updateDbProfile(updatedFields);
-    } else if (user) {
-      const newProfile = { ...userProfile, ...updatedFields };
-      saveProfile(newProfile);
     } else {
-      // Unauthenticated guest: persist to localStorage only
-      const newProfile = { ...userProfile, ...updatedFields };
-      saveProfile(newProfile);
+      // Signed in without a server profile yet, or a guest: keep it in this browser.
+      // Merge into the latest profile, not this render's copy: two updates in a row (XP, then the
+      // exam result) used to overwrite each other, so guests lost their XP and study day.
+      const key = user ? LOCAL_STORAGE_KEY : GUEST_STORAGE_KEY;
+      setUserProfile(prev => {
+        const next = { ...prev, ...updatedFields };
+        try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* storage full/blocked: keep in-memory only */ }
+        return next;
+      });
     }
   };
 
@@ -426,16 +425,14 @@ export default function App() {
       return;
     }
 
-    const todayStr = localDateStr();
+    const todayStr = vnDate();
     const lastCheckedDate = localStorage.getItem('nhai_kanji_streak_checked_date_v1');
 
     if (lastCheckedDate === todayStr) {
       return;
     }
 
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = localDateStr(yesterday);
+    const yesterdayStr = addDays(todayStr, -1);
 
     // Missed yesterday (no XP) while the day before was a study day → the streak broke yesterday.
     // Study days sync across devices, so this no longer depends on this browser's local flags.
@@ -479,7 +476,7 @@ export default function App() {
   });
 
   const handleStudyXp = (activity: string, amount: number) => {
-    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+    const day = vnDate();
     const key = `nihon_study_rewards_v1:${activeProfile.uid || user?.uid || 'guest'}:${day}`;
     try {
       const claimed: string[] = JSON.parse(localStorage.getItem(key) || '[]');
@@ -490,16 +487,17 @@ export default function App() {
     return true;
   };
   const handleEarnXp = async (amount: number) => {
-    const todayStr = localDateStr();
-    
+    const todayStr = vnDate();
+    const base = latestProfileRef.current;
+
     // Add today to study days if not already present
-    const updatedStudyDays = [...activeProfile.studyDays];
+    const updatedStudyDays = [...(base.studyDays || [])];
     if (!updatedStudyDays.includes(todayStr)) {
       updatedStudyDays.push(todayStr);
     }
 
     // Calculate XP with streak multiplier
-    const { totalXp, bonusXp, bonusInfo } = calculateEarnedXp(amount, activeProfile.streak);
+    const { totalXp, bonusXp, bonusInfo } = calculateEarnedXp(amount, base.streak);
 
 
     // Track daily goal progress
@@ -510,7 +508,7 @@ export default function App() {
 
     // First XP of the day extends the streak (derived from study days); the 50 XP goal is a separate celebration.
     const updatedStreak = computeStreak(updatedStudyDays, todayStr);
-    const streakUp = updatedStreak > activeProfile.streak;
+    const streakUp = updatedStreak > base.streak;
     let justCompleted = false;
 
     // Check if daily study goal (50 XP) is reached
@@ -521,7 +519,7 @@ export default function App() {
       justCompleted = true;
     }
 
-    const oldXp = activeProfile.xp;
+    const oldXp = base.xp || 0;
     const newXpTotal = oldXp + totalXp;
 
     const oldLevelInfo = getPlayerLevelInfo(oldXp);
@@ -534,15 +532,8 @@ export default function App() {
       streak: updatedStreak
     };
 
-    if (dbUser) {
-      await updateDbProfile(updatedFields);
-    } else {
-      const newProfile = {
-        ...userProfile,
-        ...updatedFields
-      };
-      saveProfile(newProfile);
-    }
+    latestProfileRef.current = { ...base, ...updatedFields };
+    await updateProfile(updatedFields);
 
     if (isLevelUp || justCompleted) playMilestoneChime();
     const message = isLevelUp
@@ -564,17 +555,27 @@ export default function App() {
     }
   };
 
-  const handleResetProgress = () => {
-    localStorage.removeItem(LOCAL_STORAGE_KEY);
-    const todayStr = localDateStr();
+  const handleResetProgress = async () => {
+    const todayStr = vnDate();
     localStorage.removeItem(`nhai_kanji_today_xp_v1_${todayStr}`);
     localStorage.removeItem(`nhai_kanji_today_completed_v1_${todayStr}`);
     setTodayXp(0);
     setGoalCompleted(false);
-    setUserProfile({
-      ...DEFAULT_PROFILE,
-      studyDays: [todayStr]
-    });
+    // Learning progress only; name, avatar and target level stay.
+    const progress: Partial<UserProfile> = {
+      xp: 0, coins: 0, streakFreezes: 0, studyDays: [], completedLessons: [],
+      vocabStatus: {}, grammarStatus: {}, kanjiStatus: {}, dailyTestResults: [],
+    };
+    if (dbUser) {
+      // Before, only the local copy was cleared while the screen kept showing the account: nothing changed.
+      // (The server keeps study days already recorded, so a streak cannot be faked by resetting.)
+      latestProfileRef.current = { ...latestProfileRef.current, ...progress };
+      await updateDbProfile(progress);
+      return;
+    }
+    // Guests: also clear the saved guest profile, otherwise everything came back on the next visit.
+    localStorage.removeItem(user ? LOCAL_STORAGE_KEY : GUEST_STORAGE_KEY);
+    setUserProfile(prev => ({ ...DEFAULT_PROFILE, name: prev.name, avatar: prev.avatar, targetLevel: prev.targetLevel }));
   };
 
   const [selectedMaziiWord, setSelectedMaziiWord] = useState<any>(null);

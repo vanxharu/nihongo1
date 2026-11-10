@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Settings2 } from 'lucide-react';
-import { FORMS, RULES, VERBS, conjugate, type FormId, type Verb, type VerbGroup } from '../data/verbConjugation';
+import { FORMS, RULES, VERBS, conjugate, formApplies, verbsFromItems, type FormId, type Verb } from '../data/verbConjugation';
+import { convertRomajiToHiragana } from '../utils/romajiInput';
+export { verbsFromItems };
 import type { VocabularyItem } from '../types';
 
 const norm = (s: string) => s.replace(/[\s。、]/g, '');
@@ -8,6 +10,7 @@ const shuffle = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.length -
 type Q = { verb: Verb; form: FormId };
 type Mode = 'choice' | 'type';
 const COMMON: FormId[] = ['te', 'ta', 'nai', 'dict'];
+const PREFS_KEY = 'nihon_conjugate_prefs_v1';
 // て/た nhóm 1 có 5 luật theo âm cuối: chỉ hiện luật đúng với động từ đang hỏi.
 const TE_LINE: Record<string, number> = { う: 0, つ: 0, る: 0, ぶ: 1, む: 1, ぬ: 1, く: 2, ぐ: 3, す: 4 };
 /** Quy tắc chuẩn cho (thể × nhóm): mỗi dòng "đuôi → đuôi"; dòng áp dụng cho động từ đang hỏi được tô đậm. */
@@ -38,26 +41,6 @@ function RuleCard({ q, mark }: { q: Q; mark: boolean }) {
 }
 const GROUP_STYLE = ['', 'bg-pink-100 text-pink-800', 'bg-emerald-100 text-emerald-800', 'bg-sky-100 text-sky-800'];
 
-// Động từ nhóm 1 có đuôi る nhưng nhìn giống nhóm 2 (dùng chữ Hán để phân biệt).
-const G1_RU = new Set(['帰る', '入る', '走る', '知る', '切る', '要る', '参る', '減る', '照る', '滑る', '握る', '散る', '蹴る', '限る', '焦る', '茂る', '湿る', '練る']);
-const E_I_ROW = 'いきぎしじちぢにひびぴみりえけげせぜてでねへべぺめれ';
-const clean = (s: string) => s.replace(/〈する〉/g, 'する').replace(/[(（][^)）]*[)）]/g, '').replace(/\s/g, '');
-/** Lấy động từ từ từ vựng bài học (thẻ có partOfSpeech '動'); bỏ những thẻ không chia được. */
-export function verbsFromItems(items: VocabularyItem[]): Verb[] {
-  const out: Verb[] = [];
-  for (const it of items) {
-    if (it.partOfSpeech !== '動') continue;
-    let kanji = clean(it.kanji || ''); const kana = clean(it.hiragana || '');
-    if (!kana || /[～〜~/／・、,]/.test(kanji + kana) || !/[うくぐすつぬぶむる]$/.test(kana)) continue;
-    if (kanji.slice(-1) !== kana.slice(-1)) kanji = kana;
-    let g: VerbGroup = 1;
-    if (/する$/.test(kana) || kana.endsWith('くる')) g = 3;
-    else if (kana.endsWith('る') && kana.length > 1 && E_I_ROW.includes(kana[kana.length - 2]) && !G1_RU.has(kanji)) g = 2;
-    out.push({ kanji, kana, g, vi: it.meaning });
-  }
-  return out;
-}
-
 const TE_ENDS: [string, string][] = [['って', 'った'], ['んで', 'んだ'], ['いて', 'いた'], ['いで', 'いだ'], ['して', 'した']];
 /** 3 đáp án nhiễu: áp sai quy tắc nhóm / sai đuôi て-た, rồi đến thể khác của cùng động từ. */
 function distractors(q: Q, correct: string): string[] {
@@ -82,10 +65,13 @@ const pill = (on: boolean) => `px-2.5 py-1.5 rounded-md text-xs font-bold border
 export default function VocabConjugateMode({ items = [] }: { items?: VocabularyItem[] }) {
   const lessonVerbs = useMemo(() => verbsFromItems(items), [items]);
   const pool = lessonVerbs.length >= 3 ? lessonVerbs : VERBS;
-  const [mode, setMode] = useState<Mode>('choice');
-  const [picked, setPicked] = useState<FormId[]>(COMMON);
+  // Cách trả lời, các thể đã chọn và nút Quy tắc được nhớ cho lần sau.
+  const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); } catch { return {}; } }, []);
+  const [mode, setMode] = useState<Mode>(saved.mode === 'type' ? 'type' : 'choice');
+  const [picked, setPicked] = useState<FormId[]>(() => { const p = (saved.picked || []).filter((id: FormId) => FORMS.some(f => f.id === id)); return p.length ? p : COMMON; });
   const [settings, setSettings] = useState(false);
-  const [showRule, setShowRule] = useState(false);
+  const [showRule, setShowRule] = useState(!!saved.showRule);
+  const composing = useRef(false);
   const [run, setRun] = useState(0);
   const [retry, setRetry] = useState<Q[] | null>(null);
   const [i, setI] = useState(0);
@@ -96,7 +82,8 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
   const [score, setScore] = useState({ ok: 0, total: 0 });
   // Mỗi động từ đi liền một mạch qua các thể đã chọn (theo thứ tự bảng thể), tối đa ~24 câu.
   const qs: Q[] = useMemo(() => retry ?? shuffle(pool).slice(0, Math.max(1, Math.floor(24 / picked.length)))
-    .flatMap(verb => FORMS.filter(f => picked.includes(f.id)).map(f => ({ verb, form: f.id }))), [pool, picked, run, retry]);
+    .flatMap(verb => FORMS.filter(f => picked.includes(f.id) && formApplies(verb, f.id)).map(f => ({ verb, form: f.id }))), [pool, picked, run, retry]);
+  useEffect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ mode, picked, showRule })); } catch { /* ignore */ } }, [mode, picked, showRule]);
   const reset = () => { setI(0); setText(''); setChosen(null); setRes(null); setWrong([]); setScore({ ok: 0, total: 0 }); };
   const restart = (r: Q[] | null = null) => { setRetry(r); setRun(n => n + 1); reset(); };
   const togglePicked = (id: FormId) => { setPicked(p => p.includes(id) ? (p.length > 1 ? p.filter(x => x !== id) : p) : [...p, id]); restart(); };
@@ -105,10 +92,20 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
   const kanjiAns = q ? conjugate(q.verb.kanji, q.verb.g, q.form, true) : '';
   const options = useMemo(() => q ? shuffle([kanaAns, ...distractors(q, kanaAns)]) : [], [q, kanaAns]);
   const grade = (ok: boolean) => { setRes(ok ? 'ok' : 'bad'); setScore(s => ({ ok: s.ok + (ok ? 1 : 0), total: s.total + 1 })); if (!ok) setWrong(w => [...w, q]); };
-  const check = () => { const t = norm(text); grade(t === norm(kanaAns) || t === norm(kanjiAns)); };
+  const check = () => { if (res !== null) return; const t = norm(convertRomajiToHiragana(text, true)); grade(t === norm(kanaAns) || t === norm(kanjiAns)); };
   const choose = (o: string) => { if (res) return; setChosen(o); grade(o === kanaAns); };
   const next = () => { setI(n => n + 1); setText(''); setChosen(null); setRes(null); };
   const form = q && FORMS.find(f => f.id === q.form)!;
+  // Phím 1–4 chọn đáp án; Enter sang câu tiếp sau khi đã chấm.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!q || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (res !== null && e.key === 'Enter' && (e.target as HTMLElement)?.tagName !== 'BUTTON') { e.preventDefault(); next(); return; }
+      if (mode === 'choice' && res === null && /^[1-4]$/.test(e.key) && options[+e.key - 1]) { e.preventDefault(); choose(options[+e.key - 1]); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   return (
     <div className="w-full max-w-lg mx-auto space-y-4">
       <div className="flex items-center gap-2">
@@ -155,15 +152,18 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
               {options.map(o => {
                 const show = res !== null;
                 const cls = show ? (o === kanaAns ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : o === chosen ? 'border-rose-400 bg-rose-50 text-rose-900' : 'border-slate-200 bg-white text-slate-500') : 'border-slate-300 bg-white text-slate-900 hover:border-pink-400';
-                return <button key={o} disabled={show} onClick={() => choose(o)} className={`min-h-[52px] rounded-xl border-2 px-2 text-lg font-bold ${cls}`}>{o}</button>;
+                return <button key={o} disabled={show} onClick={() => choose(o)} className={`relative min-h-[52px] rounded-xl border-2 px-2 text-lg font-bold ${cls}`}><kbd className="absolute left-2 top-1.5 hidden text-[10px] font-mono text-slate-400 sm:block">{options.indexOf(o) + 1}</kbd>{o}</button>;
               })}
             </div>
           ) : (
             <input
-              value={text} disabled={res === 'ok'} lang="ja" autoFocus
-              onChange={e => { setText(e.target.value); setRes(null); }}
-              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); res === 'ok' ? next() : text.trim() && check(); } }}
-              placeholder="Gõ kết quả (kana hoặc kanji)"
+              key={i} value={text} disabled={res !== null} lang="ja" autoFocus
+              autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
+              onCompositionStart={() => { composing.current = true; }}
+              onCompositionEnd={e => { composing.current = false; setText(e.currentTarget.value); }}
+              onChange={e => setText(composing.current ? e.target.value : convertRomajiToHiragana(e.target.value))}
+              onKeyDown={e => { if (e.key === 'Enter' && !composing.current && !e.nativeEvent.isComposing) { e.preventDefault(); if (text.trim()) check(); } }}
+              placeholder="Gõ romaji (tự đổi sang kana) hoặc kanji"
               className={`w-full min-h-[48px] rounded-xl border-2 px-3 text-lg text-slate-900 ${res === 'ok' ? 'border-emerald-500 bg-emerald-50' : res === 'bad' ? 'border-rose-400 bg-rose-50' : 'border-slate-300 bg-white'}`}
             />
           )}

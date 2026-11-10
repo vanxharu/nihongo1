@@ -29,6 +29,8 @@ interface KanjiBreakdownItem {
   radical?: string;
   onyomi?: string;
   kunyomi?: string;
+  on?: string; // the lookup API names them on / kun
+  kun?: string;
   meaning?: string;
   jlpt?: string;
 }
@@ -140,7 +142,9 @@ export default function DictionaryLookup() {
         throw new Error(`Tra cứu thất bại (${res.status})`);
       }
 
-      const data = await res.json();
+      const body = await res.json();
+      // The API answers { success, data: {...} }; reading body.word missed every result.
+      const data = body?.data ?? body;
       if (data && data.word) {
         setResult(data);
       } else {
@@ -149,22 +153,8 @@ export default function DictionaryLookup() {
     } catch (err: any) {
       if (controller.signal.aborted) return; // superseded or page left
       console.error('Dictionary search error:', err);
-      // Fallback local response for demo
-      setResult({
-        word: term,
-        reading: term,
-        hanViet: '',
-        meanings: [`Nghĩa của từ "${term}" trong tiếng Nhật`],
-        partOfSpeech: 'Từ vựng tiếng Nhật',
-        jlpt: 'N5',
-        examples: [
-          {
-            japanese: `${term}を使います。`,
-            furigana: `${term}を[使](つか)います。`,
-            vietnamese: `Sử dụng từ ${term}.`
-          }
-        ]
-      });
+      // Never invent a meaning: an error is shown as an error.
+      setErrorMsg('Chưa tra được từ này (lỗi kết nối hoặc máy chủ đang bận). Vui lòng thử lại sau.');
     } finally {
       if (searchAbortRef.current === controller) { searchAbortRef.current = null; setIsLoading(false); }
     }
@@ -450,8 +440,8 @@ export default function DictionaryLookup() {
                         {k.meaning}
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
-                        {k.onyomi && <div>On: <span className="font-mono text-slate-700 dark:text-slate-300">{k.onyomi}</span></div>}
-                        {k.kunyomi && <div>Kun: <span className="font-mono text-slate-700 dark:text-slate-300">{k.kunyomi}</span></div>}
+                        {(k.onyomi || k.on) && <div>On: <span className="font-mono text-slate-700 dark:text-slate-300">{k.onyomi || k.on}</span></div>}
+                        {(k.kunyomi || k.kun) && <div>Kun: <span className="font-mono text-slate-700 dark:text-slate-300">{k.kunyomi || k.kun}</span></div>}
                         {k.strokes && <div>Số nét: <strong>{k.strokes}</strong></div>}
                       </div>
                     </div>
