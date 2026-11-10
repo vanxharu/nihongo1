@@ -6,9 +6,11 @@ import { FLOORS, bake, makeKit, mount3d, plainJa } from './life3d';
 import { Person, lookFor } from './rig';
 import { ROOMS, type Spot } from './rooms';
 import { NavGrid } from './navGrid';
+import { fallFor, makeFall } from './weather3d';
+import type { Season, Weather } from './lifeSystems';
 
 interface Props {
-  hour: number;
+  hour: number; season: Season; weather: Weather;
   place: LifePlace; npcs: string[]; quest: string | null;
   onTalk: (who: string) => void; onExit: () => void; onRest: () => void; onFail: () => void;
   goTo: { who: string } | null;
@@ -18,7 +20,7 @@ interface Props {
   speak: { who: string; seconds: number; n: number } | null;
 }
 
-export default function Interior3D({ hour, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak }: Props) {
+export default function Interior3D({ hour, season, weather, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const cb = useRef({ onTalk, onExit, onRest }); cb.current = { onTalk, onExit, onRest };
   const api = useRef<{ time: (h: number) => void; go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void } | null>(null);
@@ -30,7 +32,8 @@ export default function Interior3D({ hour, place, npcs, quest, onTalk, onExit, o
     const v = mount3d(host.current!, spec.outdoor ? '#cfe1ea' : '#23272e');
     if (!v) { onFail(); return; }
     const { scene, camera, renderer } = v, { W, D, H } = spec;
-    const light = v.daylight(12, { warm: place === 'izakaya', hour, indoor: !spec.outdoor });
+    const light = v.daylight(12, { warm: place === 'izakaya', hour, indoor: !spec.outdoor, overcast: weather === 'clear' ? 0 : 1 });
+    const kind = spec.outdoor ? fallFor(season, weather) : null, fall = kind ? makeFall(kind, 14, 12) : null; if (fall) scene.add(fall.obj); // only the open-air shrine gets rain / snow / petals
     const win = k.M('#b9d6e6', 0.55) as THREE.MeshStandardMaterial, day = new THREE.Color('#b9d6e6'), dark = new THREE.Color('#1d2840');
     const lantern = new THREE.PointLight('#ffb070', 0, 20, 2); lantern.position.set(0, 4, 0); scene.add(lantern);
     let lastH = -1;
@@ -84,12 +87,12 @@ export default function Interior3D({ hour, place, npcs, quest, onTalk, onExit, o
     };
     npcs.forEach((who, i) => {
       const c = LIFE_CAST[who]; if (!c) return;
-      const p = new Person(k, lookFor(who, place)), s = spec.spots[i] ?? { x: -5 + i * 1.6, z: 3, ry: Math.PI, pose: 'stand' as const };
+      const p = new Person(k, lookFor(who, place, { season, weather })), s = spec.spots[i] ?? { x: -5 + i * 1.6, z: 3, ry: Math.PI, pose: 'stand' as const };
       place1(p, s); nav.block(s.x - 0.15, s.z - 0.15, s.x + 0.15, s.z + 0.15, 0.25); spotOf[who] = s; people[who] = p; p.root.userData.who = who; scene.add(p.root); pick.push(p.root);
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: (k.text(plainJa(c.name), '#fff8e6', '#7a4a00', { w: 256, h: 80 }) as THREE.MeshStandardMaterial).map, depthTest: false, opacity: 0.92, transparent: true }));
       label.scale.set(0.95, 0.3, 1); label.position.y = 2.15; label.renderOrder = 3; label.userData.who = who; p.root.add(label); labels.push(label);
     });
-    const me = new Person(k, lookFor('me', place));
+    const me = new Person(k, lookFor('me', place, { season, weather }));
     me.root.position.set(0, 0, D / 2 - 1); me.setHeading(Math.PI); scene.add(me.root);
 
     const marker = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#f59e0b', emissiveIntensity: 0.8 }));
@@ -158,6 +161,7 @@ export default function Interior3D({ hour, place, npcs, quest, onTalk, onExit, o
       me.update(dt, t); for (const p of Object.values(people)) p.update(dt, t);
       if (me.mode !== 'sit' && me.mode !== 'kneel') { const { x, z } = me.root.position, h = spec.raised?.find(([a, b, c, d]) => x > a && x < c && z > b && z < d)?.[4] ?? 0; me.root.position.y += (h - me.root.position.y) * Math.min(1, dt * 12); }
       if (pending && t >= pending.at) { const f = pending.fn; pending = null; f(); }
+      fall?.update(dt, t, controls.target);
       for (const m of spec.movers || []) { m.position.x += dt * 0.7; if (m.position.x > 5.4) m.position.x = -5.4; }
       if (markWho && people[markWho]) { const p = people[markWho].root.position; marker.position.set(p.x, p.y + people[markWho].headY + 0.75 + Math.sin(t * 3) * 0.08, p.z); marker.rotation.y += dt * 2; }
       const f = 1 - Math.exp(-dt * 3);

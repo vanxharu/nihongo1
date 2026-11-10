@@ -133,7 +133,8 @@ export function mount3d(el: HTMLElement, sky: string) {
     });
   };
   /** Sun (or moon) + sky light; `set(hour)` re-lights the scene as the clock runs. Indoors the room lights keep it bright. */
-  const daylight = (size: number, o: { warm?: boolean; hour?: number; indoor?: boolean } = {}) => {
+  /** overcast 0..1: rain/snow clouds dim the sun and grey the sky. */
+  const daylight = (size: number, o: { warm?: boolean; hour?: number; indoor?: boolean; overcast?: number } = {}) => {
     const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight();
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 1, far: size * 4 });
@@ -146,9 +147,10 @@ export function mount3d(el: HTMLElement, sky: string) {
         sun.color.set(o.warm ? '#ffd8a8' : '#fff0d8').lerp(new THREE.Color(s.sun), 0.3 * (1 - s.glow)); sun.intensity = o.warm ? 1.3 : 1.7 - 0.7 * s.glow; // daylight through the windows fades, ceiling lights stay
         sun.position.set(size * 0.6, size * 1.2, size * 0.8);
       } else {
-        scene.background = new THREE.Color(s.sky); if (scene.fog) (scene.fog as THREE.Fog).color.set(s.sky);
-        hemi.color.set(s.hemi[0]); hemi.groundColor.set(s.hemi[1]); hemi.intensity = s.hemi[2];
-        sun.color.set(s.sun); sun.intensity = s.sunI; sun.position.set(size * 0.6, size * s.elev, size * 0.8);
+        const ov = (o.overcast ?? 0) * (1 - s.glow * 0.7), sky = new THREE.Color(s.sky).lerp(new THREE.Color('#8e979f'), ov);
+        scene.background = sky; if (scene.fog) (scene.fog as THREE.Fog).color.copy(sky);
+        hemi.color.set(s.hemi[0]).lerp(new THREE.Color('#b9c0c6'), ov); hemi.groundColor.set(s.hemi[1]); hemi.intensity = s.hemi[2];
+        sun.color.set(s.sun); sun.intensity = s.sunI * (1 - 0.65 * ov); sun.position.set(size * 0.6, size * s.elev, size * 0.8);
       }
       return s;
     };

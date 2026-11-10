@@ -547,7 +547,7 @@ export interface NotebookWord {
   mastered?: boolean;
   reviewCount?: number;
   notebookId: string;
-  source?: 'reading' | 'dictionary' | 'video' | 'lesson' | 'manual' | 'exam';
+  source?: 'reading' | 'dictionary' | 'video' | 'lesson' | 'manual' | 'exam' | 'game';
 }
 
 export interface DictionaryWord {

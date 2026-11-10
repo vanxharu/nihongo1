@@ -5,14 +5,16 @@ import { LOTS, keepSide, lotFrame, pathTo, type V2 } from './townLayout';
 import { type LifePlace } from '../../data/lifeStory';
 import { makeKit, mount3d } from './life3d';
 import { Car } from './traffic';
+import { fallFor, makeFall } from './weather3d';
+import type { Season, Weather } from './lifeSystems';
 import { buildTown } from './buildings';
-import { Person, lookFor, passerby } from './rig';
+import { Person, dressFor, lookFor, passerby } from './rig';
 
 /** hour: time of day of the current quest (lighting, lamps, lit windows). */
-interface Props { hour: number; target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; onFail: () => void }
+interface Props { season: Season; weather: Weather; hour: number; target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; onFail: () => void }
 const v3 = ([x, z]: V2) => new THREE.Vector3(x, 0, z);
 
-export default function CityMap3D({ hour, target, current, onArrive, walkTo, onFail }: Props) {
+export default function CityMap3D({ season, weather, hour, target, current, onArrive, walkTo, onFail }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ walk: (p: LifePlace) => void; mark: (p: LifePlace | null) => void; time: (h: number) => void } | null>(null);
   const arrive = useRef(onArrive); arrive.current = onArrive;
@@ -22,8 +24,10 @@ export default function CityMap3D({ hour, target, current, onArrive, walkTo, onF
     if (!v) { onFail(); return; }
     const { scene, camera, renderer } = v, k = makeKit();
     scene.fog = new THREE.Fog('#c9dbe6', 90, 230);
-    const light = v.daylight(45, { hour });
-    const { hits, train } = buildTown(k, scene);
+    const light = v.daylight(45, { hour, overcast: weather === 'clear' ? 0 : 1 });
+    const { hits, train } = buildTown(k, scene, season);
+    const kind = fallFor(season, weather), fall = kind ? makeFall(kind, 45, 30) : null; if (fall) scene.add(fall.obj);
+    const env = { season, weather };
 
     // traffic: a few small cars and a taxi on the left lane
     const cars = ([['#e8e6e1', [-75, 0]], ['#9aa3ab', [0, -75]], ['#2f4f6f', [75, 40]], ['#8a2f2f', [45, 75]], ['#1b1b1b', [-45, -75], true]] as [string, [number, number], boolean?][])
@@ -37,7 +41,7 @@ export default function CityMap3D({ hour, target, current, onArrive, walkTo, onF
     const warm = new THREE.Color('#ffd59a');
 
     // player stands at the door of where they are
-    const me = new Person(k, lookFor('me', 'town'));
+    const me = new Person(k, lookFor('me', 'town', env));
     const start = lotFrame(LOTS[current]);
     me.root.position.set(start.door[0], 0, start.door[1]); me.setHeading(start.ry + Math.PI); scene.add(me.root);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 24), new THREE.MeshBasicMaterial({ color: '#2dd4bf', transparent: true, opacity: 0.85 }));
@@ -56,7 +60,7 @@ export default function CityMap3D({ hour, target, current, onArrive, walkTo, onF
     let alive = true;
     const places = Object.keys(LOTS) as LifePlace[];
     const walkers = Array.from({ length: 7 }, (_, i) => {
-      const p = new Person(k, passerby(i * 7 + 3)), from = places[(i * 5) % places.length];
+      const p = new Person(k, dressFor(passerby(i * 7 + 3), env, i)), from = places[(i * 5) % places.length];
       const d = lotFrame(LOTS[from]).door; p.root.position.set(d[0] + (i % 3), 0, d[1]); scene.add(p.root);
       const next = () => alive && p.go(keepSide(pathTo([p.root.position.x, p.root.position.z], places[Math.floor(Math.random() * places.length)])).map(v3), () => setTimeout(next, 1500 + Math.random() * 4000), 1.3 + Math.random() * 0.4);
       setTimeout(next, i * 700);
@@ -88,6 +92,7 @@ export default function CityMap3D({ hour, target, current, onArrive, walkTo, onF
     v.loop((dt, t) => {
       me.update(dt, t); walkers.forEach(w => w.update(dt, t)); const people = [me.root.position, ...walkers.map(w => w.root.position)]; cars.forEach(c => c.update(dt, people, cars));
       if (markPlace) { const l = LOTS[markPlace], c = lotFrame(l).center; marker.position.set(c[0], l.h + 6.5 + Math.sin(t * 3) * 0.5, c[1]); marker.rotation.y += dt * 2; }
+      fall?.update(dt, t, controls.target);
       train.position.x += dt * 22; if (train.position.x > 200) train.position.x = -260;
       // camera keeps its orbit angle and follows the player; the sun's shadow box follows too
       off.copy(camera.position).sub(controls.target);

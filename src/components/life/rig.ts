@@ -5,11 +5,11 @@ import type { Kit } from './life3d';
 // Low-poly people with real proportions (~1.7 m): jointed hips/knees/shoulders/elbows/neck,
 // outfits by profession, and procedural animation (walk, run, sit, kneel, bow, talk, work) blended per joint.
 
-type Outfit = 'casual' | 'suit' | 'work' | 'cardigan' | 'coat' | 'uniform' | 'samue' | 'miko' | 'yukata' | 'happi' | 'apron' | 'blouse';
+type Outfit = 'winter' | 'casual' | 'suit' | 'work' | 'cardigan' | 'coat' | 'uniform' | 'samue' | 'miko' | 'yukata' | 'happi' | 'apron' | 'blouse';
 type HairStyle = 'short' | 'long' | 'bun' | 'pony' | 'thin';
 export interface Look {
   outfit: Outfit; top: string; bottom: string; shoes?: string; hair: string; style: HairStyle; skin?: string;
-  female?: boolean; old?: boolean; glasses?: boolean; hat?: 'helmet' | 'cap' | 'band'; accent?: string; long?: boolean;
+  female?: boolean; old?: boolean; glasses?: boolean; hat?: 'helmet' | 'cap' | 'band'; accent?: string; long?: boolean; umbrella?: string;
 }
 
 const SKIN = '#e3b48f';
@@ -33,7 +33,16 @@ const BASE: Record<string, Look> = {
 const WORK: Partial<Look> = { outfit: 'work', top: '#8ea0ad', bottom: '#8ea0ad', hat: 'helmet', long: true };
 
 /** Clothes depend on where the person is (factory gear at work, yukata at the festival, plain clothes at the izakaya…). */
-export function lookFor(who: string, place: LifePlace | 'town'): Look {
+/** Outdoors the weather dresses people: a coat and scarf in winter, an umbrella in rain / snow. */
+export type Env = { season?: 'spring' | 'summer' | 'autumn' | 'winter'; weather?: 'clear' | 'rain' | 'snow' };
+export function dressFor(l: Look, env: Env = {}, seed = 0): Look {
+  let out = l;
+  if (env.season === 'winter' && (l.outfit === 'casual' || l.outfit === 'suit')) out = { ...out, outfit: 'winter', top: ['#3b3f46', '#5a4a3a', '#2f4058', '#6b3a3a'][seed % 4], long: true };
+  if (env.weather === 'rain' || env.weather === 'snow') out = { ...out, umbrella: ['#2f6fb0', '#c0392b', '#e8e6e1', '#3a3a3a', '#5aa06a'][seed % 5] };
+  return out;
+}
+export function lookFor(who: string, place: LifePlace | 'town', env?: Env): Look {
+  if (env && (place === 'town' || place === 'shrine') && !(place === 'shrine' && ['sato', 'tenin', 'miko'].includes(who))) return dressFor(lookFor(who, place), env, who.length);
   const b = BASE[who] || { ...BASE.me, top: '#6b7280' };
   if (place === 'factory' && ['me', 'yamamoto', 'sato'].includes(who)) return { ...b, ...WORK };
   if (place === 'shrine' && who === 'sato') return { ...b, outfit: 'yukata', top: '#2f4a7a', bottom: '#2f4a7a', accent: '#e8c35a', long: true };
@@ -97,7 +106,7 @@ export class Person {
     if (L.outfit === 'miko') cyl(this.hips, 0.19, 0.3, 0.86, bot, 0, -0.9, 0, 9);
     if (L.outfit === 'yukata') cyl(this.hips, 0.18, 0.22, 0.86, top, 0, -0.9, 0, 9);
     if (L.outfit === 'blouse') cyl(this.hips, 0.17, 0.25, 0.56, bot, 0, -0.62, 0, 9);
-    if (L.outfit === 'coat') { const c = cyl(this.hips, 0.19, 0.23, 0.5, top, 0, -0.55, 0, 8); c.scale.z = 0.75; }
+    if (L.outfit === 'coat' || L.outfit === 'winter') { const c = cyl(this.hips, 0.19, 0.23, 0.5, top, 0, -0.55, 0, 8); c.scale.z = 0.75; }
     if (L.outfit === 'apron' || L.outfit === 'samue') box(this.hips, 0.32, 0.5, 0.02, M(L.outfit === 'samue' ? '#151515' : L.accent || '#3f7a52'), 0, -0.55, 0.115);
 
     // torso
@@ -147,6 +156,8 @@ export class Person {
     if (L.hat === 'helmet') { const h = put(head, new THREE.SphereGeometry(0.135, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M('#e8e2d0'), 0, 0.13, 0); h.scale.y = 1.05; cyl(head, 0.15, 0.15, 0.012, M('#e8e2d0'), 0, 0.13, 0.01, 10); box(head, 0.06, 0.02, 0.005, M('#2e7d32'), 0, 0.2, 0.128); }
     if (L.hat === 'cap') { cyl(head, 0.125, 0.12, 0.07, top, 0, 0.19, 0, 10); box(head, 0.13, 0.012, 0.08, M('#151515'), 0, 0.19, 0.11); cyl(head, 0.127, 0.127, 0.015, M('#d9b45a'), 0, 0.2, 0, 10); }
     if (L.hat === 'band') cyl(head, 0.118, 0.118, 0.025, M('#f3f3f0'), 0, 0.17, 0, 10);
+    if (L.outfit === 'winter') { const sc = cyl(spine, 0.11, 0.12, 0.09, M(['#b03a2e', '#d9b45a', '#e8e6e1'][L.top.length % 3]), 0, 0.46, 0, 9); sc.scale.z = 0.8; } // scarf
+    if (L.umbrella) { cyl(spine, 0.012, 0.012, 1.1, M('#2b2b2b'), 0.16, 0.25, 0.12, 4); const u = put(spine, new THREE.ConeGeometry(0.55, 0.3, 8), M(L.umbrella), 0.16, 1.45, 0.12); u.castShadow = true; } // umbrella over the head
     if (L.old) spine.rotation.x = 0.12;
     head.traverse(o => { o.castShadow = false; }); // hair/glasses shadows on the face read as a beard
   }

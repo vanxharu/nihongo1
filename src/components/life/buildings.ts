@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
 import { FLOORS, bake, plainJa, type Kit } from './life3d';
+import type { Season } from './lifeSystems';
 import { EXTENT, LOTS, RAIL_Z, ROADS, ROAD_HALF, inLot, lotFrame, onRoad } from './townLayout';
 
 // A small Japanese town in muted colours: each place is built for what it is; streets get
@@ -150,9 +151,13 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
 };
 
 /** Builds the whole town; returns click targets per place and the moving train. */
-export function buildTown(k: Kit, scene: THREE.Scene) {
+const GROUND: Record<Season, [string, string, string]> = { spring: ['#7d9466', '#718a5b', '#88a072'], summer: ['#6f8f55', '#64824b', '#7b9c5f'], autumn: ['#8f8a5a', '#857a4c', '#9c8f62'], winter: ['#dfe4e8', '#cfd6dc', '#eef1f3'] };
+const CROWN: Record<Season, string[]> = { spring: ['#e7b7c4', '#557a4a', '#4a6b45'], summer: ['#4f7a3f', '#557a4a', '#3f6b38'], autumn: ['#c8642c', '#d9932f', '#a8432a'], winter: ['#e9eef2', '#dfe6ea', '#6b5a4a'] };
+
+export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring') {
   const stat = new THREE.Group(); scene.add(stat);
-  const ground = k.panel(stat, 300, 300, k.pattern(FLOORS.grass, [60, 60]), 0, 0, 0); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+  const [g0, g1, g2] = GROUND[season];
+  const ground = k.panel(stat, 300, 300, k.pattern(g => { g.fillStyle = g0; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1500; i++) { g.fillStyle = Math.random() < 0.5 ? g1 : g2; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 4); } }, [60, 60]), 0, 0, 0); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   // streets: asphalt, white edge lines, crosswalks at intersections
   const asphalt = k.M('#4a4e54'), line = k.M('#e9e9e4');
   for (const z of ROADS.h) { const r = k.panel(stat, EXTENT * 2 + 7, ROAD_HALF * 2, asphalt, 0, 0.02, z); r.rotation.x = -Math.PI / 2; for (const s of [-1, 1]) { const l = k.panel(stat, EXTENT * 2, 0.15, line, 0, 0.03, z + s * (ROAD_HALF - 0.5)); l.rotation.x = -Math.PI / 2; } }
@@ -200,9 +205,9 @@ export function buildTown(k: Kit, scene: THREE.Scene) {
     const x = (rnd() - 0.5) * 220, z = (rnd() - 0.5) * 200;
     if (onRoad(x, z, 4) || inLot(x, z, 4) || Math.abs(z - RAIL_Z) < 5) continue;
     if (ROADS.h.some(h => Math.abs(z - h) < ROAD_HALF + 12) && Math.abs(x) < EXTENT) continue; // keep street fronts for houses
-    const sakura = rnd() < 0.25, s = 0.8 + rnd() * 0.6;
+    const pick = rnd(), s = 0.8 + rnd() * 0.6, crown = season === 'spring' ? (pick < 0.3 ? CROWN.spring[0] : CROWN.spring[pick < 0.65 ? 1 : 2]) : CROWN[season][Math.floor(pick * 3)];
     k.cyl(stat, 0.15 * s, 0.22 * s, 2.2 * s, '#5d4636', x, 0, z, 5);
-    k.ball(stat, (sakura ? 1.7 : 1.5) * s, sakura ? '#e7b7c4' : rnd() < 0.5 ? '#557a4a' : '#4a6b45', x, 3 * s, z, 0).scale.y = 0.85;
+    k.ball(stat, 1.6 * s, crown, x, 3 * s, z, 0).scale.y = 0.85;
   }
   bake(stat);
 

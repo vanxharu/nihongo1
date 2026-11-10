@@ -37,3 +37,10 @@ test('typed answers: kana, romaji, katakana and kanji forms are accepted', () =>
 test('every place has someone to talk to', () => {
   for (const p of Object.keys(LIFE_PLACES)) assert.ok(LIFE_RESIDENTS[p as keyof typeof LIFE_PLACES].every(w => LIFE_CAST[w]?.hi.length), p);
 });
+
+test('every NPC has two friendship lines and a gift', () => {
+  for (const [who, c] of Object.entries(LIFE_CAST)) if (who !== 'me') {
+    assert.equal(c.bond?.length, 2, who); assert.ok(c.gift && Object.keys(c.gift.stat).length, who);
+    for (const l of c.bond!) assert.ok(!/\{[^}]*$|\{[^|}]*\}/.test(l.ja), l.ja);
+  }
+});
