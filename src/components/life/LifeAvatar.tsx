@@ -25,11 +25,16 @@ export function AvatarPreview({ look, className = '' }: { look: Look; className?
     const v = mount3d(host.current!, '#e8eef3');
     if (!v) { setFlat(true); return; }
     const k = makeKit(), pivot = new THREE.Group(); v.scene.add(pivot);
-    v.daylight(6, { indoor: true });
+    // a bright fitting-room light of its own (the game's day/night light would leave the figure in the dark)
+    v.scene.background = new THREE.Color('#e8eef3');
+    const key = new THREE.DirectionalLight('#fff4e2', 2.4); key.position.set(2.5, 4, 3.5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -2, right: 2, top: 3, bottom: -1, near: 0.5, far: 12 });
+    const rim = new THREE.DirectionalLight('#cfe0ff', 0.9); rim.position.set(-3, 2.5, -3);
+    v.scene.add(new THREE.HemisphereLight('#ffffff', '#b8c0c8', 1.5), key, rim);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(0.9, 32), new THREE.MeshStandardMaterial({ color: '#cfd8df', roughness: 1 }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; v.scene.add(floor);
     const me = new Person(k, look); pivot.add(me.root);
-    v.camera.position.set(0, 1.25, 4.3); v.camera.lookAt(0, 0.98, 0);
+    v.camera.position.set(0, 1.2, 3.5); v.camera.lookAt(0, 0.98, 0);
     // drag sideways to turn the figure; it sways slowly on its own otherwise
     let turn = 0.35, drag: number | null = null, idle = 0;
     const el = v.renderer.domElement; el.style.touchAction = 'pan-y'; el.style.cursor = 'grab';

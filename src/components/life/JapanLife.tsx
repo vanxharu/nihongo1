@@ -541,21 +541,21 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
               <p className="font-semibold text-slate-600">Đang ở <span className="font-jp">{plain(LIFE_PLACES[inside].ja)}</span> · {LIFE_PLACES[inside].name}</p>
               <div className="mt-1.5 grid grid-cols-2 gap-1">
                 {people.map(w => (
-                  <button key={w} type="button" onClick={() => (no3d ? talkTo(w) : setGoTo({ who: w }))} className={`rounded-lg border px-2 py-1 text-left hover:bg-slate-50 cursor-pointer ${w === questNpc ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`}>
+                  <button key={w} type="button" onClick={() => (no3d ? talkTo(w) : setGoTo({ who: w }))} className={`rounded-lg border px-2 py-1 text-left text-slate-800 hover:bg-slate-50 cursor-pointer ${w === questNpc ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`}>
                     {w === questNpc && '❗'}<span className="font-jp">{plain(LIFE_CAST[w].name)}</span> <span className="text-slate-500">· {LIFE_CAST[w].role}</span> <Hearts p={save.bond[w]} />
                   </button>
                 ))}
               </div>
               <div className="mt-2 flex gap-1">
-                {(inside === 'konbini' || inside === 'super') && <button type="button" onClick={() => { setShopHud(null); setPanel('shop'); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer">🛒 Mua đồ</button>}
-                {inside === workAt && <button type="button" disabled={s.hp < SHIFT_HP} onClick={() => { setWorkPick(null); setPanel(job === 'kojo' ? 'shift' : 'work'); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer disabled:opacity-50" title={s.hp < SHIFT_HP ? 'Mệt quá, cần nghỉ trước' : ''}>{LIFE_JOBS[job].icon} Làm ca (−{SHIFT_HP} thể lực)</button>}
-                {inside === 'dorm' && <button type="button" onClick={rest} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold cursor-pointer"><BedDouble className="w-3.5 h-3.5" />Ngủ nghỉ</button>}
-                <button type="button" onClick={() => { leave(); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold cursor-pointer"><DoorOpen className="w-3.5 h-3.5" />Ra ngoài（出口）</button>
+                {(inside === 'konbini' || inside === 'super') && <button type="button" onClick={() => { setShopHud(null); setPanel('shop'); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold text-slate-900 cursor-pointer">🛒 Mua đồ</button>}
+                {inside === workAt && <button type="button" disabled={s.hp < SHIFT_HP} onClick={() => { setWorkPick(null); setPanel(job === 'kojo' ? 'shift' : 'work'); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold text-slate-900 cursor-pointer disabled:opacity-50" title={s.hp < SHIFT_HP ? 'Mệt quá, cần nghỉ trước' : ''}>{LIFE_JOBS[job].icon} Làm ca (−{SHIFT_HP} thể lực)</button>}
+                {inside === 'dorm' && <button type="button" onClick={rest} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold text-slate-800 cursor-pointer"><BedDouble className="w-3.5 h-3.5" />Ngủ nghỉ</button>}
+                <button type="button" onClick={() => { leave(); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold text-slate-800 cursor-pointer"><DoorOpen className="w-3.5 h-3.5" />Ra ngoài（出口）</button>
               </div>
               {(inside === 'dorm' || inside === 'super' || inside === 'fukuya' || inside === 'biyoin') && <div className="mt-1 flex gap-1">
-                {inside === 'dorm' && <><button type="button" onClick={() => setPanel('closet')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer">👕 Tủ đồ</button><button type="button" onClick={() => setPanel('mirror')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold cursor-pointer">🪞 Gương</button></>}
-                {(inside === 'super' || inside === 'fukuya') && <button type="button" onClick={() => setPanel('clothes')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer">👕 Mua quần áo</button>}
-                {inside === 'biyoin' && <button type="button" onClick={() => setPanel('salon')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer">✂️ Cắt / nhuộm tóc</button>}
+                {inside === 'dorm' && <><button type="button" onClick={() => setPanel('closet')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold text-slate-900 cursor-pointer">👕 Tủ đồ</button><button type="button" onClick={() => setPanel('mirror')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold text-slate-800 cursor-pointer">🪞 Gương</button></>}
+                {(inside === 'super' || inside === 'fukuya') && <button type="button" onClick={() => setPanel('clothes')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold text-slate-900 cursor-pointer">👕 Mua quần áo</button>}
+                {inside === 'biyoin' && <button type="button" onClick={() => setPanel('salon')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold text-slate-900 cursor-pointer">✂️ Cắt / nhuộm tóc</button>}
               </div>}
             </div>
           ) : (
@@ -563,7 +563,7 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
               <summary className="cursor-pointer font-semibold text-slate-600">Địa điểm & tiến độ ({save.done.length}/{scenes.length})</summary>
               <div className="mt-1.5 grid grid-cols-2 gap-1">
                 {(Object.keys(LIFE_PLACES) as LifePlace[]).map(p => (
-                  <button key={p} type="button" onClick={() => go(p)} className="rounded-lg border border-slate-200 px-2 py-1 text-left hover:bg-slate-50 cursor-pointer">
+                  <button key={p} type="button" onClick={() => go(p)} className="rounded-lg border border-slate-200 px-2 py-1 text-left text-slate-800 hover:bg-slate-50 cursor-pointer">
                     <span className="font-jp"><Ruby text={LIFE_PLACES[p].ja} furigana={false} /></span> · {LIFE_PLACES[p].name}
                   </button>
                 ))}
