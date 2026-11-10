@@ -9,6 +9,7 @@ import { fallFor, makeFall } from './weather3d';
 import type { Season, Weather } from './lifeSystems';
 import { buildTown } from './buildings';
 import { Person, dressFor, lookFor, makeBike, passerby } from './rig';
+import { VRM_CAST, passerbyVrm } from './vrmBody';
 
 /** hour: time of day of the current quest (lighting, lamps, lit windows). */
 /** bike: ride the bicycle between places (parked by the sidewalk, you walk the last metres through the door). */
@@ -42,7 +43,7 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
     const warm = new THREE.Color('#ffd59a');
 
     // player stands at the door of where they are
-    const me = new Person(k, lookFor('me', 'town', env));
+    const me = new Person(k, lookFor('me', 'town', env), VRM_CAST.me);
     const start = lotFrame(LOTS[current]), out = doors[current];
     me.root.position.set(start.door[0], 0, start.door[1]); me.setHeading(start.ry + Math.PI); scene.add(me.root);
     // coming out of the building: start inside, the door opens as you reach it
@@ -71,7 +72,7 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
     let alive = true;
     const places = Object.keys(LOTS) as LifePlace[];
     const walkers = Array.from({ length: 7 }, (_, i) => {
-      const p = new Person(k, dressFor(passerby(i * 7 + 3), env, i)), from = places[(i * 5) % places.length];
+      const p = new Person(k, dressFor(passerby(i * 7 + 3), env, i), passerbyVrm(i)), from = places[(i * 5) % places.length];
       const d = lotFrame(LOTS[from]).door; p.root.position.set(d[0] + (i % 3), 0, d[1]); scene.add(p.root);
       const next = () => alive && p.go(keepSide(pathTo([p.root.position.x, p.root.position.z], places[Math.floor(Math.random() * places.length)])).map(v3), () => setTimeout(next, 1500 + Math.random() * 4000), 1.3 + Math.random() * 0.4);
       setTimeout(next, i * 700);

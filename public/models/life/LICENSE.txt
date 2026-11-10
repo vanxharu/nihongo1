@@ -1,0 +1,7 @@
+Character models: VRoid Studio sample models by pixiv Inc. (https://vroid.com/en/studio)
+- HairSample_Male, HairSample_Female, Sakurada_Fumiriya, Sendagaya_Shibu, Sendagaya_Shino, Vivi, Darkness_Shibu, Victoria_Rubin, Vita: CC0 1.0
+- AvatarSample_A, AvatarSample_B, AvatarSample_C: VRoid Studio sample model conditions of use
+  (https://vroid.pixiv.help/hc/en-us/articles/4402394424089) — commercial use allowed.
+Source files: https://github.com/madjin/vrm-samples · textures resized to 512 px WebP with scripts/compress-vrm.py, then gzipped (.vrmz).
+
+Seed-san: (c) VirtualCast, Inc. — VRM Public License 1.0 (https://vrm.dev/licenses/1.0/): commercial use allowed, credit required (shown in the game's credits).

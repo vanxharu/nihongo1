@@ -5,6 +5,7 @@ import { LIFE_CAST, LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
 import { FLOORS, bake, makeKit, mount3d, plainJa } from './life3d';
 import { Person, lookFor } from './rig';
 import { ROOMS, workPiece, type Spot } from './rooms';
+import { VRM_CAST } from './vrmBody';
 import { NavGrid } from './navGrid';
 import { fallFor, makeFall } from './weather3d';
 import { mountShop, type ShopHud } from './shop3d';
@@ -96,12 +97,12 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
     };
     npcs.forEach((who, i) => {
       const c = LIFE_CAST[who]; if (!c) return;
-      const p = new Person(k, lookFor(who, place, { season, weather })), s = spec.spots[i] ?? { x: -5 + i * 1.6, z: 3, ry: Math.PI, pose: 'stand' as const };
+      const p = new Person(k, lookFor(who, place, { season, weather }), VRM_CAST[who]), s = spec.spots[i] ?? { x: -5 + i * 1.6, z: 3, ry: Math.PI, pose: 'stand' as const };
       place1(p, s); nav.block(s.x - 0.15, s.z - 0.15, s.x + 0.15, s.z + 0.15, 0.25); spotOf[who] = s; people[who] = p; p.root.userData.who = who; scene.add(p.root); pick.push(p.root);
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: (k.text(plainJa(c.name), '#fff8e6', '#7a4a00', { w: 256, h: 80 }) as THREE.MeshStandardMaterial).map, depthTest: false, opacity: 0.92, transparent: true }));
       label.scale.set(0.95, 0.3, 1); label.position.y = 2.15; label.renderOrder = 3; label.userData.who = who; p.root.add(label); labels.push(label);
     });
-    const me = new Person(k, lookFor('me', place, { season, weather }));
+    const me = new Person(k, lookFor('me', place, { season, weather }), VRM_CAST.me);
     me.root.position.set(0, 0, D / 2 + 1.2); me.setHeading(Math.PI); scene.add(me.root);
     me.go([new THREE.Vector3(0, 0, D / 2 - 1)], undefined, 1.4); // step in through the entrance
 

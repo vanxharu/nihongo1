@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { LifePlace } from '../../data/lifeStory';
 import type { Kit } from './life3d';
+import { loadVrm, type VrmBody } from './vrmBody';
 
 // Low-poly people with real proportions (~1.7 m): jointed hips/knees/shoulders/elbows/neck,
 // outfits by profession, and procedural animation (walk, run, sit, kneel, bow, talk, work) blended per joint.
@@ -116,8 +117,10 @@ export class Person {
   private arrive?: () => void;
   private seed = Math.random() * 10;
   look: Look;
+  /** Anime body once its model has loaded; until then (or if it fails) the built-in low-poly body shows. */
+  private body: VrmBody | null = null;
 
-  constructor(kit: Kit, look: Look) {
+  constructor(kit: Kit, look: Look, model?: { file: string; h: number }) {
     this.look = look;
     const { M, box, cyl, put } = kit, L = look, f = !!L.female;
     const skin = new THREE.MeshStandardMaterial({ color: L.skin || SKIN, roughness: 0.75 }); // smooth: faceted skin reads as stubble
@@ -195,6 +198,13 @@ export class Person {
     if (L.umbrella) { cyl(spine, 0.012, 0.012, 1.1, M('#2b2b2b'), 0.16, 0.25, 0.12, 4); const u = put(spine, new THREE.ConeGeometry(0.55, 0.3, 8), M(L.umbrella), 0.16, 1.45, 0.12); u.castShadow = true; } // umbrella over the head
     if (L.old) spine.rotation.x = 0.12;
     head.traverse(o => { o.castShadow = false; }); // hair/glasses shadows on the face read as a beard
+    if (model) loadVrm(model.file, model.h).then(body => {
+      this.body = body; this.hips.visible = false; this.root.add(body.root);
+      const s = 1 / body.root.scale.x; // hats live on the (scaled) head bone
+      if (L.hat === 'helmet') { const h = put(body.head, new THREE.SphereGeometry(0.15 * s, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M('#e8e2d0'), 0, 0.12 * s, 0.005 * s); h.scale.set(1.08, 1.05, 1.15); cyl(body.head, 0.165 * s, 0.165 * s, 0.012 * s, M('#e8e2d0'), 0, 0.115 * s, 0.02 * s, 12); box(body.head, 0.07 * s, 0.022 * s, 0.006 * s, M('#2e7d32'), 0, 0.2 * s, 0.155 * s); }
+      if (L.hat === 'cap') { cyl(body.head, 0.14 * s, 0.135 * s, 0.07 * s, top, 0, 0.2 * s, 0, 12); box(body.head, 0.15 * s, 0.012 * s, 0.09 * s, M('#151515'), 0, 0.2 * s, 0.13 * s); }
+      if (L.umbrella) { cyl(this.root, 0.012, 0.012, 1.1, M('#2b2b2b'), 0.2, 0.95, 0.15, 4); put(this.root, new THREE.ConeGeometry(0.6, 0.32, 8), M(L.umbrella), 0.2, 2.15, 0.15).castShadow = true; }
+    }, err => console.warn('VRM model unavailable, using the built-in body', err));
   }
 
   /** Blend pose targets per joint; call once per frame. */
@@ -257,6 +267,9 @@ export class Person {
     this.j.spine.rotation.y += (twist - this.j.spine.rotation.y) * k;
     this.j.head.rotation.y += (headY - this.j.head.rotation.y) * k * 0.5;
     this.hips.position.y += (hipsY - this.hips.position.y) * k;
+    const j = this.j;
+    this.body?.apply({ spine: j.spine.rotation.x, neck: j.neck.rotation.x, head: j.head.rotation.x, shL: j.shL.rotation.x, shR: j.shR.rotation.x, elL: j.elL.rotation.x, elR: j.elR.rotation.x, hipL: j.hipL.rotation.x, hipR: j.hipR.rotation.x, knL: j.knL.rotation.x, knR: j.knR.rotation.x,
+      twist: j.spine.rotation.y, headY: j.head.rotation.y, hipsDrop: this.hips.position.y - 0.95, mouth: Math.min(1, (this.mouth.scale.y - 1) / 3.5) }, dt, t);
   }
 
   /** Walk (or run, for long trips) through world points; `then` fires on arrival. */
