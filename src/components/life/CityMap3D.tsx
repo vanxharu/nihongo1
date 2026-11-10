@@ -4,13 +4,15 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LOTS, lotFrame, pathTo, type V2 } from './townLayout';
 import { type LifePlace } from '../../data/lifeStory';
 import { makeKit, mount3d } from './life3d';
+import { Car } from './traffic';
 import { buildTown } from './buildings';
 import { Person, lookFor, passerby } from './rig';
 
-interface Props { target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; onFail: () => void }
+/** hour: time of day of the current quest (lighting, lamps, lit windows). */
+interface Props { hour: number; target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; onFail: () => void }
 const v3 = ([x, z]: V2) => new THREE.Vector3(x, 0, z);
 
-export default function CityMap3D({ target, current, onArrive, walkTo, onFail }: Props) {
+export default function CityMap3D({ hour, target, current, onArrive, walkTo, onFail }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ walk: (p: LifePlace) => void; mark: (p: LifePlace | null) => void } | null>(null);
   const arrive = useRef(onArrive); arrive.current = onArrive;
@@ -19,9 +21,19 @@ export default function CityMap3D({ target, current, onArrive, walkTo, onFail }:
     const v = mount3d(host.current!, '#c9dbe6');
     if (!v) { onFail(); return; }
     const { scene, camera, renderer } = v, k = makeKit();
-    scene.fog = new THREE.Fog('#c9dbe6', 90, 230);
-    const sun = v.daylight(45);
+    const { sun, sky, night, dusk } = v.daylight(45, { hour });
+    scene.fog = new THREE.Fog(sky, night ? 60 : 90, night ? 170 : 230);
     const { hits, train } = buildTown(k, scene);
+    // evening / night: windows, lamps, signs and headlights glow (every faintly-emissive material is a light source)
+    if (night || dusk) scene.traverse(o => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m?.isMeshStandardMaterial && !m.map && m.emissiveIntensity > 0.01 && m.emissiveIntensity <= 0.6) { if (m.emissive.getHex() !== 0xc0392b) m.emissive.set('#ffd59a'); m.emissiveIntensity = night ? 1.1 : 0.45; }
+    });
+
+    // traffic: a few small cars and a taxi on the left lane
+    const cars = ([['#e8e6e1', [-75, 0]], ['#9aa3ab', [0, -75]], ['#2f4f6f', [75, 40]], ['#8a2f2f', [45, 75]], ['#1b1b1b', [-45, -75], true]] as [string, [number, number], boolean?][])
+      .map(([c, start, taxi], i) => { const car = new Car(k, c, start, i * 31 + 7, taxi); scene.add(car.root); return car; });
+    if (night) cars.forEach(c => c.root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.isMeshStandardMaterial && m.emissiveIntensity > 0.1 && m.emissiveIntensity <= 0.3) m.emissiveIntensity = 1.6; }));
 
     // player stands at the door of where they are
     const me = new Person(k, lookFor('me', 'town'));
@@ -29,6 +41,7 @@ export default function CityMap3D({ target, current, onArrive, walkTo, onFail }:
     me.root.position.set(start.door[0], 0, start.door[1]); me.setHeading(start.ry + Math.PI); scene.add(me.root);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 24), new THREE.MeshBasicMaterial({ color: '#2dd4bf', transparent: true, opacity: 0.85 }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; me.root.add(ring); // which one is me among the passers-by
+    if (night) { const lamp = new THREE.PointLight('#ffd8a0', 120, 40, 2); lamp.position.set(0, 7, 0); me.root.add(lamp); } // street lighting around the player
 
     // passers-by walking between places
     let alive = true;
@@ -63,13 +76,13 @@ export default function CityMap3D({ target, current, onArrive, walkTo, onFail }:
 
     const off = new THREE.Vector3();
     v.loop((dt, t) => {
-      me.update(dt, t); walkers.forEach(w => w.update(dt, t));
+      me.update(dt, t); walkers.forEach(w => w.update(dt, t)); cars.forEach(c => c.update(dt));
       if (markPlace) { const l = LOTS[markPlace], c = lotFrame(l).center; marker.position.set(c[0], l.h + 6.5 + Math.sin(t * 3) * 0.5, c[1]); marker.rotation.y += dt * 2; }
       train.position.x += dt * 22; if (train.position.x > 200) train.position.x = -260;
       // camera keeps its orbit angle and follows the player; the sun's shadow box follows too
       off.copy(camera.position).sub(controls.target);
       controls.target.lerp(me.root.position, 1 - Math.exp(-dt * 4)); camera.position.copy(controls.target).add(off);
-      sun.target.position.copy(controls.target); sun.position.copy(controls.target).add(new THREE.Vector3(27, 54, 36));
+      sun.target.position.copy(controls.target); sun.position.copy(controls.target).add(new THREE.Vector3(27, 45 * (night ? 1.1 : dusk ? 0.35 : 1.2), 36));
       controls.update();
     });
 

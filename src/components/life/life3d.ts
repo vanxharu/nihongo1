@@ -132,15 +132,28 @@ export function mount3d(el: HTMLElement, sky: string) {
       ray.setFromCamera(ptr, camera); cb(ray);
     });
   };
-  /** Sun + sky light; `size` = half-extent of the shadow box. */
-  const daylight = (size: number, warm = false) => {
-    scene.add(new THREE.HemisphereLight(warm ? '#ffe8c8' : '#dfe9f3', warm ? '#5a3a24' : '#7b7f6a', warm ? 0.9 : 1.15));
-    const sun = new THREE.DirectionalLight(warm ? '#ffd8a8' : '#fff1dc', warm ? 1.3 : 2.1);
-    sun.position.set(size * 0.6, size * 1.2, size * 0.8); sun.castShadow = true;
+  /** Sun (or moon) + sky light for the hour; indoors the room lights keep it bright. `size` = half-extent of the shadow box. */
+  const daylight = (size: number, o: { warm?: boolean; hour?: number; indoor?: boolean } = {}) => {
+    const s = skyAt(o.hour ?? 12), dim = o.indoor ? 0.6 : 1;
+    if (!o.indoor || s.night) scene.background = new THREE.Color(o.indoor ? '#1b1f27' : s.sky);
+    const hemi = new THREE.HemisphereLight(o.warm ? '#ffe8c8' : o.indoor ? '#e9e6e0' : s.hemi[0], o.warm ? '#5a3a24' : o.indoor ? '#6b665c' : s.hemi[1], o.indoor ? (o.warm ? 0.9 : 1.1) : s.hemi[2]);
+    const sun = new THREE.DirectionalLight(o.warm ? '#ffd8a8' : o.indoor && s.night ? '#fff0d8' : s.sun, o.indoor && s.night ? 0.9 : (o.warm ? 1.3 : s.sunI) * (o.indoor ? Math.max(dim, 0.8) : 1));
+    sun.position.set(size * 0.6, size * (o.indoor ? 1.2 : s.elev), size * 0.8); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 1, far: size * 4 });
-    scene.add(sun, sun.target); return sun;
+    scene.add(hemi, sun, sun.target); return { ...s, sun, hemi };
   };
   const dispose = () => { cancelAnimationFrame(raf); ro.disconnect(); disposeScene(scene); renderer.dispose(); renderer.domElement.remove(); };
   return { renderer, scene, camera, loop, onClick, daylight, dispose };
+}
+
+/** "Ngày 1 · 07:30" → 7.5 (noon when the text has no time). */
+export const hourOf = (time?: string) => { const m = time?.match(/(\d{1,2}):(\d{2})/); return m ? +m[1] + +m[2] / 60 : 12; };
+
+/** Sky, sun and ambient light for an hour of the day; `night` turns on lamps and lit windows. */
+export function skyAt(h: number) {
+  if (h < 5.5 || h >= 19) return { sky: '#101a30', sun: '#a9b8ff', sunI: 0.45, elev: 1.1, hemi: ['#40507a', '#15161d', 0.6] as const, night: true, dusk: false };
+  if (h >= 16.5) return { sky: '#e9c3a0', sun: '#ffb37a', sunI: 1.3, elev: 0.4, hemi: ['#ecd2bb', '#5f5446', 0.95] as const, night: false, dusk: true };
+  if (h < 8) return { sky: '#d6dfe6', sun: '#ffd9b0', sunI: 1.7, elev: 0.45, hemi: ['#e6e2dc', '#6b6a5a', 1.0] as const, night: false, dusk: false };
+  return { sky: '#c9dbe6', sun: '#fff1dc', sunI: 2.1, elev: 1.2, hemi: ['#dfe9f3', '#7b7f6a', 1.15] as const, night: false, dusk: false };
 }

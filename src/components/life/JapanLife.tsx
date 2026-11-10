@@ -8,6 +8,7 @@ import { playCorrectSound, playIncorrectSound, speakJapanese, stopJapaneseSpeech
 const CityMap3D = lazy(() => import('./CityMap3D'));
 const Interior3D = lazy(() => import('./Interior3D'));
 import { startMusic, stopMusic } from './lifeMusic';
+import { hourOf } from './life3d';
 
 const SAVE_KEY = 'nihon_life_v1';
 type Stats = Required<LifeStat>;
@@ -372,8 +373,8 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const loading = <div className="absolute inset-0 grid place-items-center text-sm text-[var(--ui-muted)]">Đang dựng cảnh 3D…</div>;
   return (
     <div className="relative h-[calc(100dvh-64px)] min-h-[520px] overflow-hidden md:rounded-2xl">
-      {!no3d && !inside && <Suspense fallback={loading}><CityMap3D target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} onFail={() => setNo3d(true)} /></Suspense>}
-      {!no3d && inside && <Suspense fallback={loading}><Interior3D place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} focus={scene ? sceneNpc(scene) : talk} speak={speak} /></Suspense>}
+      {!no3d && !inside && <Suspense fallback={loading}><CityMap3D hour={hourOf(next?.time)} target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} onFail={() => setNo3d(true)} /></Suspense>}
+      {!no3d && inside && <Suspense fallback={loading}><Interior3D hour={hourOf(next?.time)} place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} focus={scene ? sceneNpc(scene) : talk} speak={speak} /></Suspense>}
       {no3d && <div className="absolute inset-0 bg-gradient-to-b from-sky-200 to-emerald-100" />}
 
       {/* HUD (hidden while talking: the conversation owns the screen) */}

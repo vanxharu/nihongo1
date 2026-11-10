@@ -5,8 +5,10 @@ import { LIFE_CAST, LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
 import { FLOORS, bake, makeKit, mount3d, plainJa } from './life3d';
 import { Person, lookFor } from './rig';
 import { ROOMS, type Spot } from './rooms';
+import { NavGrid } from './navGrid';
 
 interface Props {
+  hour: number;
   place: LifePlace; npcs: string[]; quest: string | null;
   onTalk: (who: string) => void; onExit: () => void; onRest: () => void; onFail: () => void;
   goTo: { who: string } | null;
@@ -16,7 +18,7 @@ interface Props {
   speak: { who: string; seconds: number; n: number } | null;
 }
 
-export default function Interior3D({ place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak }: Props) {
+export default function Interior3D({ hour, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const cb = useRef({ onTalk, onExit, onRest }); cb.current = { onTalk, onExit, onRest };
   const api = useRef<{ go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void } | null>(null);
@@ -28,7 +30,9 @@ export default function Interior3D({ place, npcs, quest, onTalk, onExit, onRest,
     const v = mount3d(host.current!, spec.outdoor ? '#cfe1ea' : '#23272e');
     if (!v) { onFail(); return; }
     const { scene, camera, renderer } = v, { W, D, H } = spec;
-    v.daylight(12, place === 'izakaya');
+    const { night } = v.daylight(12, { warm: place === 'izakaya', hour, indoor: !spec.outdoor });
+    if (night && !spec.outdoor) { const w = k.M('#b9d6e6', 0.55) as THREE.MeshStandardMaterial; w.color.set('#1d2840'); w.emissive.set('#1d2840'); w.emissiveIntensity = 0.4; } // dark windows at night
+    if (night && spec.outdoor) { const l = new THREE.PointLight('#ffb070', 60, 20, 2); l.position.set(0, 4, 0); scene.add(l); } // lantern glow at the night shrine
     scene.add(room);
 
     // shell: floor, back + side walls with skirting, or open grounds outdoors
@@ -41,6 +45,16 @@ export default function Interior3D({ place, npcs, quest, onTalk, onExit, onRest,
       const sign = k.panel(room, 3, 0.55, k.text(plainJa(info.ja), '#ffffff', '#1f2937', { w: 512, h: 96 }), -W / 2 + 2, H - 0.45, -D / 2 + 0.02); sign.castShadow = false;
     }
     const mat = k.panel(room, 2.2, 1, k.M('#3f6f4f'), 0, 0.02, D / 2 - 0.5); mat.rotation.x = -Math.PI / 2;
+    // walkable grid from every piece of furniture between ankle and head height (before baking merges them)
+    const nav = new NavGrid(W, D), bb = new THREE.Box3();
+    room.updateMatrixWorld(true);
+    room.traverse(o => {
+      const m = o as THREE.Mesh; if (!m.isMesh || m === floor || m === mat) return;
+      bb.setFromObject(m);
+      if (bb.max.y < 0.12 || bb.min.y > 1.5 || bb.max.x < -W / 2 || bb.min.x > W / 2 || bb.max.z < -D / 2 || bb.min.z > D / 2) return;
+      if (spec.raised?.some(([a, b, c, d]) => bb.min.x >= a - 0.1 && bb.max.x <= c + 0.1 && bb.min.z >= b - 0.1 && bb.max.z <= d + 0.1)) return; // 座敷: you step up onto it
+      nav.block(bb.min.x, bb.min.z, bb.max.x, bb.max.z, 0.25);
+    });
     bake(room);
 
     // click targets
@@ -63,7 +77,7 @@ export default function Interior3D({ place, npcs, quest, onTalk, onExit, onRest,
     npcs.forEach((who, i) => {
       const c = LIFE_CAST[who]; if (!c) return;
       const p = new Person(k, lookFor(who, place)), s = spec.spots[i] ?? { x: -5 + i * 1.6, z: 3, ry: Math.PI, pose: 'stand' as const };
-      place1(p, s); spotOf[who] = s; people[who] = p; p.root.userData.who = who; scene.add(p.root); pick.push(p.root);
+      place1(p, s); nav.block(s.x - 0.15, s.z - 0.15, s.x + 0.15, s.z + 0.15, 0.25); spotOf[who] = s; people[who] = p; p.root.userData.who = who; scene.add(p.root); pick.push(p.root);
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: (k.text(plainJa(c.name), '#fff8e6', '#7a4a00', { w: 256, h: 80 }) as THREE.MeshStandardMaterial).map, depthTest: false, opacity: 0.92, transparent: true }));
       label.scale.set(0.95, 0.3, 1); label.position.y = 2.15; label.renderOrder = 3; label.userData.who = who; p.root.add(label); labels.push(label);
     });
@@ -74,13 +88,8 @@ export default function Interior3D({ place, npcs, quest, onTalk, onExit, onRest,
     marker.rotation.x = Math.PI; marker.visible = false; scene.add(marker);
     let markWho: string | null = null;
 
-    // walking inside: go round by the front aisle when the straight line would cut through furniture
-    const aisle = D / 2 - 0.8;
     const clampIn = (x: number, z: number) => new THREE.Vector3(Math.max(-W / 2 + 0.5, Math.min(W / 2 - 0.5, x)), 0, Math.max(-D / 2 + 0.5, Math.min(D / 2 - 0.4, z)));
-    const via = (to: THREE.Vector3) => {
-      const from = me.root.position, straight = Math.abs(from.x - to.x) < 1.2 || (from.z > aisle - 0.6 && to.z > aisle - 0.6);
-      return straight || spec.outdoor ? [to] : [clampIn(from.x, aisle), clampIn(to.x, aisle), to];
-    };
+    const via = (to: THREE.Vector3, onto = true) => nav.path([me.root.position.x, me.root.position.z], [to.x, to.z], onto).map(([x, z]) => new THREE.Vector3(x, 0, z));
     let pending: { at: number; fn: () => void } | null = null, now = 0;
     const goWho = (who: string) => {
       const p = people[who], s = spotOf[who]; if (!p || !s) return;
@@ -132,7 +141,7 @@ export default function Interior3D({ place, npcs, quest, onTalk, onExit, onRest,
       else if (o.userData.seat !== undefined) {
         const s = spec.seats[o.userData.seat];
         me.go(via(clampIn(s.x + Math.sin(s.ry) * 0.55, s.z + Math.cos(s.ry) * 0.55)), () => { me.root.position.set(s.x, s.floor ? s.h : 0, s.z); me.setHeading(s.ry); me.sit(s.floor ? 0 : s.h, s.floor); }, 2.8);
-      } else me.go(via(clampIn(hit.point.x, hit.point.z)), undefined, 2.8);
+      } else me.go(via(clampIn(hit.point.x, hit.point.z), false), undefined, 2.8);
     });
 
     v.loop((dt, t) => {

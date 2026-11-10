@@ -186,7 +186,7 @@ export function buildTown(k: Kit, scene: THREE.Scene) {
         const g = new THREE.Group(); g.position.set(x, 0, hz); g.rotation.y = side > 0 ? Math.PI : 0; stat.add(g); house(k, g, 8, 8, Math.floor(rnd() * 100));
       }
       const pz = z + side * (ROAD_HALF + 0.6);
-      if (side > 0 && !ROADS.v.some(v => Math.abs(v - x) < 5)) { k.cyl(stat, 0.13, 0.17, 8.5, '#8b8d8f', x, 0, pz, 6); k.box(stat, 1.4, 0.12, 0.12, '#6d6f71', x, 7.6, pz); k.cyl(stat, 0.22, 0.22, 0.6, '#6d6f71', x + 0.3, 6.6, pz - 0.2, 6); row.push(new THREE.Vector3(x, 7.6, pz)); }
+      if (side > 0 && !ROADS.v.some(v => Math.abs(v - x) < 5)) { k.cyl(stat, 0.13, 0.17, 8.5, '#8b8d8f', x, 0, pz, 6); k.box(stat, 1.4, 0.12, 0.12, '#6d6f71', x, 7.6, pz); k.box(stat, 0.9, 0.08, 0.3, '#6d6f71', x + 0.3, 6.95, pz - 0.6); k.box(stat, 0.7, 0.06, 0.24, k.M("#fff3c4", 0.06), x + 0.3, 6.89, pz - 0.6); /* street lamp */ row.push(new THREE.Vector3(x, 7.6, pz)); }
     }
     if (row.length) poles.push(row);
   }
