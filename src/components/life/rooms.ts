@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { LifeJob, LifePlace } from '../../data/lifeStory';
 import { FLOORS, type Kit } from './life3d';
+import { signMark } from './signs';
 import type { ShopSpec } from './shop3d';
 
 // Interiors at real scale (room 14 × 10 m, camera looks in from +z, exit at the front).
@@ -41,7 +42,8 @@ function windowWall(k: Kit, p: G, x: number, z: number, w: number, h: number, ry
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g);
   k.box(g, w + 0.16, h + 0.16, 0.06, '#d4d2cc', 0, y - 0.08, 0.02); k.box(g, w, h, 0.05, k.M('#b9d6e6', 0.55), 0, y, 0.05); k.box(g, 0.05, h, 0.07, '#d4d2cc', 0, y, 0.06);
 }
-const poster = (k: Kit, p: G, s: string, x: number, y: number, z: number, w = 1, h = 0.7, bg = '#f4f1ea', fg = '#2b2b2b', ry = 0) => k.panel(p, w, h, k.text(s, bg, fg, { w: 512, h: Math.round(512 * h / w) }), x, y, z, ry);
+/** Poster / wall sign; tap it in the room to read it (signs.ts). */
+const poster = (k: Kit, p: G, s: string, x: number, y: number, z: number, w = 1, h = 0.7, bg = '#f4f1ea', fg = '#2b2b2b', ry = 0) => { signMark(p, s, w, h, x, y, z, ry); return k.panel(p, w, h, k.text(s, bg, fg, { w: 512, h: Math.round(512 * h / w) }), x, y, z, ry); };
 const ceilingLights = (k: Kit, p: G, H: number, n = 3) => { for (let i = 0; i < n; i++) for (const x of [-3.5, 3.5]) k.box(p, 1.4, 0.05, 0.35, k.M('#fffaf0', 1.2), x, H - 0.06, -3.5 + i * 3); };
 
 // ── rooms ─────────────────────────────────────────────────────────────
@@ -82,7 +84,7 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     for (const z of [-3.4, -1.4, 0.6]) { k.box(p, 11, 0.85, 0.55, '#9aa1a8', 0, 0, z); k.box(p, 11, 0.18, 0.6, '#4f7a46', 0, 0.85, z); for (let i = 0; i < 26; i++) if (z !== 0.6 || Math.abs(-5.2 + i * 0.42) > 1.5) k.ball(p, 0.06, i % 4 ? '#d62839' : '#efe8cf', -5.2 + i * 0.42, 0.8, z + 0.33); }
     for (let i = 0; i < 5; i++) { const rib = k.put(p, new THREE.TorusGeometry(7, 0.03, 4, 24, Math.PI), k.M('#c9ccd0'), 0, 0, -4.5 + i * 2.2); rib.scale.y = 0.48; }
     k.cyl(p, 0.45, 0.45, 0.15, '#5b6168', -6.5, 2.4, -2, 12).rotation.z = Math.PI / 2;
-    k.panel(p, 1.2, 0.8, k.text('熱中症注意\nこまめに水分！', '#fff5c2', '#c0392b', { w: 384, h: 256 }), 6.9, 1.6, -1, -Math.PI / 2);
+    k.panel(p, 1.2, 0.8, k.text('熱中症注意\nこまめに水分！', '#fff5c2', '#c0392b', { w: 384, h: 256 }), 6.9, 1.6, -1, -Math.PI / 2); signMark(p, '熱中症注意\nこまめに水分！', 1.2, 0.8, 6.9, 1.6, -1, -Math.PI / 2);
     k.box(p, 0.5, 0.9, 0.4, '#3f7ab0', 6, 0, 3.6); k.box(p, 0.55, 0.06, 0.45, '#2f5f9a', 6, 0.9, 3.6); // water cooler
     return { W: 14, D: 10, H: 3.3, floor: 'gravel', wall: film, spots: [{ x: -4.2, z: 2.6, ry: F, pose: 'stand' }, { x: 3.2, z: -0.75, ry: B, pose: 'work' }, { x: 2, z: 2.8, ry: F, pose: 'stand' }], seats: [], work: { at: [0, 1.55, B], slots: [[-0.55, 0.78, 0.95], [0, 0.78, 0.95], [0.55, 0.78, 0.95]] } };
   },
@@ -105,7 +107,7 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     k.box(p, 11, 0.05, 1.1, '#c7a15a', 0, 1.8, -2.05);
     for (let i = 0; i < 8; i++) { const b = k.cyl(p, 0.035, 0.035, 4, pipe, -5.5, 0.05 + (i % 4) * 0.08, 3.4 + Math.floor(i / 4) * 0.08, 5); b.rotation.x = Math.PI / 2; }
     for (const [x, z] of [[-6, 2], [6, 2], [6, -0.5]] as const) { k.cyl(p, 0.03, 0.22, 0.7, '#f97316', x, 0, z, 8); k.box(p, 0.4, 0.04, 0.4, '#1f2937', x, 0, z); }
-    k.box(p, 1.6, 1.1, 0.06, '#f8fafc', 4.6, 0.9, 3.9); k.panel(p, 1.5, 1, k.text('KY活動\n危険 → 対策 ヨシ！', '#f8fafc', '#1f3b6b', { w: 384, h: 256 }), 4.6, 1.45, 3.94, 0);
+    k.box(p, 1.6, 1.1, 0.06, '#f8fafc', 4.6, 0.9, 3.9); k.panel(p, 1.5, 1, k.text('KY活動\n危険 → 対策 ヨシ！', '#f8fafc', '#1f3b6b', { w: 384, h: 256 }), 4.6, 1.45, 3.94, 0); signMark(p, 'KY活動\n危険 → 対策 ヨシ！', 1.5, 1, 4.6, 1.45, 3.94);
     return { W: 14, D: 10, H: 0, floor: 'gravel', wall: '', outdoor: true, spots: [{ x: -4, z: 2.4, ry: F, pose: 'stand' }, { x: 3.6, z: -0.7, ry: B, pose: 'work' }, { x: 2, z: 2.6, ry: F, pose: 'stand' }], seats: [], work: { at: [0, -0.55, B], slots: [[-0.9, 1.25, -1.42], [0, 1.25, -1.42], [0.9, 1.25, -1.42]] } };
   },
   konbini(k, p) {
@@ -157,7 +159,7 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
   station(k, p) {
     for (let i = 0; i < 5; i++) { const x = -3 + i * 1.5; k.box(p, 0.3, 1, 1.8, '#9aa1a8', x, 0, -1.2); k.box(p, 0.25, 0.08, 0.3, k.M(i % 2 ? '#35c46a' : '#3a8ad0', 0.8), x, 1, -0.4); }
     for (const x of [-6, -5]) { k.box(p, 0.9, 1.7, 0.6, '#2f5f9a', x, 0, -4.6); k.box(p, 0.6, 0.45, 0.04, k.M('#9fd0e8', 0.6), x, 1, -4.28); }
-    k.box(p, 6, 0.8, 0.12, '#151515', 0, 2.3, -4.9); k.panel(p, 5.8, 0.7, k.text('普通 名古屋 10:15   快速 岐阜 10:22', '#151515', '#ffb02e', { w: 1024, h: 96, glow: 0.8 }), 0, 2.7, -4.82);
+    k.box(p, 6, 0.8, 0.12, '#151515', 0, 2.3, -4.9); k.panel(p, 5.8, 0.7, k.text('普通 名古屋 10:15   快速 岐阜 10:22', '#151515', '#ffb02e', { w: 1024, h: 96, glow: 0.8 }), 0, 2.7, -4.82); signMark(p, '普通 名古屋 10:15   快速 岐阜 10:22', 5.8, 0.7, 0, 2.7, -4.82);
     k.box(p, 3, 2.4, 0.12, '#dcd8cf', 5.4, 0, -3); k.box(p, 1.6, 0.9, 0.05, k.M('#b9d6e6', 0.4, 0.6), 5.4, 1, -2.93); poster(k, p, 'きっぷうりば\nみどりの窓口', 5.4, 2.1, -2.92, 1.8, 0.5, '#2e7d32', '#ffffff');
     for (const x of [-4.5, 4.5]) { k.box(p, 2.4, 0.06, 0.5, '#8a6a4a', x, 0.45, 3.4); for (const s of [-1, 1]) k.box(p, 0.06, 0.45, 0.4, '#555', x + s * 1.1, 0, 3.4); }
     k.panel(p, 14, 0.3, k.M('#e3c34a'), 0, 0.012, 0.6).rotation.x = -Math.PI / 2;
@@ -218,7 +220,7 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
   izakaya(k, p) {
     k.box(p, 8, 1.05, 0.7, '#8a5a35', 1, 0, -3); k.box(p, 8.2, 0.07, 0.85, '#b07a45', 1, 1.05, -3);
     k.box(p, 8, 1.8, 0.35, '#5a3a24', 1, 1.2, -4.8); for (let t = 0; t < 2; t++) for (let i = 0; i < 18; i++) k.cyl(p, 0.06, 0.07, 0.32, ['#2a5a3a', '#6a3a2a', '#e8e0c8', '#2a3a5a'][(i + t) % 4], -2.6 + i * 0.42, 1.55 + t * 0.6, -4.6, 6);
-    ['焼き鳥', '枝豆', '生ビール', '刺身', '唐揚げ', 'お茶漬け'].forEach((s, i) => k.panel(p, 0.32, 1.1, k.text(s, '#f3ead2', '#1b1b1b', { vertical: true, w: 96, h: 384 }), -2.4 + i * 0.5, 3.0, -4.6));
+    ['焼き鳥', '枝豆', '生ビール', '刺身', '唐揚げ', 'お茶漬け'].forEach((s, i) => k.panel(p, 0.32, 1.1, k.text(s, '#f3ead2', '#1b1b1b', { vertical: true, w: 96, h: 384 }), -2.4 + i * 0.5, 3.0, -4.6) && signMark(p, s, 0.4, 1.1, -2.4 + i * 0.5, 3.0, -4.6));
     for (let i = 0; i < 6; i++) stool(k, p, -2 + i * 1.2, -2.2, 0.72);
     k.box(p, 6, 0.4, 4.2, '#c9b77a', -4, 0, 2.1); k.box(p, 6.1, 0.06, 4.3, '#5a3a24', -4, 0.4, 2.1); // 座敷
     for (const x of [-5.5, -2.5]) { k.box(p, 1.4, 0.32, 0.9, '#6a4428', x, 0.4, 2.1); for (const sx of [-0.45, 0.45]) for (const z of [1.25, 2.95]) zabuton(k, p, x + sx, z, '#3a4a6a', 0.46); }
@@ -246,7 +248,7 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     return { W: 16, D: 11, H: 0, floor: 'gravel', wall: '', outdoor: true, spots: [{ x: -5.2, z: -1.3, ry: F, pose: 'stand', ap: 1.7 }, { x: 5.2, z: -1.05, ry: F, pose: 'work', ap: 1.9 }, { x: 1.6, z: 1, ry: L, pose: 'stand' }, { x: 5.2, z: -4.05, ry: F, pose: 'stand' }], seats: [] };
   },
   school(k, p) {
-    k.box(p, 5, 1.6, 0.05, '#f7f7f4', 0, 1, -4.92); k.panel(p, 4.8, 1.5, k.text('日本語教室\n今日の文型：〜てもいいですか', '#f7f7f4', '#1f3b6b', { w: 1024, h: 320 }), 0, 1.8, -4.88); k.box(p, 5, 0.06, 0.12, '#999', 0, 0.98, -4.86);
+    k.box(p, 5, 1.6, 0.05, '#f7f7f4', 0, 1, -4.92); k.panel(p, 4.8, 1.5, k.text('日本語教室\n今日の文型：〜てもいいですか', '#f7f7f4', '#1f3b6b', { w: 1024, h: 320 }), 0, 1.8, -4.88); signMark(p, '日本語教室\n今日の文型：〜てもいいですか', 4.8, 1.5, 0, 1.8, -4.88); k.box(p, 5, 0.06, 0.12, '#999', 0, 0.98, -4.86);
     table(k, p, 1.4, 0.7, 0.75, '#b8956a', 0, -3.2);
     const seats: Seat[] = [];
     for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const x = -3.9 + c * 2.6, z = -0.9 + r * 2.1; table(k, p, 1.1, 0.55, 0.7, '#c9a46a', x, z); chair(k, p, x, z + 0.55, B, '#6b7f5a'); seats.push({ x, z: z + 0.55, ry: B, h: 0.45 }); }
@@ -260,7 +262,7 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
   airport(k, p) {
     for (let i = 0; i < 6; i++) windowWall(k, p, -6 + i * 2.4, -4.95, 2.2, 2.6, 0, 0.3);
     k.box(p, 8, 1.05, 0.8, '#d9dde0', 1, 0, -2.6); k.box(p, 8, 0.05, 0.9, '#9aa1a8', 1, 1.05, -2.6);
-    k.box(p, 4, 1, 0.12, '#151515', -4, 2.6, -2.6); k.panel(p, 3.8, 0.9, k.text('到着 ARRIVALS\nJL 750 ハノイ 定刻', '#151515', '#ffb02e', { w: 768, h: 192, glow: 0.8 }), -4, 3.1, -2.53);
+    k.box(p, 4, 1, 0.12, '#151515', -4, 2.6, -2.6); k.panel(p, 3.8, 0.9, k.text('到着 ARRIVALS\nJL 750 ハノイ 定刻', '#151515', '#ffb02e', { w: 768, h: 192, glow: 0.8 }), -4, 3.1, -2.53); signMark(p, '到着 ARRIVALS\nJL 750 ハノイ 定刻', 3.8, 0.9, -4, 3.1, -2.53);
     for (const x of [-3.5, 3.5]) { k.box(p, 3, 0.06, 0.55, '#3d5a80', x, 0.45, 2.2); for (const s of [-1, 1]) k.box(p, 0.06, 0.45, 0.45, '#555', x + s * 1.4, 0, 2.2); }
     for (const [x, c] of [[-1.2, '#c0392b'], [-0.6, '#2f6fb0'], [5.6, '#5aa06a']] as const) { k.box(p, 0.45, 0.65, 0.28, c, x, 0, 0.4); k.box(p, 0.04, 0.35, 0.04, '#333', x, 0.65, 0.4); }
     poster(k, p, 'ようこそ日本へ\nWelcome to Japan', 4, 3.2, -4.9, 4, 0.9, '#ffffff', '#1f3b6b');

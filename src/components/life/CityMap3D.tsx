@@ -8,17 +8,19 @@ import { Car } from './traffic';
 import { fallFor, makeFall } from './weather3d';
 import type { Season, Weather } from './lifeSystems';
 import { buildTown } from './buildings';
+import { pickSign } from './signs';
 import { Person, dressFor, lookFor, makeBike, passerby } from './rig';
 
 /** hour: time of day of the current quest (lighting, lamps, lit windows). */
 /** bike: ride the bicycle between places (parked by the sidewalk, you walk the last metres through the door). */
-interface Props { season: Season; weather: Weather; hour: number; target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; bike: boolean; onFail: () => void }
+interface Props { season: Season; weather: Weather; hour: number; target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; bike: boolean; onFail: () => void; onSign?: (text: string) => void }
 const v3 = ([x, z]: V2) => new THREE.Vector3(x, 0, z);
 
-export default function CityMap3D({ season, weather, hour, target, current, onArrive, walkTo, bike, onFail }: Props) {
+export default function CityMap3D({ season, weather, hour, target, current, onArrive, walkTo, bike, onFail, onSign }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ walk: (p: LifePlace) => void; mark: (p: LifePlace | null) => void; time: (h: number) => void; bike: (on: boolean) => void } | null>(null);
   const arrive = useRef(onArrive); arrive.current = onArrive;
+  const sign = useRef(onSign); sign.current = onSign;
 
   useEffect(() => {
     const v = mount3d(host.current!, '#c9dbe6');
@@ -26,7 +28,7 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
     const { scene, camera, renderer } = v, k = makeKit();
     scene.fog = new THREE.Fog('#c9dbe6', 90, 230);
     const light = v.daylight(45, { hour, overcast: weather === 'clear' ? 0 : 1 });
-    const { hits, train, doors } = buildTown(k, scene, season);
+    const { hits, signHits, train, doors } = buildTown(k, scene, season);
     const kind = fallFor(season, weather), fall = kind ? makeFall(kind, 45, 30) : null; if (fall) scene.add(fall.obj);
     const env = { season, weather };
 
@@ -39,6 +41,9 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
       const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
       if (m?.isMeshStandardMaterial && !m.map && m.emissiveIntensity > 0.01 && m.emissiveIntensity <= 0.6 && !glowing.has(m)) glowing.set(m, { c: m.emissive.clone(), i: m.emissiveIntensity, red: m.emissive.getHex() === 0xc0392b });
     });
+    // signboards and road signs (textured faces flagged `lit`) switch on at dusk
+    const litSigns = new Map<THREE.MeshStandardMaterial, number>();
+    scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.isMeshStandardMaterial && m.userData.lit && !litSigns.has(m)) litSigns.set(m, m.emissiveIntensity); });
     const warm = new THREE.Color('#ffd59a');
 
     // player stands at the door of where they are
@@ -64,6 +69,7 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
       const s = light.set(h); elev = s.elev; lamp.intensity = 120 * s.glow;
       const fog = scene.fog as THREE.Fog; fog.near = 90 - 30 * s.glow; fog.far = 230 - 60 * s.glow;
       for (const [m, b] of glowing) { if (!b.red) m.emissive.copy(b.c).lerp(warm, s.glow); m.emissiveIntensity = b.i + (b.i > 0.15 && b.i <= 0.3 ? 1.6 : 1.1) * s.glow; }
+      for (const [m, i] of litSigns) m.emissiveIntensity = i + 0.75 * s.glow;
     };
     applyTime(hour);
 
@@ -110,7 +116,10 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
       mark: p => { markPlace = p; marker.visible = !!p; },
     };
     v.onClick(ray => {
-      let o: THREE.Object3D | null = ray.intersectObjects(hits, false)[0]?.object ?? null;
+      // a sign you tap from close enough opens its reading card; from far away the tap means "walk to that building"
+      const sg = pickSign(ray, signHits), place = ray.intersectObjects(hits, false)[0];
+      if (sg && sg.distance < 48 && (!place || sg.distance < place.distance + 6)) return sign.current?.(sg.text);
+      let o: THREE.Object3D | null = place?.object ?? null;
       while (o && !o.userData.place) o = o.parent;
       if (o) api.current!.walk(o.userData.place);
     });
@@ -150,5 +159,5 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
   useEffect(() => { api.current?.bike(bike); }, [bike]);
   useEffect(() => { if (walkTo) api.current?.walk(walkTo.place); }, [walkTo]); // new object per request, so the same place can be walked to again
 
-  return <div ref={host} className="absolute inset-0 touch-none" aria-label="Bản đồ thị trấn 3D: kéo để xoay, bấm vào toà nhà để đi tới" role="application" />;
+  return <div ref={host} className="absolute inset-0 touch-none" aria-label="Bản đồ thị trấn 3D: kéo để xoay, bấm vào toà nhà để đi tới, phóng to rồi bấm vào bảng hiệu / biển báo để học chữ" role="application" />;
 }

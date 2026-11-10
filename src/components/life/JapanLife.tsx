@@ -9,6 +9,7 @@ const CityMap3D = lazy(() => import('./CityMap3D'));
 const Interior3D = lazy(() => import('./Interior3D'));
 import { startMusic, stopMusic } from './lifeMusic';
 import { hourOf } from './life3d';
+import { signInfo } from './signData';
 import { Hearts, MicButton, Payslip, ReviewQuiz, Ruby, ShiftGame, ShopHudBar, TapRuby, WordCard, WorkPanel, type GameWord } from './LifeExtras';
 import { NET_PAY, bondLevel, monthOf, sayScore, seasonOf, sceneBond, shiftPay, weatherFor, SEASON_VI, WEATHER_JA, type Item } from './lifeSystems';
 import type { ShopHud } from './shop3d';
@@ -329,6 +330,13 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const update = (p: Partial<Save> | ((s: Save) => Partial<Save>)) => setSave(s => { const n = { ...s, ...(typeof p === 'function' ? p(s) : p) }; store(n); return n; });
   const bondUp = (who: string, by: number) => update(s => ({ bond: { ...s.bond, [who]: Math.min(100, (s.bond[who] || 0) + by) } }));
   const onWord: OnWord = (hit, sentence, vi) => setWord({ hit, sentence, vi });
+  /** A signboard, road sign or poster was tapped in the 3D world: show how to read it (and let it be saved like any word). */
+  const openSign = (text: string) => {
+    const info = signInfo(text), flat = text.replace(/\s*\n\s*/g, ' ・ ');
+    const here = info ? null : (Object.values(LIFE_PLACES) as { name: string; ja: string }[]).find(p => plain(p.ja) === text);
+    const reading = info?.read ?? (here ? here.ja.replace(/\{[^|}]+\|([^}]+)\}/g, '$1') : ''), vi = info ? info.vi + (info.note ? ` · ${info.note}` : '') : here?.name ?? 'Bảng hiệu';
+    setWord({ hit: { word: flat, reading: reading === flat ? '' : reading, meaning: vi }, sentence: flat, vi: info?.vi ?? here?.name ?? '' });
+  };
   const saveWord = () => {
     if (!word) return;
     const { hit, sentence, vi } = word, m = hit.meaning.replace(/^Nhiều nghĩa: /, '');
@@ -441,8 +449,8 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const loading = <div className="absolute inset-0 grid place-items-center text-sm text-[var(--ui-muted)]">Đang dựng cảnh 3D…</div>;
   return (
     <div className="relative h-[calc(100dvh-64px)] min-h-[520px] overflow-hidden md:rounded-2xl">
-      {!no3d && !inside && <Suspense fallback={loading}><CityMap3D key={season + weather} season={season} weather={weather} hour={clock} target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} bike={!!save.bike} onFail={() => setNo3d(true)} /></Suspense>}
-      {!no3d && inside && <Suspense fallback={loading}><Interior3D key={inside + season + weather} season={season} weather={weather} hour={clock} place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} focus={scene ? sceneNpc(scene) : talk} speak={speak} work={panel === 'work' && workRound && job !== 'kojo' ? { job, ...workRound } : null} onPick={right => setWorkPick(p => ({ right, n: (p?.n || 0) + 1 }))} shop={panel === 'shop' ? { wallet: Math.max(0, s.yen) } : null} onShopHud={setShopHud} onShopDone={shopDone} /></Suspense>}
+      {!no3d && !inside && <Suspense fallback={loading}><CityMap3D key={season + weather} season={season} weather={weather} hour={clock} target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} bike={!!save.bike} onFail={() => setNo3d(true)} onSign={openSign} /></Suspense>}
+      {!no3d && inside && <Suspense fallback={loading}><Interior3D key={inside + season + weather} season={season} weather={weather} hour={clock} place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} onSign={openSign} focus={scene ? sceneNpc(scene) : talk} speak={speak} work={panel === 'work' && workRound && job !== 'kojo' ? { job, ...workRound } : null} onPick={right => setWorkPick(p => ({ right, n: (p?.n || 0) + 1 }))} shop={panel === 'shop' ? { wallet: Math.max(0, s.yen) } : null} onShopHud={setShopHud} onShopDone={shopDone} /></Suspense>}
       {panel === 'shop' && (inside === 'konbini' || inside === 'super') && <div className="pointer-events-none absolute inset-x-0 bottom-20 z-20 flex justify-center px-2"><div className="pointer-events-auto"><ShopHudBar hud={shopHud} kind={inside} wallet={Math.max(0, s.yen)} furigana={save.furigana} onClose={() => setPanel(null)} /></div></div>}
       {panel === 'work' && job !== 'kojo' && inside === workAt && <div className="pointer-events-none absolute inset-x-0 bottom-20 z-20 flex justify-center px-2"><div className="pointer-events-auto"><WorkPanel job={job} seed={save.shifts * 13 + 5} furigana={save.furigana} picked={workPick} onRound={setWorkRound} onQuit={() => setPanel(null)} onDone={endShift} /></div></div>}
       {no3d && <div className="absolute inset-0 bg-gradient-to-b from-sky-200 to-emerald-100" />}

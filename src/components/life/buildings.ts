@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
 import { FLOORS, bake, plainJa, type Kit } from './life3d';
 import type { Season } from './lifeSystems';
+import { collectSignHits, kanban, placeSigns, roadSigns, signMark } from './signs';
 import { EXTENT, LOTS, RAIL_Z, ROADS, ROAD_HALF, inLot, lotFrame, onRoad } from './townLayout';
 
 // A small Japanese town in muted colours: each place is built for what it is; streets get
@@ -21,8 +22,9 @@ function gable(k: Kit, p: G, w: number, d: number, y: number, c: string, pitch =
   for (const z of [-d / 2, d / 2 - 0.02]) k.put(p, new THREE.ShapeGeometry(tri), k.M('#d9d2c3'), 0, y, z);
 }
 const door = (k: Kit, p: G, x: number, z: number, w = 1.6, h = 2.2, c = '#4a4038') => { k.box(p, w + 0.2, h + 0.1, 0.1, FRAME, x, 0, z); k.box(p, w, h, 0.14, c, x, 0, z); };
+/** Shop sign on a facade: a framed light box you can tap to read (see signs.ts). */
 const signBoard = (k: Kit, p: G, s: string, w: number, h: number, x: number, y: number, z: number, bg = '#f4f1ea', fg = '#2b2b2b', vertical = false) =>
-  k.panel(p, w, h, k.text(s, bg, fg, vertical ? { vertical: true, w: 128, h: 512 } : { w: 512, h: Math.round(512 * h / w) }), x, y, z);
+  kanban(k, p, s, w, h, x, y, z + 0.08, bg, fg, vertical);
 
 function house(k: Kit, p: G, w: number, d: number, seed: number) {
   const walls = ['#d8d0c2', '#c9c2b5', '#e2ddd3', '#bfb5a5', '#cfc8bd'][seed % 5], roof = ['#3f4752', '#5a4a42', '#4a5560', '#6b5a4a'][seed % 4];
@@ -168,7 +170,7 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
       const end = new THREE.CircleGeometry(r, 14, 0, Math.PI); for (const z of [-d / 2, d / 2]) k.put(p, end, film, x, 0, z).scale.y = 1.25;
       for (const bx of [-1.2, 1.2]) { k.box(p, 0.5, 0.8, d - 1.5, '#9aa1a8', x + bx, 0, 0); k.box(p, 0.55, 0.25, d - 1.5, '#4f7a46', x + bx, 0.8, 0); for (let j = 0; j < 10; j++) k.ball(p, 0.07, '#d62839', x + bx + (j % 2 ? 0.28 : -0.28), 0.82, -d / 2 + 1.2 + j * (d - 2.4) / 9); }
     }
-    for (let i = 0; i < 4; i++) { const x = -w / 2 + 1 + i * 1.3; k.cyl(p, 0.03, 0.03, 2.6, '#bbb', x, 0, d / 2 + 1.2, 4); k.panel(p, 0.5, 1.6, k.text('いちご狩り', '#d62839', '#ffffff', { vertical: true, w: 96, h: 384 }), x + 0.27, 1.75, d / 2 + 1.2); }
+    for (let i = 0; i < 4; i++) { const x = -w / 2 + 1 + i * 1.3; k.cyl(p, 0.03, 0.03, 2.6, '#bbb', x, 0, d / 2 + 1.2, 4); k.panel(p, 0.5, 1.6, k.text('いちご狩り', '#d62839', '#ffffff', { vertical: true, w: 96, h: 384 }), x + 0.27, 1.75, d / 2 + 1.2); signMark(p, 'いちご狩り', 0.5, 1.6, x + 0.27, 1.75, d / 2 + 1.2); }
     signBoard(k, p, 'みどり いちご園', 3.6, 0.8, w / 2 - 2.6, 1.4, d / 2 + 1.25, '#ffffff', '#d62839');
   },
   suisan(k, p, w, d, h) { // 水産加工場: white plant, loading dock with shutter, styrofoam fish boxes, forklift, reefer truck
@@ -279,7 +281,7 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring')
   for (const [id, l] of Object.entries(LOTS) as [LifePlace, typeof LOTS[LifePlace]][]) {
     const f = lotFrame(l), g = new THREE.Group(); g.position.set(f.center[0], 0, f.center[1]); g.rotation.y = f.ry; stat.add(g);
     k.box(g, l.w + 1, 0.06, l.d + 3.5, '#a7a59f', 0, 0, 0.9);
-    BUILD[id](k, g, l.w, l.d, l.h);
+    BUILD[id](k, g, l.w, l.d, l.h); placeSigns(k, g, id, l.w, l.d, l.h);
     const entry = ENTRY[id]; if (entry) doors[id] = makeDoor(k, g, l.d, entry(l.w));
     const hit = new THREE.Mesh(new THREE.BoxGeometry(l.w + 1, l.h + 2, l.d + 2), k.M('#000')); hit.position.set(f.center[0], (l.h + 2) / 2, f.center[1]); hit.rotation.y = f.ry; hit.visible = false; hit.userData.place = id; scene.add(hit); hits.push(hit);
     const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: (k.text(plainJa(LIFE_PLACES[id].ja), '#ffffff', '#1f2937', { w: 384, h: 128 }) as THREE.MeshStandardMaterial).map, depthTest: false }));
@@ -316,6 +318,8 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring')
     k.cyl(stat, 0.15 * s, 0.22 * s, 2.2 * s, '#5d4636', x, 0, z, 5);
     k.ball(stat, 1.6 * s, crown, x, 3 * s, z, 0).scale.y = 0.85;
   }
+  roadSigns(k, stat);
+  const signHits = collectSignHits(stat, scene);
   bake(stat);
 
   // train (keeps its own meshes so it can move)
@@ -326,5 +330,5 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring')
     for (const x of [-6, 6]) for (const s of [-1, 1]) { const w = k.cyl(car, 0.45, 0.45, 0.2, '#222', x, 0.45, s * 1.2, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.45; }
   }
   train.position.set(-200, 0.3, RAIL_Z); scene.add(train);
-  return { hits, train, doors };
+  return { hits, signHits, train, doors };
 }

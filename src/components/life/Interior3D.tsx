@@ -5,6 +5,7 @@ import { LIFE_CAST, LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
 import { FLOORS, bake, makeKit, mount3d, plainJa } from './life3d';
 import { Person, lookFor } from './rig';
 import { ROOMS, workPiece, type Spot } from './rooms';
+import { collectSignHits, pickSign, signMark } from './signs';
 import { NavGrid } from './navGrid';
 import { fallFor, makeFall } from './weather3d';
 import { mountShop, type ShopHud } from './shop3d';
@@ -27,11 +28,13 @@ interface Props {
   shop?: { wallet: number } | null;
   onShopHud?: (h: ShopHud) => void;
   onShopDone?: (items: Item[], total: number) => void;
+  /** A poster / sign in the room was tapped. */
+  onSign?: (text: string) => void;
 }
 
-export default function Interior3D({ hour, season, weather, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak, work, onPick, shop, onShopHud, onShopDone }: Props) {
+export default function Interior3D({ hour, season, weather, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak, work, onPick, shop, onShopHud, onShopDone, onSign }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const cb = useRef({ onTalk, onExit, onRest, onPick, onShopHud, onShopDone }); cb.current = { onTalk, onExit, onRest, onPick, onShopHud, onShopDone };
+  const cb = useRef({ onTalk, onExit, onRest, onPick, onShopHud, onShopDone, onSign }); cb.current = { onTalk, onExit, onRest, onPick, onShopHud, onShopDone, onSign };
   const api = useRef<{ time: (h: number) => void; go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void; work: (w: Props['work']) => void; shop: (w: Props['shop']) => void } | null>(null);
 
   useEffect(() => {
@@ -62,7 +65,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
       for (const [w, d, x, z] of [[W, 0.25, 0, -D / 2 - 0.12], [0.25, D, -W / 2 - 0.12, 0], [0.25, D, W / 2 + 0.12, 0]] as const) {
         k.box(room, w, H, d, spec.wall, x, 0, z); k.box(room, Math.max(w, 0.3), 0.12, Math.max(d, 0.3), '#6b625a', x, 0, z);
       }
-      const sign = k.panel(room, 3, 0.55, k.text(plainJa(info.ja), '#ffffff', '#1f2937', { w: 512, h: 96 }), -W / 2 + 2, H - 0.45, -D / 2 + 0.02); sign.castShadow = false;
+      const sign = k.panel(room, 3, 0.55, k.text(plainJa(info.ja), '#ffffff', '#1f2937', { w: 512, h: 96 }), -W / 2 + 2, H - 0.45, -D / 2 + 0.02); sign.castShadow = false; signMark(room, plainJa(info.ja), 3, 0.55, -W / 2 + 2, H - 0.45, -D / 2 + 0.02);
     }
     const mat = k.panel(room, 2.2, 1, k.M('#3f6f4f'), 0, 0.02, D / 2 - 0.5); mat.rotation.x = -Math.PI / 2;
     // walkable grid from every piece of furniture between ankle and head height (before baking merges them)
@@ -75,6 +78,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
       if (spec.raised?.some(([a, b, c, d]) => bb.min.x >= a - 0.1 && bb.max.x <= c + 0.1 && bb.min.z >= b - 0.1 && bb.max.z <= d + 0.1)) return; // 座敷: you step up onto it
       nav.block(bb.min.x, bb.min.z, bb.max.x, bb.max.z, 0.25);
     });
+    const signHits = collectSignHits(room, scene);
     bake(room);
 
     // click targets
@@ -180,7 +184,9 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
     v.onClick(ray => {
       if (shot) return;
       if (shopCtl?.click(ray)) return;
-      const hit = ray.intersectObjects(pick, true)[0]; if (!hit) return;
+      const hit = ray.intersectObjects(pick, true)[0];
+      if (!working && !shopCtl) { const sg = pickSign(ray, signHits); if (sg && (!hit || sg.distance < hit.distance)) return cb.current.onSign?.(sg.text); } // posters and signs on the walls: tap to read
+      if (!hit) return;
       let o: THREE.Object3D | null = hit.object;
       while (o && o.userData.who === undefined && o.userData.act === undefined && o.userData.seat === undefined && o.userData.piece === undefined && o !== floor) o = o.parent;
       if (!o) return;
