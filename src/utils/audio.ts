@@ -325,7 +325,20 @@ export function randomVoice(): AzureVoiceChoice {
   return Math.random() < 0.5 ? 'ja-JP-NanamiNeural' : 'ja-JP-KeitaNeural';
 }
 
-function findBestJapaneseVoice(preferredVoiceName?: string): SpeechSynthesisVoice | null {
+const DEVICE_ALIAS: Record<string, string[]> = {
+  keita: ['Ichiro', 'Otoya', 'Hattori'], daichi: ['Ichiro', 'Hattori', 'Otoya'], naoki: ['Ichiro', 'Otoya', 'Hattori'],
+  nanami: ['Haruka', 'Kyoko', 'O-Ren', 'Ayumi', 'Sayaka'], aoi: ['Ayumi', 'Sayaka', 'Kyoko', 'Haruka'], mayu: ['Sayaka', 'Ayumi', 'O-Ren', 'Haruka'], shiori: ['Haruka', 'Kyoko', 'Sayaka', 'Ayumi'],
+};
+const MALE_NEURAL = /keita|daichi|naoki/i, MALE_DEVICE = /ichiro|otoya|hattori|keita|daichi|naoki|\bmale\b|男/i;
+/** Pitch for a device voice standing in for a neural one: the character's own offset, and a clear shift when the device only has a voice of the other gender. */
+export function devicePitch(wanted: string, deviceName: string, pitchHz = 0): number {
+  const wantMale = MALE_NEURAL.test(wanted), isMale = MALE_DEVICE.test(deviceName);
+  const base = wantMale === isMale ? 1 : wantMale ? 0.68 : 1.4;
+  return Math.max(0.4, Math.min(1.9, base * (1 + pitchHz / (wantMale ? 110 : 200))));
+}
+
+/** inCharacter: the line belongs to a character (game dialogue), so a system voice of the right gender beats a better-sounding one of the wrong gender. */
+function findBestJapaneseVoice(preferredVoiceName?: string, inCharacter = false): SpeechSynthesisVoice | null {
   if (!('speechSynthesis' in window)) return null;
 
   const voices = getDeviceJapaneseVoices();
@@ -346,6 +359,11 @@ function findBestJapaneseVoice(preferredVoiceName?: string): SpeechSynthesisVoic
   const exact = preset && getDeviceJapaneseVoices().find(v => v.name.toLowerCase().includes(preset.name.toLowerCase()) || v.voiceURI.toLowerCase().includes(preset.id.toLowerCase()));
   if (exact) return exact;
   const isMalePreferred = targetVoiceStr.includes('keita') || targetVoiceStr.includes('daichi') || targetVoiceStr.includes('naoki') || targetVoiceStr.includes('male');
+
+  // Offline system voices: spread the neural presets over what the device has, keeping the gender (Windows: Ichiro is the man; Apple: Otoya / Hattori).
+  const alias = inCharacter ? DEVICE_ALIAS[preset?.name.toLowerCase() || ''] : undefined;
+  const aliased = alias && alias.map(n => voices.find(v => v.name.includes(n))).find(Boolean);
+  if (aliased) return aliased;
 
   // 1. Premium Microsoft Azure Neural voice prioritisation
   const priorityVoiceNames = isMalePreferred ? [
@@ -645,7 +663,7 @@ function speakSingle(
     const speak = () => {
       if (finished) return;
       try {
-        const voice = findBestJapaneseVoice(selectedVoice);
+        const voice = findBestJapaneseVoice(selectedVoice, options?.pitchHz !== undefined);
         if (!voice) {
           if (!googleStarted && !selectedVoice.startsWith('device:')) { runGoogle(); return; }
           finish('failed', 'Không tìm thấy giọng tiếng Nhật trên thiết bị.');
@@ -662,7 +680,7 @@ function speakSingle(
         utterance.lang = 'ja-JP';
         utterance.voice = voice;
         utterance.rate = rate ?? (isSentence ? 0.98 : 0.92);
-        utterance.pitch = options?.pitch ?? Math.max(0.5, Math.min(1.6, 1 + (options?.pitchHz ?? 0) / 110));
+        utterance.pitch = options?.pitch ?? (options?.pitchHz !== undefined && !selectedVoice.startsWith('device:') ? devicePitch(selectedVoice, voice.name, options?.pitchHz) : Math.max(0.5, Math.min(1.6, 1 + (options?.pitchHz ?? 0) / 110)));
         utterance.onstart = reportPlaying;
         utterance.onend = () => finish('completed');
         utterance.onerror = (event) => {

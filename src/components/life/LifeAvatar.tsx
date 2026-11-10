@@ -141,11 +141,15 @@ export function WardrobePanel({ avatar, owned, wearing, season, furigana, onChan
 }
 
 type Line = { who: 'clerk' | 'me'; ja: string; vi: string };
-const Bubbles = ({ lines, furigana, clerk }: { lines: Line[]; furigana: boolean; clerk: string }) => (
-  <div className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl bg-slate-50 p-2" aria-live="polite">
+function Bubbles({ lines, furigana, clerk }: { lines: Line[]; furigana: boolean; clerk: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [lines]); // newest line stays in view
+  return (
+  <div ref={box} className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl bg-slate-50 p-2" aria-live="polite">
     {lines.map((l, i) => <p key={i} className={`text-xs ${l.who === 'me' ? 'text-right' : ''}`}><span className={`inline-block rounded-xl px-2 py-1 text-left ${l.who === 'me' ? 'bg-amber-100' : 'bg-white shadow-sm'}`}><b className="mr-1 text-[10px] text-slate-500">{l.who === 'me' ? 'Bạn' : clerk}</b><span className="font-jp text-sm"><Ruby text={l.ja} furigana={furigana} /></span><span className="block text-[11px] text-slate-500">{l.vi}</span></span></p>)}
   </div>
-);
+  );
+}
 type Say = (who: string, ja: string) => void;
 
 /** Clothes at the supermarket (everyday wear) and the clothes shop: try on, ask for it, give your size. */

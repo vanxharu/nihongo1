@@ -78,3 +78,12 @@ test('people notice a new look, but not the first time they see you', () => {
   assert.ok(remark('sato', before, a, { ...START_WEAR, set: 'suit' }, 'spring')!.nice);
   assert.equal(remark('sato', before, a, { ...START_WEAR, top: 'tee', head: 'cap' }, 'winter')!.nice, false); // too thin for winter
 });
+
+test('without the neural voices, the device voice still sounds like a man or a woman', async () => {
+  const { devicePitch } = await import('../src/utils/audio');
+  assert.equal(devicePitch('ja-JP-KeitaNeural', 'Microsoft Ichiro - Japanese (Japan)'), 1);
+  assert.ok(devicePitch('ja-JP-KeitaNeural', 'Google 日本語') < 0.75); // only a female voice on the device: clearly lower
+  assert.ok(devicePitch('ja-JP-NanamiNeural', 'Microsoft Ichiro - Japanese (Japan)') > 1.3);
+  assert.ok(devicePitch('ja-JP-NaokiNeural', 'Google 日本語', -24) < devicePitch('ja-JP-KeitaNeural', 'Google 日本語', 10)); // the old boss is lower than the young station clerk
+  assert.ok(devicePitch('ja-JP-ShioriNeural', 'Kyoko', -26) < devicePitch('ja-JP-AoiNeural', 'Kyoko', 18));
+});
