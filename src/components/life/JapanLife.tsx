@@ -45,6 +45,8 @@ const sayAs = (who: string, ja: string, avatar?: Avatar) => { const v = voiceOf(
 /** 'グエン' / 'Nguyễn' in the script → the player's own names. */
 const personalize = (sc: LifeScene, nameJa: string, name: string): LifeScene => JSON.parse(JSON.stringify(sc).replaceAll('グエン', JSON.stringify(nameJa).slice(1, -1)).replaceAll('Nguyễn', JSON.stringify(name).slice(1, -1)));
 const toKatakana = (s: string) => romajiToKana(s, true).replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+/** The HUD cards are always white (they sit on the 3D view), so the app's dark theme must not turn their text and buttons light. */
+const ON_WHITE = { '--ui-ink': '#1e293b', '--ui-muted': '#64748b', '--ui-surface': '#ffffff', '--ui-line': '#e2e8f0', '--ui-accent': '#b45309' } as React.CSSProperties;
 const jaLevel = (xp: number) => (['N5', 'N4', 'N3', 'N2', 'N1'] as const)[Math.min(4, Math.floor(xp / 120))];
 
 /** Simple illustrated bust for a cast member (no external art). */
@@ -504,7 +506,7 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
       {/* HUD (hidden while talking: the conversation owns the screen) */}
       {!scene && !talk && <>
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 p-2 md:p-3">
-        <div className="pointer-events-auto mx-auto flex max-w-3xl items-center gap-2 rounded-2xl bg-white/85 p-2.5 shadow-lg backdrop-blur">
+        <div style={ON_WHITE} className="pointer-events-auto mx-auto flex max-w-3xl items-center gap-2 rounded-2xl bg-white/85 p-2.5 shadow-lg backdrop-blur">
           <div className="grid flex-1 grid-cols-2 gap-x-3 gap-y-1.5 md:grid-cols-4">
             <Bar icon={<Coins className="w-3 h-3" />} label="Tiền" value={Math.max(0, s.yen)} max={300000} tone="#f59e0b" text={`¥${s.yen.toLocaleString('ja-JP')}`} />
             <Bar icon={<HeartPulse className="w-3 h-3" />} label="Thể lực" value={s.hp} tone="#ef4444" />
@@ -524,7 +526,7 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
 
       {/* quest + places / people */}
       <div className={`absolute bottom-0 left-0 right-0 z-10 p-2 md:p-3 md:right-auto md:w-80 ${panel === 'work' || panel === 'shop' ? 'hidden' : ''}`}>
-        <div className="max-h-[45dvh] overflow-y-auto rounded-2xl bg-white/90 p-3 text-slate-800 shadow-lg backdrop-blur">
+        <div style={ON_WHITE} className="max-h-[45dvh] overflow-y-auto rounded-2xl bg-white/90 p-3 text-slate-800 shadow-lg backdrop-blur">
           <p className="text-[11px] font-bold uppercase tracking-wide text-amber-600">{save.name} ({save.nameJa}さん) · Chương {chapter}: {LIFE_CHAPTERS[chapter - 1]}</p>
           {next ? (
             <>
