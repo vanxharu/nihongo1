@@ -44,6 +44,7 @@ const NotebookManager = lazyWithRetry(() => import('./components/NotebookManager
 const DictionaryLookup = lazyWithRetry(() => import('./components/DictionaryLookup'));
 const HandwritingPractice = lazyWithRetry(() => import('./components/HandwritingPractice'));
 const ShadowingHub = lazyWithRetry(() => import('./components/shadowing/ShadowingHub'));
+const DictationPage = lazyWithRetry(() => import('./components/dictation/DictationPage'));
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
 const JlptRoadmapView = lazyWithRetry(() => import('./components/roadmap/JlptRoadmapView'));
 const AchievementsView = lazyWithRetry(() => import('./components/achievements/AchievementsView'));
@@ -742,6 +743,7 @@ export default function App() {
       {/* 15. Từ điển Jisho */}
       <Route path="/tu-dien" element={<DictionaryLookup />} />
       <Route path="/shadowing" element={<ShadowingHub onStudyReward={handleStudyXp} />} />
+      <Route path="/nghe-chep" element={<DictationPage onStudyReward={handleStudyXp} />} />
 
       {/* Trang Bài học Minna đã gỡ: chuyển về Tango */}
       <Route path="/bai-hoc" element={<Navigate to="/tango" replace />} />

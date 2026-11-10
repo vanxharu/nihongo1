@@ -1,5 +1,5 @@
 // Word lookup on morphological tokens (kuromoji): taps hit whole words, never pieces of other words.
-export type JaToken = { s: string; b: string; p: string; r?: string }; // surface, basic form, part of speech, reading (katakana)
+export type JaToken = { s: string; b: string; p: string; d?: string; r?: string }; // surface, basic form, part of speech, POS detail, reading (katakana)
 export interface Hit { word: string; reading: string; meaning: string; alts?: string[]; surface?: string; at?: number } // surface/at: as written in the text, char offset
 export type Entry = { kanji?: string | null; hiragana?: string | null; meaning?: string | null; core?: boolean };
 

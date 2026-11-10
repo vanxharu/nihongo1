@@ -26,7 +26,7 @@ function analyzer() {
 
 /** Morphological tokens (surface, basic form, part of speech) covering the whole text. */
 export async function sentenceTokens(text: string): Promise<JaToken[]> {
-  return ((await (await analyzer()).parse(text)) as any[]).map(t => ({ s: t.surface_form, b: t.basic_form, p: t.pos, r: t.reading }));
+  return ((await (await analyzer()).parse(text)) as any[]).map(t => ({ s: t.surface_form, b: t.basic_form, p: t.pos, d: t.pos_detail_1, r: t.reading }));
 }
 
 export async function sentenceReadings(sentence: string) {

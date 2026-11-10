@@ -14,7 +14,7 @@ export default function SlidingTabs<T extends string>({ value, onChange, items, 
           aria-selected={value === k}
           onClick={() => onChange(k)}
           type="button"
-          style={{ color: value === k ? 'var(--ui-accent-contrast, #1b1407)' : 'var(--ui-muted)' }}
+          style={{ color: value === k ? 'var(--ui-on-primary)' : 'var(--ui-muted)' }}
           className="relative px-3.5 py-1.5 text-xs font-bold rounded-full transition-colors whitespace-nowrap"
         >
           {value === k && (
