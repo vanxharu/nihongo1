@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { BedDouble, Briefcase, Check, Coins, DoorOpen, Eye, EyeOff, HeartPulse, Keyboard, Languages, ListChecks, MapPin, MessageCircle, Music, RotateCcw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { BedDouble, Bike, Briefcase, Check, Coins, DoorOpen, Eye, EyeOff, HeartPulse, Keyboard, Languages, ListChecks, MapPin, MessageCircle, Music, RotateCcw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { LIFE_CAST, LIFE_CHAPTERS, LIFE_PLACES, LIFE_SCENES, placeNpcs, sceneNpc, typedChoice, type LifeChoice, type LifeLine, type LifePlace, type LifeScene, type LifeStat } from '../../data/lifeStory';
 import { romajiToKana } from '../../utils/dictation';
 import { playCorrectSound, playIncorrectSound, speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
@@ -17,7 +17,7 @@ import type { Hit } from '../../utils/jaWords';
 const SAVE_KEY = 'nihon_life_v1';
 type Stats = Required<LifeStat>;
 /** words: saved from dialogue (for bedtime review); bond: friendship points per person; gifts: who already gave a gift; ledger: money in/out (newest first). */
-type Save = { name: string; nameJa: string; done: string[]; stats: Stats; place: LifePlace; furigana: boolean; vi: boolean; paid: number[]; music: boolean; words: GameWord[]; bond: Record<string, number>; gifts: string[]; ledger: { t: string; yen: number }[]; shifts: number };
+type Save = { name: string; nameJa: string; done: string[]; stats: Stats; place: LifePlace; furigana: boolean; vi: boolean; paid: number[]; music: boolean; words: GameWord[]; bond: Record<string, number>; gifts: string[]; ledger: { t: string; yen: number }[]; shifts: number; bike?: boolean };
 const START: Save = { name: '', nameJa: 'グエン', done: [], stats: { yen: 30000, hp: 100, trust: 50, ja: 0 }, place: 'airport', furigana: true, vi: false, paid: [], music: true, words: [], bond: {}, gifts: [], ledger: [], shifts: 0 };
 const load = (): Save => {
   try {
@@ -416,7 +416,7 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const loading = <div className="absolute inset-0 grid place-items-center text-sm text-[var(--ui-muted)]">Đang dựng cảnh 3D…</div>;
   return (
     <div className="relative h-[calc(100dvh-64px)] min-h-[520px] overflow-hidden md:rounded-2xl">
-      {!no3d && !inside && <Suspense fallback={loading}><CityMap3D key={season + weather} season={season} weather={weather} hour={clock} target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} onFail={() => setNo3d(true)} /></Suspense>}
+      {!no3d && !inside && <Suspense fallback={loading}><CityMap3D key={season + weather} season={season} weather={weather} hour={clock} target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} bike={!!save.bike} onFail={() => setNo3d(true)} /></Suspense>}
       {!no3d && inside && <Suspense fallback={loading}><Interior3D key={inside + season + weather} season={season} weather={weather} hour={clock} place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} focus={scene ? sceneNpc(scene) : talk} speak={speak} /></Suspense>}
       {no3d && <div className="absolute inset-0 bg-gradient-to-b from-sky-200 to-emerald-100" />}
 
@@ -432,6 +432,9 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
           </div>
           <span className="font-mono text-sm font-bold tabular-nums text-slate-700" aria-label={`Giờ trong game ${clockText}`}>{weather === 'rain' ? '🌧️' : weather === 'snow' ? '🌨️' : clock >= 6 && clock < 18 ? '☀️' : '🌙'}{clockText}</span>
           <span className="hidden text-[11px] font-semibold text-slate-600 md:inline" title={`Tháng ${month} · ${WEATHER_JA[weather]}`}>{SEASON_VI[season]}</span>
+          {!inside && <button type="button" onClick={() => update({ bike: !save.bike })} className={`rounded-lg p-1.5 cursor-pointer ${save.bike ? 'bg-teal-100 text-teal-700' : 'text-slate-700 hover:bg-slate-100'}`} aria-pressed={!!save.bike} aria-label={save.bike ? 'Đang đi xe đạp (bấm để đi bộ)' : 'Đi bộ (bấm để đi xe đạp)'} title={save.bike ? 'Xe đạp 自転車' : 'Đi bộ'}>
+            <Bike className="w-4 h-4" />
+          </button>}
           <button type="button" onClick={() => { if (save.music) stopMusic(); else startMusic(); update({ music: !save.music }); }} className="rounded-lg p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer" aria-pressed={save.music} aria-label={save.music ? 'Tắt nhạc nền' : 'Bật nhạc nền'}>
             {save.music ? <Music className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>

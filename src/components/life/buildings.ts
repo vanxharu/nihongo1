@@ -150,6 +150,61 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
   },
 };
 
+/** Entrance doors that open as you walk in or out: automatic sliding glass (自動ドア), wooden 引き戸 or a hinged door.
+ *  x: centre along the front, w × h: opening, dz: how far in front of the wall the leaves sit. */
+type Entry = { x: number; w: number; h: number; kind: 'auto' | 'slide' | 'swing'; c: string; dz?: number };
+const ENTRY: Record<LifePlace, ((w: number) => Entry) | null> = {
+  dorm: w => ({ x: -w / 2 + 2, w: 0.9, h: 2.05, kind: 'swing', c: '#7b6d60' }),
+  konbini: () => ({ x: 0, w: 2, h: 2.3, kind: 'auto', c: GLASS }),
+  izakaya: () => ({ x: 0, w: 2.2, h: 1.9, kind: 'slide', c: '#b89a68', dz: 0.13 }),
+  cityhall: () => ({ x: 0, w: 3, h: 2.5, kind: 'auto', c: GLASS }),
+  post: () => ({ x: 0, w: 2, h: 2.3, kind: 'auto', c: GLASS }),
+  clinic: () => ({ x: 0, w: 1.8, h: 2.3, kind: 'auto', c: GLASS }),
+  super: () => ({ x: 0, w: 2.6, h: 2.5, kind: 'auto', c: GLASS }),
+  school: () => ({ x: 0, w: 2.4, h: 2.4, kind: 'slide', c: '#8aa3b3' }),
+  factory: () => ({ x: 4, w: 1.2, h: 2.2, kind: 'swing', c: '#5a6570' }),
+  shrine: null, // you walk in under the torii
+  station: () => ({ x: 0, w: 2.6, h: 2.6, kind: 'auto', c: GLASS }),
+  airport: () => ({ x: 0, w: 3, h: 2.6, kind: 'auto', c: GLASS }),
+};
+/** A door that eases between shut (0) and open (1); `front` / `inside` are world points to walk through it. */
+export interface TownDoor { front: THREE.Vector3; inside: THREE.Vector3; auto: boolean; open: (on: boolean) => void; update: (dt: number) => void }
+
+function makeDoor(k: Kit, g: G, d: number, e: Entry): TownDoor {
+  const z = d / 2 + (e.dz ?? 0.2), glass = e.c === GLASS, mat = (glass ? k.M(GLASS, 0.15) : k.M(e.c)).clone(); // own copy: other windows share the cached material
+  mat.transparent = glass; mat.opacity = glass ? 0.55 : 1;
+  k.box(g, e.w, e.h, 0.02, '#2a2420', e.x, 0, z - 0.03); // dark opening behind the leaves (baked)
+  const leaves = new THREE.Group(); leaves.userData.keep = true; g.add(leaves);
+  const parts: [THREE.Object3D, number][] = [];
+  if (e.kind === 'swing') {
+    const hinge = new THREE.Group(); hinge.position.set(e.x - e.w / 2, 0, z); leaves.add(hinge);
+    k.box(hinge, e.w, e.h, 0.06, mat, e.w / 2, 0, 0); k.box(hinge, 0.06, 0.04, 0.12, '#c9c9c9', e.w - 0.12, 1.0, 0.05); // leaf + handle
+    parts.push([hinge, 0]);
+  } else for (const s of [-1, 1]) { // two halves part to the sides
+    const half = new THREE.Group(); half.position.set(e.x + s * e.w / 4, 0, z + (s > 0 ? 0.03 : 0)); leaves.add(half);
+    k.box(half, e.w / 2, e.h, 0.05, mat, 0, 0, 0);
+    if (glass) for (const y of [0, e.h - 0.06]) k.box(half, e.w / 2, 0.06, 0.07, '#b9bcbf', 0, y, 0); // aluminium rails
+    else k.box(half, 0.05, e.h, 0.07, '#5a4030', s * (e.w / 4 - 0.03), 0, 0);
+    parts.push([half, s]);
+  }
+  let v = 0, target = 0;
+  const toWorld = (lz: number) => g.localToWorld(new THREE.Vector3(e.x, 0, lz)).setY(0);
+  g.updateMatrixWorld(true);
+  return {
+    front: toWorld(d / 2 + 0.9), inside: toWorld(d / 2 - 1.2), auto: e.kind === 'auto',
+    open: on => { target = on ? 1 : 0; },
+    update: dt => {
+      if (v === target) return;
+      v += Math.sign(target - v) * Math.min(Math.abs(target - v), dt * (e.kind === 'auto' ? 1.8 : 1.3));
+      const ease = v * v * (3 - 2 * v);
+      for (const [o, s] of parts) {
+        if (s === 0) o.rotation.y = -1.7 * ease; // hinged door swings out toward the street
+        else o.position.x = e.x + s * (e.w / 4 + (e.w / 2 - 0.05) * ease);
+      }
+    },
+  };
+}
+
 /** Builds the whole town; returns click targets per place and the moving train. */
 const GROUND: Record<Season, [string, string, string]> = { spring: ['#7d9466', '#718a5b', '#88a072'], summer: ['#6f8f55', '#64824b', '#7b9c5f'], autumn: ['#8f8a5a', '#857a4c', '#9c8f62'], winter: ['#dfe4e8', '#cfd6dc', '#eef1f3'] };
 const CROWN: Record<Season, string[]> = { spring: ['#e7b7c4', '#557a4a', '#4a6b45'], summer: ['#4f7a3f', '#557a4a', '#3f6b38'], autumn: ['#c8642c', '#d9932f', '#a8432a'], winter: ['#e9eef2', '#dfe6ea', '#6b5a4a'] };
@@ -170,10 +225,12 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring')
 
   // places
   const hits: THREE.Object3D[] = [];
+  const doors: Partial<Record<LifePlace, TownDoor>> = {};
   for (const [id, l] of Object.entries(LOTS) as [LifePlace, typeof LOTS[LifePlace]][]) {
     const f = lotFrame(l), g = new THREE.Group(); g.position.set(f.center[0], 0, f.center[1]); g.rotation.y = f.ry; stat.add(g);
     k.box(g, l.w + 1, 0.06, l.d + 3.5, '#a7a59f', 0, 0, 0.9);
     BUILD[id](k, g, l.w, l.d, l.h);
+    const entry = ENTRY[id]; if (entry) doors[id] = makeDoor(k, g, l.d, entry(l.w));
     const hit = new THREE.Mesh(new THREE.BoxGeometry(l.w + 1, l.h + 2, l.d + 2), k.M('#000')); hit.position.set(f.center[0], (l.h + 2) / 2, f.center[1]); hit.rotation.y = f.ry; hit.visible = false; hit.userData.place = id; scene.add(hit); hits.push(hit);
     const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: (k.text(plainJa(LIFE_PLACES[id].ja), '#ffffff', '#1f2937', { w: 384, h: 128 }) as THREE.MeshStandardMaterial).map, depthTest: false }));
     sign.scale.set(4.5, 1.5, 1); sign.position.set(f.center[0], l.h + 3, f.center[1]); sign.renderOrder = 3; sign.userData.place = id; scene.add(sign); hits.push(sign);
@@ -219,5 +276,5 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring')
     for (const x of [-6, 6]) for (const s of [-1, 1]) { const w = k.cyl(car, 0.45, 0.45, 0.2, '#222', x, 0.45, s * 1.2, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.45; }
   }
   train.position.set(-200, 0.3, RAIL_Z); scene.add(train);
-  return { hits, train };
+  return { hits, train, doors };
 }

@@ -60,7 +60,32 @@ export function passerby(seed: number): Look {
   return { outfit: r(2) < 0.25 ? 'suit' : 'casual', top: tops[Math.floor(r(3) * tops.length)], bottom: r(4) < 0.5 ? '#2f3540' : '#55524c', hair: r(5) < 0.2 ? '#a7a39c' : '#221d1a', style: female ? (r(6) < 0.5 ? 'long' : 'bun') : 'short', female, old: r(5) < 0.2, accent: '#6b3a3a', long: r(7) < 0.6 };
 }
 
-type Mode = 'idle' | 'walk' | 'run' | 'sit' | 'kneel' | 'work';
+type Mode = 'idle' | 'walk' | 'run' | 'sit' | 'kneel' | 'work' | 'ride';
+
+/** ママチャリ: the everyday Japanese city bike with a front basket. Front is +z; the seat sits over the rider's hips. */
+export function makeBike(k: Kit, color = '#9fb7c9') {
+  const g = new THREE.Group(), frame = k.M(color), dark = k.M('#262626'), metal = k.M('#b9bcbf');
+  const wheels: THREE.Mesh[] = [];
+  for (const z of [-0.75, 0.35]) {
+    const w = k.put(g, new THREE.TorusGeometry(0.31, 0.035, 6, 18), dark, 0, 0.33, z); w.rotation.y = Math.PI / 2; wheels.push(w);
+    const hub = k.cyl(w, 0.03, 0.03, 0.08, metal, 0, 0, 0, 6); hub.rotation.x = Math.PI / 2; hub.position.y = 0;
+    for (let i = 0; i < 3; i++) { const sp = k.box(w, 0.6, 0.012, 0.012, metal, 0, 0, 0); sp.position.y = 0; sp.rotation.z = (i * Math.PI) / 3; } // spokes (turn with the wheel)
+  }
+  const bar = (len: number, x: number, y: number, z: number, rx: number) => { const b = k.cyl(g, 0.025, 0.025, len, frame, x, 0, z, 6); b.position.y = y; b.geometry.translate(0, -len / 2, 0); b.rotation.x = rx; return b; };
+  bar(0.62, 0, 0.82, -0.12, 0.25);   // seat tube
+  bar(0.85, 0, 0.36, -0.08, -1.45);  // low step-through tube to the front fork
+  bar(0.62, 0, 0.98, 0.42, 0.25);    // fork / head tube
+  bar(0.5, 0, 0.36, -0.08, 1.75);    // chain stay to the rear axle
+  k.box(g, 0.14, 0.05, 0.24, dark, 0, 0.84, -0.2);          // saddle
+  k.box(g, 0.56, 0.03, 0.03, metal, 0, 1.0, 0.3);           // handlebar
+  k.box(g, 0.32, 0.2, 0.26, k.M('#c9ccce'), 0, 0.78, 0.6);  // front basket
+  k.box(g, 0.2, 0.03, 0.4, metal, 0, 0.66, -0.75);          // rear rack
+  k.box(g, 0.12, 0.08, 0.04, k.M('#fff3c4', 0.25), 0, 0.8, 0.5); // lamp
+  g.traverse(o => { o.castShadow = true; });
+  g.position.z = 0.2;
+  g.userData.wheels = wheels;
+  return g;
+}
 const J = ['spine', 'neck', 'head', 'shL', 'shR', 'elL', 'elR', 'hipL', 'hipR', 'knL', 'knR'] as const;
 type JointName = typeof J[number];
 
@@ -78,6 +103,7 @@ export class Person {
   private heading = 0;
   private path: THREE.Vector3[] = [];
   private speed = 0;
+  private bike: THREE.Group | null = null;
   private arrive?: () => void;
   private seed = Math.random() * 10;
   look: Look;
@@ -170,7 +196,7 @@ export class Person {
       const to = this.path[0], d = to.clone().sub(this.root.position); d.y = 0;
       const dist = d.length(), step = this.speed * dt;
       if (dist <= step) { this.root.position.copy(to); this.path.shift(); if (!this.path.length) { this.mode = 'idle'; const cb = this.arrive; this.arrive = undefined; cb?.(); } }
-      else { this.root.position.addScaledVector(d.normalize(), step); this.heading = Math.atan2(d.x, d.z); this.phase += (step / (this.mode === 'run' ? 2.3 : 1.35)) * Math.PI * 2; }
+      else { this.root.position.addScaledVector(d.normalize(), step); this.heading = Math.atan2(d.x, d.z); this.phase += (step / (this.mode === 'run' ? 2.3 : this.mode === 'ride' ? 3.2 : 1.35)) * Math.PI * 2; if (this.bike) for (const w of this.bike.userData.wheels) w.rotation.z -= step / 0.33; }
     }
     // turn smoothly toward heading
     let dy = this.heading - this.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -179,7 +205,7 @@ export class Person {
     const T: Record<JointName, number> = { spine: 0, neck: 0, head: 0, shL: 0, shR: 0, elL: -0.12, elR: -0.12, hipL: 0, hipR: 0, knL: 0, knR: 0 };
     let hipsY = 0.95, twist = 0, headY = 0;
     const ph = this.phase, run = this.mode === 'run';
-    switch (this.mode) {
+    switch (this.bike && this.mode === 'idle' ? 'ride' : this.mode) {
       case 'walk': case 'run': {
         const a = run ? 0.85 : 0.5, kn = run ? 1.5 : 0.85;
         T.hipL = -Math.sin(ph) * a; T.hipR = Math.sin(ph) * a;
@@ -191,6 +217,13 @@ export class Person {
         break;
       }
       case 'sit': hipsY = this.seatH + 0.14; T.hipL = T.hipR = -1.5; T.knL = T.knR = 1.5; T.shL = T.shR = -0.35; T.elL = T.elR = -0.95; T.spine = 0.04; break;
+      case 'ride': { // seated on the saddle, pedalling, hands on the bar
+        const p = this.mode === 'ride' ? Math.sin(ph) : 0.6;
+        hipsY = 0.97; T.spine = 0.28; T.head = -0.2;
+        T.hipL = -0.95 - 0.35 * p; T.hipR = -0.95 + 0.35 * p; T.knL = 1.05 + 0.5 * p; T.knR = 1.05 - 0.5 * p;
+        T.shL = T.shR = -0.95; T.elL = T.elR = -0.25;
+        break;
+      }
       case 'kneel': hipsY = 0.36; T.hipL = T.hipR = -1.4; T.knL = T.knR = 2.75; T.shL = T.shR = -0.3; T.elL = T.elR = -0.9; T.spine = 0.02; break;
       case 'work': T.shL = -0.95 + Math.sin(t * 4 + this.seed) * 0.18; T.shR = -0.95 - Math.sin(t * 4 + this.seed) * 0.18; T.elL = T.elR = -0.75; T.head = 0.35; T.spine = 0.12; break;
       default: T.spine = Math.sin(t * 1.5 + this.seed) * 0.015; headY = Math.sin(t * 0.35 + this.seed) * 0.35 * Math.max(0, Math.sin(t * 0.13 + this.seed)); T.shL = 0.04; T.shR = 0.04;
@@ -210,7 +243,7 @@ export class Person {
     }
     this.mouth.scale.y = talking ? 1 + 3.5 * Math.abs(Math.sin(t * 15)) : 1;
 
-    const k = 1 - Math.exp(-dt * (this.mode === 'walk' || this.mode === 'run' ? 22 : 8));
+    const k = 1 - Math.exp(-dt * (this.mode === 'walk' || this.mode === 'run' || this.mode === 'ride' ? 22 : 8));
     for (const n of J) this.j[n].rotation.x += (T[n] - this.j[n].rotation.x) * k;
     this.j.spine.rotation.y += (twist - this.j.spine.rotation.y) * k;
     this.j.head.rotation.y += (headY - this.j.head.rotation.y) * k * 0.5;
@@ -223,9 +256,12 @@ export class Person {
     let len = 0; points.reduce((a, b) => (len += a.distanceTo(b), b), this.root.position);
     const run = speed === undefined && len > 30;
     this.root.position.y = 0; this.path = points.map(p => p.clone().setY(0)); this.arrive = then;
-    this.speed = speed ?? (run ? 7.5 : 2.6); this.mode = run ? 'run' : 'walk';
+    this.speed = speed ?? (this.bike ? 6.5 : run ? 7.5 : 2.6); this.mode = this.bike ? 'ride' : run ? 'run' : 'walk';
   }
-  stop() { this.path = []; this.arrive = undefined; if (this.mode === 'walk' || this.mode === 'run') this.mode = 'idle'; }
+  /** Get on (a bike model from makeBike) or off (null) the bicycle. */
+  mount(bike: THREE.Group | null) { if (this.bike) this.root.remove(this.bike); this.bike = bike; if (bike) { bike.position.set(0, 0, 0.2); bike.rotation.set(0, 0, 0); this.root.add(bike); } }
+  get riding() { return !!this.bike; }
+  stop() { this.path = []; this.arrive = undefined; if (this.mode === 'walk' || this.mode === 'run' || this.mode === 'ride') this.mode = 'idle'; }
   get moving() { return this.path.length > 0; }
   face(x: number, z: number) { this.heading = Math.atan2(x - this.root.position.x, z - this.root.position.z); }
   setHeading(ry: number) { this.heading = ry; this.root.rotation.y = ry; }

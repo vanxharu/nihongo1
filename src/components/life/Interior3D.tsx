@@ -93,7 +93,8 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
       label.scale.set(0.95, 0.3, 1); label.position.y = 2.15; label.renderOrder = 3; label.userData.who = who; p.root.add(label); labels.push(label);
     });
     const me = new Person(k, lookFor('me', place, { season, weather }));
-    me.root.position.set(0, 0, D / 2 - 1); me.setHeading(Math.PI); scene.add(me.root);
+    me.root.position.set(0, 0, D / 2 + 1.2); me.setHeading(Math.PI); scene.add(me.root);
+    me.go([new THREE.Vector3(0, 0, D / 2 - 1)], undefined, 1.4); // step in through the entrance
 
     const marker = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#f59e0b', emissiveIntensity: 0.8 }));
     marker.rotation.x = Math.PI; marker.visible = false; scene.add(marker);
@@ -148,7 +149,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
       if (!o) return;
       me.root.position.y = 0; pending = null;
       if (o.userData.who) goWho(o.userData.who);
-      else if (o.userData.act === 'exit') me.go(via(clampIn(0, D / 2 - 0.4)), () => cb.current.onExit(), 2.8);
+      else if (o.userData.act === 'exit') me.go(via(clampIn(0, D / 2 - 0.4)), () => me.go([new THREE.Vector3(0, 0, D / 2 + 1.2)], () => cb.current.onExit(), 1.6), 2.8);
       else if (o.userData.act === 'rest' && spec.bed) me.go(via(clampIn(spec.bed[0] + 1.5, spec.bed[1] + 0.5)), () => { me.face(spec.bed![0], spec.bed![1]); cb.current.onRest(); }, 2.8);
       else if (o.userData.seat !== undefined) {
         const s = spec.seats[o.userData.seat];

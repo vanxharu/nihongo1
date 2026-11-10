@@ -8,15 +8,16 @@ import { Car } from './traffic';
 import { fallFor, makeFall } from './weather3d';
 import type { Season, Weather } from './lifeSystems';
 import { buildTown } from './buildings';
-import { Person, dressFor, lookFor, passerby } from './rig';
+import { Person, dressFor, lookFor, makeBike, passerby } from './rig';
 
 /** hour: time of day of the current quest (lighting, lamps, lit windows). */
-interface Props { season: Season; weather: Weather; hour: number; target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; onFail: () => void }
+/** bike: ride the bicycle between places (parked by the sidewalk, you walk the last metres through the door). */
+interface Props { season: Season; weather: Weather; hour: number; target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; bike: boolean; onFail: () => void }
 const v3 = ([x, z]: V2) => new THREE.Vector3(x, 0, z);
 
-export default function CityMap3D({ season, weather, hour, target, current, onArrive, walkTo, onFail }: Props) {
+export default function CityMap3D({ season, weather, hour, target, current, onArrive, walkTo, bike, onFail }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ walk: (p: LifePlace) => void; mark: (p: LifePlace | null) => void; time: (h: number) => void } | null>(null);
+  const api = useRef<{ walk: (p: LifePlace) => void; mark: (p: LifePlace | null) => void; time: (h: number) => void; bike: (on: boolean) => void } | null>(null);
   const arrive = useRef(onArrive); arrive.current = onArrive;
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
     const { scene, camera, renderer } = v, k = makeKit();
     scene.fog = new THREE.Fog('#c9dbe6', 90, 230);
     const light = v.daylight(45, { hour, overcast: weather === 'clear' ? 0 : 1 });
-    const { hits, train } = buildTown(k, scene, season);
+    const { hits, train, doors } = buildTown(k, scene, season);
     const kind = fallFor(season, weather), fall = kind ? makeFall(kind, 45, 30) : null; if (fall) scene.add(fall.obj);
     const env = { season, weather };
 
@@ -42,8 +43,18 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
 
     // player stands at the door of where they are
     const me = new Person(k, lookFor('me', 'town', env));
-    const start = lotFrame(LOTS[current]);
+    const start = lotFrame(LOTS[current]), out = doors[current];
     me.root.position.set(start.door[0], 0, start.door[1]); me.setHeading(start.ry + Math.PI); scene.add(me.root);
+    // coming out of the building: start inside, the door opens as you reach it
+    if (out) { me.root.position.copy(out.inside); me.go([out.front, v3(start.door)], undefined, 1.5); }
+
+    // the bicycle: parked beside the sidewalk point of a place, or under the player while riding
+    const cycle = makeBike(k); let useBike = bike;
+    const park = (p: LifePlace) => {
+      const f = lotFrame(LOTS[p]); me.mount(null);
+      cycle.position.set(f.door[0] + Math.cos(f.ry) * 1.4, 0, f.door[1] - Math.sin(f.ry) * 1.4); cycle.rotation.set(0, f.ry + Math.PI / 2, 0); scene.add(cycle);
+    };
+    if (useBike) park(current);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 24), new THREE.MeshBasicMaterial({ color: '#2dd4bf', transparent: true, opacity: 0.85 }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; me.root.add(ring); // which one is me among the passers-by
     const lamp = new THREE.PointLight('#ffd8a0', 0, 40, 2); lamp.position.set(0, 7, 0); me.root.add(lamp); // street lighting around the player at night
@@ -79,7 +90,23 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
 
     api.current = {
       time: applyTime,
-      walk: p => me.go(keepSide(pathTo([me.root.position.x, me.root.position.z], p)).map(v3), () => { me.setHeading(lotFrame(LOTS[p]).ry + Math.PI); arrive.current(p); }),
+      walk: p => {
+        const ride = () => me.go(keepSide(pathTo([me.root.position.x, me.root.position.z], p)).map(v3), () => {
+          if (me.riding) park(p);
+          const d = doors[p]; me.setHeading(lotFrame(LOTS[p]).ry + Math.PI);
+          if (!d) return arrive.current(p);
+          // walk up to the door, let it open, step inside
+          me.go([d.front], () => setTimeout(() => alive && me.go([d.inside], () => arrive.current(p), 1.4), d.auto ? 250 : 550), 1.6);
+        }, useBike ? 10 : undefined);
+        if (!useBike) return ride();
+        if (me.riding) return ride();
+        me.go([cycle.position.clone()], () => { cycle.removeFromParent(); me.mount(cycle); ride(); }, 2.2); // get on the parked bike first
+      },
+      bike: on => {
+        useBike = on;
+        if (on && !me.riding && !cycle.parent) { cycle.position.copy(me.root.position).add(new THREE.Vector3(1.2, 0, 0)); cycle.rotation.set(0, me.root.rotation.y, 0); scene.add(cycle); }
+        if (!on) { if (me.riding) { me.mount(null); me.stop(); } cycle.removeFromParent(); }
+      },
       mark: p => { markPlace = p; marker.visible = !!p; },
     };
     v.onClick(ray => {
@@ -88,8 +115,22 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
       if (o) api.current!.walk(o.userData.place);
     });
 
+    // doors open while the player is close (自動ドア / pushed open), the konbini door chimes
+    let ac: AudioContext | null = null;
+    const chime = () => {
+      try {
+        ac ??= new AudioContext(); const t0 = ac.currentTime;
+        [[1318.5, 0], [987.8, 0.32]].forEach(([f, dt0]) => { const o = ac!.createOscillator(), g = ac!.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(0.0001, t0 + dt0); g.gain.exponentialRampToValueAtTime(0.12, t0 + dt0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt0 + 0.9); o.connect(g).connect(ac!.destination); o.start(t0 + dt0); o.stop(t0 + dt0 + 1); });
+      } catch { /* no audio: the door still opens */ }
+    };
+    const near = new Map<LifePlace, boolean>();
     const off = new THREE.Vector3();
     v.loop((dt, t) => {
+      for (const [id, d] of Object.entries(doors) as [LifePlace, NonNullable<typeof doors[LifePlace]>][]) {
+        const close = me.root.position.distanceTo(d.front) < 2.6 || me.root.position.distanceTo(d.inside) < 1.5;
+        if (close !== near.get(id)) { near.set(id, close); d.open(close); if (close && id === 'konbini') chime(); }
+        d.update(dt);
+      }
       me.update(dt, t); walkers.forEach(w => w.update(dt, t)); const people = [me.root.position, ...walkers.map(w => w.root.position)]; cars.forEach(c => c.update(dt, people, cars));
       if (markPlace) { const l = LOTS[markPlace], c = lotFrame(l).center; marker.position.set(c[0], l.h + 6.5 + Math.sin(t * 3) * 0.5, c[1]); marker.rotation.y += dt * 2; }
       fall?.update(dt, t, controls.target);
@@ -101,11 +142,12 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
       controls.update();
     });
 
-    return () => { alive = false; controls.dispose(); v.dispose(); api.current = null; };
+    return () => { alive = false; controls.dispose(); v.dispose(); ac?.close().catch(() => {}); api.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { api.current?.mark(target); }, [target]);
   useEffect(() => { api.current?.time(hour); }, [hour]);
+  useEffect(() => { api.current?.bike(bike); }, [bike]);
   useEffect(() => { if (walkTo) api.current?.walk(walkTo.place); }, [walkTo]); // new object per request, so the same place can be walked to again
 
   return <div ref={host} className="absolute inset-0 touch-none" aria-label="Bản đồ thị trấn 3D: kéo để xoay, bấm vào toà nhà để đi tới" role="application" />;
