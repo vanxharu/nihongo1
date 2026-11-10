@@ -20,6 +20,7 @@ import {
   Trophy,
   GraduationCap,
   Headphones,
+  Building2,
   Flame,
   ChevronRight,
 } from 'lucide-react';
@@ -55,6 +56,7 @@ const PRIMARY_NAV: NavItem[] = [
   { id: 'roadmap',       path: '/lo-trinh',   label: 'Lộ trình',           icon: Route,         color: 'text-violet-400', dot: '#A78BFA' },
   { id: 'grammar',       path: '/bunpo',      label: 'Lý thuyết',          icon: BookOpen,      color: 'text-teal-400',   dot: '#2DD4BF' },
   { id: 'dictation',     path: '/nghe-chep',  label: 'Nghe chép',          icon: Headphones,    color: 'text-sky-400',    dot: '#38BDF8' },
+  { id: 'life',          path: '/song-o-nhat', label: 'Sống ở Nhật',       icon: Building2,     color: 'text-amber-400',  dot: '#F59E0B' },
   { id: 'reading',       path: '/doc-hieu',   label: 'Đọc hiểu & Tin tức', icon: BookOpen,      color: 'text-indigo-400', dot: '#818CF8' },
   { id: 'japanese-chat', path: '/chat-ai',    label: 'Kaiwa · Hội thoại',  icon: MessagesSquare,color: 'text-orange-400', dot: '#FB923C' },
 ];

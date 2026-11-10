@@ -45,6 +45,7 @@ const DictionaryLookup = lazyWithRetry(() => import('./components/DictionaryLook
 const HandwritingPractice = lazyWithRetry(() => import('./components/HandwritingPractice'));
 const ShadowingHub = lazyWithRetry(() => import('./components/shadowing/ShadowingHub'));
 const DictationPage = lazyWithRetry(() => import('./components/dictation/DictationPage'));
+const JapanLife = lazyWithRetry(() => import('./components/life/JapanLife'));
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
 const JlptRoadmapView = lazyWithRetry(() => import('./components/roadmap/JlptRoadmapView'));
 const AchievementsView = lazyWithRetry(() => import('./components/achievements/AchievementsView'));
@@ -744,6 +745,7 @@ export default function App() {
       <Route path="/tu-dien" element={<DictionaryLookup />} />
       <Route path="/shadowing" element={<ShadowingHub onStudyReward={handleStudyXp} />} />
       <Route path="/nghe-chep" element={<DictationPage onStudyReward={handleStudyXp} />} />
+      <Route path="/song-o-nhat" element={<JapanLife onStudyReward={handleStudyXp} />} />
 
       {/* Trang Bài học Minna đã gỡ: chuyển về Tango */}
       <Route path="/bai-hoc" element={<Navigate to="/tango" replace />} />

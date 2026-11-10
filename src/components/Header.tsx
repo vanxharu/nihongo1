@@ -124,6 +124,8 @@ export default function Header({
         return 'Shadowing tiếng Nhật';
       case 'dictation':
         return 'Nghe chép (ディクテーション)';
+      case 'life':
+        return 'Sống ở Nhật (日本ライフ)';
       case 'kanji':
         return 'Thư viện Hán tự (Kanji)';
       case 'myvocab':

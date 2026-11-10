@@ -19,6 +19,7 @@ export const APP_ROUTES = {
   CHO: '/cho',
   SHADOWING: '/shadowing',
   DICTATION: '/nghe-chep',
+  LIFE: '/song-o-nhat',
   JLPT: '/jlpt',
   ROADMAP: '/lo-trinh',
   READING: '/doc-hieu',
@@ -44,6 +45,7 @@ export const TAB_TO_ROUTE_MAP: Record<string, string> = {
   listening: APP_ROUTES.JLPT,
   shadowing: APP_ROUTES.SHADOWING,
   dictation: APP_ROUTES.DICTATION,
+  life: APP_ROUTES.LIFE,
   exam: APP_ROUTES.JLPT,
   'daily-exam': APP_ROUTES.JLPT,
   'jlpt-exam': APP_ROUTES.JLPT,
@@ -71,6 +73,7 @@ export const ROUTE_TO_TAB_MAP: Record<string, string> = {
   '/cho': 'listening',
   '/shadowing': 'shadowing',
   '/nghe-chep': 'dictation',
+  '/song-o-nhat': 'life',
   '/jlpt': 'exam',
   '/lo-trinh': 'roadmap',
   '/roadmap': 'roadmap',
@@ -118,6 +121,7 @@ export function getTabFromPathname(pathname: string): string {
   if (cleanPath.startsWith('/cho') || cleanPath.startsWith('/listening')) return 'listening';
   if (cleanPath.startsWith('/shadowing')) return 'shadowing';
   if (cleanPath.startsWith('/nghe-chep')) return 'dictation';
+  if (cleanPath.startsWith('/song-o-nhat')) return 'life';
   
   if (cleanPath.startsWith('/jlpt')) {
     if (cleanPath.includes('/listening')) return 'listening';

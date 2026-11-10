@@ -93472,12 +93472,7 @@ var TANGO_N3_BASE = [
 ];
 var TANGO_N3_VOCABULARY = [...TANGO_N3_BASE, ...TANGO_N3_EXTRA];
 
-// src/data.ts
-var VOCABULARY_DATA = [
-  ...TANGO_N4_VOCABULARY,
-  ...TANGO_N5_VOCABULARY,
-  ...TANGO_N3_VOCABULARY
-];
+// src/data/coreData.ts
 var GRAMMAR_DATA = [];
 var KANJI_DATA = [
   {
@@ -93599,6 +93594,13 @@ var KANJI_DATA = [
     exampleSentence: "\u3053\u306E\u6642\u9593\u306F\u9053\u8DEF\u304C\u3068\u3066\u3082\u6DF7\u96D1\u3057\u307E\u3059\u3002",
     exampleTranslation: "Th\u1EDDi gian n\xE0y \u0111\u01B0\u1EDDng x\xE1 c\u1EF1c k\u1EF3 \u0111\xF4ng \u0111\xFAc (t\u1EAFc ngh\u1EBDn)."
   }
+];
+
+// src/data.ts
+var VOCABULARY_DATA = [
+  ...TANGO_N4_VOCABULARY,
+  ...TANGO_N5_VOCABULARY,
+  ...TANGO_N3_VOCABULARY
 ];
 
 // src/server/firebaseStore.ts
@@ -94913,7 +94915,7 @@ function analyzer() {
   return readingAnalyzer;
 }
 async function sentenceTokens(text) {
-  return (await (await analyzer()).parse(text)).map((t) => ({ s: t.surface_form, b: t.basic_form, p: t.pos, r: t.reading }));
+  return (await (await analyzer()).parse(text)).map((t) => ({ s: t.surface_form, b: t.basic_form, p: t.pos, d: t.pos_detail_1, r: t.reading }));
 }
 async function sentenceReadings(sentence) {
   const tokens = await (await analyzer()).parse(sentence);
@@ -97530,7 +97532,32 @@ var COMMON_KANJI_READINGS = {
   "\u304A\u9670\u69D8\u3067": "\u304A\u304B\u3052\u3055\u307E\u3067",
   "\u304A\u75B2\u308C\u69D8": "\u304A\u3064\u304B\u308C\u3055\u307E",
   "\u304A\u5927\u4E8B\u306B": "\u304A\u3060\u3044\u3058\u306B",
-  "\u304A\u90AA\u9B54\u3057\u307E\u3059": "\u304A\u3058\u3083\u307E\u3057\u307E\u3059"
+  "\u304A\u90AA\u9B54\u3057\u307E\u3059": "\u304A\u3058\u3083\u307E\u3057\u307E\u3059",
+  // 何 + counter: なん (何名様 was shown as なに・な・さま)
+  "\u4F55\u540D\u69D8": "\u306A\u3093\u3081\u3044\u3055\u307E",
+  "\u4F55\u540D": "\u306A\u3093\u3081\u3044",
+  "\u4F55\u679A": "\u306A\u3093\u307E\u3044",
+  "\u4F55\u672C": "\u306A\u3093\u307C\u3093",
+  "\u4F55\u6642": "\u306A\u3093\u3058",
+  "\u4F55\u6642\u9593": "\u306A\u3093\u3058\u304B\u3093",
+  "\u4F55\u968E": "\u306A\u3093\u304C\u3044",
+  "\u4F55\u56DE": "\u306A\u3093\u304B\u3044",
+  "\u4F55\u6708": "\u306A\u3093\u304C\u3064",
+  "\u4F55\u65E5": "\u306A\u3093\u306B\u3061",
+  "\u4F55\u66DC\u65E5": "\u306A\u3093\u3088\u3046\u3073",
+  "\u4F55\u5206": "\u306A\u3093\u3077\u3093",
+  "\u4F55\u500B": "\u306A\u3093\u3053",
+  "\u4F55\u5186": "\u306A\u3093\u3048\u3093",
+  "\u4F55\u5E74": "\u306A\u3093\u306D\u3093",
+  "\u4F55\u756A": "\u306A\u3093\u3070\u3093",
+  "\u4F55\u5EA6": "\u306A\u3093\u3069",
+  "\u5C11\u3005": "\u3057\u3087\u3046\u3057\u3087\u3046",
+  "\u8272\u3005": "\u3044\u308D\u3044\u308D",
+  "\u6642\u3005": "\u3068\u304D\u3069\u304D",
+  "\u6211\u3005": "\u308F\u308C\u308F\u308C",
+  "\u65E5\u3005": "\u3072\u3073",
+  "\u69D8\u3005": "\u3055\u307E\u3056\u307E",
+  "\u65E9\u3005": "\u305D\u3046\u305D\u3046"
 };
 var baseKeywordsMap = { ...COMMON_KANJI_READINGS };
 function registerKeyword(k, r) {
@@ -97604,12 +97631,16 @@ var registerVocabKeywords = (list) => list.forEach((v) => {
 var compileKeywords = () => Object.entries(baseKeywordsMap).filter(([kanji]) => kanji && /[\u4e00-\u9faf\u3400-\u4dbf]/.test(kanji)).map(([kanji, hiragana]) => ({ kanji, hiragana })).sort((a, b) => b.kanji.length - a.kanji.length);
 var PRECOMPILED_BASE_KEYWORDS = compileKeywords();
 var sentenceFuriganaCache = /* @__PURE__ */ new Map();
-Promise.resolve().then(() => (init_tangoN4Vocab(), tangoN4Vocab_exports)).then((m) => {
+var loadTangoN4Keywords = () => Promise.resolve().then(() => (init_tangoN4Vocab(), tangoN4Vocab_exports)).then((m) => {
   registerVocabKeywords(Array.isArray(m.TANGO_N4_VOCABULARY) ? m.TANGO_N4_VOCABULARY : []);
   PRECOMPILED_BASE_KEYWORDS = compileKeywords();
   sentenceFuriganaCache.clear();
 }).catch(() => {
 });
+if (typeof window !== "undefined") window.setTimeout(() => {
+  void loadTangoN4Keywords();
+}, 4e3);
+else void loadTangoN4Keywords();
 function cleanVocabSymbols(str) {
   if (!str) return "";
   let text = str.trim();
@@ -100165,7 +100196,7 @@ ${level ? `Tr\xECnh \u0111\u1ED9 JLPT m\u1EE5c ti\xEAu: "${level}"` : ""}
 
 Y\xEAu c\u1EA7u tr\u1EA3 v\u1EC1 \u0111\xFAng c\xFA ph\xE1p JSON nh\u01B0 sau:
 {
-  "word": "${cleanWord}",
+  "word": "t\u1EEB ti\u1EBFng Nh\u1EADt chu\u1EA9n (vi\u1EBFt b\u1EB1ng ch\u1EEF H\xE1n n\u1EBFu th\u01B0\u1EDDng vi\u1EBFt nh\u01B0 v\u1EADy). N\u1EBFu t\u1EEB nh\u1EADp l\xE0 romaji ho\u1EB7c ti\u1EBFng Vi\u1EC7t th\xEC \u0111\xE2y l\xE0 t\u1EEB ti\u1EBFng Nh\u1EADt t\u01B0\u01A1ng \u1EE9ng ph\u1ED5 bi\u1EBFn nh\u1EA5t, v\xED d\u1EE5 taberu ho\u1EB7c \u0103n \u2192 \u98DF\u3079\u308B",
   "reading": "c\xE1ch \u0111\u1ECDc hiragana/katakana chu\u1EA9n (n\u1EBFu c\xF3 nhi\u1EC1u c\xE1ch \u0111\u1ECDc th\xEC ng\u0103n c\xE1ch b\u1EDFi d\u1EA5u c\xE1ch, v\xED d\u1EE5: \u306B\u3063\u307D\u3093 \u306B\u307B\u3093)",
   "furigana": "[\u6F22\u5B57](\u304B\u3093\u3058) theo \u0111\u1ECBnh d\u1EA1ng markdown ruby",
   "hanViet": "${hanVietWord || "H\xC1N VI\u1EC6T"}",
@@ -100235,8 +100266,10 @@ Y\xEAu c\u1EA7u tr\u1EA3 v\u1EC1 \u0111\xFAng c\xFA ph\xE1p JSON nh\u01B0 sau:
     } catch (aiErr) {
       console.warn("Gemini lookup-word fallback to local data:", aiErr?.message || aiErr);
     }
+    const isJapanese = (s) => typeof s === "string" && /[\u3040-\u30ff\u4e00-\u9faf]/.test(s);
+    const headword = !isJapanese(cleanWord) && isJapanese(aiEnriched?.word) ? String(aiEnriched.word).trim() : cleanWord;
     const finalResult = {
-      word: cleanWord,
+      word: headword,
       reading: aiEnriched?.reading || reading || matchedLocal?.reading || matchedLocal?.hiragana || cleanWord,
       furigana: aiEnriched?.furigana || `[${cleanWord}](${reading || matchedLocal?.reading || ""})`,
       hanViet: aiEnriched?.hanViet || hanVietWord || "",
@@ -100563,7 +100596,7 @@ Y\xEAu c\u1EA7u b\u1EAFt bu\u1ED9c:
    - C\xE2u 3: \u0110\u1EB7t c\xE2u h\u1ECFi m\u1EDF ho\u1EB7c g\u1EE3i m\u1EDF h\xE0nh \u0111\u1ED9ng ti\u1EBFp theo \u0111\u1EC3 d\u1EABn d\u1EAFt h\u1ED9i tho\u1EA1i.
 2. Tr\u1EA3 v\u1EC1 c\xE2u ti\u1EBFng Nh\u1EADt (kanji/kana), k\xE8m theo phi\xEAn \xE2m romaji, v\xE0 b\u1EA3n d\u1ECBch ti\u1EBFng Vi\u1EC7t ch\xEDnh x\xE1c, m\u01B0\u1EE3t m\xE0.
 3. N\u1EBFu c\xE2u c\u1EE7a ng\u01B0\u1EDDi d\xF9ng (sender: user) \u1EDF tin nh\u1EAFn cu\u1ED1i c\xF3 l\u1ED7i ng\u1EEF ph\xE1p ho\u1EB7c d\xF9ng t\u1EEB kh\xF4ng t\u1EF1 nhi\xEAn, h\xE3y ghi ch\xFA l\u1EA1i ph\u1EA7n s\u1EEDa l\u1ED7i ng\u1EAFn g\u1ECDn (correction) b\u1EB1ng ti\u1EBFng Vi\u1EC7t \u0111\u1EC3 gi\xFAp ng\u01B0\u1EDDi h\u1ECDc ti\u1EBFn b\u1ED9, n\u1EBFu c\xE2u \u0111\xE3 ho\xE0n h\u1EA3o ho\u1EB7c kh\xF4ng c\xF3 g\xEC c\u1EA7n s\u1EEDa h\xE3y tr\u1EA3 v\u1EC1 chu\u1ED7i r\u1ED7ng "". KH\xD4NG \u0110\u01AF\u1EE2C tr\u1EA3 v\u1EC1 null.
-4. \u0110\u1EC1 xu\u1EA5t \u0111\xFAng 3 c\xE2u g\u1EE3i \xFD (hints) b\u1EB1ng ti\u1EBFng Nh\u1EADt t\u1EF1 nhi\xEAn, ph\xF9 h\u1EE3p l\xE0m c\xE2u tr\u1EA3 l\u1EDDi ti\u1EBFp theo \u1EDF tr\xECnh \u0111\u1ED9 ${difficulty || "N5"}.
+4. \u0110\u1EC1 xu\u1EA5t \u0111\xFAng 3 c\xE2u g\u1EE3i \xFD (hints) b\u1EB1ng ti\u1EBFng Nh\u1EADt t\u1EF1 nhi\xEAn m\xE0 NG\u01AF\u1EDCI H\u1ECCC c\xF3 th\u1EC3 n\xF3i ti\u1EBFp \u0111\u1EC3 \u0111\xE1p l\u1EA1i c\xE2u b\u1EA1n v\u1EEBa n\xF3i, \u1EDF tr\xECnh \u0111\u1ED9 ${difficulty || "N5"}. G\u1EE3i \xFD l\xE0 l\u1EDDi c\u1EE7a ng\u01B0\u1EDDi h\u1ECDc (v\xED d\u1EE5 trong qu\xE1n \u0103n ng\u01B0\u1EDDi h\u1ECDc l\xE0 kh\xE1ch: \u300C\u30E1\u30CB\u30E5\u30FC\u3092\u304F\u3060\u3055\u3044\u300D), TUY\u1EC6T \u0110\u1ED0I KH\xD4NG ph\u1EA3i c\xE2u c\u1EE7a nh\xE2n v\u1EADt b\u1EA1n \u0111ang \u0111\xF3ng (kh\xF4ng g\u1EE3i \xFD \u300C\u3054\u6CE8\u6587\u306F\u304A\u6C7A\u307E\u308A\u3067\u3059\u304B\uFF1F\u300D khi b\u1EA1n l\xE0 nh\xE2n vi\xEAn).
 
 B\u1EA1n b\u1EAFt bu\u1ED9c ph\u1EA3i tr\u1EA3 v\u1EC1 JSON \u0111\xFAng chu\u1EA9n v\u1EDBi c\u1EA5u tr\xFAc sau:
 {
@@ -100638,6 +100671,7 @@ app.post("/api/japanese-chat", async (req, res) => {
 4. \u5B66\u7FD2\u8005\u306E\u767A\u8A00\uFF08\u6700\u5F8C\u306E\u30E1\u30C3\u30BB\u30FC\u30B8\uFF09\u306B\u6587\u6CD5\u30DF\u30B9\u3084\u4E0D\u81EA\u7136\u306A\u8868\u73FE\u304C\u3042\u3063\u305F\u5834\u5408\u3001\u89AA\u5207\u306B\u65E5\u672C\u8A9E\u3067\u30A2\u30C9\u30D0\u30A4\u30B9\uFF08correctionAdvice\uFF09\u3092\u884C\u3063\u3066\u304F\u3060\u3055\u3044\uFF08\u4F8B: \u300C\u301C\u3068\u8A00\u3063\u305F\u65B9\u304C\u3088\u308A\u81EA\u7136\u3067\u3059\u3088\uFF01\u300D\uFF09\u3002\u554F\u984C\u304C\u306A\u3051\u308C\u3070\u7A7A\u6587\u5B57 "" \u3092\u8FD4\u3057\u3066\u304F\u3060\u3055\u3044\u3002
 5. \u6B21\u306B\u5B66\u7FD2\u8005\u304C\u4F7F\u3048\u308B\u81EA\u7136\u306A\u65E5\u672C\u8A9E\u306E\u8FD4\u4FE1\u30D2\u30F3\u30C8\uFF08hints\uFF09\u30923\u3064\u3001100%\u65E5\u672C\u8A9E\u3067\u63D0\u793A\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u30D2\u30F3\u30C8\u3082\u5358\u8A9E\u3060\u3051\u3067\u306A\u304F\u3001\u81EA\u7136\u306A\u4F1A\u8A71\u306E\u6587\u306B\u3057\u3066\u304F\u3060\u3055\u3044\u3002
 6. \u3072\u3089\u304C\u306A\u30FB\u8AAD\u307F\u4EEE\u540D\uFF08furiganaText\uFF09\u3001\u30ED\u30FC\u30DE\u5B57\uFF08romajiText\uFF09\u3001\u65E5\u672C\u8A9E\u3067\u306E\u30EF\u30F3\u30DD\u30A4\u30F3\u30C8\u89E3\u8AAC\uFF08japaneseExplanation\uFF09\u3001\u53C2\u8003\u7528\u30D9\u30C8\u30CA\u30E0\u8A9E\u8A33\uFF08vietnameseTranslation\uFF09\u3092JSON\u306B\u542B\u3081\u3066\u304F\u3060\u3055\u3044\u3002
+7. \u76F8\u624B\u3092\u300C\u5B66\u7FD2\u8005\u3055\u3093\u300D\u300C\u5B66\u7FD2\u8005\u300D\u3068\u547C\u3070\u306A\u3044\u3067\u304F\u3060\u3055\u3044\uFF08\u4E0D\u81EA\u7136\u3067\u3059\uFF09\u3002\u4F1A\u8A71\u306E\u76F8\u624B\u3068\u3057\u3066\u3001\u4E3B\u8A9E\u3092\u7701\u7565\u3059\u308B\u304B\u3001\u5FC5\u8981\u306A\u3068\u304D\u3060\u3051\u300C\u3007\u3007\u3055\u3093\u300D\uFF08\u540D\u524D\u304C\u5206\u304B\u308B\u5834\u5408\uFF09\u3084\u300C\u3042\u306A\u305F\u300D\u3092\u4F7F\u3063\u3066\u304F\u3060\u3055\u3044\u3002
 
 JSON\u5F62\u5F0F\u3067\u8FD4\u7B54\u3057\u3066\u304F\u3060\u3055\u3044:
 {
@@ -101346,6 +101380,17 @@ app.post("/api/vocab-flow-done", async (req, res) => {
     }
   }
   return res.json({ saved: saved2, failed });
+});
+var PROGRESS_VIEW_FIELDS = ["id", "level", "character", "kanji", "word", "grammarId", "sourceGrammarId"];
+app.use(["/api/vocabularies", "/api/grammars", "/api/kanjis"], (req, res, next) => {
+  if (req.method !== "GET" || req.path !== "/" || req.query.view !== "progress") return next();
+  const json = res.json.bind(res);
+  res.json = (body) => json(Array.isArray(body) ? body.map((item) => {
+    const out = {};
+    for (const key of PROGRESS_VIEW_FIELDS) if (item?.[key] !== void 0 && item[key] !== "") out[key] = item[key];
+    return out;
+  }) : body);
+  next();
 });
 app.get("/api/vocabularies", async (req, res) => {
   if (contentStoreUnavailable) return res.json(VOCABULARY_DATA);
