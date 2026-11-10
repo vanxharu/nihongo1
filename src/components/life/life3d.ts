@@ -115,7 +115,7 @@ export function mount3d(el: HTMLElement, sky: string) {
   try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch { return null; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(sky);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
@@ -149,7 +149,7 @@ export function mount3d(el: HTMLElement, sky: string) {
         sun.position.set(size * 0.6, size * 1.2, size * 0.8);
       } else {
         const ov = (o.overcast ?? 0) * (1 - s.glow * 0.7), sky = new THREE.Color(s.sky).lerp(new THREE.Color('#8e979f'), ov);
-        scene.background = sky; if (scene.fog) (scene.fog as THREE.Fog).color.copy(sky);
+        scene.background = sky; if (scene.fog) (scene.fog as THREE.Fog).color.copy(sky).lerp(new THREE.Color('#ffffff'), 0.45 * (1 - s.glow));
         hemi.color.set(s.hemi[0]).lerp(new THREE.Color('#b9c0c6'), ov); hemi.groundColor.set(s.hemi[1]); hemi.intensity = s.hemi[2];
         sun.color.set(s.sun); sun.intensity = s.sunI * (1 - 0.65 * ov); sun.position.set(size * 0.6, size * s.elev, size * 0.8);
       }
@@ -169,11 +169,11 @@ type Key = [number, string, string, number, number, string, string, number, numb
 const NIGHT: Omit<Key, 0> = ['#101a30', '#a9b8ff', 0.45, 1.1, '#40507a', '#15161d', 0.6, 1] as unknown as Omit<Key, 0>;
 const KEYS: Key[] = [
   [0, ...NIGHT] as unknown as Key, [5, ...NIGHT] as unknown as Key,
-  [6.5, '#d8c4bb', '#ffc08a', 1.1, 0.3, '#e0d4cc', '#5f5a52', 0.85, 0.35],
-  [8, '#d6dfe6', '#ffd9b0', 1.7, 0.6, '#e6e2dc', '#6b6a5a', 1.0, 0],
-  [10, '#c9dbe6', '#fff1dc', 2.1, 1.2, '#dfe9f3', '#7b7f6a', 1.15, 0],
-  [16, '#c9dbe6', '#fff1dc', 2.1, 1.2, '#dfe9f3', '#7b7f6a', 1.15, 0],
-  [17.5, '#e9c3a0', '#ffb37a', 1.3, 0.4, '#ecd2bb', '#5f5446', 0.95, 0.3],
+  [6.5, '#f3c1b0', '#ffc08a', 1.1, 0.3, '#f0d6cc', '#6a5f52', 0.85, 0.35],
+  [8, '#9fd2f7', '#ffe2b8', 1.9, 0.6, '#d8ebff', '#8a8f6a', 1.05, 0],
+  [10, '#63b3f2', '#fff3d6', 2.5, 1.2, '#cfe6ff', '#a3a877', 1.25, 0],
+  [16, '#63b3f2', '#fff3d6', 2.5, 1.2, '#cfe6ff', '#a3a877', 1.25, 0],
+  [17.5, '#f7b58a', '#ffab6b', 1.4, 0.4, '#f5cfb0', '#6a5446', 0.95, 0.3],
   [19, '#2c2c4c', '#c08a8a', 0.6, 0.25, '#5a5070', '#1d1b22', 0.7, 0.85],
   [20, ...NIGHT] as unknown as Key, [24, ...NIGHT] as unknown as Key,
 ];

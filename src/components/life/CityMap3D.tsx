@@ -26,11 +26,19 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
     const v = mount3d(host.current!, '#c9dbe6');
     if (!v) { onFail(); return; }
     const { scene, camera, renderer } = v, k = makeKit();
-    scene.fog = new THREE.Fog('#c9dbe6', 90, 230);
+    scene.fog = new THREE.Fog('#c9dbe6', 110, 260);
     const light = v.daylight(45, { hour, overcast: weather === 'clear' ? 0 : 1 });
     const { hits, signHits, train, doors } = buildTown(k, scene, season);
     const kind = fallFor(season, weather), fall = kind ? makeFall(kind, 45, 30) : null; if (fall) scene.add(fall.obj);
     const env = { season, weather };
+    // big summer-sky clouds (入道雲) piled up around the horizon; they drift slowly and dim with the evening
+    const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }), clouds = new THREE.Group(); scene.add(clouds);
+    for (let i = 0; i < 11; i++) {
+      const c = new THREE.Group(), a = i * 0.571 + (i % 3) * 0.2, r = 170 + (i % 4) * 22, big = 1 + (i % 3) * 0.5;
+      for (let j = 0; j < 7; j++) { const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(9 * big * (1 - j * 0.07), 2), cloudMat); puff.position.set((j - 3) * 7.5 * big + ((j * 37) % 5), ((j * 53) % 7) * 1.6 * big + (j % 2) * 6 * big, ((j * 29) % 6) - 3); puff.scale.y = 0.8; c.add(puff); }
+      c.position.set(Math.cos(a) * r, 26 + (i % 5) * 9, Math.sin(a) * r); c.lookAt(0, c.position.y, 0); clouds.add(c);
+    }
+    const cloudDay = new THREE.Color(weather === 'clear' ? '#ffffff' : '#aab2ba'), cloudNight = new THREE.Color('#27304a');
 
     // traffic: a few small cars and a taxi on the left lane
     const cars = ([['#e8e6e1', [-75, 0]], ['#9aa3ab', [0, -75]], ['#2f4f6f', [75, 40]], ['#8a2f2f', [45, 75]], ['#1b1b1b', [-45, -75], true]] as [string, [number, number], boolean?][])
@@ -67,9 +75,10 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
     const applyTime = (h: number) => {
       if (Math.abs(h - lastH) < 0.01) return; lastH = h;
       const s = light.set(h); elev = s.elev; lamp.intensity = 120 * s.glow;
-      const fog = scene.fog as THREE.Fog; fog.near = 90 - 30 * s.glow; fog.far = 230 - 60 * s.glow;
+      const fog = scene.fog as THREE.Fog; fog.near = 110 - 40 * s.glow; fog.far = 260 - 80 * s.glow;
       for (const [m, b] of glowing) { if (!b.red) m.emissive.copy(b.c).lerp(warm, s.glow); m.emissiveIntensity = b.i + (b.i > 0.15 && b.i <= 0.3 ? 1.6 : 1.1) * s.glow; }
       for (const [m, i] of litSigns) m.emissiveIntensity = i + 0.75 * s.glow;
+      cloudMat.color.copy(cloudDay).lerp(new THREE.Color('#ffb48a'), s.dusk ? 0.35 : 0).lerp(cloudNight, s.glow);
     };
     applyTime(hour);
 
@@ -142,7 +151,7 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
       }
       me.update(dt, t); walkers.forEach(w => w.update(dt, t)); const people = [me.root.position, ...walkers.map(w => w.root.position)]; cars.forEach(c => c.update(dt, people, cars));
       if (markPlace) { const l = LOTS[markPlace], c = lotFrame(l).center; marker.position.set(c[0], l.h + 6.5 + Math.sin(t * 3) * 0.5, c[1]); marker.rotation.y += dt * 2; }
-      fall?.update(dt, t, controls.target);
+      fall?.update(dt, t, controls.target); clouds.rotation.y += dt * 0.004; clouds.position.set(controls.target.x, 0, controls.target.z);
       train.position.x += dt * 22; if (train.position.x > 200) train.position.x = -260;
       // camera keeps its orbit angle and follows the player; the sun's shadow box follows too
       off.copy(camera.position).sub(controls.target);

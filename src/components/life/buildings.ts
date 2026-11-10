@@ -5,7 +5,7 @@ import type { Season } from './lifeSystems';
 import { collectSignHits, kanban, placeSigns, roadSigns, signMark } from './signs';
 import { EXTENT, LOTS, RAIL_Z, ROADS, ROAD_HALF, inLot, lotFrame, onRoad } from './townLayout';
 
-// A small Japanese town in muted colours: each place is built for what it is; streets get
+// A small Japanese town in bright anime colours (pastel walls, coloured tile roofs, blue sky): each place is built for what it is; streets get
 // edge lines, crosswalks, utility poles with wires, vending machines, houses with block walls, trees.
 
 type G = THREE.Group;
@@ -15,28 +15,76 @@ function windowsRow(k: Kit, p: G, w: number, y: number, z: number, n: number, ww
   const gap = w / n;
   for (let i = 0; i < n; i++) { const x = -w / 2 + gap * (i + 0.5); k.box(p, ww + 0.12, wh + 0.12, 0.06, FRAME, x, y - 0.06, z); k.box(p, ww, wh, 0.08, k.M(GLASS, 0.12), x, y, z + 0.01); }
 }
-function gable(k: Kit, p: G, w: number, d: number, y: number, c: string, pitch = 0.5) {
+function gable(k: Kit, p: G, w: number, d: number, y: number, c: string | THREE.Material, pitch = 0.5, end = '#d9d2c3') {
   const half = w / 2 + 0.4, len = half / Math.cos(pitch), rise = Math.tan(pitch) * (w / 2);
   for (const s of [-1, 1]) { const r = k.box(p, len, 0.18, d + 0.8, c, s * (w / 4 + 0.1), y + rise / 2 - 0.1, 0); r.rotation.z = -s * pitch; }
   const tri = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, rise)]);
-  for (const z of [-d / 2, d / 2 - 0.02]) k.put(p, new THREE.ShapeGeometry(tri), k.M('#d9d2c3'), 0, y, z);
+  for (const z of [-d / 2, d / 2 - 0.02]) k.put(p, new THREE.ShapeGeometry(tri), k.M(end), 0, y, z);
 }
 const door = (k: Kit, p: G, x: number, z: number, w = 1.6, h = 2.2, c = '#4a4038') => { k.box(p, w + 0.2, h + 0.1, 0.1, FRAME, x, 0, z); k.box(p, w, h, 0.14, c, x, 0, z); };
 /** Shop sign on a facade: a framed light box you can tap to read (see signs.ts). */
 const signBoard = (k: Kit, p: G, s: string, w: number, h: number, x: number, y: number, z: number, bg = '#f4f1ea', fg = '#2b2b2b', vertical = false) =>
   kanban(k, p, s, w, h, x, y, z + 0.08, bg, fg, vertical);
 
+const tiles = new WeakMap<Kit, Map<string, THREE.Material>>();
+/** Glazed roof tiles (瓦) in rows, tinted `c`. */
+function tileRoof(k: Kit, c: string) {
+  let m = tiles.get(k); if (!m) tiles.set(k, m = new Map());
+  let mat = m.get(c);
+  if (!mat) {
+    const dark = '#' + new THREE.Color(c).multiplyScalar(0.72).getHexString(), light = '#' + new THREE.Color(c).lerp(new THREE.Color('#ffffff'), 0.28).getHexString();
+    mat = k.pattern(g => {
+      g.fillStyle = c; g.fillRect(0, 0, 256, 256);
+      for (let r = 0; r < 4; r++) for (let i = -1; i < 4; i++) {
+        const x = i * 64 + (r % 2) * 32, y = r * 64;
+        g.fillStyle = dark; g.fillRect(x, y + 54, 64, 10); g.fillRect(x + 60, y, 4, 64);
+        g.fillStyle = light; g.beginPath(); g.ellipse(x + 30, y + 22, 22, 14, 0, 0, Math.PI * 2); g.fill();
+      }
+    }, [5, 3]);
+    m.set(c, mat);
+  }
+  return mat;
+}
+const WALLS = ['#f6b9a4', '#5d93dd', '#f39cba', '#f7e09c', '#9ed8c6', '#f4f1ea', '#f29a6b', '#b9a2e0'], ROOFS = ['#e8607a', '#3f84cc', '#f0894a', '#566a7c', '#e06a8a', '#2f9a8a'];
+/** Split air-conditioner outdoor unit with its fan grille. */
+function acUnit(k: Kit, p: G, x: number, y: number, z: number, ry = 0) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; p.add(g);
+  k.box(g, 0.85, 0.6, 0.32, '#e9ecec', 0, 0, 0); const fan = k.cyl(g, 0.22, 0.22, 0.03, '#9fb0b8', -0.15, 0.08, 0.17, 12); fan.rotation.x = Math.PI / 2; fan.position.y = 0.3;
+  for (const s of [-1, 1]) k.box(g, 0.06, 0.12, 0.3, '#8b8d8f', s * 0.3, -0.12, 0);
+}
+/** Potted plant by a door. */
+function pot(k: Kit, p: G, x: number, z: number, s = 1, flower?: string) {
+  k.cyl(p, 0.2 * s, 0.15 * s, 0.32 * s, '#c96a4a', x, 0, z, 8); k.ball(p, 0.3 * s, '#4fa84a', x, 0.55 * s, z, 1);
+  if (flower) for (const [dx, dz] of [[0.14, 0.1], [-0.12, 0.12], [0.02, -0.16]]) k.ball(p, 0.09 * s, flower, x + dx * s, 0.78 * s, z + dz * s, 0);
+}
+/** 自動販売機: lit drinks window, rows of cans, coin panel. */
+export function vending(k: Kit, p: G, x: number, z: number, ry = 0, c = '#d9382e') {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g);
+  k.box(g, 1, 1.85, 0.7, c, 0, 0, 0); k.box(g, 0.84, 0.95, 0.04, k.M('#f4fbff', 0.5), 0, 0.78, 0.35);
+  const cans = ['#e04a3a', '#f2c230', '#3a8a5a', '#3a6ab0', '#f2f0e8', '#e8813a'];
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) k.cyl(g, 0.05, 0.05, 0.17, cans[(i + r * 2) % 6], -0.33 + i * 0.132, 0.86 + r * 0.3, 0.385, 6);
+  k.box(g, 0.84, 0.3, 0.04, '#2b2b2b', 0, 0.3, 0.35); k.box(g, 0.16, 0.2, 0.05, '#c9ccd0', 0.3, 0.52, 0.36); k.box(g, 1.02, 0.1, 0.72, '#f4f4f2', 0, 1.85, 0);
+}
 function house(k: Kit, p: G, w: number, d: number, seed: number) {
-  const walls = ['#d8d0c2', '#c9c2b5', '#e2ddd3', '#bfb5a5', '#cfc8bd'][seed % 5], roof = ['#3f4752', '#5a4a42', '#4a5560', '#6b5a4a'][seed % 4];
-  const h = seed % 3 === 0 ? 3 : 5.8;
-  k.box(p, w, h, d, walls, 0, 0, 0);
-  gable(k, p, w, d, h, roof, 0.45);
-  door(k, p, -w / 4, d / 2, 1.1, 2.1, '#6b5a4a');
+  const walls = WALLS[seed % WALLS.length], roof = ROOFS[(seed * 7 + 3) % ROOFS.length], two = seed % 3 !== 0;
+  const h = two ? 5.8 : 3;
+  k.box(p, w, h, d, walls, 0, 0, 0); k.box(p, w + 0.06, 0.5, d + 0.06, '#' + new THREE.Color(walls).multiplyScalar(0.8).getHexString(), 0, 0, 0); // darker base course
+  gable(k, p, w, d, h, tileRoof(k, roof), 0.45, walls); k.box(p, 0.35, 0.3, d + 1, '#' + new THREE.Color(roof).multiplyScalar(0.75).getHexString(), 0, h + Math.tan(0.45) * (w / 2) - 0.12, 0); // ridge
+  door(k, p, -w / 4, d / 2, 1.1, 2.1, ['#8a5a3a', '#3f6f8f', '#7a3f3f'][seed % 3]);
   windowsRow(k, p, w / 2, 1.2, d / 2, 1, 1.6, 1);
-  if (h > 4) windowsRow(k, p, w, 3.9, d / 2, 2, 1.3, 1);
-  k.box(p, 0.8, 0.6, 0.3, '#e5e5e2', w / 2 + 0.25, 0.3, d / 4);          // AC unit
-  for (const s of [-1, 1]) k.box(p, w / 2 - 1, 1.2, 0.15, '#a8a49c', s * (w / 4 + 0.5), 0, d / 2 + 1.4); // ブロック塀
-  k.box(p, 0.9, 0.12, 0.6, '#77706a', -w / 4, 0, d / 2 + 0.6);
+  if (two) {
+    windowsRow(k, p, w, 3.9, d / 2, 2, 1.3, 1);
+    if (seed % 2) { // balcony with railing and laundry
+      k.box(p, w * 0.55, 0.12, 1, '#e6e1d6', w / 5, 3.1, d / 2 + 0.5); for (let i = 0; i <= 6; i++) k.box(p, 0.05, 0.8, 0.05, '#f4f1ea', w / 5 - w * 0.27 + i * w * 0.09, 3.2, d / 2 + 0.97); k.box(p, w * 0.55, 0.06, 0.06, '#f4f1ea', w / 5, 4, d / 2 + 0.97);
+      for (let i = 0; i < 3; i++) k.box(p, 0.5, 0.6, 0.03, ['#ffffff', '#f7c7d7', '#bfe0f7'][i], w / 5 - 0.9 + i * 0.9, 3.75, d / 2 + 0.7);
+    }
+    const a = k.cyl(p, 0.02, 0.02, 1.6, '#8b8d8f', w / 4, h + 0.9, -d / 4, 4); a.castShadow = false; for (let i = 0; i < 3; i++) k.box(p, 0.9 - i * 0.2, 0.03, 0.03, '#8b8d8f', w / 4, h + 1.7 + i * 0.25, -d / 4); // TV antenna
+  }
+  acUnit(k, p, w / 2 + 0.2, 0.15, d / 4, Math.PI / 2); if (two) acUnit(k, p, -w / 2 + 1.2, 3.3, d / 2 + 0.2);
+  for (const s of [-1, 1]) k.box(p, w / 2 - 1, 1.1, 0.15, '#d9d3c6', s * (w / 4 + 0.5), 0, d / 2 + 1.4); // ブロック塀
+  k.box(p, 0.9, 0.12, 0.6, '#b9a58f', -w / 4, 0, d / 2 + 0.6);
+  pot(k, p, -w / 4 + 0.95, d / 2 + 0.55, 1, ['#f06a9a', '#f7d046', '#ffffff'][seed % 3]); if (seed % 4 === 1) pot(k, p, -w / 4 - 0.95, d / 2 + 0.55, 0.8);
+  if (seed % 5 === 2) { k.box(p, 0.3, 0.9, 0.06, '#8b8d8f', w / 2 - 0.6, 0, d / 2 + 1.55); k.box(p, 0.42, 0.3, 0.3, '#d9382e', w / 2 - 0.6, 0.9, d / 2 + 1.55); } // 郵便受け
 }
 
 /** Every place, built for its function. Local frame: footprint w × d, the front faces +z. */
@@ -66,6 +114,7 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
     for (let i = 0; i < 4; i++) k.box(p, 0.7, 0.8, 0.03, '#26334f', -1.05 + i * 0.72, 1.45, d / 2 + 0.16); // noren
     for (const s of [-1, 1]) { k.cyl(p, 0.28, 0.28, 0.75, k.M('#d23a2a', 0.7), s * 2.2, 2.0, d / 2 + 0.45, 10); k.box(p, 0.04, 0.4, 0.04, '#222', s * 2.2, 2.75, d / 2 + 0.45); }
     signBoard(k, p, '居酒屋', 0.5, 1.6, -w / 2 + 0.5, 1.2, d / 2 + 0.12, '#f0e6cf', '#1b1b1b', true);
+    k.box(p, w - 0.6, 0.04, 0.04, '#3d2a1f', 0, 3.3, d / 2 + 0.3); for (let i = 0; i < 7; i++) { k.cyl(p, 0.16, 0.16, 0.36, k.M('#e0352b', 0.6), -w / 2 + 0.8 + i * (w - 1.6) / 6, 2.9, d / 2 + 0.3, 8); k.cyl(p, 0.1, 0.1, 0.05, '#1b1b1b', -w / 2 + 0.8 + i * (w - 1.6) / 6, 3.26, d / 2 + 0.3, 8); } // 提灯
   },
   cityhall(k, p, w, d, h) {
     k.box(p, w, h, d, '#c4c1b8', 0, 0, 0); k.box(p, w + 0.4, 0.4, d + 0.4, '#8a8780', 0, h, 0);
@@ -274,15 +323,23 @@ function makeDoor(k: Kit, g: G, d: number, e: Entry): TownDoor {
 }
 
 /** Builds the whole town; returns click targets per place and the moving train. */
-const GROUND: Record<Season, [string, string, string]> = { spring: ['#7d9466', '#718a5b', '#88a072'], summer: ['#6f8f55', '#64824b', '#7b9c5f'], autumn: ['#8f8a5a', '#857a4c', '#9c8f62'], winter: ['#dfe4e8', '#cfd6dc', '#eef1f3'] };
-const CROWN: Record<Season, string[]> = { spring: ['#e7b7c4', '#557a4a', '#4a6b45'], summer: ['#4f7a3f', '#557a4a', '#3f6b38'], autumn: ['#c8642c', '#d9932f', '#a8432a'], winter: ['#e9eef2', '#dfe6ea', '#6b5a4a'] };
+const GROUND: Record<Season, [string, string, string]> = { spring: ['#86c26a', '#78b45e', '#97cf7a'], summer: ['#6fbf5a', '#62b04e', '#82cc6a'], autumn: ['#b9a85a', '#a8964c', '#c9b86a'], winter: ['#dfe4e8', '#cfd6dc', '#eef1f3'] };
+const CROWN: Record<Season, string[]> = { spring: ['#f7a8c4', '#5fae4f', '#4c9a48'], summer: ['#4fa83f', '#5fb84f', '#3f9438'], autumn: ['#e8642c', '#f0a02f', '#c8432a'], winter: ['#e9eef2', '#dfe6ea', '#6b5a4a'] };
 
 export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring') {
   const stat = new THREE.Group(); scene.add(stat);
   const [g0, g1, g2] = GROUND[season];
   const ground = k.panel(stat, 300, 300, k.pattern(g => { g.fillStyle = g0; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1500; i++) { g.fillStyle = Math.random() < 0.5 ? g1 : g2; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 4); } }, [60, 60]), 0, 0, 0); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   // streets: asphalt, white edge lines, crosswalks at intersections
-  const asphalt = k.M('#4a4e54'), line = k.M('#e9e9e4');
+  const asphalt = k.M('#69727f'), line = k.M('#fbfbf6');
+  // pavements (歩道): warm paving stones with a pale kerb along every street, broken at the crossroads
+  const paving = k.pattern(g => { g.fillStyle = '#e3c3a8'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = ['#dcb89a', '#ecd0b8', '#d9b08f'][(x * 3 + y * 5) % 3]; g.fillRect(x * 64 + 3, y * 64 + 3, 58, 58); } }, [1, 1]) as THREE.MeshStandardMaterial;
+  const kerb = k.M('#f1ede4'), pw = 1.9, cuts = (lines: number[]) => { const e = [-EXTENT, ...lines.flatMap(v => [v - ROAD_HALF - pw, v + ROAD_HALF + pw]), EXTENT]; return Array.from({ length: e.length / 2 }, (_, i) => [e[i * 2], e[i * 2 + 1]] as const); };
+  const pave = (x: number, z: number, w: number, d: number) => { const g = new THREE.PlaneGeometry(w, d); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 1.9, uv.getY(i) * d / 1.9); const m = k.put(stat, g, paving, x, 0.05, z); m.rotation.x = -Math.PI / 2; m.castShadow = false; };
+  paving.map!.wrapS = paving.map!.wrapT = THREE.RepeatWrapping;
+  for (const z of ROADS.h) for (const s of [-1, 1]) for (const [a, b] of cuts(ROADS.v)) { pave((a + b) / 2, z + s * (ROAD_HALF + pw / 2), b - a, pw); k.box(stat, b - a, 0.09, 0.14, kerb, (a + b) / 2, 0, z + s * (ROAD_HALF + 0.07)); }
+  for (const x of ROADS.v) for (const s of [-1, 1]) for (const [a, b] of cuts(ROADS.h)) { pave(x + s * (ROAD_HALF + pw / 2), (a + b) / 2, pw, b - a); k.box(stat, 0.14, 0.09, b - a, kerb, x + s * (ROAD_HALF + 0.07), 0, (a + b) / 2); }
+  for (const z of ROADS.h) for (const x of ROADS.v) for (const sx of [-1, 1]) for (const sz of [-1, 1]) pave(x + sx * (ROAD_HALF + pw / 2), z + sz * (ROAD_HALF + pw / 2), pw, pw); // corners
   for (const z of ROADS.h) { const r = k.panel(stat, EXTENT * 2 + 7, ROAD_HALF * 2, asphalt, 0, 0.02, z); r.rotation.x = -Math.PI / 2; for (const s of [-1, 1]) { const l = k.panel(stat, EXTENT * 2, 0.15, line, 0, 0.03, z + s * (ROAD_HALF - 0.5)); l.rotation.x = -Math.PI / 2; } }
   for (const x of ROADS.v) { const r = k.panel(stat, ROAD_HALF * 2, EXTENT * 2 + 7, asphalt, x, 0.021, 0); r.rotation.x = -Math.PI / 2; for (const s of [-1, 1]) { const l = k.panel(stat, 0.15, EXTENT * 2, line, x + s * (ROAD_HALF - 0.5), 0.031, 0); l.rotation.x = -Math.PI / 2; } }
   for (const z of ROADS.h) for (const x of ROADS.v) for (const [dx, dz, rot] of [[0, ROAD_HALF + 1.6, 0], [0, -ROAD_HALF - 1.6, 0], [ROAD_HALF + 1.6, 0, 1], [-ROAD_HALF - 1.6, 0, 1]] as const)
@@ -296,8 +353,12 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring')
   const doors: Partial<Record<LifePlace, TownDoor>> = {};
   for (const [id, l] of Object.entries(LOTS) as [LifePlace, typeof LOTS[LifePlace]][]) {
     const f = lotFrame(l), g = new THREE.Group(); g.position.set(f.center[0], 0, f.center[1]); g.rotation.y = f.ry; stat.add(g);
-    k.box(g, l.w + 1, 0.06, l.d + 3.5, '#a7a59f', 0, 0, 0.9);
+    k.box(g, l.w + 1, 0.06, l.d + 3.5, '#e6d6c2', 0, 0, 0.9);
     BUILD[id](k, g, l.w, l.d, l.h); placeSigns(k, g, id, l.w, l.d, l.h);
+    // street furniture in front: vending machines, planters
+    if (id === 'konbini' || id === 'station') { vending(k, g, l.w / 2 - 0.8, l.d / 2 + 0.42); vending(k, g, l.w / 2 - 1.9, l.d / 2 + 0.42, 0, '#f4f4f2'); }
+    if (id === 'super') vending(k, g, -l.w / 2 + 3.2, l.d / 2 + 0.42, 0, '#2f6fb0');
+    if (id === 'fukuya' || id === 'biyoin' || id === 'clinic' || id === 'post' || id === 'school') for (const sx of [-1, 1]) pot(k, g, sx * (l.w / 2 - 0.5), l.d / 2 + 0.6, 1.3, ['#f06a9a', '#f7d046'][sx > 0 ? 0 : 1]);
     const entry = ENTRY[id]; if (entry) doors[id] = makeDoor(k, g, l.d, entry(l.w));
     const hit = new THREE.Mesh(new THREE.BoxGeometry(l.w + 1, l.h + 2, l.d + 2), k.M('#000')); hit.position.set(f.center[0], (l.h + 2) / 2, f.center[1]); hit.rotation.y = f.ry; hit.visible = false; hit.userData.place = id; scene.add(hit); hits.push(hit);
     const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: (k.text(plainJa(LIFE_PLACES[id].ja), '#ffffff', '#1f2937', { w: 384, h: 128 }) as THREE.MeshStandardMaterial).map, depthTest: false }));
@@ -332,7 +393,17 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring')
     if (ROADS.h.some(h => Math.abs(z - h) < ROAD_HALF + 12) && Math.abs(x) < EXTENT) continue; // keep street fronts for houses
     const pick = rnd(), s = 0.8 + rnd() * 0.6, crown = season === 'spring' ? (pick < 0.3 ? CROWN.spring[0] : CROWN.spring[pick < 0.65 ? 1 : 2]) : CROWN[season][Math.floor(pick * 3)];
     k.cyl(stat, 0.15 * s, 0.22 * s, 2.2 * s, '#5d4636', x, 0, z, 5);
-    k.ball(stat, 1.6 * s, crown, x, 3 * s, z, 0).scale.y = 0.85;
+    k.ball(stat, 1.6 * s, crown, x, 3 * s, z, 1).scale.y = 0.85; k.ball(stat, 1.05 * s, '#' + new THREE.Color(crown).lerp(new THREE.Color('#ffffff'), 0.18).getHexString(), x + 0.7 * s, 3.9 * s, z + 0.5 * s, 1);
+  }
+  // 踏切: crossing gates where the streets cross the railway
+  for (const x of ROADS.v) for (const s of [-1, 1]) {
+    const g = new THREE.Group(); g.position.set(x + s * (ROAD_HALF + 0.9), 0, RAIL_Z - s * 3.4); g.rotation.y = s > 0 ? Math.PI : 0; stat.add(g);
+    for (let i = 0; i < 8; i++) k.cyl(g, 0.07, 0.07, 0.4, i % 2 ? '#1b1b1b' : '#f6c700', 0, i * 0.4, 0, 8);
+    for (const r of [-1, 1]) { const arm = k.box(g, 1.5, 0.16, 0.05, '#f6c700', 0, 3, 0.08); arm.rotation.z = r * Math.PI / 4; for (const t of [-0.5, 0, 0.5]) { const b = k.box(g, 0.2, 0.17, 0.06, '#1b1b1b', Math.cos(r * Math.PI / 4) * t, 3 + Math.sin(r * Math.PI / 4) * t, 0.08); b.rotation.z = r * Math.PI / 4; } }
+    k.box(g, 1.1, 0.34, 0.12, '#1b1b1b', 0, 2.2, 0.06); for (const dx of [-0.3, 0.3]) { const lamp = k.cyl(g, 0.13, 0.13, 0.05, k.M('#e0352b', 0.5), dx, 2.37, 0.14, 12); lamp.rotation.x = Math.PI / 2; lamp.position.y = 2.37; }
+    const bar = new THREE.Group(); bar.position.set(0.15, 1, 0); bar.rotation.z = 1.25; g.add(bar); // barrier raised
+    for (let i = 0; i < 9; i++) k.box(bar, 0.5, 0.1, 0.1, i % 2 ? '#1b1b1b' : '#f6c700', 0.25 + i * 0.5, -0.05, 0);
+    k.box(g, 0.5, 1.1, 0.4, '#8b8d8f', 0.15, 0, 0);
   }
   roadSigns(k, stat);
   const signHits = collectSignHits(stat, scene);
