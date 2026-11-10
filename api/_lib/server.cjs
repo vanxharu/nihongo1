@@ -99197,7 +99197,7 @@ app.get("/api/tts", async (req, res) => {
     return res.end(audioBuffer);
   } catch (error) {
     console.error("Error in GET /api/tts (Azure Neural Voice):", error);
-    return res.status(500).json({ error: "Failed to generate Azure Neural audio", details: error.message });
+    return res.status(500).json({ error: "Failed to generate Azure Neural audio" });
   }
 });
 app.post("/api/tts", async (req, res) => {
@@ -99218,7 +99218,7 @@ app.post("/api/tts", async (req, res) => {
     return res.end(audioBuffer);
   } catch (error) {
     console.error("Error in POST /api/tts (Azure Neural Voice):", error);
-    return res.status(500).json({ error: "Failed to generate Azure Neural audio", details: error.message });
+    return res.status(500).json({ error: "Failed to generate Azure Neural audio" });
   }
 });
 app.post("/api/furigana", async (req, res) => {
@@ -99232,7 +99232,7 @@ app.post("/api/furigana", async (req, res) => {
     const furiganaHtml = await k.convert(text, { mode: "furigana", to: "hiragana" });
     res.json({ success: true, text, furiganaHtml });
   } catch (err) {
-    res.status(500).json({ error: "Furigana conversion failed", details: err?.message });
+    res.status(500).json({ error: "Furigana conversion failed" });
   }
 });
 async function extractPosMapFromText(text) {
@@ -99402,7 +99402,7 @@ app.post("/api/reading/tokenize-pos", async (req, res) => {
     const posMap = await extractPosMapFromText(String(text));
     res.json({ success: true, posMap });
   } catch (err) {
-    res.status(500).json({ error: "POS tokenization failed", details: err?.message });
+    res.status(500).json({ error: "POS tokenization failed" });
   }
 });
 var KANJI_BREAKDOWN_CACHE = /* @__PURE__ */ new Map();
@@ -99516,7 +99516,7 @@ QUY T\u1EAEC B\u1EAET BU\u1ED8C:
       }
     } catch {
     }
-    return res.status(500).json({ error: "Failed to review notes", details: error.message });
+    return res.status(500).json({ error: "Failed to review notes" });
   }
 });
 function evaluateOfflineGrade(grammarStructure, vietnamesePrompt, expectedJapanese, userTranslation) {
@@ -100293,8 +100293,7 @@ Y\xEAu c\u1EA7u tr\u1EA3 v\u1EC1 \u0111\xFAng c\xFA ph\xE1p JSON nh\u01B0 sau:
     console.error("Error in /api/reading/lookup-word:", error);
     res.status(500).json({
       success: false,
-      error: "Kh\xF4ng th\u1EC3 tra t\u1EEB v\u1EF1ng.",
-      details: error?.message || error
+      error: "Kh\xF4ng th\u1EC3 tra t\u1EEB v\u1EF1ng."
     });
   }
 });
@@ -100310,7 +100309,6 @@ app.post("/api/exam/generate-ai", async (req, res) => {
     } catch (err) {
       return res.status(500).json({
         error: "Gemini API Key is missing.",
-        details: err.message,
         isConfigError: true
       });
     }
@@ -100560,7 +100558,7 @@ C\u1EA5u tr\xFAc JSON \u0111\u1EA7u ra b\u1EAFt bu\u1ED9c:
     });
   } catch (error) {
     console.error("Error in /api/exam/generate-ai:", error);
-    res.status(500).json({ error: "Internal Server Error", details: error.message });
+    res.status(500).json({ error: "Internal Server Error" });
   }
 });
 app.post("/api/kaiwa/chat", async (req, res) => {
@@ -102001,7 +101999,7 @@ app.get("/api/kanji-strokes", async (req, res) => {
     return res.json(result);
   } catch (error) {
     console.error("Error fetching kanji strokes:", error?.message);
-    return res.status(500).json({ error: "Failed to fetch kanji strokes", details: error?.message });
+    return res.status(500).json({ error: "Failed to fetch kanji strokes" });
   }
 });
 app.get("/api/kanjis", async (req, res) => {
@@ -102252,7 +102250,7 @@ Tr\u1EA3 v\u1EC1 JSON chu\u1EA9n c\xF3 d\u1EA1ng:
     }
   } catch (error) {
     console.error("Error in /api/grammar/practice-questions:", error);
-    res.status(500).json({ error: "Internal Server Error", details: error.message });
+    res.status(500).json({ error: "Internal Server Error" });
   }
 });
 app.post("/api/handwriting/grade", async (req, res) => {
@@ -102369,7 +102367,7 @@ You MUST respond strictly in valid JSON matching this schema:
     }
   } catch (error) {
     console.error("Error in /api/handwriting/grade:", error);
-    res.status(500).json({ error: "Internal Server Error", details: error.message });
+    res.status(500).json({ error: "Internal Server Error" });
   }
 });
 app.post("/api/handwriting/generate-exercise", async (req, res) => {
@@ -102495,7 +102493,7 @@ Respond strictly in valid JSON schema.`;
     }
   } catch (error) {
     console.error("Error in /api/handwriting/generate-exercise:", error);
-    res.status(500).json({ error: "Internal Server Error", details: error.message });
+    res.status(500).json({ error: "Internal Server Error" });
   }
 });
 function generateOfflineExamGradingAndExplanation(questions, userAnswers = {}, userNotes = {}) {
@@ -102881,8 +102879,7 @@ B\u1EAET BU\u1ED8C TR\u1EA2 V\u1EC0 \u0110\u1ECANH D\u1EA0NG JSON H\u1EE2P L\u1E
     console.error("[Kanji AI] Error generating mnemonic:", err);
     return res.status(500).json({
       success: false,
-      error: "Kh\xF4ng th\u1EC3 t\u1EA1o m\u1EB9o nh\u1EDB l\xFAc n\xE0y. Vui l\xF2ng th\u1EED l\u1EA1i.",
-      details: err?.message || String(err)
+      error: "Kh\xF4ng th\u1EC3 t\u1EA1o m\u1EB9o nh\u1EDB l\xFAc n\xE0y. Vui l\xF2ng th\u1EED l\u1EA1i."
     });
   }
 });

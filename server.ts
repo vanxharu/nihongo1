@@ -1143,7 +1143,7 @@ app.get("/api/tts", async (req, res) => {
     return res.end(audioBuffer);
   } catch (error: any) {
     console.error("Error in GET /api/tts (Azure Neural Voice):", error);
-    return res.status(500).json({ error: "Failed to generate Azure Neural audio", details: error.message });
+    return res.status(500).json({ error: "Failed to generate Azure Neural audio" });
   }
 });
 
@@ -1169,7 +1169,7 @@ app.post("/api/tts", async (req, res) => {
     return res.end(audioBuffer);
   } catch (error: any) {
     console.error("Error in POST /api/tts (Azure Neural Voice):", error);
-    return res.status(500).json({ error: "Failed to generate Azure Neural audio", details: error.message });
+    return res.status(500).json({ error: "Failed to generate Azure Neural audio" });
   }
 });
 
@@ -1185,7 +1185,7 @@ app.post("/api/furigana", async (req, res) => {
     const furiganaHtml = await k.convert(text, { mode: "furigana", to: "hiragana" });
     res.json({ success: true, text, furiganaHtml });
   } catch (err: any) {
-    res.status(500).json({ error: "Furigana conversion failed", details: err?.message });
+    res.status(500).json({ error: "Furigana conversion failed" });
   }
 });
 
@@ -1287,7 +1287,7 @@ app.post("/api/reading/tokenize-pos", async (req, res) => {
     const posMap = await extractPosMapFromText(String(text));
     res.json({ success: true, posMap });
   } catch (err: any) {
-    res.status(500).json({ error: "POS tokenization failed", details: err?.message });
+    res.status(500).json({ error: "POS tokenization failed" });
   }
 });
 
@@ -1422,7 +1422,7 @@ QUY TẮC BẮT BUỘC:
         return res.json({ success: true, corrections: offlineCorrections, fallback: true });
       }
     } catch {}
-    return res.status(500).json({ error: "Failed to review notes", details: error.message });
+    return res.status(500).json({ error: "Failed to review notes" });
   }
 });
 
@@ -2304,8 +2304,7 @@ Yêu cầu trả về đúng cú pháp JSON như sau:
     console.error("Error in /api/reading/lookup-word:", error);
     res.status(500).json({
       success: false,
-      error: "Không thể tra từ vựng.",
-      details: error?.message || error
+      error: "Không thể tra từ vựng."
     });
   }
 });
@@ -2324,8 +2323,7 @@ app.post("/api/exam/generate-ai", async (req, res) => {
       ai = getGeminiClient();
     } catch (err: any) {
       return res.status(500).json({ 
-        error: "Gemini API Key is missing.", 
-        details: err.message,
+        error: "Gemini API Key is missing.",
         isConfigError: true
       });
     }
@@ -2584,7 +2582,7 @@ Cấu trúc JSON đầu ra bắt buộc:
     });
   } catch (error: any) {
     console.error("Error in /api/exam/generate-ai:", error);
-    res.status(500).json({ error: "Internal Server Error", details: error.message });
+    res.status(500).json({ error: "Internal Server Error" });
   }
 });
 
@@ -4100,7 +4098,7 @@ app.get('/api/kanji-strokes', async (req, res) => {
     return res.json(result);
   } catch (error: any) {
     console.error('Error fetching kanji strokes:', error?.message);
-    return res.status(500).json({ error: 'Failed to fetch kanji strokes', details: error?.message });
+    return res.status(500).json({ error: 'Failed to fetch kanji strokes' });
   }
 });
 
@@ -4383,7 +4381,7 @@ Trả về JSON chuẩn có dạng:
     }
   } catch (error: any) {
     console.error("Error in /api/grammar/practice-questions:", error);
-    res.status(500).json({ error: "Internal Server Error", details: error.message });
+    res.status(500).json({ error: "Internal Server Error" });
   }
 });
 
@@ -4517,7 +4515,7 @@ You MUST respond strictly in valid JSON matching this schema:
     }
   } catch (error: any) {
     console.error("Error in /api/handwriting/grade:", error);
-    res.status(500).json({ error: "Internal Server Error", details: error.message });
+    res.status(500).json({ error: "Internal Server Error" });
   }
 });
 
@@ -4649,7 +4647,7 @@ Respond strictly in valid JSON schema.`;
     }
   } catch (error: any) {
     console.error("Error in /api/handwriting/generate-exercise:", error);
-    res.status(500).json({ error: "Internal Server Error", details: error.message });
+    res.status(500).json({ error: "Internal Server Error" });
   }
 });
 
@@ -5069,8 +5067,7 @@ Hãy phân tích và trả về đúng JSON theo schema được chỉ định.`
     console.error("[Kanji AI] Error generating mnemonic:", err);
     return res.status(500).json({
       success: false,
-      error: "Không thể tạo mẹo nhớ lúc này. Vui lòng thử lại.",
-      details: err?.message || String(err)
+      error: "Không thể tạo mẹo nhớ lúc này. Vui lòng thử lại."
     });
   }
 });
