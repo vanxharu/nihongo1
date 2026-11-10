@@ -2,27 +2,20 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
+import { plainJa, signTexture } from './life3d';
 
 // Low-poly town: each place is a clickable building; the player walks to it, then onArrive fires.
 export const PLACE_POS: Record<LifePlace, [number, number]> = {
   dorm: [0, 0], factory: [12, -8], konbini: [-7, 5], station: [7, 9],
   cityhall: [-11, -7], clinic: [-12, 9], super: [12, 4], airport: [-2, -16],
+  post: [3, -7], izakaya: [-15, 1], shrine: [17, 14], school: [15, -19],
 };
 const SIZE: Record<LifePlace, [number, number, number]> = {
   dorm: [5, 4, 4], factory: [8, 4, 6], konbini: [4, 2.6, 3.5], station: [7, 3.2, 3.5],
   cityhall: [5, 6, 4], clinic: [4, 4.5, 4], super: [6, 3, 5], airport: [10, 3, 5],
+  post: [4, 3, 3], izakaya: [4, 2.6, 3], shrine: [5, 3.2, 4], school: [6, 3.5, 4],
 };
 
-function signTexture(text: string, color: string) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 96;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(4, 4, 248, 88, 18); g.fill();
-  g.strokeStyle = color; g.lineWidth = 8; g.stroke();
-  g.fillStyle = '#1f2937'; g.font = "bold 46px 'Noto Sans JP', 'Hiragino Sans', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 128, 50);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const plainJa = (s: string) => s.replace(/\{([^|}]+)\|[^}]+\}/g, '$1');
 
 interface Props { target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; onFail: () => void }
 
@@ -76,6 +69,9 @@ export default function CityMap3D({ target, current, onArrive, walkTo, onFail }:
       const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture(plainJa(info.ja), info.color), depthTest: false }));
       sign.scale.set(4, 1.5, 1); sign.position.y = h + 1.6; sign.renderOrder = 2;
       g.add(body, roof, door, sign); scene.add(g); pickables.push(g);
+      if (id === 'shrine') for (const [bw, bh, bx, by] of [[0.35, 3.6, -1.8, 1.8], [0.35, 3.6, 1.8, 1.8], [5, 0.35, 0, 3.7], [4.2, 0.25, 0, 3.1]] as const) { // torii
+        const t = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.4), mat('#dc2626')); t.position.set(bx, by, d / 2 + 2); t.castShadow = true; g.add(t);
+      }
     }
     if (true) { // runway + plane silhouette by the airport
       const [ax, az] = PLACE_POS.airport;
@@ -96,7 +92,7 @@ export default function CityMap3D({ target, current, onArrive, walkTo, onFail }:
 
     // Player
     const player = new THREE.Group();
-    const bodyM = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.8, 4, 10), mat('#2563eb')); bodyM.position.y = 0.9; bodyM.castShadow = true;
+    const bodyM = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.8, 4, 10), mat('#14b8a6')); bodyM.position.y = 0.9; bodyM.castShadow = true;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), mat('#fcd9b6')); head.position.y = 1.85; head.castShadow = true;
     const hair = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#1f2937')); hair.position.y = 1.9;
     const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.47, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), mat('#facc15')); helmet.position.y = 1.95; helmet.visible = false;

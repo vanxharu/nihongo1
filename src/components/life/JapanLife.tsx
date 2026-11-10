@@ -1,22 +1,32 @@
 import { createPortal } from 'react-dom';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { Briefcase, Check, Coins, Eye, EyeOff, HeartPulse, Keyboard, Languages, ListChecks, MapPin, RotateCcw, Sparkles, Volume2, X } from 'lucide-react';
-import { LIFE_CAST, LIFE_CHAPTERS, LIFE_PLACES, LIFE_SCENES, typedChoice, type LifeChoice, type LifeLine, type LifePlace, type LifeScene, type LifeStat } from '../../data/lifeStory';
+import { BedDouble, Briefcase, Check, Coins, DoorOpen, Eye, EyeOff, HeartPulse, Keyboard, Languages, ListChecks, MapPin, MessageCircle, Music, RotateCcw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { LIFE_CAST, LIFE_CHAPTERS, LIFE_PLACES, LIFE_SCENES, placeNpcs, sceneNpc, typedChoice, type LifeChoice, type LifeLine, type LifePlace, type LifeScene, type LifeStat } from '../../data/lifeStory';
 import { romajiToKana } from '../../utils/dictation';
 import { playCorrectSound, playIncorrectSound, speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 
 const CityMap3D = lazy(() => import('./CityMap3D'));
+const Interior3D = lazy(() => import('./Interior3D'));
+import { startMusic, stopMusic } from './lifeMusic';
 
 const SAVE_KEY = 'nihon_life_v1';
 type Stats = Required<LifeStat>;
-type Save = { name: string; done: string[]; stats: Stats; place: LifePlace; furigana: boolean; vi: boolean; salaryPaid: boolean };
-const START: Save = { name: '', done: [], stats: { yen: 30000, hp: 100, trust: 50, ja: 0 }, place: 'airport', furigana: true, vi: false, salaryPaid: false };
-const load = (): Save => { try { return { ...START, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') }; } catch { return START; } };
+type Save = { name: string; nameJa: string; done: string[]; stats: Stats; place: LifePlace; furigana: boolean; vi: boolean; paid: number[]; music: boolean };
+const START: Save = { name: '', nameJa: 'グエン', done: [], stats: { yen: 30000, hp: 100, trust: 50, ja: 0 }, place: 'airport', furigana: true, vi: false, paid: [], music: true };
+const load = (): Save => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+    return { ...START, ...raw, paid: raw.paid || (raw.salaryPaid ? [2] : []) }; // v1 saves: one salaryPaid flag for chapter 2
+  } catch { return START; }
+};
 const store = (s: Save) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* private mode: progress lives for this visit */ } };
 const clamp = (s: Stats): Stats => ({ yen: s.yen, hp: Math.max(0, Math.min(100, s.hp)), trust: Math.max(0, Math.min(100, s.trust)), ja: Math.max(0, s.ja) });
 const addStats = (a: Stats, b: LifeStat): Stats => clamp({ yen: a.yen + (b.yen || 0), hp: a.hp + (b.hp || 0), trust: a.trust + (b.trust || 0), ja: a.ja + (b.ja || 0) });
 const SCENE_HP = 10, SALARY = 80000;
 const plain = (s: string) => s.replace(/\{([^|}]+)\|[^}]+\}/g, '$1');
+/** 'グエン' / 'Nguyễn' in the script → the player's own names. */
+const personalize = (sc: LifeScene, nameJa: string, name: string): LifeScene => JSON.parse(JSON.stringify(sc).replaceAll('グエン', JSON.stringify(nameJa).slice(1, -1)).replaceAll('Nguyễn', JSON.stringify(name).slice(1, -1)));
+const toKatakana = (s: string) => romajiToKana(s, true).replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
 const jaLevel = (xp: number) => (['N5', 'N4', 'N3', 'N2', 'N1'] as const)[Math.min(4, Math.floor(xp / 120))];
 
 /** {漢字|かな} → <ruby>; furigana can be hidden. */
@@ -26,10 +36,9 @@ function Ruby({ text, furigana }: { text: string; furigana: boolean }) {
 }
 
 /** Simple illustrated bust for a cast member (no external art). */
-function Portrait({ who, size = 220 }: { who: string; size?: number }) {
+function Portrait({ who, size = 220, helmet = false }: { who: string; size?: number; helmet?: boolean }) {
   const c = LIFE_CAST[who];
   if (!c || who === 'me') return null;
-  const helmet = who === 'yamamoto' || who === 'sato';
   return (
     <svg viewBox="0 0 200 240" aria-hidden className="drop-shadow-xl" style={{ height: '100%', maxHeight: size * 1.2, width: 'auto' }}>
       <path d="M20 240 Q20 165 100 160 Q180 165 180 240 Z" fill={c.shirt} />
@@ -55,6 +64,7 @@ function SceneView({ scene, save, setPrefs, onClose, onDone }: { scene: LifeScen
   const [beat, setBeat] = useState(0);
   const [line, setLine] = useState(0);
   const [reply, setReply] = useState<LifeLine | null>(null);
+  const [last, setLast] = useState<LifeLine | null>(null); // previous reply, shown when a beat has no lines of its own
   const [picked, setPicked] = useState<{ c: LifeChoice; i: number } | null>(null);
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState('');
@@ -62,15 +72,15 @@ function SceneView({ scene, save, setPrefs, onClose, onDone }: { scene: LifeScen
   const mistakes = useRef(0);
   const b = scene.beats[beat];
   const asking = !reply && line >= b.lines.length && !!b.ask;
-  const current: LifeLine | null = reply || b.lines[Math.min(line, b.lines.length - 1)] || null; // keep the last line on screen while answering
+  const current: LifeLine | null = reply || b.lines[Math.min(line, b.lines.length - 1)] || last; // keep the last line on screen while answering
   const speaker = current ? LIFE_CAST[current.who] : null;
 
   const say = (l: LifeLine | null) => { if (l) speakJapanese(plain(l.ja), 0.95, undefined, { isSentence: true, voice: LIFE_CAST[l.who]?.voice || 'keita' }); };
-  useEffect(() => { say(current); }, [beat, line, reply]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (current !== last) say(current); }, [beat, line, reply]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => stopJapaneseSpeech(), []);
 
   const nextBeat = () => {
-    setReply(null); setPicked(null); setTyped('');
+    setLast(reply); setReply(null); setPicked(null); setTyped('');
     if (beat + 1 < scene.beats.length) { setBeat(beat + 1); setLine(0); }
     else onDone({ delta: delta.current, mistakes: mistakes.current });
   };
@@ -115,7 +125,7 @@ function SceneView({ scene, save, setPrefs, onClose, onDone }: { scene: LifeScen
       <div className="relative z-10 mx-3 rounded-xl bg-amber-50/90 px-3 py-2 text-xs text-amber-900 shadow-sm md:mx-auto md:max-w-3xl"><b>Mục tiêu:</b> {scene.goal}</div>
 
       <div className="relative flex-1 min-h-0 flex items-end justify-center overflow-hidden pointer-events-none">
-        {speaker && current?.who !== 'me' && <div key={current?.who} className="h-full flex items-end animate-[fadeIn_.3s_ease-out]"><Portrait who={current!.who} size={Math.min(260, window.innerWidth * 0.55)} /></div>}
+        {speaker && current?.who !== 'me' && <div key={current?.who} className="h-full flex items-end animate-[fadeIn_.3s_ease-out]"><Portrait who={current!.who} helmet={scene.place === 'factory'} size={Math.min(260, window.innerWidth * 0.55)} /></div>}
       </div>
 
       {/* dialogue box */}
@@ -183,58 +193,167 @@ function Bar({ icon, label, value, max = 100, tone, text }: { icon: React.ReactN
   );
 }
 
+type ChatMsg = { from: 'me' | 'npc'; ja: string; vi?: string; fix?: string };
+
+/** Talking to someone inside a place: their scripted greeting, then free conversation with an AI playing them. */
+function NpcTalk({ who, place, save, onClose, onChat }: { who: string; place: LifePlace; save: Save; onClose: () => void; onChat: () => void }) {
+  const c = LIFE_CAST[who];
+  const [chat, setChat] = useState(false);
+  const [msgs, setMsgs] = useState<ChatMsg[]>([]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const end = useRef<HTMLDivElement>(null);
+  const hi = c.hi[0];
+  const say = (ja: string) => speakJapanese(plain(ja), 0.95, undefined, { isSentence: true, voice: c.voice });
+  useEffect(() => { if (hi) say(hi.ja); return () => stopJapaneseSpeech(); }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs, busy]);
+
+  const send = async () => {
+    const t = text.trim(); if (!t || busy) return;
+    const history = [...msgs, { from: 'me' as const, ja: t }];
+    setMsgs(history); setText(''); setBusy(true); setErr('');
+    try {
+      const res = await fetch('/api/japanese-chat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [{ sender: 'ai', text: plain(hi?.ja || 'こんにちは。') }, ...history.map(m => ({ sender: m.from === 'me' ? 'user' : 'ai', text: m.ja }))],
+          persona: {
+            name: plain(c.name), role: c.rj,
+            description: `${plain(LIFE_PLACES[place].ja)}にいる${c.rj}。話し相手はベトナムから来た技能実習生の${save.nameJa}さん。その場所にいる人として、場面に合った自然な会話をする。`,
+            speakingStyle: 'やさしい日本語。基本は丁寧語。相手のレベルに合わせて短く話す。',
+          },
+          level: jaLevel(save.stats.ja), responseLength: 'concise',
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || typeof data?.japaneseResponse !== 'string') throw new Error(typeof data?.error === 'string' ? data.error : res.status === 429 ? 'AI đang bận, thử lại sau chút nhé.' : 'Không kết nối được AI. Thử gửi lại nhé.');
+      setMsgs(m => [...m, { from: 'npc', ja: data.japaneseResponse, vi: data.vietnameseTranslation, fix: data.correctionAdvice || '' }]);
+      say(data.japaneseResponse); onChat();
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setMsgs(history.slice(0, -1)); setText(t); }
+    finally { setBusy(false); }
+  };
+
+  return createPortal(
+    <div className="fixed inset-x-0 bottom-0 z-[120] mx-auto flex max-h-[85dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white text-slate-800 shadow-2xl md:bottom-4 md:rounded-3xl" role="dialog" aria-modal="true" aria-label={`Nói chuyện với ${plain(c.name)}`}>
+      <div className="flex items-center gap-3 border-b border-slate-100 p-3">
+        <div className="h-14 w-12 overflow-hidden rounded-xl bg-amber-50"><Portrait who={who} size={48} helmet={place === 'factory'} /></div>
+        <div className="min-w-0 flex-1"><p className="font-jp font-bold"><Ruby text={c.name} furigana={save.furigana} /></p><p className="text-xs text-slate-500">{c.role} · {LIFE_PLACES[place].name}</p></div>
+        <button type="button" onClick={onClose} className="rounded-lg p-2 hover:bg-slate-100 cursor-pointer" aria-label="Tạm biệt"><X className="w-4 h-4" /></button>
+      </div>
+      <div className="flex-1 space-y-2 overflow-y-auto p-3">
+        {hi && (
+          <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-amber-50 p-2.5">
+            <p className="font-jp" lang="ja"><Ruby text={hi.ja} furigana={save.furigana} /> <button type="button" onClick={() => say(hi.ja)} className="inline align-middle text-amber-700 cursor-pointer" aria-label="Nghe lại"><Volume2 className="inline w-4 h-4" /></button></p>
+            {save.vi && <p className="text-xs text-slate-500">{hi.vi}</p>}
+          </div>
+        )}
+        {msgs.map((m, i) => m.from === 'me'
+          ? <p key={i} className="ml-auto max-w-[85%] rounded-2xl rounded-tr-sm bg-slate-900 p-2.5 font-jp text-white" lang="ja">{m.ja}</p>
+          : (
+            <div key={i} className="max-w-[85%] rounded-2xl rounded-tl-sm bg-amber-50 p-2.5">
+              <p className="font-jp" lang="ja">{m.ja} <button type="button" onClick={() => say(m.ja)} className="inline align-middle text-amber-700 cursor-pointer" aria-label="Nghe lại"><Volume2 className="inline w-4 h-4" /></button></p>
+              {save.vi && m.vi && <p className="text-xs text-slate-500">{m.vi}</p>}
+              {m.fix && <p className="mt-1 rounded-lg bg-sky-50 p-1.5 text-xs text-sky-900">✏️ {m.fix}</p>}
+            </div>
+          ))}
+        {busy && <p className="text-xs text-slate-400">{plain(c.name)} đang trả lời…</p>}
+        {err && <p className="rounded-lg bg-rose-50 p-2 text-xs text-rose-700" role="alert">{err}</p>}
+        <div ref={end} />
+      </div>
+      <div className="border-t border-slate-100 p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+        {chat ? (
+          <form onSubmit={e => { e.preventDefault(); void send(); }} className="flex gap-2">
+            <input autoFocus value={text} onChange={e => setText(e.target.value)} lang="ja" maxLength={200} placeholder="Nói gì đó bằng tiếng Nhật…" className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 font-jp" aria-label="Tin nhắn tiếng Nhật" />
+            <button type="submit" disabled={busy || !text.trim()} className="rounded-xl bg-amber-500 px-3 text-slate-900 cursor-pointer disabled:opacity-50" aria-label="Gửi"><Send className="w-4 h-4" /></button>
+          </form>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setChat(true)} className="inline-flex items-center justify-center gap-1 rounded-xl bg-amber-500 py-2 text-sm font-bold text-slate-900 cursor-pointer"><MessageCircle className="w-4 h-4" />Trò chuyện tự do (AI)</button>
+            <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 py-2 text-sm font-semibold cursor-pointer">Tạm biệt（さようなら）</button>
+          </div>
+        )}
+        {chat && <p className="mt-1 text-[11px] text-slate-400">AI đóng vai nhân vật và góp ý khi câu của bạn chưa tự nhiên. Mỗi lượt trò chuyện +1 tiếng Nhật.</p>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity: string, amount: number) => boolean }) {
   const [save, setSave] = useState<Save>(load);
   const [nameDraft, setNameDraft] = useState('');
+  const [jaDraft, setJaDraft] = useState('');
   const [scene, setScene] = useState<LifeScene | null>(null);
   const [walkTo, setWalkTo] = useState<{ place: LifePlace } | null>(null);
+  const [inside, setInside] = useState<LifePlace | null>(null);
+  const [goTo, setGoTo] = useState<{ who: string } | null>(null);
+  const [talk, setTalk] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const [result, setResult] = useState<{ scene: LifeScene; r: SceneResult; salary: boolean } | null>(null);
   const [no3d, setNo3d] = useState(false);
   const update = (p: Partial<Save>) => setSave(s => { const n = { ...s, ...p }; store(n); return n; });
 
   const next = LIFE_SCENES.find(s => !save.done.includes(s.id)) || null;
+  const questNpc = next && inside === next.place ? sceneNpc(next) : null;
   const chapterDone = (c: number) => LIFE_SCENES.filter(s => s.chapter === c).every(s => save.done.includes(s.id));
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
 
-  const arrive = (p: LifePlace) => {
-    update({ place: p });
-    if (next && next.place === p) {
-      if (save.stats.hp < SCENE_HP) { setToast('Bạn mệt quá rồi. Về ký túc xá nghỉ ngơi trước đã (寮).'); return; }
-      setScene(next);
-    } else if (p === 'dorm') {
-      update({ stats: addStats(save.stats, { hp: 100 }), place: p });
-      setToast('Bạn đã nghỉ ngơi ở ký túc xá. Thể lực hồi đầy. (ゆっくり休みました)');
-    } else setToast(next ? `Ở đây chưa có việc. Nhiệm vụ tiếp: ${LIFE_PLACES[next.place].name}.` : 'Bạn đã hoàn thành mọi nhiệm vụ hiện có!');
+  // Background music needs a user gesture before it may start.
+  useEffect(() => {
+    if (!save.music || !save.name) { stopMusic(); return; }
+    const go = () => startMusic();
+    window.addEventListener('pointerdown', go, { once: true });
+    return () => { window.removeEventListener('pointerdown', go); stopMusic(); };
+  }, [save.music, save.name]);
+
+  const enter = (p: LifePlace) => {
+    update({ place: p }); setInside(p); setTalk(null); setWalkTo(null); setGoTo(null); // pending requests would replay when the 3D view remounts
+    setToast(next?.place === p ? `Đã vào ${LIFE_PLACES[p].name}. Tìm người có mũi tên vàng để làm nhiệm vụ.` : `Đã vào ${LIFE_PLACES[p].name}. Bấm vào ai đó để bắt chuyện.`);
+  };
+  const talkTo = (who: string) => {
+    setGoTo(null);
+    if (next && inside === next.place && sceneNpc(next) === who) {
+      if (save.stats.hp < SCENE_HP) { setToast('Bạn mệt quá rồi. Về ký túc xá (寮) nghỉ ngơi trước đã.'); return; }
+      setScene(personalize(next, save.nameJa, save.name));
+    } else setTalk(who);
+  };
+  const rest = () => { update({ stats: addStats(save.stats, { hp: 100 }) }); setToast('Bạn đã ngủ một giấc. Thể lực hồi đầy. (ゆっくり休みました)'); };
+  const chatted = () => {
+    update({ stats: addStats(save.stats, { ja: 1 }) });
+    onStudyReward?.(`life-chat:${talk}:${new Date().toISOString().slice(0, 10)}`, 10);
   };
 
   const finish = (r: SceneResult) => {
     const sc = scene!;
     let stats = addStats(addStats(save.stats, r.delta), { ...sc.reward, hp: (sc.reward.hp || 0) - SCENE_HP });
     const done = [...new Set([...save.done, sc.id])];
-    // Lương tháng đầu khi xong chương 2 (ngày đầu ở nhà máy).
-    const salary = !save.salaryPaid && LIFE_SCENES.filter(s => s.chapter === 2).every(s => done.includes(s.id));
+    // Lương tháng: mỗi khi xong một chương từ chương 2 trở đi.
+    const salary = sc.chapter >= 2 && !save.paid.includes(sc.chapter) && LIFE_SCENES.filter(s => s.chapter === sc.chapter).every(s => done.includes(s.id));
     if (salary) stats = addStats(stats, { yen: SALARY });
-    update({ stats, done, salaryPaid: save.salaryPaid || salary });
+    update({ stats, done, paid: salary ? [...save.paid, sc.chapter] : save.paid });
     onStudyReward?.(`life:${sc.id}`, r.mistakes ? 20 : 30);
     setScene(null); setResult({ scene: sc, r, salary });
   };
 
   if (!save.name) {
+    const kata = jaDraft.trim() ? (/[ァ-ヶー]/.test(jaDraft) ? jaDraft.trim() : toKatakana(jaDraft.trim())) : '';
     return (
       <div className="mx-auto max-w-xl p-4 md:p-8">
         <div className="rounded-3xl border border-[var(--ui-line)] bg-[var(--ui-surface)] p-6 shadow-sm">
           <p className="text-xs font-bold uppercase tracking-wider text-amber-500">Nhập vai · 日本ライフ</p>
           <h1 className="mt-1 text-2xl font-black">Sống ở Nhật: thực tập sinh nhà máy</h1>
-          <p className="mt-2 text-sm text-[var(--ui-muted)]">Bạn vừa đặt chân đến Aichi theo diện thực tập sinh kỹ năng (技能実習生). Đi lại trong thị trấn 3D, gặp người Nhật, trả lời bằng tiếng Nhật để vượt qua từng ngày: nhận phòng, ngày đầu ở xưởng, đi ủy ban, khám bệnh…</p>
+          <p className="mt-2 text-sm text-[var(--ui-muted)]">Bạn vừa đặt chân đến Aichi theo diện thực tập sinh kỹ năng (技能実習生). Đi lại trong thị trấn 3D, vào từng nơi gặp người Nhật, trả lời bằng tiếng Nhật để vượt qua 7 chương: từ ngày đầu ở xưởng đến phỏng vấn visa kỹ năng đặc định.</p>
           <ul className="mt-3 space-y-1 text-sm">
-            <li>🎯 Chọn câu đúng hoặc tự gõ (kana / romaji) để qua màn.</li>
+            <li>🏠 Bấm vào toà nhà để đi tới và vào bên trong, bấm vào người để nói chuyện.</li>
+            <li>🎯 Nhiệm vụ: chọn câu đúng hoặc tự gõ (kana / romaji). Ngoài nhiệm vụ: trò chuyện tự do với AI.</li>
             <li>💴 Tiền · ❤️ Thể lực · 🤝 Uy tín · 🈳 Tiếng Nhật thay đổi theo cách bạn ứng xử.</li>
-            <li>🔊 Nhân vật đọc lời thoại, có furigana và bật/tắt dịch.</li>
           </ul>
-          <form className="mt-5 flex gap-2" onSubmit={e => { e.preventDefault(); if (nameDraft.trim()) update({ name: nameDraft.trim().slice(0, 20) }); }}>
-            <input value={nameDraft} onChange={e => setNameDraft(e.target.value)} placeholder="Tên nhân vật (vd: Nguyễn Văn)" className="min-w-0 flex-1 rounded-xl border border-[var(--ui-line)] bg-transparent px-3 py-2" aria-label="Tên nhân vật" maxLength={20} />
-            <button type="submit" className="rounded-xl bg-amber-500 px-4 font-bold text-slate-900 cursor-pointer disabled:opacity-50" disabled={!nameDraft.trim()}>Bắt đầu</button>
+          <form className="mt-5 space-y-2" onSubmit={e => { e.preventDefault(); if (nameDraft.trim()) update({ name: nameDraft.trim().slice(0, 20), nameJa: (kata || 'グエン').slice(0, 12) }); }}>
+            <input value={nameDraft} onChange={e => setNameDraft(e.target.value)} placeholder="Tên nhân vật (vd: Nguyễn Văn)" className="w-full rounded-xl border border-[var(--ui-line)] bg-transparent px-3 py-2" aria-label="Tên nhân vật" maxLength={20} />
+            <input value={jaDraft} onChange={e => setJaDraft(e.target.value)} placeholder="Tên người Nhật gọi bạn (gõ romaji, vd: van)" className="w-full rounded-xl border border-[var(--ui-line)] bg-transparent px-3 py-2" aria-label="Tên tiếng Nhật" maxLength={20} />
+            <p className="text-xs text-[var(--ui-muted)]">Người Nhật sẽ gọi bạn là: <b className="font-jp">{kata || 'グエン'}さん</b></p>
+            <button type="submit" className="w-full rounded-xl bg-amber-500 py-2 font-bold text-slate-900 cursor-pointer disabled:opacity-50" disabled={!nameDraft.trim()}>Bắt đầu</button>
           </form>
         </div>
       </div>
@@ -243,52 +362,82 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
 
   const s = save.stats;
   const chapter = next?.chapter ?? LIFE_CHAPTERS.length;
+  const people = inside ? placeNpcs(inside) : [];
+  const go = (p: LifePlace) => (no3d ? enter(p) : setWalkTo({ place: p }));
+  const loading = <div className="absolute inset-0 grid place-items-center text-sm text-[var(--ui-muted)]">Đang dựng cảnh 3D…</div>;
   return (
     <div className="relative h-[calc(100dvh-64px)] min-h-[520px] overflow-hidden md:rounded-2xl">
-      {!no3d && (
-        <Suspense fallback={<div className="absolute inset-0 grid place-items-center text-sm text-[var(--ui-muted)]">Đang dựng thị trấn 3D…</div>}>
-          <CityMap3D target={next?.place ?? null} current={save.place} onArrive={arrive} walkTo={walkTo} onFail={() => setNo3d(true)} />
-        </Suspense>
-      )}
+      {!no3d && !inside && <Suspense fallback={loading}><CityMap3D target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} onFail={() => setNo3d(true)} /></Suspense>}
+      {!no3d && inside && <Suspense fallback={loading}><Interior3D place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} /></Suspense>}
       {no3d && <div className="absolute inset-0 bg-gradient-to-b from-sky-200 to-emerald-100" />}
 
       {/* HUD */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 p-2 md:p-3">
-        <div className="pointer-events-auto mx-auto grid max-w-3xl grid-cols-2 gap-x-3 gap-y-1.5 rounded-2xl bg-white/85 p-2.5 shadow-lg backdrop-blur md:grid-cols-4">
-          <Bar icon={<Coins className="w-3 h-3" />} label="Tiền" value={Math.max(0, s.yen)} max={150000} tone="#f59e0b" text={`¥${s.yen.toLocaleString('ja-JP')}`} />
-          <Bar icon={<HeartPulse className="w-3 h-3" />} label="Thể lực" value={s.hp} tone="#ef4444" />
-          <Bar icon={<Briefcase className="w-3 h-3" />} label="Uy tín" value={s.trust} tone="#3b82f6" />
-          <Bar icon={<Languages className="w-3 h-3" />} label={`Tiếng Nhật ${jaLevel(s.ja)}`} value={s.ja % 120} max={120} tone="#10b981" text={`${s.ja}`} />
+        <div className="pointer-events-auto mx-auto flex max-w-3xl items-center gap-2 rounded-2xl bg-white/85 p-2.5 shadow-lg backdrop-blur">
+          <div className="grid flex-1 grid-cols-2 gap-x-3 gap-y-1.5 md:grid-cols-4">
+            <Bar icon={<Coins className="w-3 h-3" />} label="Tiền" value={Math.max(0, s.yen)} max={300000} tone="#f59e0b" text={`¥${s.yen.toLocaleString('ja-JP')}`} />
+            <Bar icon={<HeartPulse className="w-3 h-3" />} label="Thể lực" value={s.hp} tone="#ef4444" />
+            <Bar icon={<Briefcase className="w-3 h-3" />} label="Uy tín" value={s.trust} tone="#3b82f6" />
+            <Bar icon={<Languages className="w-3 h-3" />} label={`Tiếng Nhật ${jaLevel(s.ja)}`} value={s.ja % 120} max={120} tone="#10b981" text={`${s.ja}`} />
+          </div>
+          <button type="button" onClick={() => { if (save.music) stopMusic(); else startMusic(); update({ music: !save.music }); }} className="rounded-lg p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer" aria-pressed={save.music} aria-label={save.music ? 'Tắt nhạc nền' : 'Bật nhạc nền'}>
+            {save.music ? <Music className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          </button>
         </div>
       </div>
 
-      {/* quest + places */}
+      {/* quest + places / people */}
       <div className="absolute bottom-0 left-0 right-0 z-10 p-2 md:p-3 md:right-auto md:w-80">
-        <div className="rounded-2xl bg-white/90 p-3 text-slate-800 shadow-lg backdrop-blur">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-amber-600">{save.name} · Chương {chapter}: {LIFE_CHAPTERS[chapter - 1]}</p>
+        <div className="max-h-[45dvh] overflow-y-auto rounded-2xl bg-white/90 p-3 text-slate-800 shadow-lg backdrop-blur">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-amber-600">{save.name} ({save.nameJa}さん) · Chương {chapter}: {LIFE_CHAPTERS[chapter - 1]}</p>
           {next ? (
             <>
               <p className="mt-0.5 text-sm font-bold">{next.title}</p>
-              <p className="text-xs text-slate-600">{next.time} · Đến <b>{LIFE_PLACES[next.place].name}</b> (biển báo có mũi tên vàng)</p>
-              <button type="button" onClick={() => (no3d ? arrive(next.place) : setWalkTo({ place: next.place }))} className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-xl bg-amber-500 py-2 text-sm font-bold text-slate-900 cursor-pointer"><MapPin className="w-4 h-4" />Đi tới {LIFE_PLACES[next.place].name}</button>
+              <p className="text-xs text-slate-600">{next.time} · <b>{LIFE_PLACES[next.place].name}</b>, gặp <span className="font-jp">{plain(LIFE_CAST[sceneNpc(next)].name)}</span> (mũi tên vàng)</p>
+              {inside === next.place
+                ? <button type="button" onClick={() => (no3d ? talkTo(sceneNpc(next)) : setGoTo({ who: sceneNpc(next) }))} className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-xl bg-amber-500 py-2 text-sm font-bold text-slate-900 cursor-pointer"><MessageCircle className="w-4 h-4" />Nói chuyện với {plain(LIFE_CAST[sceneNpc(next)].name)}</button>
+                : <button type="button" onClick={() => { if (inside) { setInside(null); setToast(`Đã ra ngoài. Đang đi tới ${LIFE_PLACES[next.place].name}…`); } go(next.place); }} className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-xl bg-amber-500 py-2 text-sm font-bold text-slate-900 cursor-pointer"><MapPin className="w-4 h-4" />{inside ? 'Ra ngoài và đi' : 'Đi'} tới {LIFE_PLACES[next.place].name}</button>}
             </>
-          ) : <p className="mt-1 text-sm">🎉 Bạn đã hoàn thành 3 chương đầu. Các chương mới sẽ sớm có!</p>}
-          <details className="mt-2 text-xs">
-            <summary className="cursor-pointer font-semibold text-slate-600">Địa điểm & tiến độ ({save.done.length}/{LIFE_SCENES.length})</summary>
-            <div className="mt-1.5 grid grid-cols-2 gap-1">
-              {(Object.keys(LIFE_PLACES) as LifePlace[]).map(p => (
-                <button key={p} type="button" onClick={() => (no3d ? arrive(p) : setWalkTo({ place: p }))} className="rounded-lg border border-slate-200 px-2 py-1 text-left hover:bg-slate-50 cursor-pointer">
-                  <span className="font-jp"><Ruby text={LIFE_PLACES[p].ja} furigana={false} /></span> · {LIFE_PLACES[p].name}
-                </button>
-              ))}
+          ) : <p className="mt-1 text-sm">🎉 Bạn đã hoàn thành cả {LIFE_CHAPTERS.length} chương! Vẫn có thể đi khắp nơi và trò chuyện với mọi người.</p>}
+
+          {inside ? (
+            <div className="mt-2 text-xs">
+              <p className="font-semibold text-slate-600">Đang ở <span className="font-jp">{plain(LIFE_PLACES[inside].ja)}</span> · {LIFE_PLACES[inside].name}</p>
+              <div className="mt-1.5 grid grid-cols-2 gap-1">
+                {people.map(w => (
+                  <button key={w} type="button" onClick={() => (no3d ? talkTo(w) : setGoTo({ who: w }))} className={`rounded-lg border px-2 py-1 text-left hover:bg-slate-50 cursor-pointer ${w === questNpc ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`}>
+                    {w === questNpc && '❗'}<span className="font-jp">{plain(LIFE_CAST[w].name)}</span> <span className="text-slate-500">· {LIFE_CAST[w].role}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-1">
+                {inside === 'dorm' && <button type="button" onClick={rest} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold cursor-pointer"><BedDouble className="w-3.5 h-3.5" />Ngủ nghỉ</button>}
+                <button type="button" onClick={() => { setInside(null); setTalk(null); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold cursor-pointer"><DoorOpen className="w-3.5 h-3.5" />Ra ngoài（出口）</button>
+              </div>
             </div>
-            <p className="mt-2 text-slate-500">Kéo để xoay bản đồ, cuộn/chụm để phóng to. Về ký túc xá (寮) để hồi thể lực.</p>
-            <button type="button" onClick={() => { if (confirm('Chơi lại từ đầu? Tiến độ trong game sẽ bị xóa.')) { store(START); setSave(START); } }} className="mt-2 inline-flex items-center gap-1 text-rose-600 underline cursor-pointer"><RotateCcw className="w-3 h-3" />Chơi lại từ đầu</button>
-          </details>
+          ) : (
+            <details className="mt-2 text-xs">
+              <summary className="cursor-pointer font-semibold text-slate-600">Địa điểm & tiến độ ({save.done.length}/{LIFE_SCENES.length})</summary>
+              <div className="mt-1.5 grid grid-cols-2 gap-1">
+                {(Object.keys(LIFE_PLACES) as LifePlace[]).map(p => (
+                  <button key={p} type="button" onClick={() => go(p)} className="rounded-lg border border-slate-200 px-2 py-1 text-left hover:bg-slate-50 cursor-pointer">
+                    <span className="font-jp"><Ruby text={LIFE_PLACES[p].ja} furigana={false} /></span> · {LIFE_PLACES[p].name}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-slate-500">Kéo để xoay, cuộn/chụm để phóng to. Bấm toà nhà để đi tới và vào trong. Ngủ ở ký túc xá (寮) để hồi thể lực.</p>
+              <label className="mt-2 flex items-center gap-2">Tên tiếng Nhật:
+                <input defaultValue={save.nameJa} onBlur={e => { const v = e.target.value.trim(); if (v) update({ nameJa: (/[ァ-ヶー]/.test(v) ? v : toKatakana(v)).slice(0, 12) }); }} className="min-w-0 flex-1 rounded-md border border-slate-200 px-2 py-1 font-jp" aria-label="Tên tiếng Nhật (katakana hoặc romaji)" />
+              </label>
+              <button type="button" onClick={() => { if (confirm('Chơi lại từ đầu? Tiến độ trong game sẽ bị xóa.')) { store(START); setSave(START); setInside(null); } }} className="mt-2 inline-flex items-center gap-1 text-rose-600 underline cursor-pointer"><RotateCcw className="w-3 h-3" />Chơi lại từ đầu</button>
+            </details>
+          )}
         </div>
       </div>
 
       {toast && <div role="status" className="absolute left-1/2 top-24 z-20 w-[min(90%,420px)] -translate-x-1/2 rounded-xl bg-slate-900/90 px-4 py-2.5 text-center text-sm text-white shadow-lg">{toast}</div>}
+
+      {talk && inside && <NpcTalk key={talk} who={talk} place={inside} save={save} onClose={() => setTalk(null)} onChat={chatted} />}
 
       {scene && <SceneView scene={scene} save={save} setPrefs={update} onClose={() => { stopJapaneseSpeech(); setScene(null); }} onDone={finish} />}
 
@@ -301,9 +450,9 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
             <ul className="mt-3 space-y-1 text-sm">
               <li>🈳 Tiếng Nhật +{result.r.delta.ja + (result.scene.reward.ja || 0)}</li>
               <li>🤝 Uy tín {result.r.delta.trust + (result.scene.reward.trust || 0) >= 0 ? '+' : ''}{result.r.delta.trust + (result.scene.reward.trust || 0)}</li>
-              {!!result.scene.reward.yen && <li>💴 ¥{result.scene.reward.yen.toLocaleString('ja-JP')}</li>}
+              {!!result.scene.reward.yen && <li>💴 {result.scene.reward.yen > 0 ? '+' : '−'}¥{Math.abs(result.scene.reward.yen).toLocaleString('ja-JP')}</li>}
               <li>❤️ Thể lực {(result.scene.reward.hp || 0) - SCENE_HP >= 0 ? '+' : ''}{(result.scene.reward.hp || 0) - SCENE_HP}</li>
-              {result.salary && <li className="font-bold text-amber-600">💰 Nhận lương tháng đầu: +¥{SALARY.toLocaleString('ja-JP')} (給料)</li>}
+              {result.salary && <li className="font-bold text-amber-600">💰 Nhận lương tháng: +¥{SALARY.toLocaleString('ja-JP')} (給料)</li>}
             </ul>
             {chapterDone(result.scene.chapter) && <p className="mt-3 flex items-center gap-1 rounded-xl bg-amber-50 p-2 text-sm font-bold text-amber-700"><Sparkles className="w-4 h-4" />Xong chương {result.scene.chapter}: {LIFE_CHAPTERS[result.scene.chapter - 1]}</p>}
             <button type="button" autoFocus onClick={() => setResult(null)} className="mt-4 w-full rounded-xl bg-slate-900 py-2.5 font-bold text-white cursor-pointer">Tiếp tục</button>
