@@ -1,23 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
-import { plainJa, signTexture } from './life3d';
-
-// Low-poly town: each place is a clickable building; the player walks to it, then onArrive fires.
-export const PLACE_POS: Record<LifePlace, [number, number]> = {
-  dorm: [0, 0], factory: [12, -8], konbini: [-7, 5], station: [7, 9],
-  cityhall: [-11, -7], clinic: [-12, 9], super: [12, 4], airport: [-2, -16],
-  post: [3, -7], izakaya: [-15, 1], shrine: [17, 14], school: [15, -19],
-};
-const SIZE: Record<LifePlace, [number, number, number]> = {
-  dorm: [5, 4, 4], factory: [8, 4, 6], konbini: [4, 2.6, 3.5], station: [7, 3.2, 3.5],
-  cityhall: [5, 6, 4], clinic: [4, 4.5, 4], super: [6, 3, 5], airport: [10, 3, 5],
-  post: [4, 3, 3], izakaya: [4, 2.6, 3], shrine: [5, 3.2, 4], school: [6, 3.5, 4],
-};
-
+import { LOTS, lotFrame, pathTo, type V2 } from './townLayout';
+import { type LifePlace } from '../../data/lifeStory';
+import { makeKit, mount3d } from './life3d';
+import { buildTown } from './buildings';
+import { Person, lookFor, passerby } from './rig';
 
 interface Props { target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; onFail: () => void }
+const v3 = ([x, z]: V2) => new THREE.Vector3(x, 0, z);
 
 export default function CityMap3D({ target, current, onArrive, walkTo, onFail }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -25,145 +16,68 @@ export default function CityMap3D({ target, current, onArrive, walkTo, onFail }:
   const arrive = useRef(onArrive); arrive.current = onArrive;
 
   useEffect(() => {
-    const el = host.current!;
-    let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch { onFail(); return; }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    el.appendChild(renderer.domElement);
+    const v = mount3d(host.current!, '#c9dbe6');
+    if (!v) { onFail(); return; }
+    const { scene, camera, renderer } = v, k = makeKit();
+    scene.fog = new THREE.Fog('#c9dbe6', 90, 230);
+    const sun = v.daylight(45);
+    const { hits, train } = buildTown(k, scene);
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#bfe3ff');
-    scene.fog = new THREE.Fog('#bfe3ff', 45, 90);
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
-    camera.position.set(18, 22, 26);
+    // player stands at the door of where they are
+    const me = new Person(k, lookFor('me', 'town'));
+    const start = lotFrame(LOTS[current]);
+    me.root.position.set(start.door[0], 0, start.door[1]); me.setHeading(start.ry + Math.PI); scene.add(me.root);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 24), new THREE.MeshBasicMaterial({ color: '#2dd4bf', transparent: true, opacity: 0.85 }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; me.root.add(ring); // which one is me among the passers-by
+
+    // passers-by walking between places
+    let alive = true;
+    const places = Object.keys(LOTS) as LifePlace[];
+    const walkers = Array.from({ length: 7 }, (_, i) => {
+      const p = new Person(k, passerby(i * 7 + 3)), from = places[(i * 5) % places.length];
+      const d = lotFrame(LOTS[from]).door; p.root.position.set(d[0] + (i % 3), 0, d[1]); scene.add(p.root);
+      const next = () => alive && p.go(pathTo([p.root.position.x, p.root.position.z], places[Math.floor(Math.random() * places.length)]).map(v3), () => setTimeout(next, 1500 + Math.random() * 4000), 1.3 + Math.random() * 0.4);
+      setTimeout(next, i * 700);
+      return p;
+    });
+
+    const camera0 = new THREE.Vector3(18, 26, 34).multiplyScalar(camera.aspect < 1 ? 1.5 : 1);
+    camera.position.copy(me.root.position).add(camera0);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true; controls.minDistance = 14; controls.maxDistance = 55; controls.maxPolarAngle = Math.PI / 2.4; controls.enablePan = false;
+    controls.target.copy(me.root.position); controls.enableDamping = true; controls.enablePan = false;
+    controls.minDistance = 10; controls.maxDistance = 110; controls.maxPolarAngle = 1.25;
 
-    scene.add(new THREE.HemisphereLight('#ffffff', '#7aa36b', 1.1));
-    const sun = new THREE.DirectionalLight('#fff4e0', 1.6);
-    sun.position.set(15, 30, 10); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35 });
-    scene.add(sun);
-
-    const mat = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), mat('#9fd18b'));
-    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-    const road = mat('#5b6472');
-    for (const [x, z, w, d] of [[0, 2.5, 46, 3], [0, -12, 46, 3], [-3.5, -3, 3, 40], [9, -2, 3, 26]] as const) {
-      const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), road); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.02, z); r.receiveShadow = true; scene.add(r);
-    }
-
-    // Buildings
-    const pickables: THREE.Object3D[] = [];
-    for (const [id, [x, z]] of Object.entries(PLACE_POS) as [LifePlace, [number, number]][]) {
-      const [w, h, d] = SIZE[id], info = LIFE_PLACES[id];
-      const g = new THREE.Group(); g.position.set(x, 0, z); g.userData.place = id;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(info.color)); body.position.y = h / 2; body.castShadow = body.receiveShadow = true;
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.4, d + 0.4), mat('#475569')); roof.position.y = h + 0.2; roof.castShadow = true;
-      const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.8, 0.1), mat('#334155')); door.position.set(0, 0.9, d / 2 + 0.05);
-      for (let i = 0; i < Math.floor(w / 1.6); i++) for (let j = 0; j < Math.max(1, Math.floor((h - 1.4) / 1.4)); j++) {
-        const win = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.6), new THREE.MeshStandardMaterial({ color: '#e0f2fe', emissive: '#7dd3fc', emissiveIntensity: 0.25 }));
-        win.position.set(-w / 2 + 0.9 + i * 1.6, 2.2 + j * 1.4, d / 2 + 0.02); if (win.position.y < h - 0.3) g.add(win);
-      }
-      const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture(plainJa(info.ja), info.color), depthTest: false }));
-      sign.scale.set(4, 1.5, 1); sign.position.y = h + 1.6; sign.renderOrder = 2;
-      g.add(body, roof, door, sign); scene.add(g); pickables.push(g);
-      if (id === 'shrine') for (const [bw, bh, bx, by] of [[0.35, 3.6, -1.8, 1.8], [0.35, 3.6, 1.8, 1.8], [5, 0.35, 0, 3.7], [4.2, 0.25, 0, 3.1]] as const) { // torii
-        const t = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.4), mat('#dc2626')); t.position.set(bx, by, d / 2 + 2); t.castShadow = true; g.add(t);
-      }
-    }
-    if (true) { // runway + plane silhouette by the airport
-      const [ax, az] = PLACE_POS.airport;
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(22, 2.4), mat('#374151')); strip.rotation.x = -Math.PI / 2; strip.position.set(ax + 2, 0.03, az - 5); scene.add(strip);
-      const plane = new THREE.Group(); const fus = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 6, 12), mat('#f8fafc')); fus.rotation.z = Math.PI / 2;
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 6), mat('#e2e8f0')); plane.add(fus, wing); plane.position.set(ax + 7, 0.8, az - 5); scene.add(plane);
-    }
-    // Trees (some sakura)
-    const rnd = (() => { let s = 7; return () => (s = (s * 9301 + 49297) % 233280) / 233280; })();
-    for (let i = 0; i < 70; i++) {
-      const x = (rnd() - 0.5) * 80, z = (rnd() - 0.5) * 80;
-      if (Object.values(PLACE_POS).some(([px, pz]) => Math.hypot(px - x, pz - z) < 6) || Math.abs(z - 2.5) < 2.5 || Math.abs(x + 3.5) < 2.5 || Math.abs(z + 12) < 2.5) continue;
-      const t = new THREE.Group(); t.position.set(x, 0, z);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 1.2, 6), mat('#8b5e3c')); trunk.position.y = 0.6;
-      const top = new THREE.Mesh(new THREE.IcosahedronGeometry(1 + rnd() * 0.5, 0), mat(rnd() < 0.3 ? '#f9a8d4' : '#4ade80')); top.position.y = 1.8; top.castShadow = true;
-      t.add(trunk, top); scene.add(t);
-    }
-
-    // Player
-    const player = new THREE.Group();
-    const bodyM = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.8, 4, 10), mat('#14b8a6')); bodyM.position.y = 0.9; bodyM.castShadow = true;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), mat('#fcd9b6')); head.position.y = 1.85; head.castShadow = true;
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#1f2937')); hair.position.y = 1.9;
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.47, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), mat('#facc15')); helmet.position.y = 1.95; helmet.visible = false;
-    player.add(bodyM, head, hair, helmet);
-    const start = PLACE_POS[current]; player.position.set(start[0], 0, start[1] + SIZE[current][2] / 2 + 1.5);
-    scene.add(player);
-
-    // Quest marker
-    const marker = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.2, 4), new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#f59e0b', emissiveIntensity: 0.5 }));
+    const marker = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.4, 4), new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#f59e0b', emissiveIntensity: 0.7 }));
     marker.rotation.x = Math.PI; marker.visible = false; scene.add(marker);
     let markPlace: LifePlace | null = null;
 
-    let goal: { place: LifePlace; to: THREE.Vector3 } | null = null;
     api.current = {
-      walk: (p) => { const [x, z] = PLACE_POS[p]; goal = { place: p, to: new THREE.Vector3(x, 0, z + SIZE[p][2] / 2 + 1.2) }; },
-      mark: (p) => { markPlace = p; marker.visible = !!p; },
+      walk: p => me.go(pathTo([me.root.position.x, me.root.position.z], p).map(v3), () => { me.setHeading(lotFrame(LOTS[p]).ry + Math.PI); arrive.current(p); }),
+      mark: p => { markPlace = p; marker.visible = !!p; },
     };
-
-    // Click a building → walk there
-    const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
-    let down = { x: 0, y: 0 };
-    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; };
-    const onUp = (e: PointerEvent) => {
-      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return; // was a drag/rotate
-      const r = renderer.domElement.getBoundingClientRect();
-      ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      ray.setFromCamera(ptr, camera);
-      const hit = ray.intersectObjects(pickables, true)[0];
-      let o: THREE.Object3D | null = hit?.object ?? null;
+    v.onClick(ray => {
+      let o: THREE.Object3D | null = ray.intersectObjects(hits, false)[0]?.object ?? null;
       while (o && !o.userData.place) o = o.parent;
       if (o) api.current!.walk(o.userData.place);
-    };
-    renderer.domElement.addEventListener('pointerdown', onDown);
-    renderer.domElement.addEventListener('pointerup', onUp);
+    });
 
-    const resize = () => { const { clientWidth: w, clientHeight: h } = el; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
-    const ro = new ResizeObserver(resize); ro.observe(el); resize();
+    const off = new THREE.Vector3();
+    v.loop((dt, t) => {
+      me.update(dt, t); walkers.forEach(w => w.update(dt, t));
+      if (markPlace) { const l = LOTS[markPlace], c = lotFrame(l).center; marker.position.set(c[0], l.h + 6.5 + Math.sin(t * 3) * 0.5, c[1]); marker.rotation.y += dt * 2; }
+      train.position.x += dt * 22; if (train.position.x > 200) train.position.x = -260;
+      // camera keeps its orbit angle and follows the player; the sun's shadow box follows too
+      off.copy(camera.position).sub(controls.target);
+      controls.target.lerp(me.root.position, 1 - Math.exp(-dt * 4)); camera.position.copy(controls.target).add(off);
+      sun.target.position.copy(controls.target); sun.position.copy(controls.target).add(new THREE.Vector3(27, 54, 36));
+      controls.update();
+    });
 
-    const clock = new THREE.Clock(); let raf = 0;
-    const camOffset = camera.position.clone().sub(controls.target);
-    const tick = () => {
-      const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-      if (goal) {
-        const dir = goal.to.clone().sub(player.position); dir.y = 0;
-        const dist = dir.length();
-        if (dist < 0.15) {
-          const p = goal.place; goal = null; bodyM.position.y = 0.9;
-          helmet.visible = p === 'factory'; arrive.current(p);
-        } else {
-          dir.normalize(); player.position.addScaledVector(dir, Math.min(dist, 9 * dt));
-          player.rotation.y = Math.atan2(dir.x, dir.z); bodyM.position.y = 0.9 + Math.abs(Math.sin(t * 14)) * 0.12;
-        }
-      }
-      if (markPlace) { const [x, z] = PLACE_POS[markPlace]; marker.position.set(x, SIZE[markPlace][1] + 3.6 + Math.sin(t * 3) * 0.3, z); marker.rotation.y += dt * 2; }
-      // camera follows the player, keeping the user's orbit angle
-      camOffset.copy(camera.position).sub(controls.target);
-      controls.target.lerp(player.position, 0.08); camera.position.copy(controls.target).add(camOffset);
-      controls.update(); renderer.render(scene, camera); raf = requestAnimationFrame(tick);
-    };
-    tick();
-
-    return () => {
-      cancelAnimationFrame(raf); ro.disconnect(); controls.dispose();
-      renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp);
-      scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mm = (m as any).material; (Array.isArray(mm) ? mm : mm ? [mm] : []).forEach((x: THREE.Material & { map?: THREE.Texture }) => { x.map?.dispose(); x.dispose(); }); });
-      renderer.dispose(); renderer.domElement.remove(); api.current = null;
-    };
+    return () => { alive = false; controls.dispose(); v.dispose(); api.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { api.current?.mark(target); }, [target]);
   useEffect(() => { if (walkTo) api.current?.walk(walkTo.place); }, [walkTo]); // new object per request, so the same place can be walked to again
 
-  return <div ref={host} className="absolute inset-0 touch-none" aria-label="Bản đồ thị trấn 3D: kéo để xoay, bấm vào tòa nhà để đi tới" role="application" />;
+  return <div ref={host} className="absolute inset-0 touch-none" aria-label="Bản đồ thị trấn 3D: kéo để xoay, bấm vào toà nhà để đi tới" role="application" />;
 }

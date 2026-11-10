@@ -58,7 +58,8 @@ function Portrait({ who, size = 220, helmet = false }: { who: string; size?: num
 const shuffleFor = (id: string, n: number) => { const idx = Array.from({ length: n }, (_, i) => i); let h = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7); for (let i = n - 1; i > 0; i--) { h = (h * 97 + 13) % 9973; const j = h % (i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; } return idx; };
 
 interface SceneResult { delta: Stats; mistakes: number }
-function SceneView({ scene, save, setPrefs, onClose, onDone }: { scene: LifeScene; save: Save; setPrefs: (p: Partial<Save>) => void; onClose: () => void; onDone: (r: SceneResult) => void }) {
+/** cinematic: the 3D room shows the people talking, so no painted backdrop / portrait. onLine: someone says a line (drives mouths in 3D). */
+function SceneView({ scene, save, setPrefs, onClose, onDone, cinematic, onLine }: { scene: LifeScene; save: Save; setPrefs: (p: Partial<Save>) => void; onClose: () => void; onDone: (r: SceneResult) => void; cinematic: boolean; onLine: (who: string, ja: string) => void }) {
   const place = LIFE_PLACES[scene.place];
   // Flatten beats into steps: lines to read, then a question.
   const [beat, setBeat] = useState(0);
@@ -75,7 +76,7 @@ function SceneView({ scene, save, setPrefs, onClose, onDone }: { scene: LifeScen
   const current: LifeLine | null = reply || b.lines[Math.min(line, b.lines.length - 1)] || last; // keep the last line on screen while answering
   const speaker = current ? LIFE_CAST[current.who] : null;
 
-  const say = (l: LifeLine | null) => { if (l) speakJapanese(plain(l.ja), 0.95, undefined, { isSentence: true, voice: LIFE_CAST[l.who]?.voice || 'keita' }); };
+  const say = (l: LifeLine | null) => { if (l) onLine(l.who, l.ja); if (l) speakJapanese(plain(l.ja), 0.95, undefined, { isSentence: true, voice: LIFE_CAST[l.who]?.voice || 'keita' }); };
   useEffect(() => { if (current !== last) say(current); }, [beat, line, reply]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => stopJapaneseSpeech(), []);
 
@@ -92,7 +93,7 @@ function SceneView({ scene, save, setPrefs, onClose, onDone }: { scene: LifeScen
   const choose = (c: LifeChoice, i: number) => {
     if (picked?.c.ok) return;
     setPicked({ c, i });
-    if (c.ok) { playCorrectSound(); delta.current.ja += mistakes.current ? 3 : 6; delta.current.trust += 2; }
+    if (c.ok) { onLine('me', c.ja); playCorrectSound(); delta.current.ja += mistakes.current ? 3 : 6; delta.current.trust += 2; }
     else { playIncorrectSound(); mistakes.current++; delta.current.trust -= 3; }
   };
   const submitTyped = () => {
@@ -105,10 +106,12 @@ function SceneView({ scene, save, setPrefs, onClose, onDone }: { scene: LifeScen
   // Portal: outside #app-root-container so the brand theme's !important color remaps don't hit the scene palette.
   return createPortal(
     <div className="fixed inset-0 z-[120] flex flex-col overflow-y-auto" role="dialog" aria-modal="true" aria-label={scene.title}
-      style={{ background: `linear-gradient(180deg, ${place.sky[0]}, ${place.sky[1]})` }}>
+      style={{ background: cinematic ? 'linear-gradient(180deg, rgba(15,23,42,.35), transparent 22%, transparent 55%, rgba(15,23,42,.55))' : `linear-gradient(180deg, ${place.sky[0]}, ${place.sky[1]})` }}>
       {/* scenery */}
+      {!cinematic && <>
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-1/2" style={{ background: `linear-gradient(180deg, transparent, ${place.color}55)` }} />
       <div aria-hidden className="absolute left-1/2 top-[16%] -translate-x-1/2 text-[18vw] md:text-[9rem] font-black opacity-[0.08] select-none font-jp text-slate-900"><Ruby text={place.ja} furigana={false} /></div>
+      </>}
 
       <header className="relative z-10 flex items-center justify-between gap-2 p-3 md:p-4">
         <div className="rounded-xl bg-white/80 px-3 py-1.5 text-slate-800 shadow-sm backdrop-blur">
@@ -125,7 +128,7 @@ function SceneView({ scene, save, setPrefs, onClose, onDone }: { scene: LifeScen
       <div className="relative z-10 mx-3 rounded-xl bg-amber-50/90 px-3 py-2 text-xs text-amber-900 shadow-sm md:mx-auto md:max-w-3xl"><b>Mục tiêu:</b> {scene.goal}</div>
 
       <div className="relative flex-1 min-h-0 flex items-end justify-center overflow-hidden pointer-events-none">
-        {speaker && current?.who !== 'me' && <div key={current?.who} className="h-full flex items-end animate-[fadeIn_.3s_ease-out]"><Portrait who={current!.who} helmet={scene.place === 'factory'} size={Math.min(260, window.innerWidth * 0.55)} /></div>}
+        {!cinematic && speaker && current?.who !== 'me' && <div key={current?.who} className="h-full flex items-end animate-[fadeIn_.3s_ease-out]"><Portrait who={current!.who} helmet={scene.place === 'factory'} size={Math.min(260, window.innerWidth * 0.55)} /></div>}
       </div>
 
       {/* dialogue box */}
@@ -196,7 +199,7 @@ function Bar({ icon, label, value, max = 100, tone, text }: { icon: React.ReactN
 type ChatMsg = { from: 'me' | 'npc'; ja: string; vi?: string; fix?: string };
 
 /** Talking to someone inside a place: their scripted greeting, then free conversation with an AI playing them. */
-function NpcTalk({ who, place, save, onClose, onChat }: { who: string; place: LifePlace; save: Save; onClose: () => void; onChat: () => void }) {
+function NpcTalk({ who, place, save, onClose, onChat, onLine, cinematic }: { who: string; place: LifePlace; save: Save; onClose: () => void; onChat: () => void; onLine: (who: string, ja: string) => void; cinematic: boolean }) {
   const c = LIFE_CAST[who];
   const [chat, setChat] = useState(false);
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
@@ -205,14 +208,14 @@ function NpcTalk({ who, place, save, onClose, onChat }: { who: string; place: Li
   const [err, setErr] = useState('');
   const end = useRef<HTMLDivElement>(null);
   const hi = c.hi[0];
-  const say = (ja: string) => speakJapanese(plain(ja), 0.95, undefined, { isSentence: true, voice: c.voice });
+  const say = (ja: string) => { onLine(who, ja); speakJapanese(plain(ja), 0.95, undefined, { isSentence: true, voice: c.voice }); };
   useEffect(() => { if (hi) say(hi.ja); return () => stopJapaneseSpeech(); }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs, busy]);
 
   const send = async () => {
     const t = text.trim(); if (!t || busy) return;
     const history = [...msgs, { from: 'me' as const, ja: t }];
-    setMsgs(history); setText(''); setBusy(true); setErr('');
+    setMsgs(history); setText(''); setBusy(true); setErr(''); onLine('me', t);
     try {
       const res = await fetch('/api/japanese-chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -235,9 +238,9 @@ function NpcTalk({ who, place, save, onClose, onChat }: { who: string; place: Li
   };
 
   return createPortal(
-    <div className="fixed inset-x-0 bottom-0 z-[120] mx-auto flex max-h-[85dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white text-slate-800 shadow-2xl md:bottom-4 md:rounded-3xl" role="dialog" aria-modal="true" aria-label={`Nói chuyện với ${plain(c.name)}`}>
+    <div className={`fixed inset-x-0 bottom-0 z-[120] mx-auto flex ${cinematic ? 'max-h-[52dvh]' : 'max-h-[85dvh]'} w-full max-w-2xl flex-col rounded-t-3xl bg-white text-slate-800 shadow-2xl md:bottom-4 md:rounded-3xl`} role="dialog" aria-modal="true" aria-label={`Nói chuyện với ${plain(c.name)}`}>
       <div className="flex items-center gap-3 border-b border-slate-100 p-3">
-        <div className="h-14 w-12 overflow-hidden rounded-xl bg-amber-50"><Portrait who={who} size={48} helmet={place === 'factory'} /></div>
+        {!cinematic && <div className="h-14 w-12 overflow-hidden rounded-xl bg-amber-50"><Portrait who={who} size={48} helmet={place === 'factory'} /></div>}
         <div className="min-w-0 flex-1"><p className="font-jp font-bold"><Ruby text={c.name} furigana={save.furigana} /></p><p className="text-xs text-slate-500">{c.role} · {LIFE_PLACES[place].name}</p></div>
         <button type="button" onClick={onClose} className="rounded-lg p-2 hover:bg-slate-100 cursor-pointer" aria-label="Tạm biệt"><X className="w-4 h-4" /></button>
       </div>
@@ -292,6 +295,8 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const [toast, setToast] = useState('');
   const [result, setResult] = useState<{ scene: LifeScene; r: SceneResult; salary: boolean } | null>(null);
   const [no3d, setNo3d] = useState(false);
+  const [speak, setSpeak] = useState<{ who: string; seconds: number; n: number } | null>(null);
+  const line = (who: string, ja: string) => setSpeak(p => ({ who, seconds: Math.max(1.2, plain(ja).length * 0.13), n: (p?.n || 0) + 1 }));
   const update = (p: Partial<Save>) => setSave(s => { const n = { ...s, ...p }; store(n); return n; });
 
   const next = LIFE_SCENES.find(s => !save.done.includes(s.id)) || null;
@@ -368,10 +373,11 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   return (
     <div className="relative h-[calc(100dvh-64px)] min-h-[520px] overflow-hidden md:rounded-2xl">
       {!no3d && !inside && <Suspense fallback={loading}><CityMap3D target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} onFail={() => setNo3d(true)} /></Suspense>}
-      {!no3d && inside && <Suspense fallback={loading}><Interior3D place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} /></Suspense>}
+      {!no3d && inside && <Suspense fallback={loading}><Interior3D place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} focus={scene ? sceneNpc(scene) : talk} speak={speak} /></Suspense>}
       {no3d && <div className="absolute inset-0 bg-gradient-to-b from-sky-200 to-emerald-100" />}
 
-      {/* HUD */}
+      {/* HUD (hidden while talking: the conversation owns the screen) */}
+      {!scene && !talk && <>
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 p-2 md:p-3">
         <div className="pointer-events-auto mx-auto flex max-w-3xl items-center gap-2 rounded-2xl bg-white/85 p-2.5 shadow-lg backdrop-blur">
           <div className="grid flex-1 grid-cols-2 gap-x-3 gap-y-1.5 md:grid-cols-4">
@@ -435,11 +441,13 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
         </div>
       </div>
 
+      </>}
+
       {toast && <div role="status" className="absolute left-1/2 top-24 z-20 w-[min(90%,420px)] -translate-x-1/2 rounded-xl bg-slate-900/90 px-4 py-2.5 text-center text-sm text-white shadow-lg">{toast}</div>}
 
-      {talk && inside && <NpcTalk key={talk} who={talk} place={inside} save={save} onClose={() => setTalk(null)} onChat={chatted} />}
+      {talk && inside && <NpcTalk key={talk} who={talk} place={inside} save={save} onClose={() => setTalk(null)} onChat={chatted} onLine={line} cinematic={!no3d} />}
 
-      {scene && <SceneView scene={scene} save={save} setPrefs={update} onClose={() => { stopJapaneseSpeech(); setScene(null); }} onDone={finish} />}
+      {scene && <SceneView scene={scene} save={save} setPrefs={update} onClose={() => { stopJapaneseSpeech(); setScene(null); }} onDone={finish} cinematic={!no3d && !!inside} onLine={line} />}
 
       {result && createPortal(
         <div className="fixed inset-0 z-[130] grid place-items-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Kết quả">

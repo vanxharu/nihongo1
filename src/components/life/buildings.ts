@@ -1,0 +1,218 @@
+import * as THREE from 'three';
+import { LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
+import { FLOORS, bake, plainJa, type Kit } from './life3d';
+import { EXTENT, LOTS, RAIL_Z, ROADS, ROAD_HALF, inLot, lotFrame, onRoad } from './townLayout';
+
+// A small Japanese town in muted colours: each place is built for what it is; streets get
+// edge lines, crosswalks, utility poles with wires, vending machines, houses with block walls, trees.
+
+type G = THREE.Group;
+const GLASS = '#7f9fb3', FRAME = '#d4d2cc';
+
+function windowsRow(k: Kit, p: G, w: number, y: number, z: number, n: number, ww = 1.2, wh = 1.1) {
+  const gap = w / n;
+  for (let i = 0; i < n; i++) { const x = -w / 2 + gap * (i + 0.5); k.box(p, ww + 0.12, wh + 0.12, 0.06, FRAME, x, y - 0.06, z); k.box(p, ww, wh, 0.08, k.M(GLASS, 0.12), x, y, z + 0.01); }
+}
+function gable(k: Kit, p: G, w: number, d: number, y: number, c: string, pitch = 0.5) {
+  const half = w / 2 + 0.4, len = half / Math.cos(pitch), rise = Math.tan(pitch) * (w / 2);
+  for (const s of [-1, 1]) { const r = k.box(p, len, 0.18, d + 0.8, c, s * (w / 4 + 0.1), y + rise / 2 - 0.1, 0); r.rotation.z = -s * pitch; }
+  const tri = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, rise)]);
+  for (const z of [-d / 2, d / 2 - 0.02]) k.put(p, new THREE.ShapeGeometry(tri), k.M('#d9d2c3'), 0, y, z);
+}
+const door = (k: Kit, p: G, x: number, z: number, w = 1.6, h = 2.2, c = '#4a4038') => { k.box(p, w + 0.2, h + 0.1, 0.1, FRAME, x, 0, z); k.box(p, w, h, 0.14, c, x, 0, z); };
+const signBoard = (k: Kit, p: G, s: string, w: number, h: number, x: number, y: number, z: number, bg = '#f4f1ea', fg = '#2b2b2b', vertical = false) =>
+  k.panel(p, w, h, k.text(s, bg, fg, vertical ? { vertical: true, w: 128, h: 512 } : { w: 512, h: Math.round(512 * h / w) }), x, y, z);
+
+function house(k: Kit, p: G, w: number, d: number, seed: number) {
+  const walls = ['#d8d0c2', '#c9c2b5', '#e2ddd3', '#bfb5a5', '#cfc8bd'][seed % 5], roof = ['#3f4752', '#5a4a42', '#4a5560', '#6b5a4a'][seed % 4];
+  const h = seed % 3 === 0 ? 3 : 5.8;
+  k.box(p, w, h, d, walls, 0, 0, 0);
+  gable(k, p, w, d, h, roof, 0.45);
+  door(k, p, -w / 4, d / 2, 1.1, 2.1, '#6b5a4a');
+  windowsRow(k, p, w / 2, 1.2, d / 2, 1, 1.6, 1);
+  if (h > 4) windowsRow(k, p, w, 3.9, d / 2, 2, 1.3, 1);
+  k.box(p, 0.8, 0.6, 0.3, '#e5e5e2', w / 2 + 0.25, 0.3, d / 4);          // AC unit
+  for (const s of [-1, 1]) k.box(p, w / 2 - 1, 1.2, 0.15, '#a8a49c', s * (w / 4 + 0.5), 0, d / 2 + 1.4); // ブロック塀
+  k.box(p, 0.9, 0.12, 0.6, '#77706a', -w / 4, 0, d / 2 + 0.6);
+}
+
+/** Every place, built for its function. Local frame: footprint w × d, the front faces +z. */
+const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) => void> = {
+  dorm(k, p, w, d) { // 2-storey アパート with an outside corridor and stairs
+    k.box(p, w, 6, d, '#d7cfc0', 0, 0, 0); k.box(p, w + 0.4, 0.3, d + 0.4, '#555c66', 0, 6, 0);
+    k.box(p, w, 0.2, 1.4, '#9a9690', 0, 2.95, d / 2 + 0.7); k.box(p, w, 1, 0.08, '#6d737b', 0, 3.15, d / 2 + 1.38);
+    for (let i = 0; i < 4; i++) { const x = -w / 2 + 2 + i * 3.6; door(k, p, x, d / 2, 0.9, 2.05, '#7b6d60'); k.box(p, 0.9, 2.05, 0.14, '#7b6d60', x, 3.1, d / 2); k.box(p, 1.2, 0.9, 0.08, k.M(GLASS, 0.1), x + 1.5, 1.2, d / 2 + 0.02); k.box(p, 1.2, 0.9, 0.08, k.M(GLASS, 0.1), x + 1.5, 4.2, d / 2 + 0.02); }
+    for (let s = 0; s < 10; s++) k.box(p, 1, 0.3, 0.3, '#7b7f86', w / 2 + 0.6, s * 0.3, d / 2 - s * 0.3 + 0.3); // stairs
+    signBoard(k, p, 'さくら寮', 2.6, 0.6, -w / 2 + 1.6, 5.3, d / 2 + 0.02);
+    k.box(p, 0.9, 1.8, 0.7, '#c94b3c', w / 2 - 1, 0, d / 2 + 1.7); k.box(p, 0.7, 1, 0.05, k.M('#f2e6c2', 0.5), w / 2 - 1, 0.6, d / 2 + 2.06); // vending machine
+  },
+  konbini(k, p, w, d, h) {
+    k.box(p, w, h, d, '#ecebe6', 0, 0, 0); k.box(p, w + 0.3, 0.25, d + 0.3, '#8d9196', 0, h, 0);
+    k.box(p, w - 1, 2.6, 0.1, k.M('#a9c7d6', 0.35), 0, 0.2, d / 2 + 0.02);
+    for (const [c, y] of [['#3f8a5a', 3.05], ['#f3f3f0', 3.4], ['#2f5f9a', 3.75]] as const) k.box(p, w, 0.35, 0.12, c, 0, y, d / 2 + 0.06);
+    signBoard(k, p, 'コンビニ  24h', 4.5, 0.75, 0, 4.15, d / 2 + 0.14, '#ffffff', '#2f5f9a');
+    k.box(p, 2, 2.3, 0.12, k.M('#cfe3ec', 0.4), 0, 0.2, d / 2 + 0.1);
+    for (let i = 0; i < 3; i++) k.box(p, 0.5, 0.9, 0.5, '#5b6470', -w / 2 + 0.6 + i * 0.6, 0, d / 2 + 0.6);
+    k.box(p, 0.9, 1.8, 0.7, '#2f6fb0', w / 2 - 0.8, 0, d / 2 + 0.6); k.box(p, 0.7, 1, 0.05, k.M('#e9f2f7', 0.5), w / 2 - 0.8, 0.6, d / 2 + 0.96);
+  },
+  izakaya(k, p, w, d, h) {
+    k.box(p, w, h - 1, d, '#5a4030', 0, 0, 0);
+    for (let x = -w / 2; x <= w / 2; x += 0.5) k.box(p, 0.06, h - 1, 0.06, '#3d2a1f', x, 0, d / 2 + 0.03);
+    gable(k, p, w, d, h - 1, '#2e3238', 0.5);
+    k.box(p, 3, 2.2, 0.12, '#c9b48a', 0, 0, d / 2 + 0.05);
+    for (let i = 0; i < 4; i++) k.box(p, 0.7, 0.8, 0.03, '#26334f', -1.05 + i * 0.72, 1.45, d / 2 + 0.16); // noren
+    for (const s of [-1, 1]) { k.cyl(p, 0.28, 0.28, 0.75, k.M('#d23a2a', 0.7), s * 2.2, 2.0, d / 2 + 0.45, 10); k.box(p, 0.04, 0.4, 0.04, '#222', s * 2.2, 2.75, d / 2 + 0.45); }
+    signBoard(k, p, '居酒屋', 0.5, 1.6, -w / 2 + 0.5, 1.2, d / 2 + 0.12, '#f0e6cf', '#1b1b1b', true);
+  },
+  cityhall(k, p, w, d, h) {
+    k.box(p, w, h, d, '#c4c1b8', 0, 0, 0); k.box(p, w + 0.4, 0.4, d + 0.4, '#8a8780', 0, h, 0);
+    for (let f = 0; f < 4; f++) windowsRow(k, p, w - 2, 1.0 + f * 3, d / 2, 7, 1.7, 1.6);
+    k.box(p, 8, 0.3, 3, '#8a8780', 0, 3, d / 2 + 1.5); for (const s of [-1, 1]) k.box(p, 0.3, 3, 0.3, '#8a8780', s * 3.8, 0, d / 2 + 2.8);
+    k.box(p, 5, 2.6, 0.12, k.M('#a7c3d1', 0.3), 0, 0, d / 2 + 0.05);
+    signBoard(k, p, 'みどり市役所', 5, 0.9, 0, 3.6, d / 2 + 0.12, '#ffffff', '#2b2b2b');
+    k.cyl(p, 0.06, 0.06, 9, '#c9c9c9', w / 2 - 1, 0, d / 2 + 3); k.panel(p, 1.5, 1, k.text('●', '#ffffff', '#c0392b', { w: 192, h: 128, font: 100 }), w / 2 - 0.2, 8.2, d / 2 + 3);
+  },
+  post(k, p, w, d, h) {
+    k.box(p, w, h, d, '#e9e6df', 0, 0, 0); k.box(p, w + 0.3, 0.3, d + 0.3, '#b03a2e', 0, h, 0);
+    k.box(p, w, 0.5, 0.1, '#b03a2e', 0, 3.1, d / 2 + 0.04);
+    signBoard(k, p, '〒 郵便局', 4, 0.8, 0, 3.75, d / 2 + 0.06, '#ffffff', '#b03a2e');
+    k.box(p, 3, 2.5, 0.12, k.M('#a7c3d1', 0.3), 0, 0, d / 2 + 0.04); windowsRow(k, p, w, 1.1, d / 2, 2, 1.4, 1.3);
+    k.cyl(p, 0.3, 0.3, 1.2, '#c62828', 2.8, 0, d / 2 + 1.2, 12); k.cyl(p, 0.33, 0.33, 0.12, '#a11f1f', 2.8, 1.2, d / 2 + 1.2, 12); // ポスト
+    k.box(p, 0.25, 0.08, 0.05, '#222', 2.8, 0.95, d / 2 + 1.5);
+  },
+  clinic(k, p, w, d, h) {
+    k.box(p, w, h, d, '#eef0ef', 0, 0, 0); k.box(p, w + 0.3, 0.3, d + 0.3, '#7d8a8f', 0, h, 0);
+    windowsRow(k, p, w, 1.1, d / 2, 3, 1.6, 1.3); windowsRow(k, p, w, 4.2, d / 2, 4, 1.4, 1.2);
+    door(k, p, 0, d / 2, 1.8, 2.3, '#b9d3dc');
+    const cross = k.M('#2e9d5c', 0.6); k.box(p, 1.2, 0.35, 0.1, cross, w / 2 - 1.2, 5.6, d / 2 + 0.05); k.box(p, 0.35, 1.2, 0.1, cross, w / 2 - 1.2, 5.18, d / 2 + 0.05);
+    signBoard(k, p, 'みどりクリニック\n内科・小児科', 4.2, 1.1, -1.5, 5.3, d / 2 + 0.06, '#ffffff', '#2e6b4a');
+  },
+  super(k, p, w, d, h) {
+    k.box(p, w, h, d, '#e3ded3', 0, 0, 0); k.box(p, w + 0.3, 0.3, d + 0.3, '#8d8478', 0, h, 0);
+    k.box(p, w, 1.1, 0.15, '#d36b2a', 0, h - 1.4, d / 2 + 0.05);
+    signBoard(k, p, 'スーパー まるや', 7, 0.95, 0, h - 0.85, d / 2 + 0.14, '#d36b2a', '#ffffff');
+    k.box(p, w - 4, 2.6, 0.1, k.M('#a9c7d6', 0.35), 0, 0.1, d / 2 + 0.03);
+    for (let i = 0; i < 4; i++) { const x = -w / 2 + 1 + i * 0.5; k.box(p, 0.45, 0.85, 0.8, '#9aa1a8', x, 0.15, d / 2 + 1); } // carts
+    for (let i = 0; i < 5; i++) { k.box(p, 0.05, 0.9, 1.7, '#3a3f45', w / 2 - 1 - i * 0.7, 0.2, d / 2 + 1.1); k.cyl(p, 0.33, 0.33, 0.04, '#222', w / 2 - 1 - i * 0.7, 0.33, d / 2 + 0.4, 10); } // bicycles
+  },
+  school(k, p, w, d, h) {
+    k.box(p, w, h, d, '#e8e1cf', 0, 0, 0); k.box(p, w + 0.4, 0.3, d + 0.4, '#7c7a72', 0, h, 0);
+    windowsRow(k, p, w - 2, 1.1, d / 2, 8, 1.6, 1.5); windowsRow(k, p, w - 2, 5, d / 2, 8, 1.6, 1.5);
+    k.cyl(p, 0.7, 0.7, 0.12, '#ffffff', 0, h - 1.2, d / 2 + 0.05, 16).rotation.x = Math.PI / 2;
+    door(k, p, 0, d / 2, 2.4, 2.4, '#8aa3b3');
+    signBoard(k, p, '日本語教室', 0.5, 2.2, 1.8, 0.4, d / 2 + 0.25, '#ffffff', '#1f2a44', true);
+  },
+  factory(k, p, w, d, h) {
+    k.box(p, w, h - 2, d, '#b9bdbf', 0, 0, 0);
+    for (let x = -w / 2; x <= w / 2; x += 0.6) k.box(p, 0.1, h - 2, 0.08, '#a3a8ab', x, 0, d / 2 + 0.04);
+    for (let i = 0; i < 4; i++) { const z = -d / 2 + d / 8 + (i * d) / 4, r = k.box(p, w, 0.2, d / 4 / Math.cos(0.5), '#6f767c', 0, h - 1.3, z); r.rotation.x = -0.5; k.box(p, w, 1.9, 0.12, k.M('#cfe0e8', 0.3), 0, h - 2, z + d / 8 - 0.1); }
+    k.cyl(p, 0.7, 0.9, 16, '#9d9a94', w / 2 - 3, 0, -d / 2 + 3, 10); k.cyl(p, 0.75, 0.75, 0.6, '#c0392b', w / 2 - 3, 13, -d / 2 + 3, 10);
+    k.box(p, 5, 4.5, 0.15, '#7f878c', -6, 0, d / 2 + 0.05); for (let y = 0.3; y < 4.5; y += 0.3) k.box(p, 5, 0.04, 0.05, '#6b7277', -6, y, d / 2 + 0.14);
+    door(k, p, 4, d / 2, 1.2, 2.2, '#5a6570');
+    signBoard(k, p, 'みどり精工 第二工場', 9, 1, 2, h - 3.2, d / 2 + 0.1, '#ffffff', '#1f3b6b');
+    signBoard(k, p, '安全第一', 3, 0.8, 9, 3, d / 2 + 0.1, '#2e7d32', '#ffffff');
+    k.box(p, 2.2, 2.3, 5.5, '#e2e2de', -12, 0, d / 2 + 4); k.box(p, 2.2, 1.8, 1.7, '#3d5a80', -12, 0, d / 2 + 7.3); // truck
+    for (const z of [d / 2 + 2, d / 2 + 6]) for (const s of [-1, 1]) { const wh = k.cyl(p, 0.42, 0.42, 0.3, '#1b1b1b', -12 + s * 1.05, 0.42, z, 10); wh.rotation.z = Math.PI / 2; wh.position.y = 0.42; }
+  },
+  shrine(k, p, w, d) {
+    k.box(p, w, 0.05, d, k.pattern(FLOORS.gravel, [4, 4]), 0, 0, 0);
+    k.box(p, 2, 0.08, d, '#a59f95', 0, 0, 0); // stone path
+    const red = '#b3362c';
+    const torii = (z: number, s = 1) => { for (const x of [-2.2, 2.2]) k.cyl(p, 0.22 * s, 0.25 * s, 4.6 * s, red, x * s, 0, z, 10); const top = k.box(p, 6.4 * s, 0.32, 0.5, '#2a2a2a', 0, 4.6 * s, z); top.scale.y = 1; k.box(p, 6 * s, 0.3, 0.45, red, 0, 4.3 * s, z); k.box(p, 5.2 * s, 0.22, 0.3, red, 0, 3.6 * s, z); };
+    torii(d / 2 - 0.6);
+    const hz = -d / 2 + 4.5; // haiden
+    k.box(p, 9, 0.8, 6, '#8c8578', 0, 0, hz); for (const x of [-4, -1.3, 1.3, 4]) for (const z of [hz - 2.6, hz + 2.6]) k.cyl(p, 0.18, 0.18, 3, red, x, 0.8, z, 8);
+    k.box(p, 8, 2.6, 5, '#e8e1d0', 0, 0.8, hz - 0.3);
+    const roof = k.put(p, new THREE.ConeGeometry(7.4, 2.8, 4, 1), k.M('#3b4a3f'), 0, 5.2, hz); roof.rotation.y = Math.PI / 4; roof.scale.set(1.25, 1, 0.9);
+    k.cyl(p, 0.12, 0.12, 8.6, '#d7c38f', 0, 3.6, hz + 2.75, 6).rotation.z = Math.PI / 2; // shimenawa
+    k.box(p, 1.8, 0.8, 0.9, '#5a4030', 0, 0.8, hz + 3.2); // saisen box
+    for (const x of [-4.5, 4.5]) for (const z of [hz + 5, 1.5]) { k.box(p, 0.7, 0.3, 0.7, '#9b968c', x, 0, z); k.cyl(p, 0.15, 0.2, 1, '#9b968c', x, 0.3, z, 6); k.box(p, 0.6, 0.5, 0.6, '#b4afa5', x, 1.3, z); k.put(p, new THREE.ConeGeometry(0.55, 0.45, 4), k.M('#8c877e'), x, 2.02, z); }
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, x = Math.cos(a) * (w / 2 - 1), z = Math.sin(a) * (d / 2 - 1); if (z > d / 2 - 4) continue; k.cyl(p, 0.25, 0.32, 3, '#5a4030', x, 0, z, 6); k.put(p, new THREE.ConeGeometry(1.6, 6, 7), k.M('#2f4f3a'), x, 5.5, z); }
+    signBoard(k, p, 'みどり神社', 0.6, 2.4, 3.4, 0.2, d / 2 - 0.2, '#e9e2cf', '#1b1b1b', true);
+  },
+  station(k, p, w, d, h) {
+    k.box(p, w, h - 1.5, d, '#d6d3cb', 0, 0, 0); k.box(p, w + 3, 0.35, d + 3, '#4e5560', 0, h - 1.5, 0);
+    k.box(p, 6, 2.8, 0.12, k.M('#a9c7d6', 0.3), 0, 0, d / 2 + 0.05);
+    signBoard(k, p, 'みどり駅', 4, 0.9, 0, h - 0.95, d / 2 + 1.55, '#1f3b6b', '#ffffff');
+    k.box(p, w + 20, 1, 4, '#a3a19c', 0, 0, -d / 2 - 4); k.box(p, w + 20, 0.05, 0.4, '#e3c34a', 0, 1, -d / 2 - 2.3); // platform + tactile strip
+    for (let x = -w / 2 - 8; x < w / 2 + 8; x += 6) { k.cyl(p, 0.1, 0.1, 3, '#7b8189', x, 1, -d / 2 - 4.5, 6); }
+    k.box(p, w + 18, 0.2, 3.4, '#5d636b', 0, 4, -d / 2 - 4.2);
+    k.box(p, 0.9, 1.8, 0.7, '#2f6fb0', w / 2 + 1, 0, d / 2 + 0.6); k.box(p, 0.7, 1, 0.05, k.M('#e9f2f7', 0.5), w / 2 + 1, 0.6, d / 2 + 0.96);
+  },
+  airport(k, p, w, d, h) {
+    k.box(p, w, h, d, '#d9dde0', 0, 0, 0);
+    k.box(p, w - 2, h - 2, 0.15, k.M('#9fbccc', 0.3), 0, 0.5, d / 2 + 0.03);
+    for (let x = -w / 2 + 2; x < w / 2; x += 3) k.box(p, 0.15, h - 2, 0.2, '#b9bec2', x, 0.5, d / 2 + 0.1);
+    const roof = k.box(p, w + 4, 0.5, d + 4, '#a7adb2', 0, h, 0); roof.rotation.x = 0.04;
+    signBoard(k, p, '中部空港  ARRIVALS 到着', 12, 1.1, 0, h - 1.2, d / 2 + 0.2, '#1f2a44', '#ffffff');
+    k.cyl(p, 1.2, 1.5, 16, '#cfd4d8', -w / 2 + 3, 0, -d / 2 - 4, 10); k.cyl(p, 2.6, 2, 2.4, k.M('#7fa3b8', 0.3), -w / 2 + 3, 16, -d / 2 - 4, 10); k.cyl(p, 2.8, 2.8, 0.4, '#8e959b', -w / 2 + 3, 18.4, -d / 2 - 4, 10);
+  },
+};
+
+/** Builds the whole town; returns click targets per place and the moving train. */
+export function buildTown(k: Kit, scene: THREE.Scene) {
+  const stat = new THREE.Group(); scene.add(stat);
+  const ground = k.panel(stat, 300, 300, k.pattern(FLOORS.grass, [60, 60]), 0, 0, 0); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+  // streets: asphalt, white edge lines, crosswalks at intersections
+  const asphalt = k.M('#4a4e54'), line = k.M('#e9e9e4');
+  for (const z of ROADS.h) { const r = k.panel(stat, EXTENT * 2 + 7, ROAD_HALF * 2, asphalt, 0, 0.02, z); r.rotation.x = -Math.PI / 2; for (const s of [-1, 1]) { const l = k.panel(stat, EXTENT * 2, 0.15, line, 0, 0.03, z + s * (ROAD_HALF - 0.5)); l.rotation.x = -Math.PI / 2; } }
+  for (const x of ROADS.v) { const r = k.panel(stat, ROAD_HALF * 2, EXTENT * 2 + 7, asphalt, x, 0.021, 0); r.rotation.x = -Math.PI / 2; for (const s of [-1, 1]) { const l = k.panel(stat, 0.15, EXTENT * 2, line, x + s * (ROAD_HALF - 0.5), 0.031, 0); l.rotation.x = -Math.PI / 2; } }
+  for (const z of ROADS.h) for (const x of ROADS.v) for (const [dx, dz, rot] of [[0, ROAD_HALF + 1.6, 0], [0, -ROAD_HALF - 1.6, 0], [ROAD_HALF + 1.6, 0, 1], [-ROAD_HALF - 1.6, 0, 1]] as const)
+    for (let i = -2; i <= 2; i++) { const s = k.panel(stat, rot ? 2.2 : 0.5, rot ? 0.5 : 2.2, line, x + dx + (rot ? 0 : i * 1.1), 0.035, z + dz + (rot ? i * 1.1 : 0)); s.rotation.x = -Math.PI / 2; }
+  // rail line
+  k.box(stat, 300, 0.3, 5, '#7d766c', 0, 0, RAIL_Z); for (const s of [-0.75, 0.75]) k.box(stat, 300, 0.12, 0.1, '#55585c', 0, 0.3, RAIL_Z + s);
+  for (let x = -150; x < 150; x += 1.2) k.box(stat, 0.25, 0.08, 2.4, '#5a4a3a', x, 0.28, RAIL_Z);
+
+  // places
+  const hits: THREE.Object3D[] = [];
+  for (const [id, l] of Object.entries(LOTS) as [LifePlace, typeof LOTS[LifePlace]][]) {
+    const f = lotFrame(l), g = new THREE.Group(); g.position.set(f.center[0], 0, f.center[1]); g.rotation.y = f.ry; stat.add(g);
+    k.box(g, l.w + 1, 0.06, l.d + 3.5, '#a7a59f', 0, 0, 0.9);
+    BUILD[id](k, g, l.w, l.d, l.h);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(l.w + 1, l.h + 2, l.d + 2), k.M('#000')); hit.position.set(f.center[0], (l.h + 2) / 2, f.center[1]); hit.rotation.y = f.ry; hit.visible = false; hit.userData.place = id; scene.add(hit); hits.push(hit);
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: (k.text(plainJa(LIFE_PLACES[id].ja), '#ffffff', '#1f2937', { w: 384, h: 128 }) as THREE.MeshStandardMaterial).map, depthTest: false }));
+    sign.scale.set(4.5, 1.5, 1); sign.position.set(f.center[0], l.h + 3, f.center[1]); sign.renderOrder = 3; sign.userData.place = id; scene.add(sign); hits.push(sign);
+  }
+
+  // filler houses along the streets, utility poles + wires, trees
+  let seed = 3;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const poles: THREE.Vector3[][] = [];
+  for (const z of ROADS.h) for (const side of [-1, 1]) {
+    const row: THREE.Vector3[] = [];
+    for (let x = -EXTENT + 6; x < EXTENT - 4; x += 11) {
+      const hz = z + side * (ROAD_HALF + 7.5);
+      if (!ROADS.v.some(v => Math.abs(v - x) < 10) && !inLot(x, hz, 5) && Math.abs(hz - RAIL_Z) > 8 && !onRoad(x, hz, 5)) {
+        const g = new THREE.Group(); g.position.set(x, 0, hz); g.rotation.y = side > 0 ? Math.PI : 0; stat.add(g); house(k, g, 8, 8, Math.floor(rnd() * 100));
+      }
+      const pz = z + side * (ROAD_HALF + 0.6);
+      if (side > 0 && !ROADS.v.some(v => Math.abs(v - x) < 5)) { k.cyl(stat, 0.13, 0.17, 8.5, '#8b8d8f', x, 0, pz, 6); k.box(stat, 1.4, 0.12, 0.12, '#6d6f71', x, 7.6, pz); k.cyl(stat, 0.22, 0.22, 0.6, '#6d6f71', x + 0.3, 6.6, pz - 0.2, 6); row.push(new THREE.Vector3(x, 7.6, pz)); }
+    }
+    if (row.length) poles.push(row);
+  }
+  const wire = k.M('#2b2b2b');
+  for (const row of poles) for (let i = 1; i < row.length; i++) for (const dx of [-0.6, 0.6]) {
+    const a = row[i - 1].clone().setX(row[i - 1].x).add(new THREE.Vector3(0, 0, dx)), b = row[i].clone().add(new THREE.Vector3(0, 0, dx));
+    if (b.x - a.x > 15) continue;
+    const len = a.distanceTo(b), m = k.put(stat, new THREE.CylinderGeometry(0.015, 0.015, len, 3), wire, (a.x + b.x) / 2, a.y + 0.1, a.z); m.rotation.z = Math.PI / 2; m.castShadow = false;
+  }
+  for (let i = 0; i < 160; i++) {
+    const x = (rnd() - 0.5) * 220, z = (rnd() - 0.5) * 200;
+    if (onRoad(x, z, 4) || inLot(x, z, 4) || Math.abs(z - RAIL_Z) < 5) continue;
+    if (ROADS.h.some(h => Math.abs(z - h) < ROAD_HALF + 12) && Math.abs(x) < EXTENT) continue; // keep street fronts for houses
+    const sakura = rnd() < 0.25, s = 0.8 + rnd() * 0.6;
+    k.cyl(stat, 0.15 * s, 0.22 * s, 2.2 * s, '#5d4636', x, 0, z, 5);
+    k.ball(stat, (sakura ? 1.7 : 1.5) * s, sakura ? '#e7b7c4' : rnd() < 0.5 ? '#557a4a' : '#4a6b45', x, 3 * s, z, 0).scale.y = 0.85;
+  }
+  bake(stat);
+
+  // train (keeps its own meshes so it can move)
+  const train = new THREE.Group(); train.userData.keep = true;
+  for (let i = 0; i < 3; i++) {
+    const car = new THREE.Group(); car.position.x = i * 19; train.add(car);
+    k.box(car, 18.5, 3.2, 2.9, '#dcdcd8', 0, 0.5, 0); k.box(car, 18.5, 0.3, 2.95, '#2f6f4f', 0, 1.3, 0); k.box(car, 17, 0.9, 2.95, k.M('#4d6a7a', 0.15), 0, 2.1, 0);
+    for (const x of [-6, 6]) for (const s of [-1, 1]) { const w = k.cyl(car, 0.45, 0.45, 0.2, '#222', x, 0.45, s * 1.2, 10); w.rotation.x = Math.PI / 2; w.position.y = 0.45; }
+  }
+  train.position.set(-200, 0.3, RAIL_Z); scene.add(train);
+  return { hits, train };
+}

@@ -51,7 +51,7 @@ export const LIFE_CHAPTERS = ['Đến Nhật', 'Ngày đầu ở nhà máy', 'Cu
 /** Người đứng sẵn trong mỗi địa điểm (ngoài nhân vật của các màn ở đó). */
 export const LIFE_RESIDENTS: Record<LifePlace, string[]> = {
   airport: ['tanaka'], dorm: ['kanri', 'tonari'], factory: ['yamamoto', 'sato'], konbini: ['tenin'], station: ['ekiin'],
-  cityhall: ['shokuin'], clinic: ['isha'], super: ['tenin'], post: ['kyokuin'], izakaya: ['tencho', 'sato'], shrine: ['miko'], school: ['sensei'],
+  cityhall: ['shokuin'], clinic: ['isha'], super: ['tenin'], post: ['kyokuin'], izakaya: ['tencho', 'sato'], shrine: ['miko', 'tenin'], school: ['sensei'],
 };
 
 const ok = (ja: string, vi: string, note: string, k?: string[], reply?: LifeLine): LifeChoice => ({ ja, vi, ok: true, k, note, reply });
