@@ -9,7 +9,7 @@ import { EXTENT, LOTS, RAIL_Z, ROADS, ROAD_HALF, inLot, lotFrame, onRoad } from 
 // edge lines, crosswalks, utility poles with wires, vending machines, houses with block walls, trees.
 
 type G = THREE.Group;
-const GLASS = '#7f9fb3', FRAME = '#d4d2cc';
+const GLASS = '#8fc7ea', FRAME = '#f4f1ea';
 
 function windowsRow(k: Kit, p: G, w: number, y: number, z: number, n: number, ww = 1.2, wh = 1.1) {
   const gap = w / n;
@@ -90,7 +90,7 @@ function house(k: Kit, p: G, w: number, d: number, seed: number) {
 /** Every place, built for its function. Local frame: footprint w × d, the front faces +z. */
 const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) => void> = {
   dorm(k, p, w, d) { // 2-storey アパート with an outside corridor and stairs
-    k.box(p, w, 6, d, '#d7cfc0', 0, 0, 0); k.box(p, w + 0.4, 0.3, d + 0.4, '#555c66', 0, 6, 0);
+    k.box(p, w, 6, d, '#f7e2c0', 0, 0, 0); k.box(p, w + 0.4, 0.3, d + 0.4, '#3f84cc', 0, 6, 0);
     k.box(p, w, 0.2, 1.4, '#9a9690', 0, 2.95, d / 2 + 0.7); k.box(p, w, 1, 0.08, '#6d737b', 0, 3.15, d / 2 + 1.38);
     for (let i = 0; i < 4; i++) { const x = -w / 2 + 2 + i * 3.6; door(k, p, x, d / 2, 0.9, 2.05, '#7b6d60'); k.box(p, 0.9, 2.05, 0.14, '#7b6d60', x, 3.1, d / 2); k.box(p, 1.2, 0.9, 0.08, k.M(GLASS, 0.1), x + 1.5, 1.2, d / 2 + 0.02); k.box(p, 1.2, 0.9, 0.08, k.M(GLASS, 0.1), x + 1.5, 4.2, d / 2 + 0.02); }
     for (let s = 0; s < 10; s++) k.box(p, 1, 0.3, 0.3, '#7b7f86', w / 2 + 0.6, s * 0.3, d / 2 - s * 0.3 + 0.3); // stairs
@@ -98,7 +98,7 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
     k.box(p, 0.9, 1.8, 0.7, '#c94b3c', w / 2 - 1, 0, d / 2 + 1.7); k.box(p, 0.7, 1, 0.05, k.M('#f2e6c2', 0.5), w / 2 - 1, 0.6, d / 2 + 2.06); // vending machine
   },
   konbini(k, p, w, d, h) {
-    k.box(p, w, h, d, '#ecebe6', 0, 0, 0); k.box(p, w + 0.3, 0.25, d + 0.3, '#8d9196', 0, h, 0);
+    k.box(p, w, h, d, '#fbfaf5', 0, 0, 0); k.box(p, w + 0.3, 0.25, d + 0.3, '#2f6fb0', 0, h, 0);
     k.box(p, w - 1, 2.6, 0.1, k.M('#a9c7d6', 0.35), 0, 0.2, d / 2 + 0.02);
     for (const [c, y] of [['#3f8a5a', 3.05], ['#f3f3f0', 3.4], ['#2f5f9a', 3.75]] as const) k.box(p, w, 0.35, 0.12, c, 0, y, d / 2 + 0.06);
     signBoard(k, p, 'コンビニ  24h', 4.5, 0.75, 0, 4.15, d / 2 + 0.14, '#ffffff', '#2f5f9a');
@@ -109,7 +109,7 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
   izakaya(k, p, w, d, h) {
     k.box(p, w, h - 1, d, '#5a4030', 0, 0, 0);
     for (let x = -w / 2; x <= w / 2; x += 0.5) k.box(p, 0.06, h - 1, 0.06, '#3d2a1f', x, 0, d / 2 + 0.03);
-    gable(k, p, w, d, h - 1, '#2e3238', 0.5);
+    gable(k, p, w, d, h - 1, tileRoof(k, '#4a5f78'), 0.5, '#6b4a34');
     k.box(p, 3, 2.2, 0.12, '#c9b48a', 0, 0, d / 2 + 0.05);
     for (let i = 0; i < 4; i++) k.box(p, 0.7, 0.8, 0.03, '#26334f', -1.05 + i * 0.72, 1.45, d / 2 + 0.16); // noren
     for (const s of [-1, 1]) { k.cyl(p, 0.28, 0.28, 0.75, k.M('#d23a2a', 0.7), s * 2.2, 2.0, d / 2 + 0.45, 10); k.box(p, 0.04, 0.4, 0.04, '#222', s * 2.2, 2.75, d / 2 + 0.45); }
@@ -117,7 +117,7 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
     k.box(p, w - 0.6, 0.04, 0.04, '#3d2a1f', 0, 3.3, d / 2 + 0.3); for (let i = 0; i < 7; i++) { k.cyl(p, 0.16, 0.16, 0.36, k.M('#e0352b', 0.6), -w / 2 + 0.8 + i * (w - 1.6) / 6, 2.9, d / 2 + 0.3, 8); k.cyl(p, 0.1, 0.1, 0.05, '#1b1b1b', -w / 2 + 0.8 + i * (w - 1.6) / 6, 3.26, d / 2 + 0.3, 8); } // 提灯
   },
   cityhall(k, p, w, d, h) {
-    k.box(p, w, h, d, '#c4c1b8', 0, 0, 0); k.box(p, w + 0.4, 0.4, d + 0.4, '#8a8780', 0, h, 0);
+    k.box(p, w, h, d, '#e9e2d2', 0, 0, 0); k.box(p, w + 0.4, 0.4, d + 0.4, '#5f7f9a', 0, h, 0);
     for (let f = 0; f < 4; f++) windowsRow(k, p, w - 2, 1.0 + f * 3, d / 2, 7, 1.7, 1.6);
     k.box(p, 8, 0.3, 3, '#8a8780', 0, 3, d / 2 + 1.5); for (const s of [-1, 1]) k.box(p, 0.3, 3, 0.3, '#8a8780', s * 3.8, 0, d / 2 + 2.8);
     k.box(p, 5, 2.6, 0.12, k.M('#a7c3d1', 0.3), 0, 0, d / 2 + 0.05);
@@ -133,14 +133,14 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
     k.box(p, 0.25, 0.08, 0.05, '#222', 2.8, 0.95, d / 2 + 1.5);
   },
   clinic(k, p, w, d, h) {
-    k.box(p, w, h, d, '#eef0ef', 0, 0, 0); k.box(p, w + 0.3, 0.3, d + 0.3, '#7d8a8f', 0, h, 0);
+    k.box(p, w, h, d, '#f6fbf8', 0, 0, 0); k.box(p, w + 0.3, 0.3, d + 0.3, '#3aa58a', 0, h, 0);
     windowsRow(k, p, w, 1.1, d / 2, 3, 1.6, 1.3); windowsRow(k, p, w, 4.2, d / 2, 4, 1.4, 1.2);
     door(k, p, 0, d / 2, 1.8, 2.3, '#b9d3dc');
     const cross = k.M('#2e9d5c', 0.6); k.box(p, 1.2, 0.35, 0.1, cross, w / 2 - 1.2, 5.6, d / 2 + 0.05); k.box(p, 0.35, 1.2, 0.1, cross, w / 2 - 1.2, 5.18, d / 2 + 0.05);
     signBoard(k, p, 'みどりクリニック\n内科・小児科', 4.2, 1.1, -1.5, 5.3, d / 2 + 0.06, '#ffffff', '#2e6b4a');
   },
   super(k, p, w, d, h) {
-    k.box(p, w, h, d, '#e3ded3', 0, 0, 0); k.box(p, w + 0.3, 0.3, d + 0.3, '#8d8478', 0, h, 0);
+    k.box(p, w, h, d, '#fbeed6', 0, 0, 0); k.box(p, w + 0.3, 0.3, d + 0.3, '#f08a3a', 0, h, 0);
     k.box(p, w, 1.1, 0.15, '#d36b2a', 0, h - 1.4, d / 2 + 0.05);
     signBoard(k, p, 'スーパー まるや', 7, 0.95, 0, h - 0.85, d / 2 + 0.14, '#d36b2a', '#ffffff');
     k.box(p, w - 4, 2.6, 0.1, k.M('#a9c7d6', 0.35), 0, 0.1, d / 2 + 0.03);
@@ -148,7 +148,7 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
     for (let i = 0; i < 5; i++) { k.box(p, 0.05, 0.9, 1.7, '#3a3f45', w / 2 - 1 - i * 0.7, 0.2, d / 2 + 1.1); k.cyl(p, 0.33, 0.33, 0.04, '#222', w / 2 - 1 - i * 0.7, 0.33, d / 2 + 0.4, 10); } // bicycles
   },
   school(k, p, w, d, h) {
-    k.box(p, w, h, d, '#e8e1cf', 0, 0, 0); k.box(p, w + 0.4, 0.3, d + 0.4, '#7c7a72', 0, h, 0);
+    k.box(p, w, h, d, '#fdf0c8', 0, 0, 0); k.box(p, w + 0.4, 0.3, d + 0.4, '#e8607a', 0, h, 0);
     windowsRow(k, p, w - 2, 1.1, d / 2, 8, 1.6, 1.5); windowsRow(k, p, w - 2, 5, d / 2, 8, 1.6, 1.5);
     k.cyl(p, 0.7, 0.7, 0.12, '#ffffff', 0, h - 1.2, d / 2 + 0.05, 16).rotation.x = Math.PI / 2;
     door(k, p, 0, d / 2, 2.4, 2.4, '#8aa3b3');
@@ -183,7 +183,7 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
     signBoard(k, p, 'みどり神社', 0.6, 2.4, 3.4, 0.2, d / 2 - 0.2, '#e9e2cf', '#1b1b1b', true);
   },
   station(k, p, w, d, h) {
-    k.box(p, w, h - 1.5, d, '#d6d3cb', 0, 0, 0); k.box(p, w + 3, 0.35, d + 3, '#4e5560', 0, h - 1.5, 0);
+    k.box(p, w, h - 1.5, d, '#f2ead8', 0, 0, 0); k.box(p, w + 3, 0.35, d + 3, '#2f9a8a', 0, h - 1.5, 0);
     k.box(p, 6, 2.8, 0.12, k.M('#a9c7d6', 0.3), 0, 0, d / 2 + 0.05);
     signBoard(k, p, 'みどり駅', 4, 0.9, 0, h - 0.95, d / 2 + 1.55, '#1f3b6b', '#ffffff');
     k.box(p, w + 20, 1, 4, '#a3a19c', 0, 0, -d / 2 - 4); k.box(p, w + 20, 0.05, 0.4, '#e3c34a', 0, 1, -d / 2 - 2.3); // platform + tactile strip
@@ -192,8 +192,8 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
     k.box(p, 0.9, 1.8, 0.7, '#2f6fb0', w / 2 + 1, 0, d / 2 + 0.6); k.box(p, 0.7, 1, 0.05, k.M('#e9f2f7', 0.5), w / 2 + 1, 0.6, d / 2 + 0.96);
   },
   airport(k, p, w, d, h) {
-    k.box(p, w, h, d, '#d9dde0', 0, 0, 0);
-    k.box(p, w - 2, h - 2, 0.15, k.M('#9fbccc', 0.3), 0, 0.5, d / 2 + 0.03);
+    k.box(p, w, h, d, '#eef3f7', 0, 0, 0);
+    k.box(p, w - 2, h - 2, 0.15, k.M('#8fc7ea', 0.3), 0, 0.5, d / 2 + 0.03);
     for (let x = -w / 2 + 2; x < w / 2; x += 3) k.box(p, 0.15, h - 2, 0.2, '#b9bec2', x, 0.5, d / 2 + 0.1);
     const roof = k.box(p, w + 4, 0.5, d + 4, '#a7adb2', 0, h, 0); roof.rotation.x = 0.04;
     signBoard(k, p, '中部空港  ARRIVALS 到着', 12, 1.1, 0, h - 1.2, d / 2 + 0.2, '#1f2a44', '#ffffff');
