@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Kit } from './life3d';
+import { kk } from './kaykit';
 import { EXTENT, ROADS } from './townLayout';
 
 // Small cars driving on the left (Japan), picking a random way at each intersection, steering smoothly into turns.
@@ -38,13 +39,22 @@ function carModel(k: Kit, color: string, taxi = false) {
   return g;
 }
 
+/** KayKit car (sedan / hatchback / estate / taxi), about 4 m long; null when the models did not load. */
+function kayCar(seed: number, taxi: boolean) {
+  const m = kk(taxi ? 'city/car_taxi' : (['city/car_sedan', 'city/car_hatchback', 'city/car_stationwagon'] as const)[seed % 3]);
+  if (!m) return null;
+  const g = new THREE.Group(); m.position.y = 0.26; g.add(m); // the wheels sit a little below the model's origin
+  g.traverse(o => { o.castShadow = true; });
+  return g;
+}
+
 export class Car {
   root: THREE.Group;
   private prev: N; private cur: N; private next: N;
   private seed: number;
   private v = 0;
   constructor(k: Kit, color: string, start: N, seed: number, taxi = false, private speed = 9) {
-    this.root = carModel(k, color, taxi); this.seed = seed;
+    this.root = kayCar(seed, taxi) ?? carModel(k, color, taxi); this.seed = seed;
     this.prev = start; this.cur = neighbours(start)[0]; this.next = nextNode(this.prev, this.cur, this.rand());
     const [x, z] = lanePoint(this.prev, this.cur, 0.1); this.root.position.set(x, 0, z);
     this.root.rotation.y = Math.atan2(this.cur[0] - this.prev[0], this.cur[1] - this.prev[1]);

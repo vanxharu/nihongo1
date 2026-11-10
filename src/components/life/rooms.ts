@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { LifeJob, LifePlace } from '../../data/lifeStory';
 import { FLOORS, type Kit } from './life3d';
 import { signMark } from './signs';
+import { kput } from './kaykit';
 import type { ShopSpec } from './shop3d';
 
 // Interiors at real scale (room 14 × 10 m, camera looks in from +z, exit at the front).
@@ -146,7 +147,10 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
   },
   dorm(k, p) {
     // 6-tatami room: futon, kotatsu with cushions, TV, small kitchen, window with curtains
-    k.box(p, 2, 0.18, 2.6, '#e8e4dc', -4.8, 0, -3.3); k.box(p, 1.9, 0.12, 1.6, '#7c95b5', -4.8, 0.18, -2.8); k.box(p, 0.8, 0.14, 0.45, '#f3f1ec', -4.8, 0.18, -4.25);
+    if (!kput(p, 'furniture/bed_single_A', -4.8, -3.3)) { k.box(p, 2, 0.18, 2.6, '#e8e4dc', -4.8, 0, -3.3); k.box(p, 1.9, 0.12, 1.6, '#7c95b5', -4.8, 0.18, -2.8); k.box(p, 0.8, 0.14, 0.45, '#f3f1ec', -4.8, 0.18, -4.25); }
+    kput(p, 'furniture/lamp_table', -3.4, -4.5); kput(p, 'furniture/pictureframe_large_A', -4.8, -4.99, 0, 1, 1.75); // KayKit: bed, bedside lamp, picture
+    kput(p, 'furniture/rug_oval_A', 0, -1.4, 0, 1, 0.01); kput(p, 'furniture/shelf_B_large_decorated', 2.5, -4.99, 0, 1, 1.7);
+    kput(p, 'furniture/armchair_pillows', 5.6, 0.6, -Math.PI / 2); kput(p, 'furniture/cactus_medium_A', 6.4, 1.8);
     k.box(p, 1.2, 0.35, 0.9, '#7a4a2a', 0, 0, -1.4); k.box(p, 1.5, 0.04, 1.2, '#a65a3a', 0, 0.35, -1.4);
     zabuton(k, p, 0, -0.35); zabuton(k, p, 1.05, -1.4); zabuton(k, p, -1.05, -1.4, '#3a5a7a');
     k.box(p, 1.6, 0.5, 0.45, '#5a4030', 2.5, 0, -4.6); k.box(p, 1.3, 0.75, 0.06, '#151515', 2.5, 0.5, -4.6);
@@ -194,13 +198,18 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     k.box(p, 0.04, 1.9, 2.6, k.M('#cfe7ea', 0, 0.8), 2.4, 0.1, -1.2); k.box(p, 0.05, 0.05, 2.6, '#999', 2.4, 2, -1.2);
     goods(k, p, 2, 1.8, 0.5, -4.6, 0, 4, false, 2);
     poster(k, p, '手洗い・うがい\nマスク着用', -6.94, 1.7, 0, 1.3, 1, '#ffffff', '#2e6b4a', L);
+    kput(p, 'furniture/lamp_standing', -6.1, 2.7); kput(p, 'furniture/pictureframe_medium', 6.99, 2.5, -Math.PI / 2, 1, 1.7); kput(p, 'furniture/rug_rectangle_stripes_A', -4, 1.4, 0, 1, 0.01);
     plant(k, p, -6.4, 3.8);
     ceilingLights(k, p, 3, 3);
     return { W: 14, D: 10, H: 3, floor: 'lino', wall: '#f2f5f5', spots: [{ x: 4.2, z: -3.1, ry: -0.9, pose: 'sit', h: 0.45, meet: { x: 3.2, z: -2.3, ry: 2.24, h: 0.45 } }, { x: -4.8, z: -3.7, ry: F, pose: 'stand', ap: 1.6 }, { x: -3.2, z: 2.5, ry: B, pose: 'sit', h: 0.45 }], seats: [{ x: 3.2, z: -2.3, ry: 2.24, h: 0.45 }, { x: -4.8, z: 2.5, ry: B, h: 0.45 }] };
   },
   super(k, p) {
     for (let i = 0; i < 3; i++) goods(k, p, 5, 1.6, -5.4 + i * 2.6, -1.4, L, 4, true, i * 3);
-    for (let i = 0; i < 4; i++) { const x = -5.8 + i * 1.4; k.box(p, 1.2, 0.7, 0.9, '#a07a4a', x, 0, 3.4); for (let j = 0; j < 9; j++) k.ball(p, 0.11, ['#d94f3d', '#e8b04a', '#5aa06a', '#8a5a9a'][i], x - 0.4 + (j % 3) * 0.4, 0.8, 3.1 + Math.floor(j / 3) * 0.3); }
+    for (let i = 0; i < 4; i++) { // vegetable stands: KayKit crates of carrots, tomatoes, onions and potatoes
+      const x = -5.8 + i * 1.4;
+      if (kput(p, (['restaurant/crate_carrots', 'restaurant/crate_tomatoes', 'restaurant/crate_onions', 'restaurant/crate_potatoes'] as const)[i], x, 3.4, 0, 0.62, 0.5)) { k.box(p, 1.2, 0.5, 0.9, '#a07a4a', x, 0, 3.4); continue; }
+      k.box(p, 1.2, 0.7, 0.9, '#a07a4a', x, 0, 3.4); for (let j = 0; j < 9; j++) k.ball(p, 0.11, ['#d94f3d', '#e8b04a', '#5aa06a', '#8a5a9a'][i], x - 0.4 + (j % 3) * 0.4, 0.8, 3.1 + Math.floor(j / 3) * 0.3);
+    }
     for (const x of [3, 5.4]) { k.box(p, 1.6, 0.9, 0.7, '#ecebe6', x, 0, 1.6); k.box(p, 1.6, 0.04, 0.5, '#2a2a2a', x, 0.9, 1.6); monitor(k, p, x + 0.6, 0.94, 1.4, L); }
     k.box(p, 4, 0.9, 1.1, '#e9eef0', 4.2, 0, -4.2); k.box(p, 4, 0.05, 1.1, k.M('#cfe7f2', 0.2, 0.55), 4.2, 0.9, -4.2);
     poster(k, p, '野菜', -5, 2.6, 4.9, 1.2, 0.5, '#5aa06a', '#ffffff', B);
@@ -231,6 +240,10 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     k.box(p, 6, 0.4, 4.2, '#c9b77a', -4, 0, 2.1); k.box(p, 6.1, 0.06, 4.3, '#5a3a24', -4, 0.4, 2.1); // 座敷
     for (const x of [-5.5, -2.5]) { k.box(p, 1.4, 0.32, 0.9, '#6a4428', x, 0.4, 2.1); for (const sx of [-0.45, 0.45]) for (const z of [1.25, 2.95]) zabuton(k, p, x + sx, z, '#3a4a6a', 0.46); }
     for (let i = 0; i < 5; i++) { k.cyl(p, 0.22, 0.22, 0.5, k.M('#d23a2a', 0.8), -4 + i * 2.4, 2.4, -1.5, 10); k.box(p, 0.02, 0.4, 0.02, '#222', -4 + i * 2.4, 2.9, -1.5); }
+    // KayKit dishes on the counter and on the 座敷 tables, a pot of stew at the end of the counter
+    for (let i = 0; i < 6; i++) kput(p, (['restaurant/food_stew', 'restaurant/bowl', 'restaurant/food_dinner'] as const)[i % 3], -2 + i * 1.2, -2.85, i, 0.45, 1.12);
+    kput(p, 'restaurant/pot_A_stew', 4.4, -3.05, 0, 0.6, 1.12);
+    for (const x of [-5.5, -2.5]) { kput(p, 'restaurant/food_dinner', x - 0.3, 2.1, 0, 0.5, 0.72); kput(p, 'restaurant/food_stew', x + 0.35, 2.1, 1, 0.5, 0.72); }
     k.box(p, 1.6, 1.4, 0.04, '#26334f', 5.6, 1.4, -4.85); poster(k, p, '本日のおすすめ\nぶり大根', 3.4, 2.1, -4.6, 1.2, 0.8, '#1b1b1b', '#f3ead2');
     return { raised: [[-7, 0, -1, 4.2, 0.46]], W: 14, D: 10, H: 3.4, floor: 'wood', wall: '#6a4a33', spots: [{ x: 1, z: -3.9, ry: F, pose: 'work', ap: 1.8 }, { x: -2.95, z: 1.25, ry: F, pose: 'kneel', h: 0.46, meet: { x: -2.05, z: 1.25, ry: F, h: 0.46, floor: true } }, { x: -5.05, z: 2.95, ry: B, pose: 'kneel', h: 0.46, meet: { x: -5.95, z: 2.95, ry: B, h: 0.46, floor: true } }, { x: 0.4, z: -2.2, ry: B, pose: 'sit', h: 0.72 }], seats: [{ x: -2.05, z: 1.25, ry: F, h: 0.46, floor: true }, { x: -5.95, z: 2.95, ry: B, h: 0.46, floor: true }, { x: 2.8, z: -2.2, ry: B, h: 0.72 }, { x: 4, z: -2.2, ry: B, h: 0.72 }] };
   },
@@ -262,6 +275,7 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     k.cyl(p, 0.3, 0.3, 0.06, '#ffffff', -4.5, 2.4, -4.9, 16).rotation.x = Math.PI / 2;
     const kana = 'あいうえお\nかきくけこ\nさしすせそ\nたちつてと'; poster(k, p, kana, -6.94, 1.7, 0, 1.6, 1.6, '#fffaf0', '#7a2e3a', L);
     plant(k, p, 6.3, 4);
+    for (const x of [-4.6, 4.6]) kput(p, 'furniture/cabinet_medium_decorated', x, -4.66); // KayKit bookcases
     ceilingLights(k, p, 3, 3);
     return { W: 14, D: 10, H: 3, floor: 'wood', wall: '#efeadc', spots: [{ x: 0, z: -4.1, ry: F, pose: 'stand', ap: 1.6 }, { x: 4.1, z: 1.75, ry: B, pose: 'sit', h: 0.45 }, { x: -1.3, z: -0.35, ry: B, pose: 'sit', h: 0.45 }], seats: seats.filter((_, i) => i !== 6 && i !== 1) };
   },
@@ -294,6 +308,7 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     poster(k, p, 'レジ', 5.2, 0.6, 1.97, 0.8, 0.35, '#1f3b6b', '#ffffff', B);
     for (const [x, c] of [[-6.2, '#31507a'], [-5.4, '#a8553f']] as const) { k.cyl(p, 0.16, 0.19, 0.7, c, x, 0.9, 3.9, 8); k.cyl(p, 0.12, 0.14, 0.75, '#3a3a3a', x, 0.15, 3.9, 8); k.ball(p, 0.12, '#e8e2d6', x, 1.74, 3.9, 1); k.box(p, 0.5, 0.15, 0.5, '#d9d3c6', x, 0, 3.9); }
     plant(k, p, 6.3, 4.2); ceilingLights(k, p, 3, 3);
+    kput(p, 'furniture/armchair_pillows', 6.3, -1.6, -Math.PI / 2); kput(p, 'furniture/rug_rectangle_stripes_A', 0.8, 3.4, 0, 1, 0.01); kput(p, 'furniture/cactus_medium_A', -6.4, -3.6);
     return { W: 14, D: 10, H: 3, floor: 'wood', wall: '#f3ede4', spots: [{ x: 5.2, z: 3.4, ry: B, pose: 'stand', ap: 2 }, { x: -1, z: 3.2, ry: F, pose: 'stand' }], seats: [],
       acts: [{ id: 'clothes', label: '服を見る', x: -1.3, z: 1.2, w: 7.6, d: 0.5, h: 1.6, at: [-1.3, 0.1] }, { id: 'fitting', label: '試着室', x: 4.9, z: -4, w: 1.9, d: 1.7, h: 2.2, at: [4.9, -2.6] }] };
   },
@@ -311,6 +326,7 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     poster(k, p, 'ヘアカタログ', 4.6, 1.7, -4.95, 1.6, 0.4, '#ffffff', '#2b2b2b');
     poster(k, p, 'カット 3,200円\nカラー 4,800円', 0.5, 2.2, -4.95, 2.4, 0.9, '#2b2b2b', '#ffffff');
     windowWall(k, p, -2.5, -4.96, 2.4, 1.3, 0, 1); plant(k, p, 6.3, 4.2); plant(k, p, -6.3, -4.3); ceilingLights(k, p, 3, 3);
+    kput(p, 'furniture/lamp_standing', 6.4, -4.4); kput(p, 'furniture/cactus_medium_A', 2.8, -4.5); kput(p, 'furniture/pictureframe_large_A', 6.99, -1, -Math.PI / 2, 1, 1.8); kput(p, 'furniture/rug_oval_A', 4.6, -3.6, 0, 0.8, 0.01);
     return { W: 14, D: 10, H: 3, floor: 'wood', wall: '#f5f3ee', spots: [{ x: -4.4, z: -1.2, ry: F, pose: 'stand' }, { x: 4.6, z: 1.3, ry: B, pose: 'stand' }], seats: [{ x: 4.2, z: -4.5, ry: F, h: 0.45 }],
       acts: [{ id: 'salon', label: 'カット・カラー', x: -5.6, z: -2.6, w: 1, d: 1, h: 1.3, at: [-4.7, -2.6] }] };
   },

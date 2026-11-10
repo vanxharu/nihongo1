@@ -9,6 +9,7 @@ import { fallFor, makeFall } from './weather3d';
 import type { Season, Weather } from './lifeSystems';
 import { buildTown } from './buildings';
 import { pickSign } from './signs';
+import { loadKayKit } from './kaykit';
 import { Person, dressFor, lookFor, makeBike, passerby, type Look } from './rig';
 
 /** hour: time of day of the current quest (lighting, lamps, lit windows). */
@@ -22,7 +23,17 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
   const arrive = useRef(onArrive); arrive.current = onArrive;
   const sign = useRef(onSign); sign.current = onSign;
 
+  const now = useRef({ target, hour, bike, walkTo }); now.current = { target, hour, bike, walkTo };
   useEffect(() => {
+    // cars, benches and bins are KayKit models: load them first (once), then build the town
+    let stop: (() => void) | undefined, dead = false;
+    void loadKayKit().then(() => {
+      if (dead) return; stop = start();
+      const p = now.current, a = api.current; if (!a) return;
+      a.mark(p.target); a.time(p.hour); a.bike(p.bike); if (p.walkTo) a.walk(p.walkTo.place);
+    });
+    return () => { dead = true; stop?.(); };
+    function start(): (() => void) | undefined {
     const v = mount3d(host.current!, '#c9dbe6');
     if (!v) { onFail(); return; }
     const { scene, camera, renderer } = v, k = makeKit();
@@ -161,6 +172,7 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
     });
 
     return () => { alive = false; controls.dispose(); v.dispose(); ac?.close().catch(() => {}); api.current = null; };
+    }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { api.current?.mark(target); }, [target]);

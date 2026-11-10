@@ -10,6 +10,7 @@ const Interior3D = lazy(() => import('./Interior3D'));
 import { startMusic, stopMusic } from './lifeMusic';
 import { hourOf } from './life3d';
 import { signInfo } from './signData';
+import { loadKayKit } from './kaykit';
 import { voiceOf } from './lifeVoices';
 import { AvatarEditor, ClothesShop, SalonPanel, WardrobePanel } from './LifeAvatar';
 import { START_OWNED, START_WEAR, WEAR, WEAR_GIFTS, avatarLook, fixAvatar, fixWearing, lookKey, occasionBonus, remark, toggleWear, weatherEffect, type Avatar, type Wear, type Wearing } from './lifeWardrobe';
@@ -319,6 +320,7 @@ function NpcTalk({ who, place, save, onClose, onChat, onLine, cinematic, onWord,
 
 export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity: string, amount: number) => boolean }) {
   const [save, setSave] = useState<Save>(load);
+  useEffect(() => { void loadKayKit(); }, []); // KayKit models: fetch while the player is still reading the menu
   const [nameDraft, setNameDraft] = useState('');
   const [jaDraft, setJaDraft] = useState('');
   const [jobDraft, setJobDraft] = useState<LifeJob>('kojo');

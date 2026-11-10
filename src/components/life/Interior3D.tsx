@@ -7,6 +7,7 @@ import { Person, lookFor, type Look } from './rig';
 import { ROOMS, workPiece, type Spot } from './rooms';
 import { collectSignHits, pickSign, signMark } from './signs';
 import { NavGrid } from './navGrid';
+import { loadKayKit } from './kaykit';
 import { fallFor, makeFall } from './weather3d';
 import { mountShop, type ShopHud } from './shop3d';
 import { SHOP, type Item } from './lifeSystems';
@@ -41,7 +42,17 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
   const cb = useRef({ onTalk, onExit, onRest, onPick, onShopHud, onShopDone, onSign, onUse }); cb.current = { onTalk, onExit, onRest, onPick, onShopHud, onShopDone, onSign, onUse };
   const api = useRef<{ time: (h: number) => void; go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void; work: (w: Props['work']) => void; shop: (w: Props['shop']) => void; look: (l: Look | undefined) => void } | null>(null);
 
+  const now = useRef({ quest, hour, focus, work, shop, goTo }); now.current = { quest, hour, focus, work, shop, goTo };
   useEffect(() => {
+    // the KayKit furniture is loaded first (once, ~1 MB), then the room is built; props that changed meanwhile are applied after
+    let stop: (() => void) | undefined, dead = false;
+    void loadKayKit().then(() => {
+      if (dead) return; stop = start();
+      const p = now.current, a = api.current; if (!a) return;
+      a.mark(p.quest); a.time(p.hour); a.focus(p.focus); a.work(p.work ?? null); if (p.shop) a.shop(p.shop); if (p.goTo) a.go(p.goTo.who);
+    });
+    return () => { dead = true; stop?.(); };
+    function start(): (() => void) | undefined {
     const k = makeKit(), info = LIFE_PLACES[place];
     const room = new THREE.Group();
     const spec = ROOMS[place](k, room);
@@ -250,6 +261,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
     });
 
     return () => { shopCtl?.dispose(); controls.dispose(); v.dispose(); api.current = null; };
+    }
   }, [place, npcs.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { api.current?.mark(quest); }, [quest, place]);

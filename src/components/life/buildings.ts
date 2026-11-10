@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
 import { FLOORS, bake, plainJa, type Kit } from './life3d';
 import type { Season } from './lifeSystems';
+import { kput } from './kaykit';
 import { collectSignHits, kanban, placeSigns, roadSigns, signMark } from './signs';
 import { EXTENT, LOTS, RAIL_Z, ROADS, ROAD_HALF, inLot, lotFrame, onRoad } from './townLayout';
 
@@ -358,6 +359,9 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring')
     // street furniture in front: vending machines, planters
     if (id === 'konbini' || id === 'station') { vending(k, g, l.w / 2 - 0.8, l.d / 2 + 0.42); vending(k, g, l.w / 2 - 1.9, l.d / 2 + 0.42, 0, '#f4f4f2'); }
     if (id === 'super') vending(k, g, -l.w / 2 + 3.2, l.d / 2 + 0.42, 0, '#2f6fb0');
+    // KayKit street bits: bins by the shops, bushes in front of the offices
+    if (id === 'konbini' || id === 'station' || id === 'super') { kput(g, 'city/trash_A', id === 'super' ? -l.w / 2 + 4.3 : l.w / 2 - 3, l.d / 2 + 0.5); kput(g, 'city/trash_B', id === 'super' ? -l.w / 2 + 4.9 : l.w / 2 - 3.6, l.d / 2 + 0.45); }
+    if (id === 'cityhall' || id === 'school' || id === 'clinic') for (const sx of [-1, 1]) for (const i of [0, 1, 2]) kput(g, 'city/bush', sx * (l.w / 2 - 0.8 - i * 1.1), l.d / 2 + 0.55, i, 0.8);
     if (id === 'fukuya' || id === 'biyoin' || id === 'clinic' || id === 'post' || id === 'school') for (const sx of [-1, 1]) pot(k, g, sx * (l.w / 2 - 0.5), l.d / 2 + 0.6, 1.3, ['#f06a9a', '#f7d046'][sx > 0 ? 0 : 1]);
     const entry = ENTRY[id]; if (entry) doors[id] = makeDoor(k, g, l.d, entry(l.w));
     const hit = new THREE.Mesh(new THREE.BoxGeometry(l.w + 1, l.h + 2, l.d + 2), k.M('#000')); hit.position.set(f.center[0], (l.h + 2) / 2, f.center[1]); hit.rotation.y = f.ry; hit.visible = false; hit.userData.place = id; scene.add(hit); hits.push(hit);
@@ -405,6 +409,8 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring')
     for (let i = 0; i < 9; i++) k.box(bar, 0.5, 0.1, 0.1, i % 2 ? '#1b1b1b' : '#f6c700', 0.25 + i * 0.5, -0.05, 0);
     k.box(g, 0.5, 1.1, 0.4, '#8b8d8f', 0.15, 0, 0);
   }
+  // benches at the two bus stops (バス停)
+  kput(stat, 'city/bench', 33, -(ROAD_HALF + 1.5), 0); kput(stat, 'city/bench', 31.3, 40 + ROAD_HALF + 1.5, Math.PI);
   roadSigns(k, stat);
   const signHits = collectSignHits(stat, scene);
   bake(stat);
