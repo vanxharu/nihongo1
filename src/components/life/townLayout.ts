@@ -85,3 +85,16 @@ export function pathTo(pos: V2, b: LifePlace): V2[] {
   const B = lotFrame(LOTS[b]), s = nearestStreet(pos);
   return [s, ...route(s, B.street).slice(1), B.door];
 }
+
+/** Walk along the right-hand edge of the street (no pavements in small Japanese streets), not down the middle.
+ *  Every street point is pushed `off` metres to the right of travel; corners combine both legs. The door stays put. */
+export function keepSide(path: V2[], off = 3): V2[] {
+  const right = (a: V2, b: V2): V2 => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); return l ? [-dz / l, dx / l] : [0, 0]; };
+  return path.map((p, i) => {
+    if (i === path.length - 1 && !onRoad(p[0], p[1])) return p;
+    const rin = i > 0 ? right(path[i - 1], p) : null, rout = i < path.length - 1 ? right(p, path[i + 1]) : null;
+    const same = rin && rout && Math.abs(rin[0] - rout[0]) < 1e-6 && Math.abs(rin[1] - rout[1]) < 1e-6;
+    const r: V2 = same || !rin ? rout! : !rout ? rin : [rin[0] + rout[0], rin[1] + rout[1]];
+    return [p[0] + r[0] * off, p[1] + r[1] * off];
+  });
+}

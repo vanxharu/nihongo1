@@ -301,6 +301,11 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const update = (p: Partial<Save>) => setSave(s => { const n = { ...s, ...p }; store(n); return n; });
 
   const next = LIFE_SCENES.find(s => !save.done.includes(s.id)) || null;
+  // In-game clock: starts at the quest's time, then 1 real second = 1 game minute (the sky follows it).
+  const [clock, setClock] = useState(() => hourOf(next?.time));
+  useEffect(() => { setClock(hourOf(next?.time)); }, [next?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = setInterval(() => { if (!document.hidden) setClock(c => (c + 1 / 60) % 24); }, 1000); return () => clearInterval(t); }, []);
+  const clockText = `${String(Math.floor(clock)).padStart(2, '0')}:${String(Math.floor((clock % 1) * 60)).padStart(2, '0')}`;
   const questNpc = next && inside === next.place ? sceneNpc(next) : null;
   const chapterDone = (c: number) => LIFE_SCENES.filter(s => s.chapter === c).every(s => save.done.includes(s.id));
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
@@ -324,7 +329,11 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
       setScene(personalize(next, save.nameJa, save.name));
     } else setTalk(who);
   };
-  const rest = () => { update({ stats: addStats(save.stats, { hp: 100 }) }); setToast('Bạn đã ngủ một giấc. Thể lực hồi đầy. (ゆっくり休みました)'); };
+  const rest = () => {
+    const night = clock >= 20 || clock < 5;
+    update({ stats: addStats(save.stats, { hp: 100 }) }); setClock(c => (night ? 7 : (c + 1) % 24));
+    setToast(night ? 'Bạn ngủ một đêm ngon giấc, sáng rồi! Thể lực hồi đầy. (おはようございます)' : 'Bạn chợp mắt một lúc. Thể lực hồi đầy. (ゆっくり休みました)');
+  };
   const chatted = () => {
     update({ stats: addStats(save.stats, { ja: 1 }) });
     onStudyReward?.(`life-chat:${talk}:${new Date().toISOString().slice(0, 10)}`, 10);
@@ -373,8 +382,8 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const loading = <div className="absolute inset-0 grid place-items-center text-sm text-[var(--ui-muted)]">Đang dựng cảnh 3D…</div>;
   return (
     <div className="relative h-[calc(100dvh-64px)] min-h-[520px] overflow-hidden md:rounded-2xl">
-      {!no3d && !inside && <Suspense fallback={loading}><CityMap3D hour={hourOf(next?.time)} target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} onFail={() => setNo3d(true)} /></Suspense>}
-      {!no3d && inside && <Suspense fallback={loading}><Interior3D hour={hourOf(next?.time)} place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} focus={scene ? sceneNpc(scene) : talk} speak={speak} /></Suspense>}
+      {!no3d && !inside && <Suspense fallback={loading}><CityMap3D hour={clock} target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} onFail={() => setNo3d(true)} /></Suspense>}
+      {!no3d && inside && <Suspense fallback={loading}><Interior3D hour={clock} place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} focus={scene ? sceneNpc(scene) : talk} speak={speak} /></Suspense>}
       {no3d && <div className="absolute inset-0 bg-gradient-to-b from-sky-200 to-emerald-100" />}
 
       {/* HUD (hidden while talking: the conversation owns the screen) */}
@@ -387,6 +396,7 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
             <Bar icon={<Briefcase className="w-3 h-3" />} label="Uy tín" value={s.trust} tone="#3b82f6" />
             <Bar icon={<Languages className="w-3 h-3" />} label={`Tiếng Nhật ${jaLevel(s.ja)}`} value={s.ja % 120} max={120} tone="#10b981" text={`${s.ja}`} />
           </div>
+          <span className="font-mono text-sm font-bold tabular-nums text-slate-700" aria-label={`Giờ trong game ${clockText}`}>{clock >= 6 && clock < 18 ? '☀️' : '🌙'}{clockText}</span>
           <button type="button" onClick={() => { if (save.music) stopMusic(); else startMusic(); update({ music: !save.music }); }} className="rounded-lg p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer" aria-pressed={save.music} aria-label={save.music ? 'Tắt nhạc nền' : 'Bật nhạc nền'}>
             {save.music ? <Music className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>

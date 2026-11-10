@@ -5,7 +5,7 @@ import { EXTENT, ROADS } from './townLayout';
 // Small cars driving on the left (Japan), picking a random way at each intersection, steering smoothly into turns.
 
 type N = [number, number];
-const LANE = 1.7;
+const LANE = 1.4; // pedestrians keep to the street edge at 3 m, so they stay clear of the lane
 
 /** Neighbouring intersections / street ends along the grid. */
 export function neighbours([x, z]: N): N[] {
@@ -42,6 +42,7 @@ export class Car {
   root: THREE.Group;
   private prev: N; private cur: N; private next: N;
   private seed: number;
+  private v = 0;
   constructor(k: Kit, color: string, start: N, seed: number, taxi = false, private speed = 9) {
     this.root = carModel(k, color, taxi); this.seed = seed;
     this.prev = start; this.cur = neighbours(start)[0]; this.next = nextNode(this.prev, this.cur, this.rand());
@@ -49,7 +50,8 @@ export class Car {
     this.root.rotation.y = Math.atan2(this.cur[0] - this.prev[0], this.cur[1] - this.prev[1]);
   }
   private rand() { this.seed = (this.seed * 9301 + 49297) % 233280; return this.seed / 233280; }
-  update(dt: number) {
+  /** Brakes for people just ahead in its lane, and for a car ahead going the same way (crossing cars are ignored so two can't block each other forever). */
+  update(dt: number, people: THREE.Vector3[] = [], cars: Car[] = []) {
     // aim at a point a few metres ahead on the lane; when close to the junction, aim into the next street (smooth turn)
     const p = this.root.position, [cx, cz] = lanePoint(this.prev, this.cur, 1);
     const toCorner = Math.hypot(cx - p.x, cz - p.z);
@@ -61,7 +63,11 @@ export class Car {
     const want = Math.atan2(aim[0] - p.x, aim[1] - p.z);
     let d = want - this.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     this.root.rotation.y += Math.max(-2.2 * dt, Math.min(2.2 * dt, d));
-    const v = this.speed * (Math.abs(d) > 0.4 ? 0.55 : 1); // slow down in turns
-    p.x += Math.sin(this.root.rotation.y) * v * dt; p.z += Math.cos(this.root.rotation.y) * v * dt;
+    const fx = Math.sin(this.root.rotation.y), fz = Math.cos(this.root.rotation.y);
+    const inLane = (o: THREE.Vector3, reach: number) => { const rx = o.x - p.x, rz = o.z - p.z, ahead = rx * fx + rz * fz; return ahead > 0.5 && ahead < reach && Math.abs(rx * fz - rz * fx) < 1.3; };
+    const blocked = people.some(o => inLane(o, 7)) || cars.some(c => c !== this && Math.cos(c.root.rotation.y - this.root.rotation.y) > 0.5 && inLane(c.root.position, 6));
+    const target = blocked ? 0 : this.speed * (Math.abs(d) > 0.4 ? 0.55 : 1); // stop for people / the car ahead, slow down in turns
+    this.v += (target - this.v) * Math.min(1, dt * (blocked ? 6 : 1.5));
+    p.x += fx * this.v * dt; p.z += fz * this.v * dt;
   }
 }

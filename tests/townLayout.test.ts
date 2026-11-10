@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LOTS, lotBoxes, lotFrame, onRoad, pathTo, route, walkPath, type V2 } from '../src/components/life/townLayout';
+import { LOTS, keepSide, lotBoxes, lotFrame, onRoad, pathTo, route, walkPath, type V2 } from '../src/components/life/townLayout';
 
 test('lots do not overlap each other or the streets', () => {
   const boxes = lotBoxes();
@@ -23,4 +23,11 @@ test('paths follow the streets: every leg is axis-aligned and stays on a road', 
   // shortest: same street → straight along it
   assert.deepEqual(route([-20, 0], [20, 0]), [[-20, 0], [0, 0], [20, 0]]);
   assert.ok(pathTo([10, -3], 'konbini').length >= 2);
+});
+
+test('pedestrians keep to the right-hand edge of the street', () => {
+  const p = keepSide([[-20, 0], [0, 0], [0, -20]]); // east, then turn north-ish (−z)
+  assert.deepEqual(p[0], [-20, 3]);           // heading +x: right is +z
+  for (const [x, z] of p) assert.ok(onRoad(x, z), `off road at ${x},${z}`);
+  assert.ok(Math.abs(p[1][0]) === 3 && Math.abs(p[1][1]) === 3, 'corner is offset on both legs');
 });

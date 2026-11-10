@@ -132,16 +132,27 @@ export function mount3d(el: HTMLElement, sky: string) {
       ray.setFromCamera(ptr, camera); cb(ray);
     });
   };
-  /** Sun (or moon) + sky light for the hour; indoors the room lights keep it bright. `size` = half-extent of the shadow box. */
+  /** Sun (or moon) + sky light; `set(hour)` re-lights the scene as the clock runs. Indoors the room lights keep it bright. */
   const daylight = (size: number, o: { warm?: boolean; hour?: number; indoor?: boolean } = {}) => {
-    const s = skyAt(o.hour ?? 12), dim = o.indoor ? 0.6 : 1;
-    if (!o.indoor || s.night) scene.background = new THREE.Color(o.indoor ? '#1b1f27' : s.sky);
-    const hemi = new THREE.HemisphereLight(o.warm ? '#ffe8c8' : o.indoor ? '#e9e6e0' : s.hemi[0], o.warm ? '#5a3a24' : o.indoor ? '#6b665c' : s.hemi[1], o.indoor ? (o.warm ? 0.9 : 1.1) : s.hemi[2]);
-    const sun = new THREE.DirectionalLight(o.warm ? '#ffd8a8' : o.indoor && s.night ? '#fff0d8' : s.sun, o.indoor && s.night ? 0.9 : (o.warm ? 1.3 : s.sunI) * (o.indoor ? Math.max(dim, 0.8) : 1));
-    sun.position.set(size * 0.6, size * (o.indoor ? 1.2 : s.elev), size * 0.8); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+    const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight();
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 1, far: size * 4 });
-    scene.add(hemi, sun, sun.target); return { ...s, sun, hemi };
+    scene.add(hemi, sun, sun.target);
+    const set = (h: number) => {
+      const s = skyAt(h);
+      if (o.indoor) {
+        scene.background = new THREE.Color('#1b1f27');
+        hemi.color.set(o.warm ? '#ffe8c8' : '#e9e6e0'); hemi.groundColor.set(o.warm ? '#5a3a24' : '#6b665c'); hemi.intensity = o.warm ? 0.9 : 1.1;
+        sun.color.set(o.warm ? '#ffd8a8' : '#fff0d8').lerp(new THREE.Color(s.sun), 0.3 * (1 - s.glow)); sun.intensity = o.warm ? 1.3 : 1.7 - 0.7 * s.glow; // daylight through the windows fades, ceiling lights stay
+        sun.position.set(size * 0.6, size * 1.2, size * 0.8);
+      } else {
+        scene.background = new THREE.Color(s.sky); if (scene.fog) (scene.fog as THREE.Fog).color.set(s.sky);
+        hemi.color.set(s.hemi[0]); hemi.groundColor.set(s.hemi[1]); hemi.intensity = s.hemi[2];
+        sun.color.set(s.sun); sun.intensity = s.sunI; sun.position.set(size * 0.6, size * s.elev, size * 0.8);
+      }
+      return s;
+    };
+    return { ...set(o.hour ?? 12), sun, hemi, set };
   };
   const dispose = () => { cancelAnimationFrame(raf); ro.disconnect(); disposeScene(scene); renderer.dispose(); renderer.domElement.remove(); };
   return { renderer, scene, camera, loop, onClick, daylight, dispose };
@@ -150,10 +161,26 @@ export function mount3d(el: HTMLElement, sky: string) {
 /** "Ngày 1 · 07:30" → 7.5 (noon when the text has no time). */
 export const hourOf = (time?: string) => { const m = time?.match(/(\d{1,2}):(\d{2})/); return m ? +m[1] + +m[2] / 60 : 12; };
 
-/** Sky, sun and ambient light for an hour of the day; `night` turns on lamps and lit windows. */
-export function skyAt(h: number) {
-  if (h < 5.5 || h >= 19) return { sky: '#101a30', sun: '#a9b8ff', sunI: 0.45, elev: 1.1, hemi: ['#40507a', '#15161d', 0.6] as const, night: true, dusk: false };
-  if (h >= 16.5) return { sky: '#e9c3a0', sun: '#ffb37a', sunI: 1.3, elev: 0.4, hemi: ['#ecd2bb', '#5f5446', 0.95] as const, night: false, dusk: true };
-  if (h < 8) return { sky: '#d6dfe6', sun: '#ffd9b0', sunI: 1.7, elev: 0.45, hemi: ['#e6e2dc', '#6b6a5a', 1.0] as const, night: false, dusk: false };
-  return { sky: '#c9dbe6', sun: '#fff1dc', sunI: 2.1, elev: 1.2, hemi: ['#dfe9f3', '#7b7f6a', 1.15] as const, night: false, dusk: false };
+// Key moments of the day: [hour, sky, sun colour, sun strength, sun height, sky light, ground light, ambient strength, glow (lamps/windows on)]
+type Key = [number, string, string, number, number, string, string, number, number];
+const NIGHT: Omit<Key, 0> = ['#101a30', '#a9b8ff', 0.45, 1.1, '#40507a', '#15161d', 0.6, 1] as unknown as Omit<Key, 0>;
+const KEYS: Key[] = [
+  [0, ...NIGHT] as unknown as Key, [5, ...NIGHT] as unknown as Key,
+  [6.5, '#d8c4bb', '#ffc08a', 1.1, 0.3, '#e0d4cc', '#5f5a52', 0.85, 0.35],
+  [8, '#d6dfe6', '#ffd9b0', 1.7, 0.6, '#e6e2dc', '#6b6a5a', 1.0, 0],
+  [10, '#c9dbe6', '#fff1dc', 2.1, 1.2, '#dfe9f3', '#7b7f6a', 1.15, 0],
+  [16, '#c9dbe6', '#fff1dc', 2.1, 1.2, '#dfe9f3', '#7b7f6a', 1.15, 0],
+  [17.5, '#e9c3a0', '#ffb37a', 1.3, 0.4, '#ecd2bb', '#5f5446', 0.95, 0.3],
+  [19, '#2c2c4c', '#c08a8a', 0.6, 0.25, '#5a5070', '#1d1b22', 0.7, 0.85],
+  [20, ...NIGHT] as unknown as Key, [24, ...NIGHT] as unknown as Key,
+];
+const mix = (a: string, b: string, t: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+
+/** Sky, sun and ambient light for any hour, blended smoothly between the key moments; `glow` 0..1 turns on lamps and lit windows. */
+export function skyAt(hour: number) {
+  const h = ((hour % 24) + 24) % 24;
+  const i = KEYS.findIndex((k, j) => j < KEYS.length - 1 && h >= k[0] && h <= KEYS[j + 1][0]), a = KEYS[i], b = KEYS[i + 1];
+  const t = (h - a[0]) / (b[0] - a[0] || 1), n = (x: number, y: number) => x + (y - x) * t;
+  const glow = n(a[8], b[8]);
+  return { sky: mix(a[1], b[1], t), sun: mix(a[2], b[2], t), sunI: n(a[3], b[3]), elev: n(a[4], b[4]), hemi: [mix(a[5], b[5], t), mix(a[6], b[6], t), n(a[7], b[7])] as const, glow, night: glow > 0.5, dusk: h >= 16 && h < 19 };
 }

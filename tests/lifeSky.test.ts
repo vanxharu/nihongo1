@@ -12,3 +12,13 @@ test('scene times parse to hours and map to day, dusk and night', () => {
   for (const s of LIFE_SCENES) assert.ok(/\d{1,2}:\d{2}/.test(s.time), `${s.id} has no clock time`);
   assert.ok(LIFE_SCENES.some(s => skyAt(hourOf(s.time)).night), 'the story has at least one night scene');
 });
+
+test('the sky changes smoothly: no jumps between consecutive minutes', () => {
+  let prev = skyAt(0);
+  for (let m = 1; m <= 24 * 60; m++) {
+    const s = skyAt(m / 60);
+    assert.ok(Math.abs(s.sunI - prev.sunI) < 0.05 && Math.abs(s.glow - prev.glow) < 0.05, `jump at ${m / 60}h`);
+    prev = s;
+  }
+  assert.deepEqual(skyAt(25), skyAt(1));
+});

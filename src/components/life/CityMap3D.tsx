@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { LOTS, lotFrame, pathTo, type V2 } from './townLayout';
+import { LOTS, keepSide, lotFrame, pathTo, type V2 } from './townLayout';
 import { type LifePlace } from '../../data/lifeStory';
 import { makeKit, mount3d } from './life3d';
 import { Car } from './traffic';
@@ -14,26 +14,27 @@ const v3 = ([x, z]: V2) => new THREE.Vector3(x, 0, z);
 
 export default function CityMap3D({ hour, target, current, onArrive, walkTo, onFail }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ walk: (p: LifePlace) => void; mark: (p: LifePlace | null) => void } | null>(null);
+  const api = useRef<{ walk: (p: LifePlace) => void; mark: (p: LifePlace | null) => void; time: (h: number) => void } | null>(null);
   const arrive = useRef(onArrive); arrive.current = onArrive;
 
   useEffect(() => {
     const v = mount3d(host.current!, '#c9dbe6');
     if (!v) { onFail(); return; }
     const { scene, camera, renderer } = v, k = makeKit();
-    const { sun, sky, night, dusk } = v.daylight(45, { hour });
-    scene.fog = new THREE.Fog(sky, night ? 60 : 90, night ? 170 : 230);
+    scene.fog = new THREE.Fog('#c9dbe6', 90, 230);
+    const light = v.daylight(45, { hour });
     const { hits, train } = buildTown(k, scene);
-    // evening / night: windows, lamps, signs and headlights glow (every faintly-emissive material is a light source)
-    if (night || dusk) scene.traverse(o => {
-      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      if (m?.isMeshStandardMaterial && !m.map && m.emissiveIntensity > 0.01 && m.emissiveIntensity <= 0.6) { if (m.emissive.getHex() !== 0xc0392b) m.emissive.set('#ffd59a'); m.emissiveIntensity = night ? 1.1 : 0.45; }
-    });
 
     // traffic: a few small cars and a taxi on the left lane
     const cars = ([['#e8e6e1', [-75, 0]], ['#9aa3ab', [0, -75]], ['#2f4f6f', [75, 40]], ['#8a2f2f', [45, 75]], ['#1b1b1b', [-45, -75], true]] as [string, [number, number], boolean?][])
       .map(([c, start, taxi], i) => { const car = new Car(k, c, start, i * 31 + 7, taxi); scene.add(car.root); return car; });
-    if (night) cars.forEach(c => c.root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.isMeshStandardMaterial && m.emissiveIntensity > 0.1 && m.emissiveIntensity <= 0.3) m.emissiveIntensity = 1.6; }));
+    // windows, lamps, signs and headlights: every faintly-emissive material lights up as it gets dark
+    const glowing = new Map<THREE.MeshStandardMaterial, { c: THREE.Color; i: number; red: boolean }>();
+    scene.traverse(o => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m?.isMeshStandardMaterial && !m.map && m.emissiveIntensity > 0.01 && m.emissiveIntensity <= 0.6 && !glowing.has(m)) glowing.set(m, { c: m.emissive.clone(), i: m.emissiveIntensity, red: m.emissive.getHex() === 0xc0392b });
+    });
+    const warm = new THREE.Color('#ffd59a');
 
     // player stands at the door of where they are
     const me = new Person(k, lookFor('me', 'town'));
@@ -41,7 +42,15 @@ export default function CityMap3D({ hour, target, current, onArrive, walkTo, onF
     me.root.position.set(start.door[0], 0, start.door[1]); me.setHeading(start.ry + Math.PI); scene.add(me.root);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 24), new THREE.MeshBasicMaterial({ color: '#2dd4bf', transparent: true, opacity: 0.85 }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; me.root.add(ring); // which one is me among the passers-by
-    if (night) { const lamp = new THREE.PointLight('#ffd8a0', 120, 40, 2); lamp.position.set(0, 7, 0); me.root.add(lamp); } // street lighting around the player
+    const lamp = new THREE.PointLight('#ffd8a0', 0, 40, 2); lamp.position.set(0, 7, 0); me.root.add(lamp); // street lighting around the player at night
+    let elev = 1.2, lastH = -1;
+    const applyTime = (h: number) => {
+      if (Math.abs(h - lastH) < 0.01) return; lastH = h;
+      const s = light.set(h); elev = s.elev; lamp.intensity = 120 * s.glow;
+      const fog = scene.fog as THREE.Fog; fog.near = 90 - 30 * s.glow; fog.far = 230 - 60 * s.glow;
+      for (const [m, b] of glowing) { if (!b.red) m.emissive.copy(b.c).lerp(warm, s.glow); m.emissiveIntensity = b.i + (b.i > 0.15 && b.i <= 0.3 ? 1.6 : 1.1) * s.glow; }
+    };
+    applyTime(hour);
 
     // passers-by walking between places
     let alive = true;
@@ -49,7 +58,7 @@ export default function CityMap3D({ hour, target, current, onArrive, walkTo, onF
     const walkers = Array.from({ length: 7 }, (_, i) => {
       const p = new Person(k, passerby(i * 7 + 3)), from = places[(i * 5) % places.length];
       const d = lotFrame(LOTS[from]).door; p.root.position.set(d[0] + (i % 3), 0, d[1]); scene.add(p.root);
-      const next = () => alive && p.go(pathTo([p.root.position.x, p.root.position.z], places[Math.floor(Math.random() * places.length)]).map(v3), () => setTimeout(next, 1500 + Math.random() * 4000), 1.3 + Math.random() * 0.4);
+      const next = () => alive && p.go(keepSide(pathTo([p.root.position.x, p.root.position.z], places[Math.floor(Math.random() * places.length)])).map(v3), () => setTimeout(next, 1500 + Math.random() * 4000), 1.3 + Math.random() * 0.4);
       setTimeout(next, i * 700);
       return p;
     });
@@ -65,7 +74,8 @@ export default function CityMap3D({ hour, target, current, onArrive, walkTo, onF
     let markPlace: LifePlace | null = null;
 
     api.current = {
-      walk: p => me.go(pathTo([me.root.position.x, me.root.position.z], p).map(v3), () => { me.setHeading(lotFrame(LOTS[p]).ry + Math.PI); arrive.current(p); }),
+      time: applyTime,
+      walk: p => me.go(keepSide(pathTo([me.root.position.x, me.root.position.z], p)).map(v3), () => { me.setHeading(lotFrame(LOTS[p]).ry + Math.PI); arrive.current(p); }),
       mark: p => { markPlace = p; marker.visible = !!p; },
     };
     v.onClick(ray => {
@@ -76,13 +86,13 @@ export default function CityMap3D({ hour, target, current, onArrive, walkTo, onF
 
     const off = new THREE.Vector3();
     v.loop((dt, t) => {
-      me.update(dt, t); walkers.forEach(w => w.update(dt, t)); cars.forEach(c => c.update(dt));
+      me.update(dt, t); walkers.forEach(w => w.update(dt, t)); const people = [me.root.position, ...walkers.map(w => w.root.position)]; cars.forEach(c => c.update(dt, people, cars));
       if (markPlace) { const l = LOTS[markPlace], c = lotFrame(l).center; marker.position.set(c[0], l.h + 6.5 + Math.sin(t * 3) * 0.5, c[1]); marker.rotation.y += dt * 2; }
       train.position.x += dt * 22; if (train.position.x > 200) train.position.x = -260;
       // camera keeps its orbit angle and follows the player; the sun's shadow box follows too
       off.copy(camera.position).sub(controls.target);
       controls.target.lerp(me.root.position, 1 - Math.exp(-dt * 4)); camera.position.copy(controls.target).add(off);
-      sun.target.position.copy(controls.target); sun.position.copy(controls.target).add(new THREE.Vector3(27, 45 * (night ? 1.1 : dusk ? 0.35 : 1.2), 36));
+      light.sun.target.position.copy(controls.target); light.sun.position.copy(controls.target).add(new THREE.Vector3(27, 45 * elev, 36));
       controls.update();
     });
 
@@ -90,6 +100,7 @@ export default function CityMap3D({ hour, target, current, onArrive, walkTo, onF
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { api.current?.mark(target); }, [target]);
+  useEffect(() => { api.current?.time(hour); }, [hour]);
   useEffect(() => { if (walkTo) api.current?.walk(walkTo.place); }, [walkTo]); // new object per request, so the same place can be walked to again
 
   return <div ref={host} className="absolute inset-0 touch-none" aria-label="Bản đồ thị trấn 3D: kéo để xoay, bấm vào toà nhà để đi tới" role="application" />;

@@ -17,3 +17,19 @@ test('cars keep left and only follow streets', () => {
     prev = cur; cur = n;
   }
 });
+
+test('a car stops for a person standing in its lane and drives on when the way is clear', async () => {
+  const THREE = await import('three');
+  const { Car } = await import('../src/components/life/traffic');
+  const kit = { M: () => new THREE.MeshStandardMaterial(), box: () => new THREE.Mesh(), cyl: () => new THREE.Mesh() } as never;
+  const car = new Car(kit, '#fff', [-75, 0], 1);
+  for (let i = 0; i < 60; i++) car.update(0.05); // get going
+  const p = car.root.position, f = new THREE.Vector3(Math.sin(car.root.rotation.y), 0, Math.cos(car.root.rotation.y));
+  const person = p.clone().addScaledVector(f, 5);
+  for (let i = 0; i < 60; i++) car.update(0.05, [person]);
+  assert.ok(car.root.position.distanceTo(person) > 1, 'did not run the person over');
+  const stopped = car.root.position.clone(); car.update(0.05, [person]);
+  assert.ok(car.root.position.distanceTo(stopped) < 0.05, 'waits while blocked');
+  for (let i = 0; i < 40; i++) car.update(0.05);
+  assert.ok(car.root.position.distanceTo(stopped) > 2, 'drives on');
+});

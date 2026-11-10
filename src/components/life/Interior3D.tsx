@@ -21,7 +21,7 @@ interface Props {
 export default function Interior3D({ hour, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const cb = useRef({ onTalk, onExit, onRest }); cb.current = { onTalk, onExit, onRest };
-  const api = useRef<{ go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void } | null>(null);
+  const api = useRef<{ time: (h: number) => void; go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void } | null>(null);
 
   useEffect(() => {
     const k = makeKit(), info = LIFE_PLACES[place];
@@ -30,9 +30,17 @@ export default function Interior3D({ hour, place, npcs, quest, onTalk, onExit, o
     const v = mount3d(host.current!, spec.outdoor ? '#cfe1ea' : '#23272e');
     if (!v) { onFail(); return; }
     const { scene, camera, renderer } = v, { W, D, H } = spec;
-    const { night } = v.daylight(12, { warm: place === 'izakaya', hour, indoor: !spec.outdoor });
-    if (night && !spec.outdoor) { const w = k.M('#b9d6e6', 0.55) as THREE.MeshStandardMaterial; w.color.set('#1d2840'); w.emissive.set('#1d2840'); w.emissiveIntensity = 0.4; } // dark windows at night
-    if (night && spec.outdoor) { const l = new THREE.PointLight('#ffb070', 60, 20, 2); l.position.set(0, 4, 0); scene.add(l); } // lantern glow at the night shrine
+    const light = v.daylight(12, { warm: place === 'izakaya', hour, indoor: !spec.outdoor });
+    const win = k.M('#b9d6e6', 0.55) as THREE.MeshStandardMaterial, day = new THREE.Color('#b9d6e6'), dark = new THREE.Color('#1d2840');
+    const lantern = new THREE.PointLight('#ffb070', 0, 20, 2); lantern.position.set(0, 4, 0); scene.add(lantern);
+    let lastH = -1;
+    const applyTime = (h: number) => {
+      if (Math.abs(h - lastH) < 0.01) return; lastH = h;
+      const s = light.set(h);
+      win.color.copy(day).lerp(dark, s.glow); win.emissive.copy(win.color); win.emissiveIntensity = 0.55 - 0.15 * s.glow; // windows go dark outside at night
+      lantern.intensity = spec.outdoor ? 60 * s.glow : 0; // lantern glow at the night shrine
+    };
+    applyTime(hour);
     scene.add(room);
 
     // shell: floor, back + side walls with skirting, or open grounds outdoors
@@ -118,6 +126,7 @@ export default function Interior3D({ hour, place, npcs, quest, onTalk, onExit, o
     const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
     api.current = {
+      time: applyTime,
       go: goWho,
       mark: w => { markWho = w; marker.visible = !!w && !!people[w]; },
       focus: w => {
@@ -171,6 +180,7 @@ export default function Interior3D({ hour, place, npcs, quest, onTalk, onExit, o
   }, [place, npcs.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { api.current?.mark(quest); }, [quest, place]);
+  useEffect(() => { api.current?.time(hour); }, [hour]);
   useEffect(() => { if (goTo) api.current?.go(goTo.who); }, [goTo]);
   useEffect(() => { api.current?.focus(focus); }, [focus]);
   useEffect(() => { if (speak) api.current?.speak(speak.who, speak.seconds); }, [speak]);
