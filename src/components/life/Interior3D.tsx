@@ -7,6 +7,8 @@ import { Person, lookFor } from './rig';
 import { ROOMS, workPiece, type Spot } from './rooms';
 import { NavGrid } from './navGrid';
 import { fallFor, makeFall } from './weather3d';
+import { mountShop, type ShopHud } from './shop3d';
+import { SHOP, type Item } from './lifeSystems';
 import type { FieldJob, Season, Weather } from './lifeSystems';
 
 interface Props {
@@ -21,12 +23,16 @@ interface Props {
   /** 3D work shift round: three pieces at the work bench, `yes` is the right one; onPick reports the tap. */
   work?: { job: FieldJob; round: number; yes: number } | null;
   onPick?: (right: boolean) => void;
+  /** Shopping in the room (konbini / super): wallet = money the player may spend. */
+  shop?: { wallet: number } | null;
+  onShopHud?: (h: ShopHud) => void;
+  onShopDone?: (items: Item[], total: number) => void;
 }
 
-export default function Interior3D({ hour, season, weather, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak, work, onPick }: Props) {
+export default function Interior3D({ hour, season, weather, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak, work, onPick, shop, onShopHud, onShopDone }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const cb = useRef({ onTalk, onExit, onRest, onPick }); cb.current = { onTalk, onExit, onRest, onPick };
-  const api = useRef<{ time: (h: number) => void; go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void; work: (w: Props['work']) => void } | null>(null);
+  const cb = useRef({ onTalk, onExit, onRest, onPick, onShopHud, onShopDone }); cb.current = { onTalk, onExit, onRest, onPick, onShopHud, onShopDone };
+  const api = useRef<{ time: (h: number) => void; go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void; work: (w: Props['work']) => void; shop: (w: Props['shop']) => void } | null>(null);
 
   useEffect(() => {
     const k = makeKit(), info = LIFE_PLACES[place];
@@ -136,6 +142,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
     const pieces = new THREE.Group(); scene.add(pieces); pick.push(pieces);
     let working = false, yes = -1, answered = true, lifted: THREE.Object3D | null = null;
     const workCam = new THREE.Vector3(), workLook = new THREE.Vector3();
+    let shopCtl: ReturnType<typeof mountShop> | null = null, shopCam = false;
     const setWork = (w: Props['work']) => {
       pieces.clear(); lifted = null;
       if (!w || !spec.work) { if (working) { working = false; me.root.visible = true; controls.enabled = true; restoring = 1.5; } return; }
@@ -160,14 +167,24 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
         if (!shot) restoring = 1.5;
       },
       work: setWork,
+      shop: w => {
+        shopCtl?.dispose(); shopCtl = null; if (shopCam) { shopCam = false; controls.enabled = true; restoring = 1.5; }
+        if (!w || !spec.shop || (place !== 'konbini' && place !== 'super')) return;
+        shopCtl = mountShop({ k, scene, camera, me, clerk: people.tenin, spec: spec.shop, items: SHOP[place], wallet: w.wallet,
+          goTo: (x, z, then) => { me.root.position.y = 0; pending = null; me.go(via(clampIn(x, z)), then, 2.8); },
+          onHud: h => cb.current.onShopHud?.(h), onDone: (items, total) => cb.current.onShopDone?.(items, total) });
+        shopCtl.start();
+      },
       speak: (w, s) => { const p = w === 'me' ? me : people[w]; if (!p) return; p.talk(s); if (p !== me && spotOf[w]?.pose === 'stand') p.face(me.root.position.x, me.root.position.z); },
     };
     v.onClick(ray => {
       if (shot) return;
+      if (shopCtl?.click(ray)) return;
       const hit = ray.intersectObjects(pick, true)[0]; if (!hit) return;
       let o: THREE.Object3D | null = hit.object;
       while (o && o.userData.who === undefined && o.userData.act === undefined && o.userData.seat === undefined && o.userData.piece === undefined && o !== floor) o = o.parent;
       if (!o) return;
+      if (shopCtl && o.userData.who) return; // no chatting with a basket in hand
       if (working) { // during a shift only the pieces react
         if (o.userData.piece === undefined || answered) return;
         answered = true; lifted = o; cb.current.onPick?.(o.userData.piece === yes);
@@ -193,7 +210,12 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
       if (markWho && people[markWho]) { const p = people[markWho].root.position; marker.position.set(p.x, p.y + people[markWho].headY + 0.75 + Math.sin(t * 3) * 0.08, p.z); marker.rotation.y += dt * 2; }
       const f = 1 - Math.exp(-dt * 3);
       if (lifted) { lifted.position.y += dt * 0.9; lifted.scale.multiplyScalar(1 - dt * 1.2); }
-      if (working && !shot) {
+      shopCtl?.update(dt, t);
+      const sc = shopCtl?.cam();
+      if (sc && !shot) {
+        if (!shopCam) { shopCam = true; saved.pos.copy(camera.position); saved.target.copy(controls.target); controls.enabled = false; }
+        camera.position.lerp(sc.pos, f); controls.target.lerp(sc.look, f); camera.lookAt(controls.target);
+      } else if (working && !shot) {
         camera.position.lerp(workCam, f); controls.target.lerp(workLook, f); camera.lookAt(controls.target);
       } else if (shot) {
         const npc = people[shot], a = me.root.position, b = npc.root.position;
@@ -210,7 +232,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
       } else controls.update();
     });
 
-    return () => { controls.dispose(); v.dispose(); api.current = null; };
+    return () => { shopCtl?.dispose(); controls.dispose(); v.dispose(); api.current = null; };
   }, [place, npcs.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { api.current?.mark(quest); }, [quest, place]);
@@ -219,6 +241,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
   useEffect(() => { api.current?.focus(focus); }, [focus]);
   useEffect(() => { if (speak) api.current?.speak(speak.who, speak.seconds); }, [speak]);
   useEffect(() => { api.current?.work(work ?? null); }, [work]);
+  useEffect(() => { api.current?.shop(shop ?? null); }, [!!shop]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={host} className="absolute inset-0 touch-none" role="application" aria-label={`Bên trong ${LIFE_PLACES[place].name}: bấm vào người để nói chuyện, bấm ghế để ngồi, bấm 出口 để ra ngoài`} />;
 }

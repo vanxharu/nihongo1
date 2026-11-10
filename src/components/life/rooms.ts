@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { LifeJob, LifePlace } from '../../data/lifeStory';
 import { FLOORS, type Kit } from './life3d';
+import type { ShopSpec } from './shop3d';
 
 // Interiors at real scale (room 14 × 10 m, camera looks in from +z, exit at the front).
 // Each room lists where people stand / sit / work (`spots`, filled in order) and seats the player can use.
@@ -11,7 +12,7 @@ export type Pose = 'stand' | 'sit' | 'kneel' | 'work';
 export interface Spot { x: number; z: number; ry: number; pose: Pose; h?: number; ap?: number; meet?: Seat }
 export interface Seat { x: number; z: number; ry: number; h: number; floor?: boolean }
 /** raised: floor areas [x0, z0, x1, z1, height] the player steps up onto (座敷). */
-export interface RoomSpec { raised?: [number, number, number, number, number][]; W: number; D: number; H: number; floor: keyof typeof FLOORS; wall: string | THREE.Material; outdoor?: boolean; spots: Spot[]; seats: Seat[]; bed?: [number, number]; movers?: THREE.Object3D[];
+export interface RoomSpec { raised?: [number, number, number, number, number][]; W: number; D: number; H: number; floor: keyof typeof FLOORS; wall: string | THREE.Material; outdoor?: boolean; spots: Spot[]; seats: Seat[]; bed?: [number, number]; movers?: THREE.Object3D[]; shop?: ShopSpec;
   /** 3D work shift: where the player stands [x, z, facing] and the three spots [x, y, z] where pieces appear. */
   work?: { at: [number, number, number]; slots: [number, number, number][] } }
 
@@ -119,7 +120,8 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     k.box(p, 3, 0.05, 0.5, '#bdbab2', -5, 0.95, 3.9); stool(k, p, -5.8, 3.4); stool(k, p, -4.4, 3.4);
     poster(k, p, 'からあげ 220円', 4.2, 2.4, -4.2, 1.6, 0.5, '#d94f3d', '#ffffff');
     ceilingLights(k, p, 3);
-    return { W: 14, D: 10, H: 3, floor: 'tile', wall: '#f1f0ec', spots: [{ x: 4.2, z: -2.75, ry: F, pose: 'stand', ap: 2 }, { x: -0.6, z: -0.3, ry: R, pose: 'stand' }, { x: 1.2, z: 2.6, ry: B, pose: 'stand' }], seats: [{ x: -5.8, z: 3.2, ry: B, h: 0.72 }, { x: -4.4, z: 3.2, ry: B, h: 0.72 }] };
+    return { W: 14, D: 10, H: 3, floor: 'tile', wall: '#f1f0ec', spots: [{ x: 4.2, z: -2.75, ry: F, pose: 'stand', ap: 2 }, { x: -0.6, z: -0.3, ry: R, pose: 'stand' }, { x: 1.2, z: 2.6, ry: B, pose: 'stand' }], seats: [{ x: -5.8, z: 3.2, ry: B, h: 0.72 }, { x: -4.4, z: 3.2, ry: B, h: 0.72 }],
+      shop: { shelf: [-4.2, -3, -1.8].flatMap(x => [[x, 1.45, -1.6, x, -0.45], [x, 1.45, 1, x, 2.1]] as [number, number, number, number, number][]), till: [4.3, -0.7, B], counter: [4.3, 1.06, -1.7] } };
   },
   factory(k, p) {
     // conveyor with parts moving on it, two machines, crates, safety signs, break bench
@@ -197,7 +199,8 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     poster(k, p, '本日の特売！ たまご 198円', 0, 3.2, -4.95, 4.4, 0.6, '#d94f3d', '#ffffff');
     for (let i = 0; i < 4; i++) k.box(p, 0.5, 0.25, 0.35, '#c0392b', 6.3, i * 0.26, 3.6);
     ceilingLights(k, p, 3.6, 3);
-    return { W: 14, D: 10, H: 3.6, floor: 'tile', wall: '#f1eee8', spots: [{ x: 3.6, z: 1.6, ry: R, pose: 'stand', ap: 1.3 }, { x: -2.8, z: -3.6, ry: L, pose: 'stand' }, { x: 5.6, z: -3, ry: B, pose: 'stand' }], seats: [] };
+    return { W: 14, D: 10, H: 3.6, floor: 'tile', wall: '#f1eee8', spots: [{ x: 3, z: 0.8, ry: F, pose: 'stand', ap: 2 }, { x: -2.8, z: -3.6, ry: L, pose: 'stand' }, { x: 5.6, z: -3, ry: B, pose: 'stand' }], seats: [],
+      shop: { shelf: [-5.4, -2.8, -0.2].flatMap(x => [[x, 1.6, -2.6, x + 1, -2.6], [x, 1.6, -0.2, x + 1, -0.2]] as [number, number, number, number, number][]), till: [3, 2.7, B], counter: [3, 0.94, 1.6] } };
   },
   post(k, p) {
     k.box(p, 10, 1.05, 0.7, '#e2ddd3', 0, 0, -2.6); k.box(p, 10, 0.05, 0.8, '#b9b2a4', 0, 1.05, -2.6);

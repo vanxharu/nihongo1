@@ -3,8 +3,9 @@ import { Check, Mic, MicOff, Plus, Volume2, X } from 'lucide-react';
 import { useWordSpans } from '../exam/TappableJa';
 import SenseMeaning from '../ui/SenseMeaning';
 import type { Hit } from '../../utils/jaWords';
+import type { ShopHud } from './shop3d';
 import { playCorrectSound, playIncorrectSound, speakJapanese } from '../../utils/audio';
-import { BIN, COINS, PART, PAYSLIP, NET_PAY, SHOP, WORK, bondLevel, changeCoins, makeShift, makeWork, shiftAnswer, shiftPay, yenKanji, type Bin, type FieldJob, type Item } from './lifeSystems';
+import { BIN, PART, PAYSLIP, NET_PAY, WORK, bondLevel, makeShift, makeWork, shiftAnswer, shiftPay, type Bin, type FieldJob } from './lifeSystems';
 
 const plain = (s: string) => s.replace(/\{([^|}]+)\|[^}]+\}/g, '$1');
 const say = (ja: string, voice: 'nanami' | 'keita' = 'keita') => speakJapanese(plain(ja), 0.95, undefined, { isSentence: true, voice });
@@ -180,58 +181,18 @@ export function ShiftGame({ seed, furigana, onDone, onQuit }: { seed: number; fu
 }
 
 // ── shop & checkout ───────────────────────────────────────────────────
-type Step = 'pick' | 'warm' | 'bag' | 'pay' | 'change';
-export function ShopView({ kind, wallet, furigana, onDone, onClose }: { kind: 'konbini' | 'super'; wallet: number; furigana: boolean; onDone: (items: Item[], total: number) => void; onClose: () => void }) {
-  const items = SHOP[kind];
-  const [cart, setCart] = useState<Record<string, number>>({});
-  const [step, setStep] = useState<Step>('pick'), [bag, setBag] = useState(false), [paid, setPaid] = useState<number[]>([]), [msg, setMsg] = useState(''), [digits, setDigits] = useState(false);
-  const list = items.flatMap(it => Array(cart[it.id] || 0).fill(it) as Item[]);
-  const total = list.reduce((s, it) => s + it.yen, 0) + (bag ? 3 : 0), given = paid.reduce((a, b) => a + b, 0);
-  const clerk = (ja: string) => { setMsg(ja); say(ja, 'nanami'); };
-  const toPay = (withBag: boolean) => { setBag(withBag); setStep('pay'); clerk(`{合計|ごうけい}${yenKanji(list.reduce((s, it) => s + it.yen, 0) + (withBag ? 3 : 0))}{円|えん}です。`); };
-  const ask = (s: Step) => { setStep(s); if (s === 'warm') clerk('お{弁当|べんとう}、{温|あたた}めますか。'); else if (s === 'bag') clerk('{袋|ふくろ}はご{利用|りよう}ですか。'); };
-  const checkout = () => (list.some(it => it.warm) ? ask('warm') : ask('bag'));
-  const pay = () => { if (given < total) { clerk(`あと${yenKanji(total - given)}{円|えん}です。`); return; } setStep('change'); clerk(given === total ? 'ちょうどお{預|あず}かりします。ありがとうございました。' : `${yenKanji(given - total)}{円|えん}のお{返|かえ}しです。ありがとうございました。`); };
-  const reply = (ja: string, then: () => void) => <button type="button" onClick={() => { say(ja); then(); }} className="rounded-xl border border-slate-200 px-3 py-2 text-left font-jp hover:border-slate-400 cursor-pointer"><Ruby text={ja} furigana={furigana} /></button>;
+/** Subtitle + status strip for shopping in the 3D shop (the shopping itself happens in the scene). */
+export function ShopHudBar({ hud, kind, wallet, furigana, onClose }: { hud: ShopHud | null; kind: 'konbini' | 'super'; wallet: number; furigana: boolean; onClose: () => void }) {
+  const [digits, setDigits] = useState(false);
+  useEffect(() => { if (hud?.line) say(hud.line, hud.who === 'me' ? 'keita' : 'nanami'); }, [hud?.line]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sum = hud?.basket.reduce((a, it) => a + it.yen, 0) || 0;
   return (
-    <div className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-3xl bg-white p-5 text-slate-800 shadow-2xl">
-      <div className="mb-2 flex items-center justify-between"><p className="font-bold">{kind === 'konbini' ? '🏪 コンビニ' : '🛒 スーパー'} · Ví ¥{wallet.toLocaleString('ja-JP')}</p><button type="button" onClick={onClose} className="rounded-lg p-1 hover:bg-slate-100 cursor-pointer" aria-label="Đóng"><X className="w-4 h-4" /></button></div>
-      {msg && step !== 'pick' && <p className="mb-3 rounded-xl bg-amber-50 p-2.5 font-jp" lang="ja">🧑‍💼 <Ruby text={msg} furigana={furigana} /> <button type="button" onClick={() => say(msg, 'nanami')} className="inline align-middle text-amber-700 cursor-pointer" aria-label="Nghe lại"><Volume2 className="inline w-4 h-4" /></button></p>}
-      {step === 'pick' && (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {items.map(it => (
-            <div key={it.id} className="flex items-center gap-2 border-b border-slate-100 py-2">
-              <div className="min-w-0 flex-1"><p className="font-jp" lang="ja"><Ruby text={it.ja} furigana={furigana} /> <span className="font-bold">{it.yen}{'円'}</span></p><p className="text-xs text-slate-500">{it.vi} · ❤️+{it.hp}</p></div>
-              <button type="button" onClick={() => setCart(c => ({ ...c, [it.id]: Math.max(0, (c[it.id] || 0) - 1) }))} className="h-8 w-8 rounded-lg border border-slate-200 cursor-pointer" aria-label={`Bớt ${it.vi}`}>−</button>
-              <span className="w-5 text-center tabular-nums">{cart[it.id] || 0}</span>
-              <button type="button" onClick={() => setCart(c => ({ ...c, [it.id]: (c[it.id] || 0) + 1 }))} className="h-8 w-8 rounded-lg border border-slate-200 cursor-pointer" aria-label={`Thêm ${it.vi}`}>＋</button>
-            </div>
-          ))}
-          <p className="mt-2 text-xs text-slate-500">Giá đã gồm thuế (税込). Ra quầy rồi nghe nhân viên đọc tổng tiền nhé.</p>
-          <button type="button" disabled={!list.length} onClick={checkout} className="mt-2 w-full rounded-xl bg-amber-500 py-2 font-bold text-slate-900 cursor-pointer disabled:opacity-50">Ra quầy thu ngân（レジ）</button>
-        </div>
-      )}
-      {step === 'warm' && <div className="grid gap-2">{reply('はい、お{願|ねが}いします。', () => ask('bag'))}{reply('いいえ、{大丈夫|だいじょうぶ}です。', () => ask('bag'))}</div>}
-      {step === 'bag' && <div className="grid gap-2">{reply('はい、お{願|ねが}いします。', () => toPay(true))}{reply('いいえ、{大丈夫|だいじょうぶ}です。', () => toPay(false))}<p className="text-xs text-slate-500">Túi nilon tính 3 円.</p></div>}
-      {step === 'pay' && (
-        <div>
-          <p className="text-sm">Tổng: <button type="button" onClick={() => setDigits(!digits)} className="font-bold underline decoration-dotted cursor-pointer">{digits ? `${total.toLocaleString('ja-JP')}円` : 'nghe/đọc số kanji ở trên — bấm để xem số'}</button></p>
-          <p className="mt-2 text-xs text-slate-500">Chọn tiền đưa cho nhân viên (đã đưa: <b>{given.toLocaleString('ja-JP')}円</b>)</p>
-          <div className="mt-2 grid grid-cols-4 gap-1.5">
-            {COINS.filter(c => c <= 10000).map(c => <button key={c} type="button" disabled={given + c > wallet} onClick={() => setPaid(p => [...p, c])}
-              className={`rounded-lg border py-2 text-xs font-bold cursor-pointer disabled:opacity-30 ${c >= 1000 ? 'border-emerald-300 bg-emerald-50' : 'rounded-full border-amber-300 bg-amber-50'}`}>{c.toLocaleString('ja-JP')}円</button>)}
-          </div>
-          <div className="mt-2 flex gap-2"><button type="button" onClick={() => setPaid([])} className="flex-1 rounded-xl border border-slate-200 py-2 text-sm cursor-pointer">Lấy lại tiền</button><button type="button" disabled={!given} onClick={pay} className="flex-1 rounded-xl bg-slate-900 py-2 text-sm font-bold text-white cursor-pointer disabled:opacity-40">Đưa tiền</button></div>
-        </div>
-      )}
-      {step === 'change' && (
-        <div className="space-y-2">
-          <p className="text-sm">Tổng {total.toLocaleString('ja-JP')}円 · đưa {given.toLocaleString('ja-JP')}円 · tiền thừa <b>{(given - total).toLocaleString('ja-JP')}円</b></p>
-          {given > total && <p className="text-xs text-slate-500">Nhận lại: {changeCoins(given - total).map(c => `${c}円`).join(' + ')}</p>}
-          {given - total >= 1000 && <p className="text-xs text-amber-700">Mẹo: đưa vừa đủ hoặc thêm lẻ (ví dụ 1.003円 cho 503円) để nhận lại xu chẵn — người Nhật rất hay làm vậy.</p>}
-          <button type="button" autoFocus onClick={() => onDone(list, total)} className="w-full rounded-xl bg-amber-500 py-2 font-bold text-slate-900 cursor-pointer">Nhận hàng · ありがとうございます</button>
-        </div>
-      )}
+    <div className="w-[min(94vw,28rem)] rounded-2xl bg-white/95 p-3 text-slate-800 shadow-xl backdrop-blur" aria-live="polite">
+      <div className="flex items-center justify-between"><p className="text-sm font-bold">{kind === 'konbini' ? '🏪 コンビニ' : '🛒 スーパー'} · Ví ¥{wallet.toLocaleString('ja-JP')}</p><button type="button" onClick={onClose} className="rounded-lg p-1 hover:bg-slate-100 cursor-pointer" aria-label="Thôi không mua"><X className="w-4 h-4" /></button></div>
+      {hud?.line && <p className="mt-1 font-jp text-base leading-loose" lang="ja"><span className="text-xs font-bold text-amber-600">{hud.who === 'me' ? 'Bạn' : '店員'} · </span><Ruby text={hud.line} furigana={furigana} /> <button type="button" onClick={() => say(hud.line, hud.who === 'me' ? 'keita' : 'nanami')} className="inline align-middle text-amber-700 cursor-pointer" aria-label="Nghe lại"><Volume2 className="inline w-4 h-4" /></button></p>}
+      {hud && hud.stage === 'pick' && <p className="mt-1 text-xs text-slate-600">🧺 {hud.basket.length ? <>{hud.basket.map(it => plain(it.ja)).join('、')} · <b>{sum.toLocaleString('ja-JP')}円</b></> : 'Giỏ trống'}</p>}
+      {hud && (hud.stage === 'pay' || hud.stage === 'change') && <p className="mt-1 text-xs text-slate-600">Đã đặt lên khay: <b>{hud.given.toLocaleString('ja-JP')}円</b> · Tổng: <button type="button" onClick={() => setDigits(!digits)} className="font-bold underline decoration-dotted cursor-pointer">{digits ? `${hud.total.toLocaleString('ja-JP')}円` : 'nghe nhân viên đọc — bấm để xem số'}</button></p>}
+      <p className="mt-1 text-xs text-slate-500">{hud?.hint}</p>
     </div>
   );
 }
