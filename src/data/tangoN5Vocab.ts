@@ -17089,7 +17089,7 @@ export const TANGO_N5_VOCABULARY: VocabularyItem[] = [
     "kanji": "ごしゅじん",
     "hiragana": "ごしゅじん",
     "meaning": "chồng (kính ngữ)",
-    "exampleSentence": "たなかさんの ごじゅじんは しゃちょうです。",
+    "exampleSentence": "たなかさんの ごしゅじんは しゃちょうです。",
     "exampleTranslation": "Chồng của chị Tanaka là giám đốc.",
     "lessonName": "Sec 4: 先生のいえ (Nhà của giáo viên) · Phần 9: すむ",
     "level": "N5",
