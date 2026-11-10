@@ -18,4 +18,4 @@ export const VOCABULARY_DATA: VocabularyItem[] = [
 
 // Small catalogs live in data/coreData.ts so pages that only need them do not pull the
 // three Tango vocabulary sets (~370 KB gzip) imported above.
-export * from './data/coreData';
+export * from './data/coreData.js';
