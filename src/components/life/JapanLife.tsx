@@ -10,6 +10,9 @@ const Interior3D = lazy(() => import('./Interior3D'));
 import { startMusic, stopMusic } from './lifeMusic';
 import { hourOf } from './life3d';
 import { signInfo } from './signData';
+import { voiceOf } from './lifeVoices';
+import { AvatarEditor, ClothesShop, SalonPanel, WardrobePanel } from './LifeAvatar';
+import { START_OWNED, START_WEAR, WEAR, WEAR_GIFTS, avatarLook, fixAvatar, fixWearing, lookKey, occasionBonus, remark, toggleWear, weatherEffect, type Avatar, type Wear, type Wearing } from './lifeWardrobe';
 import { Hearts, MicButton, Payslip, ReviewQuiz, Ruby, ShiftGame, ShopHudBar, TapRuby, WordCard, WorkPanel, type GameWord } from './LifeExtras';
 import { NET_PAY, bondLevel, monthOf, sayScore, seasonOf, sceneBond, shiftPay, weatherFor, SEASON_VI, WEATHER_JA, type Item } from './lifeSystems';
 import type { ShopHud } from './shop3d';
@@ -19,12 +22,16 @@ import type { Hit } from '../../utils/jaWords';
 const SAVE_KEY = 'nihon_life_v1';
 type Stats = Required<LifeStat>;
 /** words: saved from dialogue (for bedtime review); bond: friendship points per person; gifts: who already gave a gift; ledger: money in/out (newest first). */
-type Save = { name: string; nameJa: string; done: string[]; stats: Stats; place: LifePlace; furigana: boolean; vi: boolean; paid: number[]; music: boolean; words: GameWord[]; bond: Record<string, number>; gifts: string[]; ledger: { t: string; yen: number }[]; shifts: number; bike?: boolean; job?: LifeJob };
-const START: Save = { name: '', nameJa: 'グエン', done: [], stats: { yen: 30000, hp: 100, trust: 50, ja: 0 }, place: 'airport', furigana: true, vi: false, paid: [], music: true, words: [], bond: {}, gifts: [], ledger: [], shifts: 0 };
+type Save = { name: string; nameJa: string; done: string[]; stats: Stats; place: LifePlace; furigana: boolean; vi: boolean; paid: number[]; music: boolean; words: GameWord[]; bond: Record<string, number>; gifts: string[]; ledger: { t: string; yen: number }[]; shifts: number; bike?: boolean; job?: LifeJob;
+  /** avatar: the player's body and hair (unset = not created yet); owned / wearing: the wardrobe; seen: how each person last saw you; fx: weather / occasion effects already applied. */
+  avatar?: Avatar; owned: string[]; wearing: Wearing; seen: Record<string, string>; fx: string[] };
+const START: Save = { name: '', nameJa: 'グエン', done: [], stats: { yen: 30000, hp: 100, trust: 50, ja: 0 }, place: 'airport', furigana: true, vi: false, paid: [], music: true, words: [], bond: {}, gifts: [], ledger: [], shifts: 0, owned: START_OWNED, wearing: START_WEAR, seen: {}, fx: [] };
 const load = (): Save => {
   try {
     const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-    return { ...START, ...raw, paid: raw.paid || (raw.salaryPaid ? [2] : []) }; // v1 saves: one salaryPaid flag for chapter 2
+    const owned: string[] = Array.isArray(raw.owned) ? [...new Set([...START_OWNED, ...raw.owned.filter((id: unknown) => typeof id === 'string' && WEAR[id])])] : START_OWNED;
+    return { ...START, ...raw, paid: raw.paid || (raw.salaryPaid ? [2] : []), // v1 saves: one salaryPaid flag for chapter 2
+      avatar: raw.avatar ? fixAvatar(raw.avatar) : undefined, owned, wearing: fixWearing(raw.wearing ?? START_WEAR, owned), seen: raw.seen && typeof raw.seen === 'object' ? raw.seen : {}, fx: Array.isArray(raw.fx) ? raw.fx : [] };
   } catch { return START; }
 };
 const store = (s: Save) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* private mode: progress lives for this visit */ } };
@@ -33,6 +40,8 @@ const addStats = (a: Stats, b: LifeStat): Stats => clamp({ yen: a.yen + (b.yen |
 const SCENE_HP = 10, SALARY = NET_PAY, SHIFT_HP = 25;
 const withLedger = (s: Save, t: string, yen: number) => ({ ledger: [{ t, yen }, ...s.ledger].slice(0, 30) });
 const plain = (s: string) => s.replace(/\{([^|}]+)\|[^}]+\}/g, '$1');
+/** Read a line aloud in that person's own voice (gender, age, temper); 'me' follows the player's avatar. */
+const sayAs = (who: string, ja: string, avatar?: Avatar) => { const v = voiceOf(who, avatar); return speakJapanese(plain(ja), 0.95 * v.rate, undefined, { isSentence: true, voice: v.voice, pitchHz: v.hz }); };
 /** 'グエン' / 'Nguyễn' in the script → the player's own names. */
 const personalize = (sc: LifeScene, nameJa: string, name: string): LifeScene => JSON.parse(JSON.stringify(sc).replaceAll('グエン', JSON.stringify(nameJa).slice(1, -1)).replaceAll('Nguyễn', JSON.stringify(name).slice(1, -1)));
 const toKatakana = (s: string) => romajiToKana(s, true).replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
@@ -81,7 +90,7 @@ function SceneView({ scene, save, setPrefs, onClose, onDone, cinematic, onLine, 
   const current: LifeLine | null = reply || b.lines[Math.min(line, b.lines.length - 1)] || last; // keep the last line on screen while answering
   const speaker = current ? LIFE_CAST[current.who] : null;
 
-  const say = (l: LifeLine | null) => { if (l) onLine(l.who, l.ja); if (l) speakJapanese(plain(l.ja), 0.95, undefined, { isSentence: true, voice: LIFE_CAST[l.who]?.voice || 'keita' }); };
+  const say = (l: LifeLine | null) => { if (l) onLine(l.who, l.ja); if (l) sayAs(l.who, l.ja, save.avatar); };
   useEffect(() => { if (current !== last) say(current); }, [beat, line, reply]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => stopJapaneseSpeech(), []);
 
@@ -212,7 +221,7 @@ function Bar({ icon, label, value, max = 100, tone, text }: { icon: React.ReactN
 type ChatMsg = { from: 'me' | 'npc'; ja: string; vi?: string; fix?: string };
 
 /** Talking to someone inside a place: their scripted greeting, then free conversation with an AI playing them. */
-function NpcTalk({ who, place, save, onClose, onChat, onLine, cinematic, onWord, onGift }: { who: string; place: LifePlace; save: Save; onClose: () => void; onChat: () => void; onLine: (who: string, ja: string) => void; cinematic: boolean; onWord: OnWord; onGift: () => void }) {
+function NpcTalk({ who, place, save, onClose, onChat, onLine, cinematic, onWord, onGift, opening }: { opening?: LifeLine | null; who: string; place: LifePlace; save: Save; onClose: () => void; onChat: () => void; onLine: (who: string, ja: string) => void; cinematic: boolean; onWord: OnWord; onGift: () => void }) {
   const c = LIFE_CAST[who];
   const [chat, setChat] = useState(false);
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
@@ -220,10 +229,10 @@ function NpcTalk({ who, place, save, onClose, onChat, onLine, cinematic, onWord,
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const end = useRef<HTMLDivElement>(null);
-  const hi = c.hi[0], lv = bondLevel(save.bond[who]);
+  const hi = opening ?? c.hi[0], lv = bondLevel(save.bond[who]); // opening: a remark about your new look, or a present
   const name = (ja: string) => ja.replaceAll('グエン', save.nameJa);
   const unlocked = (c.bond || []).slice(0, lv >= 3 ? 2 : lv >= 2 ? 1 : 0).map(l => ({ ...l, ja: name(l.ja) }));
-  const say = (ja: string) => { onLine(who, ja); speakJapanese(plain(ja), 0.95, undefined, { isSentence: true, voice: c.voice }); };
+  const say = (ja: string) => { onLine(who, ja); sayAs(who, ja, save.avatar); };
   useEffect(() => { if (hi) say(hi.ja); return () => stopJapaneseSpeech(); }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs, busy]);
 
@@ -322,7 +331,8 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const [speak, setSpeak] = useState<{ who: string; seconds: number; n: number } | null>(null);
   const [word, setWord] = useState<{ hit: Hit; sentence: string; vi: string } | null>(null);
   const [review, setReview] = useState(false);
-  const [panel, setPanel] = useState<null | 'shift' | 'shop' | 'work'>(null);
+  const [panel, setPanel] = useState<null | 'shift' | 'shop' | 'work' | 'closet' | 'mirror' | 'clothes' | 'salon'>(null);
+  const [opening, setOpening] = useState<LifeLine | null>(null);
   const [workRound, setWorkRound] = useState<{ round: number; yes: number } | null>(null);
   const [shopHud, setShopHud] = useState<ShopHud | null>(null);
   const [workPick, setWorkPick] = useState<{ right: boolean; n: number } | null>(null);
@@ -368,15 +378,49 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
 
   const enter = (p: LifePlace) => {
     update({ place: p }); setInside(p); setTalk(null); setWalkTo(null); setGoTo(null); // pending requests would replay when the 3D view remounts
+    // dressed for the occasion (once per place per step of the story)
+    const bonus = occasionBonus(p, save.wearing), key = `o:${p}:${save.done.length}`;
+    if (bonus && !save.fx.includes(key)) {
+      update(s0 => ({ fx: [key, ...s0.fx].slice(0, 40), stats: addStats(s0.stats, { trust: bonus.trust || 0 }), bond: { ...s0.bond, ...Object.fromEntries((bonus.bond || []).map(w => [w, Math.min(100, (s0.bond[w] || 0) + 3)])) } }));
+      setToast(`👔 ${plain(bonus.ja)} · ${bonus.vi}`); return;
+    }
     setToast(next?.place === p ? `Đã vào ${LIFE_PLACES[p].name}. Tìm người có mũi tên vàng để làm nhiệm vụ.` : `Đã vào ${LIFE_PLACES[p].name}. Bấm vào ai đó để bắt chuyện.`);
+  };
+  /** Step out into the street: the weather tells you whether you dressed right. Returns true when it had something to say. */
+  const leave = () => {
+    const from = inside; setInside(null); setTalk(null); setPanel(null);
+    const fx = from ? weatherEffect(save.wearing, season) : null, key = `w:${from}:${save.done.length}`;
+    if (!fx || save.fx.includes(key)) return false;
+    update(s0 => ({ fx: [key, ...s0.fx].slice(0, 40), stats: addStats(s0.stats, { hp: fx.hp }) }));
+    setToast(`🥶 ${plain(fx.ja)} · ${fx.vi} (thể lực ${fx.hp})`.replace('🥶', season === 'winter' ? '🥶' : '🥵')); return true;
   };
   const talkTo = (who: string) => {
     setGoTo(null);
     if (next && inside === next.place && sceneNpc(next) === who) {
       if (save.stats.hp < SCENE_HP) { setToast('Bạn mệt quá rồi. Về ký túc xá (寮) nghỉ ngơi trước đã.'); return; }
       setScene(personalize(next, save.nameJa, save.name));
-    } else setTalk(who);
+    } else {
+      // people notice a new haircut or outfit, and close friends hand down clothes
+      const a = save.avatar, gift = WEAR_GIFTS[who], give = gift && bondLevel(save.bond[who]) >= 2 && !save.owned.includes(gift.id);
+      const note = a && !give ? remark(who, save.seen[who], a, save.wearing, season) : null;
+      if (give) { update(s0 => ({ owned: [...s0.owned, gift.id] })); setTimeout(() => setToast(`🎁 Nhận được ${WEAR[gift.id].vi} (đã cất vào tủ đồ).`), 600); }
+      else if (note?.nice) bondUp(who, 3);
+      if (a) update(s0 => ({ seen: { ...s0.seen, [who]: lookKey(a, s0.wearing) } }));
+      setOpening(give ? { ...gift.line, ja: gift.line.ja.replaceAll('グエン', save.nameJa) } : note?.line ?? null); setTalk(who);
+    }
   };
+  const mine = useMemo(() => (save.avatar ? avatarLook(save.avatar, save.wearing) : undefined), [save.avatar, save.wearing]);
+  /** Shop and salon lines: spoken in the speaker's voice, mouths move in the 3D room. */
+  const speakLine = (who: string, ja: string) => { line(who, ja); sayAs(who, ja, save.avatar); };
+  const buyWear = (it: Wear) => {
+    update(s0 => ({ owned: [...new Set([...s0.owned, it.id])], wearing: fixWearing(s0.wearing[it.slot] === it.id ? s0.wearing : toggleWear(it.slot === 'top' || it.slot === 'bottom' ? { ...s0.wearing, set: undefined } : s0.wearing, it.id), [...s0.owned, it.id]), stats: addStats(s0.stats, { yen: -it.yen, ja: 1 }), bond: { ...s0.bond, [inside === 'super' ? 'tenin' : 'fukuten']: Math.min(100, (s0.bond[inside === 'super' ? 'tenin' : 'fukuten'] || 0) + 2) }, ...withLedger(s0, `${plain(it.ja)} ${it.vi}`, -it.yen) }));
+    onStudyReward?.(`life-wear:${it.id}`, 10);
+  };
+  const salonDone = (patch: Partial<Avatar>, cost: number, what: string) => {
+    update(s0 => ({ avatar: s0.avatar ? { ...s0.avatar, ...patch } : s0.avatar, stats: addStats(s0.stats, { yen: -cost, ja: 2 }), bond: { ...s0.bond, biyoshi: Math.min(100, (s0.bond.biyoshi || 0) + 3) }, ...withLedger(s0, `美容院 ${what}`, -cost) }));
+    onStudyReward?.(`life-salon:${Date.now() >> 16}`, 10);
+  };
+  const useThing = (id: string) => setPanel(id === 'closet' ? 'closet' : id === 'mirror' ? 'mirror' : id === 'salon' ? 'salon' : 'clothes');
   const rest = () => { if (save.words.length >= 4 && (clock >= 20 || clock < 5)) setReview(true); else sleep(); };
   const sleep = () => {
     const night = clock >= 20 || clock < 5;
@@ -432,6 +476,8 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
     );
   }
 
+  if (!save.avatar) return <div className="grid min-h-[70dvh] place-items-center p-3 md:p-6"><AvatarEditor first wearing={save.wearing} onDone={a => update({ avatar: fixAvatar(a) })} /></div>;
+
   const s = save.stats;
   const chapter = next?.chapter ?? LIFE_CHAPTERS.length;
   const people = inside ? placeNpcs(inside, job) : [];
@@ -449,8 +495,8 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const loading = <div className="absolute inset-0 grid place-items-center text-sm text-[var(--ui-muted)]">Đang dựng cảnh 3D…</div>;
   return (
     <div className="relative h-[calc(100dvh-64px)] min-h-[520px] overflow-hidden md:rounded-2xl">
-      {!no3d && !inside && <Suspense fallback={loading}><CityMap3D key={season + weather} season={season} weather={weather} hour={clock} target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} bike={!!save.bike} onFail={() => setNo3d(true)} onSign={openSign} /></Suspense>}
-      {!no3d && inside && <Suspense fallback={loading}><Interior3D key={inside + season + weather} season={season} weather={weather} hour={clock} place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} onSign={openSign} focus={scene ? sceneNpc(scene) : talk} speak={speak} work={panel === 'work' && workRound && job !== 'kojo' ? { job, ...workRound } : null} onPick={right => setWorkPick(p => ({ right, n: (p?.n || 0) + 1 }))} shop={panel === 'shop' ? { wallet: Math.max(0, s.yen) } : null} onShopHud={setShopHud} onShopDone={shopDone} /></Suspense>}
+      {!no3d && !inside && <Suspense fallback={loading}><CityMap3D key={season + weather} season={season} weather={weather} hour={clock} target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} bike={!!save.bike} onFail={() => setNo3d(true)} onSign={openSign} mine={mine} /></Suspense>}
+      {!no3d && inside && <Suspense fallback={loading}><Interior3D key={inside + season + weather} season={season} weather={weather} hour={clock} place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={leave} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} onSign={openSign} mine={mine} onUse={useThing} focus={scene ? sceneNpc(scene) : talk} speak={speak} work={panel === 'work' && workRound && job !== 'kojo' ? { job, ...workRound } : null} onPick={right => setWorkPick(p => ({ right, n: (p?.n || 0) + 1 }))} shop={panel === 'shop' ? { wallet: Math.max(0, s.yen) } : null} onShopHud={setShopHud} onShopDone={shopDone} /></Suspense>}
       {panel === 'shop' && (inside === 'konbini' || inside === 'super') && <div className="pointer-events-none absolute inset-x-0 bottom-20 z-20 flex justify-center px-2"><div className="pointer-events-auto"><ShopHudBar hud={shopHud} kind={inside} wallet={Math.max(0, s.yen)} furigana={save.furigana} onClose={() => setPanel(null)} /></div></div>}
       {panel === 'work' && job !== 'kojo' && inside === workAt && <div className="pointer-events-none absolute inset-x-0 bottom-20 z-20 flex justify-center px-2"><div className="pointer-events-auto"><WorkPanel job={job} seed={save.shifts * 13 + 5} furigana={save.furigana} picked={workPick} onRound={setWorkRound} onQuit={() => setPanel(null)} onDone={endShift} /></div></div>}
       {no3d && <div className="absolute inset-0 bg-gradient-to-b from-sky-200 to-emerald-100" />}
@@ -486,7 +532,7 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
               <p className="text-xs text-slate-600">{next.time} · <b>{LIFE_PLACES[next.place].name}</b>, gặp <span className="font-jp">{plain(LIFE_CAST[sceneNpc(next)].name)}</span> (mũi tên vàng)</p>
               {inside === next.place
                 ? <button type="button" onClick={() => (no3d ? talkTo(sceneNpc(next)) : setGoTo({ who: sceneNpc(next) }))} className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-xl bg-amber-500 py-2 text-sm font-bold text-slate-900 cursor-pointer"><MessageCircle className="w-4 h-4" />Nói chuyện với {plain(LIFE_CAST[sceneNpc(next)].name)}</button>
-                : <button type="button" onClick={() => { if (inside) { setInside(null); setToast(`Đã ra ngoài. Đang đi tới ${LIFE_PLACES[next.place].name}…`); } go(next.place); }} className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-xl bg-amber-500 py-2 text-sm font-bold text-slate-900 cursor-pointer"><MapPin className="w-4 h-4" />{inside ? 'Ra ngoài và đi' : 'Đi'} tới {LIFE_PLACES[next.place].name}</button>}
+                : <button type="button" onClick={() => { if (inside && !leave()) setToast(`Đã ra ngoài. Đang đi tới ${LIFE_PLACES[next.place].name}…`); go(next.place); }} className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-xl bg-amber-500 py-2 text-sm font-bold text-slate-900 cursor-pointer"><MapPin className="w-4 h-4" />{inside ? 'Ra ngoài và đi' : 'Đi'} tới {LIFE_PLACES[next.place].name}</button>}
             </>
           ) : <p className="mt-1 text-sm">🎉 Bạn đã hoàn thành cả {LIFE_CHAPTERS.length} chương! Vẫn có thể đi khắp nơi và trò chuyện với mọi người.</p>}
 
@@ -504,8 +550,13 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
                 {(inside === 'konbini' || inside === 'super') && <button type="button" onClick={() => { setShopHud(null); setPanel('shop'); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer">🛒 Mua đồ</button>}
                 {inside === workAt && <button type="button" disabled={s.hp < SHIFT_HP} onClick={() => { setWorkPick(null); setPanel(job === 'kojo' ? 'shift' : 'work'); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer disabled:opacity-50" title={s.hp < SHIFT_HP ? 'Mệt quá, cần nghỉ trước' : ''}>{LIFE_JOBS[job].icon} Làm ca (−{SHIFT_HP} thể lực)</button>}
                 {inside === 'dorm' && <button type="button" onClick={rest} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold cursor-pointer"><BedDouble className="w-3.5 h-3.5" />Ngủ nghỉ</button>}
-                <button type="button" onClick={() => { setInside(null); setTalk(null); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold cursor-pointer"><DoorOpen className="w-3.5 h-3.5" />Ra ngoài（出口）</button>
+                <button type="button" onClick={() => { leave(); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold cursor-pointer"><DoorOpen className="w-3.5 h-3.5" />Ra ngoài（出口）</button>
               </div>
+              {(inside === 'dorm' || inside === 'super' || inside === 'fukuya' || inside === 'biyoin') && <div className="mt-1 flex gap-1">
+                {inside === 'dorm' && <><button type="button" onClick={() => setPanel('closet')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer">👕 Tủ đồ</button><button type="button" onClick={() => setPanel('mirror')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold cursor-pointer">🪞 Gương</button></>}
+                {(inside === 'super' || inside === 'fukuya') && <button type="button" onClick={() => setPanel('clothes')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer">👕 Mua quần áo</button>}
+                {inside === 'biyoin' && <button type="button" onClick={() => setPanel('salon')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer">✂️ Cắt / nhuộm tóc</button>}
+              </div>}
             </div>
           ) : (
             <details className="mt-2 text-xs">
@@ -533,8 +584,16 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
 
       {toast && <div role="status" className="absolute left-1/2 top-24 z-20 w-[min(90%,420px)] -translate-x-1/2 rounded-xl bg-slate-900/90 px-4 py-2.5 text-center text-sm text-white shadow-lg">{toast}</div>}
 
-      {talk && inside && <NpcTalk key={talk} who={talk} place={inside} save={save} onClose={() => setTalk(null)} onChat={chatted} onLine={line} cinematic={!no3d} onWord={onWord}
+      {talk && inside && <NpcTalk key={talk} who={talk} place={inside} save={save} onClose={() => setTalk(null)} onChat={chatted} onLine={line} cinematic={!no3d} onWord={onWord} opening={opening}
         onGift={() => { const g = LIFE_CAST[talk].gift!; update(s0 => ({ gifts: [...s0.gifts, talk], stats: addStats(s0.stats, g.stat), ...(g.stat.yen ? withLedger(s0, `🎁 ${plain(LIFE_CAST[talk].name)}`, g.stat.yen) : {}) })); setToast(`🎁 ${g.vi}`); }} />}
+
+      {(panel === 'closet' || panel === 'mirror' || panel === 'clothes' || panel === 'salon') && createPortal(
+        <div className="fixed inset-0 z-[130] grid place-items-center bg-black/50 p-2 md:p-4">
+          {panel === 'closet' && <WardrobePanel avatar={save.avatar} owned={save.owned} wearing={save.wearing} season={season} furigana={save.furigana} onChange={w => update(s0 => ({ wearing: fixWearing(w, s0.owned) }))} onClose={() => setPanel(null)} />}
+          {panel === 'mirror' && <AvatarEditor value={save.avatar} wearing={save.wearing} onDone={a => { update({ avatar: fixAvatar({ ...a, style: save.avatar!.style, hair: save.avatar!.hair }) }); setPanel(null); }} onClose={() => setPanel(null)} />}
+          {panel === 'clothes' && <ClothesShop at={inside === 'super' ? 'super' : 'fukuya'} avatar={save.avatar} owned={save.owned} wearing={save.wearing} wallet={Math.max(0, s.yen)} furigana={save.furigana} say={speakLine} onBuy={buyWear} onClose={() => { stopJapaneseSpeech(); setPanel(null); }} />}
+          {panel === 'salon' && <SalonPanel avatar={save.avatar} wearing={save.wearing} wallet={Math.max(0, s.yen)} furigana={save.furigana} say={speakLine} onDone={salonDone} onClose={() => { stopJapaneseSpeech(); setPanel(null); }} />}
+        </div>, document.body)}
 
       {word && createPortal(<div className="fixed inset-x-0 top-16 z-[140] mx-auto w-[min(92vw,380px)]"><WordCard hit={word.hit} sentence={word.sentence} saved={save.words.some(x => x.w === word.hit.word)} onSave={saveWord} onClose={() => setWord(null)} /></div>, document.body)}
 

@@ -100,6 +100,8 @@ export function placeSigns(k: Kit, p: G, id: LifePlace, w: number, d: number, h:
     case 'ichigo': standBoard(k, p, '直売所', 0.5, f + 1.3, 1.4, 0.6, '#ffffff', '#d62839', 1.2); break;
     case 'suisan': plate('搬入口', 1.4, 0.5, 4.5, 3.2, '#1f4f8a', '#ffffff'); plate('土足厳禁', 1.3, 0.45, -5.6, 1.8, '#ffffff', '#b03a2e'); break;
     case 'genba': kanban(k, p, '立入禁止', 1.6, 0.6, 4.2, 1.6, f + 3.34, '#ffffff', '#b03a2e'); kanban(k, p, '頭上注意', 1.6, 0.6, 6.4, 1.6, f + 3.34, '#f6c700', '#1b1b1b'); break; // on the site fence
+    case 'fukuya': plate('営業時間\n10:00〜20:00', 1.6, 0.8, w / 2 - 1.1, 3.4); nobori(k, p, 'セール', -w / 2 + 0.2, f + 1.4, '#d62839', '#ffffff'); break;
+    case 'biyoin': plate('カット 3,200円\nカラー 4,800円', 1.9, 0.8, -1.9, 3.05, '#ffffff', '#2b2b2b'); standBoard(k, p, '予約優先', -w / 2 + 1, f + 1.3, 1.3, 0.5, '#2b2b2b', '#ffffff', 0.6); break;
     default: break;
   }
 }

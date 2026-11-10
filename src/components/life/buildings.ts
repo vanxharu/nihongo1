@@ -197,6 +197,20 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
     signBoard(k, p, '工事中\nご安全に！', 2.4, 1.4, -4.5, 0.6, d / 2 + 3.26, '#ffffff', '#1f3b6b');
     k.box(p, 0.9, 2.2, 0.9, '#3f7ab0', w / 2 - 1, 0, d / 2 + 1.4); // portable toilet
   },
+  fukuya(k, p, w, d, h) { // 服屋: glass shop front with mannequins in the window, striped awning
+    k.box(p, w, h, d, '#efe9e1', 0, 0, 0); k.box(p, w + 0.3, 0.3, d + 0.3, '#b98a9a', 0, h, 0);
+    k.box(p, w - 1, 2.5, 0.1, k.M('#a7c3d1', 0.3), 0, 0.2, d / 2 + 0.04); k.box(p, w - 0.8, 0.2, 0.14, FRAME, 0, 0, d / 2 + 0.05);
+    for (let i = 0; i < 9; i++) k.box(p, (w - 0.4) / 9, 0.08, 1.1, i % 2 ? '#f4f1ea' : '#c9788f', -w / 2 + 0.2 + (i + 0.5) * (w - 0.4) / 9, 2.85, d / 2 + 0.55); // awning
+    for (const [x, c] of [[-3, '#31507a'], [3, '#a8553f']] as const) { k.cyl(p, 0.17, 0.2, 0.75, c, x, 0.95, d / 2 - 0.35, 8); k.cyl(p, 0.13, 0.15, 0.7, '#3a3a3a', x, 0.25, d / 2 - 0.35, 8); k.ball(p, 0.13, '#e8e2d6', x, 1.85, d / 2 - 0.35, 1); } // mannequins
+    signBoard(k, p, '洋服の店 ふくや', 5, 0.8, 0, 3.75, d / 2 + 0.06, '#ffffff', '#b0457a');
+  },
+  biyoin(k, p, w, d, h) { // 美容院: white box with a big window, barber pole by the door
+    k.box(p, w, h, d, '#f3f1ec', 0, 0, 0); k.box(p, w + 0.3, 0.25, d + 0.3, '#3a3a3a', 0, h, 0);
+    k.box(p, 3, 2, 0.1, k.M('#a7c3d1', 0.3), -1.9, 0.6, d / 2 + 0.04); k.box(p, 2.2, 2.5, 0.12, k.M('#a7c3d1', 0.3), 1.6, 0, d / 2 + 0.04);
+    k.cyl(p, 0.14, 0.14, 1.1, k.M('#f4f6f7', 0.25), w / 2 - 0.5, 1.2, d / 2 + 0.3, 10); for (let i = 0; i < 4; i++) k.cyl(p, 0.145, 0.145, 0.12, i % 2 ? '#d7262b' : '#1c3f94', w / 2 - 0.5, 1.3 + i * 0.25, d / 2 + 0.3, 10); // サインポール
+    k.cyl(p, 0.16, 0.16, 0.1, '#8b8d8f', w / 2 - 0.5, 1.1, d / 2 + 0.3, 10); k.cyl(p, 0.16, 0.16, 0.1, '#8b8d8f', w / 2 - 0.5, 2.3, d / 2 + 0.3, 10);
+    signBoard(k, p, '美容室 ミドリ', 4.2, 0.75, -0.6, 3.5, d / 2 + 0.06, '#2b2b2b', '#ffffff');
+  },
 };
 
 /** Entrance doors that open as you walk in or out: automatic sliding glass (自動ドア), wooden 引き戸 or a hinged door.
@@ -217,6 +231,8 @@ const ENTRY: Record<LifePlace, ((w: number) => Entry) | null> = {
   ichigo: w => ({ x: -w / 2 + w / 6, w: 1.4, h: 2, kind: 'slide', c: '#dfe7ea', dz: 0.05 }),
   suisan: () => ({ x: -4, w: 1.1, h: 2.2, kind: 'swing', c: '#d9dcd6' }),
   station: () => ({ x: 0, w: 2.6, h: 2.6, kind: 'auto', c: GLASS }),
+  fukuya: () => ({ x: 0, w: 2, h: 2.3, kind: 'auto', c: GLASS }),
+  biyoin: () => ({ x: 1.6, w: 1.4, h: 2.2, kind: 'swing', c: '#e9e6df' }),
   airport: () => ({ x: 0, w: 3, h: 2.6, kind: 'auto', c: GLASS }),
 };
 /** A door that eases between shut (0) and open (1); `front` / `inside` are world points to walk through it. */

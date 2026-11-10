@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import type { LifePlace } from '../../data/lifeStory';
 import type { Kit } from './life3d';
+import type { HairStyle } from './lifeWardrobe';
 
 // Low-poly people with real proportions (~1.7 m): jointed hips/knees/shoulders/elbows/neck,
 // outfits by profession, and procedural animation (walk, run, sit, kneel, bow, talk, work) blended per joint.
 
 type Outfit = 'winter' | 'casual' | 'suit' | 'work' | 'cardigan' | 'coat' | 'uniform' | 'samue' | 'miko' | 'yukata' | 'happi' | 'apron' | 'blouse';
-type HairStyle = 'short' | 'long' | 'bun' | 'pony' | 'thin';
+/** scale: height relative to 1.70 m; girth: build (1 = average). The rest of the extras are things the player can wear. */
 export interface Look {
   outfit: Outfit; top: string; bottom: string; shoes?: string; hair: string; style: HairStyle; skin?: string;
-  female?: boolean; old?: boolean; glasses?: boolean; hat?: 'helmet' | 'cap' | 'band'; accent?: string; long?: boolean; umbrella?: string;
+  female?: boolean; old?: boolean; glasses?: boolean; hat?: 'helmet' | 'cap' | 'band' | 'beanie' | 'straw'; hatColor?: string; accent?: string; long?: boolean; umbrella?: string;
+  scale?: number; girth?: number; short?: boolean; skirt?: boolean; collar?: boolean; hood?: boolean; stripes?: boolean; mask?: boolean; scarf?: string; bag?: string;
 }
 
 const SKIN = '#e3b48f';
@@ -19,7 +21,9 @@ const BASE: Record<string, Look> = {
   kanri: { outfit: 'cardigan', top: '#6b7f5a', bottom: '#5c5148', hair: '#9b9690', style: 'bun', female: true, old: true },
   yamamoto: { outfit: 'casual', top: '#7a6a52', bottom: '#3a3a3a', hair: '#26221f', style: 'short' },
   sato: { outfit: 'casual', top: '#c9b8a6', bottom: '#3f4c63', hair: '#4a3125', style: 'pony', female: true, long: true },
-  tenin: { outfit: 'apron', top: '#e9e4da', bottom: '#2f3540', hair: '#3a2a20', style: 'short', accent: '#3f7a52' },
+  tenin: { outfit: 'apron', top: '#e9e4da', bottom: '#2f3540', hair: '#3a2a20', style: 'bob', female: true, accent: '#3f7a52' },
+  fukuten: { outfit: 'blouse', top: '#e8e2d6', bottom: '#2f3540', hair: '#5a3a2a', style: 'pony', female: true, long: true },
+  biyoshi: { outfit: 'apron', top: '#2b2b2b', bottom: '#2b2b2b', hair: '#a9793f', style: 'spiky', accent: '#3a3a3a', long: true },
   tonari: { outfit: 'cardigan', top: '#8a5a4a', bottom: '#4a4540', hair: '#c8c4be', style: 'thin', female: true, old: true },
   shokuin: { outfit: 'suit', top: '#f1f1ee', bottom: '#3b3f46', hair: '#1c1a19', style: 'short', glasses: true, accent: '#3b5b8a' },
   isha: { outfit: 'coat', top: '#f4f4f2', bottom: '#4b5563', hair: '#2a2622', style: 'short', glasses: true, long: true },
@@ -50,7 +54,14 @@ export function dressFor(l: Look, env: Env = {}, seed = 0): Look {
   if (env.weather === 'rain' || env.weather === 'snow') out = { ...out, umbrella: ['#2f6fb0', '#c0392b', '#e8e6e1', '#3a3a3a', '#5aa06a'][seed % 5] };
   return out;
 }
-export function lookFor(who: string, place: LifePlace | 'town', env?: Env): Look {
+export const isFemale = (who: string) => !!BASE[who]?.female;
+/** mine: the player's own body and clothes (from the wardrobe); work gear still goes over it at the workplaces. */
+export function lookFor(who: string, place: LifePlace | 'town', env?: Env, mine?: Look): Look {
+  if (who === 'me' && mine) {
+    const gear = place !== 'town' ? GEAR[place] : undefined;
+    const l: Look = gear ? { ...mine, ...gear, scarf: '', bag: undefined, short: false, skirt: false, hood: false, collar: false, stripes: false, hatColor: undefined } : mine;
+    return env && (place === 'town' || place === 'shrine') && (env.weather === 'rain' || env.weather === 'snow') ? { ...l, umbrella: '#2f6fb0' } : l;
+  }
   if (env && (place === 'town' || place === 'shrine') && !(place === 'shrine' && ['sato', 'tenin', 'miko'].includes(who))) return dressFor(lookFor(who, place), env, who.length);
   const b = BASE[who] || { ...BASE.me, top: '#6b7280' };
   if (place !== 'town' && GEAR[place] && ['me', 'yamamoto', 'sato', 'senpai'].includes(who)) return { ...b, ...GEAR[place] };
@@ -117,15 +128,19 @@ export class Person {
   private seed = Math.random() * 10;
   look: Look;
 
-  constructor(kit: Kit, look: Look) {
+  constructor(kit: Kit, look: Look) { this.look = look; this.build(kit, look); }
+
+  /** (Re)build the body for a look: the wardrobe, the hairdresser and the shop's fitting room call this to change the person in place. */
+  build(kit: Kit, look: Look) {
     this.look = look;
+    this.root.remove(this.hips); this.hips = new THREE.Group(); this.j = {} as Record<JointName, THREE.Group>;
     const { M, box, cyl, put } = kit, L = look, f = !!L.female;
     const skin = new THREE.MeshStandardMaterial({ color: L.skin || SKIN, roughness: 0.75 }); // smooth: faceted skin reads as stubble
     const top = M(L.top), bot = M(L.bottom), shoe = M(L.shoes || '#1f1d1b'), hair = M(L.hair);
     const g = (parent: THREE.Object3D, x: number, y: number, z: number) => { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; };
     const limb = (parent: THREE.Object3D, rt: number, rb: number, len: number, m: THREE.Material, seg = 7) => put(parent, new THREE.CylinderGeometry(rt, rb, len, seg), m, 0, -len / 2, 0);
     this.root.add(this.hips); this.hips.position.y = 0.95;
-    const s = f ? 0.94 : 1; this.root.scale.setScalar(s);
+    const s = L.scale ?? (f ? 0.94 : 1), girth = L.girth ?? 1, bare = L.outfit === 'blouse' || !!L.skirt || !!L.short; this.root.scale.setScalar(s);
 
     // pelvis + legs
     box(this.hips, f ? 0.34 : 0.32, 0.2, 0.2, bot, 0, -0.15, 0);
@@ -133,14 +148,14 @@ export class Person {
       const hip = g(this.hips, side * 0.09, -0.07, 0);
       limb(hip, 0.078, 0.064, 0.43, bot);
       const knee = g(hip, 0, -0.43, 0);
-      limb(knee, 0.062, 0.05, 0.41, ['miko', 'yukata', 'blouse'].includes(L.outfit) ? (L.outfit === 'blouse' ? skin : bot) : bot);
+      limb(knee, 0.062, 0.05, 0.41, bare ? skin : bot);
       box(knee, 0.095, 0.07, 0.25, shoe, 0, -0.47, 0.045);
       this.j[side < 0 ? 'hipL' : 'hipR'] = hip; this.j[side < 0 ? 'knL' : 'knR'] = knee;
     }
     // robes / skirts hang from the pelvis
     if (L.outfit === 'miko') cyl(this.hips, 0.19, 0.3, 0.86, bot, 0, -0.9, 0, 9);
     if (L.outfit === 'yukata') cyl(this.hips, 0.18, 0.22, 0.86, top, 0, -0.9, 0, 9);
-    if (L.outfit === 'blouse') cyl(this.hips, 0.17, 0.25, 0.56, bot, 0, -0.62, 0, 9);
+    if (L.outfit === 'blouse' || L.skirt) cyl(this.hips, 0.17, 0.25, 0.56, bot, 0, -0.62, 0, 9);
     if (L.outfit === 'coat' || L.outfit === 'winter') { const c = cyl(this.hips, 0.19, 0.23, 0.5, top, 0, -0.55, 0, 8); c.scale.z = 0.75; }
     if (L.outfit === 'apron' || L.outfit === 'samue') box(this.hips, 0.32, 0.5, 0.02, M(L.outfit === 'samue' ? '#151515' : L.accent || '#3f7a52'), 0, -0.55, 0.115);
 
@@ -154,6 +169,10 @@ export class Person {
     if (L.outfit === 'happi') box(spine, 0.36, 0.06, 0.25, M('#f3f3f0'), 0, 0.02, 0);
     if (L.outfit === 'coat') { const st = put(spine, new THREE.TorusGeometry(0.1, 0.008, 4, 10, Math.PI), M('#222'), 0, 0.44, 0.06); st.rotation.x = Math.PI / 2 + 0.3; }
     if (L.outfit === 'uniform') box(spine, 0.05, 0.03, 0.01, M('#d9b45a'), -0.08, 0.4, 0.118);
+    if (L.collar) for (const sx of [-1, 1]) { const c = box(spine, 0.07, 0.035, 0.03, M('#f3f3f0'), sx * 0.045, 0.475, 0.085); c.rotation.z = sx * 0.5; }
+    if (L.hood) box(spine, 0.22, 0.17, 0.08, top, 0, 0.36, -0.14);
+    if (L.stripes) for (const y of [0.1, 0.22, 0.34]) box(spine, 0.375, 0.04, 0.24, M(L.accent || '#f1f1ee'), 0, y, 0);
+    if (L.bag) { box(spine, 0.27, 0.34, 0.13, M(L.bag), 0, 0.1, -0.18); for (const sx of [-1, 1]) box(spine, 0.035, 0.36, 0.25, M(L.bag), sx * 0.13, 0.12, -0.02); }
 
     // arms
     for (const side of [-1, 1] as const) {
@@ -171,7 +190,7 @@ export class Person {
     cyl(neck, 0.05, 0.056, 0.1, skin, 0, 0, 0, 6);
     const head = g(neck, 0, 0.08, 0); this.j.head = head;
     const skull = put(head, new THREE.IcosahedronGeometry(0.108, 3), skin, 0, 0.12, 0); skull.scale.set(0.9, 1.12, 1);
-    box(head, 0.026, 0.045, 0.035, M('#cf9e7a'), 0, 0.085, 0.1);
+    box(head, 0.026, 0.045, 0.035, new THREE.MeshStandardMaterial({ color: new THREE.Color(L.skin || SKIN).multiplyScalar(0.9), roughness: 0.75 }), 0, 0.085, 0.1);
     for (const sx of [-1, 1]) {
       box(head, 0.03, 0.016, 0.01, M('#2a2420'), sx * 0.038, 0.125, 0.096);
       box(head, 0.036, 0.009, 0.01, hair, sx * 0.038, 0.152, 0.096);
@@ -181,20 +200,28 @@ export class Person {
     if (L.glasses) { for (const sx of [-1, 1]) box(head, 0.045, 0.03, 0.006, M('#3a3a3a', 0, 0.55), sx * 0.04, 0.115, 0.104); box(head, 0.03, 0.006, 0.006, M('#3a3a3a'), 0, 0.128, 0.105); }
     // hair
     if (L.hat !== 'helmet' && L.hat !== 'cap') {
-      const cap = put(head, new THREE.SphereGeometry(0.118, 9, 6, 0, Math.PI * 2, 0, Math.PI * (L.style === 'thin' ? 0.38 : 0.55)), hair, 0, 0.13, -0.008);
-      cap.scale.set(0.95, L.style === 'thin' ? 1 : 1.12, 1.07); cap.rotation.x = -0.18;
+      const buzz = L.style === 'buzz';
+      const cap = put(head, new THREE.SphereGeometry(buzz ? 0.111 : 0.118, 9, 6, 0, Math.PI * 2, 0, Math.PI * (L.style === 'thin' ? 0.38 : buzz ? 0.5 : 0.55)), hair, 0, 0.13, -0.008);
+      cap.scale.set(buzz ? 0.92 : 0.95, L.style === 'thin' ? 1 : buzz ? 1.1 : 1.12, buzz ? 1.02 : 1.07); cap.rotation.x = -0.18;
     }
+    if (L.style === 'bob') box(head, 0.225, 0.15, 0.19, hair, 0, 0.03, -0.035);
+    if (L.style === 'spiky' && !L.hat) for (const [x, z] of [[0, 0.03], [-0.05, 0], [0.05, 0], [0, -0.05], [-0.04, 0.05], [0.04, 0.05]]) { const sp = put(head, new THREE.ConeGeometry(0.03, 0.09, 4), hair, x, 0.265, z); sp.rotation.x = 0.25 - z * 4; }
+    if (L.mask) box(head, 0.105, 0.07, 0.014, M('#f4f6f7'), 0, 0.02, 0.097);
     if (L.style === 'long') box(head, 0.2, 0.26, 0.06, hair, 0, -0.06, -0.075);
     if (L.style === 'bun') put(head, new THREE.IcosahedronGeometry(0.05, 0), hair, 0, 0.2, -0.1);
     if (L.style === 'pony') { const p = cyl(head, 0.03, 0.02, 0.2, hair, 0, -0.02, -0.12, 6); p.rotation.x = 0.3; }
     if (L.outfit === 'miko') box(head, 0.06, 0.03, 0.02, M('#f6f5f1'), 0, 0.08, -0.115);
     if (L.hat === 'helmet') { const h = put(head, new THREE.SphereGeometry(0.135, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M('#e8e2d0'), 0, 0.13, 0); h.scale.y = 1.05; cyl(head, 0.15, 0.15, 0.012, M('#e8e2d0'), 0, 0.13, 0.01, 10); box(head, 0.06, 0.02, 0.005, M('#2e7d32'), 0, 0.2, 0.128); }
-    if (L.hat === 'cap') { cyl(head, 0.125, 0.12, 0.07, top, 0, 0.19, 0, 10); box(head, 0.13, 0.012, 0.08, M('#151515'), 0, 0.19, 0.11); cyl(head, 0.127, 0.127, 0.015, M('#d9b45a'), 0, 0.2, 0, 10); }
+    if (L.hat === 'beanie') { const b = put(head, new THREE.SphereGeometry(0.126, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.52), M(L.hatColor || '#8a3a3a'), 0, 0.135, -0.006); b.scale.y = 1.18; cyl(head, 0.127, 0.127, 0.035, M(L.hatColor || '#8a3a3a'), 0, 0.13, -0.006, 10); put(head, new THREE.IcosahedronGeometry(0.03, 0), M('#f3f3f0'), 0, 0.3, -0.006); }
+    if (L.hat === 'straw') { cyl(head, 0.21, 0.21, 0.012, M(L.hatColor || '#d9c08a'), 0, 0.185, 0, 14); cyl(head, 0.11, 0.122, 0.085, M(L.hatColor || '#d9c08a'), 0, 0.19, 0, 12); cyl(head, 0.124, 0.124, 0.02, M('#5a3a2a'), 0, 0.195, 0, 12); }
+    if (L.hat === 'cap') { cyl(head, 0.125, 0.12, 0.07, L.hatColor ? M(L.hatColor) : top, 0, 0.19, 0, 10); box(head, 0.13, 0.012, 0.08, M('#151515'), 0, 0.19, 0.11); cyl(head, 0.127, 0.127, 0.015, M('#d9b45a'), 0, 0.2, 0, 10); }
     if (L.hat === 'band') cyl(head, 0.118, 0.118, 0.025, M('#f3f3f0'), 0, 0.17, 0, 10);
-    if (L.outfit === 'winter') { const sc = cyl(spine, 0.11, 0.12, 0.09, M(['#b03a2e', '#d9b45a', '#e8e6e1'][L.top.length % 3]), 0, 0.46, 0, 9); sc.scale.z = 0.8; } // scarf
+    if (L.scarf || (L.outfit === 'winter' && L.scarf === undefined)) { const sc = cyl(spine, 0.11, 0.12, 0.09, M(L.scarf || ['#b03a2e', '#d9b45a', '#e8e6e1'][L.top.length % 3]), 0, 0.46, 0, 9); sc.scale.z = 0.8; if (L.scarf) box(spine, 0.07, 0.2, 0.03, M(L.scarf), 0.07, 0.27, 0.115); } // scarf
     if (L.umbrella) { cyl(spine, 0.012, 0.012, 1.1, M('#2b2b2b'), 0.16, 0.25, 0.12, 4); const u = put(spine, new THREE.ConeGeometry(0.55, 0.3, 8), M(L.umbrella), 0.16, 1.45, 0.12); u.castShadow = true; } // umbrella over the head
     if (L.old) spine.rotation.x = 0.12;
     head.traverse(o => { o.castShadow = false; }); // hair/glasses shadows on the face read as a beard
+    // build: wider or slimmer body, the head keeps its size
+    if (girth !== 1) { const gz = 1 + (girth - 1) * 1.25; this.hips.scale.set(girth, 1, gz); neck.scale.set(1 / girth, 1, 1 / gz); }
   }
 
   /** Blend pose targets per joint; call once per frame. */

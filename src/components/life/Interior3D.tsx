@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LIFE_CAST, LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
 import { FLOORS, bake, makeKit, mount3d, plainJa } from './life3d';
-import { Person, lookFor } from './rig';
+import { Person, lookFor, type Look } from './rig';
 import { ROOMS, workPiece, type Spot } from './rooms';
 import { collectSignHits, pickSign, signMark } from './signs';
 import { NavGrid } from './navGrid';
@@ -30,12 +30,16 @@ interface Props {
   onShopDone?: (items: Item[], total: number) => void;
   /** A poster / sign in the room was tapped. */
   onSign?: (text: string) => void;
+  /** The player's own body and clothes; changing it re-dresses the player on the spot. */
+  mine?: Look;
+  /** The player walked up to something usable in the room (RoomAct id: wardrobe, mirror, clothes rack, styling chair). */
+  onUse?: (id: string) => void;
 }
 
-export default function Interior3D({ hour, season, weather, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak, work, onPick, shop, onShopHud, onShopDone, onSign }: Props) {
+export default function Interior3D({ hour, season, weather, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak, work, onPick, shop, onShopHud, onShopDone, onSign, mine, onUse }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const cb = useRef({ onTalk, onExit, onRest, onPick, onShopHud, onShopDone, onSign }); cb.current = { onTalk, onExit, onRest, onPick, onShopHud, onShopDone, onSign };
-  const api = useRef<{ time: (h: number) => void; go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void; work: (w: Props['work']) => void; shop: (w: Props['shop']) => void } | null>(null);
+  const cb = useRef({ onTalk, onExit, onRest, onPick, onShopHud, onShopDone, onSign, onUse }); cb.current = { onTalk, onExit, onRest, onPick, onShopHud, onShopDone, onSign, onUse };
+  const api = useRef<{ time: (h: number) => void; go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void; work: (w: Props['work']) => void; shop: (w: Props['shop']) => void; look: (l: Look | undefined) => void } | null>(null);
 
   useEffect(() => {
     const k = makeKit(), info = LIFE_PLACES[place];
@@ -89,6 +93,11 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
     exitSign.scale.set(1.4, 0.52, 1); exitSign.position.set(0, 0.9, D / 2 - 0.5); exitSign.renderOrder = 3; exitSign.userData.act = 'exit'; scene.add(exitSign); pick.push(exitSign);
     if (spec.bed) hitBox(2, 0.6, 2.6, spec.bed[0], spec.bed[1] - 0.4, { act: 'rest' });
     spec.seats.forEach((s, i) => hitBox(0.7, 1, 0.7, s.x, s.z, { seat: i }));
+    (spec.acts || []).forEach((a, i) => {
+      hitBox(a.w, a.h, a.d, a.x, a.z, { use: i });
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: (k.text(a.label, '#fff8e6', '#7a4a00', { w: 320, h: 96 }) as THREE.MeshStandardMaterial).map, depthTest: false, opacity: 0.95, transparent: true }));
+      tag.scale.set(1.25, 0.38, 1); tag.position.set(a.x, a.h + 0.35, a.z); tag.renderOrder = 3; tag.userData.use = i; scene.add(tag); pick.push(tag);
+    });
 
     // people
     const people: Record<string, Person> = {}, spotOf: Record<string, Spot> = {}, labels: THREE.Sprite[] = [];
@@ -105,7 +114,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: (k.text(plainJa(c.name), '#fff8e6', '#7a4a00', { w: 256, h: 80 }) as THREE.MeshStandardMaterial).map, depthTest: false, opacity: 0.92, transparent: true }));
       label.scale.set(0.95, 0.3, 1); label.position.y = 2.15; label.renderOrder = 3; label.userData.who = who; p.root.add(label); labels.push(label);
     });
-    const me = new Person(k, lookFor('me', place, { season, weather }));
+    const me = new Person(k, lookFor('me', place, { season, weather }, mine));
     me.root.position.set(0, 0, D / 2 + 1.2); me.setHeading(Math.PI); scene.add(me.root);
     me.go([new THREE.Vector3(0, 0, D / 2 - 1)], undefined, 1.4); // step in through the entrance
 
@@ -161,6 +170,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
     };
 
     api.current = {
+      look: l => me.build(k, lookFor('me', place, { season, weather }, l)),
       time: applyTime,
       go: goWho,
       mark: w => { markWho = w; marker.visible = !!w && !!people[w]; },
@@ -188,7 +198,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
       if (!working && !shopCtl) { const sg = pickSign(ray, signHits); if (sg && (!hit || sg.distance < hit.distance)) return cb.current.onSign?.(sg.text); } // posters and signs on the walls: tap to read
       if (!hit) return;
       let o: THREE.Object3D | null = hit.object;
-      while (o && o.userData.who === undefined && o.userData.act === undefined && o.userData.seat === undefined && o.userData.piece === undefined && o !== floor) o = o.parent;
+      while (o && o.userData.who === undefined && o.userData.act === undefined && o.userData.seat === undefined && o.userData.piece === undefined && o.userData.use === undefined && o !== floor) o = o.parent;
       if (!o) return;
       if (shopCtl && o.userData.who) return; // no chatting with a basket in hand
       if (working) { // during a shift only the pieces react
@@ -200,6 +210,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
       if (o.userData.who) goWho(o.userData.who);
       else if (o.userData.act === 'exit') me.go(via(clampIn(0, D / 2 - 0.4)), () => me.go([new THREE.Vector3(0, 0, D / 2 + 1.2)], () => cb.current.onExit(), 1.6), 2.8);
       else if (o.userData.act === 'rest' && spec.bed) me.go(via(clampIn(spec.bed[0] + 1.5, spec.bed[1] + 0.5)), () => { me.face(spec.bed![0], spec.bed![1]); cb.current.onRest(); }, 2.8);
+      else if (o.userData.use !== undefined) { const a = spec.acts![o.userData.use]; me.go(via(clampIn(a.at[0], a.at[1])), () => { me.face(a.x, a.z); cb.current.onUse?.(a.id); }, 2.8); }
       else if (o.userData.seat !== undefined) {
         const s = spec.seats[o.userData.seat];
         me.go(via(clampIn(s.x + Math.sin(s.ry) * 0.55, s.z + Math.cos(s.ry) * 0.55)), () => { me.root.position.set(s.x, s.floor ? s.h : 0, s.z); me.setHeading(s.ry); me.sit(s.floor ? 0 : s.h, s.floor); }, 2.8);
@@ -243,6 +254,8 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
 
   useEffect(() => { api.current?.mark(quest); }, [quest, place]);
   useEffect(() => { api.current?.time(hour); }, [hour]);
+  const lookKey = JSON.stringify(mine ?? null), first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } api.current?.look(mine); }, [lookKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (goTo) api.current?.go(goTo.who); }, [goTo]);
   useEffect(() => { api.current?.focus(focus); }, [focus]);
   useEffect(() => { if (speak) api.current?.speak(speak.who, speak.seconds); }, [speak]);

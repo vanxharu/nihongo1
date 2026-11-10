@@ -492,6 +492,8 @@ export function preloadJapaneseAudio(text: string, voice?: AzureVoiceChoice) {
 type SpeakOptions = {
   isSentence?: boolean;
   pitch?: number;
+  /** Raise / lower the neural voice in Hz (e.g. -20 for an older man, +15 for a girl): gives each character its own voice. */
+  pitchHz?: number;
   voice?: AzureVoiceChoice;
   onStatus?: (status: JapaneseSpeechStatus) => void;
 };
@@ -660,7 +662,7 @@ function speakSingle(
         utterance.lang = 'ja-JP';
         utterance.voice = voice;
         utterance.rate = rate ?? (isSentence ? 0.98 : 0.92);
-        utterance.pitch = options?.pitch ?? 1;
+        utterance.pitch = options?.pitch ?? Math.max(0.5, Math.min(1.6, 1 + (options?.pitchHz ?? 0) / 110));
         utterance.onstart = reportPlaying;
         utterance.onend = () => finish('completed');
         utterance.onerror = (event) => {
@@ -740,7 +742,8 @@ function speakSingle(
 
   if (selectedVoice.startsWith('device:')) runWebSpeech();
   else {
-    const ttsUrl = `/api/tts?text=${encodedText}&voice=${encodeURIComponent(selectedVoice)}&rate=${encodeURIComponent(azureRate)}`;
+    const hz = Math.round(Math.max(-60, Math.min(60, options?.pitchHz ?? 0)));
+    const ttsUrl = `/api/tts?text=${encodedText}&voice=${encodeURIComponent(selectedVoice)}&rate=${encodeURIComponent(azureRate)}${hz ? `&pitch=${encodeURIComponent(`${hz > 0 ? '+' : ''}${hz}Hz`)}` : ''}`;
     // Một lần thử 5s, hỏng thì chuyển ngay sang giọng thiết bị (rồi mới tới Google); nhớ trạng thái hỏng để lần bấm sau phát tức thì.
     if (Date.now() < azureDownUntil) runWebSpeech();
     else playAudio(ttsUrl, () => { azureDownUntil = Date.now() + 5 * 60_000; runWebSpeech(); }, 5000);

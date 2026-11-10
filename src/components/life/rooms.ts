@@ -13,7 +13,9 @@ export type Pose = 'stand' | 'sit' | 'kneel' | 'work';
 export interface Spot { x: number; z: number; ry: number; pose: Pose; h?: number; ap?: number; meet?: Seat }
 export interface Seat { x: number; z: number; ry: number; h: number; floor?: boolean }
 /** raised: floor areas [x0, z0, x1, z1, height] the player steps up onto (座敷). */
-export interface RoomSpec { raised?: [number, number, number, number, number][]; W: number; D: number; H: number; floor: keyof typeof FLOORS; wall: string | THREE.Material; outdoor?: boolean; spots: Spot[]; seats: Seat[]; bed?: [number, number]; movers?: THREE.Object3D[]; shop?: ShopSpec;
+/** Something in the room the player walks up to and uses (wardrobe, mirror, clothes rack, styling chair). */
+export interface RoomAct { id: string; label: string; x: number; z: number; w: number; d: number; h: number; at: [number, number] }
+export interface RoomSpec { acts?: RoomAct[]; raised?: [number, number, number, number, number][]; W: number; D: number; H: number; floor: keyof typeof FLOORS; wall: string | THREE.Material; outdoor?: boolean; spots: Spot[]; seats: Seat[]; bed?: [number, number]; movers?: THREE.Object3D[]; shop?: ShopSpec;
   /** 3D work shift: where the player stands [x, z, facing] and the three spots [x, y, z] where pieces appear. */
   work?: { at: [number, number, number]; slots: [number, number, number][] } }
 
@@ -154,7 +156,11 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     k.box(p, 2.2, 0.15, 1.2, '#9a8e7e', 5.5, 0, 3.8); for (const x of [5, 5.6, 6.1]) k.box(p, 0.12, 0.08, 0.28, '#333', x, 0.15, 3.8);
     poster(k, p, 'ゴミ出し\n月・木：燃えるゴミ\n水：ペットボトル', -6.94, 1.6, 1, 1.4, 1.1, '#ffffff', '#1f2937', L);
     k.box(p, 0.6, 0.06, 0.6, k.M('#fffaf0', 1.1), 0, 2.94, -1.4);
-    return { W: 14, D: 10, H: 3, floor: 'tatami', wall: '#efe7d6', bed: [-4.8, -2.8], spots: [{ x: -2.6, z: 2.4, ry: F, pose: 'stand' }, { x: 2.8, z: 2.6, ry: F, pose: 'stand' }, { x: 1.05, z: -1.4, ry: R, pose: 'kneel', ap: 0.9 }], seats: [{ x: 0, z: -0.35, ry: B, h: 0.1, floor: true }, { x: -1.05, z: -1.4, ry: L, h: 0.1, floor: true }] };
+    // wardrobe (洋服だんす) with a rail of clothes, and a standing mirror (姿見) beside it: change clothes / look at yourself
+    k.box(p, 0.75, 2, 1.7, '#8a6a4a', -6.6, 0, 2.9); k.box(p, 0.04, 1.86, 0.8, '#a07a55', -6.21, 0.07, 2.48); k.box(p, 0.04, 1.86, 0.8, '#a07a55', -6.21, 0.07, 3.32); for (const z of [2.82, 2.98]) k.box(p, 0.04, 0.22, 0.03, '#d9b45a', -6.18, 0.95, z);
+    k.box(p, 0.06, 1.6, 0.56, '#5a4030', -6.86, 0.1, 4.35); k.box(p, 0.02, 1.48, 0.46, k.M('#cfe3ea', 0.35), -6.82, 0.16, 4.35); k.box(p, 0.3, 0.1, 0.5, '#5a4030', -6.75, 0, 4.35);
+    return { W: 14, D: 10, H: 3, floor: 'tatami', wall: '#efe7d6', bed: [-4.8, -2.8],
+      acts: [{ id: 'closet', label: 'クローゼット', x: -6.5, z: 2.9, w: 1, d: 1.7, h: 2, at: [-5.3, 2.9] }, { id: 'mirror', label: '鏡', x: -6.75, z: 4.35, w: 0.5, d: 0.6, h: 1.7, at: [-5.6, 4.3] }], spots: [{ x: -2.6, z: 2.4, ry: F, pose: 'stand' }, { x: 2.8, z: 2.6, ry: F, pose: 'stand' }, { x: 1.05, z: -1.4, ry: R, pose: 'kneel', ap: 0.9 }], seats: [{ x: 0, z: -0.35, ry: B, h: 0.1, floor: true }, { x: -1.05, z: -1.4, ry: L, h: 0.1, floor: true }] };
   },
   station(k, p) {
     for (let i = 0; i < 5; i++) { const x = -3 + i * 1.5; k.box(p, 0.3, 1, 1.8, '#9aa1a8', x, 0, -1.2); k.box(p, 0.25, 0.08, 0.3, k.M(i % 2 ? '#35c46a' : '#3a8ad0', 0.8), x, 1, -0.4); }
@@ -269,5 +275,43 @@ export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
     plant(k, p, 6.4, 3.8); plant(k, p, -6.4, 3.8);
     ceilingLights(k, p, 4.2, 3);
     return { W: 14, D: 10, H: 4.2, floor: 'tile', wall: '#e6e9ec', spots: [{ x: -0.6, z: 0.9, ry: F, pose: 'stand' }, { x: 2.5, z: -3.3, ry: F, pose: 'stand', ap: 1.6 }, { x: 3.5, z: 2.1, ry: F, pose: 'sit', h: 0.45 }], seats: [{ x: -4, z: 2.1, ry: F, h: 0.45 }, { x: -3, z: 2.1, ry: F, h: 0.45 }, { x: 2.6, z: 2.1, ry: F, h: 0.45 }] };
+  },
+  fukuya(k, p) { // 服屋: racks of clothes, shelves of folded shirts, fitting room with a curtain, till by the door
+    const cols = ['#31507a', '#a8553f', '#2f6f5f', '#8a8f98', '#f1f1ee', '#6b5a48', '#b39a74', '#2c3038', '#c9788f', '#3a5068'];
+    const rack = (x: number, z: number, n: number, seed: number) => {
+      for (const sx of [-1, 1]) k.cyl(p, 0.03, 0.03, 1.6, '#b9bcc0', x + sx * (n * 0.11 + 0.1), 0, z, 6);
+      k.box(p, n * 0.22 + 0.2, 0.04, 0.04, '#b9bcc0', x, 1.58, z);
+      for (let i = 0; i < n; i++) k.box(p, 0.16, 0.8 + ((i + seed) % 3) * 0.12, 0.42, cols[(i * 3 + seed) % cols.length], x - (n - 1) * 0.11 + i * 0.22, 1.5 - (0.8 + ((i + seed) % 3) * 0.12), z);
+    };
+    rack(-3.6, -1.2, 12, 1); rack(-3.6, 1.2, 12, 4); rack(1.2, -1.2, 10, 7); rack(1.2, 1.2, 10, 2);
+    k.box(p, 6, 2.1, 0.5, '#e6e1d6', -3.6, 0, -4.7); for (let t = 0; t < 4; t++) for (let i = 0; i < 9; i++) k.box(p, 0.5, 0.14, 0.36, cols[(i + t * 3) % cols.length], -6.2 + i * 0.65, 0.25 + t * 0.5, -4.6);
+    poster(k, p, '紳士服', -5, 2.6, -4.95, 1.4, 0.4, '#1f3b6b', '#ffffff'); poster(k, p, '婦人服', -2.2, 2.6, -4.95, 1.4, 0.4, '#b0457a', '#ffffff');
+    // fitting room: two walls, a curtain half drawn, a mirror inside
+    k.box(p, 0.08, 2.3, 1.8, '#d9d3c6', 3.9, 0, -4.1); k.box(p, 0.08, 2.3, 1.8, '#d9d3c6', 5.9, 0, -4.1); k.box(p, 2.08, 0.1, 0.08, '#8a6a4a', 4.9, 2.3, -3.2);
+    k.box(p, 1.1, 2.1, 0.05, '#c9788f', 4.45, 0.15, -3.2); k.box(p, 0.9, 1.7, 0.03, k.M('#cfe3ea', 0.35), 4.9, 0.3, -4.9);
+    poster(k, p, '試着室', 4.9, 2.6, -3.15, 1.2, 0.35, '#ffffff', '#b0457a');
+    k.box(p, 2.4, 1, 0.8, '#e6e1d6', 5.2, 0, 2.4); k.box(p, 2.4, 0.05, 0.9, '#b9b2a4', 5.2, 1, 2.4); k.box(p, 0.5, 0.3, 0.4, '#3a3a3a', 5.6, 1.05, 2.4);
+    poster(k, p, 'レジ', 5.2, 0.6, 1.97, 0.8, 0.35, '#1f3b6b', '#ffffff', B);
+    for (const [x, c] of [[-6.2, '#31507a'], [-5.4, '#a8553f']] as const) { k.cyl(p, 0.16, 0.19, 0.7, c, x, 0.9, 3.9, 8); k.cyl(p, 0.12, 0.14, 0.75, '#3a3a3a', x, 0.15, 3.9, 8); k.ball(p, 0.12, '#e8e2d6', x, 1.74, 3.9, 1); k.box(p, 0.5, 0.15, 0.5, '#d9d3c6', x, 0, 3.9); }
+    plant(k, p, 6.3, 4.2); ceilingLights(k, p, 3, 3);
+    return { W: 14, D: 10, H: 3, floor: 'wood', wall: '#f3ede4', spots: [{ x: 5.2, z: 3.4, ry: B, pose: 'stand', ap: 2 }, { x: -1, z: 3.2, ry: F, pose: 'stand' }], seats: [],
+      acts: [{ id: 'clothes', label: '服を見る', x: -1.3, z: 1.2, w: 7.6, d: 0.5, h: 1.6, at: [-1.3, 0.1] }, { id: 'fitting', label: '試着室', x: 4.9, z: -4, w: 1.9, d: 1.7, h: 2.2, at: [4.9, -2.6] }] };
+  },
+  biyoin(k, p) { // 美容院: two styling chairs in front of mirrors, shampoo basin, reception desk, waiting bench with magazines
+    for (const z of [-2.6, 0.2]) {
+      k.box(p, 0.06, 1.5, 1.3, k.M('#cfe3ea', 0.35), -6.9, 0.8, z); k.box(p, 0.1, 1.62, 1.42, '#3a3a3a', -6.95, 0.74, z); k.box(p, 0.5, 0.06, 1.5, '#e6e1d6', -6.7, 0.75, z);
+      k.cyl(p, 0.28, 0.32, 0.12, '#3a3a3a', -5.6, 0, z, 10); k.cyl(p, 0.06, 0.06, 0.4, '#b9bcc0', -5.6, 0.1, z, 6); k.box(p, 0.6, 0.12, 0.6, '#2b2b2b', -5.6, 0.48, z); k.box(p, 0.1, 0.7, 0.6, '#2b2b2b', -5.3, 0.55, z);
+      for (let i = 0; i < 3; i++) k.cyl(p, 0.04, 0.04, 0.2, ['#c9788f', '#3f7ab0', '#e8b04a'][i], -6.7, 0.81, z - 0.45 + i * 0.15, 6);
+    }
+    k.box(p, 0.9, 0.9, 0.7, '#f1f1ee', -5.8, 0, 3.4); k.box(p, 0.5, 0.12, 0.5, k.M('#b9d6e6', 0.2), -5.8, 0.9, 3.4); k.box(p, 0.6, 0.5, 1.5, '#2b2b2b', -4.6, 0, 3.4); // シャンプー台 + reclining seat
+    poster(k, p, 'シャンプー台', -6.94, 2.2, 3.4, 1.4, 0.35, '#ffffff', '#2b2b2b', L);
+    k.box(p, 2.2, 1.05, 0.7, '#e6e1d6', 4.6, 0, 2.2); k.box(p, 2.2, 0.05, 0.8, '#2b2b2b', 4.6, 1.05, 2.2); monitor(k, p, 5, 1.1, 2.2, B);
+    k.box(p, 2.6, 0.45, 0.6, '#c9a46a', 4.6, 0, -4.5); k.box(p, 2.6, 0.5, 0.1, '#c9a46a', 4.6, 0.45, -4.78); table(k, p, 0.8, 0.5, 0.4, '#8a6a4a', 4.6, -3.5);
+    for (let i = 0; i < 3; i++) k.box(p, 0.22, 0.02, 0.3, ['#d94f3d', '#3f7ab0', '#e8b04a'][i], 4.35 + i * 0.25, 0.4, -3.5);
+    poster(k, p, 'ヘアカタログ', 4.6, 1.7, -4.95, 1.6, 0.4, '#ffffff', '#2b2b2b');
+    poster(k, p, 'カット 3,200円\nカラー 4,800円', 0.5, 2.2, -4.95, 2.4, 0.9, '#2b2b2b', '#ffffff');
+    windowWall(k, p, -2.5, -4.96, 2.4, 1.3, 0, 1); plant(k, p, 6.3, 4.2); plant(k, p, -6.3, -4.3); ceilingLights(k, p, 3, 3);
+    return { W: 14, D: 10, H: 3, floor: 'wood', wall: '#f5f3ee', spots: [{ x: -4.4, z: -1.2, ry: F, pose: 'stand' }, { x: 4.6, z: 1.3, ry: B, pose: 'stand' }], seats: [{ x: 4.2, z: -4.5, ry: F, h: 0.45 }],
+      acts: [{ id: 'salon', label: 'カット・カラー', x: -5.6, z: -2.6, w: 1, d: 1, h: 1.3, at: [-4.7, -2.6] }] };
   },
 };

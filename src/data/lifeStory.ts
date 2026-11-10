@@ -4,7 +4,7 @@
 import { JOB_SCENES } from './lifeJobScenes';
 
 export type LifeStat = { yen?: number; hp?: number; trust?: number; ja?: number };
-export type LifePlace = 'airport' | 'dorm' | 'factory' | 'konbini' | 'station' | 'cityhall' | 'clinic' | 'super' | 'post' | 'izakaya' | 'shrine' | 'school' | 'renkon' | 'ichigo' | 'suisan' | 'genba';
+export type LifePlace = 'airport' | 'dorm' | 'factory' | 'konbini' | 'station' | 'cityhall' | 'clinic' | 'super' | 'post' | 'izakaya' | 'shrine' | 'school' | 'renkon' | 'ichigo' | 'suisan' | 'genba' | 'fukuya' | 'biyoin';
 /** Diện nghề, chọn khi bắt đầu: quyết định nơi làm, đồ bảo hộ, ca làm và vài màn riêng. */
 export type LifeJob = 'kojo' | 'renkon' | 'ichigo' | 'suisan' | 'tobi';
 export interface LifeLine { who: string; ja: string; vi: string }
@@ -30,6 +30,8 @@ export const LIFE_PLACES: Record<LifePlace, { name: string; ja: string; color: s
   ichigo: { name: 'Nhà kính dâu', ja: 'いちごハウス', color: '#f43f5e', sky: ['#ffe4e6', '#fff1f2'] },
   suisan: { name: 'Xưởng thủy sản', ja: '{水産|すいさん}{工場|こうじょう}', color: '#0ea5e9', sky: ['#dbeafe', '#f0f9ff'] },
   genba: { name: 'Công trường', ja: '{工事|こうじ}{現場|げんば}', color: '#eab308', sky: ['#fef9c3', '#fefce8'] },
+  fukuya: { name: 'Cửa hàng quần áo', ja: '{服屋|ふくや}', color: '#f9a8d4', sky: ['#fce7f3', '#fdf2f8'] },
+  biyoin: { name: 'Tiệm cắt tóc', ja: '{美容院|びよういん}', color: '#c4b5fd', sky: ['#ede9fe', '#f5f3ff'] },
 };
 
 export const LIFE_JOBS: Record<LifeJob, { name: string; ja: string; place: LifePlace; icon: string; desc: string }> = {
@@ -63,6 +65,8 @@ export const LIFE_CAST: Record<string, LifeCast> = {
   sensei: { name: '{森|もり}{先生|せんせい}', role: 'Cô giáo tiếng Nhật', rj: '地域の日本語教室のボランティア先生', hair: '#78350f', shirt: '#db2777', voice: 'nanami', hi: [L('sensei', '{今日|きょう}も{勉強|べんきょう}、がんばりましょう！', 'Hôm nay cũng cố gắng học nhé!')], bond: [L('sensei', '{最近|さいきん}、{敬語|けいご}がとても{自然|しぜん}ですね。', 'Dạo này kính ngữ của em rất tự nhiên đấy.'), L('sensei', 'この{問題集|もんだいしゅう}、{使|つか}ってください。N3に{役|やく}{立|だ}ちますよ。', 'Em dùng cuốn bài tập này nhé, có ích cho N3 đấy.')], gift: { vi: 'Sách bài tập N3: tiếng Nhật +15', stat: {ja: 15} } },
   senpai: { name: 'ホアン{先輩|せんぱい}', role: 'Đàn anh TTS người Việt', rj: '同じベトナム出身で日本に三年いる先輩の技能実習生', hair: '#1f2937', shirt: '#0f766e', voice: 'keita', hi: [L('senpai', 'お、{新人|しんじん}？{困|こま}ったら{何|なん}でも{聞|き}いてね。', 'Ồ, lính mới à? Có gì khó cứ hỏi anh nhé.')], bond: [L('senpai', '{日本語|にほんご}、{上手|じょうず}になったね！', 'Tiếng Nhật giỏi lên rồi đấy!'), L('senpai', '{三年|さんねん}なんて、あっという{間|ま}だよ。{一緒|いっしょ}に{頑張|がんば}ろう。', 'Ba năm trôi nhanh lắm. Cùng cố gắng nhé.')], gift: { vi: 'Gói mì Hảo Hảo mang từ quê', stat: { hp: 15 } } },
   shacho: { name: '{社長|しゃちょう}', role: 'Giám đốc công ty', rj: '工場の社長', hair: '#9ca3af', shirt: '#334155', voice: 'keita', hi: [L('shacho', 'いつもまじめに{働|はたら}いてくれて、ありがとう。', 'Cảm ơn cậu lúc nào cũng làm việc chăm chỉ.')], bond: [L('shacho', '{君|きみ}のような{人|ひと}がいて、{会社|かいしゃ}も{助|たす}かっているよ。', 'Có người như cậu, công ty đỡ được nhiều lắm.'), L('shacho', '{今度|こんど}の{社員旅行|しゃいんりょこう}、{君|きみ}も{来|き}なさい。', 'Chuyến du lịch công ty lần tới, cậu cũng đi nhé.')], gift: { vi: 'Thưởng nóng (寸志): +¥5.000', stat: {yen: 5000} } },
+  fukuten: { name: '{服屋|ふくや}の{店員|てんいん}', role: 'Nhân viên cửa hàng quần áo', rj: '洋服店の店員（丁寧な接客）', hair: '#5a3a2a', shirt: '#e8e2d6', voice: 'nanami', hi: [L('fukuten', 'いらっしゃいませ。どうぞごゆっくりご{覧|らん}ください。', 'Xin chào quý khách. Mời quý khách cứ thong thả xem ạ.')], bond: [L('fukuten', 'いつもありがとうございます。{今日|きょう}は{何|なに}をお{探|さが}しですか。', 'Cảm ơn quý khách luôn ghé. Hôm nay quý khách tìm gì ạ?'), L('fukuten', 'いつもご{来店|らいてん}ありがとうございます。これ、{千円|せんえん}の{割引券|わりびきけん}です。どうぞ。', 'Cảm ơn quý khách luôn ghé cửa hàng. Đây là phiếu giảm giá 1.000 yên, mời quý khách.')], gift: { vi: 'Phiếu giảm giá (割引券): +¥1.000', stat: { yen: 1000 } } },
+  biyoshi: { name: '{美容師|びようし}さん', role: 'Thợ cắt tóc', rj: '美容院の美容師（話し好き）', hair: '#a9793f', shirt: '#2b2b2b', voice: 'keita', hi: [L('biyoshi', 'いらっしゃいませ。{今日|きょう}はカットですか、カラーですか。', 'Xin chào. Hôm nay anh/chị cắt hay nhuộm ạ?')], bond: [L('biyoshi', '{日本|にほん}の{生活|せいかつ}には{慣|な}れましたか。{髪|かみ}、{伸|の}びましたね。', 'Bạn quen cuộc sống ở Nhật chưa? Tóc dài ra rồi nhỉ.'), L('biyoshi', 'これ、シャンプーの{試供品|しきょうひん}です。よかったら{使|つか}ってみてください。', 'Đây là dầu gội dùng thử. Nếu được thì bạn dùng thử nhé.')], gift: { vi: 'Dầu gội dùng thử (試供品): thể lực +10', stat: { hp: 10 } } },
   me: { name: 'Bạn', role: '', rj: '', hair: '', shirt: '', voice: 'keita', hi: [] },
 };
 
@@ -73,6 +77,7 @@ export const LIFE_RESIDENTS: Record<LifePlace, string[]> = {
   airport: ['tanaka'], dorm: ['kanri', 'tonari'], factory: ['yamamoto', 'sato'], konbini: ['tenin'], station: ['ekiin'],
   cityhall: ['shokuin'], clinic: ['isha'], super: ['tenin'], post: ['kyokuin'], izakaya: ['tencho', 'sato'], shrine: ['miko', 'tenin'], school: ['sensei'],
   renkon: ['senpai'], ichigo: ['senpai'], suisan: ['senpai'], genba: ['senpai'],
+  fukuya: ['fukuten'], biyoin: ['biyoshi'],
 };
 
 const ok = (ja: string, vi: string, note: string, k?: string[], reply?: LifeLine): LifeChoice => ({ ja, vi, ok: true, k, note, reply });

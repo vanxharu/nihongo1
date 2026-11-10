@@ -30,6 +30,9 @@ export const LOTS: Record<LifePlace, Lot> = {
   ichigo: { road: 'h', at: -40, pos: 62, side: 1, w: 18, d: 12, h: 4 },
   genba: { road: 'h', at: 0, pos: 62, side: 1, w: 16, d: 12, h: 11 },
   suisan: { road: 'h', at: 40, pos: 62, side: 1, w: 18, d: 11, h: 6 },
+  // shops for the player's own look
+  fukuya: { road: 'h', at: 0, pos: -11, side: -1, w: 9, d: 8, h: 5 },
+  biyoin: { road: 'h', at: 40, pos: 12, side: -1, w: 8, d: 8, h: 4.5 },
 };
 
 /** Where the building stands, its door, the street point in front, and its rotation (the front faces the street). */

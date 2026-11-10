@@ -9,14 +9,14 @@ import { fallFor, makeFall } from './weather3d';
 import type { Season, Weather } from './lifeSystems';
 import { buildTown } from './buildings';
 import { pickSign } from './signs';
-import { Person, dressFor, lookFor, makeBike, passerby } from './rig';
+import { Person, dressFor, lookFor, makeBike, passerby, type Look } from './rig';
 
 /** hour: time of day of the current quest (lighting, lamps, lit windows). */
 /** bike: ride the bicycle between places (parked by the sidewalk, you walk the last metres through the door). */
-interface Props { season: Season; weather: Weather; hour: number; target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; bike: boolean; onFail: () => void; onSign?: (text: string) => void }
+interface Props { season: Season; weather: Weather; hour: number; target: LifePlace | null; current: LifePlace; onArrive: (p: LifePlace) => void; walkTo: { place: LifePlace } | null; bike: boolean; onFail: () => void; onSign?: (text: string) => void; mine?: Look }
 const v3 = ([x, z]: V2) => new THREE.Vector3(x, 0, z);
 
-export default function CityMap3D({ season, weather, hour, target, current, onArrive, walkTo, bike, onFail, onSign }: Props) {
+export default function CityMap3D({ season, weather, hour, target, current, onArrive, walkTo, bike, onFail, onSign, mine }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ walk: (p: LifePlace) => void; mark: (p: LifePlace | null) => void; time: (h: number) => void; bike: (on: boolean) => void } | null>(null);
   const arrive = useRef(onArrive); arrive.current = onArrive;
@@ -47,7 +47,7 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
     const warm = new THREE.Color('#ffd59a');
 
     // player stands at the door of where they are
-    const me = new Person(k, lookFor('me', 'town', env));
+    const me = new Person(k, lookFor('me', 'town', env, mine));
     const start = lotFrame(LOTS[current]), out = doors[current];
     me.root.position.set(start.door[0], 0, start.door[1]); me.setHeading(start.ry + Math.PI); scene.add(me.root);
     // coming out of the building: start inside, the door opens as you reach it
