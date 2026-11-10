@@ -36,3 +36,29 @@ test('friendship hearts and pronunciation score', () => {
   assert.ok(sayScore('はじめまして', c) === 1, 'accepted short form');
   assert.ok(sayScore('おはようございます', c) < 0.5);
 });
+
+import { makeWork, WORK } from '../src/components/life/lifeSystems';
+import { LIFE_JOBS, scenesFor, placeNpcs, LIFE_CAST as CAST2, sceneNpc as npcOf } from '../src/data/lifeStory';
+
+test('makeWork: deterministic rounds, the right piece is one of three', () => {
+  const a = makeWork(7), b = makeWork(7);
+  assert.deepEqual(a, b); assert.equal(a.length, 10);
+  assert.ok(a.every(y => y >= 0 && y <= 2)); assert.ok(new Set(a).size > 1);
+  for (const j of Object.keys(LIFE_JOBS)) if (j !== 'kojo') assert.ok(WORK[j as keyof typeof WORK].rule.ja, j);
+});
+
+test('scenesFor: every job keeps the story length order, moves work scenes to its own workplace', () => {
+  const base = scenesFor('kojo');
+  for (const job of Object.keys(LIFE_JOBS) as (keyof typeof LIFE_JOBS)[]) {
+    const list = scenesFor(job), at = LIFE_JOBS[job].place;
+    assert.equal(new Set(list.map(s => s.id)).size, list.length, `${job}: unique ids`);
+    assert.ok(list.length >= base.length, job);
+    if (job !== 'kojo') {
+      assert.ok(!list.some(s => s.place === 'factory'), `${job}: no factory scenes left`);
+      assert.ok(list.some(s => s.id === `c2-anzen-${job}`) && !list.some(s => s.id === 'c2-anzen'), `${job}: own safety scene`);
+      assert.ok(list.filter(s => s.place === at).length >= 8, `${job}: work scenes at ${at}`);
+    }
+    for (let i = 1; i < list.length; i++) assert.ok(list[i].chapter >= list[i - 1].chapter, `${job}: chapters in order at ${list[i].id}`);
+    for (const s of list) assert.ok(CAST2[npcOf(s)]?.hi.length && placeNpcs(s.place, job).includes(npcOf(s)), `${job}/${s.id}: npc present`);
+  }
+});

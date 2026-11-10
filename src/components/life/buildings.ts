@@ -148,6 +148,53 @@ const BUILD: Record<LifePlace, (k: Kit, p: G, w: number, d: number, h: number) =
     signBoard(k, p, '中部空港  ARRIVALS 到着', 12, 1.1, 0, h - 1.2, d / 2 + 0.2, '#1f2a44', '#ffffff');
     k.cyl(p, 1.2, 1.5, 16, '#cfd4d8', -w / 2 + 3, 0, -d / 2 - 4, 10); k.cyl(p, 2.6, 2, 2.4, k.M('#7fa3b8', 0.3), -w / 2 + 3, 16, -d / 2 - 4, 10); k.cyl(p, 2.8, 2.8, 0.4, '#8e959b', -w / 2 + 3, 18.4, -d / 2 - 4, 10);
   },
+  renkon(k, p, w, d) { // 蓮田: muddy pond with dead lotus stalks, embankments, pump shed, blue harvest crates
+    const pd = d - 5, pz = -2.5;
+    k.box(p, w, 0.12, pd, '#4a3a2a', 0, 0, pz); k.box(p, w - 1, 0.02, pd - 1, k.M('#6b6a5a', 0, 0.55), 0, 0.13, pz); // mud + a sheen of water
+    for (const [x, z, bw, bd] of [[0, pz - pd / 2, w, 0.6], [0, pz + pd / 2, w, 0.6], [-w / 2, pz, 0.6, pd], [w / 2, pz, 0.6, pd], [0, pz, 0.5, pd]] as const) k.box(p, bw, 0.4, bd, '#7a6a4f', x, 0, z); // 畦
+    let s = 11; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < 90; i++) { const st = k.cyl(p, 0.025, 0.025, 0.9 + r() * 0.6, '#8a6a3a', (r() - 0.5) * (w - 2), 0.1, pz + (r() - 0.5) * (pd - 2), 4); st.rotation.z = (r() - 0.5) * 1.2; st.rotation.x = (r() - 0.5) * 0.8; }
+    k.box(p, 3.2, 2.4, 2.4, '#8a9096', -w / 2 + 2.2, 0, d / 2 - 1.4); k.box(p, 3.5, 0.15, 2.8, '#5b6168', -w / 2 + 2.2, 2.4, d / 2 - 1.4); // pump shed
+    k.box(p, 0.9, 0.7, 0.6, '#c0392b', -w / 2 + 4.4, 0, d / 2 - 1); const hose = k.cyl(p, 0.05, 0.05, 6, '#2b2b2b', -w / 2 + 6.5, 0.2, d / 2 - 2.6, 5); hose.rotation.z = Math.PI / 2; hose.rotation.y = 0.5;
+    for (let i = 0; i < 6; i++) k.box(p, 0.6, 0.35, 0.45, '#2f6fb0', 2 + (i % 3) * 0.65, Math.floor(i / 3) * 0.36, d / 2 - 1.2);
+    k.box(p, 1.5, 1.1, 2.6, '#e8e6e1', 6, 0, d / 2 - 1.5); k.box(p, 1.5, 0.7, 1, '#e8e6e1', 6, 1.1, d / 2 - 0.7); k.box(p, 1.4, 0.45, 0.05, k.M('#2e3b48', 0.05), 6, 1.2, d / 2 - 0.19); // 軽トラ
+    k.cyl(p, 0.06, 0.06, 2.2, '#6b5a4a', w / 2 - 1.2, 0, d / 2 - 0.5, 5); signBoard(k, p, 'みどり蓮根農園', 2.4, 0.6, w / 2 - 1.2, 1.6, d / 2 - 0.45, '#f4f1ea', '#5a3a1a');
+  },
+  ichigo(k, p, w, d) { // ビニールハウス: three plastic tunnels with strawberry benches inside, のぼり flags at the front
+    const film = k.M('#eef3f5', 0, 0.5), n = 3, tw = w / n, r = tw / 2 - 0.15;
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + tw * (i + 0.5), g = new THREE.CylinderGeometry(r, r, d, 14, 1, true, -Math.PI / 2, Math.PI); g.rotateX(-Math.PI / 2);
+      k.put(p, g, film, x, 0, 0).scale.y = 1.25;
+      const end = new THREE.CircleGeometry(r, 14, 0, Math.PI); for (const z of [-d / 2, d / 2]) k.put(p, end, film, x, 0, z).scale.y = 1.25;
+      for (const bx of [-1.2, 1.2]) { k.box(p, 0.5, 0.8, d - 1.5, '#9aa1a8', x + bx, 0, 0); k.box(p, 0.55, 0.25, d - 1.5, '#4f7a46', x + bx, 0.8, 0); for (let j = 0; j < 10; j++) k.ball(p, 0.07, '#d62839', x + bx + (j % 2 ? 0.28 : -0.28), 0.82, -d / 2 + 1.2 + j * (d - 2.4) / 9); }
+    }
+    for (let i = 0; i < 4; i++) { const x = -w / 2 + 1 + i * 1.3; k.cyl(p, 0.03, 0.03, 2.6, '#bbb', x, 0, d / 2 + 1.2, 4); k.panel(p, 0.5, 1.6, k.text('いちご狩り', '#d62839', '#ffffff', { vertical: true, w: 96, h: 384 }), x + 0.27, 1.75, d / 2 + 1.2); }
+    signBoard(k, p, 'みどり いちご園', 3.6, 0.8, w / 2 - 2.6, 1.4, d / 2 + 1.25, '#ffffff', '#d62839');
+  },
+  suisan(k, p, w, d, h) { // 水産加工場: white plant, loading dock with shutter, styrofoam fish boxes, forklift, reefer truck
+    k.box(p, w, h, d, '#eef0f0', 0, 0, 0); k.box(p, w + 0.3, 0.3, d + 0.3, '#2f6fb0', 0, h, 0); k.box(p, w, 0.6, 0.1, '#2f6fb0', 0, h - 1.4, d / 2 + 0.04);
+    signBoard(k, p, '北海水産 第一工場', 7, 0.9, 1, h - 2.4, d / 2 + 0.06, '#ffffff', '#1f4f8a');
+    k.box(p, 6, 1.1, 2.5, '#9aa0a6', 3.5, 0, d / 2 + 1.2); k.box(p, 4.6, 3.4, 0.12, '#c9ccce', 3.5, 1.1, d / 2 + 0.05); for (let y = 1.3; y < 4.5; y += 0.25) k.box(p, 4.6, 0.03, 0.05, '#aeb2b5', 3.5, y, d / 2 + 0.12);
+    for (let i = 0; i < 12; i++) k.box(p, 0.7, 0.3, 0.45, '#f7f7f5', -7 + (i % 3) * 0.75, (Math.floor(i / 3) % 4) * 0.31 + 0.12, d / 2 + 1.4 + Math.floor(i / 12) * 0.5);
+    k.box(p, 1.2, 0.12, 1.2, '#a07a4a', -6.25, 0, d / 2 + 1.4);
+    k.box(p, 1.1, 1.2, 1.8, '#e3b23c', -2.6, 0, d / 2 + 2); k.box(p, 0.08, 2.2, 0.08, '#333', -2.6, 0, d / 2 + 3); // forklift
+    k.box(p, 2.3, 2.6, 6, '#f2f2ef', w / 2 - 1.6, 0.4, d / 2 + 4.2); k.box(p, 2.3, 2, 1.8, '#2f6fb0', w / 2 - 1.6, 0.4, d / 2 + 0.6); // reefer truck
+    windowsRow(k, p, w - 8, 3.4, d / 2, 3, 1.4, 0.8);
+  },
+  genba(k, p, w, d, h) { // 工事現場: concrete frame going up, scaffolding with planks and mesh sheet, tower crane, site fence
+    const fh = 3, floors = Math.floor((h - 1) / fh), iw = w - 3, id = d - 3;
+    for (let f = 0; f <= floors; f++) k.box(p, iw, 0.3, id, '#a7a9a6', 0, f * fh, 0);
+    for (const x of [-iw / 2 + 0.3, 0, iw / 2 - 0.3]) for (const z of [-id / 2 + 0.3, id / 2 - 0.3]) k.box(p, 0.5, floors * fh, 0.5, '#b8bab6', x, 0, z);
+    for (const x of [-iw / 2 + 0.3, iw / 2 - 0.3]) k.cyl(p, 0.03, 0.03, 1.6, '#a35a2a', x, floors * fh + 0.3, 0, 4); // rebar sticking up
+    const pipe = k.M('#c9ccd0'), plank = k.M('#c7a15a');
+    for (const z of [id / 2 + 0.9, id / 2 + 1.9]) for (let x = -iw / 2; x <= iw / 2 + 0.01; x += 1.8) k.cyl(p, 0.035, 0.035, floors * fh + 1.5, pipe, x, 0, z, 5);
+    for (let y = 1.8; y < floors * fh + 1.5; y += 1.8) { for (const z of [id / 2 + 0.9, id / 2 + 1.9]) { const b = k.cyl(p, 0.03, 0.03, iw, pipe, 0, y, z, 5); b.rotation.z = Math.PI / 2; b.position.y = y; } k.box(p, iw, 0.05, 0.9, plank, 0, y - 0.05, id / 2 + 1.4); }
+    k.box(p, iw / 2, floors * fh - 1.8, 0.03, k.M('#8fae96', 0, 0.55), -iw / 4, 1.8, id / 2 + 2.05); // メッシュシート on half the face
+    k.box(p, 1.2, h + 9, 1.2, '#e3b23c', -w / 2 + 1, 0, -d / 2 + 1); const jib = k.box(p, 16, 0.8, 0.8, '#e3b23c', -w / 2 + 6, h + 8.5, -d / 2 + 1); jib.castShadow = true; k.box(p, 2, 1.2, 1.4, '#d9dcd6', -w / 2 + 1, h + 9, -d / 2 + 1);
+    for (let x = -w / 2; x < w / 2; x += 2.05) if (Math.abs(x) > 2.6) k.box(p, 2, 2.4, 0.08, '#f0f0ec', x + 1, 0, d / 2 + 3.2); // 仮囲い with a gate gap
+    signBoard(k, p, '工事中\nご安全に！', 2.4, 1.4, -4.5, 0.6, d / 2 + 3.26, '#ffffff', '#1f3b6b');
+    k.box(p, 0.9, 2.2, 0.9, '#3f7ab0', w / 2 - 1, 0, d / 2 + 1.4); // portable toilet
+  },
 };
 
 /** Entrance doors that open as you walk in or out: automatic sliding glass (自動ドア), wooden 引き戸 or a hinged door.
@@ -164,6 +211,9 @@ const ENTRY: Record<LifePlace, ((w: number) => Entry) | null> = {
   school: () => ({ x: 0, w: 2.4, h: 2.4, kind: 'slide', c: '#8aa3b3' }),
   factory: () => ({ x: 4, w: 1.2, h: 2.2, kind: 'swing', c: '#5a6570' }),
   shrine: null, // you walk in under the torii
+  renkon: null, genba: null, // open sites: walk straight in
+  ichigo: w => ({ x: -w / 2 + w / 6, w: 1.4, h: 2, kind: 'slide', c: '#dfe7ea', dz: 0.05 }),
+  suisan: () => ({ x: -4, w: 1.1, h: 2.2, kind: 'swing', c: '#d9dcd6' }),
   station: () => ({ x: 0, w: 2.6, h: 2.6, kind: 'auto', c: GLASS }),
   airport: () => ({ x: 0, w: 3, h: 2.6, kind: 'auto', c: GLASS }),
 };

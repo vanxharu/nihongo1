@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { JOB_SCENES } from '../src/data/lifeJobScenes';
 import { LIFE_SCENES, LIFE_CAST, LIFE_PLACES, LIFE_CHAPTERS, LIFE_RESIDENTS, typedChoice, normAnswer, sceneNpc } from '../src/data/lifeStory';
 import { romajiToKana } from '../src/utils/dictation';
 
 test('story data is consistent', () => {
   const ids = new Set<string>();
-  for (const s of LIFE_SCENES) {
+  for (const s of [...LIFE_SCENES, ...JOB_SCENES]) {
     assert.ok(!ids.has(s.id), s.id); ids.add(s.id);
+    assert.ok(/\d{1,2}:\d{2}/.test(s.time), s.id);
     assert.ok(LIFE_PLACES[s.place], s.id);
     assert.ok(LIFE_CHAPTERS[s.chapter - 1], s.id);
     assert.ok(LIFE_CAST[sceneNpc(s)]?.hi.length, `${s.id} npc`);

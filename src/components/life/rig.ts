@@ -28,9 +28,18 @@ const BASE: Record<string, Look> = {
   tencho: { outfit: 'samue', top: '#2b3445', bottom: '#2b3445', hair: '#1c1a19', style: 'short', hat: 'band', long: true },
   miko: { outfit: 'miko', top: '#f6f5f1', bottom: '#b3262a', hair: '#141414', style: 'long', female: true, long: true },
   sensei: { outfit: 'blouse', top: '#b46d7a', bottom: '#4d4a5c', hair: '#5a3a2a', style: 'long', female: true, long: true },
+  senpai: { outfit: 'casual', top: '#0f766e', bottom: '#33404f', hair: '#1c1a19', style: 'short' },
   shacho: { outfit: 'suit', top: '#4a4e57', bottom: '#4a4e57', hair: '#a7a39c', style: 'thin', old: true, accent: '#2b4a7a', long: true },
 };
 const WORK: Partial<Look> = { outfit: 'work', top: '#8ea0ad', bottom: '#8ea0ad', hat: 'helmet', long: true };
+/** Work gear per workplace: chest waders in the lotus pond, apron in the greenhouse, white hygiene coat at the fish plant, tobi wear + helmet on site. */
+const GEAR: Partial<Record<LifePlace, Partial<Look>>> = {
+  factory: WORK,
+  renkon: { outfit: 'work', top: '#3e5a3a', bottom: '#3e5a3a', shoes: '#2a3a28', hat: 'cap', long: true },
+  ichigo: { outfit: 'apron', top: '#f1ede4', bottom: '#4b5563', accent: '#d62839', hat: 'cap', long: true },
+  suisan: { outfit: 'coat', top: '#f5f6f7', bottom: '#f5f6f7', shoes: '#f2f2f2', hat: 'cap', long: true },
+  genba: { outfit: 'work', top: '#7a7f5a', bottom: '#5a5f3e', hat: 'helmet', long: true },
+};
 
 /** Clothes depend on where the person is (factory gear at work, yukata at the festival, plain clothes at the izakaya…). */
 /** Outdoors the weather dresses people: a coat and scarf in winter, an umbrella in rain / snow. */
@@ -44,7 +53,7 @@ export function dressFor(l: Look, env: Env = {}, seed = 0): Look {
 export function lookFor(who: string, place: LifePlace | 'town', env?: Env): Look {
   if (env && (place === 'town' || place === 'shrine') && !(place === 'shrine' && ['sato', 'tenin', 'miko'].includes(who))) return dressFor(lookFor(who, place), env, who.length);
   const b = BASE[who] || { ...BASE.me, top: '#6b7280' };
-  if (place === 'factory' && ['me', 'yamamoto', 'sato'].includes(who)) return { ...b, ...WORK };
+  if (place !== 'town' && GEAR[place] && ['me', 'yamamoto', 'sato', 'senpai'].includes(who)) return { ...b, ...GEAR[place] };
   if (place === 'shrine' && who === 'sato') return { ...b, outfit: 'yukata', top: '#2f4a7a', bottom: '#2f4a7a', accent: '#e8c35a', long: true };
   if (place === 'shrine' && who === 'tenin') return { ...b, outfit: 'happi', top: '#b03a2e', hat: 'band' };
   if (place === 'super' && who === 'tenin') return { ...b, accent: '#c2410c' };

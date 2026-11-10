@@ -1,8 +1,12 @@
 // "Sống ở Nhật" — nhập vai thực tập sinh (技能実習生) làm ở nhà máy. Kịch bản viết sẵn, rẽ nhánh theo câu trả lời.
 // Ruby: {漢字|かな}. Choice.k = cách đọc chấp nhận khi gõ (kana hoặc romaji).
 
+import { JOB_SCENES } from './lifeJobScenes';
+
 export type LifeStat = { yen?: number; hp?: number; trust?: number; ja?: number };
-export type LifePlace = 'airport' | 'dorm' | 'factory' | 'konbini' | 'station' | 'cityhall' | 'clinic' | 'super' | 'post' | 'izakaya' | 'shrine' | 'school';
+export type LifePlace = 'airport' | 'dorm' | 'factory' | 'konbini' | 'station' | 'cityhall' | 'clinic' | 'super' | 'post' | 'izakaya' | 'shrine' | 'school' | 'renkon' | 'ichigo' | 'suisan' | 'genba';
+/** Diện nghề, chọn khi bắt đầu: quyết định nơi làm, đồ bảo hộ, ca làm và vài màn riêng. */
+export type LifeJob = 'kojo' | 'renkon' | 'ichigo' | 'suisan' | 'tobi';
 export interface LifeLine { who: string; ja: string; vi: string }
 export interface LifeChoice { ja: string; vi: string; ok: boolean; k?: string[]; note: string; reply?: LifeLine }
 export interface LifeBeat { lines: LifeLine[]; ask?: { q: string; choices: LifeChoice[] } }
@@ -22,7 +26,21 @@ export const LIFE_PLACES: Record<LifePlace, { name: string; ja: string; color: s
   izakaya: { name: 'Quán nhậu', ja: '{居酒屋|いざかや}', color: '#b45309', sky: ['#422006', '#78350f'] },
   shrine: { name: 'Đền thần', ja: '{神社|じんじゃ}', color: '#ef4444', sky: ['#fde7d9', '#fff7ed'] },
   school: { name: 'Lớp tiếng Nhật', ja: '{日本語教室|にほんごきょうしつ}', color: '#a7f3d0', sky: ['#dcfce7', '#f0fdf4'] },
+  renkon: { name: 'Ruộng sen', ja: '{蓮田|はすだ}', color: '#a16207', sky: ['#e7e0cf', '#f6f2e8'] },
+  ichigo: { name: 'Nhà kính dâu', ja: 'いちごハウス', color: '#f43f5e', sky: ['#ffe4e6', '#fff1f2'] },
+  suisan: { name: 'Xưởng thủy sản', ja: '{水産|すいさん}{工場|こうじょう}', color: '#0ea5e9', sky: ['#dbeafe', '#f0f9ff'] },
+  genba: { name: 'Công trường', ja: '{工事|こうじ}{現場|げんば}', color: '#eab308', sky: ['#fef9c3', '#fefce8'] },
 };
+
+export const LIFE_JOBS: Record<LifeJob, { name: string; ja: string; place: LifePlace; icon: string; desc: string }> = {
+  kojo: { name: 'Nhà máy cơ khí', ja: '{機械|きかい}{部品|ぶひん}{工場|こうじょう}', place: 'factory', icon: '🏭', desc: 'Phân loại linh kiện trên dây chuyền, ca làm đều đặn.' },
+  renkon: { name: 'Đào củ sen', ja: 'レンコン{農家|のうか}', place: 'renkon', icon: '🪷', desc: 'Lội bùn ruộng sen, xịt vòi nước rút củ. Mùa đông rất lạnh.' },
+  ichigo: { name: 'Nhà kính dâu tây', ja: 'いちご{農家|のうか}', place: 'ichigo', icon: '🍓', desc: 'Hái dâu chín, xếp hộp trong nhà kính nóng ẩm.' },
+  suisan: { name: 'Chế biến thủy sản', ja: '{水産加工|すいさんかこう}', place: 'suisan', icon: '🐟', desc: 'Lọc xương cá hồi, cân và đóng thùng trong xưởng lạnh.' },
+  tobi: { name: 'Xây dựng giàn giáo', ja: 'とび{職|しょく}', place: 'genba', icon: '🏗️', desc: 'Lắp giàn giáo trên cao, họp KY an toàn mỗi sáng.' },
+};
+/** Every job's workplace (the factory included). */
+export const WORKPLACES = Object.values(LIFE_JOBS).map(j => j.place);
 
 /** Nhân vật: tên hiển thị, màu tóc / áo cho chân dung vẽ bằng SVG, giọng đọc. */
 /** bond: two lines unlocked as you get closer (2 and 3 hearts); gift: given once at 3 hearts. */
@@ -43,16 +61,18 @@ export const LIFE_CAST: Record<string, LifeCast> = {
   tencho: { name: '{店長|てんちょう}', role: 'Chủ quán nhậu', rj: '居酒屋の気さくな店長', hair: '#111827', shirt: '#1f2937', voice: 'keita', hi: [L('tencho', 'へい、いらっしゃい！{何|なに}にしますか。', 'Vâng, mời vào! Quý khách dùng gì ạ?')], bond: [L('tencho', 'お、{常連|じょうれん}さんだね！いつもの？', 'Ồ, khách quen đây! Như mọi khi nhé?'), L('tencho', 'これはサービス。{店|みせ}のおごりだよ！', 'Món này quán mời, không tính tiền!')], gift: { vi: 'Món quán mời (サービス): thể lực +20', stat: {hp: 20} } },
   miko: { name: '{巫女|みこ}さん', role: 'Thiếu nữ phục vụ đền', rj: '神社の巫女', hair: '#0f172a', shirt: '#f8fafc', voice: 'nanami', hi: [L('miko', 'ようこそお{参|まい}りくださいました。', 'Cảm ơn quý khách đã đến viếng đền.')], bond: [L('miko', '{今年|ことし}もいい{年|とし}になりますように。', 'Chúc năm nay của anh thật tốt lành.'), L('miko', '{日本|にほん}の{神社|じんじゃ}、{好|す}きになりましたか。', 'Anh đã thích đền thần Nhật Bản chưa?')], gift: { vi: 'Bùa may mắn (お守り): uy tín +5, thể lực +10', stat: {trust: 5, hp: 10} } },
   sensei: { name: '{森|もり}{先生|せんせい}', role: 'Cô giáo tiếng Nhật', rj: '地域の日本語教室のボランティア先生', hair: '#78350f', shirt: '#db2777', voice: 'nanami', hi: [L('sensei', '{今日|きょう}も{勉強|べんきょう}、がんばりましょう！', 'Hôm nay cũng cố gắng học nhé!')], bond: [L('sensei', '{最近|さいきん}、{敬語|けいご}がとても{自然|しぜん}ですね。', 'Dạo này kính ngữ của em rất tự nhiên đấy.'), L('sensei', 'この{問題集|もんだいしゅう}、{使|つか}ってください。N3に{役|やく}{立|だ}ちますよ。', 'Em dùng cuốn bài tập này nhé, có ích cho N3 đấy.')], gift: { vi: 'Sách bài tập N3: tiếng Nhật +15', stat: {ja: 15} } },
+  senpai: { name: 'ホアン{先輩|せんぱい}', role: 'Đàn anh TTS người Việt', rj: '同じベトナム出身で日本に三年いる先輩の技能実習生', hair: '#1f2937', shirt: '#0f766e', voice: 'keita', hi: [L('senpai', 'お、{新人|しんじん}？{困|こま}ったら{何|なん}でも{聞|き}いてね。', 'Ồ, lính mới à? Có gì khó cứ hỏi anh nhé.')], bond: [L('senpai', '{日本語|にほんご}、{上手|じょうず}になったね！', 'Tiếng Nhật giỏi lên rồi đấy!'), L('senpai', '{三年|さんねん}なんて、あっという{間|ま}だよ。{一緒|いっしょ}に{頑張|がんば}ろう。', 'Ba năm trôi nhanh lắm. Cùng cố gắng nhé.')], gift: { vi: 'Gói mì Hảo Hảo mang từ quê', stat: { hp: 15 } } },
   shacho: { name: '{社長|しゃちょう}', role: 'Giám đốc công ty', rj: '工場の社長', hair: '#9ca3af', shirt: '#334155', voice: 'keita', hi: [L('shacho', 'いつもまじめに{働|はたら}いてくれて、ありがとう。', 'Cảm ơn cậu lúc nào cũng làm việc chăm chỉ.')], bond: [L('shacho', '{君|きみ}のような{人|ひと}がいて、{会社|かいしゃ}も{助|たす}かっているよ。', 'Có người như cậu, công ty đỡ được nhiều lắm.'), L('shacho', '{今度|こんど}の{社員旅行|しゃいんりょこう}、{君|きみ}も{来|き}なさい。', 'Chuyến du lịch công ty lần tới, cậu cũng đi nhé.')], gift: { vi: 'Thưởng nóng (寸志): +¥5.000', stat: {yen: 5000} } },
   me: { name: 'Bạn', role: '', rj: '', hair: '', shirt: '', voice: 'keita', hi: [] },
 };
 
-export const LIFE_CHAPTERS = ['Đến Nhật', 'Ngày đầu ở nhà máy', 'Cuộc sống ở Nhật', 'Công việc nâng cao', 'Đời sống & thủ tục', 'Quan hệ & văn hoá', 'Tương lai'];
+export const LIFE_CHAPTERS = ['Đến Nhật', 'Ngày đầu đi làm', 'Cuộc sống ở Nhật', 'Công việc nâng cao', 'Đời sống & thủ tục', 'Quan hệ & văn hoá', 'Tương lai'];
 
 /** Người đứng sẵn trong mỗi địa điểm (ngoài nhân vật của các màn ở đó). */
 export const LIFE_RESIDENTS: Record<LifePlace, string[]> = {
   airport: ['tanaka'], dorm: ['kanri', 'tonari'], factory: ['yamamoto', 'sato'], konbini: ['tenin'], station: ['ekiin'],
   cityhall: ['shokuin'], clinic: ['isha'], super: ['tenin'], post: ['kyokuin'], izakaya: ['tencho', 'sato'], shrine: ['miko', 'tenin'], school: ['sensei'],
+  renkon: ['senpai'], ichigo: ['senpai'], suisan: ['senpai'], genba: ['senpai'],
 };
 
 const ok = (ja: string, vi: string, note: string, k?: string[], reply?: LifeLine): LifeChoice => ({ ja, vi, ok: true, k, note, reply });
@@ -555,4 +575,15 @@ export function typedChoice(beat: LifeBeat, typed: string, toKana: (s: string) =
 export const sceneNpc = (s: LifeScene) => s.npc || s.beats.flatMap(b => b.lines).find(l => l.who !== 'me')?.who || LIFE_RESIDENTS[s.place][0];
 
 /** Everyone standing in a place: residents plus the cast of its scenes. */
-export const placeNpcs = (p: LifePlace) => [...new Set([...LIFE_RESIDENTS[p], ...LIFE_SCENES.filter(s => s.place === p).map(sceneNpc)])];
+/** The story for a job: workplace scenes move to the job's workplace, factory-only scenes are swapped for the job's own. */
+export function scenesFor(job: LifeJob = 'kojo'): LifeScene[] {
+  if (job === 'kojo') return LIFE_SCENES;
+  const own = JOB_SCENES.filter(s => s.job === job), at = LIFE_JOBS[job].place;
+  const list: LifeScene[] = LIFE_SCENES.map(s => own.find(o => o.replaces === s.id) ?? (s.place === 'factory' ? { ...s, place: at } : s));
+  for (const o of own.filter(o => o.after)) list.splice(list.findIndex(s => s.id === o.after) + 1, 0, o);
+  return list;
+}
+/** Your boss and coworker are at your own workplace; a Vietnamese senpai works at the others. */
+export const residentsFor = (p: LifePlace, job: LifeJob = 'kojo') =>
+  p === LIFE_JOBS[job].place ? LIFE_RESIDENTS.factory : WORKPLACES.includes(p) ? ['senpai'] : LIFE_RESIDENTS[p];
+export const placeNpcs = (p: LifePlace, job: LifeJob = 'kojo') => [...new Set([...residentsFor(p, job), ...scenesFor(job).filter(s => s.place === p).map(sceneNpc)])];

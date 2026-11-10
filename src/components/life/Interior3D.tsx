@@ -4,10 +4,10 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LIFE_CAST, LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
 import { FLOORS, bake, makeKit, mount3d, plainJa } from './life3d';
 import { Person, lookFor } from './rig';
-import { ROOMS, type Spot } from './rooms';
+import { ROOMS, workPiece, type Spot } from './rooms';
 import { NavGrid } from './navGrid';
 import { fallFor, makeFall } from './weather3d';
-import type { Season, Weather } from './lifeSystems';
+import type { FieldJob, Season, Weather } from './lifeSystems';
 
 interface Props {
   hour: number; season: Season; weather: Weather;
@@ -18,12 +18,15 @@ interface Props {
   focus: string | null;
   /** Someone is saying a line now (mouth + gesture for `seconds`). `n` makes repeats distinct. */
   speak: { who: string; seconds: number; n: number } | null;
+  /** 3D work shift round: three pieces at the work bench, `yes` is the right one; onPick reports the tap. */
+  work?: { job: FieldJob; round: number; yes: number } | null;
+  onPick?: (right: boolean) => void;
 }
 
-export default function Interior3D({ hour, season, weather, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak }: Props) {
+export default function Interior3D({ hour, season, weather, place, npcs, quest, onTalk, onExit, onRest, onFail, goTo, focus, speak, work, onPick }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const cb = useRef({ onTalk, onExit, onRest }); cb.current = { onTalk, onExit, onRest };
-  const api = useRef<{ time: (h: number) => void; go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void } | null>(null);
+  const cb = useRef({ onTalk, onExit, onRest, onPick }); cb.current = { onTalk, onExit, onRest, onPick };
+  const api = useRef<{ time: (h: number) => void; go: (who: string) => void; mark: (w: string | null) => void; focus: (w: string | null) => void; speak: (w: string, s: number) => void; work: (w: Props['work']) => void } | null>(null);
 
   useEffect(() => {
     const k = makeKit(), info = LIFE_PLACES[place];
@@ -129,6 +132,23 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
     let shot: string | null = null, restoring = 0;
     const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
+    // 3D work shift: pieces appear at the bench, the player works there, the camera moves in close
+    const pieces = new THREE.Group(); scene.add(pieces); pick.push(pieces);
+    let working = false, yes = -1, answered = true, lifted: THREE.Object3D | null = null;
+    const workCam = new THREE.Vector3(), workLook = new THREE.Vector3();
+    const setWork = (w: Props['work']) => {
+      pieces.clear(); lifted = null;
+      if (!w || !spec.work) { if (working) { working = false; me.root.visible = true; controls.enabled = true; restoring = 1.5; } return; }
+      const [ax, az, ary] = spec.work.at, sl = spec.work.slots;
+      const sy = sl[1][1], sz = sl[1][2];
+      workLook.set(ax, sy, sz); workCam.set(ax, Math.max(sy + 1.1, 1.6), az); // first person from where the player stands, so the body never hides the pieces
+      workCam.addScaledVector(workCam.clone().sub(workLook), camera.aspect < 1 ? 2.2 : 0.25); // step back, more on a tall phone screen so all three fit
+      const stand = () => { me.setHeading(ary); me.root.visible = false; };
+      if (!working) { working = true; saved.pos.copy(camera.position); saved.target.copy(controls.target); controls.enabled = false; me.root.position.y = 0; pending = null; me.go(via(clampIn(ax, az)), stand, 2.8); } else stand();
+      yes = w.yes; answered = false;
+      sl.forEach(([x, y, z], i) => { const g = workPiece(k, w.job, i === w.yes); g.position.set(x, y, z); g.rotation.y = (i - 1) * 0.5 + (w.round % 3) * 0.4; g.userData.piece = i; pieces.add(g); });
+    };
+
     api.current = {
       time: applyTime,
       go: goWho,
@@ -139,14 +159,20 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
         labels.forEach(l => { l.visible = !shot; }); marker.visible = !shot && !!markWho && !!people[markWho];
         if (!shot) restoring = 1.5;
       },
+      work: setWork,
       speak: (w, s) => { const p = w === 'me' ? me : people[w]; if (!p) return; p.talk(s); if (p !== me && spotOf[w]?.pose === 'stand') p.face(me.root.position.x, me.root.position.z); },
     };
     v.onClick(ray => {
       if (shot) return;
       const hit = ray.intersectObjects(pick, true)[0]; if (!hit) return;
       let o: THREE.Object3D | null = hit.object;
-      while (o && o.userData.who === undefined && o.userData.act === undefined && o.userData.seat === undefined && o !== floor) o = o.parent;
+      while (o && o.userData.who === undefined && o.userData.act === undefined && o.userData.seat === undefined && o.userData.piece === undefined && o !== floor) o = o.parent;
       if (!o) return;
+      if (working) { // during a shift only the pieces react
+        if (o.userData.piece === undefined || answered) return;
+        answered = true; lifted = o; cb.current.onPick?.(o.userData.piece === yes);
+        return;
+      }
       me.root.position.y = 0; pending = null;
       if (o.userData.who) goWho(o.userData.who);
       else if (o.userData.act === 'exit') me.go(via(clampIn(0, D / 2 - 0.4)), () => me.go([new THREE.Vector3(0, 0, D / 2 + 1.2)], () => cb.current.onExit(), 1.6), 2.8);
@@ -166,7 +192,10 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
       for (const m of spec.movers || []) { m.position.x += dt * 0.7; if (m.position.x > 5.4) m.position.x = -5.4; }
       if (markWho && people[markWho]) { const p = people[markWho].root.position; marker.position.set(p.x, p.y + people[markWho].headY + 0.75 + Math.sin(t * 3) * 0.08, p.z); marker.rotation.y += dt * 2; }
       const f = 1 - Math.exp(-dt * 3);
-      if (shot) {
+      if (lifted) { lifted.position.y += dt * 0.9; lifted.scale.multiplyScalar(1 - dt * 1.2); }
+      if (working && !shot) {
+        camera.position.lerp(workCam, f); controls.target.lerp(workLook, f); camera.lookAt(controls.target);
+      } else if (shot) {
         const npc = people[shot], a = me.root.position, b = npc.root.position;
         // two-shot from the side (front of the room), slightly behind the player: both faces in three-quarter view
         const dir = b.clone().sub(a).setY(0).normalize(), side = new THREE.Vector3(dir.z, 0, -dir.x);
@@ -189,6 +218,7 @@ export default function Interior3D({ hour, season, weather, place, npcs, quest, 
   useEffect(() => { if (goTo) api.current?.go(goTo.who); }, [goTo]);
   useEffect(() => { api.current?.focus(focus); }, [focus]);
   useEffect(() => { if (speak) api.current?.speak(speak.who, speak.seconds); }, [speak]);
+  useEffect(() => { api.current?.work(work ?? null); }, [work]);
 
   return <div ref={host} className="absolute inset-0 touch-none" role="application" aria-label={`Bên trong ${LIFE_PLACES[place].name}: bấm vào người để nói chuyện, bấm ghế để ngồi, bấm 出口 để ra ngoài`} />;
 }

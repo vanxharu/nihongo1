@@ -72,6 +72,7 @@ export const FLOORS = {
   concrete: (g: CanvasRenderingContext2D) => { g.fillStyle = '#9aa0a6'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); } },
   gravel: (g: CanvasRenderingContext2D) => { g.fillStyle = '#cfc6b4'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2500; i++) { const v = 150 + Math.random() * 80 | 0; g.fillStyle = `rgb(${v},${v - 6},${v - 18})`; g.fillRect(Math.random() * 256, Math.random() * 256, 3, 3); } },
   lino: (g: CanvasRenderingContext2D) => { g.fillStyle = '#d7dde0'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 400; i++) { g.fillStyle = 'rgba(80,90,100,.08)'; g.fillRect(Math.random() * 256, Math.random() * 256, 4, 2); } },
+  mud: (g: CanvasRenderingContext2D) => { g.fillStyle = '#4e3d2b'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1200; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(30,22,14,.25)' : 'rgba(120,110,90,.18)'; g.fillRect(Math.random() * 256, Math.random() * 256, 3 + Math.random() * 6, 2 + Math.random() * 3); } },
   grass: (g: CanvasRenderingContext2D) => { g.fillStyle = '#7d9466'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1500; i++) { g.fillStyle = Math.random() < 0.5 ? '#718a5b' : '#88a072'; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 4); } },
 };
 

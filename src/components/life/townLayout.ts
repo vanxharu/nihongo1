@@ -25,6 +25,11 @@ export const LOTS: Record<LifePlace, Lot> = {
   shrine: { road: 'h', at: 40, pos: -22, side: -1, w: 18, d: 18, h: 7 },
   station: { road: 'h', at: 40, pos: 20, side: 1, w: 22, d: 9, h: 6 },
   airport: { road: 'v', at: -45, pos: -20, side: -1, w: 30, d: 20, h: 9 },
+  // suburb east of the town: the workplaces of the other jobs
+  renkon: { road: 'h', at: -40, pos: 62, side: -1, w: 22, d: 18, h: 2 },
+  ichigo: { road: 'h', at: -40, pos: 62, side: 1, w: 18, d: 12, h: 4 },
+  genba: { road: 'h', at: 0, pos: 62, side: 1, w: 16, d: 12, h: 11 },
+  suisan: { road: 'h', at: 40, pos: 62, side: 1, w: 18, d: 11, h: 6 },
 };
 
 /** Where the building stands, its door, the street point in front, and its rotation (the front faces the street). */

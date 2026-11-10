@@ -1,6 +1,6 @@
 // Game systems for "Sống ở Nhật" (pure logic, unit-tested): seasons & weather, factory shift orders,
 // shop / money / change, the monthly payslip, friendship levels, and pronunciation similarity.
-import { normAnswer, type LifeChoice } from '../../data/lifeStory';
+import { normAnswer, type LifeChoice, type LifeJob } from '../../data/lifeStory';
 
 // ── seasons & weather ─────────────────────────────────────────────────
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -47,6 +47,17 @@ export function makeShift(seed: number, n = 10): Shift {
 }
 export const shiftAnswer = (s: Shift, i: number): Bin => s.rounds[i].defect ? 'ng' : s.rules[s.rounds[i].phase][s.rounds[i].color];
 export const shiftPay = (correct: number, n: number) => correct * 350 + (correct === n ? 1000 : 0);
+
+// ── 3D work shifts for the other jobs: each round three pieces, tap the one the rule asks for ──
+export type FieldJob = Exclude<LifeJob, 'kojo'>;
+export const WORK: Record<FieldJob, { title: string; rule: { ja: string; vi: string }; yes: string; no: string }> = {
+  renkon: { title: '🪷 Đào củ sen · レンコン掘り', rule: { ja: '{太|ふと}いレンコンから{掘|ほ}ってください。{細|ほそ}いのはまだです。', vi: 'Đào củ sen to trước. Củ nhỏ thì chưa.' }, yes: '{太|ふと}いレンコン', no: '{細|ほそ}いレンコン' },
+  ichigo: { title: '🍓 Hái dâu · いちご摘み', rule: { ja: '{真|ま}っ{赤|か}ないちごだけ{摘|つ}んでください。{白|しろ}いのは{残|のこ}して。', vi: 'Chỉ hái quả đỏ hẳn. Quả còn trắng thì để lại.' }, yes: '{真|ま}っ{赤|か}ないちご', no: '{白|しろ}いいちご' },
+  suisan: { title: '🐟 Lọc xương cá · 骨取り', rule: { ja: '{骨|ほね}が{残|のこ}っている{切|き}り{身|み}を{取|と}ってください。', vi: 'Lấy ra miếng cá còn sót xương.' }, yes: '{骨|ほね}がある{切|き}り{身|み}', no: 'きれいな{切|き}り{身|み}' },
+  tobi: { title: '🏗️ Kiểm tra giàn giáo · 足場点検', rule: { ja: '{緩|ゆる}んでいるクランプを{締|し}めてください。', vi: 'Siết lại cái kẹp đang bị lỏng.' }, yes: '{緩|ゆる}んだクランプ', no: '{締|し}まったクランプ' },
+};
+/** n rounds; `yes` = which of the three pieces is the right one. */
+export function makeWork(seed: number, n = 10) { const r = rngOf(seed); return Array.from({ length: n }, () => Math.floor(r() * 3)); }
 
 // ── shop & money ──────────────────────────────────────────────────────
 export interface Item { id: string; ja: string; vi: string; yen: number; hp: number; warm?: boolean }

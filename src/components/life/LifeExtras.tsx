@@ -4,7 +4,7 @@ import { useWordSpans } from '../exam/TappableJa';
 import SenseMeaning from '../ui/SenseMeaning';
 import type { Hit } from '../../utils/jaWords';
 import { playCorrectSound, playIncorrectSound, speakJapanese } from '../../utils/audio';
-import { BIN, COINS, PART, PAYSLIP, NET_PAY, SHOP, bondLevel, changeCoins, makeShift, shiftAnswer, shiftPay, yenKanji, type Bin, type Item } from './lifeSystems';
+import { BIN, COINS, PART, PAYSLIP, NET_PAY, SHOP, WORK, bondLevel, changeCoins, makeShift, makeWork, shiftAnswer, shiftPay, yenKanji, type Bin, type FieldJob, type Item } from './lifeSystems';
 
 const plain = (s: string) => s.replace(/\{([^|}]+)\|[^}]+\}/g, '$1');
 const say = (ja: string, voice: 'nanami' | 'keita' = 'keita') => speakJapanese(plain(ja), 0.95, undefined, { isSentence: true, voice });
@@ -84,6 +84,44 @@ export const Hearts = ({ p }: { p?: number }) => { const n = bondLevel(p); retur
 
 // ── factory shift ─────────────────────────────────────────────────────
 const BINS: Bin[] = ['left', 'center', 'right', 'ng'];
+/** 3D work shift (đào sen, hái dâu, lọc xương, siết kẹp): the rule from the boss, then tap the right piece in the scene each round. */
+export function WorkPanel({ job, seed, furigana, picked, onRound, onDone, onQuit }: { job: FieldJob; seed: number; furigana: boolean; picked: { right: boolean; n: number } | null; onRound: (r: { round: number; yes: number } | null) => void; onDone: (correct: number, n: number) => void; onQuit: () => void }) {
+  const w = WORK[job], rounds = useMemo(() => makeWork(seed), [seed]), n = rounds.length;
+  const [stage, setStage] = useState<'intro' | 'play' | 'end'>('intro');
+  const [i, setI] = useState(0), [ok, setOk] = useState(0), [flash, setFlash] = useState<null | boolean>(null), [left, setLeft] = useState(6);
+  useEffect(() => { say(w.rule.ja); return () => onRound(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onRound(stage === 'play' ? { round: i, yes: rounds[i] } : null); }, [stage, i]); // eslint-disable-line react-hooks/exhaustive-deps
+  const answer = (right: boolean) => {
+    if (flash !== null || stage !== 'play') return;
+    if (right) { setOk(o => o + 1); playCorrectSound(); } else playIncorrectSound();
+    setFlash(right);
+    setTimeout(() => { setFlash(null); setLeft(6); if (i + 1 >= n) setStage('end'); else setI(i + 1); }, 900);
+  };
+  useEffect(() => { if (picked) answer(picked.right); }, [picked]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (stage !== 'play' || flash !== null) return; if (left <= 0) { answer(false); return; } const t = setTimeout(() => setLeft(l => l - 1), 1000); return () => clearTimeout(t); }, [left, stage, flash]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="w-[min(92vw,26rem)] rounded-2xl bg-white/95 p-3 text-slate-800 shadow-xl backdrop-blur">
+      <div className="mb-1 flex items-center justify-between"><p className="text-sm font-bold">{w.title}</p><button type="button" onClick={onQuit} className="rounded-lg p-1 hover:bg-slate-100 cursor-pointer" aria-label="Bỏ ca"><X className="w-4 h-4" /></button></div>
+      <p className="font-jp text-base leading-loose" lang="ja"><span className="text-xs font-bold text-amber-600">山本 · </span><Ruby text={w.rule.ja} furigana={furigana} /> <button type="button" onClick={() => say(w.rule.ja)} className="inline align-middle text-amber-700 cursor-pointer" aria-label="Nghe lại"><Volume2 className="inline w-4 h-4" /></button></p>
+      <details className="text-xs text-slate-500"><summary className="cursor-pointer">Xem dịch</summary>{w.rule.vi}</details>
+      {stage === 'intro' && <button type="button" autoFocus onClick={() => setStage('play')} className="mt-2 w-full rounded-xl bg-amber-500 py-2 font-bold text-slate-900 cursor-pointer">はい、わかりました！ Bắt đầu</button>}
+      {stage === 'play' && (
+        <div className="mt-1">
+          <div className="flex justify-between text-xs text-slate-500"><span>Lượt {i + 1}/{n} · đúng {ok} · bấm vào <span className="font-jp font-bold text-slate-700"><Ruby text={w.yes} furigana={furigana} /></span> trong cảnh</span><span className={left <= 2 ? 'font-bold text-rose-600' : ''}>⏱ {left}s</span></div>
+          {flash !== null && <p className={`mt-1 text-center text-sm font-bold ${flash ? 'text-emerald-600' : 'text-rose-600'}`}>{flash ? 'ヨシ！ Đúng' : <>Chưa đúng — cái đó là <span className="font-jp"><Ruby text={w.no} furigana={furigana} /></span> hoặc hết giờ</>}</p>}
+        </div>
+      )}
+      {stage === 'end' && (
+        <div className="mt-2 space-y-2 text-center">
+          <p className="font-jp text-lg font-bold">お{'疲'}れさまでした！</p>
+          <p className="text-sm">Đúng {ok}/{n} lượt · Lương ca: <b>¥{shiftPay(ok, n).toLocaleString('ja-JP')}</b></p>
+          <button type="button" autoFocus onClick={() => onDone(ok, n)} className="w-full rounded-xl bg-slate-900 py-2 font-bold text-white cursor-pointer">Nhận lương ca</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ShiftGame({ seed, furigana, onDone, onQuit }: { seed: number; furigana: boolean; onDone: (correct: number, n: number) => void; onQuit: () => void }) {
   const shift = useMemo(() => makeShift(seed), [seed]);
   const n = shift.rounds.length;

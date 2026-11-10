@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { LifePlace } from '../../data/lifeStory';
+import type { LifeJob, LifePlace } from '../../data/lifeStory';
 import { FLOORS, type Kit } from './life3d';
 
 // Interiors at real scale (room 14 × 10 m, camera looks in from +z, exit at the front).
@@ -11,7 +11,9 @@ export type Pose = 'stand' | 'sit' | 'kneel' | 'work';
 export interface Spot { x: number; z: number; ry: number; pose: Pose; h?: number; ap?: number; meet?: Seat }
 export interface Seat { x: number; z: number; ry: number; h: number; floor?: boolean }
 /** raised: floor areas [x0, z0, x1, z1, height] the player steps up onto (座敷). */
-export interface RoomSpec { raised?: [number, number, number, number, number][]; W: number; D: number; H: number; floor: keyof typeof FLOORS; wall: string; outdoor?: boolean; spots: Spot[]; seats: Seat[]; bed?: [number, number]; movers?: THREE.Object3D[] }
+export interface RoomSpec { raised?: [number, number, number, number, number][]; W: number; D: number; H: number; floor: keyof typeof FLOORS; wall: string | THREE.Material; outdoor?: boolean; spots: Spot[]; seats: Seat[]; bed?: [number, number]; movers?: THREE.Object3D[];
+  /** 3D work shift: where the player stands [x, z, facing] and the three spots [x, y, z] where pieces appear. */
+  work?: { at: [number, number, number]; slots: [number, number, number][] } }
 
 type G = THREE.Group;
 const F = 0, B = Math.PI, L = Math.PI / 2, R = -Math.PI / 2; // facing +z (front), -z (back), +x, -x
@@ -42,7 +44,69 @@ const poster = (k: Kit, p: G, s: string, x: number, y: number, z: number, w = 1,
 const ceilingLights = (k: Kit, p: G, H: number, n = 3) => { for (let i = 0; i < n; i++) for (const x of [-3.5, 3.5]) k.box(p, 1.4, 0.05, 0.35, k.M('#fffaf0', 1.2), x, H - 0.06, -3.5 + i * 3); };
 
 // ── rooms ─────────────────────────────────────────────────────────────
+/** One piece for a 3D work shift: `yes` = the one the rule asks for (thick root, red berry, fillet with bones, loose clamp). */
+export function workPiece(k: Kit, job: Exclude<LifeJob, 'kojo'>, yes: boolean) {
+  const g = new THREE.Group();
+  if (job === 'renkon') { // a lotus root lying half in the mud: three joined segments
+    const r = yes ? 0.14 : 0.075, c = k.M('#d8c7a0');
+    for (let i = 0; i < 3; i++) { const seg = k.put(g, new THREE.SphereGeometry(r, 8, 6), c, (i - 1) * r * 2.6, r * 0.5, 0); seg.scale.set(1.45, 1, 1); }
+    k.box(g, r * 7.5, 0.04, r * 2.4, '#3d2f20', 0, 0, 0); // wet mud around it
+  } else if (job === 'ichigo') { // a strawberry hanging off the bench, with its calyx
+    const berry = k.put(g, new THREE.ConeGeometry(0.11, 0.2, 8), k.M(yes ? '#d62839' : '#efe8cf'), 0, 0.02, 0); berry.rotation.x = Math.PI;
+    for (let i = 0; i < 5; i++) { const l = k.box(g, 0.1, 0.02, 0.04, '#3f7a3a', Math.cos(i * 1.26) * 0.06, 0.11, Math.sin(i * 1.26) * 0.06); l.rotation.y = -i * 1.26; }
+    k.cyl(g, 0.012, 0.012, 0.2, '#4f7a46', 0, 0.12, 0, 4);
+  } else if (job === 'suisan') { // a salmon fillet on the steel table; leftover pin bones show as white lines
+    k.box(g, 0.5, 0.07, 0.22, '#f08a5d', 0, 0, 0); k.box(g, 0.5, 0.012, 0.05, '#f7c3a6', 0, 0.07, -0.04);
+    if (yes) for (let i = 0; i < 3; i++) { const b = k.box(g, 0.012, 0.02, 0.12, '#ffffff', -0.12 + i * 0.12, 0.07, 0.02); b.rotation.y = 0.3; }
+  } else { // a scaffold clamp on the pipe; the loose one hangs crooked with its bolt out
+    const body = k.box(g, 0.16, 0.16, 0.16, '#8d949b', 0, -0.08, 0); k.box(g, 0.05, 0.05, yes ? 0.2 : 0.08, '#d7dadd', 0.09, -0.03, yes ? 0.12 : 0.06);
+    if (yes) { body.rotation.z = 0.45; k.box(g, 0.03, 0.03, 0.03, '#e3b23c', 0.09, -0.03, 0.24); }
+  }
+  g.traverse(o => { o.castShadow = true; });
+  return g;
+}
+
 export const ROOMS: Record<LifePlace, (k: Kit, p: G) => RoomSpec> = {
+  renkon(k, p) { // in the lotus pond: mud, dead stalks, a bank to stand on, the pump hose
+    k.box(p, 16, 0.3, 1.6, '#7a6a4f', 0, 0, 4.2); // 畦 (bank) at the front
+    k.panel(p, 15, 7, k.M('#6b6a5a', 0, 0.45), 0, 0.03, -0.5).rotation.x = -Math.PI / 2;
+    let s = 5; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < 70; i++) { const x = (r() - 0.5) * 15, z = -4.5 + r() * 7.5; if (Math.abs(x) < 1.6 && z > -2.6 && z < 0.6) continue; const st = k.cyl(p, 0.02, 0.025, 0.7 + r() * 0.7, '#8a6a3a', x, 0, z, 4); st.rotation.z = (r() - 0.5) * 1.3; }
+    k.box(p, 0.9, 0.7, 0.6, '#c0392b', 6.4, 0.3, 4.2); const hose = k.cyl(p, 0.05, 0.05, 6, '#2b2b2b', 3.2, 0.06, 1.6, 5); hose.rotation.x = Math.PI / 2; hose.rotation.z = 0.9; hose.position.y = 0.06;
+    for (let i = 0; i < 4; i++) k.box(p, 0.6, 0.35, 0.45, '#2f6fb0', -6.5 + i * 0.65, 0.3, 4.4);
+    return { W: 16, D: 11, H: 0, floor: 'mud', wall: '', outdoor: true, spots: [{ x: -4.5, z: 3.9, ry: F, pose: 'stand' }, { x: 3.6, z: -1.6, ry: B, pose: 'work' }, { x: 2.2, z: 3.9, ry: F, pose: 'stand' }], seats: [], work: { at: [0, -0.7, B], slots: [[-1, 0.04, -1.9], [0, 0.04, -2.1], [1, 0.04, -1.9]] } };
+  },
+  ichigo(k, p) { // inside the greenhouse: raised benches of strawberries, film walls, a fan, heat warning
+    const film = k.M('#f3f6f7', 0, 0.6);
+    for (const z of [-3.4, -1.4, 0.6]) { k.box(p, 11, 0.85, 0.55, '#9aa1a8', 0, 0, z); k.box(p, 11, 0.18, 0.6, '#4f7a46', 0, 0.85, z); for (let i = 0; i < 26; i++) if (z !== 0.6 || Math.abs(-5.2 + i * 0.42) > 1.5) k.ball(p, 0.06, i % 4 ? '#d62839' : '#efe8cf', -5.2 + i * 0.42, 0.8, z + 0.33); }
+    for (let i = 0; i < 5; i++) { const rib = k.put(p, new THREE.TorusGeometry(7, 0.03, 4, 24, Math.PI), k.M('#c9ccd0'), 0, 0, -4.5 + i * 2.2); rib.scale.y = 0.48; }
+    k.cyl(p, 0.45, 0.45, 0.15, '#5b6168', -6.5, 2.4, -2, 12).rotation.z = Math.PI / 2;
+    k.panel(p, 1.2, 0.8, k.text('熱中症注意\nこまめに水分！', '#fff5c2', '#c0392b', { w: 384, h: 256 }), 6.9, 1.6, -1, -Math.PI / 2);
+    k.box(p, 0.5, 0.9, 0.4, '#3f7ab0', 6, 0, 3.6); k.box(p, 0.55, 0.06, 0.45, '#2f5f9a', 6, 0.9, 3.6); // water cooler
+    return { W: 14, D: 10, H: 3.3, floor: 'gravel', wall: film, spots: [{ x: -4.2, z: 2.6, ry: F, pose: 'stand' }, { x: 3.2, z: -0.75, ry: B, pose: 'work' }, { x: 2, z: 2.8, ry: F, pose: 'stand' }], seats: [], work: { at: [0, 1.55, B], slots: [[-0.55, 0.78, 0.95], [0, 0.78, 0.95], [0.55, 0.78, 0.95]] } };
+  },
+  suisan(k, p) { // the cutting room: steel tables, a belt carrying fillets, ice boxes, hygiene posters
+    const movers: THREE.Object3D[] = [];
+    k.box(p, 11, 0.85, 0.9, '#9aa1a8', 0, 0, -3.4); k.box(p, 11, 0.04, 0.75, '#e9ecef', 0, 0.85, -3.4);
+    for (let i = 0; i < 6; i++) { const f = k.box(p, 0.5, 0.07, 0.22, '#f08a5d', -5 + i * 2, 0.89, -3.4); f.userData.keep = true; movers.push(f); }
+    for (const x of [-3.6, 0, 3.6]) { k.box(p, 2.6, 0.04, 0.9, '#d7dadd', x, 0.88, -0.6); for (const sx of [-1.2, 1.2]) for (const sz of [-0.38, 0.38]) k.box(p, 0.05, 0.88, 0.05, '#aeb2b5', x + sx, 0, -0.6 + sz); }
+    for (let i = 0; i < 4; i++) k.box(p, 0.7, 0.4, 0.5, '#f7f7f5', -6 + i * 0.75, 0, 3.8);
+    poster(k, p, '衛生第一', -3, 2.6, -4.95, 2.4, 0.7, '#ffffff', '#1f4f8a');
+    poster(k, p, '手洗い・消毒\nわすれずに！', 3.5, 2.4, -4.95, 1.8, 1, '#e0f2fe', '#0c4a6e');
+    ceilingLights(k, p, 3.4, 3);
+    return { W: 14, D: 10, H: 3.4, floor: 'tile', wall: '#f1f3f4', movers, spots: [{ x: -5.2, z: 1.8, ry: F, pose: 'stand' }, { x: 3.6, z: 0.15, ry: B, pose: 'work' }, { x: 5.2, z: 2.6, ry: R, pose: 'stand' }], seats: [], work: { at: [0, 0.25, B], slots: [[-0.6, 0.9, -0.55], [0, 0.9, -0.6], [0.6, 0.9, -0.55]] } };
+  },
+  genba(k, p) { // a bay of scaffolding in front of the concrete frame; pipes, cones and the KY board
+    const pipe = k.M('#c9ccd0');
+    k.box(p, 14, 3.4, 0.4, '#b8bab6', 0, 0, -4.4); k.box(p, 14, 0.3, 4, '#a7a9a6', 0, 3.4, -3); // concrete wall + slab
+    for (let x = -5.4; x <= 5.41; x += 1.8) for (const z of [-2.6, -1.5]) k.cyl(p, 0.035, 0.035, 3.6, pipe, x, 0, z, 5);
+    for (const y of [1.25, 3]) for (const z of [-2.6, -1.5]) { const b = k.cyl(p, 0.03, 0.03, 11, pipe, 0, y, z, 5); b.rotation.z = Math.PI / 2; b.position.y = y; }
+    k.box(p, 11, 0.05, 1.1, '#c7a15a', 0, 1.8, -2.05);
+    for (let i = 0; i < 8; i++) { const b = k.cyl(p, 0.035, 0.035, 4, pipe, -5.5, 0.05 + (i % 4) * 0.08, 3.4 + Math.floor(i / 4) * 0.08, 5); b.rotation.x = Math.PI / 2; }
+    for (const [x, z] of [[-6, 2], [6, 2], [6, -0.5]] as const) { k.cyl(p, 0.03, 0.22, 0.7, '#f97316', x, 0, z, 8); k.box(p, 0.4, 0.04, 0.4, '#1f2937', x, 0, z); }
+    k.box(p, 1.6, 1.1, 0.06, '#f8fafc', 4.6, 0.9, 3.9); k.panel(p, 1.5, 1, k.text('KY活動\n危険 → 対策 ヨシ！', '#f8fafc', '#1f3b6b', { w: 384, h: 256 }), 4.6, 1.45, 3.94, 0);
+    return { W: 14, D: 10, H: 0, floor: 'gravel', wall: '', outdoor: true, spots: [{ x: -4, z: 2.4, ry: F, pose: 'stand' }, { x: 3.6, z: -0.7, ry: B, pose: 'work' }, { x: 2, z: 2.6, ry: F, pose: 'stand' }], seats: [], work: { at: [0, -0.55, B], slots: [[-0.9, 1.25, -1.42], [0, 1.25, -1.42], [0.9, 1.25, -1.42]] } };
+  },
   konbini(k, p) {
     // drinks fridge along the back wall, two gondolas, counter with register and hot-snack case
     k.box(p, 7, 2.2, 0.8, '#d9dcdf', -3, 0, -4.55);

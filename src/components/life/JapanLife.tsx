@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { BedDouble, Bike, Briefcase, Check, Coins, DoorOpen, Eye, EyeOff, HeartPulse, Keyboard, Languages, ListChecks, MapPin, MessageCircle, Music, RotateCcw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
-import { LIFE_CAST, LIFE_CHAPTERS, LIFE_PLACES, LIFE_SCENES, placeNpcs, sceneNpc, typedChoice, type LifeChoice, type LifeLine, type LifePlace, type LifeScene, type LifeStat } from '../../data/lifeStory';
+import { LIFE_CAST, LIFE_CHAPTERS, LIFE_JOBS, LIFE_PLACES, WORKPLACES, placeNpcs, scenesFor, type LifeJob, sceneNpc, typedChoice, type LifeChoice, type LifeLine, type LifePlace, type LifeScene, type LifeStat } from '../../data/lifeStory';
 import { romajiToKana } from '../../utils/dictation';
 import { playCorrectSound, playIncorrectSound, speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 
@@ -9,7 +9,7 @@ const CityMap3D = lazy(() => import('./CityMap3D'));
 const Interior3D = lazy(() => import('./Interior3D'));
 import { startMusic, stopMusic } from './lifeMusic';
 import { hourOf } from './life3d';
-import { Hearts, MicButton, Payslip, ReviewQuiz, Ruby, ShiftGame, ShopView, TapRuby, WordCard, type GameWord } from './LifeExtras';
+import { Hearts, MicButton, Payslip, ReviewQuiz, Ruby, ShiftGame, ShopView, TapRuby, WordCard, WorkPanel, type GameWord } from './LifeExtras';
 import { NET_PAY, bondLevel, monthOf, sayScore, seasonOf, sceneBond, shiftPay, weatherFor, SEASON_VI, WEATHER_JA } from './lifeSystems';
 import { addWordToNotebook } from '../../utils/notebookStorage';
 import type { Hit } from '../../utils/jaWords';
@@ -17,7 +17,7 @@ import type { Hit } from '../../utils/jaWords';
 const SAVE_KEY = 'nihon_life_v1';
 type Stats = Required<LifeStat>;
 /** words: saved from dialogue (for bedtime review); bond: friendship points per person; gifts: who already gave a gift; ledger: money in/out (newest first). */
-type Save = { name: string; nameJa: string; done: string[]; stats: Stats; place: LifePlace; furigana: boolean; vi: boolean; paid: number[]; music: boolean; words: GameWord[]; bond: Record<string, number>; gifts: string[]; ledger: { t: string; yen: number }[]; shifts: number; bike?: boolean };
+type Save = { name: string; nameJa: string; done: string[]; stats: Stats; place: LifePlace; furigana: boolean; vi: boolean; paid: number[]; music: boolean; words: GameWord[]; bond: Record<string, number>; gifts: string[]; ledger: { t: string; yen: number }[]; shifts: number; bike?: boolean; job?: LifeJob };
 const START: Save = { name: '', nameJa: 'グエン', done: [], stats: { yen: 30000, hp: 100, trust: 50, ja: 0 }, place: 'airport', furigana: true, vi: false, paid: [], music: true, words: [], bond: {}, gifts: [], ledger: [], shifts: 0 };
 const load = (): Save => {
   try {
@@ -137,7 +137,7 @@ function SceneView({ scene, save, setPrefs, onClose, onDone, cinematic, onLine, 
       <div className="relative z-10 mx-3 rounded-xl bg-amber-50/90 px-3 py-2 text-xs text-amber-900 shadow-sm md:mx-auto md:max-w-3xl"><b>Mục tiêu:</b> {scene.goal}</div>
 
       <div className="relative flex-1 min-h-0 flex items-end justify-center overflow-hidden pointer-events-none">
-        {!cinematic && speaker && current?.who !== 'me' && <div key={current?.who} className="h-full flex items-end animate-[fadeIn_.3s_ease-out]"><Portrait who={current!.who} helmet={scene.place === 'factory'} size={Math.min(260, window.innerWidth * 0.55)} /></div>}
+        {!cinematic && speaker && current?.who !== 'me' && <div key={current?.who} className="h-full flex items-end animate-[fadeIn_.3s_ease-out]"><Portrait who={current!.who} helmet={scene.place === 'factory' || scene.place === 'genba'} size={Math.min(260, window.innerWidth * 0.55)} /></div>}
       </div>
 
       {/* dialogue box */}
@@ -235,8 +235,8 @@ function NpcTalk({ who, place, save, onClose, onChat, onLine, cinematic, onWord,
         body: JSON.stringify({
           messages: [{ sender: 'ai', text: plain(hi?.ja || 'こんにちは。') }, ...history.map(m => ({ sender: m.from === 'me' ? 'user' : 'ai', text: m.ja }))],
           persona: {
-            name: plain(c.name), role: c.rj,
-            description: `${plain(LIFE_PLACES[place].ja)}にいる${c.rj}。話し相手はベトナムから来た技能実習生の${save.nameJa}さん（親しさ: ${['初対面に近い', '顔見知り', '知り合い', '仲がいい', '親友のよう'][lv]}）。その場所にいる人として、場面に合った自然な会話をする。親しさに合わせて話し方を変える。`,
+            name: plain(c.name), role: WORKPLACES.includes(place) ? c.rj.replace('工場', plain(LIFE_PLACES[place].ja)) : c.rj,
+            description: `${plain(LIFE_PLACES[place].ja)}にいる${WORKPLACES.includes(place) ? c.rj.replace('工場', plain(LIFE_PLACES[place].ja)) : c.rj}。話し相手はベトナムから来た技能実習生の${save.nameJa}さん（親しさ: ${['初対面に近い', '顔見知り', '知り合い', '仲がいい', '親友のよう'][lv]}）。その場所にいる人として、場面に合った自然な会話をする。親しさに合わせて話し方を変える。`,
             speakingStyle: 'やさしい日本語。基本は丁寧語。相手のレベルに合わせて短く話す。',
           },
           level: jaLevel(save.stats.ja), responseLength: 'concise',
@@ -253,7 +253,7 @@ function NpcTalk({ who, place, save, onClose, onChat, onLine, cinematic, onWord,
   return createPortal(
     <div className={`fixed inset-x-0 bottom-0 z-[120] mx-auto flex ${cinematic ? 'max-h-[52dvh]' : 'max-h-[85dvh]'} w-full max-w-2xl flex-col rounded-t-3xl bg-white text-slate-800 shadow-2xl md:bottom-4 md:rounded-3xl`} role="dialog" aria-modal="true" aria-label={`Nói chuyện với ${plain(c.name)}`}>
       <div className="flex items-center gap-3 border-b border-slate-100 p-3">
-        {!cinematic && <div className="h-14 w-12 overflow-hidden rounded-xl bg-amber-50"><Portrait who={who} size={48} helmet={place === 'factory'} /></div>}
+        {!cinematic && <div className="h-14 w-12 overflow-hidden rounded-xl bg-amber-50"><Portrait who={who} size={48} helmet={place === 'factory' || place === 'genba'} /></div>}
         <div className="min-w-0 flex-1"><p className="font-jp font-bold"><Ruby text={c.name} furigana={save.furigana} /> <Hearts p={save.bond[who]} /></p><p className="text-xs text-slate-500">{c.role} · {LIFE_PLACES[place].name}{lv < 3 && ' · trò chuyện nhiều để thân hơn'}</p></div>
         <button type="button" onClick={onClose} className="rounded-lg p-2 hover:bg-slate-100 cursor-pointer" aria-label="Tạm biệt"><X className="w-4 h-4" /></button>
       </div>
@@ -308,6 +308,7 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const [save, setSave] = useState<Save>(load);
   const [nameDraft, setNameDraft] = useState('');
   const [jaDraft, setJaDraft] = useState('');
+  const [jobDraft, setJobDraft] = useState<LifeJob>('kojo');
   const [scene, setScene] = useState<LifeScene | null>(null);
   const [walkTo, setWalkTo] = useState<{ place: LifePlace } | null>(null);
   const [inside, setInside] = useState<LifePlace | null>(null);
@@ -319,7 +320,9 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const [speak, setSpeak] = useState<{ who: string; seconds: number; n: number } | null>(null);
   const [word, setWord] = useState<{ hit: Hit; sentence: string; vi: string } | null>(null);
   const [review, setReview] = useState(false);
-  const [panel, setPanel] = useState<null | 'shift' | 'shop'>(null);
+  const [panel, setPanel] = useState<null | 'shift' | 'shop' | 'work'>(null);
+  const [workRound, setWorkRound] = useState<{ round: number; yes: number } | null>(null);
+  const [workPick, setWorkPick] = useState<{ right: boolean; n: number } | null>(null);
   const line = (who: string, ja: string) => setSpeak(p => ({ who, seconds: Math.max(1.2, plain(ja).length * 0.13), n: (p?.n || 0) + 1 }));
   const update = (p: Partial<Save> | ((s: Save) => Partial<Save>)) => setSave(s => { const n = { ...s, ...(typeof p === 'function' ? p(s) : p) }; store(n); return n; });
   const bondUp = (who: string, by: number) => update(s => ({ bond: { ...s.bond, [who]: Math.min(100, (s.bond[who] || 0) + by) } }));
@@ -332,7 +335,9 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
     setToast(`Đã lưu 「${hit.word}」 vào Từ vựng của tôi.`);
   };
 
-  const next = LIFE_SCENES.find(s => !save.done.includes(s.id)) || null;
+  const job = save.job ?? 'kojo', workAt = LIFE_JOBS[job].place;
+  const scenes = useMemo(() => scenesFor(job), [job]);
+  const next = scenes.find(s => !save.done.includes(s.id)) || null;
   // In-game clock: starts at the quest's time, then 1 real second = 1 game minute (the sky follows it).
   const [clock, setClock] = useState(() => hourOf(next?.time));
   useEffect(() => { setClock(hourOf(next?.time)); }, [next?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -340,7 +345,7 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
   const clockText = `${String(Math.floor(clock)).padStart(2, '0')}:${String(Math.floor((clock % 1) * 60)).padStart(2, '0')}`;
   const questNpc = next && inside === next.place ? sceneNpc(next) : null;
   const month = monthOf(next?.time), season = seasonOf(month), weather = next ? weatherFor(next.id, month) : 'clear';
-  const chapterDone = (c: number) => LIFE_SCENES.filter(s => s.chapter === c).every(s => save.done.includes(s.id));
+  const chapterDone = (c: number) => scenes.filter(s => s.chapter === c).every(s => save.done.includes(s.id));
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
 
   // Background music needs a user gesture before it may start.
@@ -378,7 +383,7 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
     let stats = addStats(addStats(save.stats, r.delta), { ...sc.reward, hp: (sc.reward.hp || 0) - SCENE_HP });
     const done = [...new Set([...save.done, sc.id])];
     // Lương tháng: mỗi khi xong một chương từ chương 2 trở đi.
-    const salary = sc.chapter >= 2 && !save.paid.includes(sc.chapter) && LIFE_SCENES.filter(s => s.chapter === sc.chapter).every(s => done.includes(s.id));
+    const salary = sc.chapter >= 2 && !save.paid.includes(sc.chapter) && scenes.filter(s => s.chapter === sc.chapter).every(s => done.includes(s.id));
     if (salary) stats = addStats(stats, { yen: SALARY });
     update(s0 => ({ stats, done, paid: salary ? [...s0.paid, sc.chapter] : s0.paid, bond: { ...s0.bond, [sceneNpc(sc)]: Math.min(100, (s0.bond[sceneNpc(sc)] || 0) + sceneBond(r.mistakes)) }, ...(salary ? withLedger(s0, '給料 Lương tháng', SALARY) : sc.reward.yen ? withLedger(s0, sc.title, sc.reward.yen) : {}) }));
     onStudyReward?.(`life:${sc.id}`, r.mistakes ? 20 : 30);
@@ -391,16 +396,24 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
       <div className="mx-auto max-w-xl p-4 md:p-8">
         <div className="rounded-3xl border border-[var(--ui-line)] bg-[var(--ui-surface)] p-6 shadow-sm">
           <p className="text-xs font-bold uppercase tracking-wider text-amber-500">Nhập vai · 日本ライフ</p>
-          <h1 className="mt-1 text-2xl font-black">Sống ở Nhật: thực tập sinh nhà máy</h1>
-          <p className="mt-2 text-sm text-[var(--ui-muted)]">Bạn vừa đặt chân đến Aichi theo diện thực tập sinh kỹ năng (技能実習生). Đi lại trong thị trấn 3D, vào từng nơi gặp người Nhật, trả lời bằng tiếng Nhật để vượt qua 7 chương: từ ngày đầu ở xưởng đến phỏng vấn visa kỹ năng đặc định.</p>
+          <h1 className="mt-1 text-2xl font-black">Sống ở Nhật: thực tập sinh kỹ năng</h1>
+          <p className="mt-2 text-sm text-[var(--ui-muted)]">Bạn vừa đặt chân đến Nhật theo diện thực tập sinh kỹ năng (技能実習生). Chọn diện nghề của bạn bên dưới. Đi lại trong thị trấn 3D, vào từng nơi gặp người Nhật, trả lời bằng tiếng Nhật để vượt qua 7 chương: từ ngày đầu đi làm đến phỏng vấn visa kỹ năng đặc định.</p>
           <ul className="mt-3 space-y-1 text-sm">
             <li>🏠 Bấm vào toà nhà để đi tới và vào bên trong, bấm vào người để nói chuyện.</li>
             <li>🎯 Nhiệm vụ: chọn câu đúng hoặc tự gõ (kana / romaji). Ngoài nhiệm vụ: trò chuyện tự do với AI.</li>
             <li>💴 Tiền · ❤️ Thể lực · 🤝 Uy tín · 🈳 Tiếng Nhật thay đổi theo cách bạn ứng xử.</li>
           </ul>
-          <form className="mt-5 space-y-2" onSubmit={e => { e.preventDefault(); if (nameDraft.trim()) update({ name: nameDraft.trim().slice(0, 20), nameJa: (kata || 'グエン').slice(0, 12) }); }}>
+          <form className="mt-5 space-y-2" onSubmit={e => { e.preventDefault(); if (nameDraft.trim()) update({ name: nameDraft.trim().slice(0, 20), nameJa: (kata || 'グエン').slice(0, 12), job: jobDraft }); }}>
             <input value={nameDraft} onChange={e => setNameDraft(e.target.value)} placeholder="Tên nhân vật (vd: Nguyễn Văn)" className="w-full rounded-xl border border-[var(--ui-line)] bg-transparent px-3 py-2" aria-label="Tên nhân vật" maxLength={20} />
             <input value={jaDraft} onChange={e => setJaDraft(e.target.value)} placeholder="Tên người Nhật gọi bạn (gõ romaji, vd: van)" className="w-full rounded-xl border border-[var(--ui-line)] bg-transparent px-3 py-2" aria-label="Tên tiếng Nhật" maxLength={20} />
+            <fieldset className="grid grid-cols-1 gap-1.5 sm:grid-cols-2"><legend className="mb-1 text-sm font-bold">Diện nghề</legend>
+              {(Object.keys(LIFE_JOBS) as LifeJob[]).map(j => (
+                <label key={j} className={`flex cursor-pointer gap-2 rounded-xl border p-2 text-sm ${jobDraft === j ? 'border-amber-500 bg-amber-50 text-slate-900' : 'border-[var(--ui-line)]'}`}>
+                  <input type="radio" name="job" value={j} checked={jobDraft === j} onChange={() => setJobDraft(j)} className="sr-only" />
+                  <span className="text-xl" aria-hidden>{LIFE_JOBS[j].icon}</span>
+                  <span><b>{LIFE_JOBS[j].name}</b> <span className="font-jp text-xs">{plain(LIFE_JOBS[j].ja)}</span><span className="block text-xs opacity-75">{LIFE_JOBS[j].desc}</span></span>
+                </label>))}
+            </fieldset>
             <p className="text-xs text-[var(--ui-muted)]">Người Nhật sẽ gọi bạn là: <b className="font-jp">{kata || 'グエン'}さん</b></p>
             <button type="submit" className="w-full rounded-xl bg-amber-500 py-2 font-bold text-slate-900 cursor-pointer disabled:opacity-50" disabled={!nameDraft.trim()}>Bắt đầu</button>
           </form>
@@ -411,13 +424,19 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
 
   const s = save.stats;
   const chapter = next?.chapter ?? LIFE_CHAPTERS.length;
-  const people = inside ? placeNpcs(inside) : [];
+  const people = inside ? placeNpcs(inside, job) : [];
   const go = (p: LifePlace) => (no3d ? enter(p) : setWalkTo({ place: p }));
+  const endShift = (ok: number, n: number) => {
+    const pay = shiftPay(ok, n);
+    update(s0 => ({ shifts: s0.shifts + 1, stats: addStats(s0.stats, { yen: pay, hp: -SHIFT_HP, ja: ok, trust: ok >= n - 1 ? 3 : ok < n / 2 ? -3 : 0 }), bond: { ...s0.bond, yamamoto: Math.min(100, (s0.bond.yamamoto || 0) + (ok >= n - 1 ? 4 : 1)) }, ...withLedger(s0, 'シフト Ca làm', pay) }));
+    setClock(c => (c + 4) % 24); setPanel(null); onStudyReward?.(`life-shift:${save.shifts}`, 10 + ok * 2); setToast(`Xong ca: +¥${pay.toLocaleString('ja-JP')} (4 tiếng sau)`);
+  };
   const loading = <div className="absolute inset-0 grid place-items-center text-sm text-[var(--ui-muted)]">Đang dựng cảnh 3D…</div>;
   return (
     <div className="relative h-[calc(100dvh-64px)] min-h-[520px] overflow-hidden md:rounded-2xl">
       {!no3d && !inside && <Suspense fallback={loading}><CityMap3D key={season + weather} season={season} weather={weather} hour={clock} target={next?.place ?? null} current={save.place} onArrive={enter} walkTo={walkTo} bike={!!save.bike} onFail={() => setNo3d(true)} /></Suspense>}
-      {!no3d && inside && <Suspense fallback={loading}><Interior3D key={inside + season + weather} season={season} weather={weather} hour={clock} place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} focus={scene ? sceneNpc(scene) : talk} speak={speak} /></Suspense>}
+      {!no3d && inside && <Suspense fallback={loading}><Interior3D key={inside + season + weather} season={season} weather={weather} hour={clock} place={inside} npcs={people} quest={questNpc} onTalk={talkTo} onExit={() => { setInside(null); setTalk(null); }} onRest={rest} goTo={goTo} onFail={() => setNo3d(true)} focus={scene ? sceneNpc(scene) : talk} speak={speak} work={panel === 'work' && workRound && job !== 'kojo' ? { job, ...workRound } : null} onPick={right => setWorkPick(p => ({ right, n: (p?.n || 0) + 1 }))} /></Suspense>}
+      {panel === 'work' && job !== 'kojo' && inside === workAt && <div className="pointer-events-none absolute inset-x-0 top-20 z-20 flex justify-center px-2 md:top-24"><div className="pointer-events-auto"><WorkPanel job={job} seed={save.shifts * 13 + 5} furigana={save.furigana} picked={workPick} onRound={setWorkRound} onQuit={() => setPanel(null)} onDone={endShift} /></div></div>}
       {no3d && <div className="absolute inset-0 bg-gradient-to-b from-sky-200 to-emerald-100" />}
 
       {/* HUD (hidden while talking: the conversation owns the screen) */}
@@ -442,7 +461,7 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
       </div>
 
       {/* quest + places / people */}
-      <div className="absolute bottom-0 left-0 right-0 z-10 p-2 md:p-3 md:right-auto md:w-80">
+      <div className={`absolute bottom-0 left-0 right-0 z-10 p-2 md:p-3 md:right-auto md:w-80 ${panel === 'work' ? 'hidden md:block' : ''}`}>
         <div className="max-h-[45dvh] overflow-y-auto rounded-2xl bg-white/90 p-3 text-slate-800 shadow-lg backdrop-blur">
           <p className="text-[11px] font-bold uppercase tracking-wide text-amber-600">{save.name} ({save.nameJa}さん) · Chương {chapter}: {LIFE_CHAPTERS[chapter - 1]}</p>
           {next ? (
@@ -467,14 +486,14 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
               </div>
               <div className="mt-2 flex gap-1">
                 {(inside === 'konbini' || inside === 'super') && <button type="button" onClick={() => setPanel('shop')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer">🛒 Mua đồ</button>}
-                {inside === 'factory' && <button type="button" disabled={s.hp < SHIFT_HP} onClick={() => setPanel('shift')} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer disabled:opacity-50" title={s.hp < SHIFT_HP ? 'Mệt quá, cần nghỉ trước' : ''}>🏭 Làm ca (−{SHIFT_HP} thể lực)</button>}
+                {inside === workAt && <button type="button" disabled={s.hp < SHIFT_HP} onClick={() => { setWorkPick(null); setPanel(job === 'kojo' ? 'shift' : 'work'); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 py-1.5 font-semibold cursor-pointer disabled:opacity-50" title={s.hp < SHIFT_HP ? 'Mệt quá, cần nghỉ trước' : ''}>{LIFE_JOBS[job].icon} Làm ca (−{SHIFT_HP} thể lực)</button>}
                 {inside === 'dorm' && <button type="button" onClick={rest} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold cursor-pointer"><BedDouble className="w-3.5 h-3.5" />Ngủ nghỉ</button>}
                 <button type="button" onClick={() => { setInside(null); setTalk(null); }} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 font-semibold cursor-pointer"><DoorOpen className="w-3.5 h-3.5" />Ra ngoài（出口）</button>
               </div>
             </div>
           ) : (
             <details className="mt-2 text-xs">
-              <summary className="cursor-pointer font-semibold text-slate-600">Địa điểm & tiến độ ({save.done.length}/{LIFE_SCENES.length})</summary>
+              <summary className="cursor-pointer font-semibold text-slate-600">Địa điểm & tiến độ ({save.done.length}/{scenes.length})</summary>
               <div className="mt-1.5 grid grid-cols-2 gap-1">
                 {(Object.keys(LIFE_PLACES) as LifePlace[]).map(p => (
                   <button key={p} type="button" onClick={() => go(p)} className="rounded-lg border border-slate-200 px-2 py-1 text-left hover:bg-slate-50 cursor-pointer">
@@ -503,14 +522,10 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
 
       {word && createPortal(<div className="fixed inset-x-0 top-16 z-[140] mx-auto w-[min(92vw,380px)]"><WordCard hit={word.hit} sentence={word.sentence} saved={save.words.some(x => x.w === word.hit.word)} onSave={saveWord} onClose={() => setWord(null)} /></div>, document.body)}
 
-      {(review || panel) && createPortal(
+      {(review || (panel && panel !== 'work')) && createPortal(
         <div className="fixed inset-0 z-[130] grid place-items-center bg-black/50 p-4">
           {review && <div className="w-full max-w-sm"><ReviewQuiz words={save.words} onDone={(ok, n) => { setReview(false); if (n) { update(s0 => ({ stats: addStats(s0.stats, { ja: ok * 2 }) })); onStudyReward?.(`life-review:${new Date().toISOString().slice(0, 10)}`, 5 * ok); setTimeout(() => setToast(`Ôn được ${ok}/${n} từ (tiếng Nhật +${ok * 2}). Chúc ngủ ngon! おやすみなさい`), 0); } sleep(); }} /></div>}
-          {panel === 'shift' && <ShiftGame seed={save.shifts * 13 + 5} furigana={save.furigana} onQuit={() => setPanel(null)} onDone={(ok, n) => {
-            const pay = shiftPay(ok, n);
-            update(s0 => ({ shifts: s0.shifts + 1, stats: addStats(s0.stats, { yen: pay, hp: -SHIFT_HP, ja: ok, trust: ok >= n - 1 ? 3 : ok < n / 2 ? -3 : 0 }), bond: { ...s0.bond, yamamoto: Math.min(100, (s0.bond.yamamoto || 0) + (ok >= n - 1 ? 4 : 1)) }, ...withLedger(s0, 'シフト Ca làm', pay) }));
-            setClock(c => (c + 4) % 24); setPanel(null); onStudyReward?.(`life-shift:${save.shifts}`, 10 + ok * 2); setToast(`Xong ca: +¥${pay.toLocaleString('ja-JP')} (4 tiếng sau)`);
-          }} />}
+          {panel === 'shift' && <ShiftGame seed={save.shifts * 13 + 5} furigana={save.furigana} onQuit={() => setPanel(null)} onDone={endShift} />}
           {panel === 'shop' && (inside === 'konbini' || inside === 'super') && <ShopView kind={inside} wallet={Math.max(0, s.yen)} furigana={save.furigana} onClose={() => setPanel(null)} onDone={(items, total) => {
             const hp = items.reduce((a, it) => a + it.hp, 0);
             update(s0 => ({ stats: addStats(s0.stats, { yen: -total, hp }), bond: { ...s0.bond, tenin: Math.min(100, (s0.bond.tenin || 0) + 1) }, ...withLedger(s0, `${inside === 'konbini' ? 'コンビニ' : 'スーパー'} (${items.length} món)`, -total) }));
