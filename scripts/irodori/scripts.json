@@ -1,0 +1,176 @@
+{
+ "_about": "Listening scripts of いろどり 生活の日本語 初級1 (© The Japan Foundation), copied from the 聴解スクリプト / 会話 pages of each lesson PDF, with a Vietnamese translation per line. Each track is one Nghe chép lesson; the recordings in public/audio/irodori are the original files, unedited. Line: [speaker, Japanese, Vietnamese].",
+ "book": "いろどり 生活の日本語 初級1",
+ "page": "https://www.irodori.jpf.go.jp/elementary01/pdf.html",
+ "lessons": {
+  "5": "とてもにぎやかで便利です",
+  "6": "郵便局はどう行ったらいいですか?",
+  "7": "道に迷ってちょっと遅れます"
+ },
+ "tracks": [
+  {"track": "05-03", "file": "Y_05-03_kiku1.mp3", "title": "この町はどうですか? ①", "lines": [
+   ["A", "この町には慣れましたか?", "Bạn đã quen với thị trấn này chưa?"],
+   ["B", "はい。おかげさまで。", "Rồi ạ. Nhờ mọi người cả."],
+   ["A", "どうですか?この町は。", "Bạn thấy thế nào, thị trấn này?"],
+   ["B", "そうですねえ……。とてもにぎやかで、便利です。", "Để tôi nghĩ xem... Rất nhộn nhịp và tiện lợi."],
+   ["A", "そうですか。", "Vậy à."],
+   ["B", "でも、緑がちょっと少ないですね。", "Nhưng cây xanh hơi ít nhỉ."],
+   ["A", "ああ、確かに。", "À, đúng vậy thật."]
+  ]},
+  {"track": "05-04", "file": "Y_05-04_kiku2.mp3", "title": "この町はどうですか? ②", "lines": [
+   ["A", "この町には慣れた?", "Em đã quen với thị trấn này chưa?"],
+   ["B", "はい。", "Rồi ạ."],
+   ["A", "どう?この町は。", "Thấy sao, thị trấn này?"],
+   ["B", "えっと、人がやさしくて、住みやすいです。それに、景色がきれいです。", "Dạ, mọi người hiền lành nên dễ sống. Thêm nữa, phong cảnh cũng đẹp."],
+   ["A", "それはよかった。", "Thế thì tốt quá."]
+  ]},
+  {"track": "05-05", "file": "Y_05-05_kiku3.mp3", "title": "この町はどうですか? ③", "lines": [
+   ["A", "どう?この町は。", "Thấy sao, thị trấn này?"],
+   ["B", "都会ですね。人も店も多くて、にぎやかですね。", "Đúng là thành phố lớn. Người cũng đông, cửa hàng cũng nhiều, nhộn nhịp thật."],
+   ["A", "そう。", "Vậy à."],
+   ["B", "うーん、でも、人がちょっと冷たいです。", "Ừm, nhưng con người hơi lạnh lùng."],
+   ["A", "そ、そう。", "V... vậy à."]
+  ]},
+  {"track": "05-06", "file": "Y_05-06_kiku4.mp3", "title": "この町はどうですか? ④", "lines": [
+   ["A", "この町はどうですか?", "Bạn thấy thị trấn này thế nào?"],
+   ["B", "この町ですか?緑が多くて、静かでいいですね。", "Thị trấn này ạ? Nhiều cây xanh, yên tĩnh nên rất thích."],
+   ["A", "そうですね。", "Đúng vậy nhỉ."],
+   ["B", "でも、バスが少なくて、ちょっと不便です。", "Nhưng xe buýt ít nên hơi bất tiện."],
+   ["A", "あー、そうですよね。", "À, đúng là vậy nhỉ."]
+  ]},
+  {"track": "05-10", "file": "Y_05-10_kiku1.mp3", "title": "場所は不便だけどきれいですよ ①", "lines": [
+   ["A", "休みの日にどこか行きたいんですが、いいところがありますか?", "Ngày nghỉ tôi muốn đi đâu đó, có chỗ nào hay không ạ?"],
+   ["B", "そうね……。スポーツは好き?", "Để xem nào... Em có thích thể thao không?"],
+   ["A", "はい。", "Có ạ."],
+   ["B", "じゃあ、「南スポーツセンター」とかはどう?", "Vậy thì \"Trung tâm thể thao Minami\" chẳng hạn, thấy sao?"],
+   ["A", "スポーツセンター?", "Trung tâm thể thao ạ?"],
+   ["B", "建物は古いけど、安くていいわよ。", "Toà nhà thì cũ nhưng rẻ nên được lắm đấy."],
+   ["A", "そうですか。", "Vậy ạ."]
+  ]},
+  {"track": "05-11", "file": "Y_05-11_kiku2.mp3", "title": "場所は不便だけどきれいですよ ②", "lines": [
+   ["A", "休みの日にどこか行きたいんですが、いいところがありますか?", "Ngày nghỉ tôi muốn đi đâu đó, có chỗ nào hay không ạ?"],
+   ["B", "そうだなあ。この町の人は「マリンモール」によく行くよ。", "Để xem nào. Người ở thị trấn này hay đi \"Marine Mall\" đấy."],
+   ["A", "え、それは何ですか?", "Ơ, đó là gì vậy ạ?"],
+   ["B", "ショッピングモール。いろんな店とか、レストランとか、スーパーとかがあるところ。", "Trung tâm mua sắm. Là nơi có đủ loại cửa hàng, nhà hàng, siêu thị."],
+   ["B", "おもしろいけど、日曜日は人が多いかな。", "Vui đấy, nhưng chủ nhật thì chắc là đông người."],
+   ["A", "そうですか。一度行ってみます。", "Vậy ạ. Tôi sẽ thử đi một lần."]
+  ]},
+  {"track": "05-12", "file": "Y_05-12_kiku3.mp3", "title": "場所は不便だけどきれいですよ ③", "lines": [
+   ["A", "休みの日にどこか行きたいんですが、いいところがありますか?", "Ngày nghỉ tôi muốn đi đâu đó, có chỗ nào hay không ạ?"],
+   ["B", "そうですね……。「たちばな公園」はどうですか?", "Để xem nào... \"Công viên Tachibana\" thì sao?"],
+   ["A", "たちばな公園ですか?", "Công viên Tachibana ạ?"],
+   ["B", "ここから自転車で20分くらい。場所は不便だけど、きれいですよ。", "Từ đây đi xe đạp khoảng 20 phút. Vị trí thì bất tiện nhưng đẹp lắm."],
+   ["A", "へー。", "Ồ."],
+   ["B", "ぜひ行ってみてください。", "Bạn nhất định hãy thử đến nhé."]
+  ]},
+  {"track": "05-13", "file": "Y_05-13_kiku4.mp3", "title": "場所は不便だけどきれいですよ ④", "lines": [
+   ["A", "休みの日にどこか行きたいんですが、いいところがありますか?", "Ngày nghỉ tôi muốn đi đâu đó, có chỗ nào hay không ạ?"],
+   ["B", "ぼくが好きなのは、「ゆうゆう館」ですね。広くておすすめです。知ってますか?", "Chỗ tôi thích là \"Yuyu-kan\". Rộng rãi nên tôi rất khuyên đi. Bạn có biết không?"],
+   ["A", "いえ、それ、何ですか?", "Không ạ, đó là gì vậy?"],
+   ["B", "お風呂ですよ。", "Là nhà tắm đấy."],
+   ["A", "えっ、お風呂?", "Hả, nhà tắm ạ?"],
+   ["B", "食堂や休憩所もあって、1日ゆっくりできますよ。", "Có cả nhà ăn và chỗ nghỉ ngơi, có thể thư giãn cả ngày đấy."],
+   ["A", "へー。", "Ồ."],
+   ["B", "ちょっと遠いけど、バスがあります。", "Hơi xa một chút nhưng có xe buýt."]
+  ]},
+  {"track": "06-05", "file": "Y_06-05_kiku1.mp3", "title": "バス停はどこですか? ①", "lines": [
+   ["A", "すみません。バス停はどこですか?", "Xin lỗi. Trạm xe buýt ở đâu ạ?"],
+   ["B", "次の角を右に曲がってください。", "Bạn hãy rẽ phải ở góc đường tiếp theo."],
+   ["A", "次の角を右ですね。", "Góc tiếp theo, rẽ phải đúng không ạ."],
+   ["B", "はい。", "Vâng."],
+   ["A", "ありがとうございます。", "Cảm ơn ạ."]
+  ]},
+  {"track": "06-06", "file": "Y_06-06_kiku2.mp3", "title": "バス停はどこですか? ②", "lines": [
+   ["A", "すみません。郵便局はどう行ったらいいですか?", "Xin lỗi. Đến bưu điện thì đi thế nào ạ?"],
+   ["B", "この道をまっすぐ行って、2つ目の信号を左に曲がってください。", "Bạn đi thẳng đường này, rồi rẽ trái ở đèn giao thông thứ hai."],
+   ["A", "1つ目の信号を左ですね。", "Đèn giao thông thứ nhất, rẽ trái đúng không ạ."],
+   ["B", "いえ、1つ目じゃなくて、2つ目です。", "Không, không phải đèn thứ nhất mà là đèn thứ hai."],
+   ["A", "わかりました。", "Tôi hiểu rồi."]
+  ]},
+  {"track": "06-07", "file": "Y_06-07_kiku3.mp3", "title": "バス停はどこですか? ③", "lines": [
+   ["A", "すみません。マルイチデパートに行きたいんですが……。", "Xin lỗi. Tôi muốn đến cửa hàng bách hoá Maruichi..."],
+   ["B", "ああ、あの信号を右に曲がって、そのあと、ずっとまっすぐですよ。", "À, bạn rẽ phải ở đèn giao thông kia, sau đó cứ đi thẳng mãi là tới."],
+   ["A", "わかりました。ありがとうございます。", "Tôi hiểu rồi. Cảm ơn ạ."]
+  ]},
+  {"track": "06-08", "file": "Y_06-08_kiku4.mp3", "title": "バス停はどこですか? ④", "lines": [
+   ["A", "すみません。博物館はどこですか?", "Xin lỗi. Bảo tàng ở đâu ạ?"],
+   ["B", "博物館?市立博物館ですか?", "Bảo tàng à? Bảo tàng thành phố phải không?"],
+   ["A", "いえ、市立博物館じゃなくて科学博物館です。", "Không, không phải bảo tàng thành phố mà là bảo tàng khoa học."],
+   ["B", "ああ、科学博物館は、ここをまっすぐ行って、橋を渡って、すぐ右に曲がったところにあります。", "À, bảo tàng khoa học thì bạn đi thẳng từ đây, qua cầu, nó nằm ngay chỗ rẽ phải."],
+   ["A", "えっと、橋を渡って、右ですね。", "Ừm, qua cầu rồi rẽ phải đúng không ạ."],
+   ["B", "はい、そうです。", "Vâng, đúng rồi."],
+   ["A", "ありがとうございます。", "Cảm ơn ạ."]
+  ]},
+  {"track": "06-12", "file": "Y_06-12_kiku.mp3", "title": "そちらに行きたいんですが…", "lines": [
+   ["A", "はい。アジア食材バグースです。", "Vâng. Cửa hàng thực phẩm châu Á Bagus xin nghe."],
+   ["B", "すみません。そちらに行きたいんですが、どう行ったらいいですか?", "Xin lỗi. Tôi muốn đến cửa hàng, đi thế nào thì được ạ?"],
+   ["B", "今、さくら駅の北口にいます。", "Bây giờ tôi đang ở cửa Bắc ga Sakura."],
+   ["A", "駅の北口ですね。駅の前の道を渡って、銀行とコンビニの間の道をまっすぐ行ってください。", "Cửa Bắc của ga nhỉ. Bạn băng qua con đường trước ga, rồi đi thẳng con đường giữa ngân hàng và cửa hàng tiện lợi."],
+   ["B", "はい。", "Vâng."],
+   ["A", "それから、1つ目の信号を右に曲がってください。", "Sau đó, bạn rẽ phải ở đèn giao thông thứ nhất."],
+   ["B", "右ですね。", "Rẽ phải nhỉ."],
+   ["A", "はい。その道をまっすぐ行って、2つ目の角を左に曲がってください。", "Vâng. Bạn đi thẳng đường đó, rồi rẽ trái ở góc đường thứ hai."],
+   ["B", "はい。", "Vâng."],
+   ["A", "そうすると、黒いビルが見えます。その隣です。", "Như vậy bạn sẽ thấy một toà nhà màu đen. Cửa hàng ở ngay bên cạnh."],
+   ["B", "黒いビルの隣ですね。わかりました。ありがとうございます。", "Bên cạnh toà nhà màu đen nhỉ. Tôi hiểu rồi. Cảm ơn ạ."],
+   ["A", "お待ちしております。", "Chúng tôi chờ quý khách ạ."]
+  ]},
+  {"track": "06-13", "file": "Y_06-13_kaiwa.mp3", "title": "この先に白くて大きな家があります", "lines": [
+   ["斉藤", "ローさん、今、帰る?", "Lo ơi, giờ em về à?"],
+   ["ロー", "はい。", "Vâng."],
+   ["斉藤", "家はどの辺?", "Nhà em ở khu nào?"],
+   ["ロー", "小島町です。小島高校の近くです。", "Ở khu Kojima ạ. Gần trường cấp ba Kojima."],
+   ["斉藤", "じゃあ、車で家まで送るよ。", "Vậy anh chở em về tận nhà bằng ô tô nhé."],
+   ["ロー", "あー、すみません。ありがとうございます。", "A, phiền anh quá. Cảm ơn anh ạ."],
+   ["斉藤", "もうすぐ小島高校だけど……。", "Sắp đến trường cấp ba Kojima rồi đấy..."],
+   ["ロー", "あ、次の信号を左に曲がってください。", "A, anh rẽ trái ở đèn giao thông tiếp theo giúp em."],
+   ["斉藤", "信号を左ね。", "Đèn giao thông, rẽ trái nhé."],
+   ["ロー", "この先に、白くて大きな家があります。その角を右に入ってください。", "Phía trước có một ngôi nhà to màu trắng. Anh rẽ phải vào ở góc đó ạ."],
+   ["斉藤", "OK。", "OK."],
+   ["ロー", "あ、ここでいいです。", "A, đến đây là được rồi ạ."],
+   ["斉藤", "え、ここ?", "Ơ, ở đây à?"],
+   ["ロー", "はい。ここです。", "Vâng. Ở đây ạ."],
+   ["ロー", "今日は、ありがとうございました。", "Hôm nay cảm ơn anh nhiều ạ."],
+   ["斉藤", "じゃ、お疲れさま。お休み。", "Ừ, em vất vả rồi. Ngủ ngon nhé."],
+   ["ロー", "お休みなさい。失礼します。", "Chúc anh ngủ ngon. Em xin phép ạ."]
+  ]},
+  {"track": "07-01", "file": "Y_07-01_kiku1.mp3", "title": "何時にどこですか? ①", "lines": [
+   ["A", "すみません。明日は何時にどこですか?", "Xin lỗi. Ngày mai là mấy giờ, ở đâu ạ?"],
+   ["B", "明日は、朝8時に会社の門の前集合ね。", "Ngày mai tập trung lúc 8 giờ sáng trước cổng công ty nhé."],
+   ["A", "わかりました。8時に門の前ですね。", "Tôi hiểu rồi. 8 giờ, trước cổng nhỉ."],
+   ["B", "じゃあ、また明日。", "Vậy hẹn mai gặp lại."]
+  ]},
+  {"track": "07-02", "file": "Y_07-02_kiku2.mp3", "title": "何時にどこですか? ②", "lines": [
+   ["A", "では、金曜日の10時に来てください。", "Vậy bạn hãy đến lúc 10 giờ thứ sáu nhé."],
+   ["B", "金曜日の10時ですね。えーと、場所はどこですか?", "10 giờ thứ sáu nhỉ. Ừm, địa điểm là ở đâu ạ?"],
+   ["A", "受付に来てください。そのあと、部屋に案内します。", "Bạn hãy đến quầy lễ tân. Sau đó tôi sẽ dẫn bạn vào phòng."],
+   ["B", "わかりました。", "Tôi hiểu rồi."]
+  ]},
+  {"track": "07-03", "file": "Y_07-03_kiku3.mp3", "title": "何時にどこですか? ③", "lines": [
+   ["A", "明日の待ち合わせは、何時にどこにしますか?", "Buổi hẹn ngày mai, mình hẹn mấy giờ, ở đâu ạ?"],
+   ["B", "じゃあ、6時半に、駅の改札でいい?", "Vậy 6 giờ rưỡi, ở cửa soát vé nhà ga được không?"],
+   ["A", "はい。6時半に駅ですね。", "Vâng. 6 giờ rưỡi ở ga nhỉ."],
+   ["B", "じゃあ、また。", "Vậy hẹn gặp lại."]
+  ]},
+  {"track": "07-04", "file": "Y_07-04_kiku4.mp3", "title": "何時にどこですか? ④", "lines": [
+   ["A", "あのう、10日のイベント、何時からですか?", "Dạ, sự kiện ngày mùng 10 bắt đầu từ mấy giờ ạ?"],
+   ["B", "17時に始まりますが、スタッフは30分前にホールに来てください。", "Sẽ bắt đầu lúc 17 giờ, nhưng nhân viên thì hãy đến hội trường trước 30 phút."],
+   ["A", "えーと、じゃあ4時半ですね。わかりました。", "Ừm, vậy là 4 giờ rưỡi nhỉ. Tôi hiểu rồi."],
+   ["B", "よろしくお願いします。", "Nhờ bạn nhé."]
+  ]},
+  {"track": "07-05", "file": "Y_07-05_kaiwa.mp3", "title": "明日、何時にしますか?", "lines": [
+   ["ベト", "明日、何時にしますか?", "Ngày mai mình hẹn mấy giờ?"],
+   ["佐藤", "6時はどうですか?", "6 giờ thì sao?"],
+   ["李", "6時はちょっと早いです。6時半でもいいですか?", "6 giờ thì hơi sớm. 6 giờ rưỡi có được không?"],
+   ["ベト", "6時半?いいですよ。", "6 giờ rưỡi à? Được chứ."],
+   ["佐藤", "じゃあ、そうしましょう。待ち合わせして、いっしょに行きますか?", "Vậy quyết định thế nhé. Mình hẹn gặp nhau rồi cùng đi chứ?"],
+   ["李", "そうしましょう。どこにしますか?", "Làm vậy đi. Hẹn ở đâu?"],
+   ["佐藤", "じゃあ、駅前の「平和の鳥」の像の前にしましょう。", "Vậy hẹn trước bức tượng \"Chim hoà bình\" ở trước ga nhé."],
+   ["ベト", "え?それ、何ですか?", "Hả? Đó là gì vậy?"],
+   ["李", "私もわかりません。駅の改札でもいいですか?", "Tôi cũng không biết. Ở cửa soát vé nhà ga có được không?"],
+   ["佐藤", "じゃあ、そうしましょう。6時半に駅の改札集合で。", "Vậy quyết định thế nhé. 6 giờ rưỡi tập trung ở cửa soát vé nhà ga."],
+   ["ベト", "はい。", "Vâng."],
+   ["李", "わかりました。", "Tôi hiểu rồi."]
+  ]}
+ ]
+}

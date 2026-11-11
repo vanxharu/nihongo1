@@ -30,10 +30,9 @@ jobs:
           pip install -q faster-whisper
       - name: Generate voices
         run: python3 scripts/voices/generate.py
-      - name: Transcribe JLPT sample recordings
+      - name: Transcribe real recordings (JLPT sample, いろどり)
         continue-on-error: true
-        run: |
-          [ -d scripts/voices/whisper ] && echo "already transcribed" || python3 scripts/voices/whisper.py
+        run: python3 scripts/voices/whisper.py
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
