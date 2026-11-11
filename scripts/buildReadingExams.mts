@@ -24,7 +24,7 @@ for (const file of fs.readdirSync('scripts/exams').filter(x => x.endsWith('.json
 }
 const built = new Set(exams.map(e => e.id));
 const kept = JSON.parse(fs.readFileSync('src/data/readingExams.json', 'utf8')).filter((e: any) => !built.has(e.id));
-const order = new Map(JSON.parse(fs.readFileSync('src/data/readingExams.json', 'utf8')).map((e: any, i: number) => [e.id, i]));
+const order = new Map<string, number>(JSON.parse(fs.readFileSync('src/data/readingExams.json', 'utf8')).map((e: any, i: number) => [e.id, i]));
 // Đề đã có giữ vị trí cũ; đề mới xếp sau cùng.
 const merged = [...kept, ...exams].sort((a: any, b: any) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
 fs.writeFileSync('src/data/readingExams.json', JSON.stringify(merged));
