@@ -71,7 +71,7 @@
       "flagged": 9,
       "method": "contextual-notes-and-app-dictionaries",
       "sourceRevision": "df4262b1-01fd-408f-bd21-b1a9ae54c6e0",
-      "sourceHash": "91f2fc281ab54e21f4bc364176870cdfe42063010584ae1a600585742b13809d"
+      "sourceHash": "aaa61f9e50b4588b6a15293c6bd3f7a5e9bd6f82062250bda7eda1230869c48f"
     },
     {
       "order": 6,
@@ -85,7 +85,7 @@
       "flagged": 144,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "b8fa8d66-62b3-4149-94ac-a0c70db4d650",
-      "sourceHash": "dbd53e4875e6c23242609233ef108b62e1f85ed0bffe1ade5da5ee5680819afa"
+      "sourceHash": "dd7c4c184bdf36254da7763248f139e2d1ac8e9c63c6c1e9bdb9dd78474089bf"
     },
     {
       "order": 7,
@@ -99,7 +99,7 @@
       "flagged": 121,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "20641dc5-e874-4b61-80b5-0a559fef0544",
-      "sourceHash": "648aa5e521f047909be4d713adbc3a5bb3ba2180c2dd62ecc45cea973688418a"
+      "sourceHash": "dbcd1e00edab5850c8aab41569a3dfe8c4c77ef22a5216bf4a1509bf789dcf6e"
     },
     {
       "order": 8,
@@ -127,7 +127,7 @@
       "flagged": 88,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "7e15746b-8c82-418a-b5f9-45efeaaae1e4",
-      "sourceHash": "a1927f085bcbf4f2da3843edbba41dd6dec158e6f5d3c07dd0f1a9f56ad00773"
+      "sourceHash": "06b190243e631de39c7e5db9f088d4773507dce91699d36c9c527177f6888672"
     },
     {
       "order": 10,
@@ -141,7 +141,7 @@
       "flagged": 121,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "81dafb88-27bc-460c-98da-4fc4508050e9",
-      "sourceHash": "6a731cae9900089d1c3e715ea67b7e8eb93417077cbb83ff642270392e9612f4"
+      "sourceHash": "6786c336f11f404b74bd072f4f38e71638ce69de898d1bf5c02f7793f83d6349"
     }
   ]
 }

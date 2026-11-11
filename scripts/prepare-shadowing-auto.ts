@@ -27,6 +27,6 @@ for (const [id] of extra as [string, ...unknown[]][]) {
   for (const c of sentences) cues.push({ ...c, readings: (await sentenceReadings(c.text)).slice(0, 100) });
   validateStoredCues(cues);
   const title = SHADOWING_VIDEOS.find(v => v.youtube_video_id === id)!.title;
-  await writeFile(`public/shadowing-prepared/${id}.json`, JSON.stringify({ videoId: id, title, sentenceVersion: '2026-11-02-v2', cues }));
+  await writeFile(`public/shadowing-prepared/${id}.json`, JSON.stringify({ videoId: id, title, sentenceVersion: '2026-11-11-v3', cues }));
   console.log(id, raw.length, '->', cues.length);
 }

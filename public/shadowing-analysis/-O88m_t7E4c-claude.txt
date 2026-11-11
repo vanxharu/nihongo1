@@ -19,7 +19,7 @@ DỮ LIỆU PHỤ ĐỀ:
     },
     {
       "id": "managed-2",
-      "text": "町会N"
+      "text": "聴解N"
     },
     {
       "id": "managed-3",

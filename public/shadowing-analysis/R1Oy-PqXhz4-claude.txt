@@ -15,7 +15,7 @@ DỮ LIỆU PHỤ ĐỀ:
     },
     {
       "id": "sentence-3-5",
-      "text": "町会N4"
+      "text": "聴解N4"
     },
     {
       "id": "sentence-6-15",

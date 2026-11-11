@@ -7,6 +7,7 @@ export const CAPTION_FIXES: [video: string, find: RegExp, replace: string][] = [
   [ALL, /日本平の時間/g, '日本語con Teppeiの時間'],
   // JLPT listening intros: 聴解試験 heard as 会試験 / 朝会試験
   [ALL, /(?<=[のでら])(?:朝会|会)試験/g, '聴解試験'],
+  [ALL, /^町会(?=N[1-5]?$)/g, '聴解'], // title card 聴解N4 heard as 町会 (same reading)
   ['t2bAaub_G6o', /役員立つ/g, '役に立つ'],
   ['t2bAaub_G6o', /完全な初球/g, '完全な初級'],
   ['o98AN6fmnug', /週慣/g, '習慣'],

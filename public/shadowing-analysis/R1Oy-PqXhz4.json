@@ -96,30 +96,43 @@
     },
     {
       "id": "sentence-3-5",
-      "text": "町会N4",
+      "text": "聴解N4",
       "analysis": {
         "source": "ai",
         "translation": "Nghe hiểu N4",
-        "readings": [],
-        "vocabulary": [],
+        "readings": [
+          {
+            "word": "聴解",
+            "reading": "ちょうかい"
+          }
+        ],
+        "vocabulary": [
+          {
+            "word": "聴解",
+            "reading": "ちょうかい",
+            "meaning": "nghe hiểu (phần thi nghe)"
+          }
+        ],
         "kanji": [
           {
-            "character": "町",
-            "meaning": "Chưa có dữ liệu trong từ điển",
-            "onyomi": "",
-            "kunyomi": ""
+            "character": "聴",
+            "meaning": "Nghe (thính)",
+            "onyomi": "チョウ",
+            "kunyomi": "き.く",
+            "radical": "耳 (Nhĩ)",
+            "mnemonic": "Dùng tai (耳) và cả tấm lòng (心) để lắng nghe."
           },
           {
-            "character": "会",
-            "meaning": "Gặp gỡ, hội họp, công ty",
-            "onyomi": "カイ, エ",
-            "kunyomi": "あ.う, あ.わせる",
-            "radical": "人 (Nhân)",
-            "mnemonic": "Nhiều người tụ họp lại cùng bàn luận công việc."
+            "character": "解",
+            "meaning": "Giải, hiểu, tháo gỡ",
+            "onyomi": "カイ, ゲ",
+            "kunyomi": "と.く, と.ける",
+            "radical": "角 (Giác)",
+            "mnemonic": "Dùng dao (刀) tách sừng (角) khỏi con bò (牛): tháo gỡ, giải ra."
           }
         ],
         "grammar": [],
-        "note": "Phân tích học tập do ChatGPT biên soạn từ phụ đề app đã lưu; kanji và một phần từ vựng dùng từ điển của app, bản dịch kế thừa dữ liệu hiện có. Chưa đối chiếu âm thanh. 町会 có nghĩa hội khu phố; trong bài thi có thể là nhận dạng nhầm 聴解 (nghe hiểu). Giữ nguyên chữ, cần nghe lại."
+        "note": "Phân tích học tập do ChatGPT biên soạn từ phụ đề app đã lưu; kanji và một phần từ vựng dùng từ điển của app, bản dịch kế thừa dữ liệu hiện có. Chưa đối chiếu âm thanh."
       }
     },
     {
