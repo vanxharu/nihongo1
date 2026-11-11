@@ -142,7 +142,7 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
         d.update(dt);
       }
       me.update(dt, t); walkers.forEach(w => w.update(dt, t)); const people = [me.root.position, ...walkers.map(w => w.root.position)]; cars.forEach(c => c.update(dt, people, cars));
-      if (markPlace) { const l = LOTS[markPlace], c = lotFrame(l).center; marker.position.set(c[0], l.h + 6.5 + Math.sin(t * 3) * 0.5, c[1]); marker.rotation.y += dt * 2; }
+      if (markPlace) { const l = LOTS[markPlace], c = lotFrame(l).center; marker.position.set(c[0], l.h + 7.6 + Math.sin(t * 3) * 0.5, c[1]); marker.rotation.y += dt * 2; }
       fall?.update(dt, t, controls.target);
       train.position.x += dt * 22; if (train.position.x > 200) train.position.x = -260;
       // camera keeps its orbit angle and follows the player; the sun's shadow box follows too

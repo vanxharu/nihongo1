@@ -22,6 +22,20 @@ function gable(k: Kit, p: G, w: number, d: number, y: number, c: string, pitch =
   for (const z of [-d / 2, d / 2 - 0.02]) k.put(p, new THREE.ShapeGeometry(tri), k.M('#d9d2c3'), 0, y, z);
 }
 const door = (k: Kit, p: G, x: number, z: number, w = 1.6, h = 2.2, c = '#4a4038') => { k.box(p, w + 0.2, h + 0.1, 0.1, FRAME, x, 0, z); k.box(p, w, h, 0.14, c, x, 0, z); };
+/** Floating place sign: rounded board in the place colour, Japanese name over the Vietnamese one, with a pointer. */
+function placeSign(ja: string, vi: string, color: string) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d')!, W = 512, H = 196, r = 28;
+  g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 14; g.shadowOffsetY = 4;
+  g.fillStyle = '#1f2937'; g.beginPath(); g.roundRect(8, 8, W - 16, H - 16, r); g.moveTo(W / 2 - 26, H - 9); g.lineTo(W / 2, H + 40); g.lineTo(W / 2 + 26, H - 9); g.fill();
+  g.shadowColor = 'transparent';
+  g.fillStyle = color; g.beginPath(); g.roundRect(8, 8, 26, H - 16, [r, 0, 0, r]); g.fill();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#ffffff'; g.font = `bold 76px 'Noto Sans JP','Hiragino Sans',sans-serif`; g.fillText(ja, W / 2 + 12, 78, W - 80);
+  g.fillStyle = color; g.font = `bold 36px 'Be Vietnam Pro','Segoe UI',sans-serif`; g.fillText(vi, W / 2 + 12, 146, W - 80);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
 const signBoard = (k: Kit, p: G, s: string, w: number, h: number, x: number, y: number, z: number, bg = '#f4f1ea', fg = '#2b2b2b', vertical = false) =>
   k.panel(p, w, h, k.text(s, bg, fg, vertical ? { vertical: true, w: 128, h: 512 } : { w: 512, h: Math.round(512 * h / w) }), x, y, z);
 
@@ -290,8 +304,8 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring',
     BUILD[id](k, g, l.w, l.d, l.h);
     const entry = ENTRY[id]; if (entry) doors[id] = makeDoor(k, g, l.d, entry(l.w));
     const hit = new THREE.Mesh(new THREE.BoxGeometry(l.w + 1, l.h + 2, l.d + 2), k.M('#000')); hit.position.set(f.center[0], (l.h + 2) / 2, f.center[1]); hit.rotation.y = f.ry; hit.visible = false; hit.userData.place = id; scene.add(hit); hits.push(hit);
-    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: (k.text(plainJa(LIFE_PLACES[id].ja), '#ffffff', '#1f2937', { w: 384, h: 128 }) as THREE.MeshStandardMaterial).map, depthTest: false }));
-    sign.scale.set(4.5, 1.5, 1); sign.position.set(f.center[0], l.h + 3, f.center[1]); sign.renderOrder = 3; sign.userData.place = id; scene.add(sign); hits.push(sign);
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: placeSign(plainJa(LIFE_PLACES[id].ja), LIFE_PLACES[id].name, LIFE_PLACES[id].color), depthTest: false }));
+    sign.scale.set(6.4, 3.2, 1); sign.position.set(f.center[0], l.h + 3.4, f.center[1]); sign.renderOrder = 3; sign.userData.place = id; scene.add(sign); hits.push(sign);
   }
 
   // filler houses along the streets, utility poles + wires, trees
