@@ -1,4 +1,4 @@
-"""Cut the official N4 sample recordings into script lines using Whisper word timestamps.
+"""Cut the official N4 sample recordings (2018 and 2012) into script lines using Whisper word timestamps.
 
 scripts/voices/whisper/<file>.json (from scripts/voices/whisper.py) gives each recognised word with its
 time. The script text and the recognised text are matched character by character (difflib), so every
@@ -160,22 +160,39 @@ def align(lines, words, sil):
     return times
 
 
+# (exam file, recordings): the 2018 sample (problems 1-2) and the 2012 sample (all four problems).
+SOURCES = [(SRC, r'n4_2018_p[12]_q\d+'), ('src/data/realExamsN4_Official2012.ts', r'n4_2012_p\d_q\d+')]
+# Spans checked against the pause map by hand where Whisper squeezed an unscripted read-out into a line.
+TRIM = {'/audio/n4_2012_p2_q2.mp3': {'先輩、相談したいこと': (41.36, None), 'はい。お願いします。じゃ': (None, 80.62)}}
+LABEL = re.compile(r'^([ＭＦMF])[：:]\s*')
+
+
 def main():
-    src = open(SRC, encoding='utf8').read()
-    items = re.findall(r'"id": "([^"]+)"[^{}]*?"audioUrl": "(/audio/n4_2018_p[12]_q\d+\.mp3)",\s*"audioScript": "((?:[^"\\]|\\.)*)"', src)
     lessons, skipped = [], []
-    for qid, url, script in items:
-        text = json.loads('"' + script + '"')
-        for a, b in FIXES.get(url, []): text = text.replace(a, b)
-        lines = [l.strip() for l in text.split('\n')[1:] if l.strip()]
-        if url in OVERRIDES: lines = OVERRIDES[url].split('\n')
-        if url in ENDS_EARLY: lines = lines[:-1]
-        name = url.split('/')[-1][:-4]
-        words = [w for seg in json.load(open(f'scripts/voices/whisper/{name}.json', encoding='utf8')) for w in seg['words']]
-        times = align(lines, words, pauses('public' + url))
-        if not times: skipped.append(url); continue
-        kept = [(l, t) for l, t in zip(lines, times) if not NUMBER_LINE.match(l)]
-        lessons.append({'id': qid, 'audio': url, 'lines': [{'ja': l, 't': t} for l, t in kept]})
+    for path, pattern in SOURCES:
+        src = open(path, encoding='utf8').read()
+        items = re.findall(r'"id": "([^"]+)"[^{}]*?"audioUrl": "(/audio/' + pattern + r'\.mp3)",\s*"audioScript": "((?:[^"\\]|\\.)*)"', src)
+        for qid, url, script in items:
+            text = json.loads('"' + script + '"')
+            for a, b in FIXES.get(url, []): text = text.replace(a, b)
+            lines = [l.strip() for l in text.split('\n')[1:] if l.strip()]
+            if url in OVERRIDES: lines = OVERRIDES[url].split('\n')
+            if url in ENDS_EARLY: lines = lines[:-1]
+            # 2012 scripts mark speakers (Ｍ：/Ｆ：); the label is not spoken, so it is kept apart from the text.
+            who = [{'Ｍ': '男', 'M': '男', 'Ｆ': '女', 'F': '女'}[m.group(1)] if (m := LABEL.match(l)) else '' for l in lines]
+            lines = [re.sub(r'(?<=[0-9０-９]) (?=\S)', '', LABEL.sub('', l)) for l in lines]
+            # Spoken answer choices (２．… ３．…) are said by the speaker of choice １.
+            for i in range(1, len(lines)):
+                if not who[i] and re.match(r'^[2-4２-４][．.]', lines[i]): who[i] = who[i - 1]
+            name = url.split('/')[-1][:-4]
+            words = [w for seg in json.load(open(f'scripts/voices/whisper/{name}.json', encoding='utf8')) for w in seg['words']]
+            times = align(lines, words, pauses('public' + url))
+            if not times: skipped.append(url); continue
+            for prefix, (a, b) in TRIM.get(url, {}).items():
+                i = next(i for i, l in enumerate(lines) if l.startswith(prefix))
+                times[i] = [a if a is not None else times[i][0], b if b is not None else times[i][1]]
+            kept = [(l, t, w) for l, t, w in zip(lines, times, who) if not NUMBER_LINE.match(l)]
+            lessons.append({'id': qid, 'audio': url, 'lines': [{'ja': l, 't': t, **({'who': w} if w else {})} for l, t, w in kept]})
     json.dump(lessons, open('scripts/dictation-audio.json', 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     print(len(lessons), 'aligned; skipped', skipped)
 

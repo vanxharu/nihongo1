@@ -65,8 +65,10 @@ test('recorded lessons carry the real exam question', () => {
   assert.ok(rec.length >= 10);
   for (const l of rec) {
     assert.ok(l.quiz, l.id);
-    assert.equal(l.quiz!.options.length, 4, l.id);
-    assert.ok(l.quiz!.correct >= 0 && l.quiz!.correct < 4, l.id);
+    // Problems 1-2 have four choices; 発話表現 and 即時応答 (problems 3-4) have three.
+    assert.ok([3, 4].includes(l.quiz!.options.length), l.id);
+    assert.ok(l.quiz!.correct >= 0 && l.quiz!.correct < l.quiz!.options.length, l.id);
+    assert.ok(l.lines.every(line => line.t![1] > line.t![0]), l.id);
   }
 });
 

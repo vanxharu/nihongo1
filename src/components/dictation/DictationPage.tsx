@@ -27,7 +27,7 @@ const waveBars = (text: string) => {
   });
 };
 const voiceOf = (sp: string) => (sp === 'F' ? 'nanami' : 'keita');
-const speakerTag = (line: DictationLesson['lines'][number]) => (line.sp === 'R' ? '' : line.sp === 'N' ? 'Dẫn' : line.who || (line.sp === 'M' ? 'A' : 'B'));
+const speakerTag = (line: DictationLesson['lines'][number]) => (line.sp === 'R' ? line.who : line.sp === 'N' ? 'Dẫn' : line.who || (line.sp === 'M' ? 'A' : 'B'));
 
 /** Plays [start, end] of a recording; onEnd when the slice finishes, never after stop(). onFail if it cannot play. */
 function playClip(audio: HTMLAudioElement, start: number, end: number, rate: number, onEnd: () => void, onFail: () => void): JapaneseSpeechHandle {
@@ -488,6 +488,9 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
       {lesson.voices?.length ? (
         <p className="px-1 text-[11px] text-[var(--ui-muted)]">Giọng đọc: {lesson.voices.map(v => `VOICEVOX:${v}`).join(', ')}</p>
       ) : null}
+      {lesson.credit && (
+        <p className="px-1 text-[11px] text-[var(--ui-muted)]">Nguồn: <a href={lesson.credit.url} target="_blank" rel="noopener noreferrer" className="underline">{lesson.credit.text}</a></p>
+      )}
     </div>
   );
 }
@@ -506,7 +509,7 @@ function ExamQuestion({ lesson, onPlayAll, onStudyReward }: {
   return (
     <section className="rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface)] p-3 sm:p-4" aria-label="Câu hỏi đề thi">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-[var(--ui-tint)] px-2.5 py-1 text-[11px] font-bold text-[var(--ui-primary)]">Câu hỏi thật · JLPT N4 đề mẫu 2018</span>
+        <span className="rounded-full bg-[var(--ui-tint)] px-2.5 py-1 text-[11px] font-bold text-[var(--ui-primary)]">Câu hỏi thật · JLPT N4 đề mẫu {lesson.audio?.includes('2012') ? 2012 : 2018}</span>
         <button type="button" onClick={onPlayAll} className="ml-auto inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[var(--ui-muted)] hover:text-[var(--ui-ink)]">
           <Play className="h-3.5 w-3.5" /> Nghe cả bài
         </button>

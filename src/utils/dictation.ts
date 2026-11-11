@@ -8,6 +8,8 @@ export interface DictationLine { sp: 'M' | 'F' | 'N' | 'R'; who: string; ja: str
 export interface DictationLesson { id: string; level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1'; source: string; q: string; lines: DictationLine[]; audio?: string; voices?: string[];
   /** The real exam question of a recorded lesson (official JLPT sample): options, index of the right one, picture. */
   quiz?: { q: string; options: string[]; correct: number; image?: string; note?: string };
+  /** Required source credit for material reused under its owner's terms (shown under the lesson, with a link). */
+  credit?: { text: string; url: string };
 }
 
 /** One word as heard: a content token with its endings (話して/い/ます → 話しています). */
