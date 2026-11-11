@@ -61,7 +61,7 @@ test('voice URLs: line hash is stable and short', () => {
 });
 
 test('recorded lessons carry the real exam question', () => {
-  const rec = (lessons as DictationLesson[]).filter(l => l.audio);
+  const rec = (lessons as DictationLesson[]).filter(l => l.id.startsWith('rec_'));
   assert.ok(rec.length >= 10);
   for (const l of rec) {
     assert.ok(l.quiz, l.id);
@@ -75,4 +75,15 @@ test('dictation ignores caption sound tags like [音楽]', async () => {
   assert.equal(normalizeDictation('これで[音楽]終わります'), normalizeDictation('これで終わります'));
   assert.equal(normalizeDictation('[音楽]'), '');
   assert.deepEqual(dictationChunks('[音楽]'), []);
+});
+
+test('いろどり lessons play the original recording and show their source', () => {
+  const iro = (lessons as DictationLesson[]).filter(l => l.id.startsWith('iro_'));
+  assert.ok(iro.length >= 19);
+  for (const l of iro) {
+    assert.match(l.audio || '', /^\/audio\/irodori\/.+\.mp3$/, l.id);
+    assert.match(l.credit?.text || '', /いろどり.+第\d+課.+© The Japan Foundation/, l.id);
+    assert.match(l.credit?.url || '', /^https:\/\/www\.irodori\.jpf\.go\.jp\//, l.id);
+    l.lines.forEach((line, i) => { if (i) assert.ok(line.t![0] >= l.lines[i - 1].t![1], `${l.id} line ${i} overlaps`); });
+  }
 });
