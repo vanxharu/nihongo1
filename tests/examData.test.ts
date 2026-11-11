@@ -52,3 +52,16 @@ test('practice sets do not put the right answer in the same place every time', (
     assert.ok(Math.max(...counts) / e.questions.length <= 0.6, `${e.id}: answers ${counts.join('/')}`);
   }
 });
+
+test('いろどり sets credit the Japan Foundation and tag every question with its lesson', () => {
+  const sets = REAL_EXAMS_N4.filter(e => e.id.startsWith('iro_e1_'));
+  assert.equal(sets.length, 2);
+  for (const e of sets) {
+    assert.match(e.session || '', /いろどり.+© The Japan Foundation/, e.id);
+    for (const q of e.questions) {
+      assert.equal(q.options.length, 4, q.id);
+      assert.match(q.hint, /いろどり 初級1 第\d+課/, q.id);
+      assert.match(q.explanation || '', /第\d+課）$/, q.id);
+    }
+  }
+});
