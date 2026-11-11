@@ -1,9 +1,13 @@
 name: Reading exams
 
 # Adds furigana to the reading exams in scripts/exams and writes them into src/data/readingExams.json
-# (scripts/buildReadingExams.mts), then commits the result to the branch it was run on.
+# (scripts/buildReadingExams.mts), then commits the result to the branch it ran on. Runs when a branch other
+# than main changes a reading source, so the PR already carries the built data.
 on:
   workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ['scripts/exams/**', 'scripts/buildReadingExams.mts', '.github/workflows/reading-exams.yml']
 
 permissions:
   contents: write
