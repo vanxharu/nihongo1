@@ -1128,7 +1128,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
       <div className="study-exam-actions">{savedProgress[progressKey(exam.id, lobbyPracticeMode)] ? <button onClick={() => handleResumeExam(exam, lobbyPracticeMode)}>Tiếp tục</button> : <button disabled={!questions.length} onClick={() => handleStartExam(exam, lobbyPracticeMode, 'interactive')}>Luyện</button>}</div>
     </article>;
   };
-  if (selectedPaper) return <div className="study-exam"><React.Suspense fallback={<div className="p-8 text-center text-sm opacity-70">Đang mở đề gốc…</div>}><N4PaperPractice key={`${selectedPaper.exam.id}:${selectedPaper.mode}:${selectedPaper.review?.id || 'current'}`} exam={selectedPaper.exam} mode={selectedPaper.mode} reviewRecord={selectedPaper.review} onExit={() => setSelectedPaper(null)} /></React.Suspense></div>;
+  if (selectedPaper) return <div className="study-exam"><React.Suspense fallback={<div className="p-8 text-center text-sm opacity-70">Đang mở bài trắc nghiệm…</div>}><N4PaperPractice key={`${selectedPaper.exam.id}:${selectedPaper.mode}:${selectedPaper.review?.id || 'current'}`} exam={selectedPaper.exam} mode={selectedPaper.mode} reviewRecord={selectedPaper.review} onExit={() => setSelectedPaper(null)} /></React.Suspense></div>;
   return (
     <div className="study-exam select-none space-y-5">
       
@@ -1302,13 +1302,13 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
                 </div>
               </div>
 
-              {visiblePaperExams.length > 0 && <section className="n4-paper-library" aria-label="Đề N4 gốc theo năm">
-                <div className="n4-paper-library-title"><div><h2>Đề N4 gốc theo năm</h2><p>Đọc đề, chọn đáp án và xem kết quả · {visiblePaperExams.length} bộ tài liệu</p></div><span className="n4-paper-source-badge">Giữ nguyên trang đề và hình minh họa</span></div>
+              {visiblePaperExams.length > 0 && <section className="n4-paper-library" aria-label="Đề N4 theo năm">
+                <div className="n4-paper-library-title"><div><h2>Đề N4 theo năm</h2><p>Làm trắc nghiệm từng câu · {visiblePaperExams.length} bộ tài liệu</p></div><span className="n4-paper-source-badge">Có hình, đoạn văn và đáp án từng câu</span></div>
                 <div className="study-exam-grid">{visiblePaperExams.map(paper => {
                   const questions = paperQuestions(paper, lobbyPracticeMode);
                   const saved = readPaperAttempt(paper, lobbyPracticeMode);
                   const linked = allExams.find(exam => exam.id === paper.linkedInteractiveId);
-                  return <article key={paper.id} className="study-exam-card" data-level="N4"><span className="study-level">N4</span><div className="study-exam-main"><h3>{paper.title}</h3><div className="study-exam-spec"><span><FileText size={13} />{questions.length} câu · {paperPracticeMinutes(paper, lobbyPracticeMode)} phút</span><span className={paper.audioUrl ? '' : 'n4-paper-missing-audio'}><Headphones size={13} />{paper.audioUrl ? 'Có file nghe' : 'Chưa có file nghe'}</span></div></div><div className="study-exam-actions">{linked && <button type="button" className="n4-paper-linked-mode" onClick={() => handleStartExam(linked, lobbyPracticeMode, 'interactive')}>Bản mẫu tương tác</button>}<button type="button" disabled={!questions.length} onClick={() => setSelectedPaper({ exam: paper, mode: lobbyPracticeMode })}>{saved ? (saved.submitted ? 'Xem bài đã làm' : 'Tiếp tục') : 'Làm đề gốc'}</button></div></article>;
+                  return <article key={paper.id} className="study-exam-card" data-level="N4"><span className="study-level">N4</span><div className="study-exam-main"><h3>{paper.title}</h3><div className="study-exam-spec"><span><FileText size={13} />{questions.length} câu · {paperPracticeMinutes(paper, lobbyPracticeMode)} phút</span><span className={paper.audioUrl ? '' : 'n4-paper-missing-audio'}><Headphones size={13} />{paper.audioUrl ? 'Có file nghe' : 'Chưa có file nghe'}</span></div></div><div className="study-exam-actions">{linked && <button type="button" className="n4-paper-linked-mode" onClick={() => handleStartExam(linked, lobbyPracticeMode, 'interactive')}>Đề mẫu có giải thích</button>}<button type="button" disabled={!questions.length} onClick={() => setSelectedPaper({ exam: paper, mode: lobbyPracticeMode })}>{saved ? (saved.submitted ? 'Xem bài đã làm' : 'Tiếp tục') : 'Làm bài trắc nghiệm'}</button></div></article>;
                 })}</div>
               </section>}
               {/* Exam Grid Cards */}
