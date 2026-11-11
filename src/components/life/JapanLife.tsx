@@ -516,7 +516,7 @@ export default function JapanLife({ onStudyReward }: { onStudyReward?: (activity
                 <input defaultValue={save.nameJa} onBlur={e => { const v = e.target.value.trim(); if (v) update({ nameJa: (/[ァ-ヶー]/.test(v) ? v : toKatakana(v)).slice(0, 12) }); }} className="min-w-0 flex-1 rounded-md border border-slate-200 px-2 py-1 font-jp" aria-label="Tên tiếng Nhật (katakana hoặc romaji)" />
               </label>
               <button type="button" onClick={() => { if (confirm('Chơi lại từ đầu? Tiến độ trong game sẽ bị xóa.')) { store(START); setSave(START); setInside(null); } }} className="mt-2 inline-flex items-center gap-1 text-rose-600 underline cursor-pointer"><RotateCcw className="w-3 h-3" />Chơi lại từ đầu</button>
-              <p className="mt-2 text-[11px] text-slate-400">Nhân vật: mẫu VRoid Studio của pixiv (CC0 / điều kiện mẫu VRoid) · Seed-san © VirtualCast, Inc. (VRM Public License 1.0)</p>
+              <p className="mt-2 text-[11px] text-slate-400">Nhân vật: mẫu VRoid Studio của pixiv (CC0 / điều kiện mẫu VRoid) · Seed-san © VirtualCast, Inc. (VRM Public License 1.0) · Nhà, cây, đèn đường, xe: Quaternius (CC0)</p>
             </details>
           )}
         </div>

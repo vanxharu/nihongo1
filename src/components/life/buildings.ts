@@ -3,6 +3,7 @@ import { LIFE_PLACES, type LifePlace } from '../../data/lifeStory';
 import { FLOORS, bake, plainJa, type Kit } from './life3d';
 import type { Season } from './lifeSystems';
 import { EXTENT, LOTS, RAIL_Z, ROADS, ROAD_HALF, inLot, lotFrame, onRoad } from './townLayout';
+import { HOUSES, TREES, houseTint, place, type TownKit } from './townKit';
 
 // A small Japanese town in muted colours: each place is built for what it is; streets get
 // edge lines, crosswalks, utility poles with wires, vending machines, houses with block walls, trees.
@@ -255,11 +256,18 @@ function makeDoor(k: Kit, g: G, d: number, e: Entry): TownDoor {
   };
 }
 
-/** Builds the whole town; returns click targets per place and the moving train. */
+/** Street-light globes glow at night: a faint emissive the town's night lighting picks up. */
+const lampTints = new Map<string, THREE.Material>();
+const lampTint = (m: THREE.MeshStandardMaterial) => {
+  if (m.name !== 'Light' && m.name !== 'Glass') return undefined;
+  if (!lampTints.has(m.name)) { const t = m.clone(); t.color.set(m.name === 'Light' ? '#fff3c4' : '#f4efe0'); t.emissive.set('#fff3c4'); t.emissiveIntensity = 0.06; lampTints.set(m.name, t); }
+  return lampTints.get(m.name);
+};
 const GROUND: Record<Season, [string, string, string]> = { spring: ['#7d9466', '#718a5b', '#88a072'], summer: ['#6f8f55', '#64824b', '#7b9c5f'], autumn: ['#8f8a5a', '#857a4c', '#9c8f62'], winter: ['#dfe4e8', '#cfd6dc', '#eef1f3'] };
 const CROWN: Record<Season, string[]> = { spring: ['#e7b7c4', '#557a4a', '#4a6b45'], summer: ['#4f7a3f', '#557a4a', '#3f6b38'], autumn: ['#c8642c', '#d9932f', '#a8432a'], winter: ['#e9eef2', '#dfe6ea', '#6b5a4a'] };
 
-export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring') {
+/** Builds the whole town; returns click targets per place and the moving train. With `kit`, filler houses, trees and street lights come from the Quaternius models. */
+export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring', kit: TownKit | null = null) {
   const stat = new THREE.Group(); scene.add(stat);
   const [g0, g1, g2] = GROUND[season];
   const ground = k.panel(stat, 300, 300, k.pattern(g => { g.fillStyle = g0; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1500; i++) { g.fillStyle = Math.random() < 0.5 ? g1 : g2; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 4); } }, [60, 60]), 0, 0, 0); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
@@ -295,10 +303,12 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring')
     for (let x = -EXTENT + 6; x < EXTENT - 4; x += 11) {
       const hz = z + side * (ROAD_HALF + 7.5);
       if (!ROADS.v.some(v => Math.abs(v - x) < 10) && !inLot(x, hz, 5) && Math.abs(hz - RAIL_Z) > 8 && !onRoad(x, hz, 5)) {
-        const g = new THREE.Group(); g.position.set(x, 0, hz); g.rotation.y = side > 0 ? Math.PI : 0; stat.add(g); house(k, g, 8, 8, Math.floor(rnd() * 100));
+        const g = new THREE.Group(); g.position.set(x, 0, hz); g.rotation.y = side > 0 ? Math.PI : 0; stat.add(g); const n = Math.floor(rnd() * 100);
+        if (kit) { place(kit, HOUSES[n % HOUSES.length], g, 0, 0, 0, { fit: 7.5, tint: houseTint(n) }); for (const s of [-1, 1]) k.box(g, 3, 1.2, 0.15, '#a8a49c', s * 2.5, 0, 5.4); /* ブロック塀 */ } else house(k, g, 8, 8, n);
       }
       const pz = z + side * (ROAD_HALF + 0.6);
-      if (side > 0 && !ROADS.v.some(v => Math.abs(v - x) < 5)) { k.cyl(stat, 0.13, 0.17, 8.5, '#8b8d8f', x, 0, pz, 6); k.box(stat, 1.4, 0.12, 0.12, '#6d6f71', x, 7.6, pz); k.box(stat, 0.9, 0.08, 0.3, '#6d6f71', x + 0.3, 6.95, pz - 0.6); k.box(stat, 0.7, 0.06, 0.24, k.M("#fff3c4", 0.06), x + 0.3, 6.89, pz - 0.6); /* street lamp */ row.push(new THREE.Vector3(x, 7.6, pz)); }
+      if (side > 0 && !ROADS.v.some(v => Math.abs(v - x) < 5)) { k.cyl(stat, 0.13, 0.17, 8.5, '#8b8d8f', x, 0, pz, 6); k.box(stat, 1.4, 0.12, 0.12, '#6d6f71', x, 7.6, pz); if (!kit) { k.box(stat, 0.9, 0.08, 0.3, '#6d6f71', x + 0.3, 6.95, pz - 0.6); k.box(stat, 0.7, 0.06, 0.24, k.M("#fff3c4", 0.06), x + 0.3, 6.89, pz - 0.6); /* street lamp */ } row.push(new THREE.Vector3(x, 7.6, pz)); }
+      if (kit && side < 0 && !ROADS.v.some(v => Math.abs(v - x) < 6) && Math.round((x + EXTENT) / 11) % 2 === 0) place(kit, 'Streetlight_Single', stat, x + 2, pz, 0, { scale: 4.2, tint: lampTint });
     }
     if (row.length) poles.push(row);
   }
@@ -313,9 +323,12 @@ export function buildTown(k: Kit, scene: THREE.Scene, season: Season = 'spring')
     if (onRoad(x, z, 4) || inLot(x, z, 4) || Math.abs(z - RAIL_Z) < 5) continue;
     if (ROADS.h.some(h => Math.abs(z - h) < ROAD_HALF + 12) && Math.abs(x) < EXTENT) continue; // keep street fronts for houses
     const pick = rnd(), s = 0.8 + rnd() * 0.6, crown = season === 'spring' ? (pick < 0.3 ? CROWN.spring[0] : CROWN.spring[pick < 0.65 ? 1 : 2]) : CROWN[season][Math.floor(pick * 3)];
+    if (kit && !(season === 'spring' && pick < 0.35)) { const list = TREES[season], name = list[Math.floor(rnd() * list.length)]; place(kit, name, stat, x, z, rnd() * 6.28, { scale: (name.startsWith('Bush') ? 1.6 : 2.6) * s }); continue; } // spring keeps its cherry trees
     k.cyl(stat, 0.15 * s, 0.22 * s, 2.2 * s, '#5d4636', x, 0, z, 5);
     k.ball(stat, 1.6 * s, crown, x, 3 * s, z, 0).scale.y = 0.85;
   }
+  // traffic lights on two corners of every crossing
+  if (kit) for (const z of ROADS.h) for (const x of ROADS.v) for (const [sx, sz, ry] of [[1, 1, Math.PI], [-1, -1, 0]] as const) place(kit, 'TrafficLight_2', stat, x + sx * (ROAD_HALF + 0.8), z + sz * (ROAD_HALF + 0.8), ry + Math.PI / 2, { scale: 4.4 });
   bake(stat);
 
   // train (keeps its own meshes so it can move)

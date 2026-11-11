@@ -26,8 +26,15 @@ export function lanePoint(a: N, b: N, t: number): N {
   return [a[0] + dx * t + lx * LANE, a[1] + dz * t + lz * LANE];
 }
 
-function carModel(k: Kit, color: string, taxi = false) {
+function carModel(k: Kit, color: string, taxi = false, body: THREE.Object3D | null = null) {
   const g = new THREE.Group(), glass = k.M('#2e3b48', 0.05);
+  if (body) { // Quaternius car: the model plus our own head / brake lights (they glow at night and when braking)
+    const b = body.clone(true), bb = new THREE.Box3().setFromObject(body); b.position.y = -bb.min.y; g.add(b);
+    const zf = bb.max.z - 0.02, zr = bb.min.z + 0.02, y = 0.62;
+    for (const sx of [-0.55, 0.55]) { k.box(g, 0.3, 0.12, 0.05, k.M('#fff3c4', 0.2), sx, y, zf); k.box(g, 0.3, 0.1, 0.05, k.M('#c0392b', 0.2), sx, y, zr); }
+    g.traverse(o => { o.castShadow = true; });
+    return g;
+  }
   k.box(g, 1.5, 0.75, 3.4, color, 0, 0.35, 0);
   k.box(g, 1.4, 0.65, 1.9, color, 0, 1.1, -0.25); k.box(g, 1.42, 0.5, 1.7, glass, 0, 1.17, -0.25);
   k.box(g, 1.3, 0.45, 0.06, glass, 0, 1.15, 0.72).rotation.x = -0.35;
@@ -43,8 +50,8 @@ export class Car {
   private prev: N; private cur: N; private next: N;
   private seed: number;
   private v = 0;
-  constructor(k: Kit, color: string, start: N, seed: number, taxi = false, private speed = 9) {
-    this.root = carModel(k, color, taxi); this.seed = seed;
+  constructor(k: Kit, color: string, start: N, seed: number, taxi = false, private speed = 9, body: THREE.Object3D | null = null) {
+    this.root = carModel(k, color, taxi, body); this.seed = seed;
     this.prev = start; this.cur = neighbours(start)[0]; this.next = nextNode(this.prev, this.cur, this.rand());
     const [x, z] = lanePoint(this.prev, this.cur, 0.1); this.root.position.set(x, 0, z);
     this.root.rotation.y = Math.atan2(this.cur[0] - this.prev[0], this.cur[1] - this.prev[1]);

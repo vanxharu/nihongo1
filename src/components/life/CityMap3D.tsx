@@ -10,6 +10,7 @@ import type { Season, Weather } from './lifeSystems';
 import { buildTown } from './buildings';
 import { Person, dressFor, lookFor, makeBike, passerby } from './rig';
 import { VRM_CAST, passerbyVrm } from './vrmBody';
+import { CARS, loadTownKit, type TownKit } from './townKit';
 
 /** hour: time of day of the current quest (lighting, lamps, lit windows). */
 /** bike: ride the bicycle between places (parked by the sidewalk, you walk the last metres through the door). */
@@ -20,20 +21,28 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ walk: (p: LifePlace) => void; mark: (p: LifePlace | null) => void; time: (h: number) => void; bike: (on: boolean) => void } | null>(null);
   const arrive = useRef(onArrive); arrive.current = onArrive;
+  const live = useRef({ target, hour, bike, walkTo }); live.current = { target, hour, bike, walkTo }; // the scene starts after the models load
 
   useEffect(() => {
+    let off = false, stop: (() => void) | undefined;
+    loadTownKit().catch(() => null).then(kit => { if (!off) stop = start(kit); }); // no models (offline, blocked): hand-built town
+    return () => { off = true; stop?.(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const start = (kit: TownKit | null) => {
+    const { hour, bike } = live.current;
     const v = mount3d(host.current!, '#c9dbe6');
     if (!v) { onFail(); return; }
     const { scene, camera, renderer } = v, k = makeKit();
     scene.fog = new THREE.Fog('#c9dbe6', 90, 230);
     const light = v.daylight(45, { hour, overcast: weather === 'clear' ? 0 : 1 });
-    const { hits, train, doors } = buildTown(k, scene, season);
+    const { hits, train, doors } = buildTown(k, scene, season, kit);
     const kind = fallFor(season, weather), fall = kind ? makeFall(kind, 45, 30) : null; if (fall) scene.add(fall.obj);
     const env = { season, weather };
 
     // traffic: a few small cars and a taxi on the left lane
     const cars = ([['#e8e6e1', [-75, 0]], ['#9aa3ab', [0, -75]], ['#2f4f6f', [75, 40]], ['#8a2f2f', [45, 75]], ['#1b1b1b', [-45, -75], true]] as [string, [number, number], boolean?][])
-      .map(([c, start, taxi], i) => { const car = new Car(k, c, start, i * 31 + 7, taxi); scene.add(car.root); return car; });
+      .map(([c, start, taxi], i) => { const car = new Car(k, c, start, i * 31 + 7, taxi, 9, kit ? kit[taxi ? 'Taxi' : CARS[i % CARS.length]] : null); scene.add(car.root); return car; });
     // windows, lamps, signs and headlights: every faintly-emissive material lights up as it gets dark
     const glowing = new Map<THREE.MeshStandardMaterial, { c: THREE.Color; i: number; red: boolean }>();
     scene.traverse(o => {
@@ -143,8 +152,9 @@ export default function CityMap3D({ season, weather, hour, target, current, onAr
       controls.update();
     });
 
+    const now = live.current; if (now.target) api.current.mark(now.target); if (now.hour !== hour) applyTime(now.hour); if (now.bike !== bike) api.current.bike(now.bike); if (now.walkTo) api.current.walk(now.walkTo.place);
     return () => { alive = false; controls.dispose(); v.dispose(); ac?.close().catch(() => {}); api.current = null; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  };
 
   useEffect(() => { api.current?.mark(target); }, [target]);
   useEffect(() => { api.current?.time(hour); }, [hour]);
