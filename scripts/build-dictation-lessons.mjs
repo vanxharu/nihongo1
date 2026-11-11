@@ -107,6 +107,22 @@ for (const r of recorded) {
   lessons.push({ id: `rec_${r.id}`, level: 'N4', source: 'Đề mẫu JLPT · giọng thật', q, audio: r.audio, quiz, lines: r.lines.map(l => ({ sp: 'R', who: '', ja: l.ja, t: l.t })) });
 }
 
+// いろどり 生活の日本語 (© The Japan Foundation): original recordings, one lesson per track. scripts/irodori/scripts.json
+// has the script and translation of each line, scripts/irodori/times.json its [start, end] in the recording
+// (scripts/irodori/align.py). The credit is shown under the lesson, as the terms of use ask.
+const iro = JSON.parse(readFileSync('scripts/irodori/scripts.json', 'utf8'));
+const iroTimes = JSON.parse(readFileSync('scripts/irodori/times.json', 'utf8'));
+for (const t of iro.tracks) {
+  const times = iroTimes[t.track];
+  if (!times || times.length !== t.lines.length) { console.warn('いろどり track without timings:', t.track); continue; }
+  const n = Number(t.track.slice(0, 2));
+  lessons.push({
+    id: `iro_e1_${t.track}`, level: 'N4', source: 'いろどり 初級1 · giọng thật', q: t.title, audio: `/audio/irodori/${t.file}`,
+    credit: { text: `${iro.book} 第${n}課「${iro.lessons[n]}」 © The Japan Foundation`, url: iro.page },
+    lines: t.lines.map(([who, ja, vi], i) => ({ sp: 'R', who, ja, vi, t: times[i] })),
+  });
+}
+
 // Vietnamese translations of the exam scripts (scripts/dictation-vi.json, keyed by the Japanese line).
 const vi = JSON.parse(readFileSync('scripts/dictation-vi.json', 'utf8'));
 const missing = [];

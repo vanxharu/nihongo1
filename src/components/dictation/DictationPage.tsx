@@ -27,7 +27,7 @@ const waveBars = (text: string) => {
   });
 };
 const voiceOf = (sp: string) => (sp === 'F' ? 'nanami' : 'keita');
-const speakerTag = (line: DictationLesson['lines'][number]) => (line.sp === 'R' ? '' : line.sp === 'N' ? 'Dẫn' : line.who || (line.sp === 'M' ? 'A' : 'B'));
+const speakerTag = (line: DictationLesson['lines'][number]) => (line.sp === 'R' ? line.who : line.sp === 'N' ? 'Dẫn' : line.who || (line.sp === 'M' ? 'A' : 'B'));
 
 /** Plays [start, end] of a recording; onEnd when the slice finishes, never after stop(). onFail if it cannot play. */
 function playClip(audio: HTMLAudioElement, start: number, end: number, rate: number, onEnd: () => void, onFail: () => void): JapaneseSpeechHandle {
@@ -485,6 +485,12 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
         )}
       </section>
       {lesson.quiz && <ExamQuestion lesson={lesson} onPlayAll={() => play(0, true)} onStudyReward={onStudyReward} />}
+      {lesson.credit && (
+        <p className="px-1 text-[11px] text-[var(--ui-muted)]">
+          Nguồn: <span lang="ja">{lesson.credit.text}</span> ·{' '}
+          <a href={lesson.credit.url} target="_blank" rel="noopener noreferrer" className="underline">Trang gốc</a>. Âm thanh gốc, không chỉnh sửa.
+        </p>
+      )}
       {lesson.voices?.length ? (
         <p className="px-1 text-[11px] text-[var(--ui-muted)]">Giọng đọc: {lesson.voices.map(v => `VOICEVOX:${v}`).join(', ')}</p>
       ) : null}
