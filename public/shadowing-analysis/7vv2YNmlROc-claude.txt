@@ -11,7 +11,7 @@ DỮ LIỆU PHỤ ĐỀ:
   "sentences": [
     {
       "id": "managed-0",
-      "text": "これからN4の会試験を始めます。"
+      "text": "これからN4の聴解試験を始めます。"
     },
     {
       "id": "managed-1",

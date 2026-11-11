@@ -139,7 +139,8 @@ export function visibleShadowingCue(cues: ShadowingCue[], time: number): number 
 
 export function normalizeDictation(text: string): string {
   // Katakana is folded to hiragana so a loanword typed in either script counts the same.
-  return text.normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\s\p{P}\p{S}]/gu, '');
+  // [音楽] / [拍手] are caption sound tags, not speech to write down.
+  return text.replace(/\[[^\]]*\]/g, '').normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\s\p{P}\p{S}]/gu, '');
 }
 
 export async function readShadowingResponse(response: Response): Promise<any> {
@@ -156,6 +157,7 @@ export async function readShadowingResponse(response: Response): Promise<any> {
 
 export function dictationChunks(text: string): string[] {
   const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
+  text = text.replace(/\[[^\]]*\]/g, ''); // sound tags never become chunks
   const parts = segmenter ? Array.from(segmenter.segment(text), part => part.segment) : Array.from(text);
   return parts.filter(part => normalizeDictation(part).length > 0);
 }

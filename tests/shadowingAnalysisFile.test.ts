@@ -73,6 +73,6 @@ test('every catalog file covers its exact source and repeated loads never join s
     for (const row of analysis.sentences) for (const v of row.analysis.vocabulary) assert.ok(row.text.includes(v.word), `Vocabulary must occur in its caption: ${id} ${row.id}`);
     total += cues.length;
   }
-  assert.equal(total,3384);
+  assert.equal(total,3365);
   assert.equal(manifest.totalCues,total);
 });

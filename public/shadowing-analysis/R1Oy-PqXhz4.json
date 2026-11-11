@@ -124,11 +124,15 @@
     },
     {
       "id": "sentence-6-15",
-      "text": "これからN4の朝会試験を始めます",
+      "text": "これからN4の聴解試験を始めます",
       "analysis": {
         "source": "ai",
         "translation": "Từ bây giờ chúng ta sẽ bắt đầu bài thi nghe hiểu N4",
         "readings": [
+          {
+            "word": "聴解",
+            "reading": "ちょうかい"
+          },
           {
             "word": "試験",
             "reading": "しけん"
@@ -139,6 +143,11 @@
           }
         ],
         "vocabulary": [
+          {
+            "word": "聴解",
+            "reading": "ちょうかい",
+            "meaning": "nghe hiểu (phần thi nghe)"
+          },
           {
             "word": "これ",
             "reading": "これ",
@@ -157,18 +166,20 @@
         ],
         "kanji": [
           {
-            "character": "朝",
-            "meaning": "Chưa có dữ liệu trong từ điển",
-            "onyomi": "",
-            "kunyomi": ""
+            "character": "聴",
+            "meaning": "Nghe (thính)",
+            "onyomi": "チョウ",
+            "kunyomi": "き.く",
+            "radical": "耳 (Nhĩ)",
+            "mnemonic": "Dùng tai (耳) và cả tấm lòng (心) để lắng nghe."
           },
           {
-            "character": "会",
-            "meaning": "Gặp gỡ, hội họp, công ty",
-            "onyomi": "カイ, エ",
-            "kunyomi": "あ.う, あ.わせる",
-            "radical": "人 (Nhân)",
-            "mnemonic": "Nhiều người tụ họp lại cùng bàn luận công việc."
+            "character": "解",
+            "meaning": "Giải, hiểu, tháo gỡ",
+            "onyomi": "カイ, ゲ",
+            "kunyomi": "と.く, と.ける",
+            "radical": "角 (Giác)",
+            "mnemonic": "Dùng dao (刀) tách sừng (角) khỏi con bò (牛): tháo gỡ, giải ra."
           },
           {
             "character": "試",
@@ -18378,11 +18389,15 @@
     },
     {
       "id": "sentence-2377-2386",
-      "text": "これで朝会試験を終わり[音楽]ますで[音楽]",
+      "text": "これで聴解試験を終わりますで",
       "analysis": {
         "source": "ai",
         "translation": "Đến đây là kết thúc kỳ thi [âm nhạc] buổi sáng [âm nhạc].",
         "readings": [
+          {
+            "word": "聴解",
+            "reading": "ちょうかい"
+          },
           {
             "word": "試験",
             "reading": "しけん"
@@ -18390,17 +18405,14 @@
           {
             "word": "終わり",
             "reading": "おわり"
-          },
-          {
-            "word": "音楽",
-            "reading": "おんがく"
-          },
-          {
-            "word": "音楽",
-            "reading": "おんがく"
           }
         ],
         "vocabulary": [
+          {
+            "word": "聴解",
+            "reading": "ちょうかい",
+            "meaning": "nghe hiểu (phần thi nghe)"
+          },
           {
             "word": "これ",
             "reading": "これ",
@@ -18414,18 +18426,20 @@
         ],
         "kanji": [
           {
-            "character": "朝",
-            "meaning": "Chưa có dữ liệu trong từ điển",
-            "onyomi": "",
-            "kunyomi": ""
+            "character": "聴",
+            "meaning": "Nghe (thính)",
+            "onyomi": "チョウ",
+            "kunyomi": "き.く",
+            "radical": "耳 (Nhĩ)",
+            "mnemonic": "Dùng tai (耳) và cả tấm lòng (心) để lắng nghe."
           },
           {
-            "character": "会",
-            "meaning": "Gặp gỡ, hội họp, công ty",
-            "onyomi": "カイ, エ",
-            "kunyomi": "あ.う, あ.わせる",
-            "radical": "人 (Nhân)",
-            "mnemonic": "Nhiều người tụ họp lại cùng bàn luận công việc."
+            "character": "解",
+            "meaning": "Giải, hiểu, tháo gỡ",
+            "onyomi": "カイ, ゲ",
+            "kunyomi": "と.く, と.ける",
+            "radical": "角 (Giác)",
+            "mnemonic": "Dùng dao (刀) tách sừng (角) khỏi con bò (牛): tháo gỡ, giải ra."
           },
           {
             "character": "試",
@@ -18450,18 +18464,6 @@
             "kunyomi": "お.わる, お.える",
             "radical": "糸 (Mịch)",
             "mnemonic": "Buộc sợi chỉ (糸) vào mùa đông (冬) là kết thúc một năm."
-          },
-          {
-            "character": "音",
-            "meaning": "Chưa có dữ liệu trong từ điển",
-            "onyomi": "",
-            "kunyomi": ""
-          },
-          {
-            "character": "楽",
-            "meaning": "Chưa có dữ liệu trong từ điển",
-            "onyomi": "",
-            "kunyomi": ""
           }
         ],
         "grammar": [

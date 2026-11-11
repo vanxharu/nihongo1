@@ -1,63 +1,63 @@
 {
   "version": 1,
   "totalVideos": 10,
-  "totalCues": 3384,
+  "totalCues": 3365,
   "videos": [
     {
       "order": 1,
       "videoId": "2Qk4Hq1WqUA",
       "title": "Bài 01 · 2025",
-      "cueCount": 373,
-      "analysisCount": 373,
+      "cueCount": 370,
+      "analysisCount": 370,
       "withVocabulary": 248,
-      "withKanji": 249,
+      "withKanji": 246,
       "withGrammar": 154,
       "flagged": 23,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "3746c816-51c8-40be-8f77-0d8d6f7a51a7",
-      "sourceHash": "6762060f10bb4502735f63c8fe23e5f210c89a3a68008f38f34a04f05672073b"
+      "sourceHash": "baf7ef4bbd4de0c3a767d676d337111be26d329416c377fbaf8b5bda375f6b33"
     },
     {
       "order": 2,
       "videoId": "7vv2YNmlROc",
       "title": "Bài 02 · 2025",
-      "cueCount": 412,
-      "analysisCount": 412,
+      "cueCount": 408,
+      "analysisCount": 408,
       "withVocabulary": 281,
-      "withKanji": 289,
+      "withKanji": 285,
       "withGrammar": 182,
       "flagged": 37,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "e76ddeda-4021-49c6-a73e-c1fdc16ff345",
-      "sourceHash": "b7a1967e186f927be84f1c4a8d1641da869d1390f87d2adb589b5e32376f160b"
+      "sourceHash": "6ee8252c05be04b4799300f0d2d280237d350b688973a6c4eaff80455ba6e207"
     },
     {
       "order": 3,
       "videoId": "v38qUhLDFTM",
       "title": "Bài 03 · 2025",
-      "cueCount": 331,
-      "analysisCount": 331,
+      "cueCount": 328,
+      "analysisCount": 328,
       "withVocabulary": 255,
-      "withKanji": 258,
+      "withKanji": 255,
       "withGrammar": 152,
       "flagged": 62,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "bfbf8dd0-fd6d-4ffc-b43f-7a276243670e",
-      "sourceHash": "81aad539047c327fcbce0e029fceb53e7f99b2fa1977123ac35baa1b199d5c92"
+      "sourceHash": "11ad8700ea9660876fefdd0be6a3d6e935c568f2a7d6f93010cb0641cb65d754"
     },
     {
       "order": 4,
       "videoId": "mrzhud1WQzY",
       "title": "Bài 04 · 2025",
-      "cueCount": 368,
-      "analysisCount": 368,
+      "cueCount": 366,
+      "analysisCount": 366,
       "withVocabulary": 296,
-      "withKanji": 298,
+      "withKanji": 296,
       "withGrammar": 185,
       "flagged": 67,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "76d2ef49-1a11-45ee-9432-ff7e74d38712",
-      "sourceHash": "e01a66f5ecf3f606362b8af3ce8663c0162ff06ad1c32da75a7a7428c41ee89f"
+      "sourceHash": "99830f2afaeff8955000f3d443690aa4f448f5dac754e5812a5240182e533c24"
     },
     {
       "order": 5,
@@ -71,77 +71,77 @@
       "flagged": 9,
       "method": "contextual-notes-and-app-dictionaries",
       "sourceRevision": "df4262b1-01fd-408f-bd21-b1a9ae54c6e0",
-      "sourceHash": "8c258e3cebb743e542260bad3a342185cdaa1a72170e0f51b518cda0a693bf6e"
+      "sourceHash": "91f2fc281ab54e21f4bc364176870cdfe42063010584ae1a600585742b13809d"
     },
     {
       "order": 6,
       "videoId": "j3rAe7JAlJQ",
       "title": "Bài 06 · 2024",
-      "cueCount": 347,
-      "analysisCount": 347,
+      "cueCount": 345,
+      "analysisCount": 345,
       "withVocabulary": 304,
-      "withKanji": 312,
+      "withKanji": 310,
       "withGrammar": 151,
       "flagged": 144,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "b8fa8d66-62b3-4149-94ac-a0c70db4d650",
-      "sourceHash": "8271a4ab28804c84b189457f812aafd5ab278df5b91e94c01e335965c06bc00f"
+      "sourceHash": "dbd53e4875e6c23242609233ef108b62e1f85ed0bffe1ade5da5ee5680819afa"
     },
     {
       "order": 7,
       "videoId": "-O88m_t7E4c",
       "title": "Bài 07 · 2024",
-      "cueCount": 292,
-      "analysisCount": 292,
+      "cueCount": 290,
+      "analysisCount": 290,
       "withVocabulary": 263,
-      "withKanji": 260,
+      "withKanji": 258,
       "withGrammar": 129,
       "flagged": 121,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "20641dc5-e874-4b61-80b5-0a559fef0544",
-      "sourceHash": "2357f4bb7fdbd90d6e3ef0eafe0387935df556a9d2b042ee9e64eae4dc14fa61"
+      "sourceHash": "648aa5e521f047909be4d713adbc3a5bb3ba2180c2dd62ecc45cea973688418a"
     },
     {
       "order": 8,
       "videoId": "XwsqZyNPRus",
       "title": "Bài 08 · 2024",
-      "cueCount": 341,
-      "analysisCount": 341,
+      "cueCount": 340,
+      "analysisCount": 340,
       "withVocabulary": 247,
-      "withKanji": 234,
+      "withKanji": 233,
       "withGrammar": 145,
       "flagged": 83,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "6dfd6a2d-4978-465d-81f9-4a59d9344b7e",
-      "sourceHash": "19f1e756c26b080a407d60d097939f4b621c599057b1be392f4ee4e675223328"
+      "sourceHash": "882ac7af361d31ee45e464e60c95cb9cd94b3fd078141860dee81cacfba3d334"
     },
     {
       "order": 9,
       "videoId": "GS5s4yBla1c",
       "title": "Bài 09 · 2024",
-      "cueCount": 291,
-      "analysisCount": 291,
+      "cueCount": 290,
+      "analysisCount": 290,
       "withVocabulary": 231,
-      "withKanji": 222,
+      "withKanji": 221,
       "withGrammar": 112,
       "flagged": 88,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "7e15746b-8c82-418a-b5f9-45efeaaae1e4",
-      "sourceHash": "a44b1f2f2eeaa1388178d650f392913efded5d4ba572ef163fe889d15c7967e1"
+      "sourceHash": "a1927f085bcbf4f2da3843edbba41dd6dec158e6f5d3c07dd0f1a9f56ad00773"
     },
     {
       "order": 10,
       "videoId": "uulD42uByjU",
       "title": "Bài 10 · 2024",
-      "cueCount": 307,
-      "analysisCount": 307,
+      "cueCount": 306,
+      "analysisCount": 306,
       "withVocabulary": 252,
-      "withKanji": 252,
+      "withKanji": 251,
       "withGrammar": 124,
       "flagged": 121,
       "method": "tokenizer-dictionaries-and-grammar-rules",
       "sourceRevision": "81dafb88-27bc-460c-98da-4fc4508050e9",
-      "sourceHash": "3a2370bbe883dd6f727535c6039988d96f83a3ec00774898ca40c38a72e13864"
+      "sourceHash": "6a731cae9900089d1c3e715ea67b7e8eb93417077cbb83ff642270392e9612f4"
     }
   ]
 }

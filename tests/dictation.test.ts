@@ -69,3 +69,10 @@ test('recorded lessons carry the real exam question', () => {
     assert.ok(l.quiz!.correct >= 0 && l.quiz!.correct < 4, l.id);
   }
 });
+
+test('dictation ignores caption sound tags like [音楽]', async () => {
+  const { normalizeDictation, dictationChunks } = await import('../src/utils/shadowing');
+  assert.equal(normalizeDictation('これで[音楽]終わります'), normalizeDictation('これで終わります'));
+  assert.equal(normalizeDictation('[音楽]'), '');
+  assert.deepEqual(dictationChunks('[音楽]'), []);
+});

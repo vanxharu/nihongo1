@@ -34,5 +34,5 @@ test('all kanji in the 10 prepared lessons have rendered readings', () => {
       }
     }
   }
-  assert.equal(count, 3384);
+  assert.equal(count, 3365);
 });

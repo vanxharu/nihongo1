@@ -39,7 +39,7 @@ DỮ LIỆU PHỤ ĐỀ:
     },
     {
       "id": "managed-7",
-      "text": "の会試験を始めます"
+      "text": "の聴解試験を始めます"
     },
     {
       "id": "managed-8",
