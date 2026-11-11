@@ -39,6 +39,9 @@ import {
   RefreshCw
 } from 'lucide-react';
 import './learning/studyExperience.css';
+import './exam/n4PaperPractice.css';
+import { filterPaperExams, N4_PAPER_EXAMS, PAPER_MODE_LABELS, paperQuestions, paperPracticeMinutes, readPaperAttempt, type N4PaperExam, type PaperMode } from '../data/n4PaperExams';
+const N4PaperPractice = React.lazy(() => import('./exam/N4PaperPractice'));
 import { DailyExam, ExamQuestion, UserProfile, ExamHistoryRecord } from '../types';
 import { REAL_EXAMS_N4_OFFICIAL } from '../data/realExamsN4_Official';
 import { REAL_EXAMS_N4_OFFICIAL_2018 } from '../data/realExamsN4_Official2018';
@@ -526,6 +529,7 @@ interface DailyExamQuizProps {
 }
 
 export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: DailyExamQuizProps) {
+  const [selectedPaper, setSelectedPaper] = useState<{ exam: N4PaperExam; mode: PaperMode; review?: ExamHistoryRecord } | null>(null);
   // Combine all available exams (Daily mock + Past official exams + AI generated)
   const [aiGeneratedExams, setAiGeneratedExams] = useState<DailyExam[]>(() => {
     try {
@@ -1094,8 +1098,18 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
 
   const [srsOn] = useSrsAuto();
   const srsDue = useMemo(() => (srsOn ? dueSrsQuestions() : []), [srsOn, isPlaying, isSubmitted]);
+  const visiblePaperExams = filterPaperExams(selectedLevel, selectedCategory, searchQuery);
+  const visibleInteractiveExams = filteredExams.filter(exam => !visiblePaperExams.some(paper => paper.linkedInteractiveId === exam.id));
+  const openPaperHistory = (record: ExamHistoryRecord) => {
+    const source = record.examSnapshot.sourcePaper;
+    const exam = source && N4_PAPER_EXAMS.find(paper => paper.id === source.id);
+    if (!source || !exam) return false;
+    setShowHistoryModal(false);
+    setSelectedPaper({ exam, mode: source.mode, review: record });
+    return true;
+  };
   const renderMainTabsHeader = () => <>
-    <div className="study-exam-head"><span>{selectedLevel === 'ALL' ? 'Mọi cấp' : selectedLevel} · {filteredExams.length} đề · {userProfile.dailyTestResults?.length || 0} lượt làm</span><SrsSwitch /><button type="button" onClick={() => setShowHistoryModal(true)}><History size={14} />Lịch sử</button></div>
+    <div className="study-exam-head"><span>{selectedLevel === 'ALL' ? 'Mọi cấp' : selectedLevel} · {visibleInteractiveExams.length + visiblePaperExams.length} đề · {userProfile.dailyTestResults?.length || 0} lượt làm</span><SrsSwitch /><button type="button" onClick={() => setShowHistoryModal(true)}><History size={14} />Lịch sử</button></div>
     {srsOn && srsDue.length > 0 && <button type="button" className="study-srs-bar" onClick={() => handleStartExam({ id: 'srs-review', title: 'Ôn SRS · câu đã sai', level: userProfile.targetLevel || 'N4', category: 'mock_daily', durationMinutes: 30, questions: srsDue }, 'ALL', 'interactive')}><b>{srsDue.length} câu đến hạn ôn hôm nay</b><span>Ôn SRS ngay</span></button>}
     <nav className="study-nav" aria-label="Cách luyện thi">
       {[
@@ -1114,6 +1128,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
       <div className="study-exam-actions">{savedProgress[progressKey(exam.id, lobbyPracticeMode)] ? <button onClick={() => handleResumeExam(exam, lobbyPracticeMode)}>Tiếp tục</button> : <button disabled={!questions.length} onClick={() => handleStartExam(exam, lobbyPracticeMode, 'interactive')}>Luyện</button>}</div>
     </article>;
   };
+  if (selectedPaper) return <div className="study-exam"><React.Suspense fallback={<div className="p-8 text-center text-sm opacity-70">Đang mở đề gốc…</div>}><N4PaperPractice key={`${selectedPaper.exam.id}:${selectedPaper.mode}:${selectedPaper.review?.id || 'current'}`} exam={selectedPaper.exam} mode={selectedPaper.mode} reviewRecord={selectedPaper.review} onExit={() => setSelectedPaper(null)} /></React.Suspense></div>;
   return (
     <div className="study-exam select-none space-y-5">
       
@@ -1287,9 +1302,18 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
                 </div>
               </div>
 
+              {visiblePaperExams.length > 0 && <section className="n4-paper-library" aria-label="Đề N4 gốc theo năm">
+                <div className="n4-paper-library-title"><div><h2>Đề N4 gốc theo năm</h2><p>Đọc đề, chọn đáp án và xem kết quả · {visiblePaperExams.length} bộ tài liệu</p></div><span className="n4-paper-source-badge">Giữ nguyên trang đề và hình minh họa</span></div>
+                <div className="study-exam-grid">{visiblePaperExams.map(paper => {
+                  const questions = paperQuestions(paper, lobbyPracticeMode);
+                  const saved = readPaperAttempt(paper, lobbyPracticeMode);
+                  const linked = allExams.find(exam => exam.id === paper.linkedInteractiveId);
+                  return <article key={paper.id} className="study-exam-card" data-level="N4"><span className="study-level">N4</span><div className="study-exam-main"><h3>{paper.title}</h3><div className="study-exam-spec"><span><FileText size={13} />{questions.length} câu · {paperPracticeMinutes(paper, lobbyPracticeMode)} phút</span><span className={paper.audioUrl ? '' : 'n4-paper-missing-audio'}><Headphones size={13} />{paper.audioUrl ? 'Có file nghe' : 'Chưa có file nghe'}</span></div></div><div className="study-exam-actions">{linked && <button type="button" className="n4-paper-linked-mode" onClick={() => handleStartExam(linked, lobbyPracticeMode, 'interactive')}>Bản mẫu tương tác</button>}<button type="button" disabled={!questions.length} onClick={() => setSelectedPaper({ exam: paper, mode: lobbyPracticeMode })}>{saved ? (saved.submitted ? 'Xem bài đã làm' : 'Tiếp tục') : 'Làm đề gốc'}</button></div></article>;
+                })}</div>
+              </section>}
               {/* Exam Grid Cards */}
               <div className="study-exam-grid">
-                {filteredExams.length === 0 ? (
+                {visibleInteractiveExams.length === 0 && visiblePaperExams.length === 0 ? (
                   <div className="col-span-full py-10 text-center bg-slate-900 border border-slate-800 rounded-2xl p-6">
                     <BookOpen className="w-8 h-8 text-indigo-400/60 mx-auto mb-1" />
                     <p className="text-xs font-bold text-slate-300">Không tìm thấy đề thi phù hợp</p>
@@ -1301,7 +1325,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
                     )}
                   </div>
                 ) : (
-                  filteredExams.map(renderExamCard)
+                  visibleInteractiveExams.map(renderExamCard)
                 )}
               </div>
             </div>
@@ -1468,10 +1492,13 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
           isOpen={showHistoryModal}
           onClose={() => setShowHistoryModal(false)}
           onSelectAttempt={(record) => {
+            if (openPaperHistory(record)) return;
             setSelectedHistoryRecord(record);
             setShowPrintModal(true);
           }}
           onPrintAttempt={(record) => {
+            const paper = N4_PAPER_EXAMS.find(exam => exam.id === record.examSnapshot.sourcePaper?.id);
+            if (paper) { window.open(paper.pdfUrl, '_blank', 'noopener,noreferrer'); return; }
             setSelectedHistoryRecord(record);
             setShowPrintModal(true);
           }}
