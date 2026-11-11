@@ -6,7 +6,10 @@ const OVERRIDE: Record<string, string> = {
   今年: 'ことし', 去年: 'きょねん', 七夕: 'たなばた', 眼鏡: 'めがね', 毎日: 'まいにち', 今週: 'こんしゅう', 先週: 'せんしゅう', 来週: 'らいしゅう',
   今月: 'こんげつ', 来月: 'らいげつ', 先月: 'せんげつ', 週末: 'しゅうまつ', 午後: 'ごご', 午前: 'ごぜん', 家賃: 'やちん', 大切: 'たいせつ',
   大丈夫: 'だいじょうぶ', 一緒: 'いっしょ', 夕方: 'ゆうがた', 毎晩: 'まいばん', 毎週: 'まいしゅう', 今夜: 'こんや', 今晩: 'こんばん',
-  八百屋: 'やおや', 三人: 'さんにん', 四人: 'よにん', 五人: 'ごにん', 一日中: 'いちにちじゅう',
+  八百屋: 'やおや', 三人: 'さんにん', 四人: 'よにん', 五人: 'ごにん', 一日中: 'いちにちじゅう', 何曜日: 'なんようび',
+  // Giá trị có sẵn [..](..): chỉ chữ Hán được gắn furigana, phần kana đứng ngoài.
+  その後: 'その[後](あと)', の後: 'の[後](あと)', た後: 'た[後](あと)', 他の: '[他](ほか)の',
+  '10分': '10[分](ぷん)', '20分': '20[分](ぷん)', '30分': '30[分](ぷん)', '30分間': '30[分間](ぷんかん)',
 };
 const KEYS = Object.keys(OVERRIDE).sort((a, b) => b.length - a.length);
 const OVERRIDE_RE = new RegExp(`(${KEYS.join('|')})`, 'g');
@@ -20,7 +23,8 @@ export async function furi(kuro: any, text: string): Promise<string> {
   let out = '';
   for (const p of text.split(OVERRIDE_RE)) {
     if (!p) continue;
-    out += OVERRIDE[p] ? `[${p}](${OVERRIDE[p]})` : toBrackets(await kuro.convert(p, { mode: 'furigana', to: 'hiragana' }));
+    const fix = OVERRIDE[p];
+    out += fix ? (fix.includes('[') ? fix : `[${p}](${fix})`) : toBrackets(await kuro.convert(p, { mode: 'furigana', to: 'hiragana' }));
   }
   return mergeAdjacent(out);
 }

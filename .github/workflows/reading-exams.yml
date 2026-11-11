@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: ['scripts/exams/**', 'scripts/buildReadingExams.mts', '.github/workflows/reading-exams.yml']
+    paths: ['scripts/exams/**', 'scripts/buildReadingExams.mts', 'src/server/furigana.ts', '.github/workflows/reading-exams.yml']
 
 permissions:
   contents: write
