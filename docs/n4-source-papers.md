@@ -26,12 +26,17 @@ Tổng cộng 1.194 câu có đáp án. Bộ 07/2026 hiện luyện và chấm 5
 
 - `src/data/n4PaperExams.json`: số câu, nhóm Mondai, đáp án theo bảng nguồn và trang đầu mỗi phần. Số câu đọc hiểu tiếp nối số câu ngữ pháp; phần nghe giữ riêng Mondai và số câu trong nhóm.
 - `src/data/n4PaperExams.ts`: lọc danh sách, chấm số câu đúng, khôi phục tiến độ và nối với lịch sử. Đáp án trong chế độ đề gốc dùng số 1–4; lịch sử chung lưu chỉ số từ 0 và được chuyển đổi khi mở lại.
-- `src/components/exam/N4PaperPractice.tsx`: hiển thị trang đề bằng PDF.js, phát audio, tính giờ tùy chọn, phiếu đáp án và xem lại kết quả. Worker PDF được đóng gói cùng ứng dụng.
-- Đề 2018 được nối với mục tương tác hiện có. Mặc định chỉ hiện một thẻ, có hai lựa chọn mở bản gốc hoặc làm dạng tương tác.
+- `src/data/n4QuestionContent.json`: nội dung riêng của đủ 1.194 câu, các lựa chọn đúng thứ tự nguồn, trang nguồn, hình câu hỏi và đoạn văn dùng chung. Những vùng ảnh cắt từ nguồn nằm trong `public/exams/n4-questions/`, giữ chữ gạch chân, furigana, vị trí dấu ★, bảng và hình minh họa.
+- `src/components/exam/N4PaperPractice.tsx`: hiển thị một câu mỗi lần, lựa chọn bằng nút radio có nội dung, chuyển câu trước/sau hoặc qua bảng số câu, phát audio toàn đề, tính giờ tùy chọn và xem lại từng câu đúng/sai. Câu nghe chỉ có lựa chọn trong audio vẫn dùng số 1–3 như nguồn; audio chưa được cắt thành các track riêng. Có thể phóng to hình/đoạn văn hoặc mở trang PDF để đối chiếu.
+- Đề 2018 được nối với mục tương tác hiện có. Mặc định chỉ hiện một thẻ, có hai lựa chọn làm bài trắc nghiệm từ tài liệu người dùng hoặc đề mẫu có giải thích hiện có.
 - Một số lựa chọn của bản tài liệu 2018 đã được sắp khác bản mẫu tương tác. Mỗi chế độ có bộ đáp án và tiến độ riêng; không áp dụng chỉ số đáp án của bản này cho bản khác.
-- Tiến độ được lưu riêng theo bộ đề và phần đang luyện. Nộp bài lưu lịch sử một lần; mở lại lịch sử dùng chính bản đề gốc và không ghi đè lượt làm hiện tại.
+- Tiến độ và câu đang mở được lưu riêng theo bộ đề và phần đang luyện. Dữ liệu đã lưu ở giao diện PDF cũ được giữ lại, chuyển tới câu đầu của phần đã chọn. Nộp bài lưu lịch sử một lần; mở lại lịch sử dùng nội dung từng câu và không ghi đè lượt làm hiện tại.
 - Kết quả là số câu đúng theo bảng đáp án nguồn. Lịch sử của chế độ này ghi `ĐÃ CHẤM`.
 
 Thời gian luyện toàn bộ: tài liệu trước 2020 dùng 125 phút, từ 2021 dùng 115 phút; đề chưa có audio dùng thời lượng phần chữ/đọc. Tham khảo [thay đổi thời gian N4 của JLPT](https://www.jlpt.jp/sp/e/topics/202009091599642827.html). Luyện riêng ngữ pháp hoặc đọc hiểu là thời lượng luyện tập riêng, không phải khối thi kết hợp.
 
-Kiểm tra: `npx tsx --test tests/n4PaperExams.test.ts` xác nhận đủ bộ đề, đáp án hợp lệ, tài liệu và audio có trên máy, chấm điểm, lưu tiến độ, giới hạn phần thiếu audio và khôi phục lịch sử.
+Kiểm tra: `npx tsx --test tests/n4PaperExams.test.ts tests/n4QuestionContent.test.ts` xác nhận đủ bộ đề/nội dung từng câu, đáp án hợp lệ, vùng ảnh và đoạn văn không thiếu, các trường hợp lựa chọn nhiều cột/số trong câu, tài liệu và audio có trên máy, chấm điểm, lưu câu đang làm, giới hạn phần thiếu audio và khôi phục lịch sử. Các khác biệt chữ ở lựa chọn gây nhiễu được giữ theo nguồn, bao gồm câu từ vựng 15 bản 2018 (誡 thay vì 誠 trong bản mẫu cũ).
+
+`tests/n4QuestionView.test.ts` kiểm tra component hiển thị đúng một câu với lựa chọn thật, tiếp tục đúng câu đọc hiểu đã lưu, xem lại kết quả và giới hạn phần thiếu audio. Đây là kiểm tra render component, không thay thế kiểm tra thao tác trực tiếp trong trình duyệt.
+
+Tạo lại nội dung từ PDF đã lưu trong repo: cài `PyMuPDF` và `Pillow` trong môi trường Python rồi chạy `python scripts/build-n4-question-content.py`. Báo cáo trung gian được ghi vào `.n4-question-work/` (không đưa lên Git). Công cụ dừng nếu thiếu câu hoặc không tách đủ lựa chọn; sau khi tạo cần chạy các kiểm tra trên và đối chiếu trực quan vùng ảnh, đặc biệt khi đổi PDF nguồn.

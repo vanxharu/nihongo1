@@ -24,3 +24,6 @@ imports/vocab-n3/*.png
 # Android signing key (kept in GitHub Secrets, never committed)
 *.jks
 *.keystore
+
+# Intermediate source-question extraction reports
+.n4-question-work/

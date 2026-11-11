@@ -82,12 +82,13 @@ export interface PaperAttempt {
   remainingSeconds: number;
   selectedSection: PaperSectionId;
   page: number;
+  questionId?: string;
   submitted: boolean;
   historySaved: boolean;
 }
 export function newPaperAttempt(exam: N4PaperExam, mode: PaperMode = 'ALL'): PaperAttempt {
   const section = paperSections(exam, mode)[0] || exam.sections[0];
-  return { version: 1, id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, examId: exam.id, revision: exam.revision, mode, answers: {}, remainingSeconds: paperPracticeMinutes(exam, mode) * 60, selectedSection: section.id, page: section.firstPage, submitted: false, historySaved: false };
+  return { version: 1, id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, examId: exam.id, revision: exam.revision, mode, answers: {}, remainingSeconds: paperPracticeMinutes(exam, mode) * 60, selectedSection: section.id, page: section.firstPage, questionId: section.questions[0]?.id, submitted: false, historySaved: false };
 }
 export const paperProgressKey = (id: string, mode: PaperMode) => `nihongo_n4_paper_v1:${id}:${mode}`;
 type PaperStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -105,7 +106,9 @@ export function readPaperAttempt(exam: N4PaperExam, mode: PaperMode = 'ALL', sto
       const n = value.answers?.[q.id];
       if (Number.isInteger(n) && n >= 1 && n <= q.optionCount) answers[q.id] = n;
     }
-    return { ...base, id: value.id, answers, remainingSeconds: Number.isFinite(value.remainingSeconds) ? Math.max(0, Math.min(base.remainingSeconds, Math.floor(value.remainingSeconds))) : base.remainingSeconds, page: Number.isInteger(value.page) ? Math.max(1, Math.min(exam.pageCount, value.page)) : base.page, selectedSection: paperSections(exam, mode).some(s => s.id === value.selectedSection) ? value.selectedSection : base.selectedSection, submitted: value.submitted === true, historySaved: value.historySaved === true };
+    const selectedSection = paperSections(exam, mode).some(s => s.id === value.selectedSection) ? value.selectedSection : base.selectedSection;
+    const questionId = questions.some(q => q.id === value.questionId) ? value.questionId : questions.find(q => q.section === selectedSection)?.id;
+    return { ...base, id: value.id, answers, remainingSeconds: Number.isFinite(value.remainingSeconds) ? Math.max(0, Math.min(base.remainingSeconds, Math.floor(value.remainingSeconds))) : base.remainingSeconds, page: Number.isInteger(value.page) ? Math.max(1, Math.min(exam.pageCount, value.page)) : base.page, selectedSection, questionId, submitted: value.submitted === true, historySaved: value.historySaved === true };
   } catch { return null; }
 }
 export function writePaperAttempt(attempt: PaperAttempt, storage = browserStorage()) {
