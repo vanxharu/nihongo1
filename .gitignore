@@ -27,3 +27,6 @@ imports/vocab-n3/*.png
 
 # Intermediate source-question extraction reports
 .n4-question-work/
+
+# Python extraction cache
+__pycache__/

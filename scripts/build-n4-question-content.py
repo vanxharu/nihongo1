@@ -3,6 +3,8 @@ import json, re, sys, unicodedata, hashlib
 from pathlib import Path
 import pymupdf as fitz
 from PIL import Image, ImageChops
+from n4_rich_text import RichSource, plain_text, image_list
+from n4_source_overrides import native_reference
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / '.n4-question-work'
@@ -60,6 +62,7 @@ def extract(exam):
     for pn, ls in enumerate(pages):
         merged=[]
         for l in ls:
+            if l['size']<8.5:continue
             if merged and abs(merged[-1]['y']-l['bbox'][1])<5:
                 merged[-1]['text']+=' '+l['text']
             else:merged.append({'y':l['bbox'][1],'text':l['text']})
@@ -100,6 +103,9 @@ def extract(exam):
             row['text']=''.join(c['c'] for c in row['chars'])
             for m in re.finditer(r'[１-４]|(?<![0-9])[1-4](?=[\s．.])',row['text']):
                 c=row['chars'][m.start()]
+                if m.start()>0:
+                    previous=row['chars'][m.start()-1]
+                    if not previous['c'].isspace() and c['bbox'][0]-previous['bbox'][2]<5:continue
                 # Never treat the printed question number itself as an option.
                 if row['page']==a['page'] and abs(c['bbox'][1]-a['y'])<4 and c['bbox'][0]<a['x']+30:continue
                 markers.append({'n':int(norm(m[0])),'full':m[0] in '１２３４','separated':bool(re.match(r'[\s．.]',row['text'][m.end():m.end()+1])),'page':row['page'],'y':c['bbox'][1],'x':c['bbox'][0],'row':row,'index':m.start()})
@@ -130,6 +136,7 @@ def extract(exam):
         cloze=a['section']=='bunpou' and q['mondai']==3
         prompt=regions_between(start,prompt_end) if not cloze else []
         opts=[]
+        option_regions=[]
         option_end=[]
         for i,m in enumerate(selected):
             peers=[s for s in selected if s['page']==m['page'] and abs(s['y']-m['y'])<7 and s['x']>m['x']+5]
@@ -137,6 +144,7 @@ def extract(exam):
             below=[s for s in selected if (s['page'],s['y'])>(m['page'],m['y']+7)]
             bottom=min((s['page'],s['y']-8) for s in below) if below else end
             chosen=[]
+            own_ends=[]
             last_y=m['y']
             for row in rows:
                 if (row['page'],row['y'])<(m['page'],m['y']-6) or (row['page'],row['y'])>=bottom:continue
@@ -147,10 +155,13 @@ def extract(exam):
                 if text:
                     chosen.append(text)
                     option_end.append((row['page'],max(c['bbox'][3] for c in cs)+6))
+                    own_ends.append((row['page'],max(c['bbox'][3] for c in cs)+4))
                     last_y=row['y']
             label=' '.join(chosen)
             label=re.sub(r'^[１-４1-4][\s．.]*','',label).strip()
             opts.append(label)
+            last=own_ends[-1] if own_ends else (m['page'],m['y']+14)
+            option_regions.append([[m['page'],m['x']-2,m['y']-9,right,last[1]]])
         text=' '.join(r['text'] for r in rows if (r['page'],r['y'])<prompt_end)
         text=re.sub(r'^\d+\s*','',text).strip()
         if a['section']=='choukai':
@@ -158,8 +169,10 @@ def extract(exam):
             has_picture=any(fitz.Rect(im['bbox']).intersects(fitz.Rect(x0,y0,x1,y1)) for pn,x0,y0,x1,y1 in regions for im in doc[pn-1].get_image_info())
             has_picture=has_picture or any(not o for o in opts)
             prompt=regions if has_picture else []
-            if has_picture:opts=[f'Lựa chọn {n}' for n in range(1,q['optionCount']+1)]
-        out[q['id']]={'question':text or f'Chọn từ phù hợp cho chỗ trống ({q["number"]}).','options':opts,'regions':prompt,'anchor':[a['page'],a['y']],'end':list(max(option_end)) if option_end else list(end)}
+            if has_picture:
+                opts=[f'Lựa chọn {n}' for n in range(1,q['optionCount']+1)]
+                option_regions=[]
+        out[q['id']]={'question':text or f'Chọn từ phù hợp cho chỗ trống ({q["number"]}).','options':opts,'regions':prompt,'optionRegions':option_regions,'anchor':[a['page'],a['y']],'end':list(max(option_end)) if option_end else list(end)}
     return out,issues
 
 def publish_content():
@@ -177,7 +190,9 @@ def publish_content():
             return rs
         def meaningful(rs):
             text=''.join(doc[pn-1].get_text(clip=fitz.Rect(x0,y0,x1,y1)) for pn,x0,y0,x1,y1 in rs)
-            return len(re.sub(r'\s','',text))>=15
+            if len(re.sub(r'\s','',text))>=15:return True
+            # A reference page can contain only figures and A/B/C labels, with no body text.
+            return any((figure & fitz.Rect(x0,y0,x1,y1)).get_area()>40 for pn,x0,y0,x1,y1 in rs for figure in rich.page(pn)[2])
         def images(rs):
             imgs=[]
             for pn,x0,y0,x1,y1 in rs:
@@ -198,6 +213,7 @@ def publish_content():
                 im.save(assets/name,'WEBP',quality=94,method=5)
                 imgs.append({'url':'/exams/n4-questions/'+name,'width':im.width,'height':im.height,'page':pn})
             return imgs
+        rich=RichSource(doc, images)
         contexts={}
         for section in exam['sections']:
             qs=section['questions']
@@ -205,7 +221,7 @@ def publish_content():
                 first=next(q for q in qs if q['mondai']==3)
                 prev=qs[qs.index(first)-1]
                 rs=pieces(tuple(draft[prev['id']]['end']),(draft[first['id']]['anchor'][0],draft[first['id']]['anchor'][1]-12))
-                common=images(rs)
+                common=rich.regions(rs,label=exam['id']+' cloze passage')
                 for q in qs:
                     if q['mondai']==3:contexts[q['id']]=common
             if section['id']=='dokkai':
@@ -213,26 +229,47 @@ def publish_content():
                 for q in qs:
                     item=draft[q['id']]
                     rs=pieces(previous,(item['anchor'][0],item['anchor'][1]-12))
-                    if meaningful(rs):common=images(rs)
+                    if meaningful(rs):common=rich.regions(rs,label=q['id']+' passage')
                     contexts[q['id']]=common
                     previous=tuple(item['end'])
                 listening=next(s for s in exam['sections'] if s['id']=='choukai')
                 tail=pieces(previous,(listening['firstPage'],48))
                 if meaningful(tail):
-                    extra=images(tail)
+                    extra=rich.regions(tail,label=exam['id']+' reference table')
                     for q in qs:
                         if q['mondai']==6:contexts[q['id']]=contexts[q['id']]+extra
         for section in exam['sections']:
             for q in section['questions']:
                 item=draft[q['id']]
-                prompt=images(item['regions'])
-                result[q['id']]={'question':re.sub(r'^\s*\d+\s+','',item['question']).strip(),'options':item['options'],'images':prompt,'contextImages':contexts.get(q['id'],[]),'sourcePage':item.get('anchor',[section['firstPage']])[0]}
+                prompt=rich.regions(item['regions'],strip_number=True,label=q['id'])
+                if not prompt:prompt=[{'kind':'paragraph','runs':[{'text':re.sub(r'^\s*\d+\s+','',item['question']).strip()}]}]
+                context=native_reference(exam['id'],contexts.get(q['id'],[]),images)
+                option_runs=[]
+                for oi,rs in enumerate(item.get('optionRegions',[])):
+                    blocks=rich.regions(rs,strip_number=True,label=q['id']+' option '+str(oi+1))
+                    runs=[]
+                    for block in blocks:
+                        if block['kind']=='paragraph':
+                            if runs:runs.append({'text':' '})
+                            runs+=block['runs']
+                    option_runs.append(runs or [{'text':item['options'][oi]}])
+                result[q['id']]={'question':plain_text(prompt) or item['question'],'options':item['options'],'promptBlocks':prompt,'contextBlocks':context,'optionRuns':option_runs,'images':image_list(prompt),'contextImages':image_list(context),'sourcePage':item.get('anchor',[section['firstPage']])[0]}
                 if item.get('visualChoices'):result[q['id']]['visualChoices']=True
                 if section['id']=='dokkai' or (section['id']=='bunpou' and q['mondai']==3):
-                    assert result[q['id']]['contextImages'],('Missing context',q['id'])
-                if section['id']!='choukai' and not (section['id']=='bunpou' and q['mondai']==3):assert prompt,q['id']
-                audits.append({'id':q['id'],'images':len(prompt),'context':len(contexts.get(q['id'],[])),'choices':item['options']})
+                    assert context,('Missing context',q['id'])
+                if section['id']=='bunpou' and q['mondai']==2:
+                    slots=[r for b in prompt if b['kind']=='paragraph' for r in b['runs'] if r.get('blank')]
+                    assert len(slots)==4 and sum(r['text']=='★' for r in slots)==1,('Missing/reordered star slots',q['id'],slots)
+                audits.append({'id':q['id'],'images':len(image_list(prompt)),'contextImages':len(image_list(context)),'choices':item['options']})
+        (WORK/(exam['id']+'-ruby-audit.json')).write_text(json.dumps(rich.unmatched,ensure_ascii=False,indent=2),encoding='utf8')
+        assert not rich.unmatched,('Unmatched source annotations; inspect ruby audit',exam['id'],rich.unmatched)
+        print('Unmatched ruby',len(rich.unmatched),flush=True)
         print('Published',exam['id'],flush=True)
+    for qid,item in result.items():
+        for i,runs in enumerate(item['optionRuns']):
+            actual=re.sub(r'\s+','',norm(''.join(r['text'] for r in runs)))
+            expected=re.sub(r'\s+','',norm(item['options'][i]))
+            assert actual==expected,('Native choice differs from source extraction',qid,i+1,actual,expected)
     (ROOT/'src/data/n4QuestionContent.json').write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
     (WORK/'n4-content-audit.json').write_text(json.dumps(audits,ensure_ascii=False,indent=2),encoding='utf8')
     print('Published',len(result),'questions',len(list(assets.glob('*.webp'))),'assets')
