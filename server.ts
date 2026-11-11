@@ -27,6 +27,7 @@ void (async () => {
     console.warn('[hanviet] Could not load hanviet-pinyin-words:', e);
   }
 })();
+import { cleanExam, mediaRange, validExamId, validMediaName, EXAM_MEDIA_CHUNK, EXAM_MEDIA_MIME } from './src/server/customExams';
 import { documentKey, firebaseDb, listContent, bulkSaveContent, saveContent, removeContent, readRecord, writeRecord, listRecords } from './src/server/firebaseStore';
 import { GRAMMAR_SYSTEM_PROMPT, buildGrammarContentUserPrompt } from './src/prompts/grammarContentPrompt';
 import { VOCABULARY_DATA, GRAMMAR_DATA, KANJI_DATA, TANGO_N4_VOCABULARY } from './src/data';
@@ -3144,6 +3145,59 @@ app.post('/api/admin/kanji-master/clear', requireAuth, requireAdmin, async (_req
     for (let i = 0; i < snap.docs.length; i += 300) { const b = firebaseDb().batch(); snap.docs.slice(i, i + 300).forEach((d: any) => b.delete(d.ref)); await b.commit(); }
     res.json({ success: true, count: snap.docs.length });
   } catch { res.status(503).json({ error: 'Không xóa được dữ liệu Kanji.' }); }
+});
+// Đề tự nhập: admin tải Excel (+ ảnh, audio) trong trang Quản trị; mỗi đề một bản ghi.
+app.get('/api/custom-exams', async (_req, res) => {
+  try { res.json(await listRecords('custom_exams')); } catch { res.status(503).json({ error: 'Không đọc được đề tự nhập.' }); }
+});
+app.post('/api/admin/custom-exams/import', requireAuth, requireAdmin, async (req: any, res) => {
+  let exam: any;
+  try { exam = cleanExam(req.body.exam); } catch (e: any) { return res.status(400).json({ error: String(e.message).replace('INVALID_EXAM: ', '') }); }
+  try { await writeRecord('custom_exams', exam.id, exam); res.json({ success: true, count: exam.questions.length }); }
+  catch { res.status(503).json({ error: 'Không lưu được đề. Bạn có thể thử lại.' }); }
+});
+app.post('/api/admin/custom-exams/delete', requireAuth, requireAdmin, async (req: any, res) => {
+  try {
+    const id = String(req.body.id || '');
+    if (!validExamId(id)) return res.status(400).json({ error: 'Mã đề không hợp lệ.' });
+    const media = await firebaseDb().collection('exam_media').where('exam', '==', id).get();
+    for (let i = 0; i < media.docs.length; i += 300) { const b = firebaseDb().batch(); media.docs.slice(i, i + 300).forEach((d: any) => b.delete(d.ref)); await b.commit(); }
+    await firebaseDb().collection('custom_exams').doc(documentKey(id)).delete();
+    res.json({ success: true });
+  } catch { res.status(503).json({ error: 'Không xóa được đề.' }); }
+});
+// Ảnh/audio của đề: trình duyệt gửi từng phần 512KB; phần cuối ghi kèm bản mô tả để file chưa đủ thì chưa phát được.
+app.post('/api/admin/exam-media', requireAuth, requireAdmin, async (req: any, res) => {
+  try {
+    const { exam, name, mime, base64 } = req.body; const index = Number(req.body.index), count = Number(req.body.count), size = Number(req.body.size);
+    const data = typeof base64 === 'string' && /^[A-Za-z0-9+/]*={0,2}$/.test(base64) ? Buffer.from(base64, 'base64') : null;
+    const expected = index === count - 1 ? size - index * EXAM_MEDIA_CHUNK : EXAM_MEDIA_CHUNK;
+    if (!validExamId(exam) || !validMediaName(name) || !EXAM_MEDIA_MIME.test(String(mime)) || !Number.isInteger(index) || index < 0 || index >= count
+      || count !== Math.ceil(size / EXAM_MEDIA_CHUNK) || size <= 0 || size > 60 * 1024 * 1024 || !data || data.length !== expected
+      || (String(mime).startsWith('image/') && count !== 1)) // shortcut: ảnh phải vừa một phần (≤512KB) vì thẻ <img> không ghép nhiều phần; ảnh lớn hơn thì cần nén trước
+      return res.status(400).json({ error: 'File không hợp lệ (ảnh tối đa 512KB, audio tối đa 60MB).' });
+    const key = `${exam}/${name}`;
+    await writeRecord('exam_media', `${key}#${index}`, { exam, base64 });
+    if (index === count - 1) await writeRecord('exam_media', key, { exam, mime, size, count });
+    res.json({ success: true });
+  } catch { res.status(503).json({ error: 'Không lưu được file. Bạn có thể thử lại.' }); }
+});
+app.get('/api/exam-media/:exam/:name', async (req, res) => {
+  try {
+    const key = `${req.params.exam}/${req.params.name}`;
+    const meta = validExamId(req.params.exam) ? await readRecord('exam_media', key) : null;
+    if (!meta?.count) return res.status(404).end();
+    const range = mediaRange(meta.size, req.headers.range);
+    if (!range) return res.status(416).setHeader('Content-Range', `bytes */${meta.size}`).end();
+    const part = await readRecord('exam_media', `${key}#${range.index}`);
+    if (!part) return res.status(404).end();
+    const offset = range.index * EXAM_MEDIA_CHUNK;
+    const body = Buffer.from(part.base64, 'base64').subarray(range.start - offset, range.end - offset + 1);
+    res.setHeader('Content-Type', meta.mime); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Accept-Ranges', 'bytes'); res.setHeader('Cache-Control', 'private, max-age=86400');
+    // Vercel giới hạn 4.5MB mỗi phản hồi: file nhiều phần luôn trả 206 từng phần, trình phát audio tự xin phần kế tiếp.
+    if (meta.count === 1 && !req.headers.range) return res.send(body);
+    res.status(206).setHeader('Content-Range', `bytes ${range.start}-${range.end}/${meta.size}`); res.send(body);
+  } catch { res.status(503).end(); }
 });
 app.post('/api/admin/kanjis/delete',requireAuth,requireAdmin,async(req,res)=>{try{if(!req.body.id)return res.status(400).json({error:'id required'});await removeContent('kanjis',req.body.id);res.json({success:true});}catch{res.status(503).json({error:'Không xóa được Kanji.'});}});
 app.post('/api/admin/kanjis/update', requireAuth, requireAdmin, async (req: any, res) => {

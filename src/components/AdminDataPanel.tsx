@@ -1,5 +1,6 @@
 import Skeleton from './ui/Skeleton';
 import AdminKanjiImport from './AdminKanjiImport';
+import AdminExamImport from './AdminExamImport';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   BookOpen, Compass, Layers, Plus, Edit2, Trash2, Database, RefreshCw, X, 
@@ -476,6 +477,7 @@ export default function AdminDataPanel({ initialOpenImportModal = false, onClose
         </div>
 
         {activeSubTab === 'kanji' && <div className="w-full"><AdminKanjiImport onChanged={fetchData} /></div>}
+        <AdminExamImport />
         {/* Action buttons */}
         <div className="admin-data-actions">
           {activeSubTab === 'vocab' && (

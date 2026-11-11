@@ -94316,6 +94316,85 @@ var import_openai = __toESM(require("openai"), 1);
 var import_kuroshiro = __toESM(require("kuroshiro"), 1);
 var import_kuroshiro_analyzer_kuromoji2 = __toESM(require("kuroshiro-analyzer-kuromoji"), 1);
 
+// src/server/customExams.ts
+var EXAM_MEDIA_CHUNK = 512 * 1024;
+var EXAM_MEDIA_MIME = /^(image\/(png|jpeg|webp|gif)|audio\/(mpeg|mp4|wav|ogg|x-m4a|aac))$/;
+var SECTIONS = ["moji-goi", "bunpou", "dokkai", "choukai"];
+var EXAM_ID = /^custom_[a-z0-9_-]{1,50}$/;
+var MEDIA_URL = /^\/api\/exam-media\/custom_[a-z0-9_-]{1,50}\/[^/?#]{1,300}$/;
+var validExamId = (id) => EXAM_ID.test(String(id));
+var validMediaName = (name) => typeof name === "string" && name.length > 0 && name.length <= 120 && !/[/\\?#\u0000-\u001f]/.test(name);
+function cleanExam(input) {
+  const bad = (why) => {
+    throw new Error(`INVALID_EXAM: ${why}`);
+  };
+  const t = (v, max) => String(v ?? "").trim().slice(0, max);
+  const id = t(input?.id, 60);
+  if (!validExamId(id)) bad("m\xE3 \u0111\u1EC1 kh\xF4ng h\u1EE3p l\u1EC7");
+  const title = t(input.title, 150);
+  if (!title) bad("thi\u1EBFu t\xEAn \u0111\u1EC1");
+  const level = t(input.level, 2).toUpperCase();
+  if (!/^N[1-5]$/.test(level)) bad("c\u1EA5p \u0111\u1ED9 ph\u1EA3i l\xE0 N1 \u0111\u1EBFn N5");
+  if (!Array.isArray(input.questions) || !input.questions.length || input.questions.length > 300) bad("\u0111\u1EC1 c\u1EA7n 1 \u0111\u1EBFn 300 c\xE2u");
+  const media = (v, n) => {
+    const u = t(v, 400);
+    if (u && !MEDIA_URL.test(u)) bad(`c\xE2u ${n}: \u0111\u01B0\u1EDDng d\u1EABn \u1EA3nh/audio kh\xF4ng h\u1EE3p l\u1EC7`);
+    return u || void 0;
+  };
+  const sec = (v) => {
+    const n = Number(v);
+    return v !== "" && v != null && Number.isFinite(n) && n >= 0 ? n : void 0;
+  };
+  const questions = input.questions.map((q, i) => {
+    const n = i + 1;
+    const options = (Array.isArray(q?.options) ? q.options : []).map((o) => t(o, 500)).filter(Boolean);
+    if (options.length < 2 || options.length > 4) bad(`c\xE2u ${n}: c\u1EA7n 2 \u0111\u1EBFn 4 \u0111\xE1p \xE1n`);
+    const correctIndex = Number(q.correctIndex);
+    if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) bad(`c\xE2u ${n}: \u0111\xE1p \xE1n \u0111\xFAng n\u1EB1m ngo\xE0i s\u1ED1 \u0111\xE1p \xE1n`);
+    if (!SECTIONS.includes(q.section)) bad(`c\xE2u ${n}: ph\u1EA7n thi kh\xF4ng h\u1EE3p l\u1EC7`);
+    const out = {
+      id: `${id}_q${n}`,
+      question: t(q.question, 2e3),
+      hint: t(q.hint, 300),
+      options,
+      correctIndex,
+      section: q.section,
+      explanation: t(q.explanation, 3e3) || void 0,
+      audioScript: t(q.audioScript, 6e3) || void 0,
+      readingPassage: t(q.readingPassage, 8e3) || void 0,
+      paperHeading: t(q.paperHeading, 400) || void 0,
+      paperNo: Number.isInteger(Number(q.paperNo)) && Number(q.paperNo) > 0 ? Number(q.paperNo) : n,
+      imageUrl: media(q.imageUrl, n),
+      audioUrl: media(q.audioUrl, n),
+      audioStart: sec(q.audioStart),
+      audioEnd: sec(q.audioEnd)
+    };
+    if (!out.question && !out.imageUrl && !out.audioUrl) bad(`c\xE2u ${n}: thi\u1EBFu c\xE2u h\u1ECFi`);
+    for (const k of Object.keys(out)) if (out[k] === void 0) delete out[k];
+    return out;
+  });
+  const exam = {
+    id,
+    title,
+    level,
+    year: t(input.year, 10) || void 0,
+    session: t(input.session, 200) || void 0,
+    category: "mock_daily",
+    durationMinutes: Math.min(Math.max(Math.round(Number(input.durationMinutes)) || 60, 1), 300),
+    questions
+  };
+  if (Buffer.byteLength(JSON.stringify(exam)) > 9e5) bad("\u0111\u1EC1 qu\xE1 d\xE0i (h\u01A1n 900KB ch\u1EEF), h\xE3y t\xE1ch th\xE0nh hai \u0111\u1EC1");
+  return exam;
+}
+function mediaRange(size, header) {
+  const m = /^bytes=(\d+)-(\d*)$/.exec(header || "");
+  const start = m ? Number(m[1]) : 0;
+  if (start >= size) return null;
+  const index = Math.floor(start / EXAM_MEDIA_CHUNK);
+  const end = Math.min(size, (index + 1) * EXAM_MEDIA_CHUNK, m && m[2] ? Number(m[2]) + 1 : Infinity) - 1;
+  return { start, end, index };
+}
+
 // src/prompts/grammarContentPrompt.ts
 var GRAMMAR_SYSTEM_PROMPT = `B\u1EA1n l\xE0 m\u1ED9t chuy\xEAn gia s\u01B0 ph\u1EA1m ti\u1EBFng Nh\u1EADt h\xE0ng \u0111\u1EA7u v\xE0 t\xE1c gi\u1EA3 gi\xE1o tr\xECnh JLPT uy t\xEDn.
 Nhi\u1EC7m v\u1EE5 c\u1EE7a b\u1EA1n l\xE0: PH\xC2N T\xCDCH s\xE2u s\u1EAFc m\u1ED9t m\u1EABu ng\u1EEF ph\xE1p ti\u1EBFng Nh\u1EADt v\xE0 THI\u1EBET K\u1EBE TO\xC0N B\u1ED8 B\xC0I H\u1ECCC CHU\u1EA8N M\u1EF0C g\u1ED3m:
@@ -101166,6 +101245,81 @@ app.post("/api/admin/kanji-master/clear", requireAuth, requireAdmin, async (_req
     res.json({ success: true, count: snap.docs.length });
   } catch {
     res.status(503).json({ error: "Kh\xF4ng x\xF3a \u0111\u01B0\u1EE3c d\u1EEF li\u1EC7u Kanji." });
+  }
+});
+app.get("/api/custom-exams", async (_req, res) => {
+  try {
+    res.json(await listRecords("custom_exams"));
+  } catch {
+    res.status(503).json({ error: "Kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c \u0111\u1EC1 t\u1EF1 nh\u1EADp." });
+  }
+});
+app.post("/api/admin/custom-exams/import", requireAuth, requireAdmin, async (req, res) => {
+  let exam;
+  try {
+    exam = cleanExam(req.body.exam);
+  } catch (e) {
+    return res.status(400).json({ error: String(e.message).replace("INVALID_EXAM: ", "") });
+  }
+  try {
+    await writeRecord("custom_exams", exam.id, exam);
+    res.json({ success: true, count: exam.questions.length });
+  } catch {
+    res.status(503).json({ error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c \u0111\u1EC1. B\u1EA1n c\xF3 th\u1EC3 th\u1EED l\u1EA1i." });
+  }
+});
+app.post("/api/admin/custom-exams/delete", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const id = String(req.body.id || "");
+    if (!validExamId(id)) return res.status(400).json({ error: "M\xE3 \u0111\u1EC1 kh\xF4ng h\u1EE3p l\u1EC7." });
+    const media = await firebaseDb().collection("exam_media").where("exam", "==", id).get();
+    for (let i = 0; i < media.docs.length; i += 300) {
+      const b = firebaseDb().batch();
+      media.docs.slice(i, i + 300).forEach((d) => b.delete(d.ref));
+      await b.commit();
+    }
+    await firebaseDb().collection("custom_exams").doc(documentKey(id)).delete();
+    res.json({ success: true });
+  } catch {
+    res.status(503).json({ error: "Kh\xF4ng x\xF3a \u0111\u01B0\u1EE3c \u0111\u1EC1." });
+  }
+});
+app.post("/api/admin/exam-media", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { exam, name, mime, base64 } = req.body;
+    const index = Number(req.body.index), count = Number(req.body.count), size = Number(req.body.size);
+    const data = typeof base64 === "string" && /^[A-Za-z0-9+/]*={0,2}$/.test(base64) ? Buffer.from(base64, "base64") : null;
+    const expected = index === count - 1 ? size - index * EXAM_MEDIA_CHUNK : EXAM_MEDIA_CHUNK;
+    if (!validExamId(exam) || !validMediaName(name) || !EXAM_MEDIA_MIME.test(String(mime)) || !Number.isInteger(index) || index < 0 || index >= count || count !== Math.ceil(size / EXAM_MEDIA_CHUNK) || size <= 0 || size > 60 * 1024 * 1024 || !data || data.length !== expected || String(mime).startsWith("image/") && count !== 1)
+      return res.status(400).json({ error: "File kh\xF4ng h\u1EE3p l\u1EC7 (\u1EA3nh t\u1ED1i \u0111a 512KB, audio t\u1ED1i \u0111a 60MB)." });
+    const key = `${exam}/${name}`;
+    await writeRecord("exam_media", `${key}#${index}`, { exam, base64 });
+    if (index === count - 1) await writeRecord("exam_media", key, { exam, mime, size, count });
+    res.json({ success: true });
+  } catch {
+    res.status(503).json({ error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c file. B\u1EA1n c\xF3 th\u1EC3 th\u1EED l\u1EA1i." });
+  }
+});
+app.get("/api/exam-media/:exam/:name", async (req, res) => {
+  try {
+    const key = `${req.params.exam}/${req.params.name}`;
+    const meta = validExamId(req.params.exam) ? await readRecord("exam_media", key) : null;
+    if (!meta?.count) return res.status(404).end();
+    const range = mediaRange(meta.size, req.headers.range);
+    if (!range) return res.status(416).setHeader("Content-Range", `bytes */${meta.size}`).end();
+    const part = await readRecord("exam_media", `${key}#${range.index}`);
+    if (!part) return res.status(404).end();
+    const offset = range.index * EXAM_MEDIA_CHUNK;
+    const body = Buffer.from(part.base64, "base64").subarray(range.start - offset, range.end - offset + 1);
+    res.setHeader("Content-Type", meta.mime);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("Cache-Control", "private, max-age=86400");
+    if (meta.count === 1 && !req.headers.range) return res.send(body);
+    res.status(206).setHeader("Content-Range", `bytes ${range.start}-${range.end}/${meta.size}`);
+    res.send(body);
+  } catch {
+    res.status(503).end();
   }
 });
 app.post("/api/admin/kanjis/delete", requireAuth, requireAdmin, async (req, res) => {

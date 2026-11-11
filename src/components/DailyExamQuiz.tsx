@@ -536,7 +536,11 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
     }
   });
 
-  const rawAllExams: DailyExam[] = [...JLPT_PAST_EXAMS, ...aiGeneratedExams];
+  // Đề admin tự nhập từ Excel (trang Quản trị)
+  const [customExams, setCustomExams] = useState<DailyExam[]>([]);
+  useEffect(() => { fetch('/api/custom-exams').then(r => (r.ok ? r.json() : [])).then(d => { if (Array.isArray(d)) setCustomExams(d); }).catch(() => {}); }, []);
+
+  const rawAllExams: DailyExam[] = [...JLPT_PAST_EXAMS, ...customExams, ...aiGeneratedExams];
   // Đề do AI soạn giữ nguyên; đề có sẵn dưới 10 câu thì ẩn khỏi thư viện.
   const allExams: DailyExam[] = rawAllExams.map(ensureFullExamQuestions).filter(e => e.category === 'ai_generated' || e.category === 'mock_daily' || e.questions.length >= 10);
 

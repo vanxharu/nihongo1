@@ -28,5 +28,15 @@ test('authenticated API flow persists to Firebase and preserves response contrac
   const normal='fixture:'+JSON.stringify({uid:'normal',email:'normal@example.com',email_verified:true});assert.equal((await request('/api/admin/users',undefined,normal)).status,403);assert.equal((await request('/api/grammar/progress/user/api-owner',undefined,normal)).status,403);
   const learning=await request('/api/user/import-learning',{entries:[{key:'todaii_saved_words_v1',value:'[]',updatedAt:100}]});assert.equal(learning.status,200);const manifest=await request('/api/user/learning-state');assert.equal((await manifest.json()).entries[0].key,'todaii_saved_words_v1');
   const invalid=await request('/api/user/import-learning',{entries:[{key:'auth_token',value:'bad'}]});assert.equal(invalid.status,400);
+  // Đề tự nhập: lưu đề, tải audio 2 phần, đọc lại bằng Range; người thường không được nhập.
+  const exam={id:'custom_t',title:'T',level:'N4',questions:[{section:'choukai',question:'Q',options:['a','b'],correctIndex:1,audioUrl:'/api/exam-media/custom_t/a.mp3'}]};
+  assert.equal((await request('/api/admin/custom-exams/import',{exam},normal)).status,403);assert.equal((await request('/api/admin/custom-exams/import',{exam:{...exam,level:'X'}})).status,400);
+  assert.equal((await request('/api/admin/custom-exams/import',{exam})).status,200);assert.equal((await (await request('/api/custom-exams')).json())[0].questions[0].paperNo,1);
+  const C=512*1024,bytes=Buffer.alloc(C+100,7);bytes[C]=9;const media=(index:number,part:Buffer,extra:any={})=>request('/api/admin/exam-media',{exam:'custom_t',name:'a.mp3',mime:'audio/mpeg',size:bytes.length,count:2,index,base64:part.toString('base64'),...extra});
+  assert.equal((await media(0,bytes.subarray(0,C),{mime:'text/html'})).status,400);assert.equal((await media(0,bytes.subarray(0,10))).status,400);
+  assert.equal((await media(0,bytes.subarray(0,C))).status,200);assert.equal((await fetch(base+'/api/exam-media/custom_t/a.mp3')).status,404);assert.equal((await media(1,bytes.subarray(C))).status,200);
+  const first=await fetch(base+'/api/exam-media/custom_t/a.mp3',{headers:{Range:'bytes=0-'}});assert.equal(first.status,206);assert.equal(first.headers.get('content-range'),`bytes 0-${C-1}/${C+100}`);
+  const rest=await fetch(base+'/api/exam-media/custom_t/a.mp3',{headers:{Range:`bytes=${C}-`}});assert.equal(rest.status,206);assert.deepEqual(Buffer.concat([Buffer.from(await first.arrayBuffer()),Buffer.from(await rest.arrayBuffer())]),bytes);
+  assert.equal((await fetch(base+'/api/exam-media/custom_t/a.mp3',{headers:{Range:`bytes=${C+100}-`}})).status,416);
  }finally{await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });
