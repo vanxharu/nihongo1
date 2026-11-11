@@ -213,6 +213,7 @@ export interface DailyExam {
   thumbnailUrl?: string;
   questions: ExamQuestion[];
   durationMinutes: number;
+  sourcePaper?: { id: string; attemptId: string; mode: 'ALL' | ExamQuestion['section'] };
 }
 
 export interface ExamHistoryRecord {
