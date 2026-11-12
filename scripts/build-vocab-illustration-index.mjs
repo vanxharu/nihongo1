@@ -5,9 +5,15 @@ import { renameVocabularyAsset } from './rename-vocab-asset.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const images = [];
-for (const level of ['n4', 'n3']) {
+for (const level of ['n4', 'n3', 'n5']) {
   const source = await fs.readFile(path.join(root, `src/data/tango${level.toUpperCase()}Vocab.ts`), 'utf8');
-  const words = JSON.parse(source.slice(source.indexOf('= [') + 2, source.lastIndexOf(']') + 1));
+  const start = source.indexOf('= [') + 2;
+  const words = JSON.parse(source.slice(start, source.indexOf('\n];', start) + 2));
+  if (level === 'n3') {
+    const extra = await fs.readFile(path.join(root, 'src/data/tangoN3Extra.ts'), 'utf8');
+    const extraStart = extra.indexOf('= [') + 2;
+    words.push(...JSON.parse(extra.slice(extraStart, extra.indexOf('\n];', extraStart) + 2)));
+  }
   const directory = path.join(root, `public/vocabulary-illustrations/${level}`);
   await fs.mkdir(directory, { recursive: true });
   const files = new Set(await fs.readdir(directory));
