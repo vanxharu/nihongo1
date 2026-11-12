@@ -13,7 +13,17 @@ export interface N4QuestionContent {
   contextImages: N4QuestionImage[];
   sourcePage: number;
   visualChoices?: boolean;
+  promptBlocks: N4RichBlock[];
+  contextBlocks: N4RichBlock[];
+  optionRuns: N4RichRun[][];
 }
-// Cropped source regions preserve ruby, underlined target words, star positions and diagrams.
-// Choice strings retain source order; the original answer-key IDs are unchanged.
+export interface N4RichRun {
+  text: string;
+  ruby?: string;
+  underline?: boolean;
+  blank?: boolean;
+}
+export type N4RichBlock = { kind: 'paragraph'; runs: N4RichRun[] } | { kind: 'image'; image: N4QuestionImage };
+// Native text preserves source ruby, underlined targets and the four ordered star slots.
+// Images are limited to illustrations, charts and real grids; source answer IDs stay unchanged.
 export const N4_QUESTION_CONTENT = content as Record<string, N4QuestionContent>;
