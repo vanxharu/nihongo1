@@ -684,5 +684,677 @@
     "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: younger brother (of another person). Scene: An adult friend politely introduces their younger brother, a fully clothed school-age boy, to a visiting adult who smiles and waves gently. Younger brother central, ordinary family visit. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
     "reviewed": true,
     "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1293",
+    "word": "水玉",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: polka dot. Scene: A single simple knee-length dress on a clothes hanger covered with evenly spaced large round polka dots, dots very clear, white background. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_50",
+    "word": "いもうとさん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: younger sister (of another person). Scene: A visiting adult is introduced to a friend's younger sister, a smiling fully clothed school-age girl beside her adult sibling, younger sister central in a warm family visit. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1294",
+    "word": "しま",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: stripe. Scene: A single button-up shirt hanging neatly, covered with clear broad vertical stripes. Large simple garment, no labels, no brand. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_51",
+    "word": "ひとり",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: one person. Scene: Exactly ONE adult person standing alone smiling in an otherwise empty white scene, full body, simple oval ground shadow. No other people, figures, portraits or numbers. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1295",
+    "word": "たて",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: vertical. Scene: A close view of an adult hand holding a pencil drawing one very clear straight vertical line from top to bottom on a blank upright sheet, absolutely no writing or numbers. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_52",
+    "word": "ふたり",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: two people. Scene: Exactly TWO adult people standing side by side and smiling in an otherwise empty white scene, full body, distinct non-overlapping silhouettes. No other people, portraits or numbers. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1296",
+    "word": "横",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: horizontal. Scene: A close view of an adult hand holding a pencil drawing one clear straight horizontal line from left to right across a blank sheet, no writing or numbers. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_53",
+    "word": "さんにん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: three people. Scene: Exactly THREE adult people standing in one simple row, each smiling, full body, separate non-overlapping figures on a white background. No other people, portraits or numerals. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1297",
+    "word": "ななめ(な)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: diagonal. Scene: An adult noticing a rectangular framed mountain picture hung clearly diagonally crooked on a wall, one hand reaching to straighten it. Clearly slanted frame, no text. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_54",
+    "word": "よにん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: four people. Scene: Exactly FOUR adult people standing in a single row, full bodies, separate clear silhouettes, friendly smiles, plain everyday clothes. No other people, reflections, portraits or numerals. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1298",
+    "word": "幅",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: width. Scene: A table viewed slightly from above with an adult measuring its short width edge using a plain measuring tape stretched from one side to the other, tape has tiny tick marks only and NO numerals, width is visually emphasized. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_55",
+    "word": "ごにん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: five people. Scene: Exactly FIVE adult people standing side by side in one simple row with distinct non-overlapping bodies, friendly smiles, ordinary clothes, white background. No other people, reflections, portraits or numerals. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1299",
+    "word": "ストライプ",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: stripe. Scene: A single simple short-sleeve T-shirt on a hanger with thin evenly spaced horizontal stripes, thin stripe pattern highly visible, no brand or labels. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_56",
+    "word": "ろくにん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: six people. Scene: Exactly SIX adult people standing side by side in one simple row with separate non-overlapping silhouettes, friendly smiles, plain everyday clothes, white background. No other people, reflections, portraits or numerals. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1300",
+    "word": "無地",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: plain. Scene: A perfectly plain unpatterned short-sleeve T-shirt hanging on a rail, with a small floral skirt beside it as context, plain T-shirt central and larger, no marks or pattern on the shirt. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_57",
+    "word": "しち/ななにん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: seven people. Scene: Exactly SEVEN adult people standing side by side in one simple row with distinct separate non-overlapping silhouettes, friendly smiles, plain everyday clothes, white background. No other people, reflections, portraits or numerals. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1301",
+    "word": "シンプルな",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: simple. Scene: An adult wearing a very simple plain shirt and trousers, no decorative accessories, standing casually by a doorway ready to go out, clean understated outfit. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_58",
+    "word": "はちにん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: eight people. Scene: Exactly EIGHT adult people in two tidy rows of exactly four people each, all eight faces and bodies distinct and countable. Plain everyday clothes, friendly expressions, empty white background, no other figures. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1302",
+    "word": "真っ赤な",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: completely red. Scene: A bright vivid RED cardigan hanging neatly on a single hanger, entire cardigan a saturated unmistakable red. White background, gray outline. This word specifically means completely red, so the cardigan MUST be red; all other scene elements grayscale. Style: family-friendly Japanese textbook illustration, one vivid red cardigan with everything else black, white and gray, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_59",
+    "word": "く/きゅうにん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: nine people. Scene: Exactly NINE adult people in three tidy rows of exactly three people each, all nine faces and bodies distinct and countable. Plain everyday clothes, friendly expressions, empty white background, no other figures. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1303",
+    "word": "ばらばらな",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: separate, scattered. Scene: A single shirt laid neatly on a table with mismatched buttons of clearly different sizes and shapes, round, square and flower shaped buttons alternating irregularly. Inconsistent scattered designs are central. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_60",
+    "word": "じゅうにん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: ten people. Scene: Exactly TEN adult people arranged in two tidy rows of exactly five people each, all ten faces and bodies distinct and countable. Plain everyday clothes, friendly expressions, white background, no other figures. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1304",
+    "word": "すっきり[と](する)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: simple, neat. Scene: An adult wearing a neatly fitted clean simple suit, looking tidy and composed, brushing one sleeve, uncluttered simple background. Overall impression neat and streamlined. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_61",
+    "word": "なんにん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: how many people. Scene: Three adults standing together in background, and a fourth adult in foreground seen from behind counting them with fingers while tilting head inquisitively. A question about how many people, no question marks or text. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1305",
+    "word": "素敵な",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: wonderful, beautiful. Scene: An adult admiring a beautiful scarf with a simple graceful leaf pattern, holding it gently while smiling with delight, small decorative sparkles around scarf, elegant and tasteful. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_62",
+    "word": "おとな",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: adult. Scene: One mature adult woman in simple professional clothes standing confidently beside a small empty child's chair, clearly grown-up adult proportions, adult central, full body, white background. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1306",
+    "word": "印象",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: impression. Scene: Two adults meeting at an office entrance for the first time, one makes a courteous greeting while the other attentively observes and forms a first impression with thoughtful expression, no thought bubble. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_63",
+    "word": "こども",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: child. Scene: One cheerful school-age child in a plain sweater, long trousers and sneakers standing with a small backpack, clearly child proportions, wholesome neutral pose, white background. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1307",
+    "word": "外見",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: appearance, outer look. Scene: A neatly dressed adult looking at their outward appearance in a tall mirror, adjusting a jacket collar, reflection consistent, clear focus on external appearance, no words. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_64",
+    "word": "おとこの ひと",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: man. Scene: One friendly adult man with short hair, plain collared shirt and trousers, neutral standing pose, full body, simple white background, clear adult proportions. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1308",
+    "word": "様子",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: situation, condition. Scene: An adult friend gently checking another adult's condition, seated at a desk with shoulders slightly tired but smiling, supportive companion observing with kind attention, everyday scene. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_65",
+    "word": "おんなの ひと",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: woman. Scene: One friendly adult woman with shoulder-length hair, plain cardigan and trousers, neutral standing pose, full body, simple white background, clear adult proportions. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not a collage or grid of panels.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1309",
+    "word": "表情",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: expression. Scene: One cheerful child's face with a clearly expressive surprised-delighted look, raised eyebrows, bright wide eyes and open smile, head and shoulders in an ordinary sweater, neutral wholesome illustration. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_66",
+    "word": "おとこの こ",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: boy. Scene: One cheerful school-age boy with short hair in a plain sweater, long trousers and sneakers holding a small ball at his side, full body, simple white background. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1310",
+    "word": "姿",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: shape, figure. Scene: An adult standing at a window noticing the recognizable figure of a friend in a plain coat walking along the path outside, clear full human figure emphasized, simple scene. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_67",
+    "word": "おんなの こ",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: girl. Scene: One cheerful school-age girl with shoulder-length hair in a plain cardigan, long trousers and sneakers holding a small backpack, full body, simple white background. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1311",
+    "word": "雰囲気",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: atmosphere. Scene: A welcoming quiet café interior with two relaxed adult friends, small table, softly shaded hanging lamp and a potted plant, warm peaceful atmosphere conveyed entirely in grayscale. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_68",
+    "word": "くに",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: country. Scene: A simple globe on a stand beside an open atlas showing several clearly separated land regions, an adult's finger points to one region as a country, no labels, no letters or numbers. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1312",
+    "word": "幼い",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: very young, childish. Scene: A very young child with toddler proportions, in an ordinary sweater and long trousers, carefully stacking three large wooden blocks while seated safely on a rug, parent nearby, wholesome family scene. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_69",
+    "word": "ある",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: have/exists. Scene: A plain wooden table with a clearly visible book resting on top, an adult points to the book to indicate that it exists there, book has a completely blank cover, uncluttered. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1313",
+    "word": "かっこいい",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: cool, hip. Scene: A stylish adult man in a well-fitted plain casual jacket and trousers, standing confidently with relaxed friendly smile, neat hair, small decorative sparkle, no branding. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_70",
+    "word": "どちら",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: which. Scene: An adult holding two simple blank cards showing only two different landscape pictures, another adult tilts head thoughtfully and points toward one choice. Clearly asking which one, no lettering or question marks. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1314",
+    "word": "言葉づかい",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: way with words, word usage, way of speaking. Scene: Two adult coworkers speaking face to face; one uses an exaggerated loud impolite posture with open mouth and emphatic hand, the other looks uncomfortable. Focus on manner of speaking, no speech bubble, words or aggression. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_71",
+    "word": "〜から きました",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: came from. Scene: An adult traveler with a suitcase arriving through a station doorway, one simple curved arrow behind them pointing from a distant globe toward their present location, came from somewhere, no country labels. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1315",
+    "word": "上品な",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: elegant, refined. Scene: A refined adult woman in a simple modest blouse seated upright at a tea table, speaking gently with a small graceful open-hand gesture, friend listening, elegant courteous atmosphere. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_72",
+    "word": "〜じん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: person from ~ (nationality). Scene: An adult introducing themself with a hand on chest beside a globe and a small plain passport, simple outline of Great Britain in the background as a geographic cue, no flags, text, labels or logos. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1316",
+    "word": "下品な",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: vulgar, indecent. Scene: An adult eating messily at a dining table, cheeks full, a few crumbs and one spill on the table, companion looks mildly uncomfortable. Comical but respectful everyday poor table manners, no bodily fluids or grotesque content. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_73",
+    "word": "ちず",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: map. Scene: An adult holding an unfolded paper map with a simple recognizable outline of Japan and a few road lines only, examining the map, no labels, text or numbers. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One scene, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1317",
+    "word": "地味な",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: plain, subdued. Scene: An adult holding a very plain unadorned cardigan with simple trousers, subdued ordinary outfit, thoughtful expression, no decorative pattern, simple clothing shop context. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_74",
+    "word": "せかい",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: world. Scene: A globe showing the whole Earth beside an unfolded world map showing all continents, no borders or labels needed, a simple adult hand opens the map, clear whole-world concept. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1318",
+    "word": "派手な",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: extravagant, flashy. Scene: An adult woman wearing a flashy patterned jacket with oversized geometric shapes, large earrings and a decorative wide hat, confident ordinary standing pose, expressive extravagant fashion in grayscale, modest clothing. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_75",
+    "word": "にほん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Japan. Scene: Japan represented by a small Japanese flag with a clear red disc centered on white, a simple recognizable Mount Fuji and torii gate below, clean educational travel illustration, no text. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1319",
+    "word": "スマートな",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: stylish, slim. Scene: A stylish adult man in a well-fitted plain jacket politely holding a door open for another adult, poised graceful posture and neat silhouette, focus on stylish smooth manners. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_76",
+    "word": "インド",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: India. Scene: India represented by a small accurate Indian flag: horizontal saffron, white and green bands with navy wheel centered in white; simple recognizable Taj Mahal silhouette below. No lettering, educational travel illustration. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1320",
+    "word": "美人",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: beauty, beautiful woman. Scene: A beautiful adult woman with a gentle confident smile, neat shoulder-length hair and ordinary modest blouse, head and shoulders portrait, a few subtle sparkles, respectful and natural. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_77",
+    "word": "インドネシア",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Indonesia. Scene: Indonesia represented by a small Indonesian flag with exactly two equal horizontal bands: red on top, white below; a simple Borobudur-style stepped stupa temple below with a palm tree. No lettering, educational travel illustration. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1321",
+    "word": "ハンサムな",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: handsome. Scene: A handsome adult father in a neat plain shirt and jacket, his fully clothed school-age daughter smiles admiringly beside him, father central, wholesome family scene, subtle sparkle. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_78",
+    "word": "かんこく",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: South Korea. Scene: South Korea represented by a small accurate South Korean flag with white field, central red-over-blue taegeuk and four black trigrams, a simple traditional Korean palace gate below, no lettering. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1322",
+    "word": "不思議(な)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: wonderful, mysterious. Scene: An adult gazing curiously at an unexpected small light glowing softly from inside a closed translucent glass jar on a table, puzzled fascinated expression, harmless mysterious wonder, no text. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_79",
+    "word": "タイ",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Thailand. Scene: Thailand represented by a small accurate Thai flag: five horizontal bands red, white, blue, white, red with blue center band twice the height of each other stripe; simple Thai temple with pointed tiered roof below, no lettering. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1323",
+    "word": "普通(な)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: normal, regular. Scene: A simple ordinary bowl of ramen on a plain dining table, adult diner gives a neutral matter-of-fact expression, neither delighted nor unhappy, no extravagant toppings, normal regular meal. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_80",
+    "word": "たいわん",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Taiwan. Scene: Taiwan represented by a small accurate Taiwan flag with red field and a blue canton containing a white sun; a simple Taipei 101 tower below, no lettering or labels. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1324",
+    "word": "さわやかな",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: fresh, refreshing. Scene: An adult enjoying a fresh gentle breeze in a park, soft smile, eyes relaxed, leaves lightly fluttering and small motion strokes in air, refreshing peaceful feeling, ordinary clothes. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_81",
+    "word": "ちゅうごく",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: China. Scene: China represented by a small accurate Chinese flag with red field, one large yellow star and four smaller yellow stars; a simple recognizable Great Wall winding over a hill below, no lettering. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1325",
+    "word": "さっぱり(する)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: simple, frank. Scene: A refreshed adult after getting ready in the morning, fully dressed in a clean shirt and trousers, drying only their hair with a towel, relaxed bright smile near a bathroom doorway. No visible bathing, skin exposure or shower scene. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_82",
+    "word": "ネパール",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Nepal. Scene: Nepal: a clear crimson flag shaped as two stacked triangular pennants with dark blue border and white moon and sun symbols, beside a simple snowy Himalayan mountain and a small pagoda temple, clean educational travel illustration. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1326",
+    "word": "にっこり[と](する)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: smile, grin. Scene: A kind adult teacher greets another adult with a warm small closed-mouth smile and a gentle wave, close enough that the smile is central, plain classroom doorway, no board writing. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_83",
+    "word": "フィリピン",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Philippines. Scene: Philippines: a small accurate flag with blue upper stripe, red lower stripe, white triangle at hoist with golden sun and three golden stars, above simple stepped rice terraces and a palm tree, educational travel illustration. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1327",
+    "word": "にこにこ(する)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: smiling, beaming. Scene: One adult woman smiling broadly with eyes gently curved and cheeks raised, hands relaxed in front of her, cheerful beaming expression that dominates the illustration, plain ordinary sweater. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_84",
+    "word": "ベトナム",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Vietnam. Scene: Vietnam: a small red flag with one large yellow five-pointed star centered, above a simple Ha Long Bay scene of limestone islands and a small sightseeing boat. No labels or writing. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1328",
+    "word": "にやにや(する)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: grinning, smirk. Scene: One adult man with a small sly smirk, one corner of mouth raised, narrowed playful eyes, hand lightly under chin, ordinary clothes, mild expression only, no menace or disturbing content. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_85",
+    "word": "マレーシア",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Malaysia. Scene: Malaysia: the recognizable Petronas Twin Towers with connecting skybridge, a small tropical palm and a clean simplified outline of Malaysia's peninsula and Borneo regions beneath. Entire scene grayscale, no flag, no text. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1329",
+    "word": "いきいき[と](する)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: lively. Scene: A lively enthusiastic adult giving an energetic welcoming wave while gardening, bright eyes and cheerful active posture, a potted plant nearby, clear vitality and liveliness. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_86",
+    "word": "ミャンマー",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Myanmar, Burma. Scene: Myanmar: a small flag with three equal horizontal stripes yellow, green and red and a large white five-pointed star centered, above a simple Shwedagon-style tall stupa and two small surrounding stupas, educational travel illustration. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1330",
+    "word": "ぺらぺら[と]",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: fluently. Scene: An adult confidently conversing smoothly with two attentive international adult friends at a table, relaxed mouth and natural open hand gestures, a small globe nearby suggests language learning, no words or speech bubbles. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_87",
+    "word": "トルコ",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Turkey. Scene: Turkey: a small red flag with a white crescent opening toward a white five-pointed star, above a simple recognizable domed Istanbul mosque with minarets, educational travel illustration, no text. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1331",
+    "word": "表面",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: surface. Scene: A closeup of a whole round fruit with a clearly textured rough outer surface, an adult fingertip touching its skin, a cut half beside it showing smooth soft flesh, surface emphasized, no text. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_88",
+    "word": "オーストラリア",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Australia. Scene: Australia: a simple recognizable Sydney Opera House with sail-shaped roofs, a friendly kangaroo sitting beside a small outline of the Australian continent. Entire scene grayscale, educational travel illustration, no flag, no text. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1332",
+    "word": "立派な",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: splendid, elegant. Scene: An adult admiring a splendid large well-crafted wooden table in a tidy living room, beautifully curved solid legs and polished surface, table central and grand, restrained tasteful details. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_89",
+    "word": "ニュージーランド",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: New Zealand. Scene: New Zealand: a clear simple outline of the two main islands, a friendly kiwi bird with long thin bill beside a fern frond and snowy mountain in background. Entire scene grayscale, educational travel illustration, no flag, no text. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1333",
+    "word": "目立つ",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: to stand out. Scene: A small group of four adults in subdued plain clothes, one central adult wears a very conspicuous large geometric patterned coat and decorative hat and stands out clearly; others turn to notice, respectful scene. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_90",
+    "word": "アメリカ",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: United States of America. Scene: United States of America: a simple recognizable Statue of Liberty holding a torch, small New York skyline and a clean outline of the contiguous United States below. Entire scene grayscale, no flag or text. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1334",
+    "word": "きらきら(する)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: glitter, sparkle. Scene: A small faceted diamond on a plain display cushion with several crisp star-like glints around it, close-up sparkling gemstone, no person needed, no labels or brand. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_91",
+    "word": "カナダ",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Canada. Scene: Canada: an accurate Canadian flag with red vertical side bands, white center and a single red maple leaf, above a simple snowy mountain, pine tree and a friendly beaver. No labels or text. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1335",
+    "word": "ぴかぴか[と]",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: shining. Scene: A small decorated Christmas tree with many little lights shining brightly, simple strong white highlights and small glints, no writing or religious inscriptions, cozy minimal scene. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_92",
+    "word": "メキシコ",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Mexico. Scene: Mexico: a recognizable stepped Chichen Itza pyramid with a broad central staircase, a small agave plant and a simple outline of Mexico below. Entire scene grayscale, educational travel illustration, no flag or text. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1336",
+    "word": "異なる",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: to differ. Scene: Two similar plain teacups side by side on a table, one has a rounded handle and the other a square handle; an adult points to the clearly different handles, showing that they differ, no labels or letters. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_93",
+    "word": "ブラジル",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Brazil. Scene: Brazil: a simple recognizable Christ the Redeemer statue overlooking rounded Rio mountains, a small football beside a clean outline of Brazil below. Respectful educational travel illustration, entirely grayscale, no flag or text. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1337",
+    "word": "ぼんやり[と](する)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: dimly, faintly. Scene: An adult looking out a window toward a mountain barely visible as a faint light-gray silhouette through gentle mist, mountain deliberately dim and faint, adult foreground clear. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_94",
+    "word": "ロシア",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Russia. Scene: Russia: a small flag with three equal horizontal bands white on top, blue in middle and red at bottom, above recognizable onion-domed Saint Basil's Cathedral in grayscale, educational travel illustration, no lettering. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1338",
+    "word": "大型",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: large-size. Scene: A very large passenger bus parked safely beside a much smaller compact car, clear comparison emphasizing large-size bus, no passengers or road traffic, no labels or numerals. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_95",
+    "word": "イギリス",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Britain. Scene: Britain: a recognizable Big Ben clock tower and a classic double-decker bus, a simple outline of Great Britain below. Clock face has plain hands and tick marks only, no numbers. Entire scene grayscale, no flag or lettering. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1339",
+    "word": "多め(な)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: larger quantity. Scene: An adult pouring a generous extra quantity of milk from a small pitcher into coffee, pitcher and cup central, coffee now pale with plenty of milk, simple table, no spills or labels. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_96",
+    "word": "フランス",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: France. Scene: France: a small accurate French flag with equal vertical bands blue at hoist, white center and red at fly, above a simple recognizable Eiffel Tower and small baguette. Landmarks grayscale, no lettering. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1340",
+    "word": "大きめ(な)",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: larger size. Scene: An adult trying on a clearly slightly oversized jacket, sleeves extend beyond wrists and shoulders slightly broad, looking thoughtfully into a simple mirror, ordinary full clothing. Style: family-friendly Japanese textbook illustration, strictly black, white and gray only, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_97",
+    "word": "ドイツ",
+    "prompt": "Use case: illustration-story. Create ONE individual square Japanese vocabulary flashcard illustration. Meaning to convey: Germany. Scene: Germany: a small accurate German flag with three equal horizontal bands black, red and gold from top to bottom, above a simple recognizable Brandenburg Gate, landmarks grayscale, no lettering. Style: family-friendly Japanese textbook illustration, accurate flag colors only, all landmarks and other elements grayscale, thin gray outlines, sparse soft gray shading on white. Simple readable at 112px, generous margins, uncluttered. All people wear ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks. Text occupies 0% of image, under 25%. One coherent illustration, not collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
   }
 ]
