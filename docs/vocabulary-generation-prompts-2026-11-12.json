@@ -3372,5 +3372,677 @@
     "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"that\". Scene: Two adults stand side by side in the LEFT foreground. The speaking adult points toward a clearly visible book displayed on a small stand at the FAR RIGHT back of the room, well away from both people. Clear distant that book, generous floor gap. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
     "reviewed": true,
     "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1485",
+    "word": "障害",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"obstacle, impediment\". Scene: An adult walker encountering a fallen tree trunk blocking a garden path, calmly stepping over the low obstacle with one foot lifted safely. The obstruction is unmistakable and manageable. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_242",
+    "word": "どの",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"which\". Scene: An adult asking a librarian to identify one book among three different closed books on a table, open hand sweeping across the options and a thoughtful face. Focus on which book, no question marks. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1486",
+    "word": "上京",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"proceeding to the capital (Tokyo)\". Scene: An adult traveler with a suitcase arriving on a Tokyo railway platform, Tokyo Tower clearly visible outside in the city skyline. Arrival in the capital, no written city names or flags. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_243",
+    "word": "何",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"what\". Scene: An adult learner looking curiously at an unfamiliar simple object held out by a teacher, tilting their head and opening one palm in inquiry. The object is a small folded paper crane. Asking what it is, no text. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1487",
+    "word": "状況",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"state of affairs, situation\". Scene: A worksite supervisor reviewing the current situation from a safe observation point with a clipboard: a delivery truck waiting, boxes ready, and two adult workers discussing the work. Overall state of affairs shown coherently. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_244",
+    "word": "めいし",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"name card\". Scene: Two adult businesspeople politely exchanging small rectangular business cards with both hands. Cards contain only simple portrait silhouettes and faint horizontal graphic lines, no readable text. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1488",
+    "word": "正午",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"noon, mid-day\". Scene: An adult checking a large analog wall clock with both hands pointing exactly straight upward to twelve while bright midday sun shines through a window and lunch is set on a table. Clock has twelve tick marks, no numerals. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_245",
+    "word": "ケータイ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"cell phone\". Scene: One classic folding mobile phone opened to show a small screen and physical keypad, an adult hand holding it. All keypad buttons and screen blank, focus on an older cell phone. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1489",
+    "word": "常識",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"common sense\". Scene: An adult sensibly closing an open window as rain begins outside, keeping nearby books dry, with an obvious practical understanding of the situation. Calm everyday common sense, no text. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_246",
+    "word": "スマホ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"smartphone\". Scene: A single modern touchscreen smartphone held upright in an adult hand, screen showing a simple grid of unlettered generic app shapes and a camera pictogram. No branding or text. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1490",
+    "word": "少女",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"young girl\". Scene: A cheerful school-age girl in an ordinary long-sleeved shirt, knee-length skirt, leggings and sneakers gently playing with a ball in a park. Innocent everyday childhood, simple friendly scene. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_247",
+    "word": "でんち",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"battery\". Scene: Two ordinary cylindrical household batteries beside a small open battery compartment of a flashlight, an adult hand fitting one battery inside. Simple unmarked batteries, no brand or symbols. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1491",
+    "word": "症状",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"symptoms, condition\". Scene: A fully clothed adult sitting in a clinic waiting chair with a runny nose, a tissue in hand and slight fatigue while a doctor listens attentively. Gentle common cold symptoms, no graphic detail. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_248",
+    "word": "ノート",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"notebook\". Scene: A single spiral-bound notebook open on a desk with clean blank lined pages and a pencil beside it. Focus on the notebook, generous white margins. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1492",
+    "word": "生じる",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"to occur, to arise, to be generated\". Scene: A thin new crack forming in a dry clay flowerpot as an adult notices it with a concerned expression, a tiny separation line and small motion marks show a problem arising. No broken shards or danger. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_249",
+    "word": "かみ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"paper\". Scene: A neat stack of plain white paper on a desk with one loose sheet lifted by an adult hand, a gently curled corner showing thin paper texture. Simple object illustration. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1493",
+    "word": "上達",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"improvement, advance\". Scene: An adult practicing drawing at a desk, proudly showing a new well-drawn paper crane sketch beside earlier rough practice sheets with much simpler shaky sketches. Visible improvement through practice in one scene, no written scores. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_250",
+    "word": "てちょう",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"pocket notebook\". Scene: A compact pocket-size notebook partly tucked into an adult jacket pocket, the adult holding it open to blank lined pages with one hand. Size clearly much smaller than a regular notebook. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1494",
+    "word": "上等",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"first class, very good\". Scene: An adult shopkeeper proudly presenting a premium neatly wrapped gift box of beautiful fresh pears, careful arrangement and fine plain ribbon conveying excellent quality. No labels, no luxury logos. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_251",
+    "word": "ボールペン",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"ball point pen\". Scene: Close study of a single retractable ballpoint pen held above plain paper, shiny rounded tiny ballpoint tip clearly visible, clip and push button. No brand, no writing. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1495",
+    "word": "衝突",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"collision, conflict\". Scene: Two soft toy cars gently bumping nose to nose on a tabletop, slight harmless motion marks at contact, an adult hand moving one toy. Simple physical collision with no people hurt or real crash. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_252",
+    "word": "シャープペンシル",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"mechanical pencil\". Scene: A single mechanical pencil with a pocket clip and push button, a very thin graphite lead projecting from the metal tip, small clear tube of spare leads beside it. No branding or letters. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1496",
+    "word": "商人",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"trader, shopkeeper, merchant\". Scene: An adult merchant in an apron behind a market stall offering a basket of vegetables to a friendly customer, neatly arranged produce and a small cash tray. Focus on the shopkeeper. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_253",
+    "word": "えんぴつ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"pencil\". Scene: A single wooden graphite pencil with sharpened wood tip clearly visible, resting diagonally on blank paper, a small pencil sharpener and wood shaving beside it. No writing or brands. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1497",
+    "word": "承認",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"recognition, approval\". Scene: An adult supervisor smiling and giving a clear thumbs-up while stamping an unlettered document with a large circular check mark stamp; employee watches with relief. Approval granted. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_254",
+    "word": "けしごむ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"eraser\". Scene: A rectangular rubber eraser rubbing out a gray graphite line on white paper, an adult hand holding it and small eraser crumbs beside the clean erased area. No printed wrapper text. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1498",
+    "word": "少年",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"boys, juveniles\". Scene: A cheerful school-age boy fully dressed in a long-sleeved shirt, trousers and sneakers running after a ball on a safe park lawn. Innocent everyday childhood, simple clear focal figure. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_255",
+    "word": "パンチ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"hole punch\". Scene: A desktop paper hole punch pressing two round holes into a sheet of paper, adult hand on the lever and tiny paper circles visible in the tray. Focus on office hole punch, not a fist. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1499",
+    "word": "商売",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"trade, business, commerce\". Scene: Two adult shop owners exchanging a box of goods for blank banknotes across a small market counter, shelves of merchandise behind. Everyday buying and selling as a business. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_256",
+    "word": "ホッチキス",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"stapler\". Scene: A single ordinary office stapler joining a small stack of paper, an adult hand pressing the top down, a short strip of staples nearby. Clear stapler mechanism, no brand. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1500",
+    "word": "消費",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"consumption, expenditure\". Scene: An adult at home switching off an unused lamp while an unnumbered electricity meter with a rotating disk stands on the wall nearby. Reducing electricity consumption, clear household setting. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_257",
+    "word": "セロテープ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"cellophane tape\". Scene: A roll of transparent adhesive tape in a small desktop dispenser, an adult hand pulling a short transparent strip to seal a plain envelope. Clear glossy tape edges, no text. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1501",
+    "word": "賞品",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"prize, trophy\". Scene: A happy adult raffle winner receiving a large neatly wrapped prize box from an organizer at a community event, holding a small blank raffle ticket. The tangible prize object is the main focus, no trophy cup. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_258",
+    "word": "はさみ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"scissors\". Scene: A pair of ordinary rounded-tip household scissors lying open slightly on plain paper, two finger holes and overlapping metal blades clearly visible. Neutral stationery object, no people. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1502",
+    "word": "消防",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"fire fighting, fire department\". Scene: Two fully dressed adult firefighters in protective helmets and coats unrolling a hose beside a parked fire engine outside a fire station. Calm readiness for firefighting, no flames, victims or smoke. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_259",
+    "word": "はこ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"box\". Scene: A single empty cardboard box with four top flaps open, clear inside and outside faces, sitting on a white floor with soft shadow. No printing or labels. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1503",
+    "word": "女王",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"queen\". Scene: A kind fictional queen in a complete long royal dress and small crown waving warmly to a few fully dressed adult citizens from a palace balcony. Peaceful storybook royalty, no real person or national symbols. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_260",
+    "word": "コンピューター",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"computer\". Scene: A complete desktop computer on a plain desk, with tower unit, monitor, keyboard and mouse all clearly visible. Monitor blank, no branding or logos. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1504",
+    "word": "職",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"employment\". Scene: An adult job applicant at an employment office desk speaking with an advisor who offers a blank work application folder, a simple row of unlettered job notices behind. Seeking employment. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_261",
+    "word": "パソコン",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"personal computer\". Scene: A personal laptop computer open on a small home desk, an adult using its keyboard, simple mug and plant nearby. Clear personal computer for home use, blank screen. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1505",
+    "word": "職業",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"occupation, business\". Scene: An adult chef in a complete chef uniform and hat proudly standing at a professional kitchen counter preparing vegetables, focus on an identifiable person's occupation. Safe no knife in action. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_262",
+    "word": "インターネット",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"internet\". Scene: An adult using a laptop showing a simple globe pictogram with a few connected network nodes, small wireless router beside the laptop. Clear internet connectivity, no words or browser text. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1506",
+    "word": "食卓",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"dining table\". Scene: A family of four fully clothed sitting together around a clearly visible dining table laid with rice bowls and plates, enjoying an ordinary meal at home. Table and shared meal central. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_263",
+    "word": "しりょう",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"materials\". Scene: A neatly organized set of meeting materials on an office desk: folders, printed unlabeled bar charts, a few documents with gray lines, paper clips and a closed report binder. An adult hand arranges the documents. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1507",
+    "word": "植物",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"plant, vegetation\". Scene: Several healthy plants in a garden bed, a broad-leaf plant, fern and flowering shrub clearly showing leaves, stems and roots in soil, adult gardener watering gently. Focus on vegetation. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_264",
+    "word": "きる",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"cut\". Scene: An adult hand using rounded-tip scissors to cut a plain sheet of paper along a simple straight line, a separating strip curling away. Clear action of cutting paper safely. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1508",
+    "word": "食物",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"food, foodstuff\". Scene: A simple kitchen table with a basket of bread, fresh vegetables, fruit, rice bowl and eggs, varied edible foodstuffs clearly arranged as one still life. No labels, no packages with text. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_265",
+    "word": "つかう",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"use\". Scene: An adult using a watering can to water a potted plant, hand gripping the handle and water flowing from spout. Clear practical use of a tool, simple uncluttered scene. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1509",
+    "word": "食料",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"food\". Scene: An adult carrying two grocery bags full of vegetables, bread, eggs and fruit into a home kitchen, pantry shelf waiting behind. Food supplies purchased for daily life, no package labels. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_266",
+    "word": "何こ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"how many\". Scene: An adult learner looking at a small group of four erasers on a table, pointing from one eraser to the next while another adult waits for the count. Curious counting expression, no question marks. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1510",
+    "word": "食糧",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"provisions, rations\". Scene: A tidy store of staple food provisions: large sacks of rice and grain, a basket of potatoes and a few plain canned goods on a pantry shelf, an adult checking the stock. Focus on staple rations and stored provisions. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_267",
+    "word": "〜こ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"~ pieces\". Scene: An adult counting three separate apples on a table with three raised fingers, touching one apple with the other hand. Clear individual pieces of small objects, no written count. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1511",
+    "word": "書斎",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"study, den\". Scene: A cozy private study room with a wooden desk, reading lamp, full bookcase and an adult quietly reading in an armchair. Whole room visible, quiet home study rather than classroom. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_268",
+    "word": "何だい",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"how many\". Scene: An adult in a computer room pointing across two complete desktop computer stations with a curious counting expression while a staff member looks on. Counting machines, no question marks. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1512",
+    "word": "女子",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"woman, girl\". Scene: Three fully clothed female amateur athletes in modest tracksuits gathering on a sports field, one adult organizer waving them toward the start line. Positive women's sports group, no labels. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_269",
+    "word": "〜だい",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"~ units\". Scene: An adult warehouse worker counting three compact washing machines lined up together, holding up three fingers while checking the units. Identifiable machines as countable units, blank panels. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1513",
+    "word": "助手",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"helper, assistant\". Scene: An adult research assistant in a fully closed lab coat handing a tray of harmless samples to an adult scientist using a microscope. Clear supporting helper role, no chemicals or medical procedures. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_270",
+    "word": "何時",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"what time\". Scene: An adult asking another adult for the time, pointing to their own wristwatch with a curious face, the other showing an analog clock with hour hand at three and minute hand up. Twelve tick marks and no numerals. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1514",
+    "word": "徐々に",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"slowly, little by little\". Scene: Water slowly dripping from a small tap into a glass jar, the jar only partly filled and an adult patiently watching. A few separated drops and a faint earlier water-level line suggest gradual little-by-little progress. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_271",
+    "word": "何分",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"what time\". Scene: An adult pointing specifically to the minute display of a small digital desk clock reading exactly '6:20', another adult looking closely to answer the precise time. The digits are small and occupy under 1% of image area. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. Only the exact tiny text specified in the scene is allowed, under 1% of image area. No other words, letters, captions, logos, speech bubbles, watermarks or question marks. Always below 25% text. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1515",
+    "word": "署名",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"signature\". Scene: Close view of an adult hand signing a simple blank document with the small fictional handwritten name 'Haru' on a short signature line, pen tip touching the final stroke. Only this one tiny name, under 1% image area. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. Only the exact tiny text specified in the scene is allowed, under 1% of image area. No other words, letters, captions, logos, speech bubbles, watermarks or question marks. Always below 25% text. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_272",
+    "word": "〜時",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"~ hours\". Scene: An adult pointing at an analog teaching clock showing exactly three o'clock, a thick short hand pointing right and long hand up, twelve simple tick marks. Focus on the hour, no numerals or text. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1516",
+    "word": "書物",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"books\". Scene: An adult researcher carefully consulting a stack of substantial old hardbound books on a library reading desk, one volume open, books clearly the focal objects. Blank spines and gray lines on pages. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_273",
+    "word": "〜分",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"~ minutes\". Scene: An adult holding a small kitchen timer with an analog dial and a prominent minute hand, a cup of tea steeping beside it. Timer has five short ticks grouped along a highlighted arc, no digits, illustrating minutes of elapsed time. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1517",
+    "word": "女優",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"actress\". Scene: A fictional adult actress in an ordinary complete long dress performing a scene on a film set, a film camera on a tripod and an adult director nearby. Focus on the woman acting professionally, no celebrity resemblance. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_274",
+    "word": "半",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"half\". Scene: A round apple cleanly cut into exactly two equal halves, an adult hand selecting one half; a simple analog clock showing half past with minute hand down stands discreetly behind. Focus on one equal half, no knife visible. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1518",
+    "word": "処理",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"processing, treatment, disposition\". Scene: An adult office employee processing incoming files at a computer, moving one plain document from a full input tray to an orderly finished tray, simple progress bar on screen with no words. Clear handling and processing work. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_275",
+    "word": "〜ごろ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"around\". Scene: An adult preparing to leave home with a school bag, glancing at an analog clock showing roughly eight forty; a soft gray short arc near the minute hand suggests approximate time. Clock has tick marks without digits. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1519",
+    "word": "知らせ",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"notice\". Scene: An adult opening an envelope and reading a newly arrived letter with a delighted expression, a family member sharing the good news beside them. The letter contains only faint gray lines, no text. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_276",
+    "word": "ごぜん",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"a.m.\". Scene: An adult eating breakfast beside a window with the morning sun rising and birds outside; analog wall clock shows eight o'clock. Clear morning before noon, tick marks only. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1520",
+    "word": "尻",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"buttocks, bottom\". Scene: A fully clothed adult in ordinary loose trousers and a long-sleeved shirt sitting sideways on a chair; a small curved arrow points to the back pocket and seat area of the trousers to identify the body's bottom. Neutral educational pose, no exposed skin, no emphasis on body shape. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_277",
+    "word": "ごご",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"p.m.\". Scene: An adult having dinner by a window with moon and evening sky outside, an analog clock showing seven o'clock. Clear evening after noon, no written time. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1521",
+    "word": "知合い",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"acquaintance\". Scene: Two adult acquaintances unexpectedly recognizing each other at a train station and exchanging a friendly wave, each carrying their own bag and continuing separate journeys. Warm casual recognition. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_278",
+    "word": "いま",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"now\". Scene: An adult pointing to the present time on an analog desk clock while another adult immediately begins a task at a table, active here-and-now moment. Clock shows half past two with minute hand down, no numerals. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1522",
+    "word": "印",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"mark\". Scene: Close view of an adult hand adding one bold circular mark to a particular spot on an unlettered paper map using a pencil. The newly drawn mark is clear and central. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_279",
+    "word": "〜ぐらい",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"about ~\". Scene: An adult relaxing on a park bench with a small analog timer beside them, timer hand near the half-circle point and a soft short shaded arc indicating approximate duration. Resting for about half an hour, no text. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1523",
+    "word": "神経",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"nerve, sensitivity\". Scene: A simple neutral educational illustration of a fully clothed adult lightly touching a cold glass with one fingertip, with a thin branching gray nerve pathway drawn symbolically over the hand and forearm toward the elbow. No cutaway, no exposed tissue, no injury or pain, no labels. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_280",
+    "word": "〜時間",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"~ hours\". Scene: An adult studying at a desk beside a clear hourglass and an analog clock; a single thin circular arrow traces a full revolution of the clock's minute hand, illustrating a full hour of study. No numerals or letters. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1524",
+    "word": "信仰",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"(religious) faith, belief\". Scene: An adult woman in ordinary complete clothing quietly praying with closed eyes and hands together inside a peaceful temple, simple altar softly in background. Respectful personal religious faith, no slogans. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_281",
+    "word": "何時間",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"how many hours\". Scene: An adult asking a coworker about work duration by gesturing to a wall clock and a work schedule made of blank blocks, coworker holds up several fingers to answer. Clear asking how many hours, no written labels. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1525",
+    "word": "人工",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"artificial, man made, human work,\". Scene: Two adult landscape workers building a small artificial pond in a park, carefully placing a waterproof liner and smooth border stones in a newly dug shallow basin. Clearly human-made pond, safe calm work. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_282",
+    "word": "〜から",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"from\". Scene: An adult student beginning a lesson at a desk, looking at an analog clock showing eight o'clock. A simple blank daily schedule strip behind has an arrow emphasizing its LEFT starting edge. Beginning from a starting time. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1526",
+    "word": "深刻",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"serious\". Scene: Two adult building managers seriously inspecting a large ceiling water leak with several buckets beneath it, worried thoughtful expressions as they discuss the significant problem. No collapse or danger. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_283",
+    "word": "〜まで",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"to\". Scene: An adult office worker finishing work and closing a laptop while an analog clock shows five o'clock. A blank daily schedule strip behind has an arrow emphasizing its RIGHT ending edge. Until the ending time. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1527",
+    "word": "人種",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"race (of people)\". Scene: A small diverse group of adult friends with varied facial features, hair textures and grayscale skin tones sitting as equals around a shared table, warmly cooperating on a puzzle. Respectful human diversity, no labels or stereotypes. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_284",
+    "word": "友だち",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"friend\". Scene: Two adult friends happily walking together through a park, talking comfortably and sharing a snack bag, casual ordinary clothing. Warm friendship between equals. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1528",
+    "word": "人生",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"(human) life (e.g., conception to death)\". Scene: An elderly adult peacefully sharing a family photo album with a younger adult and a child at home, the open album showing small simple photos of childhood, adult work and family memories. One coherent family scene about a lifetime, not separate panels. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_285",
+    "word": "どんな",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"what kind of\". Scene: An adult choosing between three different potted plants with distinct shapes, asking a shopkeeper about their types with an open hand and curious expression. What kind of plant, no question marks. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1529",
+    "word": "親戚",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"relative(s)\". Scene: An extended family of grandparents, adult siblings and cousins happily gathered for a meal around a large table at home. Clearly relatives meeting together, fully dressed ordinary family. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_286",
+    "word": "人",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"person\". Scene: One ordinary friendly adult standing full length in simple everyday clothes, neutral welcoming pose, a few distant pedestrian silhouettes in a park background. A person as the focal subject. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1530",
+    "word": "新鮮",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"fresh\". Scene: An adult gardener holding a basket of freshly picked vegetables still with tiny dew drops and crisp leaves, a small garden bed behind. Clearly fresh produce, no spoilage. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_287",
+    "word": "しんせつな",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"kind\". Scene: A kind adult offering their bus seat to an elderly adult holding a cane, smiling gently and gesturing toward the free seat. Respectful helpful behavior, stationary bus. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1531",
+    "word": "身体",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"the body\". Scene: A fully clothed adult standing full length in a plain tracksuit, gently stretching both arms out to the sides, clear whole body from head to feet. Neutral educational depiction, no exposed anatomy. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_288",
+    "word": "みんな",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"everyone\". Scene: A teacher warmly gesturing toward ALL six fully clothed students gathered together for a group activity, every person visibly included in one large shared circle. Everyone participating. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n3_1532",
+    "word": "慎重",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"careful, prudent, cautious\". Scene: An adult driver wearing a seat belt, carefully checking both directions at a quiet intersection before proceeding, hands on wheel, alert calm expression. Vehicle clearly stopped at crossing, safe cautious driving. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
+  },
+  {
+    "id": "tango_n5_289",
+    "word": "元気な",
+    "prompt": "Use case: illustration-story. Asset: ONE individual square Japanese vocabulary flashcard for meaning \"energetic, fine, happy\". Scene: A healthy energetic elderly woman in a complete tracksuit enthusiastically walking in a park with a bright smile and lively arm movement. Vitality and feeling well, safe ordinary exercise. Style: family-friendly Japanese textbook illustration, thin gray outlines, strictly black white gray, white background, sparse soft shading. Readable at 112px with clear focal subject and generous margins. Everyone wears ordinary complete clothing. No words, letters, Japanese characters, numerals, captions, speech bubbles, logos, watermarks, or question marks. Intended text area 0%, always under 25%. One coherent illustration, not a collage or grid.",
+    "reviewed": true,
+    "mode": "built-in"
   }
 ]
