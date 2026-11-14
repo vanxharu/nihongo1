@@ -18214,6 +18214,342 @@
     "alt": "Minh họa ngữ cảnh của 演説"
   },
   {
+    "id": "tango_n3_1710",
+    "word": "老い",
+    "reading": "おい",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1710-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 老い"
+  },
+  {
+    "id": "tango_n3_1711",
+    "word": "追い付く",
+    "reading": "おいつく",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1711-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 追い付く"
+  },
+  {
+    "id": "tango_n3_1712",
+    "word": "王",
+    "reading": "おう",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1712-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 王"
+  },
+  {
+    "id": "tango_n3_1713",
+    "word": "応援",
+    "reading": "おうえん",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1713-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 応援"
+  },
+  {
+    "id": "tango_n3_1714",
+    "word": "王様",
+    "reading": "おうさま",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1714-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 王様"
+  },
+  {
+    "id": "tango_n3_1715",
+    "word": "王子",
+    "reading": "おうじ",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1715-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 王子"
+  },
+  {
+    "id": "tango_n3_1716",
+    "word": "応じる",
+    "reading": "おうじる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1716-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 応じる"
+  },
+  {
+    "id": "tango_n3_1717",
+    "word": "横断",
+    "reading": "おうだん",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1717-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 横断"
+  },
+  {
+    "id": "tango_n3_1718",
+    "word": "終える",
+    "reading": "おえる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1718-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 終える"
+  },
+  {
+    "id": "tango_n3_1719",
+    "word": "大いに",
+    "reading": "おおいに",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1719-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 大いに"
+  },
+  {
+    "id": "tango_n3_1720",
+    "word": "覆う",
+    "reading": "おおう",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1720-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 覆う"
+  },
+  {
+    "id": "tango_n3_1721",
+    "word": "大家",
+    "reading": "おおや",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1721-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 大家"
+  },
+  {
+    "id": "tango_n3_1722",
+    "word": "沖",
+    "reading": "おき",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1722-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 沖"
+  },
+  {
+    "id": "tango_n3_1723",
+    "word": "奥",
+    "reading": "おく",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1723-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 奥"
+  },
+  {
+    "id": "tango_n3_1724",
+    "word": "起こる",
+    "reading": "おこる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1724-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 起こる"
+  },
+  {
+    "id": "tango_n3_1725",
+    "word": "押える",
+    "reading": "おさえる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1725-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 押える"
+  },
+  {
+    "id": "tango_n3_1726",
+    "word": "収める",
+    "reading": "おさめる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1726-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 収める"
+  },
+  {
+    "id": "tango_n3_1727",
+    "word": "納める",
+    "reading": "おさめる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1727-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 納める"
+  },
+  {
+    "id": "tango_n3_1728",
+    "word": "治める",
+    "reading": "おさめる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1728-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 治める"
+  },
+  {
+    "id": "tango_n3_1729",
+    "word": "お辞儀",
+    "reading": "おじぎ",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1729-v1.webp",
+    "alt": "Minh họa ngữ cảnh của お辞儀"
+  },
+  {
+    "id": "tango_n3_1730",
+    "word": "お洒落",
+    "reading": "おしゃれ",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1730-v1.webp",
+    "alt": "Minh họa ngữ cảnh của お洒落"
+  },
+  {
+    "id": "tango_n3_1731",
+    "word": "お喋り",
+    "reading": "おしゃべり",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1731-v1.webp",
+    "alt": "Minh họa ngữ cảnh của お喋り"
+  },
+  {
+    "id": "tango_n3_1732",
+    "word": "汚染",
+    "reading": "おせん",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1732-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 汚染"
+  },
+  {
+    "id": "tango_n3_1733",
+    "word": "恐らく",
+    "reading": "おそらく",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1733-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 恐らく"
+  },
+  {
+    "id": "tango_n3_1734",
+    "word": "恐れる",
+    "reading": "おそれる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1734-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 恐れる"
+  },
+  {
+    "id": "tango_n3_1735",
+    "word": "教わる",
+    "reading": "おそわる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1735-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 教わる"
+  },
+  {
+    "id": "tango_n3_1736",
+    "word": "お互い",
+    "reading": "おたがい",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1736-v1.webp",
+    "alt": "Minh họa ngữ cảnh của お互い"
+  },
+  {
+    "id": "tango_n3_1737",
+    "word": "穏やか",
+    "reading": "おだやか",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1737-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 穏やか"
+  },
+  {
+    "id": "tango_n3_1738",
+    "word": "大人しい",
+    "reading": "おとなしい",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1738-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 大人しい"
+  },
+  {
+    "id": "tango_n3_1739",
+    "word": "劣る",
+    "reading": "おとる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1739-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 劣る"
+  },
+  {
+    "id": "tango_n3_1740",
+    "word": "鬼",
+    "reading": "おに",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1740-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 鬼"
+  },
+  {
+    "id": "tango_n3_1741",
+    "word": "帯",
+    "reading": "おび",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1741-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 帯"
+  },
+  {
+    "id": "tango_n3_1742",
+    "word": "お昼",
+    "reading": "おひる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1742-v1.webp",
+    "alt": "Minh họa ngữ cảnh của お昼"
+  },
+  {
+    "id": "tango_n3_1743",
+    "word": "オフィス",
+    "reading": "オフィス",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1743-v1.webp",
+    "alt": "Minh họa ngữ cảnh của オフィス"
+  },
+  {
+    "id": "tango_n3_1744",
+    "word": "溺れる",
+    "reading": "おぼれる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1744-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 溺れる"
+  },
+  {
+    "id": "tango_n3_1745",
+    "word": "お前",
+    "reading": "おまえ",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1745-v1.webp",
+    "alt": "Minh họa ngữ cảnh của お前"
+  },
+  {
+    "id": "tango_n3_1746",
+    "word": "お目に掛かる",
+    "reading": "おめにかかる",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1746-v1.webp",
+    "alt": "Minh họa ngữ cảnh của お目に掛かる"
+  },
+  {
+    "id": "tango_n3_1747",
+    "word": "思い付く",
+    "reading": "おもいつく",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1747-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 思い付く"
+  },
+  {
+    "id": "tango_n3_1748",
+    "word": "思い出",
+    "reading": "おもいで",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1748-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 思い出"
+  },
+  {
+    "id": "tango_n3_1749",
+    "word": "主に",
+    "reading": "おもに",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1749-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 主に"
+  },
+  {
+    "id": "tango_n3_1750",
+    "word": "思わず",
+    "reading": "おもわず",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1750-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 思わず"
+  },
+  {
+    "id": "tango_n3_1751",
+    "word": "泳ぎ",
+    "reading": "およぎ",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1751-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 泳ぎ"
+  },
+  {
+    "id": "tango_n3_1752",
+    "word": "及ぼす",
+    "reading": "およぼす",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1752-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 及ぼす"
+  },
+  {
+    "id": "tango_n3_1753",
+    "word": "下す",
+    "reading": "おろす",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1753-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 下す"
+  },
+  {
+    "id": "tango_n3_1754",
+    "word": "降ろす",
+    "reading": "おろす",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1754-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 降ろす"
+  },
+  {
+    "id": "tango_n3_1755",
+    "word": "卸す",
+    "reading": "おろす",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1755-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 卸す"
+  },
+  {
+    "id": "tango_n3_1756",
+    "word": "恩",
+    "reading": "おん",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1756-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 恩"
+  },
+  {
+    "id": "tango_n3_1757",
+    "word": "温暖",
+    "reading": "おんだん",
+    "src": "/vocabulary-illustrations/n3/tango_n3_1757-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 温暖"
+  },
+  {
     "id": "tango_n5_1",
     "word": "わたし",
     "reading": "わたし",
@@ -21481,5 +21817,341 @@
     "reading": "うどん",
     "src": "/vocabulary-illustrations/n5/tango_n5_467-v1.webp",
     "alt": "Minh họa ngữ cảnh của うどん"
+  },
+  {
+    "id": "tango_n5_468",
+    "word": "そば",
+    "reading": "そば",
+    "src": "/vocabulary-illustrations/n5/tango_n5_468-v1.webp",
+    "alt": "Minh họa ngữ cảnh của そば"
+  },
+  {
+    "id": "tango_n5_469",
+    "word": "てんぷら",
+    "reading": "てんぷら",
+    "src": "/vocabulary-illustrations/n5/tango_n5_469-v1.webp",
+    "alt": "Minh họa ngữ cảnh của てんぷら"
+  },
+  {
+    "id": "tango_n5_470",
+    "word": "すきやき",
+    "reading": "すきやき",
+    "src": "/vocabulary-illustrations/n5/tango_n5_470-v1.webp",
+    "alt": "Minh họa ngữ cảnh của すきやき"
+  },
+  {
+    "id": "tango_n5_471",
+    "word": "さしみ",
+    "reading": "さしみ",
+    "src": "/vocabulary-illustrations/n5/tango_n5_471-v1.webp",
+    "alt": "Minh họa ngữ cảnh của さしみ"
+  },
+  {
+    "id": "tango_n5_472",
+    "word": "カレーライス",
+    "reading": "カレーライス",
+    "src": "/vocabulary-illustrations/n5/tango_n5_472-v1.webp",
+    "alt": "Minh họa ngữ cảnh của カレーライス"
+  },
+  {
+    "id": "tango_n5_473",
+    "word": "ぎゅうどん",
+    "reading": "ぎゅうどん",
+    "src": "/vocabulary-illustrations/n5/tango_n5_473-v1.webp",
+    "alt": "Minh họa ngữ cảnh của ぎゅうどん"
+  },
+  {
+    "id": "tango_n5_474",
+    "word": "[お]すし",
+    "reading": "おすし",
+    "src": "/vocabulary-illustrations/n5/tango_n5_474-v1.webp",
+    "alt": "Minh họa ngữ cảnh của [お]すし"
+  },
+  {
+    "id": "tango_n5_475",
+    "word": "ケーキ",
+    "reading": "ケーキ",
+    "src": "/vocabulary-illustrations/n5/tango_n5_475-v1.webp",
+    "alt": "Minh họa ngữ cảnh của ケーキ"
+  },
+  {
+    "id": "tango_n5_476",
+    "word": "アイスクリーム",
+    "reading": "アイスクリーム",
+    "src": "/vocabulary-illustrations/n5/tango_n5_476-v1.webp",
+    "alt": "Minh họa ngữ cảnh của アイスクリーム"
+  },
+  {
+    "id": "tango_n5_477",
+    "word": "とる",
+    "reading": "とる",
+    "src": "/vocabulary-illustrations/n5/tango_n5_477-v1.webp",
+    "alt": "Minh họa ngữ cảnh của とる"
+  },
+  {
+    "id": "tango_n5_478",
+    "word": "さとう",
+    "reading": "さとう",
+    "src": "/vocabulary-illustrations/n5/tango_n5_478-v1.webp",
+    "alt": "Minh họa ngữ cảnh của さとう"
+  },
+  {
+    "id": "tango_n5_479",
+    "word": "しお",
+    "reading": "しお",
+    "src": "/vocabulary-illustrations/n5/tango_n5_479-v1.webp",
+    "alt": "Minh họa ngữ cảnh của しお"
+  },
+  {
+    "id": "tango_n5_480",
+    "word": "しょうゆ",
+    "reading": "しょうゆ",
+    "src": "/vocabulary-illustrations/n5/tango_n5_480-v1.webp",
+    "alt": "Minh họa ngữ cảnh của しょうゆ"
+  },
+  {
+    "id": "tango_n5_481",
+    "word": "ニョクマム",
+    "reading": "ニョクマム",
+    "src": "/vocabulary-illustrations/n5/tango_n5_481-v1.webp",
+    "alt": "Minh họa ngữ cảnh của ニョクマム"
+  },
+  {
+    "id": "tango_n5_482",
+    "word": "ナンプラー",
+    "reading": "ナンプラー",
+    "src": "/vocabulary-illustrations/n5/tango_n5_482-v1.webp",
+    "alt": "Minh họa ngữ cảnh của ナンプラー"
+  },
+  {
+    "id": "tango_n5_483",
+    "word": "何",
+    "reading": "なに",
+    "src": "/vocabulary-illustrations/n5/tango_n5_483-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 何"
+  },
+  {
+    "id": "tango_n5_484",
+    "word": "何か",
+    "reading": "なにか",
+    "src": "/vocabulary-illustrations/n5/tango_n5_484-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 何か"
+  },
+  {
+    "id": "tango_n5_485",
+    "word": "しょくじ(する)",
+    "reading": "しょくじ",
+    "src": "/vocabulary-illustrations/n5/tango_n5_485-v1.webp",
+    "alt": "Minh họa ngữ cảnh của しょくじ(する)"
+  },
+  {
+    "id": "tango_n5_486",
+    "word": "ゆうめいな",
+    "reading": "ゆうめいな",
+    "src": "/vocabulary-illustrations/n5/tango_n5_486-v1.webp",
+    "alt": "Minh họa ngữ cảnh của ゆうめいな"
+  },
+  {
+    "id": "tango_n5_487",
+    "word": "入る",
+    "reading": "はいる",
+    "src": "/vocabulary-illustrations/n5/tango_n5_487-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 入る"
+  },
+  {
+    "id": "tango_n5_488",
+    "word": "レストラン",
+    "reading": "レストラン",
+    "src": "/vocabulary-illustrations/n5/tango_n5_488-v1.webp",
+    "alt": "Minh họa ngữ cảnh của レストラン"
+  },
+  {
+    "id": "tango_n5_489",
+    "word": "しょくどう",
+    "reading": "しょくどう",
+    "src": "/vocabulary-illustrations/n5/tango_n5_489-v1.webp",
+    "alt": "Minh họa ngữ cảnh của しょくどう"
+  },
+  {
+    "id": "tango_n5_490",
+    "word": "ていしょく",
+    "reading": "ていしょく",
+    "src": "/vocabulary-illustrations/n5/tango_n5_490-v1.webp",
+    "alt": "Minh họa ngữ cảnh của ていしょく"
+  },
+  {
+    "id": "tango_n5_491",
+    "word": "きっさてん",
+    "reading": "きっさてん",
+    "src": "/vocabulary-illustrations/n5/tango_n5_491-v1.webp",
+    "alt": "Minh họa ngữ cảnh của きっさてん"
+  },
+  {
+    "id": "tango_n5_492",
+    "word": "〜で",
+    "reading": "〜で",
+    "src": "/vocabulary-illustrations/n5/tango_n5_492-v1.webp",
+    "alt": "Minh họa ngữ cảnh của 〜で"
+  },
+  {
+    "id": "tango_n5_493",
+    "word": "はし",
+    "reading": "はし",
+    "src": "/vocabulary-illustrations/n5/tango_n5_493-v1.webp",
+    "alt": "Minh họa ngữ cảnh của はし"
+  },
+  {
+    "id": "tango_n5_494",
+    "word": "スプーン",
+    "reading": "スプーン",
+    "src": "/vocabulary-illustrations/n5/tango_n5_494-v1.webp",
+    "alt": "Minh họa ngữ cảnh của スプーン"
+  },
+  {
+    "id": "tango_n5_495",
+    "word": "フォーク",
+    "reading": "フォーク",
+    "src": "/vocabulary-illustrations/n5/tango_n5_495-v1.webp",
+    "alt": "Minh họa ngữ cảnh của フォーク"
+  },
+  {
+    "id": "tango_n5_496",
+    "word": "ナイフ",
+    "reading": "ナイフ",
+    "src": "/vocabulary-illustrations/n5/tango_n5_496-v1.webp",
+    "alt": "Minh họa ngữ cảnh của ナイフ"
+  },
+  {
+    "id": "tango_n5_497",
+    "word": "さら",
+    "reading": "さら",
+    "src": "/vocabulary-illustrations/n5/tango_n5_497-v1.webp",
+    "alt": "Minh họa ngữ cảnh của さら"
+  },
+  {
+    "id": "tango_n5_498",
+    "word": "ちゃわん",
+    "reading": "ちゃわん",
+    "src": "/vocabulary-illustrations/n5/tango_n5_498-v1.webp",
+    "alt": "Minh họa ngữ cảnh của ちゃわん"
+  },
+  {
+    "id": "tango_n5_499",
+    "word": "いらっしゃいませ。",
+    "reading": "いらっしゃいませ",
+    "src": "/vocabulary-illustrations/n5/tango_n5_499-v1.webp",
+    "alt": "Minh họa ngữ cảnh của いらっしゃいませ。"
+  },
+  {
+    "id": "tango_n5_500",
+    "word": "ごちゅうもんは?",
+    "reading": "ごちゅうもんは",
+    "src": "/vocabulary-illustrations/n5/tango_n5_500-v1.webp",
+    "alt": "Minh họa ngữ cảnh của ごちゅうもんは?"
+  },
+  {
+    "id": "tango_n5_501",
+    "word": "これで おねがいします。",
+    "reading": "これでおねがいします",
+    "src": "/vocabulary-illustrations/n5/tango_n5_501-v1.webp",
+    "alt": "Minh họa ngữ cảnh của これで おねがいします。"
+  },
+  {
+    "id": "tango_n5_502",
+    "word": "ほかに",
+    "reading": "ほかに",
+    "src": "/vocabulary-illustrations/n5/tango_n5_502-v1.webp",
+    "alt": "Minh họa ngữ cảnh của ほかに"
+  },
+  {
+    "id": "tango_n5_503",
+    "word": "べつべつに",
+    "reading": "べつべつに",
+    "src": "/vocabulary-illustrations/n5/tango_n5_503-v1.webp",
+    "alt": "Minh họa ngữ cảnh của べつべつに"
+  },
+  {
+    "id": "tango_n5_504",
+    "word": "どう",
+    "reading": "どう",
+    "src": "/vocabulary-illustrations/n5/tango_n5_504-v1.webp",
+    "alt": "Minh họa ngữ cảnh của どう"
+  },
+  {
+    "id": "tango_n5_505",
+    "word": "あまい",
+    "reading": "あまい",
+    "src": "/vocabulary-illustrations/n5/tango_n5_505-v1.webp",
+    "alt": "Minh họa ngữ cảnh của あまい"
+  },
+  {
+    "id": "tango_n5_506",
+    "word": "からい",
+    "reading": "からい",
+    "src": "/vocabulary-illustrations/n5/tango_n5_506-v1.webp",
+    "alt": "Minh họa ngữ cảnh của からい"
+  },
+  {
+    "id": "tango_n5_507",
+    "word": "おいしい",
+    "reading": "おいしい",
+    "src": "/vocabulary-illustrations/n5/tango_n5_507-v1.webp",
+    "alt": "Minh họa ngữ cảnh của おいしい"
+  },
+  {
+    "id": "tango_n5_508",
+    "word": "ぜんぶ",
+    "reading": "ぜんぶ",
+    "src": "/vocabulary-illustrations/n5/tango_n5_508-v1.webp",
+    "alt": "Minh họa ngữ cảnh của ぜんぶ"
+  },
+  {
+    "id": "tango_n5_509",
+    "word": "じぶんで",
+    "reading": "じぶんで",
+    "src": "/vocabulary-illustrations/n5/tango_n5_509-v1.webp",
+    "alt": "Minh họa ngữ cảnh của じぶんで"
+  },
+  {
+    "id": "tango_n5_510",
+    "word": "おなかが すく",
+    "reading": "おなかがすく",
+    "src": "/vocabulary-illustrations/n5/tango_n5_510-v1.webp",
+    "alt": "Minh họa ngữ cảnh của おなかが すく"
+  },
+  {
+    "id": "tango_n5_511",
+    "word": "のどが かわく",
+    "reading": "のどがかわく",
+    "src": "/vocabulary-illustrations/n5/tango_n5_511-v1.webp",
+    "alt": "Minh họa ngữ cảnh của のどが かわく"
+  },
+  {
+    "id": "tango_n5_512",
+    "word": "いっぱいな",
+    "reading": "いっぱいな",
+    "src": "/vocabulary-illustrations/n5/tango_n5_512-v1.webp",
+    "alt": "Minh họa ngữ cảnh của いっぱいな"
+  },
+  {
+    "id": "tango_n5_513",
+    "word": "いかがですか",
+    "reading": "いかがですか",
+    "src": "/vocabulary-illustrations/n5/tango_n5_513-v1.webp",
+    "alt": "Minh họa ngữ cảnh của いかがですか"
+  },
+  {
+    "id": "tango_n5_514",
+    "word": "もう いっぱい",
+    "reading": "もういっぱい",
+    "src": "/vocabulary-illustrations/n5/tango_n5_514-v1.webp",
+    "alt": "Minh họa ngữ cảnh của もう いっぱい"
+  },
+  {
+    "id": "tango_n5_515",
+    "word": "けっこうです",
+    "reading": "けっこうです",
+    "src": "/vocabulary-illustrations/n5/tango_n5_515-v1.webp",
+    "alt": "Minh họa ngữ cảnh của けっこうです"
   }
 ]
