@@ -4,6 +4,7 @@ The word side of a flashcard renders a local illustration above its Japanese wor
 
 ## Assets and coverage
 
+- Completed coverage (2026-11-15): N3 1,782/1,782; N4 894/894; N5 1,046/1,046. Every current vocabulary ID has a local illustration.
 - Source vocabulary: `src/data/tangoN3Vocab.ts` and `src/data/tangoN3Extra.ts` (1,782 items), `src/data/tangoN4Vocab.ts` (894 items), and `src/data/tangoN5Vocab.ts` (1,046 items).
 - Shipped images: `public/vocabulary-illustrations/<level>/tango_<level>_<number>[-v<version>].webp` for `n3`, `n4` and `n5`.
 - Image index: `src/data/vocabularyIllustrations.json`. Its entry count is the actual completed coverage, not the full vocabulary count.
