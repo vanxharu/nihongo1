@@ -10,9 +10,11 @@ import { accountAvatar } from '../contexts/AuthContext';
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Màn chặn đăng nhập: không có nút đóng, không đóng bằng Esc. */
+  required?: boolean;
 }
 
-export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
+export default function AuthModal({ isOpen, onClose, required = false }: AuthModalProps) {
   const { user, login, loginWithGoogle, register, lastAuthError, clearAuthError } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [identifier, setIdentifier] = useState('');
@@ -42,7 +44,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
     }
   }, [lastAuthError, currentHostname]);
 
-  const dialogRef = useDialogFocus(isOpen, () => { clearAuthError(); onClose(); });
+  const dialogRef = useDialogFocus(isOpen, () => { if (required) return; clearAuthError(); onClose(); });
   if (!isOpen) return null;
 
   const handleCopyHostname = () => {
@@ -129,11 +131,11 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
       >
       <div key={shake} className={`u062${shake ? ' shake' : ''}${welcome ? ' is-in' : ''}`}>
         <div className="u062-pane u062-login">
-        <button type="button" onClick={handleClose} aria-label="Đóng" className="u062-x"><X className="w-5 h-5" /></button>
+        {!required && <button type="button" onClick={handleClose} aria-label="Đóng" className="u062-x"><X className="w-5 h-5" /></button>}
 
         <div className="u062-head">
           <div className="flex justify-center"><JpStudyLogo size="lg" layout="vertical" dark={false} showSubtitle={false} /></div>
-          <p>{isLogin ? 'Đăng nhập để đồng bộ tiến trình học trên mọi thiết bị.' : 'Tạo tài khoản để lưu từ vựng, ngữ pháp, chữ Hán và tiến độ học.'}</p>
+          <p>{required && isLogin ? 'Đăng nhập để vào trang học.' : isLogin ? 'Đăng nhập để đồng bộ tiến trình học trên mọi thiết bị.' : 'Tạo tài khoản để lưu từ vựng, ngữ pháp, chữ Hán và tiến độ học.'}</p>
         </div>
 
         <div className="u062-tabs" role="tablist">
