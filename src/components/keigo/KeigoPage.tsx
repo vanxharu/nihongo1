@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BookOpen, Check, ChevronDown, ExternalLink, Eye, EyeOff, HandHeart, MessagesSquare, Volume2, X } from 'lucide-react';
 import {
-  KEIGO_CONFUSIONS, KEIGO_DECISION, KEIGO_RULES, KEIGO_SITUATIONS, KEIGO_SOURCE, KEIGO_TIPS, KEIGO_TYPES, KEIGO_VERBS, VERB_COLUMNS,
+  KEIGO_CONFUSIONS, KEIGO_DECISION, KEIGO_LINE_VI, KEIGO_RULES, KEIGO_SITUATIONS, KEIGO_SOURCE, KEIGO_TIPS, KEIGO_TYPES, KEIGO_VERBS, VERB_COLUMNS,
   type KeigoExample,
 } from '../../data/keigo';
 import { AskKeigoAiButton, KeigoAssistantProvider } from './KeigoAssistant';
@@ -266,11 +266,22 @@ function Situations() {
           </div>
           <Vi className="text-sm leading-loose text-[var(--ui-muted)]"><R text={s.vi} /></Vi>
           <ul className="space-y-1.5">
-            {s.bad && <li className="flex items-start gap-2"><X className="mt-2 h-4 w-4 shrink-0 text-[var(--ui-error)]" /><span lang="ja" className="font-jp text-[15px] leading-loose text-[var(--ui-error)]"><R text={s.bad} /></span></li>}
+            {s.bad && (
+              <li className="flex items-start gap-2">
+                <X className="mt-2 h-4 w-4 shrink-0 text-[var(--ui-error)]" />
+                <div className="min-w-0 flex-1">
+                  <span lang="ja" className="font-jp text-[15px] leading-loose text-[var(--ui-error)]"><R text={s.bad} /></span>
+                  {KEIGO_LINE_VI[s.bad] && <Vi className="text-[13px] text-[var(--ui-muted)]">{KEIGO_LINE_VI[s.bad]}</Vi>}
+                </div>
+              </li>
+            )}
             {s.good.map(g => (
               <li key={g} className="flex items-start gap-2">
                 <Check className="mt-2 h-4 w-4 shrink-0 text-[var(--ui-success)]" />
-                <span lang="ja" className="flex-1 font-jp text-[15px] leading-loose"><R text={g} /></span>
+                <div className="min-w-0 flex-1">
+                  <span lang="ja" className="font-jp text-[15px] leading-loose"><R text={g} /></span>
+                  {KEIGO_LINE_VI[g] && <Vi className="text-[13px] text-[var(--ui-muted)]">{KEIGO_LINE_VI[g]}</Vi>}
+                </div>
                 <Speak text={g} small />
               </li>
             ))}

@@ -104,3 +104,9 @@ test('furigana: ngoặc {…} thiếu cách đọc từ AI không hiện ra màn
   const html = renderToStaticMarkup(React.createElement(R, { text: '{謙譲語Ⅰ} và {伺|うかが}う' }));
   assert.ok(!html.includes('{') && html.includes('謙譲語Ⅰ') && html.includes('<rt'));
 });
+
+import { KEIGO_LINE_VI } from '../src/data/keigo';
+
+test('tình huống: mọi cách nói ✗ / ✓ đều có nghĩa tiếng Việt', () => {
+  for (const s of KEIGO_SITUATIONS) for (const line of [s.bad, ...s.good].filter(Boolean) as string[]) assert.ok(KEIGO_LINE_VI[line], `${s.id}: ${line}`);
+});
