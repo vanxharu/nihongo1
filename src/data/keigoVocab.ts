@@ -1,4 +1,5 @@
 import type { VocabularyItem } from '../types';
+import { conjugate, verbGroup } from './verbConjugation';
 
 // Bộ thẻ Kính ngữ cho màn hình Từ vựng (/kinh-ngu). Chia bài theo loại kính ngữ của 『敬語の指針』.
 // Câu ví dụ: ưu tiên 指針 (文化庁, 政府標準利用規約 – tương thích CC BY 4.0); 指針 không có thì lấy câu thật
@@ -141,9 +142,29 @@ export const KEIGO_EXAMPLE_SOURCE = (src: string) => {
   return `Tatoeba #${id}${by && by !== '\\N' ? ` · ${by}` : ''} (CC BY 2.0 FR)`;
 };
 
+// Thẻ hiện thể ます (người học quen thể lịch sự trước); thể từ điển giữ ở dictKanji/dictKana cho chế độ Chia từ.
+const PATTERN_MASU: Record<string, string> = {
+  'お……になる': 'お……になります', 'ご……になる': 'ご……になります', '……れる・……られる': '……れます・……られます',
+  '……なさる': '……なさいます', 'お……ください': 'お……ください', 'ご……くださる': 'ご……くださいます', 'お……する': 'お……します',
+  'ご……する': 'ご……します', 'お……申し上げる': 'お……申し上げます', 'お……いたす': 'お……いたします', 'ご……いただく': 'ご……いただきます',
+  '……させていただく': '……させていただきます', '……でいらっしゃる': '……でいらっしゃいます', '御存じだ': '御存じです',
+};
+const PATTERN_MASU_KANA: Record<string, string> = { 'お……もうしあげる': 'お……もうしあげます', 'ごぞんじだ': 'ごぞんじです' };
+
+export function keigoMasu(kanji: string, kana: string, pos: string): { kanji: string; kana: string } {
+  if (pos === '動') {
+    const g = verbGroup(kanji, kana);
+    return { kanji: conjugate(kanji, g, 'masu', true), kana: conjugate(kana, g, 'masu') };
+  }
+  return { kanji: PATTERN_MASU[kanji] ?? kanji, kana: PATTERN_MASU_KANA[kana] ?? PATTERN_MASU[kana] ?? kana };
+}
+
 export const KEIGO_VOCABULARY: VocabularyItem[] = LESSONS.flatMap((lesson, l) => {
   const lessonName = `Bài ${l + 1}: ${lesson.vi}`;
-  return lesson.words.map(([kanji, hiragana, meaning, partOfSpeech, exampleSentence, exampleTranslation, src, notes], i) => ({
+  return lesson.words.map(([dictKanji, dictKana, meaning, partOfSpeech, exampleSentence, exampleTranslation, src, notes], i) => {
+    const { kanji, kana: hiragana } = keigoMasu(dictKanji, dictKana, partOfSpeech);
+    const changed = kanji !== dictKanji;
+    return {
     id: `kg_c${l + 1}_${i + 1}`,
     lessonId: `kg_c${l + 1}`,
     lessonName,
@@ -152,7 +173,9 @@ export const KEIGO_VOCABULARY: VocabularyItem[] = LESSONS.flatMap((lesson, l) =>
     section: lessonName,
     kanji,
     hiragana,
-    meaning,
+    dictKanji,
+    dictKana,
+    meaning: changed ? `${meaning} · thể từ điển: ${dictKanji}` : meaning,
     partOfSpeech,
     exampleSentence,
     exampleTranslation,
@@ -161,5 +184,6 @@ export const KEIGO_VOCABULARY: VocabularyItem[] = LESSONS.flatMap((lesson, l) =>
     // shortcut: như bộ Công sở, gắn N3 chỉ để khớp kiểu cấp JLPT; bộ này không lọc theo cấp.
     level: 'N3',
     curriculum: 'tango',
-  } as VocabularyItem));
+  } as VocabularyItem;
+  });
 });

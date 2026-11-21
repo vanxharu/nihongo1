@@ -82,7 +82,7 @@ function renderWordWithFuriganaInternal(
 ) {
   if (!kanji) {
     return (
-      <span lang="ja" className="text-xl sm:text-2xl font-bold tracking-wide font-display text-white leading-none select-all whitespace-nowrap">
+      <span lang="ja" className="text-xl sm:text-2xl font-bold tracking-wide font-display text-white leading-tight select-all [overflow-wrap:anywhere]">
         {cleanVocabSymbols(hiragana)}
       </span>
     );
@@ -91,7 +91,7 @@ function renderWordWithFuriganaInternal(
   const hasAnyKanji = kanji.split('').some((char) => /[\u4e00-\u9faf]/.test(char));
   if (!hasAnyKanji) {
     return (
-      <span lang="ja" className="text-xl sm:text-2xl font-bold tracking-wide font-display text-white leading-none select-all whitespace-nowrap">
+      <span lang="ja" className="text-xl sm:text-2xl font-bold tracking-wide font-display text-white leading-tight select-all [overflow-wrap:anywhere]">
         {cleanVocabSymbols(kanji)}
       </span>
     );
@@ -134,7 +134,7 @@ function renderWordWithFuriganaInternal(
   let kanjiCharIndex = 0;
 
   return (
-    <div className="inline-flex items-end flex-nowrap whitespace-nowrap leading-none">
+    <div className="inline-flex items-end flex-wrap gap-y-1 leading-none">
       {allSegments.map((segItem, sIdx) => {
         if (segItem.type === 'delimiter') {
           return (

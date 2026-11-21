@@ -111,11 +111,12 @@ export function formApplies(verb: Verb, form: FormId): boolean {
 }
 
 /** Lấy động từ từ từ vựng bài học (thẻ có partOfSpeech '動'); bỏ những thẻ không chia được. */
-export function verbsFromItems(items: { kanji?: string; hiragana?: string; partOfSpeech?: string; meaning: string }[]): Verb[] {
+export function verbsFromItems(items: { kanji?: string; hiragana?: string; dictKanji?: string; dictKana?: string; partOfSpeech?: string; meaning: string }[]): Verb[] {
   const out: Verb[] = [];
   for (const it of items) {
     if (it.partOfSpeech !== '動') continue;
-    let kanji = cleanWord(it.kanji || ''); const kana = cleanWord(it.hiragana || '');
+    // Thẻ hiện thể ます (bộ Kính ngữ) mang thể từ điển ở dictKanji/dictKana.
+    let kanji = cleanWord(it.dictKanji || it.kanji || ''); const kana = cleanWord(it.dictKana || it.hiragana || '');
     if (!kana || /[～〜~/／・、,]/.test(kanji + kana) || !/[うくぐすつぬぶむる]$/.test(kana)) continue;
     if (kanji.slice(-1) !== kana.slice(-1)) kanji = kana;
     out.push({ kanji, kana, g: verbGroup(kanji, kana), vi: it.meaning });
