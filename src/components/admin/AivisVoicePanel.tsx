@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { buildVoiceSeed, type VoiceItem } from '../../utils/voiceSeed';
 import { wavToMp3 } from '../../utils/wavToMp3';
+import { toneOf, speechTextFor, TONE_LABELS, TONE_SPEED, type VoiceTone } from '../../utils/voiceTone';
+
+const TONES = Object.keys(TONE_LABELS) as VoiceTone[];
+type ToneMap = Partial<Record<VoiceTone, number>>;
 
 /**
  * Tạo giọng đọc bằng VOICEVOX (hoặc AivisSpeech) chạy trên máy này rồi tải lên web.
@@ -14,6 +18,7 @@ type Style = { id: number; label: string; speaker: string };
 const LS = 'nihongo_aivis_settings_v1';
 const DONE = 'nihongo_aivis_done_v1';
 const SAMPLE = 'はじめまして。今日から一緒に日本語を勉強しましょう。';
+const TONE_SAMPLES: Record<string, string> = { word: '勉強', normal: '毎朝七時に起きます。', question: 'あしたは何時に来ますか。', exclaim: 'わあ、きれいですね！' };
 
 const load = () => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } };
 const itemId = (x: VoiceItem) => `${x.g}|${x.text}`;
@@ -28,6 +33,9 @@ export default function AivisVoicePanel() {
   const [styles, setStyles] = useState<Style[]>([]);
   const [female, setFemale] = useState<number | ''>(saved.female ?? '');
   const [male, setMale] = useState<number | ''>(saved.male ?? '');
+  // Kiểu nói (style) riêng cho từng loại câu; trống = dùng kiểu đã chọn ở trên.
+  const [tones, setTones] = useState<{ f: ToneMap; m: ToneMap }>(saved.tones || { f: {}, m: {} });
+  const [overwrite, setOverwrite] = useState(false);
   const [status, setStatus] = useState('');
   const [connError, setConnError] = useState(false);
   const [queueCount, setQueueCount] = useState<number | null>(null);
@@ -36,7 +44,7 @@ export default function AivisVoicePanel() {
   const stopRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  useEffect(() => { localStorage.setItem(LS, JSON.stringify({ base, female, male })); }, [base, female, male]);
+  useEffect(() => { localStorage.setItem(LS, JSON.stringify({ base, female, male, tones })); }, [base, female, male, tones]);
   useEffect(() => {
     fetch('/api/admin/voice/queue').then(r => r.ok ? r.json() : null).then(d => d && setQueueCount(d.items.length)).catch(() => {});
   }, []);
@@ -58,20 +66,28 @@ export default function AivisVoicePanel() {
     }
   };
 
-  const synth = async (text: string, speaker: number) => {
-    const q = await fetch(`${engine}/audio_query?text=${encodeURIComponent(text)}&speaker=${speaker}`, { method: 'POST' });
+  /** Đọc một câu: câu hỏi thêm ？ để lên giọng, từ đơn đọc chậm hơn chút, kiểu nói theo loại câu nếu đã chọn. */
+  const synth = async (text: string, speaker: number, tone: VoiceTone = toneOf(text)) => {
+    const spoken = speechTextFor(text, tone);
+    const q = await fetch(`${engine}/audio_query?text=${encodeURIComponent(spoken)}&speaker=${speaker}`, { method: 'POST' });
     if (!q.ok) throw new Error(`audio_query ${q.status}`);
     const query = await q.json();
+    query.speedScale = (query.speedScale ?? 1) * TONE_SPEED[tone];
     const w = await fetch(`${engine}/synthesis?speaker=${speaker}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(query) });
     if (!w.ok) throw new Error(`synthesis ${w.status}`);
     return wavToMp3(await w.arrayBuffer());
   };
+  const styleFor = (g: 'f' | 'm', tone: VoiceTone): number | '' => {
+    const base = g === 'm' && male !== '' ? male : female;
+    const map = g === 'm' && male !== '' ? tones.m : tones.f;
+    return map[tone] ?? base;
+  };
 
-  const preview = async (speaker: number | '') => {
+  const preview = async (speaker: number | '', text = SAMPLE) => {
     if (speaker === '') return;
     try {
       setStatus('Đang tạo câu nghe thử…');
-      const mp3 = await synth(SAMPLE, speaker);
+      const mp3 = await synth(text, speaker);
       audioRef.current?.pause();
       audioRef.current = new Audio(URL.createObjectURL(new Blob([mp3], { type: 'audio/mpeg' })));
       await audioRef.current.play();
@@ -92,7 +108,7 @@ export default function AivisVoicePanel() {
       const seen = new Set<string>(); const list: VoiceItem[] = [];
       for (const x of [...queue, ...seed]) { const id = itemId(x); if (!seen.has(id)) { seen.add(id); list.push(x); } }
       const done = loadDone();
-      let todo = list.filter(x => !done.has(itemId(x)));
+      let todo = overwrite ? list : list.filter(x => !done.has(itemId(x)));
       // Kiểm tra song song từng lô 300 câu, có tiến độ; lô lỗi/treo coi như chưa có (tải lên lại cũng không sao).
       const missing: VoiceItem[] = [];
       const batches: VoiceItem[][] = [];
@@ -114,6 +130,7 @@ export default function AivisVoicePanel() {
           setStatus(`Đang kiểm tra câu nào đã có trên web: ${checked}/${todo.length}…`);
         }
       };
+      if (overwrite) { missing.push(...todo); batches.length = 0; }
       await Promise.all(Array.from({ length: 4 }, worker));
       saveDone(done);
       todo = missing;
@@ -122,9 +139,10 @@ export default function AivisVoicePanel() {
       for (const item of todo) {
         if (stopRef.current) break;
         setProgress({ done: ok, total: todo.length, failed, current: item.text });
-        const speaker = item.g === 'm' && male !== '' ? male : female;
+        const tone = toneOf(item.text);
+        const speaker = styleFor(item.g, tone) as number;
         try {
-          const mp3 = await synth(item.text, speaker);
+          const mp3 = await synth(item.text, speaker, tone);
           const up = await fetch('/api/admin/voice/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: item.text, g: item.g, base64: toBase64(mp3) }) });
           if (!up.ok) throw new Error(`upload ${up.status}`);
           ok++; streak = 0; done.add(itemId(item));
@@ -179,6 +197,32 @@ export default function AivisVoicePanel() {
           <label className="flex flex-col gap-1"><span className="text-xs font-bold">Giọng nam</span>{select(male, setMale, true)}
             <button type="button" className="mt-1 px-2.5 py-1 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold disabled:opacity-50" onClick={() => preview(male)} disabled={male === '' || running}>▶ Nghe thử</button></label>
         </div>
+        {(['f', 'm'] as const).map(g => {
+          const base = g === 'f' ? female : male;
+          if (base === '') return null;
+          const speaker = styles.find(st => st.id === base)?.speaker;
+          const own = styles.filter(st => st.speaker === speaker);
+          return (
+            <div key={g} className="border border-slate-200 rounded-lg p-2.5 space-y-2">
+              <p className="text-xs font-bold">Ngữ điệu theo loại câu – giọng {g === 'f' ? 'nữ' : 'nam'}</p>
+              {own.length < 2 && <p className="text-xs text-slate-500">Giọng này chỉ có một kiểu nói; vẫn tự lên giọng cho câu hỏi và đọc chậm hơn cho từ đơn.</p>}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {TONES.map(t => (
+                  <label key={t} className="flex flex-col gap-1 text-xs">
+                    <span>{TONE_LABELS[t]}</span>
+                    <select className="border border-slate-300 rounded-lg px-2 py-1 bg-white" disabled={own.length < 2}
+                      value={tones[g][t] ?? ''} onChange={e => setTones(cur => ({ ...cur, [g]: { ...cur[g], [t]: e.target.value === '' ? undefined : Number(e.target.value) } }))}>
+                      <option value="">(mặc định)</option>
+                      {own.map(st => <option key={st.id} value={st.id}>{st.label.split(' · ').pop()}</option>)}
+                    </select>
+                    <button type="button" className="text-left underline disabled:opacity-50" disabled={running}
+                      onClick={() => preview(styleFor(g, t), TONE_SAMPLES[t])}>▶ thử</button>
+                  </label>
+                ))}
+              </div>
+            </div>
+          );
+        })}
         <p className="text-xs text-slate-500">Mỗi câu lẻ được tạo bằng cả hai giọng, lúc học chọn ngẫu nhiên; hội thoại đọc theo vai. Mỗi giọng có điều khoản riêng; VOICEVOX yêu cầu ghi "VOICEVOX:tên nhân vật" – app tự hiện dòng ghi tên các giọng đã dùng. Đổi giọng sau khi đã tạo thì chỉ câu mới dùng giọng mới.</p>
       </div>
 
@@ -186,6 +230,7 @@ export default function AivisVoicePanel() {
         <div className="flex flex-wrap gap-2">
           <button type="button" className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-50" onClick={() => run('queue')} disabled={running || !styles.length}>Tạo câu web đã cần{queueCount != null ? ` (${queueCount})` : ''}</button>
           <button type="button" className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-50" onClick={() => run('all')} disabled={running || !styles.length}>Tạo toàn bộ câu chưa có mp3 (~7.900 file)</button>
+          <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={overwrite} onChange={e => setOverwrite(e.target.checked)} disabled={running} />Tạo lại cả câu đã có (ghi đè)</label>
           {running && <button type="button" className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold" onClick={() => { stopRef.current = true; }}>Dừng</button>}
         </div>
         {status && <p className="text-xs text-slate-700" role="status">{status}</p>}
