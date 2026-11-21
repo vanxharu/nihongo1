@@ -171,7 +171,7 @@ export default function AivisVoicePanel() {
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap gap-2">
           <button type="button" className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-50" onClick={() => run('queue')} disabled={running || !styles.length}>Tạo câu web đã cần{queueCount != null ? ` (${queueCount})` : ''}</button>
-          <button type="button" className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-50" onClick={() => run('all')} disabled={running || !styles.length}>Tạo toàn bộ nội dung (~24.000 file)</button>
+          <button type="button" className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-50" onClick={() => run('all')} disabled={running || !styles.length}>Tạo toàn bộ câu chưa có mp3 (~7.900 file)</button>
           {running && <button type="button" className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold" onClick={() => { stopRef.current = true; }}>Dừng</button>}
         </div>
         {status && <p className="text-xs text-slate-700" role="status">{status}</p>}
