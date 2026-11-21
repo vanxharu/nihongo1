@@ -93,14 +93,28 @@ export default function AivisVoicePanel() {
       for (const x of [...queue, ...seed]) { const id = itemId(x); if (!seen.has(id)) { seen.add(id); list.push(x); } }
       const done = loadDone();
       let todo = list.filter(x => !done.has(itemId(x)));
-      setStatus(`Đang kiểm tra ${todo.length} câu đã có trên web chưa…`);
+      // Kiểm tra song song từng lô 300 câu, có tiến độ; lô lỗi/treo coi như chưa có (tải lên lại cũng không sao).
       const missing: VoiceItem[] = [];
-      for (let i = 0; i < todo.length && !stopRef.current; i += 300) {
-        const batch = todo.slice(i, i + 300);
-        const r = await fetch('/api/admin/voice/have', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: batch }) });
-        const have: boolean[] = r.ok ? (await r.json()).have : [];
-        batch.forEach((x, k) => { if (have[k]) done.add(itemId(x)); else missing.push(x); });
-      }
+      const batches: VoiceItem[][] = [];
+      for (let i = 0; i < todo.length; i += 300) batches.push(todo.slice(i, i + 300));
+      let checked = 0, next = 0;
+      setStatus(`Đang kiểm tra câu nào đã có trên web: 0/${todo.length}…`);
+      const worker = async () => {
+        while (next < batches.length && !stopRef.current) {
+          const batch = batches[next++];
+          let have: boolean[] = [];
+          try {
+            const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 25000);
+            const r = await fetch('/api/admin/voice/have', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: batch }), signal: ctrl.signal });
+            clearTimeout(timer);
+            if (r.ok) have = (await r.json()).have;
+          } catch { /* coi như chưa có */ }
+          batch.forEach((x, k) => { if (have[k]) done.add(itemId(x)); else missing.push(x); });
+          checked += batch.length;
+          setStatus(`Đang kiểm tra câu nào đã có trên web: ${checked}/${todo.length}…`);
+        }
+      };
+      await Promise.all(Array.from({ length: 4 }, worker));
       saveDone(done);
       todo = missing;
       let ok = 0, failed = 0, streak = 0;
