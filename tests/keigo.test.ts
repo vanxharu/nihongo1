@@ -23,7 +23,7 @@ test('bộ thẻ: 6 bài theo loại, id duy nhất, thẻ đủ nghĩa + câu v
 });
 
 test('bộ thẻ: mỗi câu ví dụ ghi nguồn (指針 hoặc số câu Tatoeba) ngay trên thẻ', () => {
-  for (const v of KEIGO_VOCABULARY) assert.ok(v.notes.includes(KEIGO_EXAMPLE_SOURCE(v.exampleSource)), v.id);
+  for (const v of KEIGO_VOCABULARY) { assert.equal(v.exampleCredit, `Nguồn câu ví dụ: ${KEIGO_EXAMPLE_SOURCE(v.exampleSource)}`, v.id); assert.ok(!v.notes.includes('Ví dụ:'), v.id); }
   assert.equal(KEIGO_EXAMPLE_SOURCE('tatoeba:187552:small_snow'), 'Tatoeba #187552 · small_snow (CC BY 2.0 FR)');
   assert.equal(KEIGO_EXAMPLE_SOURCE('tatoeba:224938:\\N'), 'Tatoeba #224938 (CC BY 2.0 FR)');
 });

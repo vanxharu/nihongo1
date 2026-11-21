@@ -3280,6 +3280,7 @@ if (loading) {
                               <button type="button" onClick={e => { e.stopPropagation(); handleSpeak(ex.exampleSentence, true); }} onKeyDown={e => e.stopPropagation()} aria-label="Phát âm câu ví dụ" className={`absolute right-0 top-3 p-1 text-slate-400 hover:text-white rounded${speakClassFor(ex.exampleSentence)}`}><Volume2 className="w-3 h-3" /></button>
                               <div className="pr-8 text-base sm:text-lg text-slate-100 leading-relaxed">{renderExampleSentenceWithFurigana(ex.exampleSentence, currentItem)}</div>
                               {ex.exampleTranslation && <p className="mt-2 text-xs text-slate-400 leading-relaxed">{ex.exampleTranslation}</p>}
+                              {currentItem.exampleCredit && <p className="mt-1 text-[10px] text-slate-500">{currentItem.exampleCredit}</p>}
                             </div>;
                           })()}
                           {currentItem.id.startsWith('kg_') && currentItem.notes && <div className="w-full max-w-lg mt-1 pt-3 border-t border-[#343d5f]/40 text-left"><div className="text-[11px] font-bold text-sky-600 mb-1">🧩 Mẹo nhớ & dễ nhầm</div><p className="text-xs sm:text-sm text-slate-300 leading-relaxed whitespace-pre-line">{currentItem.notes}</p></div>}

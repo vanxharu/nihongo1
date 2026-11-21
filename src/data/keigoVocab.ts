@@ -179,7 +179,8 @@ export const KEIGO_VOCABULARY: VocabularyItem[] = LESSONS.flatMap((lesson, l) =>
     partOfSpeech,
     exampleSentence,
     exampleTranslation,
-    notes: `${notes}\n📖 Ví dụ: ${KEIGO_EXAMPLE_SOURCE(src)}`,
+    notes,
+    exampleCredit: `Nguồn câu ví dụ: ${KEIGO_EXAMPLE_SOURCE(src)}`,
     exampleSource: src,
     // shortcut: như bộ Công sở, gắn N3 chỉ để khớp kiểu cấp JLPT; bộ này không lọc theo cấp.
     level: 'N3',
