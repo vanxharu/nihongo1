@@ -32,3 +32,8 @@ jlptdaily ngữ pháp 67 → ozaq N4 (từ vựng 188, ngữ pháp 73, đọc 21
 - n4-paper-2010: xong 70 câu chữ/ngữ pháp/đọc. Bảng ở dokkai-6 xem ảnh public/exams/n4-questions/<file>.webp (đường dẫn trong n4QuestionContent.json → contextImages).
 - Phần nghe của đề giấy: script.pdf chỉ có câu hỏi, KHÔNG có lời thoại (2021-07, 2021-12, 2025-12, 2026-07 còn trống hẳn). Máy không có tesseract tiếng Nhật. Muốn giải thích phần nghe cần bản ghi lời thoại (chép từ audio).
 - Tiếp theo: phần chữ/ngữ pháp/đọc của 2012-12, 2013-07, 2013-12, 2014-07, 2021-07, 2021-12, 2024-07, 2025-07, 2025-12, 2026-07, ld-01.
+
+## Cập nhật 2026-11-21 (đợt 4)
+- Xong phần chữ/ngữ pháp/đọc: 2012-12, 2013-07, 2013-12, 2014-07, 2021-07, 2021-12.
+- Sửa đáp án sai trong nguồn: 2021-07 文法 問題1-12 (電車がおくれている（のかもしれません）) – answer-key.pdf ghi 4, đúng là 1.
+- Còn: 2024-07, 2025-07, 2025-12, 2026-07, ld-01 (+ phần nghe của mọi đề giấy).
