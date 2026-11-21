@@ -5,6 +5,7 @@ import { getExamHistory, saveExamAttempt } from '../../utils/examHistoryStorage'
 import { useEscape } from '../../hooks/useEscape';
 import { gradePaper, newPaperAttempt, paperAttemptFromHistory, paperHistorySnapshot, paperPracticeMinutes, paperQuestions, paperSections, PAPER_MODE_LABELS, readPaperAttempt, writePaperAttempt, type N4PaperExam, type PaperMode } from '../../data/n4PaperExams';
 import { N4_QUESTION_CONTENT, type N4QuestionImage } from '../../data/n4QuestionContent';
+import { loadPaperExplanations, type PaperExplanation } from '../../data/paperExplanations';
 import { N4RichRuns, N4RichText } from './N4NativeText';
 
 function SourceImage({ image, label, onEnlarge }: { image: N4QuestionImage; label: string; onEnlarge: (image: N4QuestionImage) => void }) {
@@ -13,6 +14,7 @@ function SourceImage({ image, label, onEnlarge }: { image: N4QuestionImage; labe
 }
 
 export default function N4PaperPractice({ exam, mode, onExit, reviewRecord }: { exam: N4PaperExam; mode: PaperMode; onExit: () => void; reviewRecord?: ExamHistoryRecord }) {
+  const [explanations, setExplanations] = useState<Record<string, PaperExplanation>>({});
   const [attempt, setAttempt] = useState(() => reviewRecord ? paperAttemptFromHistory(exam, reviewRecord) : readPaperAttempt(exam, mode) || newPaperAttempt(exam, mode));
   const [running, setRunning] = useState(false);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
@@ -36,6 +38,7 @@ export default function N4PaperPractice({ exam, mode, onExit, reviewRecord }: { 
   const audioUrl = supplemental || exam.audioUrl;
 
   useEffect(() => { if (!reviewRecord) setStorageOk(writePaperAttempt(attempt)); }, [attempt, reviewRecord]);
+  useEffect(() => { if (attempt.submitted) loadPaperExplanations(exam.id).then(setExplanations); }, [attempt.submitted, exam.id]);
   useEffect(() => {
     if (!running || attempt.submitted || reviewRecord) return;
     const deadline = Date.now() + attempt.remainingSeconds * 1000;
@@ -103,6 +106,7 @@ export default function N4PaperPractice({ exam, mode, onExit, reviewRecord }: { 
           const n = i+1; const correct = attempt.submitted && n === question.correctOption; const wrong = attempt.submitted && chosen === n && !correct;
           return <label key={`${question.id}:${n}`} className={`${chosen === n ? 'is-selected' : ''} ${correct ? 'is-correct' : ''} ${wrong ? 'is-wrong' : ''}`}><input type="radio" name={`answer-${question.id}`} value={n} checked={chosen === n} disabled={attempt.submitted} onChange={() => choose(n)} aria-label={`Đáp án ${n}: ${option}`} /><span className="n4-option-number">{n}</span><span className="n4-option-text" lang={question.section === 'choukai' || content.visualChoices ? 'vi' : 'ja'}>{content.optionRuns[i]?.length ? <N4RichRuns runs={content.optionRuns[i]} /> : option}</span>{correct && <Check size={20} aria-label="Đáp án đúng" />}{wrong && <X size={20} aria-label="Đáp án sai" />}</label>;
         })}</fieldset>
+        {attempt.submitted && explanations[question.id] && <div className="n4-question-explanation"><p>{explanations[question.id].e}</p><ol>{explanations[question.id].o.map((t, k) => <li key={k} className={k + 1 === question.correctOption ? 'is-correct' : ''}><b>{k + 1}.</b> {k + 1 === question.correctOption ? '✔ ' : '✘ '}{t}</li>)}</ol></div>}
         {attempt.submitted && <p className="n4-question-feedback" role="status">{chosen == null ? 'Bạn chưa trả lời câu này.' : chosen === question.correctOption ? 'Bạn trả lời đúng.' : `Bạn chọn đáp án ${chosen}.`} Đáp án đúng: <strong>{question.correctOption}. {content.options[question.correctOption-1]}</strong></p>}
         <footer className="n4-question-navigation"><button type="button" disabled={currentIndex === 0} onClick={() => jump(questions[currentIndex-1].id)}><ChevronLeft size={18} />Câu trước</button><span>{currentIndex+1} / {questions.length}</span>{currentIndex < questions.length-1 ? <button type="button" className="n4-question-next" onClick={() => jump(questions[currentIndex+1].id)}>Câu tiếp<ChevronRight size={18} /></button> : !attempt.submitted ? <button type="button" className="n4-question-next" onClick={() => setConfirmSubmit(true)}>Nộp bài<Check size={18} /></button> : <button type="button" onClick={onExit}>Kho đề<ChevronRight size={18} /></button>}</footer>
       </div>
