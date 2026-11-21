@@ -1,4 +1,5 @@
 import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number';
+import VoiceCredit from '../VoiceCredit';
 import { TARGET_CHOICES, targetChoice, targetLabel, targetPatch, type TargetChoice } from '../../utils/studyTarget';
 import { ExpressiveReveal } from '../ui/ExpressiveReveal';
 import { Button as AnimatedButton } from '@animate-ui/react/primitives/buttons/button';
@@ -374,7 +375,7 @@ export default function MobileProfileView({
         }}
         onClose={() => setIsResetConfirmOpen(false)}
       />
-
+      <VoiceCredit className="text-center text-[11px] text-slate-400 pt-2" />
     </div>
   );
 }

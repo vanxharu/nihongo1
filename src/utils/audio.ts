@@ -6,7 +6,7 @@
 import { showLearningFeedback } from './learningMotion';
 import { recordAnswer } from './dailyAccuracy';
 import { cleanJapaneseTextForSpeech, parseDialogueTurns, assignDialogueVoices } from './ttsStatic';
-import { isMaleVoice } from './voiceSeed';
+import { isMaleVoice, singleGender } from './voiceSeed';
 let audioCtx: AudioContext | null = null;
 
 function getAudioContext(): AudioContext {
@@ -486,7 +486,7 @@ export function preloadJapaneseAudio(text: string, voice?: AzureVoiceChoice) {
   if (!clean) return;
   const selectedVoice = normalizeVoiceChoice(voice || randomVoice());
   if (selectedVoice.startsWith('device:')) return;
-  const audio = new Audio(`/api/voice?text=${encodeURIComponent(clean)}&g=${isMaleVoice(selectedVoice) ? 'm' : 'f'}`);
+  const audio = new Audio(`/api/voice?text=${encodeURIComponent(clean)}&g=${voice ? (isMaleVoice(selectedVoice) ? 'm' : 'f') : singleGender(clean)}`);
   audio.preload = 'auto';
 }
 
@@ -619,10 +619,13 @@ function speakSingle(
 
   const isSentence = options?.isSentence ?? (cleanText.length > 8 || /[。！？、]/.test(cleanText));
   let selectedVoice = chosenVoice;
+  let fixedVoice = !!options?.voice;
   if (!options?.voice && !selectedVoice.startsWith('device:')) {
-    if (/^(男|A|男性|山田|佐藤|Keita|Nam)[:：]/i.test(text.trim())) selectedVoice = 'ja-JP-KeitaNeural';
-    else if (/^(女|B|女性|田中|鈴木|Nanami|Nữ)[:：]/i.test(text.trim())) selectedVoice = 'ja-JP-NanamiNeural';
+    if (/^(男|A|男性|山田|佐藤|Keita|Nam)[:：]/i.test(text.trim())) { selectedVoice = 'ja-JP-KeitaNeural'; fixedVoice = true; }
+    else if (/^(女|B|女性|田中|鈴木|Nanami|Nữ)[:：]/i.test(text.trim())) { selectedVoice = 'ja-JP-NanamiNeural'; fixedVoice = true; }
   }
+  // Giọng tạo sẵn: vai cố định (hội thoại/nhãn) theo giọng đó; câu lẻ chia đôi cố định nam/nữ theo nội dung.
+  const voiceGender = fixedVoice ? (isMaleVoice(selectedVoice) ? 'm' : 'f') : singleGender(cleanText);
   actualVoice = selectedVoice;
   const encodedText = encodeURIComponent(cleanText);
   const pct = Math.round(((rate ?? (isSentence ? 1 : 0.96)) - 1) * 100);
@@ -750,7 +753,7 @@ function speakSingle(
     };
     // Ưu tiên giọng AivisSpeech tạo sẵn; câu chưa có thì server ghi vào hàng chờ và trả 404 → dùng giọng cũ.
     provider = 'aivis';
-    playAudio(`/api/voice?text=${encodedText}&g=${isMaleVoice(selectedVoice) ? 'm' : 'f'}`, runAzure, 4000);
+    playAudio(`/api/voice?text=${encodedText}&g=${voiceGender}`, runAzure, 4000);
   }
   return handle;
 }

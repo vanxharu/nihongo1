@@ -27,7 +27,7 @@ export async function voiceGet(req: Request, res: Response) {
   if (!t || t.length > MAX_TEXT) return res.status(400).end();
   const memoKey = `${g}|${t}`;
   const hit = memo.get(memoKey);
-  if (hit) { res.setHeader('Content-Type', hit.mime); res.setHeader('Cache-Control', 'public, max-age=86400'); return res.end(hit.body); }
+  if (hit) { res.setHeader('Content-Type', hit.mime); res.setHeader('Cache-Control', hit.own ? 'public, max-age=86400' : 'public, max-age=3600'); return res.end(hit.body); }
   try {
     const db = firebaseDb();
     const own = await db.collection(AUDIO).doc(voiceKey(t, g)).get();
@@ -40,7 +40,8 @@ export async function voiceGet(req: Request, res: Response) {
     }
     const data = doc.data() as { mime?: string; base64: string };
     const body = Buffer.from(data.base64, 'base64');
-    if (own.exists) { if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value!); memo.set(memoKey, { mime: data.mime || 'audio/mpeg', body, own: true }); }
+    if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value!);
+    memo.set(memoKey, { mime: data.mime || 'audio/mpeg', body, own: own.exists });
     // Đúng giọng: cache lâu trên CDN. Giọng thay thế: cache ngắn để giọng đúng thay vào khi được tạo.
     res.setHeader('Cache-Control', own.exists ? 'public, max-age=31536000, s-maxage=31536000, immutable' : 'public, max-age=3600, s-maxage=3600');
     res.setHeader('Content-Type', data.mime || 'audio/mpeg');
@@ -83,5 +84,24 @@ export async function voiceUpload(req: Request, res: Response) {
     await db.collection(AUDIO).doc(key).set({ text: t, g, mime, base64: b64, at: Date.now() });
     await db.collection(QUEUE).doc(key).delete().catch(() => {});
     res.json({ success: true });
+  } catch { res.status(503).json({ error: 'Không lưu được.' }); }
+}
+
+/** Tên giọng phải ghi kèm (VOICEVOX:ずんだもん…). GET công khai, POST chỉ admin. */
+export async function voiceCreditGet(_req: Request, res: Response) {
+  try {
+    const doc = await firebaseDb().collection('server_settings').doc('voice-credit').get();
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    res.json({ credits: (doc.data()?.credits as string[]) || [] });
+  } catch { res.json({ credits: [] }); }
+}
+export async function voiceCreditAdd(req: Request, res: Response) {
+  const add = (Array.isArray(req.body?.credits) ? req.body.credits : []).filter((c: unknown) => typeof c === 'string' && c.length <= 80).slice(0, 10);
+  try {
+    const ref = firebaseDb().collection('server_settings').doc('voice-credit');
+    const cur = ((await ref.get()).data()?.credits as string[]) || [];
+    const credits = [...new Set([...cur, ...add])];
+    await ref.set({ credits });
+    res.json({ credits });
   } catch { res.status(503).json({ error: 'Không lưu được.' }); }
 }

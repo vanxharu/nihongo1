@@ -5,7 +5,7 @@ import { wavToMp3 } from '../src/utils/wavToMp3';
 import { voiceKey } from '../src/server/voiceStore';
 
 test('câu thường: một mục giọng nữ, đã làm sạch', () => {
-  assert.deepEqual(voiceItemsFor('<ruby>漢字<rt>かんじ</rt></ruby>を勉強(べんきょう)する'), [{ text: '漢字を勉強する', g: 'f' }]);
+  assert.deepEqual(voiceItemsFor('<ruby>漢字<rt>かんじ</rt></ruby>を勉強(べんきょう)する').map(x => x.text), ['漢字を勉強する']);
   assert.deepEqual(voiceItemsFor('Xin chào'), []);
 });
 
@@ -30,4 +30,12 @@ test('khóa giọng ổn định và khác theo giới tính', () => {
   assert.equal(voiceKey('はい', 'f'), voiceKey('はい', 'f'));
   assert.notEqual(voiceKey('はい', 'f'), voiceKey('はい', 'm'));
   assert.equal(voiceKey('はい', 'f').length, 24);
+});
+
+test('câu lẻ: chia đôi nam/nữ cố định', async () => {
+  const { singleGender } = await import('../src/utils/voiceSeed');
+  const words = Array.from({ length: 400 }, (_, i) => `単語${i}です`);
+  const m = words.filter(w => singleGender(w) === 'm').length;
+  assert.ok(m > 150 && m < 250, String(m));
+  assert.equal(singleGender('はい'), singleGender('はい'));
 });

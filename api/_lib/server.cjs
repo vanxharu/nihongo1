@@ -94613,7 +94613,7 @@ async function voiceGet(req, res) {
   const hit = memo.get(memoKey);
   if (hit) {
     res.setHeader("Content-Type", hit.mime);
-    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.setHeader("Cache-Control", hit.own ? "public, max-age=86400" : "public, max-age=3600");
     return res.end(hit.body);
   }
   try {
@@ -94629,10 +94629,8 @@ async function voiceGet(req, res) {
     }
     const data = doc3.data();
     const body = Buffer.from(data.base64, "base64");
-    if (own.exists) {
-      if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value);
-      memo.set(memoKey, { mime: data.mime || "audio/mpeg", body, own: true });
-    }
+    if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value);
+    memo.set(memoKey, { mime: data.mime || "audio/mpeg", body, own: own.exists });
     res.setHeader("Cache-Control", own.exists ? "public, max-age=31536000, s-maxage=31536000, immutable" : "public, max-age=3600, s-maxage=3600");
     res.setHeader("Content-Type", data.mime || "audio/mpeg");
     res.setHeader("Content-Length", String(body.length));
@@ -94673,6 +94671,27 @@ async function voiceUpload(req, res) {
     await db.collection(QUEUE).doc(key).delete().catch(() => {
     });
     res.json({ success: true });
+  } catch {
+    res.status(503).json({ error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c." });
+  }
+}
+async function voiceCreditGet(_req, res) {
+  try {
+    const doc3 = await firebaseDb().collection("server_settings").doc("voice-credit").get();
+    res.setHeader("Cache-Control", "public, max-age=600");
+    res.json({ credits: doc3.data()?.credits || [] });
+  } catch {
+    res.json({ credits: [] });
+  }
+}
+async function voiceCreditAdd(req, res) {
+  const add = (Array.isArray(req.body?.credits) ? req.body.credits : []).filter((c) => typeof c === "string" && c.length <= 80).slice(0, 10);
+  try {
+    const ref = firebaseDb().collection("server_settings").doc("voice-credit");
+    const cur = (await ref.get()).data()?.credits || [];
+    const credits = [.../* @__PURE__ */ new Set([...cur, ...add])];
+    await ref.set({ credits });
+    res.json({ credits });
   } catch {
     res.status(503).json({ error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c." });
   }
@@ -99373,6 +99392,8 @@ app.get("/api/voice", voiceGet);
 app.get("/api/admin/voice/queue", requireAuth, requireAdmin, voiceQueue);
 app.post("/api/admin/voice/have", requireAuth, requireAdmin, voiceHave);
 app.post("/api/admin/voice/upload", requireAuth, requireAdmin, voiceUpload);
+app.get("/api/voice/credit", voiceCreditGet);
+app.post("/api/admin/voice/credit", requireAuth, requireAdmin, voiceCreditAdd);
 app.get("/api/tts", async (req, res) => {
   try {
     const q = ttsParams(req.query.text, req.query.voice, req.query.rate, req.query.pitch);
