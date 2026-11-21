@@ -13,6 +13,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthProvider } from './contexts/AuthContext';
 import { BRAND_NAME } from './constants/brand';
 import { AppErrorBoundary } from './utils/lazyWithRetry';
+import LoginGate from './components/LoginGate';
 
 // PwaInstallPrompt is lazy-loaded; Chrome/Edge may fire beforeinstallprompt before its chunk arrives.
 // Capture it here (same preventDefault the component does) so the component can pick it up on mount.
@@ -35,7 +36,7 @@ createRoot(document.getElementById('root')!).render(
     <AppErrorBoundary fallbackTitle="Trang học chưa tải được">
     <BrowserRouter>
       <ThemeProvider><AuthProvider>
-        <AnimateUIProvider tempo={1}><ReducedMotionConfig><App /></ReducedMotionConfig></AnimateUIProvider>
+        <LoginGate><AnimateUIProvider tempo={1}><ReducedMotionConfig><App /></ReducedMotionConfig></AnimateUIProvider></LoginGate>
         <StartupReady />
       </AuthProvider></ThemeProvider>
     </BrowserRouter>
