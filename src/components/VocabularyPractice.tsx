@@ -112,6 +112,10 @@ interface VocabularyPracticeProps {
   kanjiMode?: boolean;
   /** Tab Từ vựng của tôi: dữ liệu là các từ đã lưu trong Sổ tay. */
   myMode?: boolean;
+  /** Mục Kính ngữ (/kinh-ngu): bộ thẻ kính ngữ, chia bài theo loại. */
+  keigoMode?: boolean;
+  /** Báo thẻ đang học cho màn hình chứa (vd. trợ lý AI kính ngữ). */
+  onItemChange?: (item: VocabularyItem | null) => void;
 }
 
 const KANJI_COMMON_READINGS: Record<string, string[]> = {
@@ -567,9 +571,11 @@ const URL_VOCAB_MODE = () => {
   return (['flashcard', 'quiz', 'cram', 'conjugate', 'sentence', 'write', 'dokkai', 'shadowing'] as const).find(x => x === m);
 };
 
-export default function VocabularyPractice({ userProfile, updateProfile, onEarnXp, initialLevel, kanjiMode, myMode }: VocabularyPracticeProps) {
+export default function VocabularyPractice({ userProfile, updateProfile, onEarnXp, initialLevel, kanjiMode, myMode, keigoMode, onItemChange }: VocabularyPracticeProps) {
   // Mục tiêu "Công sở": tab Từ vựng mở bộ từ công sở thay cho bộ từ JLPT (link theo cấp /jlpt/:level vẫn mở JLPT).
-  const businessMode = !kanjiMode && !myMode && !initialLevel && userProfile.studyTrack === 'business';
+  const businessMode = !kanjiMode && !myMode && !keigoMode && !initialLevel && userProfile.studyTrack === 'business';
+  // Bộ riêng không thuộc cấp JLPT: không lọc theo cấp, không ghi đè vị trí học Tango.
+  const deckMode = businessMode || !!keigoMode;
   const [vocabData, setVocabData] = useState<VocabularyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -595,6 +601,11 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
         load();
         window.addEventListener('saved_words_updated', load);
         cleanup = () => window.removeEventListener('saved_words_updated', load);
+        return;
+      }
+      if (keigoMode) {
+        const { KEIGO_VOCABULARY } = await import('../data/keigoVocab');
+        if (isMounted) { setVocabData(KEIGO_VOCABULARY.map(v => sanitizeVocabItem(v))); setLoading(false); }
         return;
       }
       if (businessMode) {
@@ -635,7 +646,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       isMounted = false;
       cleanup();
     };
-  }, [kanjiMode, myMode, businessMode, reloadKey]);
+  }, [kanjiMode, myMode, businessMode, keigoMode, reloadKey]);
 
 
   const { user } = useAuth();
@@ -668,7 +679,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
   // Filter vocab by selected level & selected curriculum
   const filteredVocab = useMemo(() => {
     const list = vocabData.filter(v => {
-      const matchLevel = myMode || businessMode || levelFilter === 'ALL' ? true : v.level === levelFilter;
+      const matchLevel = myMode || deckMode || levelFilter === 'ALL' ? true : v.level === levelFilter;
       const matchCurriculum = v.curriculum 
         ? v.curriculum === selectedCurriculum 
         : (selectedCurriculum === 'tango' ? v.id.startsWith('v_tango') : !v.id.startsWith('v_tango'));
@@ -924,7 +935,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
   // Save the last selected lesson ID and sync learning position (for authenticated users)
   useEffect(() => {
     // The business deck is not a JLPT level, so it must not overwrite the saved Tango position.
-    if (!user || !isRestoredRef.current || businessMode) return;
+    if (!user || !isRestoredRef.current || deckMode) return;
     // Right after a target-level change the lesson is still from the old level; don't save it.
     if (skipPositionSaveRef.current) { skipPositionSaveRef.current = false; return; }
     if (currentLesson && currentLesson.id && currentLesson.id !== 'SRS_REVIEW' && currentLesson.id !== 'default') {
@@ -1100,6 +1111,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     return lessonItems[currentIndex];
   };
   const currentItem = getActiveItem();
+  useEffect(() => { onItemChange?.(currentItem || null); }, [currentItem?.id, onItemChange]);
 
   // State và Logic cho Kanji Decomposition & Kanji Family
   const [kanjiBreakdown, setKanjiBreakdown] = useState<any | null>(null);
@@ -3270,6 +3282,7 @@ if (loading) {
                               {ex.exampleTranslation && <p className="mt-2 text-xs text-slate-400 leading-relaxed">{ex.exampleTranslation}</p>}
                             </div>;
                           })()}
+                          {currentItem.id.startsWith('kg_') && currentItem.notes && <div className="w-full max-w-lg mt-1 pt-3 border-t border-[#343d5f]/40 text-left"><div className="text-[11px] font-bold text-sky-600 mb-1">🧩 Mẹo nhớ & dễ nhầm</div><p className="text-xs sm:text-sm text-slate-300 leading-relaxed whitespace-pre-line">{currentItem.notes}</p></div>}
                           {currentItem.kanjiWords?.length > 1 && <div className="w-full max-w-lg mt-1 space-y-2 text-left">
                             {currentItem.kanjiWords.slice(1).map((w: any, i: number) => <div key={i} className="pt-2 border-t border-[#343d5f]/40">
                               <p lang="ja" className="text-sm"><b className="text-emerald-300 text-base">{w.word}</b> <span className="text-slate-400">（{w.reading}）</span> <span className="text-slate-300">{w.meaning}</span></p>
@@ -4165,12 +4178,12 @@ if (loading) {
               <div className="p-3.5 sm:p-4 border-b border-[#343d5f] flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-400 font-black text-xs">
-                    {businessMode ? '社' : levelFilter || userProfile.targetLevel}
+                    {keigoMode ? '敬' : businessMode ? '社' : levelFilter || userProfile.targetLevel}
                   </div>
                   <div>
                     <h3 className="text-sm sm:text-base font-extrabold text-white tracking-tight">Chọn bài học nhanh</h3>
                     <p className="text-[11px] text-slate-400">
-                      📗 {businessMode ? 'Từ vựng công sở' : `Tango ${levelFilter || userProfile.targetLevel}`} • {lessons.length} bài
+                      📗 {keigoMode ? 'Kính ngữ' : businessMode ? 'Từ vựng công sở' : `Tango ${levelFilter || userProfile.targetLevel}`} • {lessons.length} bài
                     </p>
                   </div>
                 </div>

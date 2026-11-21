@@ -746,7 +746,7 @@ export default function App() {
       <Route path="/tu-dien" element={<DictionaryLookup />} />
       <Route path="/shadowing" element={<ShadowingHub onStudyReward={handleStudyXp} />} />
       <Route path="/nghe-chep" element={<DictationPage onStudyReward={handleStudyXp} />} />
-      <Route path="/kinh-ngu" element={<KeigoPage onStudyReward={handleStudyXp} />} />
+      <Route path="/kinh-ngu" element={<KeigoPage userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} />} />
       <Route path="/song-o-nhat" element={<JapanLife onStudyReward={handleStudyXp} />} />
 
       {/* Trang Bài học Minna đã gỡ: chuyển về Tango */}
