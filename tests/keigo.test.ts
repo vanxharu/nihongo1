@@ -82,3 +82,16 @@ test('bộ thẻ: mặc định hiện thể ます, giữ thể từ điển ch
   for (const v of KEIGO_VOCABULARY.filter(v => v.partOfSpeech === '動')) assert.match(v.kanji, /ます$/, v.id);
   assert.equal(verbsFromItems(KEIGO_VOCABULARY).length, KEIGO_VOCABULARY.filter(v => v.partOfSpeech === '動').length);
 });
+
+import { KEIGO_FURIGANA } from '../src/data/keigoFurigana';
+import { stripFurigana, withFurigana } from '../src/components/keigo/KeigoRuby';
+
+test('furigana: bỏ đánh dấu ra đúng chữ gốc; mọi câu tình huống / ví dụ đều có furigana; các chỗ sửa tay còn nguyên', () => {
+  for (const [k, v] of Object.entries(KEIGO_FURIGANA)) assert.equal(stripFurigana(v), k);
+  for (const s of KEIGO_SITUATIONS) assert.notEqual(withFurigana(s.ja), s.ja, s.id);
+  for (const t of KEIGO_TYPES) for (const e of t.examples) if (/[一-龯]/.test(e.ja)) assert.notEqual(withFurigana(e.ja), e.ja, e.ja);
+  const all = Object.values(KEIGO_FURIGANA).join('\n');
+  assert.ok(!all.includes('{御|お}') && !all.includes('{問|とい}'));
+  assert.ok(withFurigana('次は来月十日です。').includes('{十日|とおか}'));
+  assert.equal(withFurigana('伺う'), '{伺|うかが}う');
+});

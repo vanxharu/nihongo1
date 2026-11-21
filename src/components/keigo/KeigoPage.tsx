@@ -1,11 +1,12 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, ChevronDown, ExternalLink, HandHeart, MessagesSquare, Volume2, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, ExternalLink, Eye, EyeOff, HandHeart, MessagesSquare, Volume2, X } from 'lucide-react';
 import {
   KEIGO_CONFUSIONS, KEIGO_DECISION, KEIGO_RULES, KEIGO_SITUATIONS, KEIGO_SOURCE, KEIGO_TIPS, KEIGO_TYPES, KEIGO_VERBS, VERB_COLUMNS,
   type KeigoExample,
 } from '../../data/keigo';
 import { AskKeigoAiButton, KeigoAssistantProvider } from './KeigoAssistant';
+import { R, ShowViProvider, Vi, useShowVi } from './KeigoRuby';
 import { speakable } from '../../utils/keigoSpeech';
 import { speakJapanese } from '../../utils/audio';
 import VocabularyPractice from '../VocabularyPractice';
@@ -43,11 +44,11 @@ function ExampleLine({ ex, tone }: { ex: KeigoExample; tone?: 'good' | 'bad' }) 
       {mark}
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-1">
-          <span lang="ja" className={`font-jp text-[15px] leading-relaxed ${tone === 'bad' ? 'text-[var(--ui-error)]' : ''}`}>{ex.ja}</span>
+          <span lang="ja" className={`font-jp text-[15px] leading-loose ${tone === 'bad' ? 'text-[var(--ui-error)]' : ''}`}><R text={ex.ja} /></span>
           {tone !== 'bad' && <Speak text={ex.ja} small />}
         </div>
-        {ex.plain && <div lang="ja" className="font-jp text-xs text-[var(--ui-muted)]">thường: {ex.plain}</div>}
-        <div className="text-[13px] text-[var(--ui-muted)]">{ex.vi}</div>
+        {ex.plain && <div lang="ja" className="font-jp text-xs leading-loose text-[var(--ui-muted)]">thường: <R text={ex.plain} /></div>}
+        <Vi className="text-[13px] text-[var(--ui-muted)]"><R text={ex.vi} /></Vi>
       </div>
     </li>
   );
@@ -80,9 +81,9 @@ function Confusions() {
             <li key={d.q} className="flex gap-3">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--ui-primary)] text-xs font-bold text-[var(--ui-on-primary)]">{i + 1}</span>
               <div className="min-w-0 space-y-1 text-sm">
-                <div className="font-semibold">{d.q}</div>
-                <div><span className="font-semibold text-[var(--ui-success)]">→ </span>{d.yes}</div>
-                <div className="text-[var(--ui-muted)]"><span className="font-semibold">→ </span>{d.no}</div>
+                <div className="font-semibold"><R text={d.q} /></div>
+                <div className="leading-loose"><span className="font-semibold text-[var(--ui-success)]">→ </span><R text={d.yes} /></div>
+                <div className="leading-loose text-[var(--ui-muted)]"><span className="font-semibold">→ </span><R text={d.no} /></div>
               </div>
             </li>
           ))}
@@ -93,8 +94,8 @@ function Confusions() {
       <div className="grid gap-3 sm:grid-cols-2">
         {KEIGO_TIPS.map(t => (
           <section key={t.title} className={`${card} space-y-2 p-4`}>
-            <h3 className="font-bold text-[var(--ui-primary)]"><span lang="ja" className="font-jp">{t.title}</span></h3>
-            <p className="text-sm">{t.body}</p>
+            <h3 className="font-bold leading-loose text-[var(--ui-primary)]"><R text={t.title} className="font-jp" /></h3>
+            <p className="text-sm leading-loose"><R text={t.body} /></p>
             <ul className="space-y-1.5">{t.examples.map(ex => <ExampleLine key={ex.ja} ex={ex} />)}</ul>
           </section>
         ))}
@@ -106,7 +107,7 @@ function Confusions() {
         return (
           <section key={c.id} className={card}>
             <button type="button" onClick={() => setOpen(isOpen ? null : c.id)} aria-expanded={isOpen} className="flex w-full items-center gap-2 p-4 text-left">
-              <span lang="ja" className="flex-1 font-jp text-[15px] font-semibold">{c.pair[0]} <span className="text-[var(--ui-muted)]">vs</span> {c.pair[1]}</span>
+              <span lang="ja" className="flex-1 font-jp text-[15px] font-semibold leading-loose"><R text={c.pair[0]} /> <span className="text-[var(--ui-muted)]">vs</span> <R text={c.pair[1]} /></span>
               <span className="text-[11px] text-[var(--ui-muted)]">{c.ref}</span>
               <ChevronDown className={`h-5 w-5 shrink-0 text-[var(--ui-muted)] transition-transform ${isOpen ? 'rotate-180' : ''}`} />
             </button>
@@ -115,13 +116,13 @@ function Confusions() {
                 <div className="grid gap-2 sm:grid-cols-2">
                   {c.pair.map((p, i) => (
                     <div key={p} className="rounded-xl bg-[var(--ui-soft)] p-3">
-                      <div lang="ja" className="font-jp font-bold">{p}</div>
-                      <div className="text-[var(--ui-muted)]">{c.who[i]}</div>
+                      <div lang="ja" className="font-jp font-bold leading-loose"><R text={p} /></div>
+                      <div className="leading-loose text-[var(--ui-muted)]"><R text={c.who[i]} /></div>
                     </div>
                   ))}
                 </div>
-                <p><span className="font-semibold">Vì sao dễ nhầm: </span>{c.trap}</p>
-                <p><span className="font-semibold text-[var(--ui-primary)]">Cách nhớ: </span>{c.fix}</p>
+                <p className="leading-loose"><span className="font-semibold">Vì sao dễ nhầm: </span><R text={c.trap} /></p>
+                <p className="leading-loose"><span className="font-semibold text-[var(--ui-primary)]">Cách nhớ: </span><R text={c.fix} /></p>
                 <ul className="space-y-2">
                   <ExampleLine ex={c.good} tone="good" />
                   {c.bad && <ExampleLine ex={c.bad} tone="bad" />}
@@ -140,8 +141,8 @@ function Types() {
   const [open, setOpen] = useState<string | null>(KEIGO_TYPES[0].id);
   return (
     <div className="space-y-3">
-      <p className="text-sm text-[var(--ui-muted)]">
-        『敬語の指針』 chia kính ngữ thành 5 loại. Cách chia 3 loại quen thuộc (尊敬語・謙譲語・丁寧語) vẫn dùng được: 謙譲語 được tách thành Ⅰ và Ⅱ, 丁寧語 tách ra 美化語.
+      <p className="text-sm leading-loose text-[var(--ui-muted)]">
+        <R text="『{敬語|けいご}の{指針|ししん}』 chia kính ngữ thành 5 loại. Cách chia 3 loại quen thuộc ({尊敬語|そんけいご}・{謙譲語|けんじょうご}・{丁寧語|ていねいご}) vẫn dùng được: {謙譲語|けんじょうご} được tách thành Ⅰ và Ⅱ, {丁寧語|ていねいご} tách ra {美化語|びかご}." />
       </p>
       {KEIGO_TYPES.map(t => {
         const isOpen = open === t.id;
@@ -151,27 +152,27 @@ function Types() {
               className="flex w-full items-center gap-3 p-4 text-left">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline gap-x-2">
-                  <span lang="ja" className="font-jp text-lg font-bold">{t.name}</span>
+                  <span lang="ja" className="font-jp text-lg font-bold leading-loose"><R text={t.name} /></span>
                   <span className="text-sm font-semibold">{t.vi}</span>
                 </div>
-                <div lang="ja" className="font-jp text-xs text-[var(--ui-muted)]">{t.reading} · {t.pattern}</div>
+                <div lang="ja" className="font-jp text-xs leading-loose text-[var(--ui-muted)]"><R text={t.pattern} /></div>
               </div>
               <ChevronDown className={`h-5 w-5 shrink-0 text-[var(--ui-muted)] transition-transform ${isOpen ? 'rotate-180' : ''}`} />
             </button>
             {isOpen && (
               <div className="space-y-3 border-t border-[var(--ui-line)] p-4 pt-3">
                 <div>
-                  <p lang="ja" className="font-jp text-[15px] font-semibold">{t.definition}</p>
-                  <p className="text-sm text-[var(--ui-muted)]">{t.definitionVi}</p>
+                  <p lang="ja" className="font-jp text-[15px] font-semibold leading-loose"><R text={t.definition} /></p>
+                  <Vi className="text-sm leading-loose text-[var(--ui-muted)]"><R text={t.definitionVi} /></Vi>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {t.words.map(w => (
                     <button key={w} type="button" onClick={() => say(w)} lang="ja"
-                      className="rounded-full border border-[var(--ui-line)] px-2.5 py-1 font-jp text-sm hover:border-[var(--ui-primary)]">{w}</button>
+                      className="rounded-full border border-[var(--ui-line)] px-2.5 py-1 font-jp text-sm leading-loose hover:border-[var(--ui-primary)]"><R text={w} /></button>
                   ))}
                 </div>
                 <ul className="space-y-2">{t.examples.map(ex => <ExampleLine key={ex.ja} ex={ex} />)}</ul>
-                <ul className="list-disc space-y-1 pl-5 text-sm">{t.points.map(p => <li key={p}>{p}</li>)}</ul>
+                <ul className="list-disc space-y-1 pl-5 text-sm leading-loose">{t.points.map(p => <li key={p}><R text={p} /></li>)}</ul>
                 <div className="text-[11px] text-[var(--ui-muted)]">指針 trang {t.page}</div>
               </div>
             )}
@@ -187,8 +188,8 @@ function Rules() {
     <div className="space-y-3">
       {KEIGO_RULES.map(r => (
         <section key={r.id} className={`${card} space-y-2 p-4`}>
-          <h3 className="font-bold"><span lang="ja" className="font-jp">{r.title}</span></h3>
-          <p className="text-sm">{r.vi}</p>
+          <h3 className="font-bold leading-loose"><R text={r.title} className="font-jp" /></h3>
+          <p className="text-sm leading-loose"><R text={r.vi} /></p>
           <ul className="space-y-2">
             {r.good.map(ex => <ExampleLine key={ex.ja} ex={ex} tone="good" />)}
             {r.bad.map(ex => <ExampleLine key={ex.ja} ex={ex} tone="bad" />)}
@@ -203,29 +204,28 @@ function Rules() {
 function VerbTable() {
   return (
     <div className="space-y-3">
-      <p className="text-sm text-[var(--ui-muted)]">Các dạng đặc biệt (特定形) phải học thuộc. Chạm vào chữ để nghe.</p>
+      <p className="text-sm leading-loose text-[var(--ui-muted)]"><R text="Các dạng đặc biệt ({特定形|とくていけい}) phải học thuộc. Chạm vào chữ để nghe." /></p>
       {(
         <div className={`${card} overflow-x-auto`}>
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="text-xs text-[var(--ui-muted)]">
               <tr className="border-b border-[var(--ui-line)]">
                 <th className="p-3 font-semibold">Thường</th>
-                {VERB_COLUMNS.map(c => <th key={c.key} className="p-3 font-semibold"><span lang="ja" className="font-jp">{c.name}</span><br />{c.vi}</th>)}
+                {VERB_COLUMNS.map(c => <th key={c.key} className="p-3 font-semibold leading-loose"><R text={c.name} className="font-jp" /><br />{c.vi}</th>)}
               </tr>
             </thead>
             <tbody>
               {KEIGO_VERBS.map(v => (
                 <tr key={v.id} className="border-b border-[var(--ui-line)] last:border-0 align-top">
                   <td className="p-3">
-                    <div lang="ja" className="font-jp text-[15px] font-semibold">{v.plain}</div>
-                    <div className="text-xs text-[var(--ui-muted)]">{v.vi}</div>
+                    <div lang="ja" className="font-jp text-[15px] font-semibold leading-loose"><R text={v.plain} /></div>
+                    <Vi className="text-xs text-[var(--ui-muted)]">{v.vi}</Vi>
                   </td>
                   {VERB_COLUMNS.map(c => (
                     <td key={c.key} className="p-3">
                       {v[c.key].length ? v[c.key].map(x => (
                         <button key={x.ja} type="button" onClick={() => say(x.kana)} className="block text-left hover:text-[var(--ui-primary)]">
-                          <span lang="ja" className="font-jp text-[15px]">{x.ja}</span>
-                          {x.kana !== x.ja && <span lang="ja" className="ml-1 font-jp text-xs text-[var(--ui-muted)]">{x.kana}</span>}
+                          <span lang="ja" className="font-jp text-[15px] leading-loose"><R text={x.ja} /></span>
                         </button>
                       )) : <span className="text-[var(--ui-muted)]">—</span>}
                     </td>
@@ -235,7 +235,7 @@ function VerbTable() {
             </tbody>
           </table>
           <ul className="space-y-1 border-t border-[var(--ui-line)] p-3 text-xs text-[var(--ui-muted)]">
-            {KEIGO_VERBS.filter(v => v.note).map(v => <li key={v.id}><span lang="ja" className="font-jp">{v.plain}</span>: {v.note}</li>)}
+            {KEIGO_VERBS.filter(v => v.note).map(v => <li key={v.id} className="leading-loose"><R text={v.plain} className="font-jp" />: <R text={v.note!} /></li>)}
             <li>Ô "—": không có dạng đặc biệt, dùng dạng chung (お……になる / お……する / ……いたす) nếu phù hợp.</li>
           </ul>
         </div>
@@ -247,7 +247,6 @@ function VerbTable() {
 function Situations() {
   const groups = useMemo(() => [...new Set(KEIGO_SITUATIONS.map(s => s.group))], []);
   const [group, setGroup] = useState<string>('all');
-  const [showJa, setShowJa] = useState<Record<string, boolean>>({});
   const list = KEIGO_SITUATIONS.filter(s => group === 'all' || s.group === group);
   return (
     <div className="space-y-3">
@@ -255,31 +254,28 @@ function Situations() {
         {['all', ...groups].map(g => (
           <button key={g} type="button" onClick={() => setGroup(g)}
             className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-bold ${group === g ? 'border-transparent bg-[var(--ui-primary)] text-[var(--ui-on-primary)]' : 'border-[var(--ui-line)] text-[var(--ui-muted)]'}`}>
-            {g === 'all' ? `Tất cả ${KEIGO_SITUATIONS.length}` : g}
+            {g === 'all' ? `Tất cả ${KEIGO_SITUATIONS.length}` : <R text={g} />}
           </button>
         ))}
       </div>
       {list.map(s => (
         <section key={s.id} className={`${card} space-y-2.5 p-4`}>
           <div className="flex items-start gap-2">
-            <span className="rounded-md bg-[var(--ui-tint)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ui-primary)]">{s.ref}</span>
-            <p className="flex-1 text-sm font-semibold">{s.vi}</p>
+            <span className="mt-1.5 rounded-md bg-[var(--ui-tint)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ui-primary)]">{s.ref}</span>
+            <p lang="ja" className="flex-1 font-jp text-[15px] font-semibold leading-loose"><R text={s.ja} /></p>
           </div>
-          <button type="button" onClick={() => setShowJa(m => ({ ...m, [s.id]: !m[s.id] }))} className="text-xs font-semibold text-[var(--ui-muted)] underline-offset-2 hover:underline">
-            {showJa[s.id] ? 'Ẩn câu hỏi gốc' : 'Xem câu hỏi gốc (tiếng Nhật)'}
-          </button>
-          {showJa[s.id] && <p lang="ja" className="font-jp text-sm leading-relaxed text-[var(--ui-muted)]">{s.ja}</p>}
+          <Vi className="text-sm leading-loose text-[var(--ui-muted)]"><R text={s.vi} /></Vi>
           <ul className="space-y-1.5">
-            {s.bad && <li className="flex items-start gap-2"><X className="mt-1 h-4 w-4 shrink-0 text-[var(--ui-error)]" /><span lang="ja" className="font-jp text-[15px] text-[var(--ui-error)]">{s.bad}</span></li>}
+            {s.bad && <li className="flex items-start gap-2"><X className="mt-2 h-4 w-4 shrink-0 text-[var(--ui-error)]" /><span lang="ja" className="font-jp text-[15px] leading-loose text-[var(--ui-error)]"><R text={s.bad} /></span></li>}
             {s.good.map(g => (
               <li key={g} className="flex items-start gap-2">
-                <Check className="mt-1 h-4 w-4 shrink-0 text-[var(--ui-success)]" />
-                <span lang="ja" className="flex-1 font-jp text-[15px]">{g}</span>
+                <Check className="mt-2 h-4 w-4 shrink-0 text-[var(--ui-success)]" />
+                <span lang="ja" className="flex-1 font-jp text-[15px] leading-loose"><R text={g} /></span>
                 <Speak text={g} small />
               </li>
             ))}
           </ul>
-          <p className="rounded-xl bg-[var(--ui-soft)] p-3 text-sm">{s.explain}</p>
+          <p className="rounded-xl bg-[var(--ui-soft)] p-3 text-sm leading-loose"><R text={s.explain} /></p>
           <AskKeigoAiButton draft="Giải thích tình huống này kỹ hơn và cho tôi thêm một tình huống tương tự để luyện." context={`${s.ref} ${s.ja}\n${s.bad ? `✗ ${s.bad}\n` : ''}✓ ${s.good.join(' / ')}`} />
         </section>
       ))}
@@ -288,6 +284,16 @@ function Situations() {
 }
 
 type Guide = 'ly-thuyet' | 'tinh-huong';
+
+function ViToggle() {
+  const [show, setShow] = useShowVi();
+  return (
+    <button type="button" onClick={() => setShow(!show)} aria-pressed={show} title={show ? 'Ẩn nghĩa tiếng Việt' : 'Hiện nghĩa tiếng Việt'}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-bold ${show ? 'border-[var(--ui-line)] text-[var(--ui-muted)]' : 'border-[var(--ui-primary)] text-[var(--ui-primary)]'}`}>
+      {show ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />} Nghĩa
+    </button>
+  );
+}
 
 function GuideDrawer({ guide, onChange, onClose }: { guide: Guide; onChange: (g: Guide) => void; onClose: () => void }) {
   return (
@@ -298,6 +304,7 @@ function GuideDrawer({ guide, onChange, onClose }: { guide: Guide; onChange: (g:
           <Seg<Guide> label="Phần" value={guide} onChange={onChange}
             options={[{ id: 'ly-thuyet', label: 'Lý thuyết' }, { id: 'tinh-huong', label: `Tình huống ${KEIGO_SITUATIONS.length}` }]} />
           <span className="flex-1" />
+          <ViToggle />
           <button type="button" onClick={onClose} aria-label="Đóng" className="grid h-9 w-9 place-items-center rounded-full text-[var(--ui-muted)] hover:bg-[var(--ui-soft)]"><X className="h-5 w-5" /></button>
         </div>
         <div className="flex-1 space-y-4 overflow-y-auto p-3 sm:p-4">
@@ -312,7 +319,7 @@ function GuideDrawer({ guide, onChange, onClose }: { guide: Guide; onChange: (g:
 function Credits() {
   return (
     <footer className="space-y-1 px-1 text-[11px] leading-relaxed text-[var(--ui-muted)]">
-      <p lang="ja" className="font-jp">{KEIGO_SOURCE.credit}</p>
+      <p lang="ja" className="font-jp leading-loose"><R text={KEIGO_SOURCE.credit} /></p>
       <p>
         Nguồn: {KEIGO_SOURCE.publisher} · <a href={KEIGO_SOURCE.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 underline">PDF gốc <ExternalLink className="h-3 w-3" /></a>
         {' '}· Điều khoản: <a href={KEIGO_SOURCE.terms} target="_blank" rel="noreferrer" className="underline">文部科学省ウェブサイト利用規約</a> (tương thích CC BY 4.0).
@@ -343,7 +350,7 @@ export default function KeigoPage({ userProfile, updateProfile, onEarnXp }: {
         <AskKeigoAiButton draft="" label="Hỏi AI" solid />
       </div>
       <VocabularyPractice keigoMode userProfile={userProfile} updateProfile={updateProfile} onEarnXp={onEarnXp} onItemChange={onItemChange} />
-      {guide && <GuideDrawer guide={guide} onChange={setGuide} onClose={() => setGuide(null)} />}
+      {guide && <ShowViProvider><GuideDrawer guide={guide} onChange={setGuide} onClose={() => setGuide(null)} /></ShowViProvider>}
     </KeigoAssistantProvider>
   );
 }

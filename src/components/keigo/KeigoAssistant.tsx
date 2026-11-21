@@ -1,5 +1,14 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Loader2, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { R, withFurigana } from './KeigoRuby';
+
+/** Ngữ cảnh (dòng tình huống, cách nói ✗/✓) → gắn furigana từng đoạn đã có trong bảng. */
+const furiganaContext = (text: string) => text.split('\n').map(line => {
+  const whole = withFurigana(line);
+  if (whole !== line) return whole;
+  const m = /^(【\d+】 |✗ |✓ )?(.*)$/.exec(line)!;
+  return (m[1] || '') + m[2].split(' / ').map(withFurigana).join(' / ');
+}).join('\n');
 
 type Turn = { role: 'user' | 'ai'; text: string; error?: boolean };
 interface Ask { (draft: string, context?: string): void }
@@ -106,13 +115,13 @@ export function KeigoAssistantProvider({ children, card }: { children: React.Rea
               )}
               {context && (
                 <div className="rounded-xl bg-[var(--ui-soft)] px-3 py-2 text-xs text-[var(--ui-muted)]">
-                  <span className="font-semibold">Đang hỏi về:</span> <span className="whitespace-pre-wrap font-jp" lang="ja">{context.length > 160 ? `${context.slice(0, 160)}…` : context}</span>
+                  <span className="font-semibold">Đang hỏi về:</span> <span className="whitespace-pre-wrap font-jp leading-loose" lang="ja"><R text={furiganaContext(context)} /></span>
                 </div>
               )}
               {turns.map((t, i) => (
                 <div key={i} className={t.role === 'user' ? 'flex justify-end' : ''}>
-                  <div className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm leading-relaxed ${t.role === 'user' ? 'bg-[var(--ui-primary)] text-[var(--ui-on-primary)]' : t.error ? 'bg-[var(--ui-error-soft)] text-[var(--ui-error)]' : 'bg-[var(--ui-soft)]'}`}>
-                    {t.text}
+                  <div className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm leading-loose ${t.role === 'user' ? 'bg-[var(--ui-primary)] text-[var(--ui-on-primary)]' : t.error ? 'bg-[var(--ui-error-soft)] text-[var(--ui-error)]' : 'bg-[var(--ui-soft)]'}`}>
+                    <R text={t.text} />
                   </div>
                 </div>
               ))}
