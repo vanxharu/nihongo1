@@ -95,3 +95,12 @@ test('furigana: bỏ đánh dấu ra đúng chữ gốc; mọi câu tình huốn
   assert.ok(withFurigana('次は来月十日です。').includes('{十日|とおか}'));
   assert.equal(withFurigana('伺う'), '{伺|うかが}う');
 });
+
+import { renderToStaticMarkup } from 'react-dom/server';
+import React from 'react';
+import { R } from '../src/components/keigo/KeigoRuby';
+
+test('furigana: ngoặc {…} thiếu cách đọc từ AI không hiện ra màn hình', () => {
+  const html = renderToStaticMarkup(React.createElement(R, { text: '{謙譲語Ⅰ} và {伺|うかが}う' }));
+  assert.ok(!html.includes('{') && html.includes('謙譲語Ⅰ') && html.includes('<rt'));
+});

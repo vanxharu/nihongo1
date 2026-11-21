@@ -11,7 +11,8 @@ export const stripFurigana = (text: string) => text.replace(MARK, '$1');
 
 /** Hiện chữ có furigana. Nhận chuỗi gốc (tra bảng) hoặc chuỗi đã đánh dấu {漢字|よみ}. */
 export function R({ text, className }: { text: string; className?: string }) {
-  const src = withFurigana(text);
+  // AI đôi khi viết {謙譲語} thiếu cách đọc: bỏ ngoặc, giữ chữ.
+  const src = withFurigana(text).replace(/\{([^|{}]+)\}/g, '$1');
   const out: React.ReactNode[] = [];
   let last = 0;
   for (const m of src.matchAll(MARK)) {
