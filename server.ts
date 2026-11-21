@@ -32,6 +32,7 @@ import { documentKey, firebaseDb, listContent, bulkSaveContent, saveContent, rem
 import { GRAMMAR_SYSTEM_PROMPT, buildGrammarContentUserPrompt } from './src/prompts/grammarContentPrompt';
 import { VOCABULARY_DATA, GRAMMAR_DATA, KANJI_DATA, TANGO_N4_VOCABULARY } from './src/data';
 import { synthesizeAzureSpeech, ttsParams } from './src/server/azureTts';
+import { KEIGO_SYSTEM, keigoPrompt } from './src/server/keigoAssist';
 import { shadowingTranscript, shadowingAnalyze, sentenceTokens } from './src/server/shadowing';
 import { shadowingVideo, shadowingReadAnalysis } from './src/server/shadowingStore';
 import { shadowingPrepare } from './src/server/shadowingPrepare';
@@ -122,7 +123,7 @@ const COST_BEARING_PATHS = [
   '/api/exam/generate-ai', '/api/exam/ai-grade-and-explain', '/api/exam/review-user-notes',
   '/api/kaiwa/chat', '/api/japanese-chat', '/api/chat-gpt', '/api/transcribe-audio',
   '/api/handwriting/grade', '/api/handwriting/generate-exercise', '/api/kanji/ai-mnemonic',
-  '/api/sentence/analyze', '/api/ai/analysis',
+  '/api/sentence/analyze', '/api/ai/analysis', '/api/keigo/assist',
 ];
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 40;
@@ -2835,6 +2836,26 @@ app.post("/api/japanese-chat/assist", async (req, res) => {
         ? "AI đang giới hạn lượt gọi. Vui lòng thử lại sau."
         : "Chưa thể lấy bản dịch hoặc giải thích. Vui lòng thử lại.",
       code: limited ? "AI_RATE_LIMITED" : "AI_ASSIST_UNAVAILABLE"
+    });
+  }
+});
+
+// Trợ lý kính ngữ (/kinh-ngu): hỏi đáp, sửa câu, đổi câu sang kính ngữ.
+app.post("/api/keigo/assist", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const prompt = keigoPrompt(req.body);
+  if (!prompt) return res.status(400).json({ error: "Câu hỏi không hợp lệ." });
+  try {
+    const result = await callLLMWithInfo({ systemInstruction: KEIGO_SYSTEM, prompt, maxTokens: 1600 });
+    return res.json({ reply: result.text.replace(/\*\*/g, "").trim(), provider: result.modelUsed });
+  } catch (error: any) {
+    const detail = String(error?.message || error);
+    console.error("[Keigo] Assist request failed:", detail.slice(0, 240));
+    const limited = /(?:429|rate.limit|resource.exhausted|quota)/i.test(detail);
+    return res.status(limited ? 429 : 502).json({
+      error: limited ? "AI đang giới hạn lượt gọi. Vui lòng thử lại sau."
+        : /API key/i.test(detail) ? "Chưa có Gemini API key. Hãy nhập key của bạn ở mục 「Cấu hình API」 trong menu."
+        : "Trợ lý AI chưa trả lời được. Vui lòng thử lại.",
     });
   }
 });
