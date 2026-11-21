@@ -37,3 +37,7 @@ jlptdaily ngữ pháp 67 → ozaq N4 (từ vựng 188, ngữ pháp 73, đọc 21
 - Xong phần chữ/ngữ pháp/đọc: 2012-12, 2013-07, 2013-12, 2014-07, 2021-07, 2021-12.
 - Sửa đáp án sai trong nguồn: 2021-07 文法 問題1-12 (電車がおくれている（のかもしれません）) – answer-key.pdf ghi 4, đúng là 1.
 - Còn: 2024-07, 2025-07, 2025-12, 2026-07, ld-01 (+ phần nghe của mọi đề giấy).
+
+## Cập nhật 2026-11-21 (đợt 5)
+- Xong phần chữ/ngữ pháp/đọc của TẤT CẢ đề giấy (2024-07, 2025-07, 2025-12, 2026-07, ld-01). Tổng 1504/1840.
+- Còn lại 336 câu: toàn bộ phần NGHE của 12 đề giấy (trừ 2018) + 2018 choukai-4-1. Cần bản ghi lời thoại.
