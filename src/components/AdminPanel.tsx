@@ -4,9 +4,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { Database, Users, Settings, Activity, Server, AlertCircle, 
   Search, Shield, Trash2, Edit3, UserCheck, Award, Flame, Calendar, X, HelpCircle,
-  FileSpreadsheet, UploadCloud, Download
+  FileSpreadsheet, UploadCloud, Download, Volume2
 } from 'lucide-react';
 import AdminDataPanel from "./AdminDataPanel";
+const AivisVoicePanel = React.lazy(() => import("./admin/AivisVoicePanel"));
 import ConfirmModal from "./ConfirmModal";
 import UserAvatar from "./UserAvatar";
 import { describeAvatar, inspectImage } from "../utils/blankImage";
@@ -19,7 +20,7 @@ interface AdminPanelProps {
 
 export default function AdminPanel({ userProfile }: AdminPanelProps) {
   const { token, user: firebaseUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'data' | 'system'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'data' | 'voice' | 'system'>('overview');
   const [openExcelModal, setOpenExcelModal] = useState(false);
   const [usersList, setUsersList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -285,6 +286,15 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
         </button>
 
         <button
+          onClick={() => setActiveTab('voice')}
+          className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+            activeTab === 'voice' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60' : 'text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <Volume2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Giọng đọc</span>
+        </button>
+        <button
           onClick={() => setActiveTab('system')}
           className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
             activeTab === 'system' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60' : 'text-slate-500 hover:text-slate-900'
@@ -508,6 +518,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
           onCloseImportModal={() => setOpenExcelModal(false)} 
         />
       )}
+      {activeTab === 'voice' && <React.Suspense fallback={null}><AivisVoicePanel /></React.Suspense>}
       {activeTab === 'system' && <SystemStatus token={token} />}
 
       {/* Editing User Modal */}
