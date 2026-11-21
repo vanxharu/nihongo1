@@ -32,6 +32,7 @@ import { documentKey, firebaseDb, listContent, bulkSaveContent, saveContent, rem
 import { GRAMMAR_SYSTEM_PROMPT, buildGrammarContentUserPrompt } from './src/prompts/grammarContentPrompt';
 import { VOCABULARY_DATA, GRAMMAR_DATA, KANJI_DATA, TANGO_N4_VOCABULARY } from './src/data';
 import { synthesizeAzureSpeech, ttsParams } from './src/server/azureTts';
+import { voiceGet, voiceQueue, voiceHave, voiceUpload } from './src/server/voiceStore';
 import { KEIGO_SYSTEM, keigoPrompt } from './src/server/keigoAssist';
 import { shadowingTranscript, shadowingAnalyze, sentenceTokens } from './src/server/shadowing';
 import { shadowingVideo, shadowingReadAnalysis } from './src/server/shadowingStore';
@@ -1121,6 +1122,12 @@ export const generateGeminiContentWithFallback = generateGemini;
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
+
+// 1.0 Giọng AivisSpeech tạo sẵn (Firestore), thiếu thì client dùng /api/tts.
+app.get('/api/voice', voiceGet);
+app.get('/api/admin/voice/queue', requireAuth, requireAdmin, voiceQueue);
+app.post('/api/admin/voice/have', requireAuth, requireAdmin, voiceHave);
+app.post('/api/admin/voice/upload', requireAuth, requireAdmin, voiceUpload);
 
 // 1.1 API: Microsoft Azure Neural Text-To-Speech (NanamiNeural 👩 & KeitaNeural 👨)
 app.get("/api/tts", async (req, res) => {

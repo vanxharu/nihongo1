@@ -6,6 +6,7 @@
 import { showLearningFeedback } from './learningMotion';
 import { recordAnswer } from './dailyAccuracy';
 import { cleanJapaneseTextForSpeech, parseDialogueTurns, assignDialogueVoices } from './ttsStatic';
+import { isMaleVoice } from './voiceSeed';
 let audioCtx: AudioContext | null = null;
 
 function getAudioContext(): AudioContext {
@@ -414,7 +415,7 @@ export interface JapaneseSpeechHandle { stop: () => void }
 
 export interface JapaneseSpeechStatus {
   state: 'playing' | 'completed' | 'cancelled' | 'failed';
-  provider: 'azure' | 'google' | 'device';
+  provider: 'aivis' | 'azure' | 'google' | 'device';
   voice: string;
   message?: string;
 }
@@ -485,7 +486,7 @@ export function preloadJapaneseAudio(text: string, voice?: AzureVoiceChoice) {
   if (!clean) return;
   const selectedVoice = normalizeVoiceChoice(voice || randomVoice());
   if (selectedVoice.startsWith('device:')) return;
-  const audio = new Audio(`/api/tts?text=${encodeURIComponent(clean)}&voice=${encodeURIComponent(selectedVoice)}&rate=%2B0%25`);
+  const audio = new Audio(`/api/voice?text=${encodeURIComponent(clean)}&g=${isMaleVoice(selectedVoice) ? 'm' : 'f'}`);
   audio.preload = 'auto';
 }
 
@@ -722,7 +723,7 @@ function speakSingle(
       current.addEventListener('playing', clear, { once: true });
       current.addEventListener('error', clear, { once: true });
       // Azure already applies rate while synthesizing; do not multiply it again.
-      current.playbackRate = provider === 'azure' ? 1 : (rate ?? (isSentence ? 1 : 0.95));
+      current.playbackRate = provider === 'azure' ? 1 : provider === 'aivis' ? (rate ?? 1) : (rate ?? (isSentence ? 1 : 0.95));
       current.onplaying = () => { if (audio === current) reportPlaying(); };
       current.onended = () => { if (audio === current) finish('completed'); };
       current.onerror = fail;
@@ -742,8 +743,14 @@ function speakSingle(
   else {
     const ttsUrl = `/api/tts?text=${encodedText}&voice=${encodeURIComponent(selectedVoice)}&rate=${encodeURIComponent(azureRate)}`;
     // Một lần thử 5s, hỏng thì chuyển ngay sang giọng thiết bị (rồi mới tới Google); nhớ trạng thái hỏng để lần bấm sau phát tức thì.
-    if (Date.now() < azureDownUntil) runWebSpeech();
-    else playAudio(ttsUrl, () => { azureDownUntil = Date.now() + 5 * 60_000; runWebSpeech(); }, 5000);
+    const runAzure = () => {
+      provider = 'azure';
+      if (Date.now() < azureDownUntil) runWebSpeech();
+      else playAudio(ttsUrl, () => { azureDownUntil = Date.now() + 5 * 60_000; runWebSpeech(); }, 5000);
+    };
+    // Ưu tiên giọng AivisSpeech tạo sẵn; câu chưa có thì server ghi vào hàng chờ và trả 404 → dùng giọng cũ.
+    provider = 'aivis';
+    playAudio(`/api/voice?text=${encodedText}&g=${isMaleVoice(selectedVoice) ? 'm' : 'f'}`, runAzure, 4000);
   }
   return handle;
 }
