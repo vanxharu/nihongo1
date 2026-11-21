@@ -2847,7 +2847,7 @@ app.post("/api/keigo/assist", async (req, res) => {
   if (!prompt) return res.status(400).json({ error: "Câu hỏi không hợp lệ." });
   try {
     const result = await callLLMWithInfo({ systemInstruction: KEIGO_SYSTEM, prompt, maxTokens: 1600 });
-    return res.json({ reply: result.text.replace(/\*\*/g, "").trim(), provider: result.modelUsed });
+    return res.json({ reply: result.text.replace(/\*\*/g, "").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1$2").trim(), provider: result.modelUsed });
   } catch (error: any) {
     const detail = String(error?.message || error);
     console.error("[Keigo] Assist request failed:", detail.slice(0, 240));
