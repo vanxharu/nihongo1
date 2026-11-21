@@ -94622,7 +94622,8 @@ async function voiceGet(req, res) {
     const other = own.exists ? null : await db.collection(AUDIO).doc(voiceKey(t, g === "f" ? "m" : "f")).get();
     const doc3 = own.exists ? own : other?.exists ? other : null;
     if (!doc3) {
-      db.collection(QUEUE).doc(voiceKey(t, g)).set({ text: t, g, at: Date.now() }).catch(() => {
+      const need = req.query.both === "1" ? ["f", "m"] : [g];
+      for (const x of need) db.collection(QUEUE).doc(voiceKey(t, x)).set({ text: t, g: x, at: Date.now() }).catch(() => {
       });
       res.setHeader("Cache-Control", "no-store");
       return res.status(404).end();

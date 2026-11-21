@@ -160,18 +160,18 @@ export default function AivisVoicePanel() {
           </div>
         )}
         <div className="grid sm:grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1"><span className="text-xs font-bold">Giọng nữ (một nửa câu lẻ, vai nữ)</span>{select(female, setFemale, false)}
+          <label className="flex flex-col gap-1"><span className="text-xs font-bold">Giọng nữ</span>{select(female, setFemale, false)}
             <button type="button" className="mt-1 px-2.5 py-1 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold disabled:opacity-50" onClick={() => preview(female)} disabled={female === '' || running}>▶ Nghe thử</button></label>
-          <label className="flex flex-col gap-1"><span className="text-xs font-bold">Giọng nam (nửa còn lại, vai nam)</span>{select(male, setMale, true)}
+          <label className="flex flex-col gap-1"><span className="text-xs font-bold">Giọng nam</span>{select(male, setMale, true)}
             <button type="button" className="mt-1 px-2.5 py-1 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold disabled:opacity-50" onClick={() => preview(male)} disabled={male === '' || running}>▶ Nghe thử</button></label>
         </div>
-        <p className="text-xs text-slate-500">Mỗi giọng có điều khoản riêng; VOICEVOX yêu cầu ghi "VOICEVOX:tên nhân vật" – app tự hiện dòng ghi tên các giọng đã dùng. Đổi giọng sau khi đã tạo thì chỉ câu mới dùng giọng mới.</p>
+        <p className="text-xs text-slate-500">Mỗi câu lẻ được tạo bằng cả hai giọng, lúc học chọn ngẫu nhiên; hội thoại đọc theo vai. Mỗi giọng có điều khoản riêng; VOICEVOX yêu cầu ghi "VOICEVOX:tên nhân vật" – app tự hiện dòng ghi tên các giọng đã dùng. Đổi giọng sau khi đã tạo thì chỉ câu mới dùng giọng mới.</p>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap gap-2">
           <button type="button" className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-50" onClick={() => run('queue')} disabled={running || !styles.length}>Tạo câu web đã cần{queueCount != null ? ` (${queueCount})` : ''}</button>
-          <button type="button" className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-50" onClick={() => run('all')} disabled={running || !styles.length}>Tạo toàn bộ nội dung (~12.000 câu)</button>
+          <button type="button" className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-50" onClick={() => run('all')} disabled={running || !styles.length}>Tạo toàn bộ nội dung (~24.000 file)</button>
           {running && <button type="button" className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold" onClick={() => { stopRef.current = true; }}>Dừng</button>}
         </div>
         {status && <p className="text-xs text-slate-700" role="status">{status}</p>}

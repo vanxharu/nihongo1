@@ -34,7 +34,9 @@ export async function voiceGet(req: Request, res: Response) {
     const other = own.exists ? null : await db.collection(AUDIO).doc(voiceKey(t, g === 'f' ? 'm' : 'f')).get();
     const doc = own.exists ? own : other?.exists ? other : null;
     if (!doc) {
-      db.collection(QUEUE).doc(voiceKey(t, g)).set({ text: t, g, at: Date.now() }).catch(() => {});
+      // both=1: câu lẻ phát ngẫu nhiên nam/nữ → cần tạo cả hai giọng.
+      const need: VoiceGender[] = req.query.both === '1' ? ['f', 'm'] : [g];
+      for (const x of need) db.collection(QUEUE).doc(voiceKey(t, x)).set({ text: t, g: x, at: Date.now() }).catch(() => {});
       res.setHeader('Cache-Control', 'no-store');
       return res.status(404).end();
     }
