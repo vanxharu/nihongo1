@@ -1,9 +1,10 @@
 import { DailyExam } from '../types';
+import { withExplanations } from './withExplanations';
 
 // Nguồn: https://www.jlpt.jp/samples/sampleindex.html (日本語能力試験公式問題集 2012, N4: đủ 4 phần + mp3 phần nghe).
 // Chính sách của jlpt.jp cho phép sao chép cho việc dạy/học tiếng Nhật khi ghi nguồn và không thu phí.
 // Ảnh cắt từ PDF gốc; audio cắt từ mp3 gốc; lời thoại phần nghe lấy từ 聴解スクリプト chính thức.
-export const REAL_EXAMS_N4_OFFICIAL_2012: DailyExam = {
+const REAL_EXAMS_N4_OFFICIAL_2012_RAW: DailyExam = {
   "id": "jlpt_n4_official_sample_2012",
   "title": "JLPT N4 – Đề mẫu chính thức 2012 (Japan Foundation / JEES)",
   "level": "N4",
@@ -1641,3 +1642,5 @@ export const REAL_EXAMS_N4_OFFICIAL_2012: DailyExam = {
     }
   ]
 };
+
+export const REAL_EXAMS_N4_OFFICIAL_2012: DailyExam = withExplanations(REAL_EXAMS_N4_OFFICIAL_2012_RAW);
