@@ -25,7 +25,8 @@ export function AskKeigoAiButton({ draft, context, label = 'Hỏi AI' }: { draft
   );
 }
 
-export function KeigoAssistantProvider({ children }: { children: React.ReactNode }) {
+/** card: thẻ đang học trên màn hình (để hỏi nhanh về thẻ đó). */
+export function KeigoAssistantProvider({ children, card }: { children: React.ReactNode; card?: { label: string; context: string } }) {
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
@@ -47,7 +48,7 @@ export function KeigoAssistantProvider({ children }: { children: React.ReactNode
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const send = async (text = draft) => {
+  const send = async (text = draft, ctx = context) => {
     const q = text.trim();
     if (!q || busy) return;
     const history = [...turns.filter(t => !t.error), { role: 'user' as const, text: q }];
@@ -58,7 +59,7 @@ export function KeigoAssistantProvider({ children }: { children: React.ReactNode
     try {
       const res = await fetch('/api/keigo/assist', {
         method: 'POST', signal: abort.current.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history, context }),
+        body: JSON.stringify({ messages: history, context: ctx }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || typeof data?.reply !== 'string') throw new Error(data?.error || 'Trợ lý AI chưa trả lời được. Vui lòng thử lại.');
@@ -95,6 +96,12 @@ export function KeigoAssistantProvider({ children }: { children: React.ReactNode
               {!turns.length && (
                 <div className="space-y-2">
                   <p className="text-sm text-[var(--ui-muted)]">Hỏi bất cứ điều gì về kính ngữ, hoặc dán một câu để AI kiểm tra. Gợi ý:</p>
+                  {card && (
+                    <button type="button" onClick={() => { setContext(card.context); send(`Giải thích thẻ ${card.label}: dùng khi nào, ai làm hành động, dễ nhầm với gì, kèm 2 ví dụ.`, card.context); }}
+                      className="block w-full rounded-xl border border-[var(--ui-primary)] px-3 py-2 text-left text-sm font-semibold text-[var(--ui-primary)]">
+                      Giải thích thẻ đang học: <span lang="ja" className="font-jp">{card.label}</span>
+                    </button>
+                  )}
                   {QUICK.map(q => (
                     <button key={q} type="button" onClick={() => send(q)} lang="vi"
                       className="block w-full rounded-xl border border-[var(--ui-line)] px-3 py-2 text-left text-sm hover:border-[var(--ui-primary)]">{q}</button>

@@ -1,22 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, ChevronDown, Dumbbell, ExternalLink, HandHeart, MessagesSquare, RotateCcw, Table2, Volume2, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, ExternalLink, HandHeart, MessagesSquare, Volume2, X } from 'lucide-react';
 import {
-  KEIGO_CONFUSIONS, KEIGO_DECISION, KEIGO_QUESTIONS, KEIGO_RULES, KEIGO_SITUATIONS, KEIGO_SOURCE, KEIGO_TIPS, KEIGO_TYPES, KEIGO_VERBS, VERB_COLUMNS,
-  type KeigoExample, type KeigoQuestion,
+  KEIGO_CONFUSIONS, KEIGO_DECISION, KEIGO_RULES, KEIGO_SITUATIONS, KEIGO_SOURCE, KEIGO_TIPS, KEIGO_TYPES, KEIGO_VERBS, VERB_COLUMNS,
+  type KeigoExample,
 } from '../../data/keigo';
 import { AskKeigoAiButton, KeigoAssistantProvider } from './KeigoAssistant';
-import { buildDrill, isTypedKeigoCorrect, speakable, type KeigoDrillItem } from '../../utils/keigoDrill';
-import { romajiToKana } from '../../utils/dictation';
-import { playCorrectSound, playIncorrectSound, speakJapanese } from '../../utils/audio';
-
-type Tab = 'ly-thuyet' | 'dong-tu' | 'luyen-tap' | 'tinh-huong';
-const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
-  { id: 'ly-thuyet', label: 'Lý thuyết', icon: BookOpen },
-  { id: 'dong-tu', label: 'Động từ', icon: Table2 },
-  { id: 'luyen-tap', label: 'Luyện tập', icon: Dumbbell },
-  { id: 'tinh-huong', label: 'Tình huống', icon: MessagesSquare },
-];
+import { speakable } from '../../utils/keigoSpeech';
+import { speakJapanese } from '../../utils/audio';
+import VocabularyPractice from '../VocabularyPractice';
+import type { UserProfile, VocabularyItem } from '../../types';
 
 const card = 'rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface)]';
 const say = (text: string) => speakJapanese(speakable(text));
@@ -61,14 +54,17 @@ function ExampleLine({ ex, tone }: { ex: KeigoExample; tone?: 'good' | 'bad' }) 
 }
 
 function Theory() {
-  const [part, setPart] = useState<'loai' | 'nham' | 'quy-tac'>('loai');
+  const [part, setPart] = useState<'loai' | 'nham' | 'quy-tac' | 'bang'>('nham');
   return (
     <div className="space-y-3">
-      <Seg<'loai' | 'nham' | 'quy-tac'> label="Phần lý thuyết" value={part} onChange={setPart}
-        options={[{ id: 'loai', label: '5 loại' }, { id: 'nham', label: 'Dễ nhầm & mẹo nhớ' }, { id: 'quy-tac', label: 'Quy tắc' }]} />
+      <div className="overflow-x-auto [scrollbar-width:none]">
+        <Seg<'loai' | 'nham' | 'quy-tac' | 'bang'> label="Phần lý thuyết" value={part} onChange={setPart}
+          options={[{ id: 'nham', label: 'Dễ nhầm & mẹo' }, { id: 'loai', label: '5 loại' }, { id: 'quy-tac', label: 'Quy tắc' }, { id: 'bang', label: 'Bảng động từ' }]} />
+      </div>
       {part === 'loai' && <Types />}
       {part === 'nham' && <Confusions />}
       {part === 'quy-tac' && <Rules />}
+      {part === 'bang' && <VerbTable />}
     </div>
   );
 }
@@ -205,14 +201,10 @@ function Rules() {
 }
 
 function VerbTable() {
-  const [view, setView] = useState<'bang' | 'the'>('bang');
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-[var(--ui-muted)]">Các dạng đặc biệt (特定形) phải học thuộc. Chạm vào chữ để nghe.</p>
-        <Seg<"bang" | "the"> label="Kiểu xem" value={view} onChange={setView} options={[{ id: 'bang', label: 'Bảng' }, { id: 'the', label: 'Thẻ lật' }]} />
-      </div>
-      {view === 'bang' ? (
+      <p className="text-sm text-[var(--ui-muted)]">Các dạng đặc biệt (特定形) phải học thuộc. Chạm vào chữ để nghe.</p>
+      {(
         <div className={`${card} overflow-x-auto`}>
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="text-xs text-[var(--ui-muted)]">
@@ -247,203 +239,8 @@ function VerbTable() {
             <li>Ô "—": không có dạng đặc biệt, dùng dạng chung (お……になる / お……する / ……いたす) nếu phù hợp.</li>
           </ul>
         </div>
-      ) : <FlipCards />}
-    </div>
-  );
-}
-
-function FlipCards() {
-  const [deck, setDeck] = useState(() => buildDrill(999));
-  const [i, setI] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const item = deck[i];
-  const col = VERB_COLUMNS.find(c => c.key === item.column)!;
-  const next = (d: number) => { setFlipped(false); setI((i + d + deck.length) % deck.length); };
-  return (
-    <div className="space-y-3">
-      <button type="button" onClick={() => { setFlipped(f => !f); if (!flipped) say(item.answers[0].kana); }}
-        className={`${card} grid min-h-[200px] w-full place-items-center p-6 text-center`}>
-        {!flipped ? (
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wide text-[var(--ui-muted)]"><span lang="ja" className="font-jp">{col.name}</span> · {col.vi}</div>
-            <div lang="ja" className="mt-2 font-jp text-3xl font-bold">{item.verb.plain}</div>
-            <div className="mt-1 text-sm text-[var(--ui-muted)]">{item.verb.vi}</div>
-            <div className="mt-4 text-xs text-[var(--ui-muted)]">Chạm để lật</div>
-          </div>
-        ) : (
-          <div>
-            {item.answers.map(a => (
-              <div key={a.ja}>
-                <div lang="ja" className="font-jp text-3xl font-bold text-[var(--ui-primary)]">{a.ja}</div>
-                {a.kana !== a.ja && <div lang="ja" className="font-jp text-sm text-[var(--ui-muted)]">{a.kana}</div>}
-              </div>
-            ))}
-            {item.verb.note && <div className="mt-3 text-xs text-[var(--ui-muted)]">{item.verb.note}</div>}
-          </div>
-        )}
-      </button>
-      <div className="flex items-center justify-between text-sm">
-        <button type="button" onClick={() => next(-1)} className="rounded-full border border-[var(--ui-line)] px-4 py-2 font-semibold">Trước</button>
-        <span className="text-[var(--ui-muted)]">{i + 1}/{deck.length}</span>
-        <button type="button" onClick={() => next(1)} className="rounded-full border border-[var(--ui-line)] px-4 py-2 font-semibold">Tiếp</button>
-      </div>
-      <button type="button" onClick={() => { setDeck(buildDrill(999)); setI(0); setFlipped(false); }}
-        className="mx-auto flex items-center gap-1.5 text-xs font-semibold text-[var(--ui-muted)]"><RotateCcw className="h-3.5 w-3.5" /> Xáo lại</button>
-    </div>
-  );
-}
-
-const shuffleIdx = (n: number) => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-
-function Practice({ onStudyReward }: { onStudyReward?: (activity: string, amount: number) => boolean }) {
-  const [kind, setKind] = useState<'tinh-huong' | 'dong-tu'>('tinh-huong');
-  const [answerMode, setAnswerMode] = useState<'chon' | 'go'>('chon');
-  const [round, setRound] = useState(0);
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Seg label="Dạng bài" value={kind} onChange={v => { setKind(v); setRound(r => r + 1); }}
-          options={[{ id: 'tinh-huong', label: 'Chọn cách nói đúng' }, { id: 'dong-tu', label: 'Động từ đặc biệt' }]} />
-        {kind === 'dong-tu' && (
-          <Seg label="Cách trả lời" value={answerMode} onChange={v => { setAnswerMode(v); setRound(r => r + 1); }}
-            options={[{ id: 'chon', label: 'Chọn 1/4' }, { id: 'go', label: 'Gõ đáp án' }]} />
-        )}
-      </div>
-      {kind === 'tinh-huong'
-        ? <SituationQuiz key={`q${round}`} onDone={() => onStudyReward?.('keigo:quiz', 15)} onAgain={() => setRound(r => r + 1)} />
-        : <VerbDrill key={`d${round}${answerMode}`} typed={answerMode === 'go'} onDone={() => onStudyReward?.(`keigo:verbs:${answerMode}`, 10)} onAgain={() => setRound(r => r + 1)} />}
-    </div>
-  );
-}
-
-function Finished({ right, total, onAgain }: { right: number; total: number; onAgain: () => void }) {
-  return (
-    <div className={`${card} space-y-3 p-6 text-center`}>
-      <div className="text-3xl font-bold">{right}/{total}</div>
-      <p className="text-sm text-[var(--ui-muted)]">{right === total ? 'Chính xác hết!' : 'Xem lại phần Lý thuyết và Tình huống rồi làm lại nhé.'}</p>
-      <button type="button" onClick={onAgain} className="rounded-full bg-[var(--ui-primary)] px-5 py-2 text-sm font-bold text-[var(--ui-on-primary)]">Làm lại</button>
-    </div>
-  );
-}
-
-function SituationQuiz({ onDone, onAgain }: { onDone: () => void; onAgain: () => void }) {
-  const [order] = useState(() => shuffleIdx(KEIGO_QUESTIONS.length).map(i => ({ q: KEIGO_QUESTIONS[i], opts: shuffleIdx(KEIGO_QUESTIONS[i].options.length) })));
-  const [i, setI] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [right, setRight] = useState(0);
-  if (i >= order.length) return <Finished right={right} total={order.length} onAgain={onAgain} />;
-  const { q, opts } = order[i];
-  const fill = (o: string) => (q.ja ? q.ja.replace('＿＿', o) : o);
-  const pick = (k: number) => {
-    if (picked !== null) return;
-    setPicked(k);
-    if (k === q.answer) { setRight(r => r + 1); playCorrectSound(); say(fill(q.options[q.answer])); } else playIncorrectSound();
-  };
-  const next = () => { setPicked(null); if (i + 1 >= order.length) onDone(); setI(i + 1); };
-  return (
-    <QuestionShell index={i} total={order.length} right={right}>
-      <p className="text-sm text-[var(--ui-muted)]">{q.context}</p>
-      {q.ja && <p lang="ja" className="font-jp text-lg font-semibold leading-relaxed">{q.ja}</p>}
-      <div className="grid gap-2">
-        {opts.map(k => {
-          const state = picked === null ? '' : k === q.answer ? 'ok' : k === picked ? 'bad' : 'dim';
-          return (
-            <button key={k} type="button" onClick={() => pick(k)} disabled={picked !== null}
-              className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left font-jp text-[15px] transition-colors ${state === 'ok' ? 'border-[var(--ui-success)] bg-[var(--ui-success-soft)] text-[var(--ui-success)]' : state === 'bad' ? 'border-[var(--ui-error)] bg-[var(--ui-error-soft)] text-[var(--ui-error)]' : state === 'dim' ? 'border-[var(--ui-line)] opacity-60' : 'border-[var(--ui-line)] hover:border-[var(--ui-primary)]'}`}>
-              <span lang="ja" className="flex-1">{q.options[k]}</span>
-              {state === 'ok' && <Check className="h-4 w-4" />}{state === 'bad' && <X className="h-4 w-4" />}
-            </button>
-          );
-        })}
-      </div>
-      {picked !== null && <Explain q={q} correct={picked === q.answer} onNext={next} last={i + 1 >= order.length} />}
-    </QuestionShell>
-  );
-}
-
-function Explain({ q, correct, onNext, last }: { q: KeigoQuestion; correct: boolean; onNext: () => void; last: boolean }) {
-  return (
-    <div className="space-y-2 rounded-xl bg-[var(--ui-soft)] p-3">
-      <div className={`text-sm font-bold ${correct ? 'text-[var(--ui-success)]' : 'text-[var(--ui-error)]'}`}>{correct ? 'Đúng rồi!' : 'Chưa đúng.'}</div>
-      <p className="text-sm">{q.explain}</p>
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-[11px] text-[var(--ui-muted)]">指針 {q.ref}
-          <AskKeigoAiButton draft="Giải thích kỹ hơn vì sao đáp án này đúng và các phương án kia sai." context={`${q.context}\n${q.ja}\nPhương án: ${q.options.join(' / ')}\nĐáp án đúng: ${q.options[q.answer]}`} /></span>
-        <button type="button" onClick={onNext} className="rounded-full bg-[var(--ui-primary)] px-4 py-1.5 text-sm font-bold text-[var(--ui-on-primary)]">{last ? 'Xem kết quả' : 'Câu tiếp'}</button>
-      </div>
-    </div>
-  );
-}
-
-function QuestionShell({ index, total, right, children }: { index: number; total: number; right: number; children: React.ReactNode }) {
-  return (
-    <div className={`${card} space-y-3 p-4`}>
-      <div className="flex items-center justify-between text-xs font-semibold text-[var(--ui-muted)]">
-        <span>Câu {index + 1}/{total}</span><span>Đúng {right}</span>
-      </div>
-      <div className="h-1 overflow-hidden rounded-full bg-[var(--ui-soft)]"><div className="h-full bg-[var(--ui-primary)] transition-all" style={{ width: `${(index / total) * 100}%` }} /></div>
-      {children}
-    </div>
-  );
-}
-
-function VerbDrill({ typed, onDone, onAgain }: { typed: boolean; onDone: () => void; onAgain: () => void }) {
-  const [items] = useState<KeigoDrillItem[]>(() => buildDrill(10));
-  const [i, setI] = useState(0);
-  const [right, setRight] = useState(0);
-  const [result, setResult] = useState<{ ok: boolean; picked?: string } | null>(null);
-  const [value, setValue] = useState('');
-  if (i >= items.length) return <Finished right={right} total={items.length} onAgain={onAgain} />;
-  const item = items[i];
-  const col = VERB_COLUMNS.find(c => c.key === item.column)!;
-  const answerSet = new Set(item.answers.map(a => a.ja));
-  const finish = (ok: boolean, picked?: string) => {
-    setResult({ ok, picked });
-    if (ok) { setRight(r => r + 1); playCorrectSound(); } else playIncorrectSound();
-    say(item.answers[0].kana);
-  };
-  const next = () => { setResult(null); setValue(''); if (i + 1 >= items.length) onDone(); setI(i + 1); };
-  const others = VERB_COLUMNS.filter(c => c.key !== item.column && item.verb[c.key].length);
-  return (
-    <QuestionShell index={i} total={items.length} right={right}>
-      <p className="text-sm">Dạng <b lang="ja" className="font-jp">{col.name}</b> ({col.vi}) của</p>
-      <p><span lang="ja" className="font-jp text-2xl font-bold">{item.verb.plain}</span> <span className="text-sm text-[var(--ui-muted)]">({item.verb.vi})</span></p>
-      {typed ? (
-        <form onSubmit={e => { e.preventDefault(); if (!result && value.trim()) finish(isTypedKeigoCorrect(value, item.answers)); }} className="flex gap-2">
-          <input value={value} onChange={e => setValue(romajiToKana(e.target.value))} disabled={!!result} autoFocus lang="ja"
-            placeholder="gõ kana / romaji, vd: ossharu" autoCapitalize="off" autoCorrect="off" spellCheck={false}
-            className="min-w-0 flex-1 rounded-xl border border-[var(--ui-line)] bg-transparent px-3 py-2 font-jp text-[15px] outline-none focus:border-[var(--ui-primary)]" />
-          {!result && <button type="submit" className="rounded-xl bg-[var(--ui-primary)] px-4 text-sm font-bold text-[var(--ui-on-primary)]">Kiểm tra</button>}
-        </form>
-      ) : (
-        <div className="grid grid-cols-2 gap-2">
-          {item.options.map(o => {
-            const state = !result ? '' : answerSet.has(o) ? 'ok' : o === result.picked ? 'bad' : 'dim';
-            return (
-              <button key={o} type="button" disabled={!!result} onClick={() => finish(answerSet.has(o), o)}
-                className={`rounded-xl border px-3 py-2.5 font-jp text-[15px] transition-colors ${state === 'ok' ? 'border-[var(--ui-success)] bg-[var(--ui-success-soft)] text-[var(--ui-success)]' : state === 'bad' ? 'border-[var(--ui-error)] bg-[var(--ui-error-soft)] text-[var(--ui-error)]' : state === 'dim' ? 'border-[var(--ui-line)] opacity-60' : 'border-[var(--ui-line)] hover:border-[var(--ui-primary)]'}`}>
-                <span lang="ja">{o}</span>
-              </button>
-            );
-          })}
-        </div>
       )}
-      {result && (
-        <div className="space-y-2 rounded-xl bg-[var(--ui-soft)] p-3 text-sm">
-          <div className={`font-bold ${result.ok ? 'text-[var(--ui-success)]' : 'text-[var(--ui-error)]'}`}>{result.ok ? 'Đúng rồi!' : 'Chưa đúng.'}</div>
-          <div>Đáp án: <span lang="ja" className="font-jp font-semibold">{item.answers.map(a => a.kana !== a.ja ? `${a.ja}（${a.kana}）` : a.ja).join('・')}</span></div>
-          {others.length > 0 && (
-            <div className="text-[var(--ui-muted)]">
-              {others.map(c => <div key={c.key}><span lang="ja" className="font-jp">{c.name}</span>: <span lang="ja" className="font-jp">{item.verb[c.key].map(x => x.ja).join('・')}</span></div>)}
-            </div>
-          )}
-          {item.verb.note && <div className="text-[var(--ui-muted)]">{item.verb.note}</div>}
-          <div className="flex items-center justify-between gap-2">
-            <AskKeigoAiButton draft={`Cho tôi 2 câu ví dụ dùng ${item.answers[0].ja} và mẹo nhớ dạng ${col.name} của ${item.verb.plain}.`} context={`${item.verb.plain} → ${col.name}: ${item.answers.map(a => a.ja).join('・')}`} /><button type="button" onClick={next} className="rounded-full bg-[var(--ui-primary)] px-4 py-1.5 font-bold text-[var(--ui-on-primary)]">{i + 1 >= items.length ? 'Xem kết quả' : 'Câu tiếp'}</button>
-          </div>
-        </div>
-      )}
-    </QuestionShell>
+    </div>
   );
 }
 
@@ -490,47 +287,62 @@ function Situations() {
   );
 }
 
-export default function KeigoPage({ onStudyReward }: { onStudyReward?: (activity: string, amount: number) => boolean }) {
-  const [params, setParams] = useSearchParams();
-  const tab = (TABS.find(t => t.id === params.get('tab'))?.id ?? 'ly-thuyet') as Tab;
+type Guide = 'ly-thuyet' | 'tinh-huong';
+
+function GuideDrawer({ guide, onChange, onClose }: { guide: Guide; onChange: (g: Guide) => void; onClose: () => void }) {
   return (
-    <KeigoAssistantProvider>
-    <div className="mx-auto w-full max-w-4xl space-y-4 px-3 pb-24 pt-3 sm:px-4">
-      <header className={`${card} p-4 sm:p-5`}>
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--ui-tint)] text-[var(--ui-primary)]"><HandHeart className="h-5 w-5" /></span>
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold">Kính ngữ <span lang="ja" className="font-jp">敬語</span></h1>
-            <p className="text-sm text-[var(--ui-muted)]">Tôn kính, khiêm nhường, lịch sự — theo 『敬語の指針』 của 文化庁.</p>
-          </div>
+    <div className="fixed inset-0 z-[205] flex justify-end bg-black/30" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label="Lý thuyết kính ngữ"
+        className="flex h-full w-full max-w-2xl flex-col border-l border-[var(--ui-line)] bg-[var(--ui-bg,var(--ui-surface))] shadow-2xl">
+        <div className="flex items-center gap-2 border-b border-[var(--ui-line)] bg-[var(--ui-surface)] px-3 py-2.5">
+          <Seg<Guide> label="Phần" value={guide} onChange={onChange}
+            options={[{ id: 'ly-thuyet', label: 'Lý thuyết' }, { id: 'tinh-huong', label: `Tình huống ${KEIGO_SITUATIONS.length}` }]} />
+          <span className="flex-1" />
+          <button type="button" onClick={onClose} aria-label="Đóng" className="grid h-9 w-9 place-items-center rounded-full text-[var(--ui-muted)] hover:bg-[var(--ui-soft)]"><X className="h-5 w-5" /></button>
         </div>
-        <div className="mt-4 grid grid-cols-4 gap-1 rounded-xl bg-[var(--ui-soft)] p-1" role="tablist" aria-label="Phần học">
-          {TABS.map(t => {
-            const Icon = t.icon;
-            const active = tab === t.id;
-            return (
-              <button key={t.id} type="button" role="tab" aria-selected={active} onClick={() => setParams({ tab: t.id }, { replace: true })}
-                className={`flex flex-col items-center gap-0.5 rounded-lg px-1 py-2 text-[11px] font-bold sm:flex-row sm:justify-center sm:gap-1.5 sm:text-xs ${active ? 'bg-[var(--ui-surface)] text-[var(--ui-primary)] shadow-sm' : 'text-[var(--ui-muted)]'}`}>
-                <Icon className="h-4 w-4" />{t.label}
-              </button>
-            );
-          })}
+        <div className="flex-1 space-y-4 overflow-y-auto p-3 sm:p-4">
+          {guide === 'ly-thuyet' ? <Theory /> : <Situations />}
+          <Credits />
         </div>
-      </header>
-
-      {tab === 'ly-thuyet' && <Theory />}
-      {tab === 'dong-tu' && <VerbTable />}
-      {tab === 'luyen-tap' && <Practice onStudyReward={onStudyReward} />}
-      {tab === 'tinh-huong' && <Situations />}
-
-      <footer className="space-y-1 px-1 text-[11px] leading-relaxed text-[var(--ui-muted)]">
-        <p lang="ja" className="font-jp">{KEIGO_SOURCE.credit}</p>
-        <p>
-          Nguồn: {KEIGO_SOURCE.publisher} · <a href={KEIGO_SOURCE.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 underline">PDF gốc <ExternalLink className="h-3 w-3" /></a>
-          {' '}· Điều khoản: <a href={KEIGO_SOURCE.terms} target="_blank" rel="noreferrer" className="underline">文部科学省ウェブサイト利用規約</a> (tương thích CC BY 4.0). Bản dịch và giải thích tiếng Việt do app biên soạn.
-        </p>
-      </footer>
+      </div>
     </div>
+  );
+}
+
+function Credits() {
+  return (
+    <footer className="space-y-1 px-1 text-[11px] leading-relaxed text-[var(--ui-muted)]">
+      <p lang="ja" className="font-jp">{KEIGO_SOURCE.credit}</p>
+      <p>
+        Nguồn: {KEIGO_SOURCE.publisher} · <a href={KEIGO_SOURCE.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 underline">PDF gốc <ExternalLink className="h-3 w-3" /></a>
+        {' '}· Điều khoản: <a href={KEIGO_SOURCE.terms} target="_blank" rel="noreferrer" className="underline">文部科学省ウェブサイト利用規約</a> (tương thích CC BY 4.0).
+        {' '}Một số câu ví dụ trên thẻ lấy từ <a href="https://tatoeba.org" target="_blank" rel="noreferrer" className="underline">Tatoeba</a> (CC BY 2.0 FR, ghi số câu và tác giả ở từng thẻ).
+        {' '}Nghĩa, bản dịch và giải thích tiếng Việt do app biên soạn.
+      </p>
+    </footer>
+  );
+}
+
+export default function KeigoPage({ userProfile, updateProfile, onEarnXp }: {
+  userProfile: UserProfile; updateProfile: (updated: Partial<UserProfile>) => void; onEarnXp: (amount: number) => void;
+}) {
+  const [params, setParams] = useSearchParams();
+  const guide = (['ly-thuyet', 'tinh-huong'] as Guide[]).find(g => g === params.get('xem')) ?? null;
+  const setGuide = (g: Guide | null) => setParams(prev => { const next = new URLSearchParams(prev); if (g) next.set('xem', g); else next.delete('xem'); return next; }, { replace: true });
+  const [item, setItem] = useState<VocabularyItem | null>(null);
+  const onItemChange = useCallback((v: VocabularyItem | null) => setItem(v), []);
+  const card = item ? { label: item.kanji, context: `Thẻ kính ngữ: ${item.kanji}（${item.hiragana}）— ${item.meaning}\nVí dụ: ${item.exampleSentence}\n${item.notes || ''}` } : undefined;
+
+  return (
+    <KeigoAssistantProvider card={card}>
+      <div className="mx-auto flex w-full max-w-5xl items-center gap-1.5 px-3 pt-3 sm:gap-2 sm:px-4">
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--ui-tint)] text-[var(--ui-primary)]"><HandHeart className="h-4 w-4" /></span>
+        <h1 className="mr-auto whitespace-nowrap text-base font-bold">Kính ngữ <span lang="ja" className="font-jp">敬語</span></h1>
+        <button type="button" onClick={() => setGuide('ly-thuyet')} className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full border border-[var(--ui-line)] px-2.5 py-1.5 text-xs font-bold hover:border-[var(--ui-primary)]"><BookOpen className="h-3.5 w-3.5" /> Lý thuyết</button>
+        <button type="button" onClick={() => setGuide('tinh-huong')} className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full border border-[var(--ui-line)] px-2.5 py-1.5 text-xs font-bold hover:border-[var(--ui-primary)]"><MessagesSquare className="h-3.5 w-3.5" /> Tình huống</button>
+      </div>
+      <VocabularyPractice keigoMode userProfile={userProfile} updateProfile={updateProfile} onEarnXp={onEarnXp} onItemChange={onItemChange} />
+      {guide && <GuideDrawer guide={guide} onChange={setGuide} onClose={() => setGuide(null)} />}
     </KeigoAssistantProvider>
   );
 }
