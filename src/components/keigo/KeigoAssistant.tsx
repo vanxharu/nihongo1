@@ -74,7 +74,7 @@ export function KeigoAssistantProvider({ children, card }: { children: React.Rea
       {children}
       {!open && (
         <button type="button" onClick={() => setOpen(true)} aria-label="Mở trợ lý AI kính ngữ"
-          className="fixed bottom-24 right-4 z-40 flex items-center gap-1.5 rounded-full bg-[var(--ui-primary)] px-4 py-3 text-sm font-bold text-[var(--ui-on-primary)] shadow-lg md:bottom-6">
+          className="fixed bottom-40 right-4 z-40 flex items-center gap-1.5 rounded-full bg-[var(--ui-primary)] px-4 py-3 text-sm font-bold text-[var(--ui-on-primary)] shadow-lg md:bottom-24">
           <Sparkles className="h-4 w-4" /> Hỏi AI
         </button>
       )}
