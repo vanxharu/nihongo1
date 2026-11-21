@@ -20,3 +20,9 @@ jlptdaily ngữ pháp 67 → ozaq N4 (từ vựng 188, ngữ pháp 73, đọc 21
 - Đề giấy phần nghe: nội dung câu chỉ là ảnh + "Lựa chọn 1"; lời thoại ở public/exams/n4-papers/<đề>/script.pdf → trích bằng pdftotext.
 - n4-paper-2018 là bản giấy của đề mẫu 2018 (linkedInteractiveId) → có thể dùng lại lời giải đã có.
 - JLPTSuccess nghe có ~20 câu tự sinh lỗi (n4.listen.021…: 「あさっては とても いいです」, phương án tiếng Anh) → nên xoá thay vì viết lời giải.
+
+
+## Cập nhật 2026-11-21 (đợt 2)
+- Đã xong toàn bộ đề tương tác: jlptdaily grammar, ozaq vocab1–4, grammar1–2, reading, listening, jlptsuccess reading/listening (646/1840).
+- Đã xóa 10 câu nghe hỏng n4.listen.021–030 khỏi jlptSuccessN4.json.
+- Còn lại: 13 đề giấy (public/exam-explanations/<examId>.json). Bắt đầu với n4-paper-2018 (dùng lại lời giải của jlpt_n4_official_sample_2018).
