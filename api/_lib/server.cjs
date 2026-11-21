@@ -93879,10 +93879,10 @@ async function readWithin(tx, ref) {
   return { value: JSON.parse(parts.map((p) => p.data().text).join("")) };
 }
 function writeWithin(tx, ref, value) {
-  const text = JSON.stringify(value);
-  if (Buffer.byteLength(text) > 8e6) throw new Error("DATA_TOO_LARGE");
-  const count = Math.ceil(text.length / 2e5);
-  for (let i = 0; i < count; i++) tx.set(ref.collection("parts").doc(String(i)), { text: text.slice(i * 2e5, (i + 1) * 2e5) });
+  const text2 = JSON.stringify(value);
+  if (Buffer.byteLength(text2) > 8e6) throw new Error("DATA_TOO_LARGE");
+  const count = Math.ceil(text2.length / 2e5);
+  for (let i = 0; i < count; i++) tx.set(ref.collection("parts").doc(String(i)), { text: text2.slice(i * 2e5, (i + 1) * 2e5) });
   tx.set(ref, { count, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
 }
 async function writePersistentJson(file, value) {
@@ -94073,10 +94073,10 @@ async function callLLMWithInfo(options) {
     model: options.override?.model,
     config: { systemInstruction: options.systemInstruction, maxOutputTokens: options.maxTokens, ...options.json ? { responseMimeType: "application/json" } : {} }
   });
-  const text = (res.text || "").trim();
-  if (!text) throw new Error("AI tr\u1EA3 v\u1EC1 n\u1ED9i dung r\u1ED7ng");
+  const text2 = (res.text || "").trim();
+  if (!text2) throw new Error("AI tr\u1EA3 v\u1EC1 n\u1ED9i dung r\u1ED7ng");
   return {
-    text,
+    text: text2,
     provider: res.provider || "gemini",
     modelUsed: res.modelUsed || res.modelVersion || getLlmConfig().model || DEFAULT_GEMINI_MODEL
   };
@@ -94088,15 +94088,15 @@ async function callLLM(options) {
 // src/server/aiAnalysis.ts
 var AI_KINDS = ["vocab", "sentence", "reading", "video", "grammar", "question"];
 var LIMITS = { vocab: 200, sentence: 600, reading: 6e3, video: 1e3, grammar: 600, question: 3e3 };
-function analysisKey(kind, text) {
+function analysisKey(kind, text2) {
   return (0, import_node_crypto3.createHash)("sha256").update(`${kind}
-${text.trim()}`).digest("hex").slice(0, 40);
+${text2.trim()}`).digest("hex").slice(0, 40);
 }
-function validInput(kind, text, context) {
+function validInput(kind, text2, context) {
   if (typeof kind !== "string" || !AI_KINDS.includes(kind)) return null;
-  if (typeof text !== "string" || !text.trim() || text.length > LIMITS[kind]) return null;
+  if (typeof text2 !== "string" || !text2.trim() || text2.length > LIMITS[kind]) return null;
   if (context !== void 0 && (typeof context !== "string" || context.length > 2e3)) return null;
-  return { kind, text: text.trim(), context: context?.trim() || "" };
+  return { kind, text: text2.trim(), context: context?.trim() || "" };
 }
 var TASK = {
   vocab: "Ph\xE2n t\xEDch T\u1EEA V\u1EF0NG ti\u1EBFng Nh\u1EADt. translation = ngh\u0129a ch\xEDnh. C\xE1c point \u0111\u1EA7u: chia t\u1EEB th\xE0nh t\u1EEBng ch\u1EEF H\xE1n/ph\u1EA7n (kana gh\xE9p th\xEC gi\u1EEF c\u1EA3 c\u1EE5m); title = ph\u1EA7n \u0111\xF3 ch\xE9p nguy\xEAn v\u0103n t\u1EEB t\u1EEB \u0111\xE3 cho, body = ngh\u0129a trong ngo\u1EB7c k\xE9p \xB7 \xE2m H\xE1n Vi\u1EC7t \xB7 c\xE1ch \u0111\u1ECDc trong t\u1EEB. Sau \u0111\xF3 c\xE1c point kh\xF4ng ph\u1EA3i ti\u1EBFng Nh\u1EADt: C\xE1ch d\xF9ng (k\xE8m v\xED d\u1EE5 c\xF3 d\u1ECBch), Ph\xE2n bi\u1EC7t v\u1EDBi t\u1EEB d\u1EC5 nh\u1EA7m, L\u01B0u \xFD l\u1ED7i ng\u01B0\u1EDDi Vi\u1EC7t hay m\u1EAFc.",
@@ -94116,8 +94116,8 @@ function parseAnalysis(raw) {
   return { translation: s(v.translation, 6e3), summary: s(v.summary, 2e3), points };
 }
 var doc = (id) => firebaseDb().collection("ai_analysis").doc(id);
-async function readAnalysis(kind, text) {
-  const snap = await doc(analysisKey(kind, text)).get();
+async function readAnalysis(kind, text2) {
+  const snap = await doc(analysisKey(kind, text2)).get();
   return snap.exists ? snap.data().analysis : null;
 }
 async function createAnalysis(input, uid) {
@@ -94535,8 +94535,8 @@ function normalizeJapaneseVoice(voice = "ja-JP-NanamiNeural") {
   }
   return "ja-JP-NanamiNeural";
 }
-async function synthesizeAzureSpeech(text, voice = "ja-JP-NanamiNeural", rateRate = "+0%", pitch = "+0Hz") {
-  const cleanText = text.trim();
+async function synthesizeAzureSpeech(text2, voice = "ja-JP-NanamiNeural", rateRate = "+0%", pitch = "+0Hz") {
+  const cleanText = text2.trim();
   if (!cleanText) {
     return Buffer.alloc(0);
   }
@@ -94586,13 +94586,96 @@ async function synthesizeAzureSpeech(text, voice = "ja-JP-NanamiNeural", rateRat
     throw error;
   }
 }
-function ttsParams(text, voice, rate, pitch) {
-  const t = String(text ?? "").trim();
+function ttsParams(text2, voice, rate, pitch) {
+  const t = String(text2 ?? "").trim();
   if (t.length > 600) return null;
   const v = /^[a-z]{2}-[A-Z]{2}-\w{2,30}Neural$/.test(String(voice)) ? String(voice) : "ja-JP-NanamiNeural";
   const r = /^[+-]\d{1,3}%$/.test(String(rate)) ? String(rate) : "+0%";
   const p = /^[+-]\d{1,3}Hz$/.test(String(pitch)) ? String(pitch) : "+0Hz";
   return { text: t, voice: v, rate: r, pitch: p };
+}
+
+// src/server/voiceStore.ts
+var import_node_crypto5 = require("node:crypto");
+var AUDIO = "voice_audio";
+var QUEUE = "voice_queue";
+var MAX_TEXT = 600;
+var MAX_BASE64 = 9e5;
+var memo = /* @__PURE__ */ new Map();
+var MEMO_MAX = 800;
+var voiceKey = (text2, g) => (0, import_node_crypto5.createHash)("sha1").update(`${g}|${text2}`).digest("hex").slice(0, 24);
+var gender = (v) => v === "m" ? "m" : "f";
+var text = (v) => typeof v === "string" ? v.trim() : "";
+async function voiceGet(req, res) {
+  const t = text(req.query.text), g = gender(req.query.g);
+  if (!t || t.length > MAX_TEXT) return res.status(400).end();
+  const memoKey = `${g}|${t}`;
+  const hit = memo.get(memoKey);
+  if (hit) {
+    res.setHeader("Content-Type", hit.mime);
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    return res.end(hit.body);
+  }
+  try {
+    const db = firebaseDb();
+    const own = await db.collection(AUDIO).doc(voiceKey(t, g)).get();
+    const other = own.exists ? null : await db.collection(AUDIO).doc(voiceKey(t, g === "f" ? "m" : "f")).get();
+    const doc3 = own.exists ? own : other?.exists ? other : null;
+    if (!doc3) {
+      db.collection(QUEUE).doc(voiceKey(t, g)).set({ text: t, g, at: Date.now() }).catch(() => {
+      });
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(404).end();
+    }
+    const data = doc3.data();
+    const body = Buffer.from(data.base64, "base64");
+    if (own.exists) {
+      if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value);
+      memo.set(memoKey, { mime: data.mime || "audio/mpeg", body, own: true });
+    }
+    res.setHeader("Cache-Control", own.exists ? "public, max-age=31536000, s-maxage=31536000, immutable" : "public, max-age=3600, s-maxage=3600");
+    res.setHeader("Content-Type", data.mime || "audio/mpeg");
+    res.setHeader("Content-Length", String(body.length));
+    return res.end(body);
+  } catch {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).end();
+  }
+}
+async function voiceQueue(_req, res) {
+  try {
+    const snap = await firebaseDb().collection(QUEUE).limit(5e3).get();
+    res.json({ items: snap.docs.map((d) => d.data()).filter((x) => x?.text).map((x) => ({ text: x.text, g: gender(x.g) })) });
+  } catch {
+    res.status(503).json({ error: "Kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c h\xE0ng ch\u1EDD." });
+  }
+}
+async function voiceHave(req, res) {
+  const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 300) : [];
+  if (!items.length) return res.json({ have: [] });
+  try {
+    const db = firebaseDb();
+    const refs = items.map((x) => db.collection(AUDIO).doc(voiceKey(text(x?.text), gender(x?.g))));
+    const docs = await db.getAll(...refs, { fieldMask: ["g"] });
+    res.json({ have: docs.map((d) => d.exists) });
+  } catch {
+    res.status(503).json({ error: "Kh\xF4ng ki\u1EC3m tra \u0111\u01B0\u1EE3c." });
+  }
+}
+async function voiceUpload(req, res) {
+  const t = text(req.body?.text), g = gender(req.body?.g), b64 = req.body?.base64;
+  const mime = req.body?.mime === "audio/wav" ? "audio/wav" : "audio/mpeg";
+  if (!t || t.length > MAX_TEXT || typeof b64 !== "string" || !b64 || b64.length > MAX_BASE64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64))
+    return res.status(400).json({ error: "D\u1EEF li\u1EC7u kh\xF4ng h\u1EE3p l\u1EC7." });
+  try {
+    const db = firebaseDb(), key = voiceKey(t, g);
+    await db.collection(AUDIO).doc(key).set({ text: t, g, mime, base64: b64, at: Date.now() });
+    await db.collection(QUEUE).doc(key).delete().catch(() => {
+    });
+    res.json({ success: true });
+  } catch {
+    res.status(503).json({ error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c." });
+  }
 }
 
 // src/server/keigoAssist.ts
@@ -94603,6 +94686,7 @@ var KEIGO_SYSTEM = [
   "Khi ng\u01B0\u1EDDi h\u1ECDc g\u1EEDi m\u1ED9t c\xE2u: n\xF3i c\xE2u \u0111\xF3 \u0111\xFAng hay sai, ch\u1EC9 ra t\u1EEBng ch\u1ED7 sai, \u0111\u01B0a c\xE2u s\u1EEDa, gi\u1EA3i th\xEDch ai l\xE0m h\xE0nh \u0111\u1ED9ng v\xE0 v\xEC sao ch\u1ECDn lo\u1EA1i k\xEDnh ng\u1EEF \u0111\xF3.",
   "Khi \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u chuy\u1EC3n c\xE2u th\u01B0\u1EDDng sang k\xEDnh ng\u1EEF: h\u1ECFi l\u1EA1i n\u1EBFu ch\u01B0a r\xF5 ai n\xF3i v\u1EDBi ai, ho\u1EB7c n\xEAu gi\u1EA3 \u0111\u1ECBnh r\u1ED3i \u0111\u01B0a 1\u20132 c\xE1ch n\xF3i, m\u1EE9c l\u1ECBch s\u1EF1 t\u1EEB th\u1EA5p \u0111\u1EBFn cao.",
   "Khi gi\u1EA3i th\xEDch kh\xE1c nhau gi\u1EEFa hai c\xE1ch n\xF3i: ai l\xE0m h\xE0nh \u0111\u1ED9ng, n\xE2ng ai, v\xED d\u1EE5 ng\u1EAFn, m\u1ED9t m\u1EB9o nh\u1EDB.",
+  "Furigana: m\u1ED7i t\u1EEB ti\u1EBFng Nh\u1EADt c\xF3 ch\u1EEF H\xE1n ph\u1EA3i ghi c\xE1ch \u0111\u1ECDc theo \u0111\xFAng d\u1EA1ng {\u6F22\u5B57|\u3088\u307F}, v\xED d\u1EE5 {\u5148\u751F|\u305B\u3093\u305B\u3044}\u304C{\u6765\u9031|\u3089\u3044\u3057\u3085\u3046}\u3044\u3089\u3063\u3057\u3083\u3044\u307E\u3059, {\u4F3A|\u3046\u304B\u304C}\u3044\u307E\u3059, {\u7533|\u3082\u3046}\u3057{\u4E0A|\u3042}\u3052\u307E\u3059. Ch\u1EC9 b\u1ECDc ph\u1EA7n ch\u1EEF H\xE1n, okurigana \u0111\u1EC3 ngo\xE0i. Kh\xF4ng d\xF9ng d\u1EA5u ngo\u1EB7c () hay ruby HTML cho furigana.",
   'Ng\u1EAFn g\u1ECDn, r\xF5 r\xE0ng. Kh\xF4ng d\xF9ng markdown (**, #, b\u1EA3ng); d\xF9ng g\u1EA1ch \u0111\u1EA7u d\xF2ng "-" v\xE0 k\xFD hi\u1EC7u \u2713 / \u2717. N\u1EBFu c\xE1ch d\xF9ng c\xF2n tranh c\xE3i ho\u1EB7c t\xF9y v\xF9ng/t\xF9y ng\u01B0\u1EDDi, n\xF3i r\xF5. Kh\xF4ng b\u1ECBa ngu\u1ED3n. Ch\u1EC9 tr\u1EA3 l\u1EDDi ch\u1EE7 \u0111\u1EC1 ti\u1EBFng Nh\u1EADt; c\xE2u h\u1ECFi kh\xE1c th\xEC l\u1ECBch s\u1EF1 t\u1EEB ch\u1ED1i.'
 ].join("\n");
 var clip = (s, n) => String(s ?? "").trim().slice(0, n);
@@ -94975,9 +95059,9 @@ function parseYouTubeWordCaptions(xml) {
     if (p.attr("a") === "1" || !p.attr("t") || !p.attr("d")) return;
     const start = Number(p.attr("t")) / 1e3;
     const end = start + Number(p.attr("d")) / 1e3;
-    const text = p.text().trim();
-    if (!text || text.length > 1e3 || !Number.isFinite(start) || start < 0 || !Number.isFinite(end) || end <= start) return;
-    const cue = { id: `youtube-${cues.length}`, text, start, end };
+    const text2 = p.text().trim();
+    if (!text2 || text2.length > 1e3 || !Number.isFinite(start) || start < 0 || !Number.isFinite(end) || end <= start) return;
+    const cue = { id: `youtube-${cues.length}`, text: text2, start, end };
     const segments = p.children("s").toArray();
     if (segments.length > 1 && segments.some((s) => $(s).attr("t") !== void 0)) {
       let offset = 0;
@@ -95019,8 +95103,8 @@ function analyzer() {
   }
   return readingAnalyzer;
 }
-async function sentenceTokens(text) {
-  return (await (await analyzer()).parse(text)).map((t) => ({ s: t.surface_form, b: t.basic_form, p: t.pos, d: t.pos_detail_1, r: t.reading }));
+async function sentenceTokens(text2) {
+  return (await (await analyzer()).parse(text2)).map((t) => ({ s: t.surface_form, b: t.basic_form, p: t.pos, d: t.pos_detail_1, r: t.reading }));
 }
 async function sentenceReadings(sentence) {
   const tokens = await (await analyzer()).parse(sentence);
@@ -95075,13 +95159,13 @@ function localShadowingAnalysis(sentence, tokens) {
 }
 function validateAnalysis(value) {
   if (!value || typeof value.translation !== "string" || !Array.isArray(value.vocabulary) || !Array.isArray(value.kanji) || !Array.isArray(value.grammar)) throw new Error("Invalid analysis");
-  const text = (v) => typeof v === "string" ? v.slice(0, 2e3) : "";
+  const text2 = (v) => typeof v === "string" ? v.slice(0, 2e3) : "";
   return {
     source: "ai",
-    translation: text(value.translation),
-    vocabulary: value.vocabulary.slice(0, 100).filter((v) => v && typeof v.word === "string").map((v) => ({ word: text(v.word), reading: text(v.reading), meaning: text(v.meaning), type: text(v.type) })),
-    kanji: value.kanji.slice(0, 30).filter((v) => v && typeof v.character === "string").map((v) => ({ character: text(v.character), meaning: text(v.meaning), onyomi: text(v.onyomi), kunyomi: text(v.kunyomi), radical: text(v.radical), components: text(v.components), mnemonic: text(v.mnemonic) })),
-    grammar: value.grammar.slice(0, 15).filter((v) => v && typeof v.pattern === "string").map((v) => ({ pattern: text(v.pattern), meaning: text(v.meaning), explanation: text(v.explanation), example: text(v.example) })),
+    translation: text2(value.translation),
+    vocabulary: value.vocabulary.slice(0, 100).filter((v) => v && typeof v.word === "string").map((v) => ({ word: text2(v.word), reading: text2(v.reading), meaning: text2(v.meaning), type: text2(v.type) })),
+    kanji: value.kanji.slice(0, 30).filter((v) => v && typeof v.character === "string").map((v) => ({ character: text2(v.character), meaning: text2(v.meaning), onyomi: text2(v.onyomi), kunyomi: text2(v.kunyomi), radical: text2(v.radical), components: text2(v.components), mnemonic: text2(v.mnemonic) })),
+    grammar: value.grammar.slice(0, 15).filter((v) => v && typeof v.pattern === "string").map((v) => ({ pattern: text2(v.pattern), meaning: text2(v.meaning), explanation: text2(v.explanation), example: text2(v.example) })),
     note: "Ph\xE2n t\xEDch AI \u0111\u1EC3 tham kh\u1EA3o; h\xE3y \u0111\u1ED1i chi\u1EBFu c\xE1ch d\xF9ng trong video."
   };
 }
@@ -97748,25 +97832,25 @@ if (typeof window !== "undefined") window.setTimeout(() => {
 else void loadTangoN4Keywords();
 function cleanVocabSymbols(str) {
   if (!str) return "";
-  let text = str.trim();
-  const colMatch = text.match(/^([^［\[（(「〈《〔【〖『]+)[［\[（(「〈《〔【〖『]([^］\]））」〉》〕】〗』]*[～~〜〰][^］\]））」〉》〕】〗』]*)[］\]））」〉》〕】〗』]/);
+  let text2 = str.trim();
+  const colMatch = text2.match(/^([^［\[（(「〈《〔【〖『]+)[［\[（(「〈《〔【〖『]([^］\]））」〉》〕】〗』]*[～~〜〰][^］\]））」〉》〕】〗』]*)[］\]））」〉》〕】〗』]/);
   if (colMatch) {
-    text = colMatch[1].trim();
+    text2 = colMatch[1].trim();
   }
-  text = text.replace(/[［\[「〈《〔【〖『]お[］\]」〉》〕】〗』]/g, "\u304A").replace(/[［\[「〈《〔【〖『]ご[］\]」〉》〕】〗』]/g, "\u3054");
-  text = text.replace(/[［\[「〈《〔【〖『](どうぞ|ご|お|どうも)[］\]」〉》〕】〗』]/g, "$1");
-  text = text.replace(/[［\[「〈《〔【〖『](お願いします|ございます|ください)[］\]」〉》〕】〗』]/g, "$1");
-  const parenMatch = text.match(/^([^（(［\[「〈《〔【〖『]+)[（(［\[「〈《〔【〖『]([^）)］\]」〉》〕】〗』]+)[）)］\]」〉》〕】〗』]/);
+  text2 = text2.replace(/[［\[「〈《〔【〖『]お[］\]」〉》〕】〗』]/g, "\u304A").replace(/[［\[「〈《〔【〖『]ご[］\]」〉》〕】〗』]/g, "\u3054");
+  text2 = text2.replace(/[［\[「〈《〔【〖『](どうぞ|ご|お|どうも)[］\]」〉》〕】〗』]/g, "$1");
+  text2 = text2.replace(/[［\[「〈《〔【〖『](お願いします|ございます|ください)[］\]」〉》〕】〗』]/g, "$1");
+  const parenMatch = text2.match(/^([^（(［\[「〈《〔【〖『]+)[（(［\[「〈《〔【〖『]([^）)］\]」〉》〕】〗』]+)[）)］\]」〉》〕】〗』]/);
   if (parenMatch) {
-    text = parenMatch[1].trim();
+    text2 = parenMatch[1].trim();
   }
-  if (text.includes("\uFF0F") || text.includes("/")) {
-    const parts = text.split(/[／\/]/).map((s) => s.trim()).filter(Boolean);
+  if (text2.includes("\uFF0F") || text2.includes("/")) {
+    const parts = text2.split(/[／\/]/).map((s) => s.trim()).filter(Boolean);
     if (parts.length > 0) {
-      text = parts[0];
+      text2 = parts[0];
     }
   }
-  let cleaned = text.replace(/[\[\]［］()（）{}＜＞<>「」〈〉《》〔〕【】〖〗『』~～〜〰]/g, "");
+  let cleaned = text2.replace(/[\[\]［］()（）{}＜＞<>「」〈〉《》〔〕【】〖〗『』~～〜〰]/g, "");
   cleaned = cleaned.replace(/^ー/, "");
   cleaned = cleaned.replace(/([\u3040-\u30ff\u4e00-\u9faf])\s+([\u3040-\u30ff\u4e00-\u9faf])/g, "$1$2");
   return cleaned.replace(/\s+/g, " ").trim();
@@ -98456,10 +98540,10 @@ app.post("/api/shadowing/prepare", shadowingPrepare);
 app.post("/api/ja-sense-lookup", senseLookup);
 app.post("/api/ja/sense", senseCreate);
 app.post("/api/ja/tokens", async (req, res) => {
-  const text = req.body?.text;
-  if (typeof text !== "string" || !text.trim() || text.length > 6e3) return res.status(400).json({ error: "V\u0103n b\u1EA3n kh\xF4ng h\u1EE3p l\u1EC7." });
+  const text2 = req.body?.text;
+  if (typeof text2 !== "string" || !text2.trim() || text2.length > 6e3) return res.status(400).json({ error: "V\u0103n b\u1EA3n kh\xF4ng h\u1EE3p l\u1EC7." });
   try {
-    res.json({ tokens: await sentenceTokens(text) });
+    res.json({ tokens: await sentenceTokens(text2) });
   } catch {
     res.status(503).json({ error: "Kh\xF4ng t\xE1ch \u0111\u01B0\u1EE3c t\u1EEB." });
   }
@@ -99232,16 +99316,16 @@ async function callUnifiedAI(options) {
   if (false) {
     try {
       const gptPrompt = options.jsonMode && !options.prompt.includes("JSON") ? options.prompt + "\nB\u1EAET BU\u1ED8C TR\u1EA2 V\u1EC0 \u0110\u1ECANH D\u1EA0NG JSON H\u1EE2P L\u1EC6 DUY NH\u1EA4T." : options.prompt;
-      const text = await callOpenAIGPT({
+      const text2 = await callOpenAIGPT({
         prompt: gptPrompt,
         systemInstruction: options.systemInstruction,
         model,
         jsonMode: options.jsonMode,
         temperature: options.temperature
       });
-      if (text && text.trim().length > 0) {
+      if (text2 && text2.trim().length > 0) {
         return {
-          text: text.trim(),
+          text: text2.trim(),
           aiProvider: "chatgpt",
           modelUsed: `ChatGPT (${model})`
         };
@@ -99285,15 +99369,19 @@ var generateGeminiContentWithFallback = generateGemini;
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", timestamp: (/* @__PURE__ */ new Date()).toISOString() });
 });
+app.get("/api/voice", voiceGet);
+app.get("/api/admin/voice/queue", requireAuth, requireAdmin, voiceQueue);
+app.post("/api/admin/voice/have", requireAuth, requireAdmin, voiceHave);
+app.post("/api/admin/voice/upload", requireAuth, requireAdmin, voiceUpload);
 app.get("/api/tts", async (req, res) => {
   try {
     const q = ttsParams(req.query.text, req.query.voice, req.query.rate, req.query.pitch);
     if (!q) return res.status(400).json({ error: "Parameter 'text' is too long (max 600 characters)" });
-    const { text, voice, rate, pitch } = q;
-    if (!text) {
+    const { text: text2, voice, rate, pitch } = q;
+    if (!text2) {
       return res.status(400).json({ error: "Parameter 'text' is required" });
     }
-    const audioBuffer = await synthesizeAzureSpeech(text, voice, rate, pitch);
+    const audioBuffer = await synthesizeAzureSpeech(text2, voice, rate, pitch);
     res.set({
       "Content-Type": "audio/mpeg",
       "Content-Length": audioBuffer.length,
@@ -99329,21 +99417,21 @@ app.post("/api/tts", async (req, res) => {
 });
 app.post("/api/furigana", async (req, res) => {
   try {
-    const { text } = req.body;
-    if (!text || typeof text !== "string") {
+    const { text: text2 } = req.body;
+    if (!text2 || typeof text2 !== "string") {
       return res.status(400).json({ error: "text is required" });
     }
-    if (text.length > 3e3) return res.status(400).json({ error: "text is too long (max 3000 characters)" });
+    if (text2.length > 3e3) return res.status(400).json({ error: "text is too long (max 3000 characters)" });
     const k = await getKuroshiro();
-    const furiganaHtml = await k.convert(text, { mode: "furigana", to: "hiragana" });
-    res.json({ success: true, text, furiganaHtml });
+    const furiganaHtml = await k.convert(text2, { mode: "furigana", to: "hiragana" });
+    res.json({ success: true, text: text2, furiganaHtml });
   } catch (err) {
     res.status(500).json({ error: "Furigana conversion failed" });
   }
 });
-async function extractPosMapFromText(text) {
+async function extractPosMapFromText(text2) {
   const posMap = {};
-  if (!text) return posMap;
+  if (!text2) return posMap;
   const GRAMMAR_EXCLUSIONS_SERVER = /* @__PURE__ */ new Set([
     "\u306F",
     "\u304C",
@@ -99443,7 +99531,7 @@ async function extractPosMapFromText(text) {
     const k = await getKuroshiro();
     const tokenizer = k._analyzer?._analyzer;
     if (tokenizer) {
-      const cleanText = text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+      const cleanText = text2.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
       const tokens = tokenizer.tokenize(cleanText);
       for (let i = 0; i < tokens.length; i++) {
         const t = tokens[i];
@@ -99501,11 +99589,11 @@ async function extractPosMapFromText(text) {
 }
 app.post("/api/reading/tokenize-pos", async (req, res) => {
   try {
-    const { text } = req.body;
-    if (!text) {
+    const { text: text2 } = req.body;
+    if (!text2) {
       return res.json({ success: true, posMap: {} });
     }
-    const posMap = await extractPosMapFromText(String(text));
+    const posMap = await extractPosMapFromText(String(text2));
     res.json({ success: true, posMap });
   } catch (err) {
     res.status(500).json({ error: "POS tokenization failed" });
@@ -99604,8 +99692,8 @@ QUY T\u1EAEC B\u1EAET BU\u1ED8C:
         temperature: 0.2
       }
     });
-    const text = response.text || "";
-    const cleanText = text.replace(/```json/g, "").replace(/```/g, "").trim();
+    const text2 = response.text || "";
+    const cleanText = text2.replace(/```json/g, "").replace(/```/g, "").trim();
     const parsed = JSON.parse(cleanText);
     return res.json({
       success: true,
@@ -100844,8 +100932,8 @@ ${conversationHistory}
 app.post("/api/japanese-chat/assist", async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const action = req.body?.action;
-  const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
-  if (action !== "translation" && action !== "grammar" || !text || text.length > 2e3) {
+  const text2 = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+  if (action !== "translation" && action !== "grammar" || !text2 || text2.length > 2e3) {
     return res.status(400).json({ error: "N\u1ED9i dung ho\u1EB7c t\xE1c v\u1EE5 kh\xF4ng h\u1EE3p l\u1EC7." });
   }
   const systemInstruction = action === "translation" ? "B\u1EA1n l\xE0 bi\xEAn d\u1ECBch vi\xEAn ti\u1EBFng Nh\u1EADt-Vi\u1EC7t. D\u1ECBch ch\xEDnh x\xE1c \u0111o\u1EA1n ti\u1EBFng Nh\u1EADt sang ti\u1EBFng Vi\u1EC7t t\u1EF1 nhi\xEAn; gi\u1EEF ngh\u0129a v\xE0 s\u1EAFc th\xE1i. Ch\u1EC9 tr\u1EA3 v\u1EC1 b\u1EA3n d\u1ECBch ti\u1EBFng Vi\u1EC7t, kh\xF4ng gi\u1EA3i th\xEDch ho\u1EB7c th\xEAm l\u1EDDi ch\xE0o." : [
@@ -100861,8 +100949,8 @@ app.post("/api/japanese-chat/assist", async (req, res) => {
     const result = await callLLMWithInfo({
       systemInstruction,
       prompt: action === "translation" ? `D\u1ECBch sang ti\u1EBFng Vi\u1EC7t:
-${text}` : `Ph\xE2n t\xEDch chi ti\u1EBFt \u0111o\u1EA1n ti\u1EBFng Nh\u1EADt sau:
-${text}`,
+${text2}` : `Ph\xE2n t\xEDch chi ti\u1EBFt \u0111o\u1EA1n ti\u1EBFng Nh\u1EADt sau:
+${text2}`,
       maxTokens: action === "translation" ? 720 : 2200
     });
     const value = result.text.trim();
@@ -100884,7 +100972,7 @@ app.post("/api/keigo/assist", async (req, res) => {
   if (!prompt) return res.status(400).json({ error: "C\xE2u h\u1ECFi kh\xF4ng h\u1EE3p l\u1EC7." });
   try {
     const result = await callLLMWithInfo({ systemInstruction: KEIGO_SYSTEM, prompt, maxTokens: 1600 });
-    return res.json({ reply: result.text.replace(/\*\*/g, "").trim(), provider: result.modelUsed });
+    return res.json({ reply: result.text.replace(/\*\*/g, "").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1$2").trim(), provider: result.modelUsed });
   } catch (error) {
     const detail = String(error?.message || error);
     console.error("[Keigo] Assist request failed:", detail.slice(0, 240));
