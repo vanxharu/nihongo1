@@ -3,10 +3,14 @@ import { buildVoiceSeed, type VoiceItem } from '../../utils/voiceSeed';
 import { wavToMp3 } from '../../utils/wavToMp3';
 
 /**
- * Tạo giọng đọc bằng AivisSpeech chạy trên máy này rồi tải lên web.
- * Trình duyệt gọi thẳng engine (mặc định http://127.0.0.1:10101), nén mp3 rồi gửi lên /api/admin/voice/upload.
+ * Tạo giọng đọc bằng VOICEVOX (hoặc AivisSpeech) chạy trên máy này rồi tải lên web.
+ * Trình duyệt gọi thẳng engine (VOICEVOX http://127.0.0.1:50021, AivisSpeech :10101), nén mp3 rồi gửi lên /api/admin/voice/upload.
  */
-type Style = { id: number; label: string };
+const ENGINES = [
+  { id: 'voicevox', name: 'VOICEVOX', url: 'http://127.0.0.1:50021' },
+  { id: 'aivis', name: 'AivisSpeech', url: 'http://127.0.0.1:10101' },
+];
+type Style = { id: number; label: string; speaker: string };
 const LS = 'nihongo_aivis_settings_v1';
 const DONE = 'nihongo_aivis_done_v1';
 const SAMPLE = 'はじめまして。今日から一緒に日本語を勉強しましょう。';
@@ -20,7 +24,7 @@ function toBase64(bytes: Uint8Array) { let s = ''; for (let i = 0; i < bytes.len
 
 export default function AivisVoicePanel() {
   const saved = load();
-  const [base, setBase] = useState<string>(saved.base || 'http://127.0.0.1:10101');
+  const [base, setBase] = useState<string>(saved.base || ENGINES[0].url);
   const [styles, setStyles] = useState<Style[]>([]);
   const [female, setFemale] = useState<number | ''>(saved.female ?? '');
   const [male, setMale] = useState<number | ''>(saved.male ?? '');
@@ -39,18 +43,18 @@ export default function AivisVoicePanel() {
 
   const engine = base.replace(/\/+$/, '');
   const connect = async () => {
-    setStatus('Đang kết nối AivisSpeech…'); setConnError(false);
+    setStatus('Đang kết nối phần mềm đọc…'); setConnError(false);
     try {
       const r = await fetch(`${engine}/speakers`);
       if (!r.ok) throw new Error(String(r.status));
       const list = await r.json();
-      const all: Style[] = list.flatMap((sp: any) => (sp.styles || []).filter((st: any) => !st.type || st.type === 'talk').map((st: any) => ({ id: st.id, label: `${sp.name} · ${st.name}` })));
+      const all: Style[] = list.flatMap((sp: any) => (sp.styles || []).filter((st: any) => !st.type || st.type === 'talk').map((st: any) => ({ id: st.id, label: `${sp.name} · ${st.name}`, speaker: sp.name })));
       setStyles(all);
       if (female === '' && all[0]) setFemale(all[0].id);
       setStatus(`Đã kết nối: ${all.length} kiểu giọng.`);
     } catch {
       setConnError(true);
-      setStatus('Không kết nối được AivisSpeech.');
+      setStatus('Không kết nối được. Phần mềm đã mở chưa?');
     }
   };
 
@@ -79,6 +83,9 @@ export default function AivisVoicePanel() {
     if (female === '') { setStatus('Chọn giọng nữ trước.'); return; }
     stopRef.current = false; setRunning(true);
     try {
+      const engineName = ENGINES.find(e => engine.endsWith(e.url.split(':').pop()!))?.name || 'VOICEVOX';
+      const credits = [...new Set([female, male].filter(v => v !== '').map(v => styles.find(st => st.id === v)?.speaker).filter(Boolean).map(n => `${engineName}:${n}`))];
+      await fetch('/api/admin/voice/credit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credits }) }).catch(() => {});
       setStatus('Đang lấy danh sách câu…');
       const queue: VoiceItem[] = await fetch('/api/admin/voice/queue').then(r => r.ok ? r.json() : { items: [] }).then(d => d.items).catch(() => []);
       const seed = mode === 'all' ? await buildVoiceSeed() : [];
@@ -134,27 +141,31 @@ export default function AivisVoicePanel() {
   return (
     <div className="space-y-4 text-sm" data-aivis-panel>
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-        <h3 className="font-bold text-slate-900">Giọng đọc AivisSpeech</h3>
-        <p className="text-xs text-slate-600">Mở AivisSpeech trên máy này, kết nối, chọn giọng rồi bấm tạo. Trình duyệt dùng AivisSpeech của bạn để đọc từng câu và tải file lên web, sau đó nghe được trên mọi thiết bị.</p>
+        <h3 className="font-bold text-slate-900">Giọng đọc VOICEVOX / AivisSpeech</h3>
+        <p className="text-xs text-slate-600">Mở VOICEVOX (hoặc AivisSpeech) trên máy này, kết nối, chọn giọng rồi bấm tạo. Trình duyệt dùng phần mềm trên máy bạn để đọc từng câu và tải file lên web, sau đó nghe được trên mọi thiết bị.</p>
+        <div className="flex gap-2" role="group" aria-label="Phần mềm">
+          {ENGINES.map(e => <button key={e.id} type="button" onClick={() => { setBase(e.url); setStyles([]); setFemale(''); setMale(''); setConnError(false); setStatus(''); }}
+            className={`px-3 py-1 rounded-lg border text-xs font-bold ${base === e.url ? 'bg-slate-900 text-white border-slate-900' : 'border-slate-300 text-slate-700'}`} disabled={running}>{e.name}</button>)}
+        </div>
         <div className="flex gap-2">
-          <input className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white" value={base} onChange={e => setBase(e.target.value)} aria-label="Địa chỉ AivisSpeech Engine" />
+          <input className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white" value={base} onChange={e => setBase(e.target.value)} aria-label="Địa chỉ engine" />
           <button type="button" className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-50" onClick={connect} disabled={running}>Kết nối</button>
         </div>
         {connError && (
           <div className="text-xs bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
-            <p className="font-bold">Cần cho phép web gọi AivisSpeech (làm một lần):</p>
-            <p>1. Mở AivisSpeech, rồi mở <a className="underline" href={`${engine}/setting`} target="_blank" rel="noreferrer">{engine}/setting</a>.</p>
+            <p className="font-bold">Cần cho phép web gọi phần mềm đọc (làm một lần):</p>
+            <p>1. Mở VOICEVOX/AivisSpeech, rồi mở <a className="underline" href={`${engine}/setting`} target="_blank" rel="noreferrer">{engine}/setting</a>.</p>
             <p>2. Mục CORS Policy Mode chọn <b>all</b> (hoặc thêm <b>{window.location.origin}</b> vào Allow Origin), bấm Lưu.</p>
-            <p>3. Tắt và mở lại AivisSpeech, rồi bấm Kết nối. Nếu Chrome hỏi quyền truy cập thiết bị trong mạng nội bộ, chọn Cho phép.</p>
+            <p>3. Tắt và mở lại phần mềm, rồi bấm Kết nối. Nếu Chrome hỏi quyền truy cập thiết bị trong mạng nội bộ, chọn Cho phép.</p>
           </div>
         )}
         <div className="grid sm:grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1"><span className="text-xs font-bold">Giọng nữ (câu thường, vai nữ)</span>{select(female, setFemale, false)}
+          <label className="flex flex-col gap-1"><span className="text-xs font-bold">Giọng nữ (một nửa câu lẻ, vai nữ)</span>{select(female, setFemale, false)}
             <button type="button" className="mt-1 px-2.5 py-1 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold disabled:opacity-50" onClick={() => preview(female)} disabled={female === '' || running}>▶ Nghe thử</button></label>
-          <label className="flex flex-col gap-1"><span className="text-xs font-bold">Giọng nam (vai nam trong hội thoại)</span>{select(male, setMale, true)}
+          <label className="flex flex-col gap-1"><span className="text-xs font-bold">Giọng nam (nửa còn lại, vai nam)</span>{select(male, setMale, true)}
             <button type="button" className="mt-1 px-2.5 py-1 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold disabled:opacity-50" onClick={() => preview(male)} disabled={male === '' || running}>▶ Nghe thử</button></label>
         </div>
-        <p className="text-xs text-slate-500">Mỗi giọng có giấy phép riêng (xem trong AivisSpeech hoặc AivisHub). Đổi giọng sau khi đã tạo thì chỉ câu mới dùng giọng mới.</p>
+        <p className="text-xs text-slate-500">Mỗi giọng có điều khoản riêng; VOICEVOX yêu cầu ghi "VOICEVOX:tên nhân vật" – app tự hiện dòng ghi tên các giọng đã dùng. Đổi giọng sau khi đã tạo thì chỉ câu mới dùng giọng mới.</p>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">

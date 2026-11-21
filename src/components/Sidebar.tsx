@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import VoiceCredit from './VoiceCredit';
 import TheoryRadial from './ui/TheoryRadial';
 import React, { useState } from 'react';
 import './ui/sidebarRail.css';
@@ -232,7 +233,7 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
             </div>
           </div>
         </div>
-
+        <VoiceCredit className="px-4 pb-3 text-[10px] text-slate-500 leading-snug" />
       </aside>
     </>
   );
