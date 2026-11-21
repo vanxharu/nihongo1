@@ -12,7 +12,8 @@ import {
   ChevronRight,
   Dice5,
   Headphones,
-  Building2
+  Building2,
+  HandHeart,
 } from 'lucide-react';
 import { UserProfile, ExamHistoryRecord } from '../../types';
 import { ExamHistoryModal } from '../ExamHistoryModal';
@@ -72,6 +73,7 @@ export default function MobilePracticeHub({ userProfile, onNavigate }: MobilePra
     { id: 'chat-ai', label: 'Kaiwa', to: 'japanese-chat', sub: 'Hội thoại cùng AI', icon: <MessagesSquare className="w-5 h-5" />, tone: 'text-[#f472b6] bg-[#2e1526] border-[#f472b6]/40', bar: 'bg-[#f472b6]' },
     { id: 'life', label: 'Sống ở Nhật', to: 'life', sub: 'Game nhập vai 3D', icon: <Building2 className="w-5 h-5" />, tone: 'text-[#f59e0b] bg-[#2b2010] border-[#f59e0b]/40', bar: 'bg-[#f59e0b]' },
     { id: 'dictation', label: 'Nghe chép', to: 'dictation', sub: 'Nghe & điền từ', icon: <Headphones className="w-5 h-5" />, tone: 'text-[#60a5fa] bg-[#14223d] border-[#60a5fa]/40', bar: 'bg-[#60a5fa]' },
+    { id: 'keigo', label: 'Kính ngữ', to: 'keigo', sub: '敬語 · tôn kính, khiêm nhường', icon: <HandHeart className="w-5 h-5" />, tone: 'text-[#fda4af] bg-[#2e1820] border-[#fda4af]/40', bar: 'bg-[#fda4af]' },
     { id: 'exam', label: 'Luyện thi', to: 'exam', sub: examHistory.length ? `${examHistory.length} đề đã làm` : 'Đề thi thử JLPT', icon: <CheckSquare className="w-5 h-5" />, tone: 'text-[#f43f5e] bg-[#221624] border-[#f43f5e]/40', bar: 'bg-[#f43f5e]' },
     { id: 'books', label: 'Sách của tôi', to: 'books', sub: 'PDF Soumatome… (lưu trên máy)', icon: <BookOpen className="w-5 h-5" />, tone: 'text-[#34d399] bg-[#12281f] border-[#34d399]/40', bar: 'bg-[#34d399]' },
     { id: 'notebook', label: 'Sổ tay', to: 'notebook', sub: `${savedVocabCount} từ đã lưu`, icon: <Bookmark className="w-5 h-5" />, tone: 'text-[#38bdf8] bg-[#162a3f] border-[#38bdf8]/30', bar: 'bg-[#38bdf8]' },

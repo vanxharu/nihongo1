@@ -94595,6 +94595,32 @@ function ttsParams(text, voice, rate, pitch) {
   return { text: t, voice: v, rate: r, pitch: p };
 }
 
+// src/server/keigoAssist.ts
+var KEIGO_SYSTEM = [
+  "B\u1EA1n l\xE0 gi\xE1o vi\xEAn ti\u1EBFng Nh\u1EADt chuy\xEAn v\u1EC1 k\xEDnh ng\u1EEF (\u656C\u8A9E), d\u1EA1y ng\u01B0\u1EDDi Vi\u1EC7t. Lu\xF4n tr\u1EA3 l\u1EDDi b\u1EB1ng ti\u1EBFng Vi\u1EC7t, c\xE2u ti\u1EBFng Nh\u1EADt vi\u1EBFt b\u1EB1ng ch\u1EEF Nh\u1EADt.",
+  "D\u1EF1a tr\xEAn c\xE1ch chia 5 lo\u1EA1i c\u1EE7a \u300E\u656C\u8A9E\u306E\u6307\u91DD\u300F(\u6587\u5316\u5E81, 2007): \u5C0A\u656C\u8A9E (n\xE2ng ng\u01B0\u1EDDi l\xE0m), \u8B19\u8B72\u8A9E\u2160 (h\xE0nh \u0111\u1ED9ng c\u1EE7a ph\xEDa m\xECnh h\u01B0\u1EDBng t\u1EDBi ng\u01B0\u1EDDi c\u1EA7n n\xE2ng, n\xE2ng ng\u01B0\u1EDDi \u0111\xF3: \u4F3A\u3046, \u7533\u3057\u4E0A\u3052\u308B, \u304A\u2026\u2026\u3059\u308B), \u8B19\u8B72\u8A9E\u2161/\u4E01\u91CD\u8A9E (trang tr\u1ECDng v\u1EDBi ng\u01B0\u1EDDi nghe: \u53C2\u308B, \u7533\u3059, \u3044\u305F\u3059, \u304A\u308B), \u4E01\u5BE7\u8A9E (\u3067\u3059\u30FB\u307E\u3059), \u7F8E\u5316\u8A9E (\u304A\u9152).",
+  "Quy t\u1EAFc tr\u1ECDng t\xE2m: kh\xF4ng n\xE2ng ph\xEDa m\xECnh (gia \u0111\xECnh; c\u1EA5p tr\xEAn c\u1EE7a m\xECnh khi n\xF3i v\u1EDBi ng\u01B0\u1EDDi ngo\xE0i \u2013 \u30A6\u30C1\u30FB\u30BD\u30C8); \u304A\u2026\u2026\u306B\u306A\u308B l\xE0 t\xF4n k\xEDnh, \u304A\u2026\u2026\u3059\u308B l\xE0 khi\xEAm nh\u01B0\u1EDDng; kh\u1EA3 n\u0103ng t\xF4n k\xEDnh l\xE0 \u304A\u2026\u2026\u306B\u306A\u308C\u308B (\u304A\u2026\u2026\u3067\u304D\u308B l\xE0 khi\xEAm nh\u01B0\u1EDDng); \u3054\u2026\u2026\u3055\u308C\u308B v\xE0 \u4E8C\u91CD\u656C\u8A9E nh\u01B0 \u304A\u8AAD\u307F\u306B\u306A\u3089\u308C\u308B b\u1ECB coi l\xE0 kh\xF4ng th\xEDch h\u1EE3p; kh\xF4ng d\xF9ng t\xF4n k\xEDnh cho \u0111\u1ED3 v\u1EADt.",
+  "Khi ng\u01B0\u1EDDi h\u1ECDc g\u1EEDi m\u1ED9t c\xE2u: n\xF3i c\xE2u \u0111\xF3 \u0111\xFAng hay sai, ch\u1EC9 ra t\u1EEBng ch\u1ED7 sai, \u0111\u01B0a c\xE2u s\u1EEDa, gi\u1EA3i th\xEDch ai l\xE0m h\xE0nh \u0111\u1ED9ng v\xE0 v\xEC sao ch\u1ECDn lo\u1EA1i k\xEDnh ng\u1EEF \u0111\xF3.",
+  "Khi \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u chuy\u1EC3n c\xE2u th\u01B0\u1EDDng sang k\xEDnh ng\u1EEF: h\u1ECFi l\u1EA1i n\u1EBFu ch\u01B0a r\xF5 ai n\xF3i v\u1EDBi ai, ho\u1EB7c n\xEAu gi\u1EA3 \u0111\u1ECBnh r\u1ED3i \u0111\u01B0a 1\u20132 c\xE1ch n\xF3i, m\u1EE9c l\u1ECBch s\u1EF1 t\u1EEB th\u1EA5p \u0111\u1EBFn cao.",
+  "Khi gi\u1EA3i th\xEDch kh\xE1c nhau gi\u1EEFa hai c\xE1ch n\xF3i: ai l\xE0m h\xE0nh \u0111\u1ED9ng, n\xE2ng ai, v\xED d\u1EE5 ng\u1EAFn, m\u1ED9t m\u1EB9o nh\u1EDB.",
+  'Ng\u1EAFn g\u1ECDn, r\xF5 r\xE0ng. Kh\xF4ng d\xF9ng markdown (**, #, b\u1EA3ng); d\xF9ng g\u1EA1ch \u0111\u1EA7u d\xF2ng "-" v\xE0 k\xFD hi\u1EC7u \u2713 / \u2717. N\u1EBFu c\xE1ch d\xF9ng c\xF2n tranh c\xE3i ho\u1EB7c t\xF9y v\xF9ng/t\xF9y ng\u01B0\u1EDDi, n\xF3i r\xF5. Kh\xF4ng b\u1ECBa ngu\u1ED3n. Ch\u1EC9 tr\u1EA3 l\u1EDDi ch\u1EE7 \u0111\u1EC1 ti\u1EBFng Nh\u1EADt; c\xE2u h\u1ECFi kh\xE1c th\xEC l\u1ECBch s\u1EF1 t\u1EEB ch\u1ED1i.'
+].join("\n");
+var clip = (s, n) => String(s ?? "").trim().slice(0, n);
+function keigoPrompt(body) {
+  const raw = Array.isArray(body?.messages) ? body.messages : [];
+  const turns = raw.map((m) => ({ role: m?.role === "ai" ? "ai" : "user", text: clip(m?.text, 1500) })).filter((m) => m.text).slice(-10);
+  if (!turns.length || turns[turns.length - 1].role !== "user") return null;
+  const context = clip(body?.context, 1200);
+  const history = turns.map((t) => `${t.role === "user" ? "H\u1ECDc vi\xEAn" : "Gi\xE1o vi\xEAn"}: ${t.text}`).join("\n\n");
+  return `${context ? `H\u1ECDc vi\xEAn \u0111ang xem n\u1ED9i dung n\xE0y trong app:
+${context}
+
+` : ""}Cu\u1ED9c tr\xF2 chuy\u1EC7n:
+${history}
+
+Gi\xE1o vi\xEAn:`;
+}
+
 // src/server/shadowing.ts
 var import_youtube_transcript = require("youtube-transcript");
 var import_kuroshiro_analyzer_kuromoji = __toESM(require("kuroshiro-analyzer-kuromoji"), 1);
@@ -98393,7 +98419,8 @@ var COST_BEARING_PATHS = [
   "/api/handwriting/generate-exercise",
   "/api/kanji/ai-mnemonic",
   "/api/sentence/analyze",
-  "/api/ai/analysis"
+  "/api/ai/analysis",
+  "/api/keigo/assist"
 ];
 var RATE_WINDOW_MS = 6e4;
 var RATE_MAX_REQUESTS = 40;
@@ -100848,6 +100875,22 @@ ${text}`,
     return res.status(limited ? 429 : 502).json({
       error: limited ? "AI \u0111ang gi\u1EDBi h\u1EA1n l\u01B0\u1EE3t g\u1ECDi. Vui l\xF2ng th\u1EED l\u1EA1i sau." : "Ch\u01B0a th\u1EC3 l\u1EA5y b\u1EA3n d\u1ECBch ho\u1EB7c gi\u1EA3i th\xEDch. Vui l\xF2ng th\u1EED l\u1EA1i.",
       code: limited ? "AI_RATE_LIMITED" : "AI_ASSIST_UNAVAILABLE"
+    });
+  }
+});
+app.post("/api/keigo/assist", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const prompt = keigoPrompt(req.body);
+  if (!prompt) return res.status(400).json({ error: "C\xE2u h\u1ECFi kh\xF4ng h\u1EE3p l\u1EC7." });
+  try {
+    const result = await callLLMWithInfo({ systemInstruction: KEIGO_SYSTEM, prompt, maxTokens: 1600 });
+    return res.json({ reply: result.text.replace(/\*\*/g, "").trim(), provider: result.modelUsed });
+  } catch (error) {
+    const detail = String(error?.message || error);
+    console.error("[Keigo] Assist request failed:", detail.slice(0, 240));
+    const limited = /(?:429|rate.limit|resource.exhausted|quota)/i.test(detail);
+    return res.status(limited ? 429 : 502).json({
+      error: limited ? "AI \u0111ang gi\u1EDBi h\u1EA1n l\u01B0\u1EE3t g\u1ECDi. Vui l\xF2ng th\u1EED l\u1EA1i sau." : /API key/i.test(detail) ? "Ch\u01B0a c\xF3 Gemini API key. H\xE3y nh\u1EADp key c\u1EE7a b\u1EA1n \u1EDF m\u1EE5c \u300CC\u1EA5u h\xECnh API\u300D trong menu." : "Tr\u1EE3 l\xFD AI ch\u01B0a tr\u1EA3 l\u1EDDi \u0111\u01B0\u1EE3c. Vui l\xF2ng th\u1EED l\u1EA1i."
     });
   }
 });
