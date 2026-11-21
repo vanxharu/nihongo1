@@ -35,3 +35,14 @@ test('khóa giọng ổn định và khác theo giới tính', () => {
 test('câu lẻ: tạo cả giọng nữ và nam', () => {
   assert.deepEqual(voiceItemsFor('はい、そうです。'), [{ text: 'はい、そうです。', g: 'f' }, { text: 'はい、そうです。', g: 'm' }]);
 });
+
+test('bỏ qua từ/câu đã có file mp3 thật (clip Tango, nghe chép có audio)', async () => {
+  const { buildVoiceSeed } = await import('../src/utils/voiceSeed');
+  const { TANGO_N4_VOCABULARY } = await import('../src/data/tangoN4Vocab');
+  const lessons = (await import('../src/data/dictationLessons.json')).default as any[];
+  const seed = new Set((await buildVoiceSeed()).map(x => x.text));
+  const clipped = TANGO_N4_VOCABULARY.find(v => v.originalNumber === 1)!;
+  assert.ok(!seed.has(clipped.exampleSentence!.replace(/\s+/g, ' ').trim()));
+  const withFile = lessons.flatMap(l => l.lines).find((l: any) => l.a && !/[:：「]/.test(l.ja));
+  assert.ok(withFile && !seed.has(withFile.ja.replace(/\s+/g, ' ').trim()));
+});

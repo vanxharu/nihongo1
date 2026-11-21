@@ -1,5 +1,6 @@
 /**
  * Danh sách câu tiếng Nhật trong app để tạo sẵn giọng AivisSpeech.
+ * Bỏ qua câu/từ đã có file mp3 thật (clip Tango, audio đề thi, nghe chép).
  * Mỗi mục là đúng chuỗi mà speakJapanese gửi lên /api/voice (đã làm sạch, hội thoại đã tách lượt),
  * kèm giới tính giọng: 'f' (nữ) hoặc 'm' (nam).
  */
@@ -29,8 +30,24 @@ export function voiceItemsFor(raw: string): VoiceItem[] {
   return text && JA.test(text) && text.length <= MAX_VOICE_TEXT ? [{ text, g: 'f' }, { text, g: 'm' }] : [];
 }
 
+const AUDIO_FILE = /\.(mp3|m4a|wav|ogg)(\?|#|$)/i;
+// Những trường đã có file mp3 thật thì app phát file đó, không đọc bằng giọng máy → bỏ qua.
+const TANGO_FIELDS = new Set(['kanji', 'hiragana', 'exampleSentence']);
+let clipNumbers: Set<number> = new Set();
+
 function collect(value: unknown, out: Map<string, VoiceItem>, key = '', depth = 0) {
   if (depth > 12 || value == null) return;
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    const o = value as Record<string, unknown>;
+    // Câu hỏi/lượt thoại có file audio riêng (audioUrl, "a": "/audio/…mp3"): app phát file, không cần giọng máy.
+    if (Object.values(o).some(v => typeof v === 'string' && AUDIO_FILE.test(v))) return;
+    // Từ Tango có clip thu âm (/audio/tango/<n>.mp3): từ và câu ví dụ đã có file.
+    const n = o.curriculum === 'tango' ? (o.audioKey ?? o.originalNumber) : undefined;
+    if (typeof n === 'number' && clipNumbers.has(n)) {
+      for (const [k, v] of Object.entries(o)) if (!TANGO_FIELDS.has(k)) collect(v, out, k, depth + 1);
+      return;
+    }
+  }
   if (typeof value === 'string') {
     if (!SPOKEN_KEYS.has(key) || VI.test(value)) return;
     for (const item of voiceItemsFor(value)) out.set(`${item.g}|${item.text}`, item);
@@ -41,6 +58,7 @@ function collect(value: unknown, out: Map<string, VoiceItem>, key = '', depth = 
 }
 
 export async function buildVoiceSeed(): Promise<VoiceItem[]> {
+  clipNumbers = (await import('../data/tangoN4AudioClips')).TANGO_CLIP_NUMBERS;
   const mods = await Promise.all([
     import('../data/tangoN5Vocab'), import('../data/tangoN4Vocab'), import('../data/tangoN3Vocab'), import('../data/tangoN3Extra'),
     import('../data/businessVocab'), import('../data/keigoVocab'), import('../data/keigo'),
