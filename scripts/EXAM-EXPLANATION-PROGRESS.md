@@ -26,3 +26,9 @@ jlptdaily ngữ pháp 67 → ozaq N4 (từ vựng 188, ngữ pháp 73, đọc 21
 - Đã xong toàn bộ đề tương tác: jlptdaily grammar, ozaq vocab1–4, grammar1–2, reading, listening, jlptsuccess reading/listening (646/1840).
 - Đã xóa 10 câu nghe hỏng n4.listen.021–030 khỏi jlptSuccessN4.json.
 - Còn lại: 13 đề giấy (public/exam-explanations/<examId>.json). Bắt đầu với n4-paper-2018 (dùng lại lời giải của jlpt_n4_official_sample_2018).
+
+## Cập nhật 2026-11-21 (đợt 3)
+- n4-paper-2018: 97/98 (dùng lại lời giải bản tương tác, đổi thứ tự phương án theo bản giấy). Thiếu choukai-4-1 vì đáp án bản giấy (3) khác bản ghi tự động (1) – cần nghe lại audio.
+- n4-paper-2010: xong 70 câu chữ/ngữ pháp/đọc. Bảng ở dokkai-6 xem ảnh public/exams/n4-questions/<file>.webp (đường dẫn trong n4QuestionContent.json → contextImages).
+- Phần nghe của đề giấy: script.pdf chỉ có câu hỏi, KHÔNG có lời thoại (2021-07, 2021-12, 2025-12, 2026-07 còn trống hẳn). Máy không có tesseract tiếng Nhật. Muốn giải thích phần nghe cần bản ghi lời thoại (chép từ audio).
+- Tiếp theo: phần chữ/ngữ pháp/đọc của 2012-12, 2013-07, 2013-12, 2014-07, 2021-07, 2021-12, 2024-07, 2025-07, 2025-12, 2026-07, ld-01.
