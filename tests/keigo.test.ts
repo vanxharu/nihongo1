@@ -72,3 +72,13 @@ test('đọc to: bỏ ghi chú trong ngoặc; route /kinh-ngu', () => {
   assert.equal(getTabFromPathname('/kinh-ngu'), 'keigo');
   assert.equal(TAB_TO_ROUTE_MAP.keigo, '/kinh-ngu');
 });
+
+test('bộ thẻ: mặc định hiện thể ます, giữ thể từ điển cho chế độ Chia từ', () => {
+  const byDict = (d: string) => KEIGO_VOCABULARY.find(v => v.dictKanji === d)!;
+  assert.equal(byDict('いらっしゃる').kanji, 'いらっしゃいます');
+  assert.equal(byDict('申し上げる').hiragana, 'もうしあげます');
+  assert.equal(byDict('御存じだ').kanji, '御存じです');
+  assert.equal(byDict('お……になる').kanji, 'お……になります');
+  for (const v of KEIGO_VOCABULARY.filter(v => v.partOfSpeech === '動')) assert.match(v.kanji, /ます$/, v.id);
+  assert.equal(verbsFromItems(KEIGO_VOCABULARY).length, KEIGO_VOCABULARY.filter(v => v.partOfSpeech === '動').length);
+});

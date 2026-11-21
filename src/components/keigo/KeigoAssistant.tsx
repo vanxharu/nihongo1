@@ -15,11 +15,13 @@ const QUICK = [
   '伺う và 参る khác nhau thế nào?',
 ];
 
-export function AskKeigoAiButton({ draft, context, label = 'Hỏi AI' }: { draft: string; context?: string; label?: string }) {
+export function AskKeigoAiButton({ draft, context, label = 'Hỏi AI', solid }: { draft: string; context?: string; label?: string; solid?: boolean }) {
   const ask = useAskKeigoAi();
   return (
     <button type="button" onClick={() => ask(draft, context)}
-      className="inline-flex items-center gap-1 rounded-full border border-[var(--ui-line)] px-2.5 py-1 text-xs font-semibold text-[var(--ui-primary)] hover:border-[var(--ui-primary)]">
+      className={solid
+        ? 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--ui-primary)] px-2.5 py-1.5 text-xs font-bold text-[var(--ui-on-primary)]'
+        : 'inline-flex items-center gap-1 rounded-full border border-[var(--ui-line)] px-2.5 py-1 text-xs font-semibold text-[var(--ui-primary)] hover:border-[var(--ui-primary)]'}>
       <Sparkles className="h-3.5 w-3.5" />{label}
     </button>
   );
@@ -72,12 +74,6 @@ export function KeigoAssistantProvider({ children, card }: { children: React.Rea
   return (
     <AskContext.Provider value={ask}>
       {children}
-      {!open && (
-        <button type="button" onClick={() => setOpen(true)} aria-label="Mở trợ lý AI kính ngữ"
-          className="fixed bottom-40 right-4 z-40 flex items-center gap-1.5 rounded-full bg-[var(--ui-primary)] px-4 py-3 text-sm font-bold text-[var(--ui-on-primary)] shadow-lg md:bottom-24">
-          <Sparkles className="h-4 w-4" /> Hỏi AI
-        </button>
-      )}
       {open && (
         <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/30 md:items-stretch md:justify-end" onClick={e => e.target === e.currentTarget && setOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Trợ lý AI kính ngữ"
