@@ -112,10 +112,10 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 // Behind one reverse proxy (Vercel/Cloud Run): req.ip is the proxy-appended client address, not a client-forged header.
 app.set('trust proxy', 1);
 
-// Best-effort per-IP rate limit for endpoints that spend AI / TTS quota.
+// Endpoints that spend AI / transcript quota: signed-in users only, plus a per-account rate limit.
 // In-memory, so on serverless hosts it is per instance; it still blunts casual abuse.
 const COST_BEARING_PATHS = [
-  '/api/shadowing/analyze', '/api/shadowing/prepare',
+  '/api/shadowing/analyze', '/api/shadowing/prepare', '/api/shadowing/transcript', '/api/shadowing/video',
   '/api/listening/extract-frame-ocr', '/api/furigana',
   '/api/grammar/evaluate-translation', '/api/grammar/grade', '/api/grammar/analyze',
   '/api/grammar/practice-questions', '/api/grammar/personalized-review',
@@ -129,12 +129,11 @@ const COST_BEARING_PATHS = [
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 40;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
-const GUEST_MAX_REQUESTS = 12; // khách chưa đăng nhập bị giới hạn chặt hơn người có tài khoản
 app.use(COST_BEARING_PATHS, async (req, res, next) => {
-  // Signed-in learners are counted per account, so a class sharing one school IP is not throttled together.
+  // Khách chưa đăng nhập không được dùng AI: tránh người lạ tiêu hết hạn mức key của hệ thống.
   const token = await verifiedToken(req);
-  const signedIn = !!token;
-  const key = token ? `u:${token.uid}` : `g:${req.ip || 'unknown'}`;
+  if (!token) return res.status(401).json({ success: false, error: 'Vui lòng đăng nhập để dùng tính năng AI.' });
+  const key = `u:${token.uid}`;
   const now = Date.now();
   if (rateBuckets.size > 5000) {
     for (const [k, v] of rateBuckets) if (v.resetAt <= now) rateBuckets.delete(k);
@@ -145,7 +144,7 @@ app.use(COST_BEARING_PATHS, async (req, res, next) => {
     return next();
   }
   bucket.count += 1;
-  if (bucket.count > (signedIn ? RATE_MAX_REQUESTS : GUEST_MAX_REQUESTS)) {
+  if (bucket.count > RATE_MAX_REQUESTS) {
     res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
     return res.status(429).json({ success: false, error: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.' });
   }
