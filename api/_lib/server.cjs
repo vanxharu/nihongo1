@@ -94622,9 +94622,6 @@ async function voiceGet(req, res) {
     const other = own.exists ? null : await db.collection(AUDIO).doc(voiceKey(t, g === "f" ? "m" : "f")).get();
     const doc3 = own.exists ? own : other?.exists ? other : null;
     if (!doc3) {
-      const need = req.query.both === "1" ? ["f", "m"] : [g];
-      for (const x of need) db.collection(QUEUE).doc(voiceKey(t, x)).set({ text: t, g: x, at: Date.now() }).catch(() => {
-      });
       res.setHeader("Cache-Control", "no-store");
       return res.status(404).end();
     }
@@ -94639,6 +94636,18 @@ async function voiceGet(req, res) {
   } catch {
     res.setHeader("Cache-Control", "no-store");
     return res.status(503).end();
+  }
+}
+async function voiceMiss(req, res) {
+  const t = text(req.body?.text), g = gender(req.body?.g);
+  if (!t || t.length > MAX_TEXT) return res.status(400).end();
+  const need = req.body?.both ? ["f", "m"] : [g];
+  try {
+    const db = firebaseDb();
+    await Promise.all(need.map((x) => db.collection(QUEUE).doc(voiceKey(t, x)).set({ text: t, g: x, at: Date.now() })));
+    res.status(204).end();
+  } catch {
+    res.status(503).end();
   }
 }
 async function voiceQueue(_req, res) {
@@ -99390,6 +99399,7 @@ app.get("/api/health", (req, res) => {
   res.json({ status: "ok", timestamp: (/* @__PURE__ */ new Date()).toISOString() });
 });
 app.get("/api/voice", voiceGet);
+app.post("/api/voice/miss", requireAuth, voiceMiss);
 app.get("/api/admin/voice/queue", requireAuth, requireAdmin, voiceQueue);
 app.post("/api/admin/voice/have", requireAuth, requireAdmin, voiceHave);
 app.post("/api/admin/voice/upload", requireAuth, requireAdmin, voiceUpload);

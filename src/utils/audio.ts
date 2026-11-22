@@ -7,6 +7,15 @@ import { showLearningFeedback } from './learningMotion';
 import { recordAnswer } from './dailyAccuracy';
 import { cleanJapaneseTextForSpeech, parseDialogueTurns, assignDialogueVoices } from './ttsStatic';
 import { isMaleVoice } from './voiceSeed';
+
+// Câu chưa có giọng tạo sẵn: báo máy chủ (cần đăng nhập) để đưa vào hàng chờ tạo giọng; mỗi câu báo một lần mỗi phiên.
+const reportedVoiceMiss = new Set<string>();
+function reportVoiceMiss(text: string, g: 'f' | 'm', both: boolean) {
+  const key = `${g}|${both ? 1 : 0}|${text}`;
+  if (reportedVoiceMiss.has(key) || typeof fetch !== 'function') return;
+  reportedVoiceMiss.add(key);
+  fetch('/api/voice/miss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, g, both }) }).catch(() => {});
+}
 let audioCtx: AudioContext | null = null;
 
 function getAudioContext(): AudioContext {
@@ -486,7 +495,7 @@ export function preloadJapaneseAudio(text: string, voice?: AzureVoiceChoice) {
   if (!clean) return;
   const selectedVoice = normalizeVoiceChoice(voice || randomVoice());
   if (selectedVoice.startsWith('device:')) return;
-  const audio = new Audio(`/api/voice?text=${encodeURIComponent(clean)}&g=${isMaleVoice(selectedVoice) ? 'm' : 'f'}${voice ? '' : '&both=1'}`);
+  const audio = new Audio(`/api/voice?text=${encodeURIComponent(clean)}&g=${isMaleVoice(selectedVoice) ? 'm' : 'f'}`);
   audio.preload = 'auto';
 }
 
@@ -626,7 +635,7 @@ function speakSingle(
   }
   // Giọng tạo sẵn: vai cố định (hội thoại/nhãn) theo giọng đó; câu lẻ theo giọng ngẫu nhiên đã chọn (có sẵn cả hai).
   const voiceGender = isMaleVoice(selectedVoice) ? 'm' : 'f';
-  const voiceQuery = `g=${voiceGender}${fixedVoice ? '' : '&both=1'}`;
+  const voiceQuery = `g=${voiceGender}`;
   actualVoice = selectedVoice;
   const encodedText = encodeURIComponent(cleanText);
   const pct = Math.round(((rate ?? (isSentence ? 1 : 0.96)) - 1) * 100);
@@ -754,7 +763,7 @@ function speakSingle(
     };
     // Ưu tiên giọng AivisSpeech tạo sẵn; câu chưa có thì server ghi vào hàng chờ và trả 404 → dùng giọng cũ.
     provider = 'aivis';
-    playAudio(`/api/voice?text=${encodedText}&${voiceQuery}`, runAzure, 4000);
+    playAudio(`/api/voice?text=${encodedText}&${voiceQuery}`, () => { reportVoiceMiss(cleanText, voiceGender, !fixedVoice); runAzure(); }, 4000);
   }
   return handle;
 }
