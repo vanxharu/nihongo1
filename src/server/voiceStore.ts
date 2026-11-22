@@ -21,7 +21,7 @@ export const voiceKey = (text: string, g: VoiceGender) => createHash('sha1').upd
 const gender = (v: unknown): VoiceGender => (v === 'm' ? 'm' : 'f');
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-/** GET /api/voice?text=&g=f|m → mp3 nếu đã tạo (giọng kia nếu thiếu), không thì ghi vào hàng chờ và trả 404. */
+/** GET /api/voice?text=&g=f|m → mp3 nếu đã tạo (giọng kia nếu thiếu), không thì 404 (không ghi gì: GET là công khai). */
 export async function voiceGet(req: Request, res: Response) {
   const t = text(req.query.text), g = gender(req.query.g);
   if (!t || t.length > MAX_TEXT) return res.status(400).end();
@@ -34,9 +34,6 @@ export async function voiceGet(req: Request, res: Response) {
     const other = own.exists ? null : await db.collection(AUDIO).doc(voiceKey(t, g === 'f' ? 'm' : 'f')).get();
     const doc = own.exists ? own : other?.exists ? other : null;
     if (!doc) {
-      // both=1: câu lẻ phát ngẫu nhiên nam/nữ → cần tạo cả hai giọng.
-      const need: VoiceGender[] = req.query.both === '1' ? ['f', 'm'] : [g];
-      for (const x of need) db.collection(QUEUE).doc(voiceKey(t, x)).set({ text: t, g: x, at: Date.now() }).catch(() => {});
       res.setHeader('Cache-Control', 'no-store');
       return res.status(404).end();
     }
@@ -53,6 +50,19 @@ export async function voiceGet(req: Request, res: Response) {
     res.setHeader('Cache-Control', 'no-store');
     return res.status(503).end();
   }
+}
+
+/** POST /api/voice/miss { text, g, both? } (đã đăng nhập) → ghi câu thiếu giọng vào hàng chờ. */
+export async function voiceMiss(req: Request, res: Response) {
+  const t = text(req.body?.text), g = gender(req.body?.g);
+  if (!t || t.length > MAX_TEXT) return res.status(400).end();
+  // both: câu lẻ phát ngẫu nhiên nam/nữ → cần tạo cả hai giọng.
+  const need: VoiceGender[] = req.body?.both ? ['f', 'm'] : [g];
+  try {
+    const db = firebaseDb();
+    await Promise.all(need.map(x => db.collection(QUEUE).doc(voiceKey(t, x)).set({ text: t, g: x, at: Date.now() })));
+    res.status(204).end();
+  } catch { res.status(503).end(); }
 }
 
 /** GET /api/admin/voice/queue → các câu app đã cần mà chưa có giọng. */
