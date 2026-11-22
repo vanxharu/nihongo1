@@ -1708,13 +1708,6 @@
     "alt": "Minh họa ngữ cảnh của 本社"
   },
   {
-    "id": "tango_n4_245",
-    "word": "社長",
-    "reading": "しゃちょう",
-    "src": "/vocabulary-illustrations/n4/tango_n4_245-v1.webp",
-    "alt": "Minh họa ngữ cảnh của 社長"
-  },
-  {
     "id": "tango_n4_246",
     "word": "ルール",
     "reading": "ルール",
@@ -1748,13 +1741,6 @@
     "reading": "きょか",
     "src": "/vocabulary-illustrations/n4/tango_n4_250-v1.webp",
     "alt": "Minh họa ngữ cảnh của きょか〈する〉"
-  },
-  {
-    "id": "tango_n4_251",
-    "word": "(はんこを) 押す",
-    "reading": "おす",
-    "src": "/vocabulary-illustrations/n4/tango_n4_251-v1.webp",
-    "alt": "Minh họa ngữ cảnh của (はんこを) 押す"
   },
   {
     "id": "tango_n4_252",
@@ -3045,13 +3031,6 @@
     "alt": "Minh họa ngữ cảnh của 比べる"
   },
   {
-    "id": "tango_n4_436",
-    "word": "地震",
-    "reading": "じしん",
-    "src": "/vocabulary-illustrations/n4/tango_n4_436-v1.webp",
-    "alt": "Minh họa ngữ cảnh của 地震"
-  },
-  {
     "id": "tango_n4_437",
     "word": "津波",
     "reading": "つなみ",
@@ -3332,25 +3311,11 @@
     "alt": "Minh họa ngữ cảnh của 開く"
   },
   {
-    "id": "tango_n4_477",
-    "word": "開ける",
-    "reading": "あける",
-    "src": "/vocabulary-illustrations/n4/tango_n4_477-v1.webp",
-    "alt": "Minh họa ngữ cảnh của 開ける"
-  },
-  {
     "id": "tango_n4_478",
     "word": "閉まる",
     "reading": "しまる",
     "src": "/vocabulary-illustrations/n4/tango_n4_478-v1.webp",
     "alt": "Minh họa ngữ cảnh của 閉まる"
-  },
-  {
-    "id": "tango_n4_479",
-    "word": "閉める",
-    "reading": "しめる",
-    "src": "/vocabulary-illustrations/n4/tango_n4_479-v1.webp",
-    "alt": "Minh họa ngữ cảnh của 閉める"
   },
   {
     "id": "tango_n4_480",
@@ -3738,13 +3703,6 @@
     "alt": "Minh họa ngữ cảnh của 相談〈する〉"
   },
   {
-    "id": "tango_n4_535",
-    "word": "さんせい〈する〉",
-    "reading": "さんせい",
-    "src": "/vocabulary-illustrations/n4/tango_n4_535-v1.webp",
-    "alt": "Minh họa ngữ cảnh của さんせい〈する〉"
-  },
-  {
     "id": "tango_n4_536",
     "word": "反対〈する〉",
     "reading": "はんたい",
@@ -4016,13 +3974,6 @@
     "reading": "ぼく",
     "src": "/vocabulary-illustrations/n4/tango_n4_574-v1.webp",
     "alt": "Minh họa ngữ cảnh của ぼく"
-  },
-  {
-    "id": "tango_n4_575",
-    "word": "独身",
-    "reading": "どくしん",
-    "src": "/vocabulary-illustrations/n4/tango_n4_575-v1.webp",
-    "alt": "Minh họa ngữ cảnh của 独身"
   },
   {
     "id": "tango_n4_576",
@@ -4935,13 +4886,6 @@
     "alt": "Minh họa ngữ cảnh của （よこに）なる"
   },
   {
-    "id": "tango_n4_706",
-    "word": "ぬる",
-    "reading": "ぬる",
-    "src": "/vocabulary-illustrations/n4/tango_n4_706-v1.webp",
-    "alt": "Minh họa ngữ cảnh của ぬる"
-  },
-  {
     "id": "tango_n4_707",
     "word": "治す",
     "reading": "なおす",
@@ -5024,13 +4968,6 @@
     "reading": "きもの",
     "src": "/vocabulary-illustrations/n4/tango_n4_718-v1.webp",
     "alt": "Minh họa ngữ cảnh của 着物"
-  },
-  {
-    "id": "tango_n4_719",
-    "word": "くつ下",
-    "reading": "くつした",
-    "src": "/vocabulary-illustrations/n4/tango_n4_719-v1.webp",
-    "alt": "Minh họa ngữ cảnh của くつ下"
   },
   {
     "id": "tango_n4_720",
@@ -5136,13 +5073,6 @@
     "reading": "ちょうどいい",
     "src": "/vocabulary-illustrations/n4/tango_n4_734-v1.webp",
     "alt": "Minh họa ngữ cảnh của ちょうどいい"
-  },
-  {
-    "id": "tango_n4_735",
-    "word": "ようす",
-    "reading": "ようす",
-    "src": "/vocabulary-illustrations/n4/tango_n4_735-v1.webp",
-    "alt": "Minh họa ngữ cảnh của ようす"
   },
   {
     "id": "tango_n4_736",
@@ -10533,13 +10463,6 @@
     "reading": "ためす",
     "src": "/vocabulary-illustrations/n3/tango_n3_612.webp",
     "alt": "Minh họa ngữ cảnh của 試す"
-  },
-  {
-    "id": "tango_n3_613",
-    "word": "自信",
-    "reading": "じしん",
-    "src": "/vocabulary-illustrations/n3/tango_n3_613.webp",
-    "alt": "Minh họa ngữ cảnh của 自信"
   },
   {
     "id": "tango_n3_614",
