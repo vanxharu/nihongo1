@@ -54,7 +54,6 @@ import {
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { VocabularyItem, UserProfile, LearningPosition, JLPTLevel } from '../types';
 import { getStoredWords, getStoredNotebooks, addWordToNotebook, deleteWordFromNotebook } from '../utils/notebookStorage';
-import { VOCABULARY_DATA } from '../data';
 import { kanjiRowsToVocab, expandKanjiWords, type KanjiRow } from '../data/kanjiAsVocab';
 import { 
   getHanViet, 
@@ -630,8 +629,9 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
         // Fallback below
       }
 
+      // High resilience fallback: full static dataset (loaded only when the API fails, ~2.5 MB).
+      const { VOCABULARY_DATA } = await import('../data');
       if (isMounted) {
-        // High resilience fallback: full static dataset
         const fallbackList: VocabularyItem[] = VOCABULARY_DATA.map(v => sanitizeVocabItem({
           ...v,
           hanViet: v.hanViet || getHanViet(v.kanji || '')
