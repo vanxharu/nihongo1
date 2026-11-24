@@ -75,7 +75,8 @@ export function WordOfDay({ level }: { level: JLPTLevel | 'BIZ' }) {
     return () => { live = false; };
   }, [level]);
   if (!word) return null;
-  const showReading = word.hiragana && word.hiragana !== word.kanji;
+  // A reading only helps when the word has kanji (ありがとう ございました needs none).
+  const showReading = !!word.hiragana && /[\u3400-\u9fff々]/.test(word.kanji || '') && word.hiragana.replace(/\s/g, '') !== (word.kanji || '').replace(/\s/g, '');
   return (
     <div className={card} id="home-word-of-day">
       <div className="flex items-center justify-between mb-2">
