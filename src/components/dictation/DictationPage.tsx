@@ -60,12 +60,12 @@ function playClip(audio: HTMLAudioElement, start: number, end: number, rate: num
 
 // ── Tokens: one request per line, cached per lesson ─────────────────────────
 async function loadTokens(lesson: DictationLesson): Promise<JaToken[][]> {
-  const key = `nihon_dictation_tokens_v1:${lesson.id}`;
-  try { const cached = JSON.parse(localStorage.getItem(key) || 'null'); if (Array.isArray(cached) && cached.length === lesson.lines.length) return cached; } catch { /* ignore */ }
+  const key = `nihon_dictation_tokens_v2:${lesson.id}`;
+  try { const cached = JSON.parse(localStorage.getItem(key) || 'null'); if (cached?.text === lesson.lines.map(l => l.ja).join('\n')) return cached.tokens; } catch { /* ignore */ }
   const result = await Promise.all(lesson.lines.map(line => fetch('/api/ja/tokens', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: line.ja }),
   }).then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then(d => d.tokens as JaToken[])));
-  writeJson(key, result);
+  writeJson(key, { text: lesson.lines.map(l => l.ja).join('\n'), tokens: result });
   return result;
 }
 
@@ -351,7 +351,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
                   <button key={i} type="button" aria-label={`Nghe câu ${i + 1}`} onClick={() => play(i)} style={{ flexGrow: Math.max(4, l.ja.length) }}
                     className={`flex h-full min-w-[8px] items-center gap-[2px] overflow-hidden transition-opacity ${tone}`}>
                     {waveBars(l.ja).map((h, k) => (
-                      <span key={k} className={`w-[3px] min-w-[2px] flex-1 rounded-full bg-[var(--ui-on-primary)] ${playing?.line === i ? 'animate-pulse' : ''}`} style={{ height: `${h}%` }} />
+                      <span key={k} className={`w-[3px] flex-1 rounded-full bg-[var(--ui-on-primary)] ${playing?.line === i ? 'animate-pulse' : ''}`} style={{ height: `${h}%`, minWidth: 2 }} />
                     ))}
                   </button>
                 );

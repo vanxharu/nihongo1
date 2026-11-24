@@ -78,3 +78,14 @@ test('dictation ignores caption sound tags like [音楽]', async () => {
   assert.equal(normalizeDictation('[音楽]'), '');
   assert.deepEqual(dictationChunks('[音楽]'), []);
 });
+
+test('long vowels, alternative readings and the copula after a noun', () => {
+  const [coffee] = chunkTokens([tk('コーヒー', '名詞', '一般', 'コーヒー')]);
+  assert.ok(isCorrect('ko-hi-', coffee));
+  assert.ok(isCorrect('koohii', coffee));
+  const [nande] = chunkTokens([tk('何', '名詞', '代名詞', 'ナン'), tk('で', '助詞', '格助詞', 'デ')]);
+  assert.ok(isCorrect('nanide', { ...nande, reading: 'なんで' }));
+  const ashita = chunkTokens([{ s: '明日', b: '明日', p: '名詞', d: '副詞可能', r: 'アシタ' }, { s: 'だ', b: 'だ', p: '助動詞', d: '*', r: 'ダ' }]);
+  assert.deepEqual(ashita.map(c => c.text), ['明日', 'だ']);
+  assert.equal(chunkTokens([tk('日本', '名詞', '固有名詞', 'ニッポン')])[0].reading, 'にほん');
+});
