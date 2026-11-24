@@ -1950,39 +1950,34 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     if (!currentItem) return;
 
     // Quiz options setup
+    // Distractors: never another right answer (same word, reading or meaning), and taken from the same lesson
+    // first, then the same level, so the wrong options are words of a similar kind instead of random ones.
+    const word = (v: VocabularyItem) => v.kanji || v.hiragana;
+    const others = vocabData.filter(v => v.id !== currentItem.id && word(v) !== word(currentItem)
+      && v.hiragana !== currentItem.hiragana && v.meaning !== currentItem.meaning);
+    const tiers = [others.filter(v => v.lessonId === currentItem.lessonId), others.filter(v => v.level === currentItem.level), others];
+    const distractorsFor = (pick: (v: VocabularyItem) => string, correct: string, avoid = '') => {
+      const out: string[] = [];
+      for (const tier of tiers) {
+        for (const option of pickDistractors(tier.map(pick).filter(x => !(avoid && x && avoid.includes(x))), correct, 3)) {
+          if (out.length < 3 && !out.includes(option)) out.push(option);
+        }
+        if (out.length >= 3) break;
+      }
+      return out;
+    };
     let correctQuizAns = '';
-    let pool: string[] = [];
-
-    if (studyDirection === 'VI_JP') {
-      // Question is Vietnamese Meaning -> Options are Japanese words
-      if (quizQueryType === 'reading') {
-        correctQuizAns = currentItem.hiragana;
-        pool = vocabData.filter(v => v.id !== currentItem.id).map(v => v.hiragana);
-      } else {
-        correctQuizAns = currentItem.kanji || currentItem.hiragana;
-        pool = vocabData.filter(v => v.id !== currentItem.id).map(v => v.kanji || v.hiragana);
-      }
-    } else {
-      // Question is Japanese -> Options are Vietnamese Meanings or readings
-      if (quizQueryType === 'reading') {
-        correctQuizAns = currentItem.hiragana;
-        pool = vocabData.filter(v => v.id !== currentItem.id).map(v => v.hiragana);
-      } else if (quizQueryType === 'kanji') {
-        correctQuizAns = currentItem.kanji || currentItem.hiragana;
-        pool = vocabData.filter(v => v.id !== currentItem.id).map(v => v.kanji || v.hiragana);
-      } else {
-        correctQuizAns = currentItem.meaning;
-        pool = vocabData.filter(v => v.id !== currentItem.id).map(v => v.meaning);
-      }
-    }
-    setQuizOptions(shuffled([correctQuizAns, ...pickDistractors(pool, correctQuizAns)]));
+    let pick: (v: VocabularyItem) => string;
+    if (quizQueryType === 'reading') { correctQuizAns = currentItem.hiragana; pick = v => v.hiragana; }
+    else if (studyDirection === 'VI_JP' || quizQueryType === 'kanji') { correctQuizAns = word(currentItem); pick = word; }
+    else { correctQuizAns = currentItem.meaning; pick = v => v.meaning; }
+    setQuizOptions(shuffled([correctQuizAns, ...distractorsFor(pick, correctQuizAns)]));
     setSelectedAnswerIndex(null);
     setHasAnswered(false);
 
-    // Dokkai options setup
-    const correctDokkai = currentItem.kanji || currentItem.hiragana;
-    const dokkaiPool = vocabData.filter(v => v.id !== currentItem.id).map(v => v.kanji || v.hiragana);
-    setDokkaiOptions(shuffled([correctDokkai, ...pickDistractors(dokkaiPool, correctDokkai)]));
+    // Dokkai options setup: a wrong option must not already appear in the sentence.
+    const correctDokkai = word(currentItem);
+    setDokkaiOptions(shuffled([correctDokkai, ...distractorsFor(word, correctDokkai, currentItem.exampleSentence || '')]));
     setSelectedDokkaiIndex(null);
     setDokkaiHasAnswered(false);
     setShowDokkaiTranslation(true);
