@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { renameVocabularyAsset } from './rename-vocab-asset.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Keep reviewed corrections when new assets trigger an index rebuild.
+const overrides = JSON.parse(await fs.readFile(path.join(root, 'scripts/vocab-illustration-overrides.json'), 'utf8'));
 const images = [];
 for (const level of ['n4', 'n3', 'n5']) {
   const source = await fs.readFile(path.join(root, `src/data/tango${level.toUpperCase()}Vocab.ts`), 'utf8');
@@ -23,7 +25,11 @@ for (const level of ['n4', 'n3', 'n5']) {
       const match = name.match(versionPattern);
       return match ? [{ name, version: Number(match[1]) }] : [];
     }).sort((left, right) => right.version - left.version);
-    const filename = versions[0]?.name || (files.has(`${word.id}.webp`) ? `${word.id}.webp` : null);
+    const override = overrides[word.id];
+    if (override && (path.basename(override) !== override || !files.has(override))) {
+      throw new Error(`Invalid illustration override for ${word.id}: ${override}`);
+    }
+    const filename = override || versions[0]?.name || (files.has(`${word.id}.webp`) ? `${word.id}.webp` : null);
     return filename ? [{
       id: word.id, word: word.kanji, reading: word.hiragana,
       src: `/vocabulary-illustrations/${level}/${filename}`,

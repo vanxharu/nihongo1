@@ -1,0 +1,292 @@
+{
+  "date": "2026-11-24",
+  "scope": [
+    "N3",
+    "N4",
+    "N5"
+  ],
+  "generator": "built-in image generation",
+  "reviewMethod": "Reviewed all 3,711 pre-existing indexed images in 58 labeled contact sheets against Japanese word, Vietnamese meaning and example context. Ambiguous candidates were enlarged and checked against examples. Reviewed each of 23 new generated images before import.",
+  "coverage": {
+    "n3": {
+      "total": 1782,
+      "indexed": 1782
+    },
+    "n4": {
+      "total": 894,
+      "indexed": 894
+    },
+    "n5": {
+      "total": 1046,
+      "indexed": 1046
+    }
+  },
+  "missingBefore": 11,
+  "replaced": 12,
+  "missingAfter": 0,
+  "brokenAfter": 0,
+  "duplicateFileContentAfter": 0,
+  "reviewedExistingImages": 3711,
+  "reviewedNewImages": 23,
+  "textPolicy": "Family-friendly educational scenes; embedded text below 25% of image area, normally none. Minimal accurate Japanese characters in a few new scenes.",
+  "findings": [
+    {
+      "id": "tango_n4_61",
+      "reason": "The word 立つ means a person stands up, but the image shows only a house/tree, confusing it with 建つ.",
+      "disposition": "Retained: depicts example tree standing in front of house."
+    },
+    {
+      "id": "tango_n4_253",
+      "reason": "技術 (skill/technique) is illustrated by stamping a seal, a different vocabulary item.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n4_254",
+      "reason": "パソコン appears to show handing documents across a counter; inspect at full size.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n4_258",
+      "reason": "入力 (data input) shows adult and child doing a physical puzzle rather than entering data.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n4_259",
+      "reason": "Translation ほんやく shows a live interpreter conversation instead of translating written text.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n4_260",
+      "reason": "Interpreting 通訳 shows someone typing at a computer rather than interpreting spoken conversation.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n4_347",
+      "reason": "Kettle やかん shows a two-handled cooking pot rather than a kettle with spout.",
+      "disposition": "Retained: full image clearly has a kettle spout and handle."
+    },
+    {
+      "id": "tango_n4_480",
+      "reason": "Driver shows someone opening a window; definite mismatch.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n4_463",
+      "reason": "Night bus appears to be daytime; inspect full image.",
+      "disposition": "Retained: illustrates arriving in Kyoto at 8 AM after overnight bus journey."
+    },
+    {
+      "id": "tango_n4_470",
+      "reason": "Transfer appears crowded train; inspect full and example.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n4_472",
+      "reason": "Crowded appears empty station; inspect full and example.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n4_558",
+      "reason": "Date appears office worker; inspect full and example.",
+      "disposition": "Retained: busy person declines date, matching negative example."
+    },
+    {
+      "id": "tango_n4_616",
+      "reason": "Game shows sleeping person; inspect full and example.",
+      "disposition": "Retained: oversleeping after late gaming, controller and TV visible."
+    },
+    {
+      "id": "tango_n4_676",
+      "reason": "Blood is shown as a man standing on scales, no blood-related context.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n4_677",
+      "reason": "Strength shows a boy with injured knee rather than exerting strength.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n4_679",
+      "reason": "Body weight shows arm wrestling rather than scales/weighing.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n3_36",
+      "reason": "つながる shows solitary child at night, inspect context for connection.",
+      "disposition": "Retained: phone cannot connect at night, matching negative example."
+    },
+    {
+      "id": "tango_n3_68",
+      "reason": "恋愛 romantic love shows mother embracing baby, mismatched type of affection.",
+      "disposition": "replace"
+    },
+    {
+      "id": "tango_n5_646",
+      "reason": "Check calculator digit count for hundred million.",
+      "disposition": "Retained: full image correctly reads 100000000 (one hundred million)."
+    }
+  ],
+  "generated": [
+    {
+      "id": "tango_n4_245",
+      "word": "社長",
+      "prompt": "Create ONLY an individual square vocabulary illustration, no heading and no vocabulary caption. Educational concept: president. Scene: A young adult company president in ordinary business suit sits at head of a meeting table and welcomes two employees, modern small office, leadership role clear through seating and staff attention, no political scene, no flags. Family-friendly Japanese textbook drawing, thin gray outlines, black white and gray on white background, sparse shading, clear focal subject readable at 112px, generous margins. Adults wear ordinary complete clothing. No writing, Japanese characters, letters, numerals or captions anywhere. Text area 0%, always below 25%. Suitable for general audiences and Facebook; no marketing, brands or watermarks. One coherent scene.",
+      "kind": "missing",
+      "review": "accepted"
+    },
+    {
+      "id": "tango_n4_251",
+      "word": "(はんこを) 押す",
+      "prompt": "Create ONLY an individual square vocabulary illustration, no heading and no vocabulary caption. Educational concept: to stamp (a seal). Scene: Close view of an adult hand pressing a short cylindrical Japanese personal seal straight down onto a document resting on a desk; a small round abstract ink impression visible beside it. Show a rubber-style hanko seal, not pushing a button, no readable text. Family-friendly Japanese textbook drawing, thin gray outlines, black white and gray on white background, sparse shading, clear focal subject readable at 112px, generous margins. Adults wear ordinary complete clothing. No writing, Japanese characters, letters, numerals or captions anywhere. Text area 0%, always below 25%. Suitable for general audiences and Facebook; no marketing, brands or watermarks. One coherent scene.",
+      "kind": "missing",
+      "review": "accepted"
+    },
+    {
+      "id": "tango_n4_436",
+      "word": "地震",
+      "prompt": "Create ONLY an individual square vocabulary illustration, no heading and no vocabulary caption. Educational concept: earthquake. Scene: A small earthquake makes a hanging ceiling lamp sway and a water glass ripple on a table, adults calmly shelter safely under a sturdy desk, slight shake lines on room walls, no injury destruction panic or graphic damage. Family-friendly Japanese textbook drawing, thin gray outlines, black white and gray on white background, sparse shading, clear focal subject readable at 112px, generous margins. Adults wear ordinary complete clothing. No writing, Japanese characters, letters, numerals or captions anywhere. Text area 0%, always below 25%. Suitable for general audiences and Facebook; no marketing, brands or watermarks. One coherent scene.",
+      "kind": "missing",
+      "review": "accepted"
+    },
+    {
+      "id": "tango_n4_477",
+      "word": "開ける",
+      "prompt": "Create ONLY an individual square vocabulary illustration, no heading and no vocabulary caption. Educational concept: to open, to make open. Scene: An adult clearly opens a hinged window inward using its handle, left hand pulls the window frame toward person, a curved arrow shows sash swinging from closed to open, fresh-air lines enter, complete clothes. Family-friendly Japanese textbook drawing, thin gray outlines, black white and gray on white background, sparse shading, clear focal subject readable at 112px, generous margins. Adults wear ordinary complete clothing. No writing, Japanese characters, letters, numerals or captions anywhere. Text area 0%, always below 25%. Suitable for general audiences and Facebook; no marketing, brands or watermarks. One coherent scene.",
+      "kind": "missing",
+      "review": "accepted"
+    },
+    {
+      "id": "tango_n4_479",
+      "word": "閉める",
+      "prompt": "Create ONLY an individual square vocabulary illustration, no heading and no vocabulary caption. Educational concept: to close, to make close, to shut. Scene: An adult clearly shuts a hinged window by pushing the open window sash toward its frame, curved arrow indicates closing, small cold wind outside and cozy room inside. Make direction toward shut position unmistakable. Family-friendly Japanese textbook drawing, thin gray outlines, black white and gray on white background, sparse shading, clear focal subject readable at 112px, generous margins. Adults wear ordinary complete clothing. No writing, Japanese characters, letters, numerals or captions anywhere. Text area 0%, always below 25%. Suitable for general audiences and Facebook; no marketing, brands or watermarks. One coherent scene.",
+      "kind": "missing",
+      "review": "accepted"
+    },
+    {
+      "id": "tango_n4_535",
+      "word": "さんせい〈する〉",
+      "prompt": "Create ONLY an individual square vocabulary illustration, no heading and no vocabulary caption. Educational concept: agreement. Scene: Several adults around a meeting table nod approvingly and raise small circle paddles to agree with a smiling speaker's proposal; friendly consensus, no text. Family-friendly Japanese textbook drawing, thin gray outlines, black white and gray on white background, sparse shading, clear focal subject readable at 112px, generous margins. Adults wear ordinary complete clothing. No writing, Japanese characters, letters, numerals or captions anywhere. Text area 0%, always below 25%. Suitable for general audiences and Facebook; no marketing, brands or watermarks. One coherent scene.",
+      "kind": "missing",
+      "review": "accepted"
+    },
+    {
+      "id": "tango_n4_575",
+      "word": "独身",
+      "prompt": "Create ONLY an individual square vocabulary illustration, no heading and no vocabulary caption. Educational concept: single. Scene: One independent adult enjoys a relaxed meal alone at a small apartment table, single place setting, calendar of personal hobbies in background as pictograms, focus content unmarried adult no wedding couple no heart romance. Family-friendly Japanese textbook drawing, thin gray outlines, black white and gray on white background, sparse shading, clear focal subject readable at 112px, generous margins. Adults wear ordinary complete clothing. No writing, Japanese characters, letters, numerals or captions anywhere. Text area 0%, always below 25%. Suitable for general audiences and Facebook; no marketing, brands or watermarks. One coherent scene.",
+      "kind": "missing",
+      "review": "accepted"
+    },
+    {
+      "id": "tango_n4_706",
+      "word": "ぬる",
+      "prompt": "Create ONLY an individual square vocabulary illustration, no heading and no vocabulary caption. Educational concept: apply ointment. Scene: A fully clothed adult gently applies a small dab of ointment from a plain tube onto intact skin of their forearm using one fingertip. Focus clearly applying cream, neutral health textbook scene, no wound blood or sleeping. Family-friendly Japanese textbook drawing, thin gray outlines, black white and gray on white background, sparse shading, clear focal subject readable at 112px, generous margins. Adults wear ordinary complete clothing. No writing, Japanese characters, letters, numerals or captions anywhere. Text area 0%, always below 25%. Suitable for general audiences and Facebook; no marketing, brands or watermarks. One coherent scene.",
+      "kind": "missing",
+      "review": "accepted"
+    },
+    {
+      "id": "tango_n4_719",
+      "word": "くつ下",
+      "prompt": "Create ONLY an individual square vocabulary illustration, no heading and no vocabulary caption. Educational concept: sock. Scene: A pair of simple knitted socks lying prominently side by side, clearly closed toes and ribbed ankle cuffs, no shoes or stockings, no person needed. Family-friendly Japanese textbook drawing, thin gray outlines, black white and gray on white background, sparse shading, clear focal subject readable at 112px, generous margins. Adults wear ordinary complete clothing. No writing, Japanese characters, letters, numerals or captions anywhere. Text area 0%, always below 25%. Suitable for general audiences and Facebook; no marketing, brands or watermarks. One coherent scene.",
+      "kind": "missing",
+      "review": "accepted"
+    },
+    {
+      "id": "tango_n4_735",
+      "word": "ようす",
+      "prompt": "Create ONLY an individual square vocabulary illustration, no heading and no vocabulary caption. Educational concept: appearance, situation, condition. Scene: An adult peers through a window at a dim outdoor street, visible sky clouds, quiet houses and swaying trees show conditions outside, thoughtful observing gesture, no disaster or writing. Family-friendly Japanese textbook drawing, thin gray outlines, black white and gray on white background, sparse shading, clear focal subject readable at 112px, generous margins. Adults wear ordinary complete clothing. No writing, Japanese characters, letters, numerals or captions anywhere. Text area 0%, always below 25%. Suitable for general audiences and Facebook; no marketing, brands or watermarks. One coherent scene.",
+      "kind": "missing",
+      "review": "accepted"
+    },
+    {
+      "id": "tango_n3_613",
+      "word": "自信",
+      "prompt": "Create ONLY an individual square vocabulary illustration, no heading and no vocabulary caption. Educational concept: self confidence. Scene: An adult speaks Japanese confidently with two attentive listeners in a classroom conversation, upright relaxed posture and assured smile, small shining speech-wave symbol near speaker, no written characters or captions. Family-friendly Japanese textbook drawing, thin gray outlines, black white and gray on white background, sparse shading, clear focal subject readable at 112px, generous margins. Adults wear ordinary complete clothing. No writing, Japanese characters, letters, numerals or captions anywhere. Text area 0%, always below 25%. Suitable for general audiences and Facebook; no marketing, brands or watermarks. One coherent scene.",
+      "kind": "missing",
+      "review": "accepted"
+    },
+    {
+      "id": "tango_n4_253",
+      "word": "技術",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for 技術 (skill, technology). Scene: A skilled adult technician carefully adjusts a small precision robotic mechanism using a screwdriver at a clean workbench; focus on precise technical craftsmanship. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    },
+    {
+      "id": "tango_n4_254",
+      "word": "パソコン",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for パソコン (personal computer). Scene: A modern desktop personal computer with monitor, keyboard and mouse clearly centered on a desk, an adult seated using the keyboard. The computer is the dominant object. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    },
+    {
+      "id": "tango_n4_258",
+      "word": "入力する",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for 入力する (enter data). Scene: Close-up adult hands typing on a computer keyboard, monitor shows blank form fields and a small cursor, no letters; inputting data is unmistakable. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    },
+    {
+      "id": "tango_n4_259",
+      "word": "ほんやくする",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for ほんやくする (translate written text). Scene: An adult translator at a desk compares an open source book with a second document and writes the translated document. Two small distinct scripts occupy under 5% of the picture, one side 中国語 and other 日本語. Reading and writing, no conversation. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    },
+    {
+      "id": "tango_n4_260",
+      "word": "通訳する",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for 通訳する (interpret spoken conversation). Scene: Three adults, a professional interpreter in the middle wearing a headset listens to one visitor and relays spoken words to the other. Small empty speech bubbles link all three, no writing, documents or computer. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    },
+    {
+      "id": "tango_n4_470",
+      "word": "乗りかえる",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for 乗りかえる (transfer trains). Scene: At an uncrowded station a passenger steps out of a train on the left and walks along a clearly curved arrow toward another waiting train on the right, showing changing trains. No text. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    },
+    {
+      "id": "tango_n4_472",
+      "word": "こむ",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for こむ (be crowded). Scene: A packed morning commuter train interior, many fully clothed adults standing close together holding hanging straps, occupied seats, neutral calm faces, safe and orderly. Clearly crowded. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    },
+    {
+      "id": "tango_n4_480",
+      "word": "運転手",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for 運転手 (bus driver). Scene: A uniformed adult bus driver at the steering wheel in the driver's seat, large front windscreen and bus passenger seats visible behind him. Driver is the focus, vehicle stationary. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    },
+    {
+      "id": "tango_n4_676",
+      "word": "血",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for 血 (blood). Scene: A gentle educational illustration of a fingertip with one tiny round red drop of blood beside a small adhesive bandage, much like a simple first-aid diagram. No wound detail, no pain, no needles, no injury scene. All grayscale except the single tiny red drop. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    },
+    {
+      "id": "tango_n4_677",
+      "word": "力",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for 力 (physical strength). Scene: Two adult siblings safely arm-wrestle at a table, the smaller sister cheerfully and effortlessly winning against her older brother, showing physical strength. No distress or violence. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    },
+    {
+      "id": "tango_n4_679",
+      "word": "体重",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for 体重 (body weight). Scene: A fully clothed adult stands upright on a bathroom weighing scale, looking down at its small dial, focusing on measuring body weight. Neutral ordinary body proportions, no dieting claims. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    },
+    {
+      "id": "tango_n3_68",
+      "word": "恋愛する",
+      "prompt": "Create ONE square Japanese language vocabulary illustration for 恋愛する (romantic love). Scene: A fully clothed adult couple on a gentle park date, exchanging a small flower and smiling affectionately, one small heart symbol between them. Wholesome romantic relationship, no baby or child. Style: clean grayscale Japanese textbook cartoon, confident dark outlines, soft gray shading, white background, immediately legible at 112px. One coherent scene, uncluttered, no collage. All ages, family friendly and suitable for Facebook, no graphic harm, sexual content, hate or brands. No captions or watermark. Embedded text ideally 0%; only minimal essential script explicitly requested above, always below 25% of image area.",
+      "review": "accepted",
+      "kind": "replacement"
+    }
+  ]
+}
