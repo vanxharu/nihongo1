@@ -6,7 +6,7 @@ import VocabularyIllustration, { preloadVocabularyIllustrations } from './Vocabu
 
 import { useParams } from 'react-router-dom';
 import { reviewSRS } from '../utils/srs';
-import { maskVocabularyInExample } from '../utils/vocabularyCloze';
+import { locateVocabularyInSentence, maskVocabularyInExample } from '../utils/vocabularyCloze';
 import HeartLike from './ui/HeartLike';
 import SrsSwitch from './ui/SrsSwitch';
 import { useSrsAuto } from '../utils/srsMode';
@@ -1725,39 +1725,10 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
   ) => {
     if (!sentence) return null;
 
-    // Các ứng viên từ mục tiêu
-    const candidates: string[] = [];
-    if (item.kanji) candidates.push(item.kanji);
-    if (item.hiragana && !candidates.includes(item.hiragana)) candidates.push(item.hiragana);
-
-    let matchStart = -1;
-    let matchLen = 0;
-
-    for (const cand of candidates) {
-      if (!cand) continue;
-      const idx = sentence.indexOf(cand);
-      if (idx !== -1) {
-        matchStart = idx;
-        matchLen = cand.length;
-        break;
-      }
-    }
-
-    // Nếu không khớp trực tiếp (do động từ/tính từ chia đuôi), tìm theo cụm Hán tự
-    if (matchStart === -1 && item.kanji) {
-      const kanjiOnly = item.kanji.replace(/[^\u4e00-\u9faf]/g, '');
-      if (kanjiOnly.length > 0) {
-        const idx = sentence.indexOf(kanjiOnly);
-        if (idx !== -1) {
-          matchStart = idx;
-          let end = idx + kanjiOnly.length;
-          while (end < sentence.length && !/[はがをにでともからまで、。！？\s]/.test(sentence[end])) {
-            end++;
-          }
-          matchLen = end - matchStart;
-        }
-      }
-    }
+    // Vị trí từ cần điền, kể cả khi câu dùng dạng chia khác (いらっしゃいます → いらっしゃる).
+    const found = locateVocabularyInSentence(sentence, item);
+    const matchStart = found ? found.start : -1;
+    const matchLen = found ? found.length : 0;
 
     let prefix = '';
     let target = '';
@@ -1768,10 +1739,9 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       target = sentence.slice(matchStart, matchStart + matchLen);
       suffix = sentence.slice(matchStart + matchLen);
     } else {
-      const mid = Math.floor(sentence.length / 2);
-      prefix = sentence.slice(0, mid);
+      // Không tìm được vị trí: che từ (nếu có) rồi đặt ô trống ở cuối, không cắt đôi một từ giữa câu.
+      prefix = maskVocabularyInExample(sentence, item);
       target = item.kanji || item.hiragana;
-      suffix = sentence.slice(mid);
     }
 
     const correctVal = item.kanji || item.hiragana;
