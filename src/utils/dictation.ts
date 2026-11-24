@@ -59,7 +59,7 @@ export function chunkTokens(tokens: JaToken[]): DictationChunk[] {
     const reading = READING_FIXES[text] ?? g.toks.map(readingOf).join('');
     const head = g.toks.find(t => CONTENT.test(t.p)) || g.toks[0];
     const blankable = g.content && BLANKABLE.test(head.p) && head.d !== '数' && head.d !== '代名詞'
-      && !/[0-9０-９]/.test(text) && text.length > 1 && /^[ぁ-んァ-ヶー]+$/.test(reading);
+      && !/[0-9０-９]/.test(text) && reading.length > 1 && /^[ぁ-んァ-ヶー]+$/.test(reading);
     const parts = READING_FIXES[text] ? alignWordFurigana(text, reading)
       : g.toks.flatMap(t => KANJI.test(t.s) && t.r && t.r !== '*' ? alignWordFurigana(t.s, readingOf(t)) : [{ text: t.s }]);
     return { text, reading, parts, blankable };
