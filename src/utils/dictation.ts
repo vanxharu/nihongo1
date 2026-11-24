@@ -20,10 +20,18 @@ export const toHira = (s: string) => s.replace(/[ァ-ヶ]/g, c => String.fromCha
 const CONTENT = /^(名詞|動詞|形容詞|副詞|連体詞|感動詞)$/;
 const BLANKABLE = /^(名詞|動詞|形容詞|副詞)$/;
 
-const readingOf = (t: JaToken) => toHira(t.r && t.r !== '*' ? t.r : t.s);
+// kuromoji's dictionary readings that differ from what the lesson audio says.
+const TOKEN_READINGS: Record<string, string> = { 日本: 'にほん' };
+/** Whole-word readings kuromoji gets wrong in context (or merges two words into one). */
+const READING_FIXES: Record<string, string> = {
+  一つ上: 'ひとつうえ', その間: 'そのあいだ', 今日中: 'きょうじゅう', 今部長: 'いまぶちょう', 一日中雨: 'いちにちじゅうあめ',
+};
+const readingOf = (t: JaToken) => toHira(TOKEN_READINGS[t.s] ?? (t.r && t.r !== '*' ? t.r : t.s));
 
 /** Tokens that belong to the word before them: auxiliaries, て/で, いる/しまう, suffixes (〜さん, 〜時). */
-function attaches(t: JaToken) {
+function attaches(t: JaToken, prev: JaToken) {
+  // The copula after a noun is its own word: 明日だ / 贈り物な / 学生です would make the noun's answer odd.
+  if (t.p === '助動詞' && prev.p === '名詞' && /^(だ|です)$/.test(t.b || '')) return false;
   if (t.p === '助動詞') return true;
   if (t.p === '助詞' && t.d === '接続助詞' && /^(て|で)$/.test(t.s)) return true;
   if ((t.p === '動詞' || t.p === '形容詞') && (t.d === '非自立' || t.d === '接尾')) return true;
@@ -38,16 +46,17 @@ export function chunkTokens(tokens: JaToken[]): DictationChunk[] {
     if (!t.s) continue;
     const last = groups[groups.length - 1];
     if (last && last.prefix) { last.toks.push(t); last.prefix = false; last.content = CONTENT.test(t.p); continue; }
-    if (last && last.content && attaches(t)) { last.toks.push(t); continue; }
+    if (last && last.content && attaches(t, last.toks[last.toks.length - 1])) { last.toks.push(t); continue; }
     groups.push({ toks: [t], content: CONTENT.test(t.p) && t.d !== '非自立', prefix: t.p === '接頭詞' });
   }
   return groups.map(g => {
     const text = g.toks.map(t => t.s).join('');
-    const reading = g.toks.map(readingOf).join('');
+    const reading = READING_FIXES[text] ?? g.toks.map(readingOf).join('');
     const head = g.toks.find(t => CONTENT.test(t.p)) || g.toks[0];
     const blankable = g.content && BLANKABLE.test(head.p) && head.d !== '数' && head.d !== '代名詞'
       && !/[0-9０-９]/.test(text) && text.length > 1 && /^[ぁ-んァ-ヶー]+$/.test(reading);
-    const parts = g.toks.flatMap(t => KANJI.test(t.s) && t.r && t.r !== '*' ? alignWordFurigana(t.s, readingOf(t)) : [{ text: t.s }]);
+    const parts = READING_FIXES[text] ? alignWordFurigana(text, reading)
+      : g.toks.flatMap(t => KANJI.test(t.s) && t.r && t.r !== '*' ? alignWordFurigana(t.s, readingOf(t)) : [{ text: t.s }]);
     return { text, reading, parts, blankable };
   });
 }
@@ -69,11 +78,19 @@ export function pickBlanks(chunks: DictationChunk[], ratio: number, seed: string
   return order.slice(0, count).sort((a, b) => a - b);
 }
 
-const norm = (s: string) => toHira(romajiToKana(s.normalize('NFKC').replace(/[\s、。・,.!?！？]/g, ''), true));
+const VOWEL: Record<string, string> = {};
+for (const [v, row] of Object.entries({ あ: 'あかさたなはまやらわがざだばぱゃぁ', い: 'いきしちにひみりぎじぢびぴぃ', う: 'うくすつぬふむゆるぐずづぶぷゅぅ', え: 'えけせてねへめれげぜでべぺぇ', お: 'おこそとのほもよろごぞどぼぽょぉを' })) for (const c of row) VOWEL[c] = v;
+/** ー as the vowel it lengthens, so コーヒー may be typed koohii as well as ko-hi-. */
+const longVowels = (s: string) => s.replace(/(.)ー/g, (m, c: string) => c + (VOWEL[c] || 'ー'));
+const norm = (s: string) => longVowels(toHira(romajiToKana(s.normalize('NFKC').replace(/[\s、。・,.!?！？]/g, ''), true)));
+/** Words a listener may fairly hear either way (何で: なにで / なんで). */
+const ALT_READINGS: [RegExp, string][] = [[/^なんで/, 'なにで'], [/^なにで/, 'なんで']];
 /** Kana typed for the reading, or the word as written (an IME may produce kanji). */
 export function isCorrect(input: string, chunk: DictationChunk) {
   const v = norm(input);
-  return !!v && (v === norm(chunk.reading) || v === norm(chunk.text));
+  if (!v) return false;
+  const answers = [chunk.reading, chunk.text, ...ALT_READINGS.filter(([re]) => re.test(chunk.reading)).map(([re, alt]) => chunk.reading.replace(re, alt))];
+  return answers.some(a => norm(a) === v);
 }
 
 // ── Romaji → hiragana (Hepburn + common IME spellings) ──────────────────────
