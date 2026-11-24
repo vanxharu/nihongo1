@@ -33,7 +33,6 @@ for (const level of ['n4', 'n3', 'n5']) {
     return filename ? [{
       id: word.id, word: word.kanji, reading: word.hiragana,
       src: `/vocabulary-illustrations/${level}/${filename}`,
-      alt: `Minh họa ngữ cảnh của ${word.kanji || word.hiragana}`,
     }] : [];
   });
   images.push(...found);
@@ -42,7 +41,7 @@ for (const level of ['n4', 'n3', 'n5']) {
 const destination = path.join(root, 'src/data/vocabularyIllustrations.json');
 const temporary = destination + '.' + process.pid + '.tmp';
 try {
-  await fs.writeFile(temporary, JSON.stringify(images, null, 2) + '\n');
+  await fs.writeFile(temporary, '[\n' + images.map(image => JSON.stringify(image)).join(',\n') + '\n]\n');
   await renameVocabularyAsset(temporary, destination);
 } finally {
   await fs.rm(temporary, { force: true });
