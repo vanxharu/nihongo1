@@ -33,11 +33,14 @@ function attaches(t: JaToken, prev: JaToken) {
   // The copula after a noun is its own word: 明日だ / 贈り物な / 学生です would make the noun's answer odd.
   if (t.p === '助動詞' && prev.p === '名詞' && /^(だ|です)$/.test(t.b || '')) return false;
   if (t.p === '助動詞') return true;
-  if (t.p === '助詞' && t.d === '接続助詞' && /^(て|で)$/.test(t.s)) return true;
+  if (t.p === '助詞' && t.d === '接続助詞' && /^(て|で|ば)$/.test(t.s)) return true;
   if ((t.p === '動詞' || t.p === '形容詞') && (t.d === '非自立' || t.d === '接尾')) return true;
   if (t.p === '名詞' && t.d === '接尾') return true;
   return false;
 }
+
+/** Helper verbs after て/で that start their own blank (消して|おいて|くれません), so no blank gets too long (also なりません after 〜なければ). ている stays. */
+const HELPER = /^(くださる|くれる|もらう|おく|しまう|みる|いく|くる|あげる|いただく)$/;
 
 export function chunkTokens(tokens: JaToken[]): DictationChunk[] {
   type Acc = { toks: JaToken[]; content: boolean; prefix: boolean };
@@ -46,6 +49,8 @@ export function chunkTokens(tokens: JaToken[]): DictationChunk[] {
     if (!t.s) continue;
     const last = groups[groups.length - 1];
     if (last && last.prefix) { last.toks.push(t); last.prefix = false; last.content = CONTENT.test(t.p); continue; }
+    const prev = last?.toks[last.toks.length - 1];
+    if (last && prev && t.p === '動詞' && t.d === '非自立' && ((HELPER.test(t.b) && /^(て|で)$/.test(prev.s)) || prev.s === 'ば')) { groups.push({ toks: [t], content: true, prefix: false }); continue; }
     if (last && last.content && attaches(t, last.toks[last.toks.length - 1])) { last.toks.push(t); continue; }
     groups.push({ toks: [t], content: CONTENT.test(t.p) && t.d !== '非自立', prefix: t.p === '接頭詞' });
   }

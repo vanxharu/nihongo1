@@ -458,7 +458,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
                 return (
                   <input key={idx} ref={el => { inputs.current[k] = el; }} value={b.value} lang="ja" aria-label={`Ô trống ${idx + 1}`}
                     autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="next"
-                    style={{ width: `calc(${Math.max(3, c.reading.length) * 1.05}em + 14px)` }}
+                    style={{ width: 'calc(7em + 14px)' }}
                     className={`mx-0.5 h-9 max-w-full rounded-md border-2 bg-[var(--ui-canvas)] px-1.5 text-center align-middle font-jp text-base outline-none focus:border-[var(--ui-primary)] ${b.status === 'bad' ? 'border-[var(--ui-error)]' : 'border-[var(--ui-line)]'}`}
                     onCompositionStart={() => { composing.current = true; }}
                     onCompositionEnd={e => { composing.current = false; const v = e.currentTarget.value; setBlanks(s => ({ ...s, [k]: { ...get(k), value: v, status: 'empty' } })); }}

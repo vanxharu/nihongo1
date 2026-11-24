@@ -89,3 +89,12 @@ test('long vowels, alternative readings and the copula after a noun', () => {
   assert.deepEqual(ashita.map(c => c.text), ['明日', 'だ']);
   assert.equal(chunkTokens([tk('日本', '名詞', '固有名詞', 'ニッポン')])[0].reading, 'にほん');
 });
+
+test('helper verbs after て start their own blank; ている stays with the verb', () => {
+  const chunks = chunkTokens([{ s: '消し', b: '消す', p: '動詞', d: '自立', r: 'ケシ' }, { s: 'て', b: 'て', p: '助詞', d: '接続助詞', r: 'テ' },
+    { s: 'おい', b: 'おく', p: '動詞', d: '非自立', r: 'オイ' }, { s: 'て', b: 'て', p: '助詞', d: '接続助詞', r: 'テ' },
+    { s: 'くれ', b: 'くれる', p: '動詞', d: '非自立', r: 'クレ' }, { s: 'ませ', b: 'ます', p: '助動詞', d: '*', r: 'マセ' }, { s: 'ん', b: 'ん', p: '助動詞', d: '*', r: 'ン' }]);
+  assert.deepEqual(chunks.map(c => c.text), ['消して', 'おいて', 'くれません']);
+  assert.ok(chunks.every(c => c.blankable));
+  assert.deepEqual(chunkTokens(sentence).map(c => c.text)[4], '話しています');
+});
