@@ -17,7 +17,8 @@ import android.text.TextUtils;
 import java.util.Calendar;
 
 /**
- * Daily vocabulary notification at the time chosen in settings (default 20:00; inexact, battery friendly).
+ * Daily vocabulary notifications at the times chosen in settings (default 20:00, up to 5 a day; inexact,
+ * battery friendly). Each reminder of the day shows a different word.
  * Scheduled at app start (DailyWordInit), when the widget is added, after reboot and when settings change.
  */
 public class DailyWord extends BroadcastReceiver {
@@ -29,7 +30,7 @@ public class DailyWord extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
         if (ACTION_FIRE.equals(action)) {
-            if (Prefs.notifyEnabled(context)) notifyWord(context);
+            if (Prefs.notifyEnabled(context)) notifyWord(context, intent.getIntExtra("slot", 0));
         } else {
             // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIMEZONE_CHANGED
             ensureScheduled(context);
@@ -47,29 +48,42 @@ public class DailyWord extends BroadcastReceiver {
         nm.createNotificationChannel(ch);
     }
 
+    /** Request codes 100 … 100+MAX_TIMES-1: one inexact daily alarm per reminder time. */
+    private static PendingIntent fireIntent(Context context, int slot) {
+        Intent i = new Intent(context, DailyWord.class).setAction(ACTION_FIRE).putExtra("slot", slot);
+        return PendingIntent.getBroadcast(context, 100 + slot, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     static void ensureScheduled(Context context) {
         ensureChannel(context);
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
-        Intent i = new Intent(context, DailyWord.class).setAction(ACTION_FIRE);
-        PendingIntent pi = PendingIntent.getBroadcast(context, 1, i,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        if (!Prefs.notifyEnabled(context)) { am.cancel(pi); return; }
-        Calendar next = Calendar.getInstance();
-        next.set(Calendar.HOUR_OF_DAY, Prefs.notifyHour(context));
-        next.set(Calendar.MINUTE, Prefs.notifyMinute(context));
-        next.set(Calendar.SECOND, 0);
-        next.set(Calendar.MILLISECOND, 0);
-        if (next.getTimeInMillis() <= System.currentTimeMillis()) next.add(Calendar.DAY_OF_YEAR, 1);
-        // Re-registering replaces the previous alarm (same PendingIntent), so this is safe to call often.
-        am.setInexactRepeating(AlarmManager.RTC_WAKEUP, next.getTimeInMillis(), AlarmManager.INTERVAL_DAY, pi);
+        // The single alarm of older versions (request code 1).
+        am.cancel(PendingIntent.getBroadcast(context, 1, new Intent(context, DailyWord.class).setAction(ACTION_FIRE),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        java.util.List<Integer> times = Prefs.notifyTimes(context);
+        boolean on = Prefs.notifyEnabled(context);
+        for (int slot = 0; slot < Prefs.MAX_TIMES; slot++) {
+            PendingIntent pi = fireIntent(context, slot);
+            if (!on || slot >= times.size()) { am.cancel(pi); continue; }
+            int t = times.get(slot);
+            Calendar next = Calendar.getInstance();
+            next.set(Calendar.HOUR_OF_DAY, t / 60);
+            next.set(Calendar.MINUTE, t % 60);
+            next.set(Calendar.SECOND, 0);
+            next.set(Calendar.MILLISECOND, 0);
+            if (next.getTimeInMillis() <= System.currentTimeMillis()) next.add(Calendar.DAY_OF_YEAR, 1);
+            // Re-registering replaces the previous alarm (same PendingIntent), so this is safe to call often.
+            am.setInexactRepeating(AlarmManager.RTC_WAKEUP, next.getTimeInMillis(), AlarmManager.INTERVAL_DAY, pi);
+        }
     }
 
-    private static void notifyWord(Context context) {
+    private static void notifyWord(Context context, int slot) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        WordRepository.Word w = WordRepository.ofTheDay(context);
+        WordRepository.Word w = WordRepository.ofTheDay(context, slot);
         if (nm == null || w == null) return;
         ensureChannel(context);
 
@@ -86,12 +100,13 @@ public class DailyWord extends BroadcastReceiver {
                 .setContentTitle(title)
                 .setContentText(w.meaning)
                 .setSubText(w.level + " · Từ vựng mỗi ngày")
+                .setShowWhen(true)
                 .setStyle(new Notification.BigTextStyle().bigText(body.toString()))
                 .setColor(0xFFF36A78)
                 .setLargeIcon(w.image(context))
                 .setAutoCancel(true)
                 .setContentIntent(openApp(context, "/tango", 3));
-        nm.notify(NOTIFICATION_ID, b.build());
+        nm.notify(NOTIFICATION_ID + slot, b.build());
     }
 
     /** Opens the Trusted Web Activity at a path of the site. */
