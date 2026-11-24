@@ -25,11 +25,17 @@ changes (icon, name, colours); web changes need no new APK.
 `overlay/apply.mjs` runs after `bubblewrap update` and copies `overlay/app/**` into the generated
 project, then registers the components in `AndroidManifest.xml`:
 
-- **"Từ vựng hôm nay" widget** (`VocabWidgetProvider`, `res/layout/widget_vocab.xml`): level, word,
-  reading, meaning; ⟳ shows another word; tap opens `/tango`. A new word every 5 minutes via a
-  non-wakeup repeating alarm (never wakes the phone; cancelled when the last widget is removed).
-- **Daily word notification at 20:00** (`DailyWord`, channel "Từ vựng mỗi ngày"): scheduled at app start
-  (`DailyWordInit`), when the widget is added and after reboot. Needs the notification permission,
-  which Android asks for when notifications are enabled in the web app (bell icon) or in system settings.
+- **"Từ vựng" widget** (`VocabWidgetProvider`, `res/layout/widget_vocab.xml`): level, illustration, word
+  with furigana, meaning, example with translation; ⟳ shows another word, ⚙ opens the settings; tap opens
+  `/tango`. Theme (theo máy / tối / sáng), text size and every part can be switched on/off in settings.
+  The word changes after any interval from 1 minute to a day (presets or a custom hours/minutes picker),
+  via a non-wakeup repeating alarm (never wakes the phone; cancelled when the last widget is removed).
+  Small widgets hide the translation, then the example, instead of clipping them.
+- **Daily word notifications** (`DailyWord`, channel "Từ vựng mỗi ngày"): up to 5 times a day (default 20:00),
+  each with a different word. Scheduled at app start (`DailyWordInit`), when the widget is added, after
+  reboot and when settings are saved. Needs the notification permission (asked from the settings screen).
+- **Settings** (`SettingsActivity`, also the widget's configuration screen): live preview, display options,
+  levels, interval, reminder times. Japanese text is drawn with the Japanese locale so kanji use Japanese
+  glyph shapes on Vietnamese phones.
 - Words: `overlay/app/src/main/assets/words.json` — Tango N5/N4/N3 (3,702 words), generated from
   `src/data/tangoN*Vocab.ts` as `[word, reading, meaning, level, example, exampleVi]`.

@@ -60,9 +60,11 @@ if ('serviceWorker' in navigator) {
           console.log(`${BRAND_NAME} ServiceWorker registered successfully:`, reg.scope);
           // Sync current reminder settings on startup
           // Loaded on demand: notifications.ts pulls the Japanese dictionaries into the bundle.
-          import('./utils/notifications')
+          // Not needed for the first paint: wait until the browser is idle (it pulls ~350 KB of dictionaries).
+          const sync = () => import('./utils/notifications')
             .then(({ getDefaultReminderSettings, syncRemindersWithServiceWorker }) => syncRemindersWithServiceWorker(getDefaultReminderSettings()))
             .catch(() => {});
+          if ('requestIdleCallback' in window) (window as any).requestIdleCallback(sync, { timeout: 15000 }); else setTimeout(sync, 8000);
         })
         .catch((err) => {
           console.warn(`${BRAND_NAME} ServiceWorker registration failed:`, err);

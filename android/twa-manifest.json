@@ -20,8 +20,8 @@
     "path": "./nihongo-release.jks",
     "alias": "nihongo"
   },
-  "appVersionName": "1.3.0",
-  "appVersionCode": 5,
+  "appVersionName": "1.4.0",
+  "appVersionCode": 6,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://nihongojlpt.vercel.app/manifest.json",

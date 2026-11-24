@@ -9,6 +9,7 @@ import org.json.JSONArray;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Draws Japanese text with furigana (small reading above the kanji) into a bitmap, because widgets
@@ -21,6 +22,8 @@ final class RubyRenderer {
         int textColor, rubyColor;
         boolean bold;
         int maxLines;
+        /** false: draw the text only, without the small readings above the kanji. */
+        boolean furigana = true;
     }
 
     /** One unbreakable piece: a single character, or a whole ruby pair. */
@@ -34,15 +37,22 @@ final class RubyRenderer {
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         text.setTextSize(s.textPx);
         text.setColor(s.textColor);
-        text.setTypeface(s.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        text.setTypeface(Typeface.create("sans-serif", s.bold ? Typeface.BOLD : Typeface.NORMAL));
+        // Japanese glyph shapes for kanji: on a Vietnamese/English phone Android would otherwise pick the
+        // Chinese forms of shared characters (直, 角, 骨…) from the CJK font.
+        text.setTextLocale(Locale.JAPAN);
         Paint ruby = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         ruby.setTextSize(s.rubyPx);
         ruby.setColor(s.rubyColor);
+        ruby.setTextLocale(Locale.JAPAN);
 
         boolean anyRuby = false;
         List<Unit> units = new ArrayList<>();
         for (int i = 0; i < parts.length(); i++) {
             Object p = parts.opt(i);
+            if (p instanceof JSONArray && !s.furigana) {
+                p = ((JSONArray) p).optString(0);
+            }
             if (p instanceof JSONArray) {
                 JSONArray pair = (JSONArray) p;
                 Unit u = new Unit(pair.optString(0), pair.optString(1));

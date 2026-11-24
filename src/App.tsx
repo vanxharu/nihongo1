@@ -46,7 +46,6 @@ const HandwritingPractice = lazyWithRetry(() => import('./components/Handwriting
 const ShadowingHub = lazyWithRetry(() => import('./components/shadowing/ShadowingHub'));
 const DictationPage = lazyWithRetry(() => import('./components/dictation/DictationPage'));
 const KeigoPage = lazyWithRetry(() => import('./components/keigo/KeigoPage'));
-const JapanLife = lazyWithRetry(() => import('./components/life/JapanLife'));
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
 const JlptRoadmapView = lazyWithRetry(() => import('./components/roadmap/JlptRoadmapView'));
 const AchievementsView = lazyWithRetry(() => import('./components/achievements/AchievementsView'));
@@ -747,7 +746,7 @@ export default function App() {
       <Route path="/shadowing" element={<ShadowingHub onStudyReward={handleStudyXp} />} />
       <Route path="/nghe-chep" element={<DictationPage onStudyReward={handleStudyXp} />} />
       <Route path="/kinh-ngu" element={<KeigoPage userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} />} />
-      <Route path="/song-o-nhat" element={<JapanLife onStudyReward={handleStudyXp} />} />
+      <Route path="/song-o-nhat" element={<Navigate to="/" replace />} />
 
       {/* Trang Bài học Minna đã gỡ: chuyển về Tango */}
       <Route path="/bai-hoc" element={<Navigate to="/tango" replace />} />

@@ -3,7 +3,7 @@ import type { VocabularyItem } from '../types';
 import images from '../data/vocabularyIllustrations.json';
 import { cleanVocabSymbols } from '../utils/japaneseUtils';
 
-type Illustration = { id: string; word: string; reading: string; src: string; alt: string };
+type Illustration = { id: string; word: string; reading: string; src: string };
 const normalize = (value: string) => value.normalize('NFKC').replace(/\s+/g, '');
 // Lists run items through sanitizeVocabItem, which strips 〜, brackets… (〜さん → さん); compare the id match the same way.
 const cleanReading = (value: string) => normalize(cleanVocabSymbols(value || ''));
@@ -41,7 +41,7 @@ export default function VocabularyIllustration({ item }: { item: VocabularyItem 
     <div className="vocab-word-illustration">
       <img
         src={image.src}
-        alt={image.alt}
+        alt={`Minh họa ngữ cảnh của ${image.word || image.reading}`}
         width={112}
         height={112}
         decoding="async"

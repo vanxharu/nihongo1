@@ -90,9 +90,13 @@ final class WordRepository {
         return c.get(Calendar.YEAR) * 1000L + c.get(Calendar.DAY_OF_YEAR);
     }
 
-    /** Word of the day for the daily notification. */
+    /** Word of the day for the daily notification; each reminder of the day (slot) gets its own word. */
     static Word ofTheDay(Context context) {
-        return pick(context, localDay() * 7 + 3);
+        return ofTheDay(context, 0);
+    }
+
+    static Word ofTheDay(Context context, int slot) {
+        return pick(context, localDay() * 7 + 3 + slot * 1_000_003L);
     }
 
     /** Current rotation slot of the widget (interval from settings; "Mỗi ngày" follows the local date). */

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { UserProfile, GrammarItem, JLPTLevel } from '../types';
-import { GRAMMAR_DATA } from '../data';
+import { GRAMMAR_DATA } from '../data/coreData';
 import { safeFetchJson } from '../utils/safeApi';
 import { reviewSRS } from '../utils/srs';
 import type { SRSStatus } from '../types';

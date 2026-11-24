@@ -2,6 +2,7 @@ package app.nihongo.study;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.TimePickerDialog;
 import android.appwidget.AppWidgetManager;
 import android.content.Intent;
@@ -12,42 +13,49 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
+import android.widget.NumberPicker;
 import android.widget.RemoteViews;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
-import java.util.Locale;
+import java.util.List;
 import java.util.Set;
 
 /**
- * Settings for the vocabulary widget and the daily notification: levels, rotation interval,
- * notification on/off and time. Also the widget's configuration screen (shown when it is added,
- * and from the ⚙ button / long-press "reconfigure").
+ * Settings for the vocabulary widget and the daily notifications, in four cards:
+ * what the widget shows (with a live preview), levels, how often the word changes (presets or any
+ * time), and the reminder times (up to five a day). Also the widget's configuration screen (shown
+ * when it is added, and from the ⚙ button / long-press "reconfigure").
  */
 public class SettingsActivity extends Activity {
-    private static final int BG = 0xFF0F172A, CARD = 0xFF1E293B, PINK = 0xFFF36A78, MUTED = 0xFF94A3B8;
+    private static final int BG = 0xFF0B1222, CARD = 0xFF131C31, LINE = 0xFF243150, PINK = 0xFFF36A78,
+            PINK_SOFT = 0x33F36A78, MUTED = 0xFF94A3B8, TEXT = 0xFFF1F5F9;
     private int widgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
-    private final CheckBox[] levelBoxes = new CheckBox[Prefs.LEVELS.length];
-    private RadioGroup intervals;
-    private Switch notifySwitch;
-    private Button timeButton;
-    private TextView permissionNote;
-    private Button permissionButton;
+
+    private final Set<String> levels = new HashSet<>();
+    private int interval;
+    private boolean notify;
+    private final List<Integer> times = new ArrayList<>();
+    private Prefs.Style style;
+
     private FrameLayout preview;
-    private int hour, minute;
+    private LinearLayout levelChips, intervalChips, timeChips, sizeChips, themeChips;
+    private TextView intervalNote, permissionNote, timesNote;
+    private TextView permissionButton, addTimeButton;
+    private LinearLayout timesBlock;
     private boolean finishAfterPermission;
 
     @Override
@@ -59,10 +67,13 @@ public class SettingsActivity extends Activity {
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) setResult(RESULT_OK, resultIntent());
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        hour = Prefs.notifyHour(this);
-        minute = Prefs.notifyMinute(this);
+        levels.addAll(Prefs.levels(this));
+        interval = Prefs.intervalMinutes(this);
+        notify = Prefs.notifyEnabled(this);
+        times.addAll(Prefs.notifyTimes(this));
+        style = Prefs.style(this);
         setContentView(buildUi());
-        renderPreview();
+        refreshAll();
     }
 
     @Override
@@ -79,115 +90,84 @@ public class SettingsActivity extends Activity {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
     }
 
+    // ── Layout ───────────────────────────────────────────────────────────────
     private View buildUi() {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(BG);
+
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(BG);
         scroll.setFillViewport(true);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(24), dp(20), dp(24));
+        root.setPadding(dp(18), dp(22), dp(18), dp(16));
         scroll.addView(root);
+        page.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        TextView title = text("Cài đặt từ vựng", 22, Color.WHITE, true);
-        root.addView(title);
-        TextView sub = text("Widget màn hình chính và thông báo từ vựng mỗi ngày", 13, MUTED, false);
-        sub.setPadding(0, dp(4), 0, dp(16));
+        root.addView(text("Widget từ vựng", 24, Color.WHITE, true));
+        TextView sub = text("Chỉnh những gì widget hiện, tốc độ đổi từ và giờ nhắc học", 13, MUTED, false);
+        sub.setPadding(0, dp(4), 0, dp(14));
         root.addView(sub);
 
-        root.addView(section("Xem trước"));
         preview = new FrameLayout(this);
-        root.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)));
+        root.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        LinearLayout levels = card(root, "Cấp độ");
-        Set<String> chosen = Prefs.levels(this);
-        String[] notes = {"N5 · từ cơ bản", "N4 · có ảnh minh hoạ", "N3 · một nửa có ảnh"};
-        for (int i = 0; i < Prefs.LEVELS.length; i++) {
-            CheckBox cb = new CheckBox(this);
-            cb.setText(notes[i]);
-            cb.setTextColor(Color.WHITE);
-            cb.setTextSize(15);
-            cb.setButtonTintList(ColorStateList.valueOf(PINK));
-            cb.setChecked(chosen.contains(Prefs.LEVELS[i]));
-            cb.setMinHeight(dp(44));
-            final int idx = i;
-            cb.setOnCheckedChangeListener((b, checked) -> {
-                if (!checked && selectedLevels().isEmpty()) {
-                    b.setChecked(true);
-                    Toast.makeText(this, "Cần chọn ít nhất một cấp độ", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                renderPreview();
-            });
-            levelBoxes[idx] = cb;
-            levels.addView(cb);
-        }
+        // 1. What the widget shows
+        LinearLayout show = card(root, "Hiển thị", "Bật tắt từng phần, xem thay đổi ngay ở trên");
+        show.addView(toggle("Furigana trên chữ Hán", style.furigana, on -> style.furigana = on));
+        show.addView(toggle("Nghĩa tiếng Việt", style.meaning, on -> style.meaning = on));
+        show.addView(toggle("Câu ví dụ", style.example, on -> style.example = on));
+        show.addView(toggle("Dịch câu ví dụ", style.exampleVi, on -> style.exampleVi = on));
+        show.addView(toggle("Ảnh minh hoạ", style.image, on -> style.image = on));
+        show.addView(label("Cỡ chữ"));
+        sizeChips = chipRow(show);
+        show.addView(label("Giao diện"));
+        themeChips = chipRow(show);
 
-        LinearLayout interval = card(root, "Đổi từ mới sau");
-        intervals = new RadioGroup(this);
-        intervals.setOrientation(RadioGroup.VERTICAL);
-        int current = Prefs.intervalMinutes(this);
-        for (int i = 0; i < Prefs.INTERVALS.length; i++) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(View.generateViewId());
-            rb.setTag(Prefs.INTERVALS[i]);
-            rb.setText(Prefs.INTERVAL_LABELS[i]);
-            rb.setTextColor(Color.WHITE);
-            rb.setTextSize(15);
-            rb.setMinHeight(dp(44));
-            rb.setButtonTintList(ColorStateList.valueOf(PINK));
-            intervals.addView(rb);
-            if (Prefs.INTERVALS[i] == current) intervals.check(rb.getId());
-        }
-        interval.addView(intervals);
-        TextView hint = text("Khi màn hình tắt, widget không đổi từ để tiết kiệm pin.", 12, MUTED, false);
-        hint.setPadding(0, dp(4), 0, 0);
-        interval.addView(hint);
+        // 2. Levels
+        LinearLayout lv = card(root, "Cấp độ", "Chọn một hoặc nhiều cấp");
+        levelChips = chipRow(lv);
 
-        LinearLayout notify = card(root, "Thông báo từ vựng mỗi ngày");
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        notifySwitch = new Switch(this);
-        notifySwitch.setText("Nhận thông báo");
-        notifySwitch.setTextColor(Color.WHITE);
-        notifySwitch.setTextSize(15);
-        notifySwitch.setMinHeight(dp(44));
-        notifySwitch.setChecked(Prefs.notifyEnabled(this));
-        notifySwitch.setThumbTintList(ColorStateList.valueOf(PINK));
-        row.addView(notifySwitch, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        notify.addView(row);
+        // 3. Rotation
+        LinearLayout rot = card(root, "Đổi từ mới", "Widget tự đổi sang từ khác sau khoảng thời gian này");
+        intervalChips = chipRow(rot);
+        intervalNote = text("", 12, MUTED, false);
+        intervalNote.setPadding(0, dp(8), 0, 0);
+        rot.addView(intervalNote);
 
-        LinearLayout timeRow = new LinearLayout(this);
-        timeRow.setGravity(Gravity.CENTER_VERTICAL);
-        timeRow.setPadding(0, dp(8), 0, 0);
-        timeRow.addView(text("Giờ nhận", 15, Color.WHITE, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        timeButton = pill(formatTime(), CARD, Color.WHITE);
-        timeButton.setOnClickListener(v -> new TimePickerDialog(this, (tp, h, m) -> {
-            hour = h; minute = m; timeButton.setText(formatTime());
-        }, hour, minute, true).show());
-        timeRow.addView(timeButton);
-        notify.addView(timeRow);
-        notifySwitch.setOnCheckedChangeListener((b, on) -> {
-            timeButton.setEnabled(on);
-            timeButton.setAlpha(on ? 1f : 0.4f);
-            updatePermissionUi();
-        });
-        timeButton.setEnabled(notifySwitch.isChecked());
-        timeButton.setAlpha(notifySwitch.isChecked() ? 1f : 0.4f);
-
+        // 4. Reminders
+        LinearLayout rem = card(root, "Nhắc học mỗi ngày", "Thông báo một từ mới vào các giờ bạn chọn");
+        rem.addView(toggle("Bật thông báo", notify, on -> { notify = on; refreshTimes(); updatePermissionUi(); }));
+        timesBlock = new LinearLayout(this);
+        timesBlock.setOrientation(LinearLayout.VERTICAL);
+        rem.addView(timesBlock);
+        timesBlock.addView(label("Giờ nhắc"));
+        timeChips = chipRow(timesBlock);
+        addTimeButton = button("+ Thêm giờ nhắc", CARD, TEXT, true);
+        addTimeButton.setOnClickListener(v -> addTime());
+        LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42));
+        addLp.topMargin = dp(10);
+        timesBlock.addView(addTimeButton, addLp);
+        timesNote = text("Chạm vào một giờ để sửa, chạm ✕ để xoá. Tối đa " + Prefs.MAX_TIMES + " lần mỗi ngày.", 12, MUTED, false);
+        timesNote.setPadding(0, dp(8), 0, 0);
+        timesBlock.addView(timesNote);
         permissionNote = text("Android đang chặn thông báo của NihonGo!.", 13, 0xFFFBBF24, false);
-        permissionNote.setPadding(0, dp(10), 0, dp(6));
-        notify.addView(permissionNote);
-        permissionButton = pill("Cho phép thông báo", CARD, Color.WHITE);
+        permissionNote.setPadding(0, dp(12), 0, dp(6));
+        rem.addView(permissionNote);
+        permissionButton = button("Cho phép thông báo", CARD, TEXT, true);
         permissionButton.setOnClickListener(v -> requestNotificationPermission());
-        notify.addView(permissionButton);
+        rem.addView(permissionButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)));
 
-        Button save = pill("Lưu", PINK, Color.WHITE);
+        // Save bar stays visible at the bottom.
+        LinearLayout bar = new LinearLayout(this);
+        bar.setPadding(dp(18), dp(10), dp(18), dp(14));
+        bar.setBackgroundColor(BG);
+        TextView save = button("Lưu cài đặt", PINK, Color.WHITE, true);
         save.setTextSize(16);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
-        lp.topMargin = dp(20);
-        root.addView(save, lp);
         save.setOnClickListener(v -> save());
-        return scroll;
+        bar.addView(save, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        page.addView(bar);
+        return page;
     }
 
     private TextView text(String s, float size, int color, boolean bold) {
@@ -195,59 +175,231 @@ public class SettingsActivity extends Activity {
         t.setText(s);
         t.setTextSize(size);
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
         return t;
     }
 
-    private TextView section(String s) {
+    private TextView label(String s) {
         TextView t = text(s, 13, MUTED, true);
-        t.setPadding(0, dp(16), 0, dp(8));
+        t.setPadding(0, dp(14), 0, dp(8));
         return t;
     }
 
-    private LinearLayout card(LinearLayout root, String title) {
-        root.addView(section(title));
+    private LinearLayout card(LinearLayout root, String title, String hint) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(14), dp(6), dp(14), dp(10));
+        c.setPadding(dp(16), dp(14), dp(16), dp(16));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF111C33);
-        bg.setStroke(dp(1), 0xFF2A3550);
-        bg.setCornerRadius(dp(16));
+        bg.setColor(CARD);
+        bg.setStroke(dp(1), LINE);
+        bg.setCornerRadius(dp(20));
         c.setBackground(bg);
-        root.addView(c);
+        c.addView(text(title, 17, Color.WHITE, true));
+        TextView h = text(hint, 12.5f, MUTED, false);
+        h.setPadding(0, dp(2), 0, dp(6));
+        c.addView(h);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(14);
+        root.addView(c, lp);
         return c;
     }
 
-    private Button pill(String label, int bg, int fg) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setTextColor(fg);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+    private interface OnToggle { void set(boolean on); }
+
+    /** A full-width row: label on the left, switch on the right (the whole row is tappable). */
+    private View toggle(String label, boolean value, OnToggle onToggle) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(48));
+        TextView t = text(label, 15, TEXT, false);
+        row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Switch sw = new Switch(this);
+        sw.setChecked(value);
+        sw.setThumbTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{PINK, 0xFFCBD5E1}));
+        sw.setTrackTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{0x88F36A78, 0xFF334155}));
+        sw.setOnCheckedChangeListener((b, on) -> { onToggle.set(on); renderPreview(); });
+        row.addView(sw);
+        row.setOnClickListener(v -> sw.toggle());
+        return row;
+    }
+
+    private LinearLayout chipRow(LinearLayout parent) {
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        hs.addView(row);
+        parent.addView(hs);
+        return row;
+    }
+
+    private TextView chip(LinearLayout row, String label, boolean selected, View.OnClickListener click) {
+        TextView t = text(label, 14, selected ? Color.WHITE : TEXT, selected);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(14), 0, dp(14), 0);
+        t.setMinHeight(dp(40));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(20));
+        bg.setColor(selected ? PINK : 0x00000000);
+        bg.setStroke(dp(1), selected ? PINK : LINE);
+        t.setBackground(bg);
+        t.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40));
+        lp.rightMargin = dp(8);
+        row.addView(t, lp);
+        return t;
+    }
+
+    private TextView button(String label, int bg, int fg, boolean bold) {
+        TextView b = text(label, 15, fg, bold);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(18), 0, dp(18), 0);
         GradientDrawable d = new GradientDrawable();
         d.setColor(bg);
-        d.setCornerRadius(dp(14));
+        d.setCornerRadius(dp(16));
+        if (bg == CARD) d.setStroke(dp(1), LINE);
         b.setBackground(d);
-        b.setMinHeight(dp(44));
-        b.setPadding(dp(16), 0, dp(16), 0);
-        b.setStateListAnimator(null);
         return b;
     }
 
-    private String formatTime() {
-        return String.format(Locale.ROOT, "%02d:%02d", hour, minute);
+    // ── State → views ─────────────────────────────────────────────────────────
+    private void refreshAll() {
+        refreshStyleChips();
+        refreshLevels();
+        refreshIntervals();
+        refreshTimes();
+        updatePermissionUi();
+        renderPreview();
     }
 
-    private Set<String> selectedLevels() {
-        Set<String> out = new HashSet<>();
-        for (int i = 0; i < levelBoxes.length; i++) if (levelBoxes[i] != null && levelBoxes[i].isChecked()) out.add(Prefs.LEVELS[i]);
-        return out;
+    private void refreshStyleChips() {
+        sizeChips.removeAllViews();
+        String[] sizes = {"Nhỏ", "Vừa", "Lớn"};
+        for (int i = 0; i < sizes.length; i++) {
+            final int v = i;
+            chip(sizeChips, sizes[i], style.size == v, x -> { style.size = v; refreshStyleChips(); renderPreview(); });
+        }
+        themeChips.removeAllViews();
+        String[] themes = {"Theo máy", "Tối", "Sáng"};
+        for (int i = 0; i < themes.length; i++) {
+            final int v = i;
+            chip(themeChips, themes[i], style.theme == v, x -> { style.theme = v; refreshStyleChips(); renderPreview(); });
+        }
     }
 
-    private int selectedInterval() {
-        View rb = intervals.findViewById(intervals.getCheckedRadioButtonId());
-        return rb != null ? (int) rb.getTag() : 5;
+    private void refreshLevels() {
+        levelChips.removeAllViews();
+        String[] notes = {"N5 · cơ bản", "N4 · sơ trung", "N3 · trung cấp"};
+        for (int i = 0; i < Prefs.LEVELS.length; i++) {
+            final String lv = Prefs.LEVELS[i];
+            chip(levelChips, notes[i], levels.contains(lv), x -> {
+                if (levels.contains(lv)) {
+                    if (levels.size() == 1) { Toast.makeText(this, "Cần chọn ít nhất một cấp độ", Toast.LENGTH_SHORT).show(); return; }
+                    levels.remove(lv);
+                } else levels.add(lv);
+                refreshLevels();
+                renderPreview();
+            });
+        }
+    }
+
+    private void refreshIntervals() {
+        intervalChips.removeAllViews();
+        boolean preset = false;
+        for (int m : Prefs.INTERVALS) {
+            final int v = m;
+            if (m == interval) preset = true;
+            chip(intervalChips, Prefs.intervalLabel(m), m == interval, x -> { interval = v; refreshIntervals(); renderPreview(); });
+        }
+        chip(intervalChips, preset ? "Tuỳ chỉnh…" : "✎ " + Prefs.intervalLabel(interval), !preset, x -> pickInterval());
+        intervalNote.setText(interval >= 1440
+                ? "Mỗi ngày một từ mới. Bấm ⟳ trên widget để xem từ khác bất cứ lúc nào."
+                : "Đổi từ mỗi " + Prefs.intervalLabel(interval) + ". Khi màn hình tắt, widget chờ đến lúc mở máy để tiết kiệm pin.");
+    }
+
+    /** Any interval from 1 minute to 24 hours: two wheels (hours, minutes). */
+    private void pickInterval() {
+        LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(16), dp(12), dp(16), dp(4));
+        NumberPicker h = new NumberPicker(this), m = new NumberPicker(this);
+        h.setMinValue(0); h.setMaxValue(24); h.setValue(Math.min(24, interval / 60));
+        m.setMinValue(0); m.setMaxValue(59); m.setValue(interval >= 1440 ? 0 : interval % 60);
+        h.setFormatter(v -> v + " giờ");
+        m.setFormatter(v -> v + " phút");
+        box.addView(h);
+        TextView gap = new TextView(this);
+        gap.setWidth(dp(16));
+        box.addView(gap);
+        box.addView(m);
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Đổi từ mới sau")
+                .setView(box)
+                .setPositiveButton("Chọn", (dlg, which) -> {
+                    int total = h.getValue() * 60 + m.getValue();
+                    if (total < Prefs.MIN_INTERVAL) total = Prefs.MIN_INTERVAL;
+                    interval = Math.min(Prefs.MAX_INTERVAL, total);
+                    refreshIntervals();
+                    renderPreview();
+                })
+                .setNegativeButton("Huỷ", null)
+                .show();
+    }
+
+    private void refreshTimes() {
+        timesBlock.setAlpha(notify ? 1f : 0.45f);
+        timeChips.removeAllViews();
+        Collections.sort(times);
+        for (int i = 0; i < times.size(); i++) {
+            final int index = i;
+            final int t = times.get(i);
+            TextView c = chip(timeChips, "⏰ " + Prefs.formatTime(t) + (times.size() > 1 ? "   ✕" : ""), true, null);
+            c.setOnClickListener(v -> { if (notify) editTime(index); });
+            if (times.size() > 1) {
+                c.setOnLongClickListener(v -> { removeTime(index); return true; });
+                // Tapping the ✕ end of the chip removes the time.
+                c.setOnTouchListener((v, e) -> {
+                    if (notify && e.getAction() == android.view.MotionEvent.ACTION_UP && e.getX() > v.getWidth() - dp(34)) {
+                        removeTime(index);
+                        return true;
+                    }
+                    return false;
+                });
+            }
+        }
+        addTimeButton.setVisibility(times.size() < Prefs.MAX_TIMES ? View.VISIBLE : View.GONE);
+        addTimeButton.setEnabled(notify);
+        timesNote.setText(times.size() >= Prefs.MAX_TIMES
+                ? "Đã đủ " + Prefs.MAX_TIMES + " giờ nhắc. Chạm một giờ để sửa, chạm ✕ để xoá."
+                : "Chạm một giờ để sửa" + (times.size() > 1 ? ", chạm ✕ để xoá" : "") + ". Tối đa " + Prefs.MAX_TIMES + " lần mỗi ngày, mỗi lần một từ khác.");
+    }
+
+    private void removeTime(int index) {
+        if (times.size() <= 1 || index >= times.size()) return;
+        times.remove(index);
+        refreshTimes();
+    }
+
+    private void editTime(int index) {
+        int t = times.get(index);
+        new TimePickerDialog(this, android.R.style.Theme_DeviceDefault_Dialog_Alert, (tp, hh, mm) -> {
+            int v = hh * 60 + mm;
+            times.remove(index);
+            if (!times.contains(v)) times.add(v);
+            refreshTimes();
+        }, t / 60, t % 60, true).show();
+    }
+
+    private void addTime() {
+        if (!notify || times.size() >= Prefs.MAX_TIMES) return;
+        int last = times.isEmpty() ? 20 * 60 : times.get(times.size() - 1);
+        int suggest = (last + 180) % 1440;
+        new TimePickerDialog(this, android.R.style.Theme_DeviceDefault_Dialog_Alert, (tp, hh, mm) -> {
+            int v = hh * 60 + mm;
+            if (times.contains(v)) { Toast.makeText(this, "Giờ này đã có", Toast.LENGTH_SHORT).show(); return; }
+            times.add(v);
+            refreshTimes();
+        }, suggest / 60, suggest % 60, true).show();
     }
 
     private boolean notificationsAllowed() {
@@ -256,7 +408,7 @@ public class SettingsActivity extends Activity {
 
     private void updatePermissionUi() {
         if (permissionNote == null) return;
-        boolean show = notifySwitch.isChecked() && !notificationsAllowed();
+        boolean show = notify && !notificationsAllowed();
         permissionNote.setVisibility(show ? View.VISIBLE : View.GONE);
         permissionButton.setVisibility(show ? View.VISIBLE : View.GONE);
     }
@@ -272,43 +424,53 @@ public class SettingsActivity extends Activity {
         if (finishAfterPermission) finish();
     }
 
-    /** Live preview: the same RemoteViews the widget uses, with the levels currently ticked. */
+    /** Live preview: the same RemoteViews the widget uses, with the levels and display options being edited. */
     private void renderPreview() {
+        if (preview == null) return;
         Set<String> saved = Prefs.levels(this);
-        Set<String> ticked = selectedLevels();
         WordRepository.Word w;
-        if (ticked.isEmpty() || ticked.equals(saved)) {
+        if (levels.equals(saved)) {
             w = WordRepository.forWidget(this);
         } else {
-            // Temporarily apply the ticked levels for the preview only.
-            Prefs.save(this, ticked, Prefs.intervalMinutes(this), Prefs.notifyEnabled(this), Prefs.notifyHour(this), Prefs.notifyMinute(this));
+            // Temporarily apply the chosen levels for the preview only.
+            Prefs.saveLevels(this, levels);
             w = WordRepository.forWidget(this);
-            Prefs.save(this, saved, Prefs.intervalMinutes(this), Prefs.notifyEnabled(this), Prefs.notifyHour(this), Prefs.notifyMinute(this));
+            Prefs.saveLevels(this, saved);
         }
-        int widthDp = (int) (getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density) - 40;
-        RemoteViews rv = VocabWidgetProvider.build(this, w, Math.min(widthDp, 360), 170);
+        int widthDp = (int) (getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density) - 36;
+        int width = Math.min(widthDp, 380);
+        RemoteViews rv = VocabWidgetProvider.build(this, w, width, 210, style);
         preview.removeAllViews();
         try {
             View v = rv.apply(this, preview);
             v.setClickable(false);
-            preview.addView(v, new FrameLayout.LayoutParams(dp(Math.min(widthDp, 360)), ViewGroup.LayoutParams.MATCH_PARENT));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(width), ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.gravity = Gravity.CENTER_HORIZONTAL;
+            preview.addView(v, lp);
         } catch (RuntimeException e) {
             preview.addView(text("Không hiển thị được xem trước", 13, MUTED, false));
         }
     }
 
     private void save() {
-        Prefs.save(this, selectedLevels(), selectedInterval(), notifySwitch.isChecked(), hour, minute);
+        Prefs.save(this, levels, interval, notify, times, style);
         DailyWord.ensureScheduled(this);
         VocabWidgetProvider.ensureRotation(this);
         VocabWidgetProvider.refreshAll(this);
-        Toast.makeText(this, "Đã lưu", Toast.LENGTH_SHORT).show();
+        String when = notify && !times.isEmpty() ? " · nhắc lúc " + TextUtils.join(", ", formatted()) : "";
+        Toast.makeText(this, "Đã lưu" + when, Toast.LENGTH_SHORT).show();
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) setResult(RESULT_OK, resultIntent());
-        if (notifySwitch.isChecked() && !notificationsAllowed() && Build.VERSION.SDK_INT >= 33) {
+        if (notify && !notificationsAllowed() && Build.VERSION.SDK_INT >= 33) {
             finishAfterPermission = true; // close once the user has answered the permission dialog
             requestNotificationPermission();
         } else {
             finish();
         }
+    }
+
+    private List<String> formatted() {
+        List<String> out = new ArrayList<>();
+        for (int t : times) out.add(Prefs.formatTime(t));
+        return out;
     }
 }

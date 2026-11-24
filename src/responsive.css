@@ -277,3 +277,6 @@ html[data-theme=dark] #app-root-container .kmn4-light p{color:#334155!important}
 .vocab-word-illustration{width:112px;height:112px;flex-shrink:0;align-self:center;margin:0 auto 12px;background:#fff;border-radius:10px;overflow:hidden;border:1px solid var(--ui-line)}
 #app-root-container .vocab-word-illustration img{display:block;width:100%;height:100%;object-fit:contain;opacity:1!important;user-select:none;pointer-events:none}
 @media(max-width:639px){.vocab-word-illustration{width:104px;height:104px;margin-bottom:10px}}
+
+/* Keyboard shortcut hints mean nothing on touch screens. */
+@media (hover:none) and (pointer:coarse){.vocab-flashcard-shortcuts,.vocab-quiz-footer>div:has(kbd){display:none!important}}

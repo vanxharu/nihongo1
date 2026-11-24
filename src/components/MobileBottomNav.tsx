@@ -35,7 +35,6 @@ import {
   Trophy,
   FileText,
   Headphones,
-  Building2,
   HandHeart,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -292,7 +291,6 @@ export default function MobileBottomNav({
                 {[
                   { id: 'dictation', path: '/nghe-chep', label: 'Nghe chép', icon: Headphones, color: 'text-sky-400', desc: 'Nghe & điền từ' },
                   { id: 'keigo', path: '/kinh-ngu', label: 'Kính ngữ', icon: HandHeart, color: 'text-rose-300', desc: 'Tôn kính · khiêm nhường' },
-                  { id: 'life', path: '/song-o-nhat', label: 'Sống ở Nhật', icon: Building2, color: 'text-amber-400', desc: 'Game nhập vai' },
                   { id: 'reading', path: '/doc-hieu', label: 'Đọc hiểu & Tin tức', icon: BookOpen, color: 'text-indigo-400', desc: 'Báo chí & Hội thoại' },
                   { id: 'japanese-chat', path: '/chat-ai', label: 'Luyện Kaiwa', icon: MessagesSquare, color: 'text-amber-400', desc: 'Hội thoại giao tiếp' },
                   { id: 'notebook', path: '/so-tay', label: 'Sổ tay từ vựng', icon: Bookmark, color: 'text-amber-400', desc: 'Flashcard & Quiz' },
