@@ -1,3 +1,11 @@
+# N4 illustrations — GPT replacement completed (2026-11-24)
+
+The historical Flow cohort below (IDs 229–894, 666 images) now uses GPT illustrations: 645 recreated and visually reviewed in this update, plus 21 GPT replacements retained from the preceding audit. No original Flow selection remains in this cohort.
+
+Current selections and all 645 generation prompts: `docs/vocabulary-flow-to-gpt-2026-11-24.json`. The eight temporary cross-ID overrides were retired after importing new illustrations under their own vocabulary IDs. N3/N5 selections are unchanged.
+
+## Historical Flow import record
+
 # N4 illustrations — DONE (26-10-2026)
 
 ## Trạng thái: HOÀN THÀNH 666/666
