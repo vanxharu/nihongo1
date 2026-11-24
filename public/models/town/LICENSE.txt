@@ -1,6 +1,0 @@
-town.glb — models by Quaternius (https://quaternius.com), CC0 1.0 (public domain):
-- Buildings Pack (2019) and Buildings Pack 3: filler houses (recoloured)
-- Ultimate Nature Pack: trees and bushes in four seasons
-- Modular Street Pack: street lights, traffic lights
-- Basic Car Pack: cars and taxi
-Packed with glTF-Transform (meshopt, WebP textures).
