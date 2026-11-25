@@ -570,6 +570,11 @@ const URL_VOCAB_MODE = () => {
   return (['flashcard', 'quiz', 'cram', 'conjugate', 'sentence', 'write', 'dokkai', 'shadowing'] as const).find(x => x === m);
 };
 
+/** Meaning shown as a quiz option: without the "· thể từ điển: …" note, which would give the word away. */
+const quizMeaning = (m: string) => (m || '').replace(/\s*·\s*thể từ điển:.*$/u, '').trim();
+/** The core sense of a meaning ("đi / đến / ở"), to keep two words with the same sense out of one question. */
+const meaningCore = (m: string) => quizMeaning(m).split(/[(（]/)[0].trim().toLowerCase();
+
 export default function VocabularyPractice({ userProfile, updateProfile, onEarnXp, initialLevel, kanjiMode, myMode, keigoMode, onItemChange }: VocabularyPracticeProps) {
   // Mục tiêu "Công sở": tab Từ vựng mở bộ từ công sở thay cho bộ từ JLPT (link theo cấp /jlpt/:level vẫn mở JLPT).
   const businessMode = !kanjiMode && !myMode && !keigoMode && !initialLevel && userProfile.studyTrack === 'business';
@@ -1111,6 +1116,11 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     return lessonItems[currentIndex];
   };
   const currentItem = getActiveItem();
+  // A word without kanji (おいでになります) shows its own reading: asking "Cách đọc"/"Kanji" would print the
+  // answer on the card, so such words are asked by meaning instead.
+  const itemHasKanji = !!currentItem && /[\u3400-\u9fff々]/.test(currentItem.kanji || '');
+  const quizType: 'reading' | 'kanji' | 'meaning' =
+    studyDirection === 'JP_VI' && quizQueryType !== 'meaning' && currentItem && !itemHasKanji ? 'meaning' : quizQueryType;
   useEffect(() => { onItemChange?.(currentItem || null); }, [currentItem?.id, onItemChange]);
 
   // State và Logic cho Kanji Decomposition & Kanji Family
@@ -1916,9 +1926,9 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       case 'flashcard':
         return `Từ này bắt đầu bằng chữ "${currentItem.hiragana[0]}". Hãy nhấp 'Lật thẻ' để xem toàn bộ cách đọc và câu ví dụ!`;
       case 'quiz':
-        if (quizQueryType === 'reading') {
+        if (quizType === 'reading') {
           return `Từ "${currentItem.kanji || currentItem.hiragana}" có nghĩa là "${currentItem.meaning}". Chọn đáp án có cách đọc Hiragana tương ứng!`;
-        } else if (quizQueryType === 'kanji') {
+        } else if (quizType === 'kanji') {
           return `Từ này có nghĩa là "${currentItem.meaning}" và phát âm là "${currentItem.hiragana}". Chọn chữ Kanji tương ứng!`;
         } else {
           return `Từ "${currentItem.kanji || currentItem.hiragana}" đọc là "${currentItem.hiragana}". Chọn ý nghĩa tiếng Việt đúng nhất!`;
@@ -1954,7 +1964,8 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     // first, then the same level, so the wrong options are words of a similar kind instead of random ones.
     const word = (v: VocabularyItem) => v.kanji || v.hiragana;
     const others = vocabData.filter(v => v.id !== currentItem.id && word(v) !== word(currentItem)
-      && v.hiragana !== currentItem.hiragana && v.meaning !== currentItem.meaning);
+      && v.hiragana !== currentItem.hiragana && v.meaning !== currentItem.meaning
+      && meaningCore(v.meaning) !== meaningCore(currentItem.meaning)); // synonyms: いらっしゃる / おいでになる
     const tiers = [others.filter(v => v.lessonId === currentItem.lessonId), others.filter(v => v.level === currentItem.level), others];
     const distractorsFor = (pick: (v: VocabularyItem) => string, correct: string, avoid = '') => {
       const out: string[] = [];
@@ -1968,9 +1979,9 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     };
     let correctQuizAns = '';
     let pick: (v: VocabularyItem) => string;
-    if (quizQueryType === 'reading') { correctQuizAns = currentItem.hiragana; pick = v => v.hiragana; }
-    else if (studyDirection === 'VI_JP' || quizQueryType === 'kanji') { correctQuizAns = word(currentItem); pick = word; }
-    else { correctQuizAns = currentItem.meaning; pick = v => v.meaning; }
+    if (quizType === 'reading') { correctQuizAns = currentItem.hiragana; pick = v => v.hiragana; }
+    else if (studyDirection === 'VI_JP' || quizType === 'kanji') { correctQuizAns = word(currentItem); pick = word; }
+    else { correctQuizAns = quizMeaning(currentItem.meaning); pick = v => quizMeaning(v.meaning); }
     setQuizOptions(shuffled([correctQuizAns, ...distractorsFor(pick, correctQuizAns)]));
     setSelectedAnswerIndex(null);
     setHasAnswered(false);
@@ -1997,7 +2008,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     setReactionState('neutral');
     setShowFlashcardAnswer(false);
     setShowMascotBubble(false);
-  }, [currentIndex, currentLessonIndex, selectedMode, quizQueryType, isShuffle, studyDirection]);
+  }, [currentIndex, currentLessonIndex, selectedMode, quizQueryType, quizType, isShuffle, studyDirection]);
 
   // Auto-focus Cram input on question or mode change
   useEffect(() => {
@@ -2279,12 +2290,12 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     
     const chosen = quizOptions[idx];
     const correct = studyDirection === 'VI_JP'
-      ? (quizQueryType === 'reading' ? currentItem.hiragana : (currentItem.kanji || currentItem.hiragana))
-      : (quizQueryType === 'reading' 
+      ? (quizType === 'reading' ? currentItem.hiragana : (currentItem.kanji || currentItem.hiragana))
+      : (quizType === 'reading' 
         ? currentItem.hiragana 
-        : quizQueryType === 'kanji' 
+        : quizType === 'kanji' 
         ? currentItem.kanji || currentItem.hiragana 
-        : currentItem.meaning);
+        : quizMeaning(currentItem.meaning));
 
     if (chosen === correct) {
       setReactionState('correct');
@@ -2313,12 +2324,12 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     setReactionState('surrender');
     setHasAnswered(true);
     const correct = studyDirection === 'VI_JP'
-      ? (quizQueryType === 'reading' ? currentItem.hiragana : (currentItem.kanji || currentItem.hiragana))
-      : (quizQueryType === 'reading' 
+      ? (quizType === 'reading' ? currentItem.hiragana : (currentItem.kanji || currentItem.hiragana))
+      : (quizType === 'reading' 
         ? currentItem.hiragana 
-        : quizQueryType === 'kanji' 
+        : quizType === 'kanji' 
         ? currentItem.kanji || currentItem.hiragana 
-        : currentItem.meaning);
+        : quizMeaning(currentItem.meaning));
     const correctIdx = quizOptions.indexOf(correct);
     if (correctIdx !== -1) {
       setSelectedAnswerIndex(correctIdx);
@@ -3360,7 +3371,7 @@ if (loading) {
                       🇻🇳 Nghĩa tiếng Việt
                     </span>
                     <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-white tracking-wide font-display text-center">
-                      {currentItem.meaning}
+                      {hasAnswered ? currentItem.meaning : quizMeaning(currentItem.meaning)}
                     </h2>
                     <p className="text-xs text-slate-400 font-medium">
                       Chọn từ tiếng Nhật tương ứng bên dưới
@@ -3400,21 +3411,24 @@ if (loading) {
                     <div className="flex justify-center my-0.5 sm:my-1">
                       <div className="space-y-2">
                         <h2 className="text-2xl sm:text-3xl md:text-4xl font-medium text-white tracking-wide text-center">
-                          {quizQueryType === 'kanji' && !hasAnswered ? currentItem.hiragana : currentItem.kanji || currentItem.hiragana}
+                          {quizType === 'kanji' && !hasAnswered ? currentItem.hiragana : currentItem.kanji || currentItem.hiragana}
                         </h2>
-                        {(quizQueryType === 'meaning' || hasAnswered || (showFurigana && quizQueryType === 'reading')) && currentItem.kanji && <p className="text-sm text-slate-300">{currentItem.hiragana}</p>}
+                        {(quizType === 'meaning' || hasAnswered || (showFurigana && quizType === 'reading')) && itemHasKanji && <p className="text-sm text-slate-300">{currentItem.hiragana}</p>}
+                        {quizType !== quizQueryType && !hasAnswered && (
+                          <p className="text-[11px] text-slate-400 text-center">Từ này không có Kanji nên hỏi nghĩa</p>
+                        )}
                       </div>
                     </div>
 
                     {/* Sino-Vietnamese (Hán Việt) in sky blue */}
-                    {currentItem.kanji && (quizQueryType !== 'meaning' || hasAnswered) && (
+                    {itemHasKanji && (quizType !== 'meaning' || hasAnswered) && (
                       <p className="text-xs sm:text-sm font-bold text-[#38bdf8] uppercase tracking-wider text-center mt-0.5">
                         {currentItem.hanViet || getHanViet(currentItem.kanji)}
                       </p>
                     )}
 
                     {/* Vietnamese Meaning shown if answered or in non-meaning modes */}
-                    {(hasAnswered || quizQueryType !== 'meaning') && (
+                    {(hasAnswered || quizType !== 'meaning') && (
                       <p className="text-xs sm:text-sm md:text-base text-slate-300 font-medium text-center mt-0.5 max-w-md mx-auto">
                         {currentItem.meaning}
                       </p>
@@ -3439,12 +3453,12 @@ if (loading) {
                 {quizOptions.map((option, idx) => {
                   const isSelected = selectedAnswerIndex === idx;
                   const correctVal = studyDirection === 'VI_JP'
-                    ? (quizQueryType === 'reading' ? currentItem.hiragana : (currentItem.kanji || currentItem.hiragana))
-                    : (quizQueryType === 'reading' 
+                    ? (quizType === 'reading' ? currentItem.hiragana : (currentItem.kanji || currentItem.hiragana))
+                    : (quizType === 'reading' 
                       ? currentItem.hiragana 
-                      : quizQueryType === 'kanji' 
+                      : quizType === 'kanji' 
                       ? currentItem.kanji || currentItem.hiragana 
-                      : currentItem.meaning);
+                      : quizMeaning(currentItem.meaning));
                   const isCorrectAnswer = option === correctVal;
                   
                   let btnStyle = 'bg-[#2b3353]/70 hover:bg-[#343e65] border-[#3e4873] text-white';
