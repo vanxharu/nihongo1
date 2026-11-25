@@ -72,6 +72,10 @@ const getKanjiSemanticColor = (kanji: string) => {
   };
 };
 
+/** Kana-only words stay on one line (いらっしゃいます was broken into three); long ones get a smaller size. */
+const kanaWordClass = (word: string) =>
+  `${word.length > 5 ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'} font-bold tracking-wide font-display text-white leading-tight select-all whitespace-nowrap`;
+
 function renderWordWithFuriganaInternal(
   kanji: string | undefined,
   hiragana: string,
@@ -82,7 +86,7 @@ function renderWordWithFuriganaInternal(
 ) {
   if (!kanji) {
     return (
-      <span lang="ja" className="text-xl sm:text-2xl font-bold tracking-wide font-display text-white leading-tight select-all [overflow-wrap:anywhere]">
+      <span lang="ja" className={kanaWordClass(cleanVocabSymbols(hiragana))}>
         {cleanVocabSymbols(hiragana)}
       </span>
     );
@@ -91,7 +95,7 @@ function renderWordWithFuriganaInternal(
   const hasAnyKanji = kanji.split('').some((char) => /[\u4e00-\u9faf]/.test(char));
   if (!hasAnyKanji) {
     return (
-      <span lang="ja" className="text-xl sm:text-2xl font-bold tracking-wide font-display text-white leading-tight select-all [overflow-wrap:anywhere]">
+      <span lang="ja" className={kanaWordClass(cleanVocabSymbols(kanji))}>
         {cleanVocabSymbols(kanji)}
       </span>
     );
@@ -336,9 +340,9 @@ function VocabListItemCardComponent({
   return (
     <div className={`border border-slate-700/70 rounded-xl overflow-hidden shadow-sm transition-all hover:border-slate-600/90 w-full flex flex-col ${isMastered ? 'ring-1 ring-emerald-500/30' : ''}`}>
       {/* TOP ROW (Mimics White Background in Textbook) */}
-      <div className="flex flex-col sm:flex-row bg-[#272B3C] items-stretch w-full">
+      <div className="flex flex-col md:flex-row bg-[#272B3C] items-stretch w-full">
         {/* Left Column (Number, Checkbox, Word) */}
-        <div className="w-full sm:w-[45%] md:w-[40%] flex p-2.5 sm:p-3 sm:border-r border-slate-700/70 gap-2.5">
+        <div className="w-full md:w-[40%] lg:w-[38%] flex p-2.5 sm:p-3 md:border-r border-slate-700/70 gap-2.5">
           {/* Number & Checkbox */}
           <div className="flex flex-col items-center gap-1 sm:gap-1.5 shrink-0 pt-0.5">
             <span className="font-extrabold text-slate-100 font-serif text-lg tracking-tight select-all">
@@ -372,7 +376,7 @@ function VocabListItemCardComponent({
         </div>
 
         {/* Right Column (Japanese Sentences) */}
-        <div className="flex-1 px-2.5 pb-2 pt-0 sm:p-3 flex items-start justify-between gap-2 bg-[#272B3C]">
+        <div className="flex-1 px-2.5 pb-2 pt-0 md:p-3 flex items-start justify-between gap-2 bg-[#272B3C]">
           <div className="text-sm sm:text-base text-slate-100 font-medium leading-relaxed break-words flex-1 min-w-0 pt-0.5">
             <JapaneseFuriganaText
               sentence={v.exampleFuriganaHtml || ex.exampleSentence}
@@ -399,9 +403,9 @@ function VocabListItemCardComponent({
       </div>
 
       {/* BOTTOM ROW (Mimics Gray Background in Textbook) */}
-      <div className="flex flex-col sm:flex-row bg-[#1E212E] items-stretch w-full border-t border-slate-700/70">
+      <div className="flex flex-col md:flex-row bg-[#1E212E] items-stretch w-full border-t border-slate-700/70">
         {/* Left Column (POS, Meanings) */}
-        <div className="w-full sm:w-[45%] md:w-[40%] flex px-2.5 pt-2 pb-1 sm:px-3 sm:py-2.5 sm:border-r border-slate-700/70 gap-2.5 items-start">
+        <div className="w-full md:w-[40%] lg:w-[38%] flex px-2.5 pt-2 pb-1 sm:px-3 sm:py-2.5 md:border-r border-slate-700/70 gap-2.5 items-start">
           {/* POS Badge */}
           <div className="shrink-0 mt-0.5 sm:ml-1">
             <span className="bg-slate-900 border border-slate-700 text-slate-200 font-bold px-1.5 py-0.5 rounded text-[11px] font-mono leading-none shadow-2xs">
@@ -429,7 +433,7 @@ function VocabListItemCardComponent({
         </div>
 
         {/* Right Column (English/Vietnamese Translations) */}
-        <div className="flex-1 px-2.5 pb-2 pt-0 sm:px-3 sm:py-2.5 flex flex-col justify-center gap-1 bg-[#1E212E]">
+        <div className="flex-1 px-2.5 pb-2 pt-0 md:px-3 md:py-2.5 flex flex-col justify-center gap-1 bg-[#1E212E]">
           {(v.englishExampleTranslation || ex.englishExampleTranslation) ? (
             <div className="text-xs sm:text-sm text-slate-400 leading-snug break-words font-sans">
               {v.englishExampleTranslation || ex.englishExampleTranslation}
