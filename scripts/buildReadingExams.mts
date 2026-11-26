@@ -20,5 +20,9 @@ for (const file of fs.readdirSync('scripts/exams').filter(x => x.endsWith('.json
   }
   exams.push(e);
 }
+// Most exams were added straight to the JSON (no source in scripts/exams): never drop them.
+const current = JSON.parse(fs.readFileSync('src/data/readingExams.json', 'utf8'));
+const built = new Set(exams.map((e: any) => e.id));
+exams.push(...current.filter((e: any) => !built.has(e.id)));
 fs.writeFileSync('src/data/readingExams.json', JSON.stringify(exams));
 console.log('exams', exams.length, 'câu', exams.reduce((n, e) => n + e.parts.reduce((m: number, p: any) => m + p.items.reduce((k: number, i: any) => k + i.questions.length, 0), 0), 0));
