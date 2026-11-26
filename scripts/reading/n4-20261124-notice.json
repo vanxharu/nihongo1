@@ -1,0 +1,742 @@
+[
+  {
+    "id": "n4-practice-21",
+    "title": "N4 · Tra cứu giờ thư viện — 図書館の利用案内",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "notice",
+    "coverScene": "A colorful Japanese public library entrance with a book-return slot, a librarian welcomes a family; an open calendar and simple clock icons hint at opening hours, no legible text.",
+    "parts": [
+      {
+        "title": "情報検索 · Tìm thông tin",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "みどり図書館の利用案内。火曜日から土曜日までは午前九時から午後七時まで、日曜日は午前十時から午後五時まで開いています。月曜日は休みです。",
+                "Hướng dẫn sử dụng thư viện Midori. Thứ Ba đến thứ Bảy mở 9–19 giờ, Chủ nhật mở 10–17 giờ. Thứ Hai đóng cửa."
+              ],
+              [
+                "本を借りるには利用カードが必要です。カードは受付で作れます。住所と名前がわかるものを持って来てください。町に住んでいる人も、町の学校や会社に通っている人も作れます。",
+                "Muốn mượn sách cần thẻ thư viện. Có thể làm tại quầy khi mang giấy tờ có tên và địa chỉ. Người sống trong thị trấn hoặc đi học, đi làm tại đây đều được làm."
+              ],
+              [
+                "本は一人五冊まで、二週間借りられます。予約している人がいなければ、返す日を一週間先にすることができます。期限までに電話か受付で申し込んでください。",
+                "Mỗi người mượn tối đa năm quyển trong hai tuần. Nếu không có người đặt trước thì được gia hạn một tuần. Hãy đăng ký tại quầy hoặc qua điện thoại trước hạn trả."
+              ],
+              [
+                "図書館が閉まっているときは、入口の右にある箱に本を返せます。ただし、ＣＤは壊れやすいので、開いている時間に受付へ返してください。借りたカードをほかの人に貸してはいけません。",
+                "Khi thư viện đóng cửa, có thể trả sách vào hộp bên phải lối vào. Riêng CD dễ hỏng nên phải trả tại quầy trong giờ mở cửa. Không cho người khác mượn thẻ."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "日曜日の午前九時に図書館へ行くと、どうですか。",
+                "options": [
+                  "まだ開いていません",
+                  "午後七時まで利用できます",
+                  "ＣＤだけ借りられます",
+                  "月曜日と同じ利用時間です"
+                ],
+                "answer": 0,
+                "exp": "Chủ nhật mở lúc 10 giờ, nên 9 giờ chưa mở. Giờ 9–19 chỉ áp dụng thứ Ba đến thứ Bảy."
+              },
+              {
+                "n": 2,
+                "q": "本をもう一週間借りたいとき、どんな条件がありますか。",
+                "options": [
+                  "五冊新しく借りること",
+                  "町に住んでいないこと",
+                  "本を返却箱に入れること",
+                  "ほかに予約している人がいないこと"
+                ],
+                "answer": 3,
+                "exp": "Được gia hạn khi không có người đặt trước, đồng thời phải đăng ký trước hạn trả."
+              },
+              {
+                "n": 3,
+                "q": "月曜日にＣＤを返したい人は、どうすればいいですか。",
+                "options": [
+                  "入口の箱に入れます",
+                  "開いている日に受付へ持って行きます",
+                  "利用カードといっしょに郵便で送ります",
+                  "月曜日の午後七時まで待ちます"
+                ],
+                "answer": 1,
+                "exp": "CD không được cho vào hộp trả sách; cần đến quầy trong ngày mở cửa. Thứ Hai thư viện đóng cửa."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-22",
+    "title": "N4 · Chọn lớp ở trung tâm — 市民教室の募集",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "notice",
+    "coverScene": "A Japanese community-center reception displays pictorial classes for cooking, photography and language learning; a newcomer compares a camera and cooking bowl, vibrant friendly scene.",
+    "parts": [
+      {
+        "title": "情報検索 · Tìm thông tin",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "さくら市民センターでは、来月の教室に参加する人を募集します。初めての人も参加できます。どの教室も、参加する日の三日前までに電話か受付で申し込んでください。",
+                "Trung tâm công dân Sakura tuyển học viên cho các lớp tháng sau. Người mới cũng tham gia được. Mọi lớp đều yêu cầu đăng ký qua điện thoại hoặc tại quầy chậm nhất ba ngày trước ngày học."
+              ],
+              [
+                "料理教室は月曜日の午前十時から十二時までです。一回千二百円で、材料のお金も入っています。エプロンと手をふくタオルを持って来てください。八人まで参加できます。",
+                "Lớp nấu ăn học thứ Hai 10–12 giờ, mỗi buổi 1.200 yên đã gồm nguyên liệu. Hãy mang tạp dề và khăn lau tay. Tối đa tám người."
+              ],
+              [
+                "写真教室は火曜日の午後六時から七時半までです。一回八百円です。カメラでも携帯電話でも練習できます。自分が撮った写真を一枚、持って来てください。十二人までです。",
+                "Lớp nhiếp ảnh học thứ Ba 18–19:30, mỗi buổi 800 yên. Có thể dùng máy ảnh hoặc điện thoại. Hãy mang một ảnh tự chụp. Tối đa 12 người."
+              ],
+              [
+                "日本語の会話教室は土曜日の午後二時から三時半までです。無料です。教科書は使いません。町の生活について話します。十人までです。どの教室も、いっぱいになったら募集を終わります。",
+                "Lớp hội thoại tiếng Nhật học thứ Bảy 14–15:30, miễn phí, không dùng giáo trình. Mọi người trò chuyện về sinh hoạt trong thị trấn. Tối đa mười người. Lớp nào đủ chỗ sẽ ngừng nhận đăng ký."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "平日は午後五時まで仕事がある人が参加できるのはどれですか。",
+                "options": [
+                  "月曜日の料理教室だけ",
+                  "火曜日の写真教室だけ",
+                  "火曜日の写真教室と土曜日の会話教室",
+                  "月曜日と火曜日のすべての教室"
+                ],
+                "answer": 2,
+                "exp": "Người làm việc ngày thường đến 17 giờ có thể học nhiếp ảnh tối thứ Ba và hội thoại chiều thứ Bảy; không học được nấu ăn sáng thứ Hai."
+              },
+              {
+                "n": 2,
+                "q": "料理教室の千二百円に入っているのは何ですか。",
+                "options": [
+                  "エプロンの代金",
+                  "材料の代金",
+                  "写真の代金",
+                  "タオルの代金"
+                ],
+                "answer": 1,
+                "exp": "Phí 1.200 yên đã gồm tiền nguyên liệu. Tạp dề và khăn cần tự mang."
+              },
+              {
+                "n": 3,
+                "q": "土曜日の教室は、いつまでに申し込みますか。",
+                "options": [
+                  "その週の金曜日",
+                  "教室が始まる一時間前",
+                  "次の月曜日",
+                  "その週の水曜日"
+                ],
+                "answer": 3,
+                "exp": "Hạn đăng ký ba ngày trước buổi học. Ba ngày trước thứ Bảy là thứ Tư."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-23",
+    "title": "N4 · Vé vào bảo tàng — 美術館の案内",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "notice",
+    "coverScene": "A family enters a sunlit Japanese art museum; a student shows an ID at the ticket counter, colorful framed landscapes in a distant hall, no readable ticket text.",
+    "parts": [
+      {
+        "title": "情報検索 · Tìm thông tin",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "あおば美術館は午前十時から午後六時まで開いています。入れるのは午後五時半までです。月曜日は休みですが、月曜日が祝日の場合は開き、次の火曜日に休みます。",
+                "Bảo tàng mỹ thuật Aoba mở 10–18 giờ, nhận khách đến 17:30. Thứ Hai đóng cửa; nếu thứ Hai là ngày lễ thì mở và nghỉ thứ Ba kế tiếp."
+              ],
+              [
+                "いつもの展示を見る料金は、大人七百円、高校生と大学生四百円です。学生は学生証を見せてください。中学生以下は無料です。券は当日、入口で買えます。現金でもカードでも払えます。",
+                "Vé xem triển lãm thường: người lớn 700 yên, học sinh THPT và sinh viên 400 yên khi xuất trình thẻ. Học sinh THCS trở xuống miễn phí. Có thể mua vé tại cửa trong ngày, trả bằng tiền mặt hoặc thẻ."
+              ],
+              [
+                "今月の特別展示を見る場合は、いつもの料金に二百円が必要です。無料で入れる人も、特別展示の料金は払ってください。一度外に出たあとで、同じ券ではもう一度入れません。",
+                "Muốn xem triển lãm đặc biệt tháng này thì trả thêm 200 yên so với vé thường. Người được miễn vé thường cũng phải trả khoản này. Ra ngoài rồi không được dùng cùng vé để vào lại."
+              ],
+              [
+                "写真を撮れるのは一階の入口のホールだけです。絵がある部屋では撮らないでください。大きい荷物は入口のロッカーへ入れてください。飲み物は休憩室で飲めます。",
+                "Chỉ được chụp ảnh ở sảnh lối vào tầng một. Không chụp trong phòng trưng bày. Hành lý lớn để trong tủ ở cửa. Có thể uống nước trong phòng nghỉ."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "大人二人と小学生一人が、いつもの展示だけを見ると、全部でいくらですか。",
+                "options": [
+                  "千四百円",
+                  "千八百円",
+                  "二千百円",
+                  "六百円"
+                ],
+                "answer": 0,
+                "exp": "Hai người lớn: 700×2=1.400 yên; học sinh tiểu học miễn phí. Không xem triển lãm đặc biệt nên không cộng phụ phí."
+              },
+              {
+                "n": 2,
+                "q": "月曜日が祝日の週は、いつ休みますか。",
+                "options": [
+                  "月曜日",
+                  "水曜日",
+                  "火曜日",
+                  "日曜日"
+                ],
+                "answer": 2,
+                "exp": "Khi thứ Hai là ngày lễ, bảo tàng mở thứ Hai và nghỉ thứ Ba ngay sau đó."
+              },
+              {
+                "n": 3,
+                "q": "写真を撮ってもいい所はどこですか。",
+                "options": [
+                  "絵がある部屋だけ",
+                  "一階の入口のホール",
+                  "どの部屋でもいいです",
+                  "ロッカーの中だけ"
+                ],
+                "answer": 1,
+                "exp": "Thông báo chỉ cho chụp ở sảnh lối vào tầng một; các phòng có tranh thì không."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-24",
+    "title": "N4 · Chọn chuyến xe buýt — 公園へ行くバス",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "notice",
+    "coverScene": "A parent and child compare a simple pictorial bus timetable at a Japanese station bus stop; a blue bus approaches with a green park visible in the distance, no legible lettering.",
+    "parts": [
+      {
+        "title": "情報検索 · Tìm thông tin",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "駅前から、みどり公園行きのバスが出ています。公園までは三十分かかります。途中にある動物園までは十五分です。道が込んでいると、予定より遅く着くことがあります。",
+                "Xe buýt đi công viên Midori xuất phát trước ga. Đến công viên mất 30 phút, đến sở thú dọc đường mất 15 phút. Khi tắc đường có thể đến muộn hơn dự kiến."
+              ],
+              [
+                "午前の出発時刻は、月曜日から金曜日までが八時、八時半、九時、九時半です。土曜日と日曜日は八時二十分、九時、九時四十分、十時二十分です。",
+                "Chuyến sáng thứ Hai–thứ Sáu xuất phát 8:00, 8:30, 9:00, 9:30. Thứ Bảy và Chủ nhật xuất phát 8:20, 9:00, 9:40, 10:20."
+              ],
+              [
+                "公園までの料金は大人三百円、小学生百五十円です。小学校に入る前の子どもは、大人一人につき一人まで無料です。料金は降りるときに払ってください。動物園までの料金は別です。",
+                "Đến công viên: người lớn 300 yên, học sinh tiểu học 150 yên. Mỗi người lớn được kèm miễn phí một trẻ chưa vào tiểu học. Trả tiền khi xuống xe. Giá đi đến sở thú là mức khác."
+              ],
+              [
+                "公園から駅へ帰る最後のバスは午後五時半です。雨の日も同じ時刻に走ります。大きい荷物は通路に置かず、足元に置いてください。朝の便に予約はいりません。",
+                "Chuyến cuối từ công viên về ga lúc 17:30. Ngày mưa vẫn chạy cùng giờ. Không đặt hành lý lớn ở lối đi mà để dưới chân. Các chuyến sáng không cần đặt trước."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "土曜日、午前十時までに公園に着きたいです。できるだけ遅いバスなら、どれですか。",
+                "options": [
+                  "九時四十分",
+                  "十時二十分",
+                  "八時半",
+                  "九時"
+                ],
+                "answer": 3,
+                "exp": "Đi mất 30 phút, nên chuyến 9 giờ đến 9:30 là chuyến muộn nhất vẫn kịp 10 giờ. Chuyến 9:40 đến 10:10 là muộn."
+              },
+              {
+                "n": 2,
+                "q": "大人一人と小学生一人で公園へ行くと、いくらですか。",
+                "options": [
+                  "三百円",
+                  "四百五十円",
+                  "六百円",
+                  "百五十円"
+                ],
+                "answer": 1,
+                "exp": "Người lớn 300 yên cộng học sinh tiểu học 150 yên, tổng 450 yên. Miễn phí chỉ dành cho trẻ chưa vào tiểu học."
+              },
+              {
+                "n": 3,
+                "q": "公園から駅へ帰る最後のバスは何時ですか。",
+                "options": [
+                  "午後五時半",
+                  "午後六時",
+                  "午前十時二十分",
+                  "午前九時半"
+                ],
+                "answer": 0,
+                "exp": "Thông báo ghi rõ chuyến cuối quay về ga lúc 17:30, kể cả ngày mưa."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-25",
+    "title": "N4 · Chuẩn bị đi cắm trại — キャンプ場の予約",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "notice",
+    "coverScene": "A cheerful family checks a tent and rolled sleeping mats at a green Japanese campsite reception, forest and calm lake, colorful camping scene without risky fire.",
+    "parts": [
+      {
+        "title": "情報検索 · Tìm thông tin",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "ひかりキャンプ場は四月から十月まで利用できます。泊まる日の三日前までに電話で予約してください。名前、人数、泊まる日を伝えてください。一度に二泊まで予約できます。",
+                "Khu cắm trại Hikari hoạt động từ tháng Tư đến tháng Mười. Hãy gọi đặt chậm nhất ba ngày trước ngày nghỉ, báo tên, số người và ngày ở. Mỗi lần được đặt tối đa hai đêm."
+              ],
+              [
+                "場所の料金は一組一泊千五百円です。一組は四人までです。テントを借りるときは、一泊二千円です。四人用です。マットは一枚三百円ですが、自分の物を持って来てもかまいません。",
+                "Phí vị trí là 1.500 yên mỗi nhóm mỗi đêm; nhóm tối đa bốn người. Lều cho bốn người thuê 2.000 yên một đêm. Thảm 300 yên một tấm, được mang thảm riêng."
+              ],
+              [
+                "シャワーは午前八時から午後八時まで無料で使えます。食べ物は売っていませんから、来る前に用意してください。ごみは全部持って帰ってください。午後九時からは静かに過ごしましょう。",
+                "Được dùng vòi sen miễn phí 8–20 giờ. Không bán đồ ăn nên phải chuẩn bị trước. Toàn bộ rác phải mang về. Từ 21 giờ hãy giữ yên tĩnh."
+              ],
+              [
+                "少しの雨なら利用できますが、風や雨がひどい場合は休みます。休むときは、その日の午前七時までに係の人から電話します。天気が心配な人は、出発する前に電話で確かめてください。",
+                "Mưa nhẹ vẫn hoạt động, nhưng gió hoặc mưa lớn sẽ đóng cửa. Khi nghỉ, người phụ trách gọi trước 7 giờ sáng hôm đó. Nếu lo thời tiết, hãy gọi xác nhận trước khi khởi hành."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "四人で一泊します。テントを借りて、マットは自分で持って行くと、いくらですか。",
+                "options": [
+                  "二千円",
+                  "四千七百円",
+                  "三千五百円",
+                  "千五百円"
+                ],
+                "answer": 2,
+                "exp": "Phí vị trí 1.500 yên + lều 2.000 yên = 3.500 yên. Mang thảm riêng nên không cộng tiền thuê thảm."
+              },
+              {
+                "n": 2,
+                "q": "予約のとき、伝えなくてもいいものはどれですか。",
+                "options": [
+                  "泊まる日",
+                  "人数",
+                  "名前",
+                  "持って行く食べ物の名前"
+                ],
+                "answer": 3,
+                "exp": "Đặt chỗ cần ngày nghỉ, số người và tên; không yêu cầu liệt kê món ăn mang theo."
+              },
+              {
+                "n": 3,
+                "q": "ひどい雨でキャンプ場が休むとき、どうなりますか。",
+                "options": [
+                  "午後九時までに客が電話します",
+                  "その日の午前七時までに係の人から電話があります",
+                  "雨でも必ずテントを借りなければなりません",
+                  "シャワーだけが無料になります"
+                ],
+                "answer": 1,
+                "exp": "Nếu đóng cửa do thời tiết xấu, nhân viên sẽ gọi trước 7 giờ sáng ngày đó."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-26",
+    "title": "N4 · Xem lịch phòng khám — クリニックの受付時間",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "notice",
+    "coverScene": "A calm visitor with an appointment envelope checks a calendar at a small friendly fictional Japanese clinic reception, seated receptionist and clean waiting room, no treatment or medical advice.",
+    "parts": [
+      {
+        "title": "情報検索 · Tìm thông tin",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "みどりクリニックの受付案内。月曜日・火曜日・木曜日・金曜日は午前九時から十二時、午後三時から六時まで診察します。水曜日・土曜日は午前中だけです。日曜日と祝日は休みです。",
+                "Hướng dẫn tiếp nhận của phòng khám Midori. Thứ Hai, Ba, Năm, Sáu khám 9–12 giờ và 15–18 giờ. Thứ Tư, Bảy chỉ khám buổi sáng. Chủ nhật và ngày lễ nghỉ."
+              ],
+              [
+                "受付は、午前も午後も、診察が終わる三十分前に終わります。予約している人も、受付の時間までに来てください。遅れそうなときは電話で連絡をお願いします。",
+                "Quầy tiếp nhận buổi sáng và chiều đều đóng 30 phút trước khi kết thúc giờ khám. Người đã hẹn cũng phải đến trước giờ đóng tiếp nhận. Nếu có thể đến muộn, hãy gọi báo."
+              ],
+              [
+                "初めて来る人は、先に電話で予約してください。名前と生年月日を伝え、来られる日を相談します。当日は、名前を確認できる物と、予約のときに伝えられたカードなどを持って来てください。",
+                "Người đến lần đầu hãy gọi đặt lịch trước, báo tên, ngày sinh và trao đổi ngày có thể đến. Hôm đến hãy mang giấy tờ xác nhận tên cùng các thẻ được yêu cầu khi đặt lịch."
+              ],
+              [
+                "健康についての相談も予約が必要です。電話で薬の飲み方などの相談は受けていません。院内では携帯電話を静かな設定にしてください。この案内の料金や時間をほかの病院と間違えないようにしてください。",
+                "Tư vấn sức khỏe cũng cần hẹn. Không tư vấn cách uống thuốc qua điện thoại. Trong phòng khám hãy để điện thoại chế độ yên lặng. Đừng nhầm giờ và phí trong hướng dẫn này với bệnh viện khác."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "初めてこのクリニックへ行く人は、最初に何をしますか。",
+                "options": [
+                  "電話で予約します",
+                  "薬の飲み方を電話で聞きます",
+                  "日曜日に受付へ行きます",
+                  "午後六時に予約の紙を作ります"
+                ],
+                "answer": 0,
+                "exp": "Người đến lần đầu phải gọi đặt lịch trước, sau đó mới đến vào thời gian đã thống nhất."
+              },
+              {
+                "n": 2,
+                "q": "水曜日の午後四時に診察を受けられますか。",
+                "options": [
+                  "はい、午後六時まで受けられます",
+                  "はい、予約がなければ受けられます",
+                  "いいえ、水曜日は午前中だけです",
+                  "いいえ、水曜日は一日中休みです"
+                ],
+                "answer": 2,
+                "exp": "Thứ Tư chỉ khám buổi sáng, không khám lúc 16 giờ; không phải nghỉ cả ngày."
+              },
+              {
+                "n": 3,
+                "q": "土曜日の午前中の受付は、何時に終わりますか。",
+                "options": [
+                  "正午",
+                  "午前十一時半",
+                  "午後三時",
+                  "午前九時半"
+                ],
+                "answer": 1,
+                "exp": "Buổi sáng khám đến 12 giờ nhưng nhận bệnh nhân kết thúc sớm 30 phút, tức 11:30. Không nhầm giờ khám với giờ nhận."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-27",
+    "title": "N4 · Phân loại rác ở ký túc xá — りょうのごみの出し方",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "notice",
+    "coverScene": "Students sort clean paper, plastic bottles and ordinary waste into clearly different colored bins at a fictional dorm recycling area, pictorial recycling icons only, tidy educational scene.",
+    "parts": [
+      {
+        "title": "情報検索 · Tìm thông tin",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "さくら学生りょうのごみの出し方。この案内は、りょうに住む学生のためのものです。ごみは、決められた日の朝八時までに、裏のごみ置き場へ出してください。前の晩から置いてはいけません。",
+                "Cách bỏ rác tại ký túc xá sinh viên Sakura. Hướng dẫn dành cho người ở ký túc. Hãy mang rác ra điểm tập kết phía sau trước 8 giờ sáng đúng ngày. Không để rác từ đêm hôm trước."
+              ],
+              [
+                "食べ物のごみや、汚れていて使えない紙は、月曜日・木曜日です。中が見える袋に入れ、口をしっかりしばってください。水が多いごみは、水をよく切ってから入れましょう。",
+                "Rác thức ăn và giấy bẩn không dùng lại được bỏ vào thứ Hai, Năm. Cho vào túi nhìn được bên trong, buộc kín. Rác nhiều nước cần để ráo trước."
+              ],
+              [
+                "ペットボトルとかんは火曜日・金曜日です。中を軽く洗ってください。ペットボトルのふたは外して、受付の横にある小さい箱に入れてください。びんは別なので、受付に聞いてください。",
+                "Chai nhựa và lon bỏ thứ Ba, Sáu. Hãy tráng nhẹ bên trong. Tháo nắp chai nhựa và cho vào hộp nhỏ bên cạnh quầy. Chai thủy tinh thuộc loại khác, hãy hỏi quầy."
+              ],
+              [
+                "きれいな新聞や雑誌は、第一日曜日にひもでまとめて出します。大きい家具はこの場所に置けません。捨てたい人は、先にりょうの係の人に相談してください。ほかの町ではルールが違う場合があります。",
+                "Báo, tạp chí sạch buộc lại và bỏ vào Chủ nhật đầu tiên trong tháng. Không đặt đồ nội thất lớn ở đây; muốn bỏ hãy hỏi người phụ trách trước. Quy định nơi khác có thể khác."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "食べ物のごみを出せる日はいつですか。",
+                "options": [
+                  "火曜日と金曜日",
+                  "第一日曜日",
+                  "毎晩",
+                  "月曜日と木曜日"
+                ],
+                "answer": 3,
+                "exp": "Rác thức ăn được thu thứ Hai và thứ Năm theo quy định riêng của ký túc xá trong bài."
+              },
+              {
+                "n": 2,
+                "q": "ペットボトルのふたは、どうしますか。",
+                "options": [
+                  "つけたまま出します",
+                  "受付の横の小さい箱に入れます",
+                  "新聞といっしょにしばります",
+                  "食べ物の袋の中に入れます"
+                ],
+                "answer": 1,
+                "exp": "Nắp chai cần tháo riêng và cho vào hộp nhỏ cạnh quầy, không để gắn trên chai."
+              },
+              {
+                "n": 3,
+                "q": "大きい机を捨てたい人は、何をしますか。",
+                "options": [
+                  "先にりょうの係の人に相談します",
+                  "ごみ置き場にいつでも置きます",
+                  "ペットボトルといっしょに出します",
+                  "前の晩に入口に置きます"
+                ],
+                "answer": 0,
+                "exp": "Đồ nội thất lớn không được tự đặt ở điểm rác; cần hỏi người phụ trách ký túc trước."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-28",
+    "title": "N4 · Lịch ngày hội âm nhạc — 町の音楽の日",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "notice",
+    "coverScene": "A small Japanese community music festival in an indoor hall, a gentle string ensemble rehearses on stage while families check a program with pictorial musical instruments, no readable lettering.",
+    "parts": [
+      {
+        "title": "情報検索 · Tìm thông tin",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "町の音楽の日を土曜日に市民ホールで開きます。会場は午前十時に開き、午後四時に終わります。駅から歩いて十分です。車を止める場所が少ないので、できるだけ電車やバスで来てください。",
+                "Ngày âm nhạc của thị trấn tổ chức thứ Bảy tại hội trường công dân, mở cửa lúc 10 giờ và kết thúc 16 giờ. Đi bộ từ ga mất mười phút. Chỗ đỗ xe ít nên hãy cố dùng tàu hoặc xe buýt."
+              ],
+              [
+                "午前十一時から子どもの歌、正午からギターの演奏、午後二時から小さいオーケストラ、午後三時から町の人の歌があります。演奏の間は、席を移らないでください。",
+                "Lịch gồm: 11 giờ trẻ em hát, 12 giờ biểu diễn guitar, 14 giờ dàn nhạc nhỏ, 15 giờ người dân hát. Trong lúc biểu diễn xin đừng đổi chỗ."
+              ],
+              [
+                "オーケストラだけは、一人二百円の券が必要です。ほかの演奏は無料です。券は前の日までに受付で買えます。当日も午前九時から二十枚だけ売ります。電話での予約はできません。",
+                "Chỉ phần dàn nhạc cần vé 200 yên một người; các phần khác miễn phí. Có thể mua tại quầy đến ngày trước sự kiện. Trong ngày bán thêm đúng 20 vé từ 9 giờ. Không nhận đặt qua điện thoại."
+              ],
+              [
+                "会場の中で食べ物を食べたり、演奏の写真を撮ったりしないでください。昼ごはんは一階の休憩室で食べられます。小さい子どもが泣いたときは、いったん休憩室を利用してください。",
+                "Không ăn uống hoặc chụp ảnh biểu diễn trong khán phòng. Có thể ăn trưa ở phòng nghỉ tầng một. Khi trẻ nhỏ khóc, hãy tạm đưa bé sang phòng nghỉ."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "午後二時の演奏を聞くには、何が必要ですか。",
+                "options": [
+                  "ギター",
+                  "駅の入場券",
+                  "二百円の券",
+                  "昼ごはん"
+                ],
+                "answer": 2,
+                "exp": "14 giờ là phần dàn nhạc nhỏ, phần duy nhất yêu cầu vé 200 yên."
+              },
+              {
+                "n": 2,
+                "q": "当日の券は、いつから何枚売りますか。",
+                "options": [
+                  "午前十時から二百枚",
+                  "午後二時から二十枚",
+                  "前の日の午前九時から二十枚",
+                  "午前九時から二十枚"
+                ],
+                "answer": 3,
+                "exp": "Vé trong ngày bán từ 9 giờ sáng, giới hạn 20 vé. Không nhầm giờ mở hội trường 10 giờ."
+              },
+              {
+                "n": 3,
+                "q": "昼ごはんはどこで食べられますか。",
+                "options": [
+                  "演奏している席",
+                  "一階の休憩室",
+                  "オーケストラの前",
+                  "受付の中"
+                ],
+                "answer": 1,
+                "exp": "Được ăn ở phòng nghỉ tầng một; không ăn trong khán phòng."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-29",
+    "title": "N4 · Chọn lớp thể thao — スポーツ教室を選ぶ",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "notice",
+    "coverScene": "Three connected activity zones in a bright Japanese sports center: beginner swimming, gentle yoga and family badminton, friendly instructor at reception, tasteful modest sportswear.",
+    "parts": [
+      {
+        "title": "情報検索 · Tìm thông tin",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "あおぞらスポーツセンターの教室案内。どの教室も、参加する日の一週間前までに受付で申し込んでください。電話では空いているかどうかだけ聞けます。申し込みと支払いは受付でお願いします。",
+                "Hướng dẫn lớp của trung tâm thể thao Aozora. Tất cả lớp cần đăng ký tại quầy chậm nhất một tuần trước buổi học. Điện thoại chỉ dùng hỏi còn chỗ; đăng ký và thanh toán tại quầy."
+              ],
+              [
+                "初めての水泳は、月曜日の午後六時から七時までです。十六歳以上の人が参加できます。一回八百円です。水着、帽子、タオルを持って来てください。泳げない人も大丈夫です。",
+                "Bơi cho người mới học thứ Hai 18–19 giờ, dành cho người từ 16 tuổi, 800 yên/buổi. Mang đồ bơi, mũ và khăn. Người chưa biết bơi vẫn tham gia được."
+              ],
+              [
+                "やさしいヨガは、土曜日の午前十時から十一時までです。十八歳以上、一回六百円です。マットは無料で貸します。動きやすい服で来てください。室内用の靴はいりません。",
+                "Yoga nhẹ nhàng thứ Bảy 10–11 giờ, dành cho người từ 18 tuổi, 600 yên/buổi. Cho mượn thảm miễn phí. Mặc đồ dễ cử động, không cần giày trong nhà."
+              ],
+              [
+                "家族のバドミントンは、日曜日の午後二時から四時までです。小学生とその家族が対象です。一家族千円です。ラケットは借りられますが、室内用の靴は自分で用意してください。",
+                "Cầu lông gia đình Chủ nhật 14–16 giờ dành cho học sinh tiểu học và gia đình, 1.000 yên/gia đình. Có thể mượn vợt nhưng phải tự mang giày trong nhà."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "十七歳で泳げない人が参加できるのはどれですか。",
+                "options": [
+                  "初めての水泳",
+                  "十八歳以上のヨガ",
+                  "一人で行く家族のバドミントンだけ",
+                  "どの教室にも参加できません"
+                ],
+                "answer": 0,
+                "exp": "Lớp bơi nhận người từ 16 tuổi và cho phép người chưa biết bơi. Người 17 tuổi chưa đủ điều kiện lớp yoga từ 18 tuổi."
+              },
+              {
+                "n": 2,
+                "q": "ヨガに参加するとき、自分で用意しなくてもいいものは何ですか。",
+                "options": [
+                  "申し込みのお金",
+                  "動きやすい服",
+                  "マット",
+                  "受付への申し込み"
+                ],
+                "answer": 2,
+                "exp": "Thảm được cho mượn miễn phí. Quần áo, phí và đăng ký vẫn cần người học chuẩn bị."
+              },
+              {
+                "n": 3,
+                "q": "家族のバドミントンでは、何を持って行かなければなりませんか。",
+                "options": [
+                  "水着",
+                  "室内用の靴",
+                  "自分のマット",
+                  "必ず自分のラケット"
+                ],
+                "answer": 1,
+                "exp": "Vợt có thể mượn nhưng giày trong nhà phải tự mang."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-30",
+    "title": "N4 · Dịch vụ giao hàng — スーパーの配達",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "notice",
+    "coverScene": "A friendly small grocery delivery van brings fresh vegetables in a cardboard box to an apartment resident, shopkeeper checks a simple order slip, sunny Japanese neighborhood.",
+    "parts": [
+      {
+        "title": "情報検索 · Tìm thông tin",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "さくらスーパーでは、三千円以上の買い物をしたお客さんに配達サービスを行っています。配達するのは月曜日から土曜日までの午後四時から六時です。日曜日は配達しません。店は日曜日も開いています。",
+                "Siêu thị Sakura giao hàng cho đơn từ 3.000 yên. Giao thứ Hai–thứ Bảy 16–18 giờ, không giao Chủ nhật. Cửa hàng vẫn mở Chủ nhật."
+              ],
+              [
+                "正午までに申し込むと、その日に届けます。それよりあとに申し込んだ場合は、次の配達日になります。細かい時刻は選べません。届ける時間は家にいてください。",
+                "Đăng ký trước 12 giờ trưa thì giao cùng ngày. Sau giờ đó chuyển sang ngày giao kế tiếp. Không chọn được giờ chi tiết. Hãy có mặt ở nhà trong khoảng giao hàng."
+              ],
+              [
+                "配達料は一回三百円です。ただし、八千円以上買った場合は無料です。配達できるのは店から三キロ以内の家です。重い物も届けられますが、家具や自転車は配達しません。",
+                "Phí giao mỗi lần 300 yên, đơn từ 8.000 yên miễn phí. Chỉ giao đến nhà trong vòng 3 km từ cửa hàng. Có thể giao đồ nặng nhưng không giao nội thất hoặc xe đạp."
+              ],
+              [
+                "初めて利用する人は、受付で名前、住所、電話番号を書いてください。登録にお金はいりません。注文を変えたいときは、配達する日の午後一時までに電話してください。",
+                "Người dùng lần đầu điền tên, địa chỉ, số điện thoại tại quầy; đăng ký miễn phí. Muốn thay đổi đơn, hãy gọi trước 13 giờ ngày giao."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "土曜日の午後一時に申し込むと、いつ届きますか。",
+                "options": [
+                  "土曜日の午後四時から六時",
+                  "日曜日の午後四時から六時",
+                  "土曜日の午後一時",
+                  "月曜日の午後四時から六時"
+                ],
+                "answer": 3,
+                "exp": "Đặt sau 12 giờ thứ Bảy chuyển sang ngày giao tiếp theo. Chủ nhật không giao nên sẽ giao thứ Hai 16–18 giờ."
+              },
+              {
+                "n": 2,
+                "q": "六千五百円の買い物を一回配達してもらうと、全部でいくらですか。",
+                "options": [
+                  "六千五百円",
+                  "六千八百円",
+                  "八千円",
+                  "六千二百円"
+                ],
+                "answer": 1,
+                "exp": "Đơn 6.500 yên chưa đạt mức miễn phí 8.000 yên, nên cộng 300 yên giao hàng, tổng 6.800 yên."
+              },
+              {
+                "n": 3,
+                "q": "配達を利用できるのは、どんな家ですか。",
+                "options": [
+                  "店から三キロ以内の家",
+                  "必ず駅のとなりの家",
+                  "日本のどこの家でもいいです",
+                  "店から八キロ以上の家"
+                ],
+                "answer": 0,
+                "exp": "Phạm vi phục vụ được quy định là nhà trong bán kính 3 km từ cửa hàng."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

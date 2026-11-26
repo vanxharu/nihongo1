@@ -1,0 +1,742 @@
+[
+  {
+    "id": "n4-practice-11",
+    "title": "N4 · Đường đi làm mới — 通勤のしかたを変えて",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "medium",
+    "coverScene": "A Japanese office worker cycles slowly along a green riverside path toward town at sunrise, a train bridge in the distance and bicycle basket in foreground.",
+    "parts": [
+      {
+        "title": "中文読解 · Đọc đoạn vừa",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "私は毎朝、電車で会社へ通っていました。家から駅まで十五分歩き、電車に二十分乗って、会社までまた十分歩きます。電車の中はいつも込んでいて、会社に着く前に疲れてしまうことがありました。",
+                "Trước đây sáng nào tôi cũng đi tàu đến công ty. Tôi đi bộ 15 phút từ nhà ra ga, đi tàu 20 phút rồi lại đi bộ 10 phút đến công ty. Trên tàu lúc nào cũng đông, có khi chưa đến công ty tôi đã mệt."
+              ],
+              [
+                "ある日、近所の人が自転車で通っていると聞きました。その人は「川のそばの道を行けば、車が少なくて気持ちがいいですよ」と教えてくれました。そこで、休みの日に一度走ってみることにしました。",
+                "Một hôm tôi nghe một người hàng xóm đi làm bằng xe đạp. Người ấy bảo: “Đi đường ven sông thì ít ô tô và dễ chịu lắm.” Vì vậy tôi quyết định thử đạp xe một lần vào ngày nghỉ."
+              ],
+              [
+                "実際に行ってみると、三十分ぐらいで着きました。駅まで歩いたり、電車を待ったりしなくてもいいので、思ったより早かったです。川の景色を見ながら走るのも楽しいと思いました。",
+                "Thử đi thực tế thì khoảng 30 phút là đến. Vì không phải đi bộ ra ga hay chờ tàu nên nhanh hơn tôi tưởng. Vừa đạp xe vừa ngắm cảnh sông cũng thú vị."
+              ],
+              [
+                "今は晴れた日は自転車を使っています。ただ、雨の日や夜遅くなる日は電車にします。毎日同じ方法にしなければならないと思わず、天気や予定によって選べばいいのだと思うようになりました。",
+                "Giờ ngày nắng tôi đi xe đạp. Tuy nhiên, ngày mưa hoặc phải về muộn tôi đi tàu. Tôi đã nghĩ rằng không cần ngày nào cũng dùng cùng một cách, mà có thể chọn theo thời tiết và lịch trình."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "前の通勤で困っていたことは何ですか。",
+                "options": [
+                  "自転車を置く場所がなかったこと",
+                  "電車がいつも空いていたこと",
+                  "会社に着く前に疲れることがあったこと",
+                  "駅までの道がわからなかったこと"
+                ],
+                "answer": 2,
+                "exp": "Đi tàu đông khiến người viết có khi mệt trước lúc đến công ty. Đoạn văn không nói bị lạc hay thiếu chỗ để xe."
+              },
+              {
+                "n": 2,
+                "q": "休みの日に自転車で行って、どう思いましたか。",
+                "options": [
+                  "思ったより早く、景色も楽しめました",
+                  "電車より三十分遅くなりました",
+                  "川のそばは車が多くて怖かったです",
+                  "毎日必ず自転車にしようと思いました"
+                ],
+                "answer": 0,
+                "exp": "Lần thử đi mất khoảng 30 phút, nhanh hơn tưởng tượng, và người viết thích cảnh ven sông."
+              },
+              {
+                "n": 3,
+                "q": "今の通勤について、正しいものはどれですか。",
+                "options": [
+                  "雨の日も自転車を使います",
+                  "夜遅い日は川の道を歩きます",
+                  "近所の人と毎日電車に乗ります",
+                  "天気や予定に合わせて方法を選びます"
+                ],
+                "answer": 3,
+                "exp": "Kết luận là chọn phương tiện tùy thời tiết và lịch trình; ngày mưa hoặc về muộn vẫn dùng tàu."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-12",
+    "title": "N4 · Buổi nhặt rác đầu tiên — 公園のそうじ",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "medium",
+    "coverScene": "International students and local neighbors collect small litter with gloves and tongs in a sunny Japanese park, an older neighbor chats kindly with a newcomer.",
+    "parts": [
+      {
+        "title": "中文読解 · Đọc đoạn vừa",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "先月、町の公園のそうじに初めて参加しました。日本に来たばかりの私は、学校以外に知っている人があまりいませんでした。町の掲示板でそうじの案内を見て、参加したいと思いましたが、日本語でうまく話せるか心配でした。",
+                "Tháng trước tôi lần đầu tham gia dọn công viên của thị trấn. Mới đến Nhật nên ngoài trường học tôi không quen nhiều người. Thấy thông báo trên bảng tin, tôi muốn tham gia nhưng lo mình không nói được tiếng Nhật tốt."
+              ],
+              [
+                "当日の朝、入口へ行くと、お年寄りから小さい子どもまで、いろいろな人が集まっていました。係の人が手ぶくろとごみを入れる袋を渡して、二人ずつの組を作ってくれました。私は近くに住む田中さんといっしょになりました。",
+                "Sáng hôm đó đến cổng, tôi thấy đủ mọi người từ người cao tuổi đến trẻ nhỏ. Người phụ trách phát găng tay và túi rác rồi chia nhóm hai người. Tôi được ghép với bác Tanaka sống gần đó."
+              ],
+              [
+                "初めは何を話せばいいかわかりませんでした。でも、田中さんが木や花の名前をゆっくり教えてくれたので、少しずつ話せるようになりました。難しいことばは、実際の物を見ながら聞くと覚えやすかったです。",
+                "Lúc đầu tôi không biết nói gì. Nhưng bác Tanaka chậm rãi dạy tên cây và hoa nên tôi dần trò chuyện được. Những từ khó dễ nhớ hơn khi vừa nhìn vật thật vừa nghe."
+              ],
+              [
+                "一時間のそうじが終わるころには、公園もきれいになり、私の心配もなくなっていました。帰りに次のそうじの日を聞きました。ごみを拾うだけだと思っていましたが、町の人を知るよい機会にもなりました。",
+                "Đến lúc kết thúc một giờ dọn dẹp, công viên sạch hơn và tôi cũng hết lo. Trước khi về tôi hỏi ngày dọn lần sau. Tôi cứ tưởng chỉ là nhặt rác, nhưng đây còn là dịp tốt để làm quen với cư dân."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "参加する前、何を心配していましたか。",
+                "options": [
+                  "公園が遠すぎること",
+                  "日本語でうまく話せるかどうか",
+                  "ごみの袋を買えないこと",
+                  "学校の試験に遅れること"
+                ],
+                "answer": 1,
+                "exp": "Người viết lo khả năng giao tiếp tiếng Nhật, không phải khoảng cách hay giờ thi."
+              },
+              {
+                "n": 2,
+                "q": "田中さんは何をしてくれましたか。",
+                "options": [
+                  "そうじを全部一人でしました",
+                  "学校の宿題を直しました",
+                  "木や花の名前をゆっくり教えました",
+                  "次の日に公園へ連れて行きました"
+                ],
+                "answer": 2,
+                "exp": "Bác Tanaka dạy tên cây và hoa chậm rãi trong lúc cùng dọn, giúp người viết dễ trò chuyện và nhớ từ."
+              },
+              {
+                "n": 3,
+                "q": "筆者にとって、この活動はどんな機会になりましたか。",
+                "options": [
+                  "町の人と知り合う機会",
+                  "新しい学校を探す機会",
+                  "日本語を使わずに休む機会",
+                  "花を売ってお金をもらう機会"
+                ],
+                "answer": 0,
+                "exp": "Cuối bài nhấn mạnh lợi ích kết bạn với cư dân, ngoài việc làm sạch công viên."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-13",
+    "title": "N4 · Dạy bà dùng điện thoại — 祖母と写真",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "medium",
+    "coverScene": "A young adult patiently shows a grandmother how to take family photographs on a smartphone, handwritten pictorial step cards beside them, cozy living room.",
+    "parts": [
+      {
+        "title": "中文読解 · Đọc đoạn vừa",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "祖母は新しい携帯電話を買いました。遠くに住む家族に、庭の花の写真を送りたいからです。しかし、電話の使い方を説明する本は字が小さくて、読みにくいと言っていました。そこで、私が教えることになりました。",
+                "Bà mua điện thoại mới vì muốn gửi ảnh hoa trong vườn cho gia đình ở xa. Nhưng bà nói sách hướng dẫn chữ nhỏ, khó đọc. Vì vậy tôi nhận dạy bà."
+              ],
+              [
+                "最初の日、私は写真の撮り方や送り方を一度にたくさん説明しました。祖母は何度も「ちょっと待って」と言いましたが、私は同じ説明を大きい声で繰り返しました。それでも、次の日には祖母はやり方を忘れていました。",
+                "Ngày đầu tôi giải thích cùng lúc rất nhiều việc, từ chụp đến gửi ảnh. Bà nói nhiều lần “chờ một chút”, nhưng tôi cứ lặp lại bằng giọng to hơn. Vậy mà hôm sau bà đã quên cách làm."
+              ],
+              [
+                "母にそのことを話すと、「聞こえないのではなく、覚えることが多すぎたんじゃない」と言われました。それからは、一日に一つだけ練習することにしました。よく使うボタンの絵を紙に描いて、祖母のことばで説明も書きました。",
+                "Khi tôi kể chuyện, mẹ nói: “Không phải bà nghe không rõ, mà có lẽ có quá nhiều thứ phải nhớ.” Từ đó mỗi ngày chúng tôi chỉ luyện một việc. Tôi vẽ hình những nút hay dùng lên giấy và ghi hướng dẫn bằng lời của bà."
+              ],
+              [
+                "一週間後、祖母から花の写真が届きました。「できたよ」という短いメールもありました。私は教えるとは、自分が知っていることを全部話すことではなく、相手に合う方法を考えることなのだと思いました。",
+                "Một tuần sau tôi nhận được ảnh hoa từ bà, kèm tin nhắn ngắn “Bà làm được rồi”. Tôi nghĩ dạy người khác không phải nói hết những gì mình biết, mà là tìm cách phù hợp với họ."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "祖母が携帯電話を買った理由は何ですか。",
+                "options": [
+                  "小さい字の本を読みたいから",
+                  "庭の花を売りたいから",
+                  "孫に電話を教えたいから",
+                  "離れて住む家族に写真を送りたいから"
+                ],
+                "answer": 3,
+                "exp": "Bà muốn gửi ảnh hoa cho gia đình ở xa, không phải bán hoa hay dạy cháu."
+              },
+              {
+                "n": 2,
+                "q": "最初の教え方で、何が問題でしたか。",
+                "options": [
+                  "声が小さすぎたこと",
+                  "一度に説明することが多すぎたこと",
+                  "写真を一枚も撮らなかったこと",
+                  "紙の字が大きすぎたこと"
+                ],
+                "answer": 1,
+                "exp": "Mẹ chỉ ra bà phải nhớ quá nhiều việc cùng lúc. Tăng âm lượng không giải quyết vấn đề này."
+              },
+              {
+                "n": 3,
+                "q": "筆者が最後に気づいたことは何ですか。",
+                "options": [
+                  "相手に合う教え方を考えることが大切です",
+                  "新しい電話は使わないほうがいいです",
+                  "説明は全部一日に終えるべきです",
+                  "教えるときは大きい声だけが必要です"
+                ],
+                "answer": 0,
+                "exp": "Kết luận trực tiếp là cần nghĩ cách dạy phù hợp với người học, thay vì nói hết kiến thức của mình."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-14",
+    "title": "N4 · Hộp cơm của tôi — お弁当を続ける工夫",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "medium",
+    "coverScene": "A young worker prepares a simple colorful bento with leftover vegetables and rice in a compact Japanese kitchen, small reusable boxes neatly arranged.",
+    "parts": [
+      {
+        "title": "中文読解 · Đọc đoạn vừa",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "会社の近くで昼ごはんを買うと、毎日かなりお金がかかります。そこで、先月からお弁当を作り始めました。初めの一週間は、料理の本を見て、毎朝ちがうおかずを何種類も作っていました。",
+                "Mua bữa trưa gần công ty mỗi ngày khá tốn tiền. Vì thế tháng trước tôi bắt đầu làm cơm hộp. Tuần đầu tôi xem sách nấu ăn và mỗi sáng làm nhiều loại món ăn khác nhau."
+              ],
+              [
+                "でも、いつもより一時間早く起きなければならず、すぐ疲れてしまいました。金曜日の朝には、もう作りたくなくなりました。お弁当を見た友だちにその話をすると、「毎日全部作らなくてもいいんじゃない」と言われました。",
+                "Nhưng tôi phải dậy sớm hơn thường lệ một giờ và nhanh chóng mệt mỏi. Đến sáng thứ Sáu tôi không muốn làm nữa. Khi nghe chuyện, người bạn nhìn hộp cơm và nói: “Không nhất thiết ngày nào cũng làm mọi thứ từ đầu mà.”"
+              ],
+              [
+                "今は晩ごはんを作るときに、次の日のお弁当の分も少し作っておきます。野菜を洗ったり切ったりするのも、夜のうちに済ませます。朝はご飯と用意しておいたおかずを入れるだけなので、十五分ぐらいでできます。",
+                "Giờ khi nấu bữa tối, tôi nấu thêm một ít cho cơm hộp hôm sau. Việc rửa, cắt rau cũng làm xong từ tối. Buổi sáng chỉ cần cho cơm và món đã chuẩn bị vào hộp nên mất khoảng 15 phút."
+              ],
+              [
+                "おかずが少ない日もありますが、お金を節約するという目的は変わりません。見た目をよくしようと頑張りすぎるより、自分が続けられるやり方を見つけるほうが大切だと思います。",
+                "Có ngày ít món hơn nhưng mục đích tiết kiệm tiền không đổi. Tôi nghĩ tìm được cách có thể duy trì quan trọng hơn cố quá sức để hộp cơm đẹp mắt."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "お弁当を作り始めた目的は何ですか。",
+                "options": [
+                  "料理の先生になるため",
+                  "朝早く会社へ行くため",
+                  "昼ごはんにかかるお金を減らすため",
+                  "毎朝友だちを家に呼ぶため"
+                ],
+                "answer": 2,
+                "exp": "Lý do khởi đầu và mục đích được nhắc lại ở cuối bài đều là giảm chi phí bữa trưa."
+              },
+              {
+                "n": 2,
+                "q": "今は、どうやって準備していますか。",
+                "options": [
+                  "毎朝一時間かけて全部作ります",
+                  "会社で野菜を切ります",
+                  "友だちに毎日作ってもらいます",
+                  "前の晩におかずや野菜を用意します"
+                ],
+                "answer": 3,
+                "exp": "Người viết nấu thêm món và sơ chế rau từ tối, nên sáng chỉ mất khoảng 15 phút."
+              },
+              {
+                "n": 3,
+                "q": "筆者が大切だと思っていることは何ですか。",
+                "options": [
+                  "必ず何種類もおかずを入れること",
+                  "無理をせず続けられる方法を見つけること",
+                  "料理の本と同じ見た目にすること",
+                  "毎日新しい箱を使うこと"
+                ],
+                "answer": 1,
+                "exp": "Kết luận đối chiếu việc cố làm đẹp hộp cơm với việc duy trì thói quen: cách bền vững mới quan trọng."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-15",
+    "title": "N4 · Một cuốn sách, nhiều cách nghĩ — 読書会でわかったこと",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "medium",
+    "coverScene": "A diverse small Japanese book club discusses one novel around a round library table, different expressive reactions, open books and tea, no duplicate generic student desk scene.",
+    "parts": [
+      {
+        "title": "中文読解 · Đọc đoạn vừa",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "私は本を読むのが好きですが、人と本の感想を話すことはあまりありませんでした。先月、友だちに誘われて、近くの図書館の読書会に参加しました。みんなが同じ本を読んでから集まり、好きなところや気になったところを話す会です。",
+                "Tôi thích đọc sách nhưng hiếm khi chia sẻ cảm nghĩ với người khác. Tháng trước một người bạn rủ tôi đến câu lạc bộ đọc sách ở thư viện gần nhà. Mọi người đọc cùng một cuốn trước khi gặp rồi nói về phần mình thích hoặc băn khoăn."
+              ],
+              [
+                "その日の本には、長く住んだ町を出て、新しい仕事を始める女性が出てきました。私は、家族と離れても自分の夢を選んだこの人は強いと思いました。しかし、となりの人は「家族が何も言わずに送り出したところがよかった」と話しました。",
+                "Nhân vật của cuốn sách hôm ấy là một phụ nữ rời thị trấn đã ở lâu năm để bắt đầu công việc mới. Tôi thấy cô mạnh mẽ vì chọn ước mơ dù xa gia đình. Nhưng người ngồi cạnh lại nói mình thích chỗ gia đình lặng lẽ tiễn cô."
+              ],
+              [
+                "別の人は、最後まで名前が出てこない友だちのことが気になったそうです。私はその友だちのことをほとんど覚えていなかったので、驚きました。同じ文章を読んでも、人によって大切だと思うところがちがうのです。",
+                "Một người khác quan tâm đến người bạn không được nhắc tên cho đến cuối truyện. Tôi ngạc nhiên vì gần như không nhớ nhân vật ấy. Dù đọc cùng bài, mỗi người thấy những chi tiết quan trọng khác nhau."
+              ],
+              [
+                "家に帰って、もう一度その本を開きました。前には気づかなかったことばが見つかり、本がもっとおもしろくなりました。読書会は正しい感想を決める場所ではなく、自分だけでは見えなかったものに出会う場所なのだと思いました。",
+                "Về nhà tôi mở cuốn sách lần nữa, phát hiện những từ trước đây không để ý và thấy truyện thú vị hơn. Tôi nghĩ câu lạc bộ không phải nơi quyết định cảm nghĩ đúng, mà là nơi gặp được điều một mình ta không nhận thấy."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "読書会では何をしますか。",
+                "options": [
+                  "同じ本を読んで、それぞれの感想を話します",
+                  "一人ずつちがう本を売ります",
+                  "本を読む速さを比べます",
+                  "正しい感想だけを先生が決めます"
+                ],
+                "answer": 0,
+                "exp": "Định nghĩa ở đầu bài: cùng đọc một cuốn rồi chia sẻ phần thích hoặc chú ý."
+              },
+              {
+                "n": 2,
+                "q": "筆者は何に驚きましたか。",
+                "options": [
+                  "だれも本を読んでいなかったこと",
+                  "図書館に本がなかったこと",
+                  "友だちが町を出たこと",
+                  "自分が覚えていない人物に注目した人がいたこと"
+                ],
+                "answer": 3,
+                "exp": "Người khác chú ý đến nhân vật mà người viết hầu như không nhớ, cho thấy mỗi người có điểm nhìn riêng."
+              },
+              {
+                "n": 3,
+                "q": "読書会のあと、筆者はどうしましたか。",
+                "options": [
+                  "同じ本はもう読まないことにしました",
+                  "家で同じ本を読み直しました",
+                  "家族に町を出るように言いました",
+                  "正しい答えを友だちに教えました"
+                ],
+                "answer": 1,
+                "exp": "Sau buổi gặp người viết đọc lại và nhận ra những chi tiết mới; không tìm một cảm nghĩ đúng duy nhất."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-16",
+    "title": "N4 · Ngày đầu ở tiệm bánh — パン屋のアルバイト",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "medium",
+    "coverScene": "A new bakery employee holding a bread tray listens carefully to a helpful senior coworker who points out two similar but distinct bread rolls, warm flour-dusted bakery.",
+    "parts": [
+      {
+        "title": "中文読解 · Đọc đoạn vừa",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "パン屋でアルバイトを始めて一か月になります。最初はパンの名前や値段を覚えるだけで大変でした。先輩は「わからないことがあったら、何度でも聞いてね」と言ってくれましたが、私は同じことを聞くのが恥ずかしいと思っていました。",
+                "Tôi làm thêm ở tiệm bánh được một tháng. Lúc đầu chỉ nhớ tên và giá bánh đã khó. Anh chị làm trước nói cứ hỏi lại bao nhiêu lần cũng được, nhưng tôi thấy ngại hỏi cùng một chuyện."
+              ],
+              [
+                "ある日、お客さんに甘くないパンを聞かれました。よく似たパンが二つあり、どちらだったか自信がありませんでした。でも、忙しそうな先輩に聞かず、一つ選んで渡してしまいました。あとで、それは甘いクリームの入ったパンだとわかりました。",
+                "Một hôm khách hỏi loại bánh không ngọt. Có hai loại trông giống nhau, tôi không chắc loại nào. Nhưng không hỏi người hướng dẫn đang có vẻ bận, tôi tự chọn và đưa khách. Sau đó mới biết đó là bánh có kem ngọt."
+              ],
+              [
+                "先輩といっしょにお客さんに謝りました。先輩は私を強くしからず、「聞くのは失敗じゃないよ。わからないまま渡すほうが、お客さんを困らせるんだよ」と教えてくれました。そのことばを聞いて、考え方が変わりました。",
+                "Tôi cùng người hướng dẫn xin lỗi khách. Anh ấy không mắng nặng mà giải thích: “Hỏi không phải thất bại. Đưa bánh khi chưa rõ mới làm khách khó xử.” Nghe vậy tôi thay đổi suy nghĩ."
+              ],
+              [
+                "今は、わからないときはすぐ確かめて、小さいノートに書いています。何でも一人でできるように見せるより、正しく仕事をすることが大切です。少しずつ覚えたパンが増えて、お客さんに説明するのも楽しくなってきました。",
+                "Giờ không rõ thì tôi xác nhận ngay và ghi vào sổ nhỏ. Làm việc đúng quan trọng hơn tỏ ra tự làm được mọi thứ. Dần dần nhớ nhiều loại bánh hơn, tôi cũng thấy vui khi giải thích cho khách."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "初め、筆者はどうして先輩に何度も聞けませんでしたか。",
+                "options": [
+                  "先輩が店にいなかったから",
+                  "同じことを聞くのが恥ずかしかったから",
+                  "ノートをなくしたから",
+                  "お客さんがパンの名前を教えたから"
+                ],
+                "answer": 1,
+                "exp": "Người viết ngại hỏi lặp lại, dù người hướng dẫn đã chủ động cho phép hỏi nhiều lần."
+              },
+              {
+                "n": 2,
+                "q": "どんな失敗をしましたか。",
+                "options": [
+                  "パンの値段を全部下げました",
+                  "お客さんのノートを持ち帰りました",
+                  "甘くないパンを求めた人に甘いパンを渡しました",
+                  "先輩のパンを全部食べました"
+                ],
+                "answer": 2,
+                "exp": "Khách muốn bánh không ngọt, nhưng do không xác nhận, người viết đưa bánh có kem ngọt."
+              },
+              {
+                "n": 3,
+                "q": "今、筆者が大切だと思っていることは何ですか。",
+                "options": [
+                  "一人で全部できるように見せること",
+                  "忙しい人には何も聞かないこと",
+                  "値段だけを早く覚えること",
+                  "わからないことを確かめて正しく働くこと"
+                ],
+                "answer": 3,
+                "exp": "Bài kết luận cần hỏi lại để làm việc chính xác; tỏ ra biết hết không quan trọng bằng."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-17",
+    "title": "N4 · Chiếc bình nước nhỏ — 水を持ち歩く",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "medium",
+    "coverScene": "A student refills a modest green reusable water bottle at a clean campus water fountain, disposable bottle recycling bin visible in the distance, leafy sunshine.",
+    "parts": [
+      {
+        "title": "中文読解 · Đọc đoạn vừa",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "私は大学へ行くたびに、駅の売店で水を買っていました。飲み終わったら、空になったペットボトルをごみ箱に入れます。ある日、家で一週間に使ったお金を数えてみると、水を買うお金も思ったより多いことに気づきました。",
+                "Mỗi khi đến đại học tôi mua nước ở quầy ga, uống hết thì bỏ chai nhựa rỗng vào thùng. Một hôm tính số tiền tiêu trong tuần, tôi nhận ra tiền nước cũng nhiều hơn mình nghĩ."
+              ],
+              [
+                "そこで、家から水を持って行くことにしました。初めに買った大きな水筒は、たくさん入るので便利だと思いましたが、水を入れると重くなりました。教科書の多い日は、持って行くのがいやになることもありました。",
+                "Tôi quyết định mang nước từ nhà. Ban đầu mua bình lớn, nghĩ đựng nhiều sẽ tiện, nhưng đổ nước vào thì nặng. Hôm mang nhiều giáo trình, có lúc tôi không muốn đem bình theo."
+              ],
+              [
+                "友だちに話すと、大学の食堂に水を入れられる場所があると教えてくれました。それから、小さい水筒に変え、足りなくなったらそこで水を入れています。毎朝たくさん用意しなくてもよくなり、かばんも軽くなりました。",
+                "Khi nghe tôi kể, một người bạn cho biết nhà ăn có chỗ lấy nước. Từ đó tôi đổi sang bình nhỏ, thiếu thì đến đó lấy thêm. Tôi không còn phải chuẩn bị nhiều nước mỗi sáng và ba lô nhẹ hơn."
+              ],
+              [
+                "水を買う回数も、捨てるペットボトルの数も減りました。何かよいことを始めても、大変すぎると続きません。自分の生活に合う大きさを選んだことが、続けるためによかったのだと思います。",
+                "Số lần mua nước và số chai nhựa vứt đi đều giảm. Bắt đầu một việc tốt mà quá vất vả thì khó duy trì. Tôi nghĩ chọn kích cỡ phù hợp với sinh hoạt đã giúp mình tiếp tục."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "水を持って行こうと思ったきっかけは何ですか。",
+                "options": [
+                  "水を買うお金が思ったより多かったこと",
+                  "大学で水を売らなくなったこと",
+                  "家のごみ箱がなくなったこと",
+                  "大きなかばんを買ったこと"
+                ],
+                "answer": 0,
+                "exp": "Việc tính chi tiêu cho thấy tiền mua nước nhiều hơn tưởng tượng, thúc đẩy thay đổi."
+              },
+              {
+                "n": 2,
+                "q": "大きな水筒で困ったことは何ですか。",
+                "options": [
+                  "水が全然入らないこと",
+                  "教科書が読めないこと",
+                  "水を入れると重くなること",
+                  "大学で使ってはいけないこと"
+                ],
+                "answer": 2,
+                "exp": "Bình lớn đựng nước nặng, nhất là những hôm nhiều sách."
+              },
+              {
+                "n": 3,
+                "q": "今は水が足りなくなったら、どうしますか。",
+                "options": [
+                  "必ず駅で大きな水を買います",
+                  "大学の食堂で水を入れます",
+                  "授業が終わるまで飲みません",
+                  "家へ取りに帰ります"
+                ],
+                "answer": 1,
+                "exp": "Người viết dùng bình nhỏ và lấy thêm nước ở nhà ăn đại học khi cần."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-18",
+    "title": "N4 · Bữa tối ở nhà chủ — いっしょに料理をする",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "medium",
+    "coverScene": "A Japanese host family and an international student cook a simple Vietnamese noodle meal together, fresh herbs, a ladle and smiling cooperation, no brand text.",
+    "parts": [
+      {
+        "title": "中文読解 · Đọc đoạn vừa",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "ホームステイを始めたころ、私は毎晩、家族が作ってくれる料理を食べていました。初めて見る料理も多く、名前を聞くだけで会話が少し続きました。でも、一か月ぐらいたつと、食事中に何を話せばいいか困るようになりました。",
+                "Khi bắt đầu homestay, tối nào tôi cũng ăn món gia đình chủ nấu. Có nhiều món chưa thấy nên chỉ hỏi tên món cũng nói chuyện được một lúc. Nhưng sau khoảng một tháng, tôi dần không biết nói gì trong bữa ăn."
+              ],
+              [
+                "ある日、お母さんに「あなたの国では、どんな料理を食べるの」と聞かれました。私は携帯電話で写真を見せながら、家でよく食べるめん料理を紹介しました。お母さんは興味を持って、「今度、いっしょに作ってみない」と言いました。",
+                "Một hôm mẹ nhà chủ hỏi ở nước tôi thường ăn món gì. Tôi dùng ảnh trên điện thoại giới thiệu món mì hay ăn ở nhà. Bà thích thú rủ lần sau cùng thử nấu."
+              ],
+              [
+                "近くの店では全部の材料が見つかりませんでした。国の母に電話すると、「同じ味にしようとしなくても、ある物で作ってみたら」と言われました。それで、買える野菜や肉を使って、少しちがう料理を作ることにしました。",
+                "Cửa hàng gần nhà không có đủ nguyên liệu. Gọi về cho mẹ thì mẹ bảo không cần cố giống hệt vị ở nhà, cứ thử dùng thứ đang có. Vì thế tôi chọn rau, thịt mua được để nấu phiên bản hơi khác."
+              ],
+              [
+                "家族は「おいしい」と言って食べてくれました。料理のあいだ、家の台所や子どものころの話も自然にできました。ことばをたくさん覚えてから話そうと思っていましたが、いっしょに何かをすると、話すきっかけが見つかるのだとわかりました。",
+                "Gia đình khen ngon và cùng ăn. Trong lúc nấu tôi tự nhiên kể được chuyện bếp ở nhà và thời thơ ấu. Tôi vốn nghĩ phải học nhiều từ rồi mới nói, nhưng nhận ra cùng làm một việc sẽ tạo chủ đề trò chuyện."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "初め、料理の名前を聞くことは何に役立ちましたか。",
+                "options": [
+                  "電話の料金を安くすること",
+                  "日本の野菜を売ること",
+                  "料理を全部一人で作ること",
+                  "家族と会話を続けること"
+                ],
+                "answer": 3,
+                "exp": "Ban đầu hỏi tên các món lạ giúp kéo dài cuộc trò chuyện với gia đình chủ."
+              },
+              {
+                "n": 2,
+                "q": "材料が全部見つからなかったので、どうしましたか。",
+                "options": [
+                  "料理をするのをやめました",
+                  "手に入る材料で少し変えて作りました",
+                  "家族に国へ行ってもらいました",
+                  "母に料理を送ってもらいました"
+                ],
+                "answer": 1,
+                "exp": "Theo lời mẹ, người viết dùng nguyên liệu tìm được, không cố sao chép hoàn toàn hương vị."
+              },
+              {
+                "n": 3,
+                "q": "この経験から、筆者は何がわかりましたか。",
+                "options": [
+                  "何かをいっしょにすると会話のきっかけができます",
+                  "ことばを全部覚えるまで話さないほうがいいです",
+                  "料理は必ず一人でしたほうがいいです",
+                  "写真を見せると材料が買えなくなります"
+                ],
+                "answer": 0,
+                "exp": "Ý chính ở cuối là hoạt động chung tạo cơ hội giao tiếp, không cần đợi biết thật nhiều từ."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-19",
+    "title": "N4 · Bức thư đến nhầm — となりに届いた手紙",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "medium",
+    "coverScene": "A young resident and a friendly older neighbor examine a misdelivered envelope outside two nearby Japanese apartment doors, natural neighborhood connection, no readable addresses.",
+    "parts": [
+      {
+        "title": "中文読解 · Đọc đoạn vừa",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "新しいアパートに引っ越してから、二週間がたちました。駅にも店にも近くて便利ですが、まだとなりにだれが住んでいるか知りませんでした。朝、会ったときにあいさつをするだけで、話したことはありませんでした。",
+                "Tôi chuyển đến căn hộ mới được hai tuần. Gần ga và cửa hàng rất tiện, nhưng chưa biết hàng xóm là ai. Sáng gặp thì chỉ chào, chưa từng trò chuyện."
+              ],
+              [
+                "ある夕方、郵便受けを見ると、となりの部屋の人の手紙が入っていました。部屋の番号がよく似ているので、配達の人が間違えたようです。私はその手紙を持って、となりのドアをノックしました。",
+                "Một chiều tôi thấy thư của phòng bên cạnh trong hòm của mình. Số phòng khá giống nên có lẽ người phát thư nhầm. Tôi cầm thư sang gõ cửa."
+              ],
+              [
+                "出てきたのは、朝よく会うお年寄りでした。手紙を渡すと、とても喜んでくれました。お孫さんからの手紙を待っていたのだそうです。その人は「困ったことがあったら、いつでも聞いてね」と言って、近くの店のことを教えてくれました。",
+                "Người ra mở cửa là người cao tuổi tôi hay gặp buổi sáng. Nhận thư, bác rất vui vì đang chờ thư cháu. Bác bảo có gì khó cứ hỏi và giới thiệu các cửa hàng gần nhà."
+              ],
+              [
+                "その日から、あいさつのあとで少し話すようになりました。配達の間違いは困ることですが、今回は人と知り合うきっかけになりました。次に自分が手紙を出すときは、番号をもう一度確かめようとも思いました。",
+                "Từ hôm đó sau khi chào, chúng tôi nói chuyện thêm một chút. Phát thư nhầm gây phiền, nhưng lần này trở thành dịp quen hàng xóm. Tôi cũng nghĩ lần sau gửi thư sẽ kiểm tra lại số phòng."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "となりの人と話すきっかけは何でしたか。",
+                "options": [
+                  "駅でいっしょに買い物をしたこと",
+                  "郵便受けに間違って入った手紙",
+                  "アパートの店が閉まったこと",
+                  "お孫さんが引っ越して来たこと"
+                ],
+                "answer": 1,
+                "exp": "Bức thư bị phát nhầm khiến người viết sang phòng bên và bắt đầu trò chuyện."
+              },
+              {
+                "n": 2,
+                "q": "となりの人は、どうして喜びましたか。",
+                "options": [
+                  "新しいアパートを買えたから",
+                  "郵便受けが新しくなったから",
+                  "待っていたお孫さんの手紙を受け取れたから",
+                  "配達の仕事が終わったから"
+                ],
+                "answer": 2,
+                "exp": "Người hàng xóm đang chờ thư của cháu, nên rất vui khi được trao lại."
+              },
+              {
+                "n": 3,
+                "q": "筆者は今後、手紙を出すときに何をしようと思いましたか。",
+                "options": [
+                  "必ずとなりの人に書いてもらいます",
+                  "自分の部屋に入れておきます",
+                  "手紙を出すのをやめます",
+                  "部屋の番号をもう一度確かめます"
+                ],
+                "answer": 3,
+                "exp": "Người viết rút kinh nghiệm kiểm tra số phòng để tránh việc nhầm tương tự."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-20",
+    "title": "N4 · Học từ ngoài lớp — 教室の外の日本語",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "medium",
+    "coverScene": "An international learner pauses at a Japanese shopping street bulletin board with a small notebook while a shopkeeper patiently points out a simple notice, warm everyday language learning.",
+    "parts": [
+      {
+        "title": "中文読解 · Đọc đoạn vừa",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "日本語の授業では読める文も、町で見るとすぐにはわからないことがあります。私は店の入口のお知らせを見て、習った漢字があるのに意味がわからず、そのまま通り過ぎることがよくありました。難しいことばばかりだからだと思っていました。",
+                "Có câu đọc được trong lớp nhưng gặp ngoài phố lại không hiểu ngay. Tôi thường thấy thông báo cửa hàng, có chữ Hán đã học mà vẫn không hiểu rồi đi qua. Tôi nghĩ vì toàn từ khó."
+              ],
+              [
+                "ある日、先生に相談すると、「まず、どこにあるお知らせか考えてみて」と言われました。全部のことばを調べる前に、店の種類や近くにある絵を見れば、内容を予想できるということです。",
+                "Một hôm tôi hỏi giáo viên và được khuyên hãy nghĩ thông báo nằm ở đâu trước. Trước khi tra hết từ, nhìn loại cửa hàng và hình bên cạnh có thể đoán nội dung."
+              ],
+              [
+                "次の日、パン屋の前で紙を見つけました。知らない漢字もありましたが、時計の絵と朝の時間が書いてあったので、開く時間についてのお知らせだと考えました。店の人に聞くと、来週から開店が三十分早くなるそうでした。",
+                "Hôm sau tôi thấy tờ giấy trước tiệm bánh. Tuy có chữ Hán lạ, vì có hình đồng hồ và giờ buổi sáng nên tôi đoán thông báo giờ mở cửa. Hỏi người bán thì biết từ tuần sau mở sớm hơn 30 phút."
+              ],
+              [
+                "それからは、まず予想して、あとで確かめるようにしています。間違えることもありますが、答えを知ると覚えやすくなります。教科書を閉じて町を歩く時間も、日本語を勉強する時間にできるのだと気づきました。",
+                "Từ đó tôi thử đoán trước rồi kiểm tra sau. Có khi đoán sai nhưng biết đáp án lại dễ nhớ hơn. Tôi nhận ra lúc gấp giáo trình và đi ngoài phố cũng có thể là thời gian học tiếng Nhật."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "前は町のお知らせがわからないとき、どうしていましたか。",
+                "options": [
+                  "店の人に毎回読んでもらっていました",
+                  "必ず漢字を全部調べていました",
+                  "そのまま通り過ぎることがよくありました",
+                  "先生といっしょに買い物をしました"
+                ],
+                "answer": 2,
+                "exp": "Ban đầu người viết thường bỏ qua thông báo không hiểu, vì cho rằng chỉ toàn từ khó."
+              },
+              {
+                "n": 2,
+                "q": "先生はまず何をするように言いましたか。",
+                "options": [
+                  "お知らせがある場所を考えること",
+                  "難しい漢字を全部書くこと",
+                  "店の人に教科書を渡すこと",
+                  "時計の絵を自分で描くこと"
+                ],
+                "answer": 0,
+                "exp": "Giáo viên hướng dẫn xét nơi đặt thông báo, loại cửa hàng và hình ảnh để đoán nội dung trước khi tra từ."
+              },
+              {
+                "n": 3,
+                "q": "パン屋のお知らせは、何についてでしたか。",
+                "options": [
+                  "パンを売らなくなること",
+                  "来週から朝の開店時間が早くなること",
+                  "店が三十分遠くへ引っ越すこと",
+                  "時計を新しく買うこと"
+                ],
+                "answer": 1,
+                "exp": "Người bán xác nhận thông báo về việc mở cửa sớm hơn 30 phút từ tuần sau."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

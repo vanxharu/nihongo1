@@ -1,0 +1,962 @@
+{
+  "updatedOn": "2026-11-26",
+  "generationMode": "GPT built-in image generation",
+  "counts": {
+    "existingReadingsIllustrated": 32,
+    "newReadings": 30,
+    "newReadingQuestions": 80,
+    "selectedCovers": 62,
+    "newWrittenMocks": 4,
+    "questionsPerWrittenMock": 30,
+    "writtenMockMinutes": 50,
+    "newVocabularyAndGrammarQuestions": 80,
+    "externalSources": 8
+  },
+  "authorship": "The 30 new readings and 80 vocabulary/grammar questions are newly authored practice. Four shortened written mocks reuse 40 questions from these readings. They are not official JLPT papers and contain no listening section.",
+  "formatReferences": [
+    "https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "https://www.jlpt.jp/e/samples/sampleindex.html"
+  ],
+  "sourceCatalog": "src/data/jlptN4Resources.json",
+  "imageConstraints": "Family-friendly educational scenes suitable for Facebook; no graphic harm or sexual imagery. Prompt target zero embedded text and strictly below 25%.",
+  "originalFiles": "Original PNG files preserved in Codex generated_images; selected versions copied into public/reading/covers.",
+  "review": {
+    "imageReview": "All 62 selected covers visually reviewed; one regenerated to remove a recognizable messaging-app icon.",
+    "browserReview": "Responsive cover gallery, reading translation toggle, 2/2 scoring and explanations, new mock 30-question navigation, 50-minute countdown and instant feedback verified with an isolated synthetic profile.",
+    "furigana": "Plain-text round trips checked; reviewed compounds, clock times and counters override tokenizer mistakes."
+  },
+  "assets": [
+    {
+      "id": "minna-topikku-26",
+      "src": "/reading/covers/minna-topikku-26-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第26課 スペースシャトルの生活はどうですか",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: Two friendly astronauts in ordinary plain flight suits float weightlessly inside a space shuttle cabin, one floating water droplet and a pencil, blue Earth visible through a round window. No NASA or agency logos.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第26課 スペースシャトルの生活はどうですか\n Reading content for disambiguation, DO NOT print the passage: ――どうしてスペースシャトルではいつも「泳いで」いるんですか。\n宇宙は重力がありませんから、歩くことができないんです。\n――じゃ、靴ははかなくてもいいですね。\nええ、シャトルの中では普通はいていません。\n――シャトルは飛行機よりずっと速いでしょう？\nええ、90分で1回地球を回ります。1日に16回朝と夜が来るんです。\n――寝る時間はどうやって決めるんですか。\nグループが2つあって、シャトルが打ち上がったら、1つのグループはすぐ寝ます。もうひとつのグループは12時間働いてから、寝ます。\n――おふろはどうするんですか。\n宇宙では水はボールになりますから、おふろに入ることができません。3日に1回体をふきますが、においを全部取ることができません。ですから、シャトルに乗るまえに、食べ物に気をつけます。においが強い食べ物は食べません。\n――あのう、トイレは？\n特別なトイレで、使い方が難しいです。地球でよく練習しました。\nでも、トイレはドアがありますから、一人になることができます。一緒に寝たんですが、宇宙で生活すると、背が高くなるんですか。\nええ、宇宙へ行くと、4.8～7.4センチ背が高くなります。しかし、地球へ帰ったら、まえと同じになります。\n――10年宇宙にいたら、どうなるんですか。\nまだわかりません。これから研究しなければなりません。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "Two friendly astronauts in ordinary plain flight suits float weightlessly inside a space shuttle cabin, one floating water droplet and a pencil, blue Earth visible through a round window. No NASA or agency logos.",
+      "originalFile": "exec-f3416ca5-8a21-4737-9e31-a9d9f6ac7ca3.png",
+      "sha256": "d0458c599dd75433e34c0985ea027192af43aaeb844a5b1c0dfb683069667494",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-27",
+      "src": "/reading/covers/minna-topikku-27-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第27課 忍者",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A historical Japanese ninja in plain indigo clothing skillfully climbs a wooden compound wall under moonlight, agile training and espionage, no visible weapon, no combat, no franchise character.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第27課 忍者\n Reading content for disambiguation, DO NOT print the passage: 忍者は昔のスパイだ。忍者は厳しい訓練をしたから、いろいろなことができた。スポーツの選手と同じだ。そして速く歩いたり、走ったりすることができた。高い壁を登ることや長い時間水の中にいることもできた。\n目や耳がよかったから、遠い所がよく見えたり、小さい音でもよく聞こえた。\n映画や漫画では忍者は人を殺したり、悪い物を盗んだり、時には普通の忍者はとても速く動いたり、いろいろな道具を使ったりした。そして、普通の人ができないことができたのだ。\n滋賀県や三重県には昔、忍者が住んでいたところがある。うちの中にはいろいろおもしろいものがある。部屋の壁の裏に立つと、壁が回転して、人が消える。小さい秘密の部屋から隣や下の部屋の中が見られる。忍者が使ったいろいろな道具もある。\nでも、今、忍者には会えない。残念だ。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A historical Japanese ninja in plain indigo clothing skillfully climbs a wooden compound wall under moonlight, agile training and espionage, no visible weapon, no combat, no franchise character.",
+      "originalFile": "exec-6c689207-b3f0-4724-bf78-13ceff91a39f.png",
+      "sha256": "03191d628a192076e5805b0e76b6205b684f9139c3c6448f02af49b6e66004d3",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-28",
+      "src": "/reading/covers/minna-topikku-28-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第28課 昼ごはんはどこで？ 何を？",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: An inviting Japanese employee cafeteria at lunchtime, three workers select different lunches: bento, rice meal and noodles, colorful vegetables, natural casual moment.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第28課 昼ごはんはどこで？ 何を？\n Reading content for disambiguation, DO NOT print the passage: 昼ごはんについていろいろな人に聞きました。\n〈中村 正さん／会社員〉たいてい社員食堂で食べます。安いし、それにメニューを見ると、料理のカロリーがわかるんです。実は去年こちらに転勤して、今、一人で住んでいますから、晩ごはんはほとんど外食なんです。ですから、昼ごはんは社員食堂で、栄養やカロリーを考えて、体にいい物を選んで食べています。\n〈岡本洋子さん／主婦〉昼ごはんは一人でテレビを見ながら食べます。きょうはきのうの晩ごはんのすき焼きがありましたから、それを食べました。今、1週間に1回、ダンス教室に通っています。その日は友達と教室の近くのレストランで食べます。ちょっと高いけど、おいしいし、静かだし、サービスもいいし……。みんなでおしゃべりしながら食べるんです。楽しいですよ。\n〈チャンさん／日本語学校の学生〉いつも学校の近くの弁当屋で弁当を買っています。メニューも多いし、あまり高くないし、それにおかずもごはんも温かいですから、味もまあまあです。日本の食べ物はちょっと甘いですが、もう慣れました。教室で友達と食べます。\n〈山本元太君／小学1年生〉教室で給食を食べます。みんないっしょに大きい声で「いただきます」と言ってから食べます。先生は「よくかみましょう。嫌いな物も食べましょう。」と言うけど、僕は嫌いなおかずは友達にあげます。給食でカレーがいちばん好きです。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "An inviting Japanese employee cafeteria at lunchtime, three workers select different lunches: bento, rice meal and noodles, colorful vegetables, natural casual moment.",
+      "originalFile": "exec-3fbecf94-f29f-4ec5-af11-ef0bf2758fbc.png",
+      "sha256": "4a081e34ad570bd9e1c2ac889b65645d0ae5375e45828f5e1a76e43403dd3a7d",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-29",
+      "src": "/reading/covers/minna-topikku-29-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第29課 わたしの失敗",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A slightly puzzled traveler looks out the window of a Japanese express train as a small local station passes by; a friendly waiting friend is glimpsed on the platform, lighthearted travel mistake, no text.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第29課 わたしの失敗\n Reading content for disambiguation, DO NOT print the passage: 〈ライトさん〉わたしは先週友達のうちへ遊びに行きました。大阪駅で来た電車にすぐ乗りました。友達はうちの近くの駅で待っていると言いました。でも、わたしが乗った電車はその駅を通り過ぎてしまいました。それは特急電車でした。京都までどこにも止まりませんでした。わたしはもう一度大阪へ行く電車に乗りました。友達は駅で2時間待っていてくれました。うれしかったです。\n〈ミゲルさん〉課長のお母さんのお葬式がありました。わたしも会社の人といっしょにお葬式に行きました。人がたくさん並んでいました。みんな写真の前で頭を下げて、手で何か口に入れていました。わたしの番になりました。台の上に粉がありました。あまりいいにおいではありませんでしたが、日本の習慣だと思って、食べてしまいました。まずかったです。あとで友達があれは食べ物じゃないと教えてくれました。\n〈ジョンさん〉わたしは国で日本のふろ屋について本を読みました。とてもおもしろいと思いました。それで日本へ来てすぐふろ屋へ行きました。わたしの本には写真があって、棚がたくさん並んでいる所で、みんな服を脱いでいました。わたしも棚が並んでいる所で服を脱いで、棚に服を入れました。それから中に入りました。そこにはもっと大きい棚が並んでいました。わたしは入り口で服を脱いで、靴を入れる所に服を入れてしまったのです。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A slightly puzzled traveler looks out the window of a Japanese express train as a small local station passes by; a friendly waiting friend is glimpsed on the platform, lighthearted travel mistake, no text.",
+      "originalFile": "exec-f92040e9-2cc8-4059-82ee-9a246690df85.png",
+      "sha256": "04c942d8160b1f8ba32b87c82f34b6dbe05fa7a61610d29f94effe7890161ba1",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-30",
+      "src": "/reading/covers/minna-topikku-30-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第30課 日本でいちばん",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: An older Japanese clock enthusiast happily winds an antique mantel clock inside a charming room filled with many different wall clocks, pendulum clocks and small desk clocks, all recognizable objects.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第30課 日本でいちばん\n Reading content for disambiguation, DO NOT print the passage: 時計がなかったら、不便ですが、たくさんあっても、大変です。\n広島県福山市の赤繁さんのうちには時間を音で知らせる時計が560あります。壁に掛ける時計が310、置き時計が210、そのほかの時計が40です。560の時計が決まった時間になると、鳴るのです。日本でいちばん時計の音がうるさいうちです。\nほとんど古い時計で、そのままにしておくと、止まってしまいます。毎日ねじを巻かなければなりません。赤繁さんは1日中時計のねじを巻いていますから、右手がいつも痛いと言っています。\nもし一度に560の時計が全部鳴ったら、耳も痛くなってしまいますね。でも、みんな古い時計ですから、少しずつ違う時間に鳴ります。ですから、赤繁さんの耳は痛くならないのです。\n赤繁さんにちょっと聞きました。\n――どうしてそんなにたくさん時計を集めているんですか。\n30年まえに骨董屋で見つけた時計を修理してから、時計が好きになりました。壊れた時計を直すと、動きますね。それが楽しいんです。今も古い時計を見ると、買ってしまいます。もう離れの4つの部屋がいっぱいで、押し入れにも積んであります。\n――夜はよく寝られますか。時計の音がうるさくないですか。\n好きな時計の音ですから、すぐ慣れましたよ。音楽と同じです。\n――将来、時計の博物館を作りたいと思っていますか。\n今はお金がありませんから…。しばらくこのままにしておきます。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "An older Japanese clock enthusiast happily winds an antique mantel clock inside a charming room filled with many different wall clocks, pendulum clocks and small desk clocks, all recognizable objects.",
+      "originalFile": "exec-cd93367e-9fc0-4d4e-94c0-31c8d2f2858a.png",
+      "sha256": "440a00dfc9f35940ea47850afb8e60e2d1af178aa580e8752778ea16acfbb37a",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-31",
+      "src": "/reading/covers/minna-topikku-31-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第31課 1月1日",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A Japanese family gathered around a low table on New Year's morning, each enthusiastically sharing their goals for the year, modest festive osechi dishes and a winter garden outside.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第31課 1月1日\n Reading content for disambiguation, DO NOT print the passage: きょうは1月1日です。わたしの家族はみんな毎年1月1日にことししようと思うことを発表します。\n〈父・虎男（49歳）〉ことしはたばこをやめます。去年もたばこをやめようと思いましたが、やめられませんでした。ことしはもう50歳になるし、会社でも4月から事務所が禁煙になる予定だし、うちでもみんなたばこが嫌いですから、ほんとうにたばこをやめようと思います。\n〈母・伸子（43歳）〉少し暇になったから、ことしは車の運転を習って一人でいろいろな所へ行こうと思っています。ちょっと長い旅行もしたいです。そのときは、皆さん、留守番よろしくお願いします。\n〈わたし・恵（17歳）〉わたしはアジアの踊りに興味があります。特にインドネシアのバリの踊りが好きだから、将来はバリで踊りを研究したいと思っています。それで、ことしからインドネシア語の勉強を始めようと思っています。\n〈弟・龍男（11歳）〉ことし5年生になるから、学校のスポーツクラブに入れます。僕は野球のクラブに入ろうと思っています。僕は足も速いし、上手に打てるから、すぐ試合に出られると思います。みんな見に来てください。それから去年は宿題をよく忘れたけど、ことしは忘れないつもりです。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A Japanese family gathered around a low table on New Year's morning, each enthusiastically sharing their goals for the year, modest festive osechi dishes and a winter garden outside.",
+      "originalFile": "exec-64d05049-0b6d-46e6-9c88-521bf1d5e1c7.png",
+      "sha256": "a8ed67f291d5b461ad77803de6c8f353eaf02277756f1f637b4952611c1964b9",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-32",
+      "src": "/reading/covers/minna-topikku-32-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第32課 20世紀の予想",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A tasteful imaginative juxtaposition: a reader holding an old newspaper thinks of early twentieth-century predictions, with a graceful airship and video telephone imagined above a vintage Japanese town. No lettering.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第32課 20世紀の予想\n Reading content for disambiguation, DO NOT print the passage: 20世紀から21世紀へ――わたしたちは新しい世紀を迎えました。21世紀はどんな世紀になるでしょうか。\n実は100年まえの1901年1月2日と3日の報知新聞で、「20世紀はこうなる」と予想した人がいました。100年まえの人が考えた20世紀の予想をちょっと紹介します。\n予想1：20世紀には、東京でヨーロッパのニュースを電気を使ったカラー写真ですぐ知ることができるでしょう。\n予想2：電気で走る葉巻型の列車で東京から神戸まで2時間半で行けるでしょう。\n予想3：新しい機械で部屋の温度が調節できるでしょう。\n予想4：「写真電話」で遠い所にある店の品物を見て、買うことができるでしょう。\n予想5：「動物語」の研究が進んで、犬や猫と話ができるでしょう。\n予想6：病気はほとんど手術で治るでしょう。電気の針で体の悪い所に薬を入れますから、薬を飲まなくてもいいです。\n予想7：運動と手術で日本人の背は180センチぐらいになるかもしれません。\nほかに「自動車が安くなって、だれでも買うことができる」「電気の力で野菜が大きくなる」「アフリカの動物が全部死んでしまう」「1週間で世界旅行ができる」など23の予想が書いてありました。\n100年まえの人が考えた20世紀は終わりました。100年後の2101年、世界はどうなっているでしょうか。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A tasteful imaginative juxtaposition: a reader holding an old newspaper thinks of early twentieth-century predictions, with a graceful airship and video telephone imagined above a vintage Japanese town. No lettering.",
+      "originalFile": "exec-690ab5f4-c1e7-4212-92c6-1a2f641bb4c7.png",
+      "sha256": "a752cda894397454ee5d294d3b70d3c2a6fcf4abcf8574e6fc7d56ce9368458b",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-33",
+      "src": "/reading/covers/minna-topikku-33-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第33課 大声大会",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A cheerful outdoor loud-voice contest: an adult calls energetically into an open-air microphone while an amused supportive audience cheers, hills behind, no angry threats or political signs.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第33課 大声大会\n Reading content for disambiguation, DO NOT print the passage: 12月になると、いろいろな所で大声大会があります。大きい声で何か叫んで、1年の嫌なことを忘れるのです。\nある日東京で大声大会がありました。テーマは「あの人に言いたい」でした。参加した人のほとんどは「税金を下げろ！」とか「首相はやめろ！」とか叫びましたが、横浜市のある女の人は「台湾ガンバレ！」と叫びました。\nこの声が大会でいちばん大きい声でした。彼女は今、台湾で働いています。大きい地震があった台湾に「元気を出して」と言いたかったのです。\nほかに「山本！貸した金返せ！」「給料を上げろ！」「良子、結婚してくれ！」「松阪君、好きー！」「あしたは雨降るなー！サッカーの試合なのだー！」「社長！下手な英語を使うなー！」「幸子、かんにーん！」などもありました。\n「かんにん」は大阪弁で「すみません」という意味です。たぶんこの人は何か奥さんに言えないことをしたのでしょう。\n毎日の生活では大声で叫ぶチャンスはありません。1年に一度は大声で叫んで、1年のストレスを全部出してしまいましょう。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A cheerful outdoor loud-voice contest: an adult calls energetically into an open-air microphone while an amused supportive audience cheers, hills behind, no angry threats or political signs.",
+      "originalFile": "exec-0dc149e3-8bb1-4f5a-a9a7-e2efbb6d4d6f.png",
+      "sha256": "eaf0d5306cd6719f54dc4e63d1353b64c93a75c2cc4f31663ebb6b231486a107",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-34",
+      "src": "/reading/covers/minna-topikku-34-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第34課 あなたの国では？",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: Two small connected cultural-greeting scenes in a cohesive composition: Japanese people bow politely, and international friends exchange a friendly handshake; cultural gestures and friendly respectful expressions.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第34課 あなたの国では？\n Reading content for disambiguation, DO NOT print the passage: 日本ではあいさつするとき、頭を下げます。握手をしたり体に触ったりするあいさつはありません。また、日本人は「わたし」というとき、人差し指で自分の鼻を指します。\n手を使うジェスチャーはいろいろあります。人の前や間を歩くとき、手を立てて上げたり下げたりします。これは「ちょっとすみません」という意味です。\nまた、手を顔の前で横に何回も振ります。これは「さようなら」のジェスチャーではありません。「わかりません」「できません」などの意味です。\n人を呼ぶとき、日本人は手のひらを下に向けて振ります。\nまた、日本人は口の前に人差し指を立てて「シーッ」と言います。これは「話すな！」という意味です。みんなの前で話すときは、ポケットに手を入れて話してはいけません。\nまた、日本人は相手の目をあまり見ないで話します。じっと見ると失礼なのです。\nこのほかに笑うとき、手で口を隠す女の人がいます。昔、女の人はほかの人に歯を見せてはいけませんでした。それで今もその習慣のとおりにしているのです。\n日本では小さい子どもに「いい子だね。」と言うとき、頭に触ります。しかし、タイなどの東南アジアの国では頭に触ってはいけません。\n旅行のガイドブックにはタイへ行ったら、人の頭に触るなと書いてあります。\n世界にはいろいろなジェスチャーがあります。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "Two small connected cultural-greeting scenes in a cohesive composition: Japanese people bow politely, and international friends exchange a friendly handshake; cultural gestures and friendly respectful expressions.",
+      "originalFile": "exec-e66fc8ab-d6df-4285-bedd-2b6d6ae836c1.png",
+      "sha256": "a659ed35be43004af2f3e12bbce56276f12ee4062bc554d1700c4bd2148c1748",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-35",
+      "src": "/reading/covers/minna-topikku-35-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第35課 自動販売機",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A person selects a drink from a row of Japanese vending machines with colorful unbranded can and cup icons, sunlit street, subtle red warm-drink and blue cold-drink cues, no labels.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第35課 自動販売機\n Reading content for disambiguation, DO NOT print the passage: 日本にはいろいろな自動販売機がある。自動販売機の中で飲み物の販売機がいちばん多くて、265万台ある。冷たい飲み物や温かい飲み物を売っている。\n冷たい飲み物を買うとき、氷が要らなければ、「氷なし」のボタンを押す。コーヒーの自動販売機は砂糖やミルクをボタンで調節できる。甘いのが好きなら、砂糖を増やすボタンを押せばいい。\n2番目はサービスをする自動販売機で、123万台ある。これは両替や銀行のATMや駐車場のメーターなどの機械だ。3番目はたばこの販売機で、53万台、4番目が食べ物の販売機で、17万台ある。そして切符の販売機が4万台、ほかにいろいろな自動販売機があって、全部で554万台になる。\n自動販売機は1日中動いているから、いつでも買い物できる。便利だが、問題もある。電気をたくさん使うし、紙コップは1回使ったら、捨ててしまうから、むだだ。日本では20歳にならなければ、たばこは吸えない。でも、夜は人がいないから、自動販売機なら、子どももたばこが買える。それで、夜11時から朝5時までたばこの販売機は止めてある。\nまた、最近、知らない人と話したくないと思う若い人が多くなっている。自動販売機が増えれば増えるほど、人と話す機会が少なくなる。機械は便利だが、問題も多い。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A person selects a drink from a row of Japanese vending machines with colorful unbranded can and cup icons, sunlit street, subtle red warm-drink and blue cold-drink cues, no labels.",
+      "originalFile": "exec-db5203e1-e065-4edb-a5fe-77ae69f79b88.png",
+      "sha256": "9193622c785fca4e8cad893660a36815b90470c8a8997c4607bfb1f48dae5819",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-36",
+      "src": "/reading/covers/minna-topikku-36-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第36課 動物の目",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A gentle educational animal portrait composition: a horse in three-quarter view with its eye on the side and a lion facing forward with both eyes visible, friendly natural expressions, green habitat, no hunting.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第36課 動物の目\n Reading content for disambiguation, DO NOT print the passage: 皆さんは動物園へ行ったことがあるでしょう？ 短い足や大きい耳、長い鼻など、見れば見るほど動物の体の形はおもしろいですね。目の形や位置もいろいろです。どうしてウマの目は顔の横にあるのですか。ライオンの目は2つ並んでいるのですか。皆さんは考えたことがありますか。\nライオンはほかの動物の肉を食べます。その目は遠くに動物がいても、すぐ走って行って捕まえられるように、顔の前に2つ並んでいます。2つ並んでいなければ、正しい距離がわかりません。\nサルの目も顔の前に並んでいます。サルは木から木へ跳ぶとき、失敗しないように、よく前を見なければなりません。\nヒトの目も同じです。ヒトは2本の足で歩けるようになって、手が使えるようになりました。それで、手で難しい仕事ができます。でも、もし目が顔の横にあったら、無理でしょう。\n草や木の葉を食べる動物の目はどうですか。ヒツジやウマはライオンなどにいつも気をつけていなければなりません。ですから、草を食べていても、うしろの方まで見えるように、目が顔の横に付いています。\nカバは水の中にいますが、頭の上に目がありますから、目だけ水から出して周りを見ることができます。\n動物の目は食べる物や住んでいる所によって違うのです。今度動物園へ行ったら、動物の目をよく見てください。おもしろいことが見つかるかもしれませんよ。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A gentle educational animal portrait composition: a horse in three-quarter view with its eye on the side and a lion facing forward with both eyes visible, friendly natural expressions, green habitat, no hunting.",
+      "originalFile": "exec-88936b1b-1766-40cc-a737-ed91a7fe486e.png",
+      "sha256": "e21593071e776e80fa0a52737df440f52581d8a33ce5ef3d051488994ded5eb1",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-37",
+      "src": "/reading/covers/minna-topikku-37-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第37課 55年かかってゴールインした日本人選手",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: An elderly Japanese marathon runner in plain running clothes smiles as he finally crosses a finish ribbon in a quiet stadium, friendly spectators applaud, evokes a lifetime-delayed finish. No Olympic rings or logos.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第37課 55年かかってゴールインした日本人選手\n Reading content for disambiguation, DO NOT print the passage: 日本は1912年の第5回ストックホルム大会からオリンピックに参加した。\n日本ではまだオリンピックはほとんど知られていなかった。選手を決めるマラソン大会が開かれて、20歳の学生が2時間32分45秒の記録で勝った。これはそのときの世界記録より27分速かった。学生の名前は金栗四三。\n金栗はオリンピック選手に選ばれた。ストックホルムへ行くお金がなかったが、兄や友達がお金を集めてくれた。それでやっとオリンピックに参加することができた。金栗はもしかしたら1番になるかもしれないと思われていた。しかし、マラソンが行われた7月14日はとても暑い日だった。金栗は走っていてだんだん気分が悪くなった。\n水を飲んだり、頭から水を浴びたりしたが、32kmの所で倒れてしまった。近くに住んでいた親切な人に助けられて、その人のうちに泊まった。そして次の日、元気になって、日本の選手がいるホテルへ帰った。\n「消えた日本人」はスウェーデンのニュースになっていた。一生懸命捜していた人はみんな金栗を見たとき、とても喜んでくれた。しかし、金栗は恥ずかしかった。\n1967年、75歳の金栗は招待されてストックホルムへ行った。競技場でたくさんの人に迎えられた金栗はみんなの前をゆっくり走って、ゴールインした。競技場にアナウンスがあった。「ミスター・カナグリ、ニッポン。ゴールイン。時間は55年…これでストックホルム大会は全部の競技を終わりました。」金栗は言った。「長い試合でした。始まってからゴールインまでに孫が5人できましたよ。」\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "An elderly Japanese marathon runner in plain running clothes smiles as he finally crosses a finish ribbon in a quiet stadium, friendly spectators applaud, evokes a lifetime-delayed finish. No Olympic rings or logos.",
+      "originalFile": "exec-2647e82f-a570-4cec-9867-5485a55cf9a9.png",
+      "sha256": "286b990dc8c1c130ccb04b0e265df805f86832ef11ff25bf66972b64d5f1f7e7",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-38",
+      "src": "/reading/covers/minna-topikku-38-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第38課 消したいもの",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: An imaginative friendly eraser gently erases a small gray thought-cloud of an embarrassing school memory beside a thoughtful student filling out a questionnaire, metaphorical worries, no violence or bodies disappearing.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第38課 消したいもの\n Reading content for disambiguation, DO NOT print the passage: 「あなたがいちばん消したいものは何ですか。」鉛筆や消しゴムを作っている会社が日本人1,000人にアンケートをした。いろいろな答えがあった。\nいちばん多いのは男の人も女の人も今までにした恥ずかしいことだった。恥ずかしいことを消したいと思う人は100人以上いた。\n恥ずかしいことの中には「授業中、寝てしまって、寝言を言って、みんなに笑われた。」「学校の大切な式で司会をしたとき、ズボンのチャックが開いていた。」「雨の日に道を歩いていて、マンホールに落ちてしまった。たくさんの人が見ていた。」など、若い人の例が多い。年を取ると、恥ずかしいことがたくさんあって、きっと思い出すのが大変なのだ。\n男の人が消したいもので2番目に多いのが銀行や人から借りたお金、3番目が悪い政治家だった。女の人の答えで2番目に消したいのは顔にあるにきびやしみなどで、3番目は体の脂肪だった。学校に通っている子どもたちがいちばん消したいのは学校の成績、次に入学試験、3番目が恥ずかしいことだった。\nほかに「今までの人生」「病気」「年」「失恋」などの答えもかなりあった。また、「禁煙の約束」「主人のゴルフの予定」「結婚の約束をした恋人」「嫌いな課長の髪」など、おもしろい答えもいろいろあった。\n何でも消せる消しゴムを発明したら、きっとたくさん売れるだろう。でも、気をつけたほうがいい。「嫌いな人」を消したいと思っている人もいる。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "An imaginative friendly eraser gently erases a small gray thought-cloud of an embarrassing school memory beside a thoughtful student filling out a questionnaire, metaphorical worries, no violence or bodies disappearing.",
+      "originalFile": "exec-8292918a-e9ac-4f27-a580-cc55f82d1668.png",
+      "sha256": "197ce30b94bb774c72f88f79ec504fd426f9a984b98b64cdfe14bd3c52f89d23",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-39",
+      "src": "/reading/covers/minna-topikku-39-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第39課 タイタニック",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A historically recognizable early twentieth-century four-funnel ocean liner on a calm North Atlantic night, distant iceberg and stars, dignified historical illustration. No collision, no people in water, no distress or brand lettering.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第39課 タイタニック\n Reading content for disambiguation, DO NOT print the passage: タイタニックは船の名前です。1911年にイギリスで造られました。そのころ造られた船の中ではいちばん大きくて、すばらしくて、絶対に沈まない船だと言われました。\n1912年4月10日昼12時にイギリスのサザンプトンを出て、ニューヨークに向かいました。5日目の4月14日23時45分、タイタニックは氷山にぶつかりました。初めはだれも船が沈むとは思いませんでした。そして船が沈むのを知ったとき、船の上でいろいろなドラマが生まれました。\n船には十分なボートがなかったので、まず女の人と子どもが乗りました。ある女の人は夫と別々になりたくなかったので、ボートに乗りませんでした。ある男の人は早くボートに乗りたくて、けんかをしました。乗れない人はお祈りをして、最後の時を待ちました。楽団の人は最後まで弾くのをやめませんでした。\n2時間ぐらいあとで、近くにいた船が助けに来ました。タイタニックには2,212人の人が乗っていましたが、助けられたのは705人だけでした。その中に日本人の男の人が1人いました。1,507人の人と船は北の冷たい海の底に沈みました。\n助けられた人の中には、事故のショックでその後病気になったり、離婚したり、自殺したりした人が少なくなかったと言われています。\n1985年9月、タイタニックはロバート・D・バラードのグループによって3,800メートルの海の底に沈んでいるのが発見されました。しかし、彼らはタイタニックを引き上げないでそのままにしておきました。タイタニックは今も静かな海の底にあります。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A historically recognizable early twentieth-century four-funnel ocean liner on a calm North Atlantic night, distant iceberg and stars, dignified historical illustration. No collision, no people in water, no distress or brand lettering.",
+      "originalFile": "exec-9d25d3a8-719d-4093-9b85-dce00dd823d8.png",
+      "sha256": "63d300006860763cbd0ef8a6eaa08b986980be7fd854f7a4f59ed8f38c090d6c",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-40",
+      "src": "/reading/covers/minna-topikku-40-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第40課 常識",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A Brazilian homestay guest and Japanese host mother kindly discuss different household customs at a warm kitchen table, a towel and cup of tea nearby, subtle thought bubbles of a warm bathroom and winter house; fully clothed.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第40課 常識\n Reading content for disambiguation, DO NOT print the passage: わたしのうちに今、ブラジルのアナさんがホームステイしています。アナさんがかぜをひいたとき、母は「かぜなんだから、シャワーを浴びたり、おふろに入ったりしたらだめよ。」と言いました。\nアナさんは「どうしていけないかわかりません。病気のときは清潔が大切だし、わたしのうちでは熱が下がるようにシャワーを浴びたり、ぬるいお湯に入ったりします。」と言いました。それを聞いて、わたしたちはびっくりしました。\n熱があったり、かぜをひいたりしているときは、おふろに入らないほうがいいと信じていたからです。学校で友達に聞いてみましたが、みんな「おふろは入らないほうがいいと思うよ。」と言いました。どうしてそう思うか、聞きました。「常識だよ。子どものときから、いつも言われたよ。」わたしはどうしてそんな常識ができたか、調べてみました。\n昔、日本の家は冬とても寒かったので、熱いおふろに肩まで入って体を温める習慣ができました。熱いおふろは気持ちがいいですが、長く入ると、疲れます。体の調子が悪いとき、おふろに入って疲れると、病気がひどくなります。それで、かぜのときや熱があるときは、おふろに入ってはいけないと思うようになりました。\n今は家の中も暖かいし、シャワーもあるし、ほとんど問題はありませんが、昔の常識のとおりにしている人が多いのです。\n食べ物について昔から言われている常識もあります。「うなぎと梅干し」「すいかとてんぷら」などはいっしょに食べると、おなかをこわすと言われています。医学的に正しいものはほとんどないのですが、多くの人がまだ信じています。\n生活が変わっても、昔の常識をそのまま信じているのは変です。時々その常識が正しいかどうか、どうしてその常識ができたか、考えてみたほうがいいでしょう。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A Brazilian homestay guest and Japanese host mother kindly discuss different household customs at a warm kitchen table, a towel and cup of tea nearby, subtle thought bubbles of a warm bathroom and winter house; fully clothed.",
+      "originalFile": "exec-54ab0789-ee49-4fe2-a959-3d99d2626525.png",
+      "sha256": "01e6c4c07241c16563186f349b648996f5b77afa390e4bcc62eaeb9a2364665e",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-41",
+      "src": "/reading/covers/minna-topikku-41-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第41課 ロボットといっしょ",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A kindly older Japanese adult at home interacts with a friendly small original companion robot shaped like a simple rounded bear, robot helps bring a tray, warm sunlit domestic scene.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第41課 ロボットといっしょ\n Reading content for disambiguation, DO NOT print the passage: 日本では最近一人暮らしの人が増えている。また、子どもの数が少なくなって、一人で生活するお年寄りが多くなっている。一人の生活は寂しいし、それに大変だ。世話をしてくれる人がいないので、何でも全部自分でしなければならない。\nそれで、いろいろなロボットが作られている。ペットになったり、お手伝いをしたりするロボットだ。\nある会社は犬のロボットを作った。この犬のロボットは頭がよくて、教えてやると、いろいろ覚える。いっしょに遊べるし、うちへ帰ると、この犬が迎えてくれる。\nまた、ある会社はくまのロボットを作った。このロボットは簡単な話ができて、目でいろいろな気持ちが表現できる。そして、いつも飼い主の健康のデータを体の中のコンピューターに入れておく。\n例えば、飼い主が手でくまのロボットに触ると、このくまは飼い主の体の調子がわかるので、そのデータをコンピューターに入れる。くまのロボットが病院にデータを送ってくれるから、飼い主の体の調子がとても悪いときは、医者が診に来てくれる。\n犬もくまもロボットなので、食べ物をやったり、体を洗ってやったり、散歩に連れて行ってやったりしなくてもいい。ロボットといっしょに住むと、家族がいない人は寂しくないし、お年寄りや忙しい人は楽でいいかもしれない。\nところで、ペットが死んだら、お墓を作ってやる人がいる。ロボットも壊れてしまったら、飼い主はお墓を作ってやるだろうか。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A kindly older Japanese adult at home interacts with a friendly small original companion robot shaped like a simple rounded bear, robot helps bring a tray, warm sunlit domestic scene.",
+      "originalFile": "exec-f3b62b09-02d8-431a-9af6-8978f41b2017.png",
+      "sha256": "3fb542e1c35dcca6b2fb1520aea2a83a7e74ac5a0d8db950193dafd31e1ab607",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-42",
+      "src": "/reading/covers/minna-topikku-42-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第42課 肉を食べると",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A thoughtful gentle environmental food illustration: a plate with a modest portion of meat, grains and vegetables in foreground, a peaceful cow pasture and intact forest beyond, shows connection between food and land; no slaughter or harm.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第42課 肉を食べると\n Reading content for disambiguation, DO NOT print the passage: 世界中の人が食べる肉の量は毎年増えている。日本でも魚や野菜より肉が好きな子どもが多い。\n肉を食べるために、たくさんの動物が飼われている。今、牛や羊や豚、鶏などは世界の人口の3倍もいる。地球の土地の半分は牛や羊が使っているのだ。\n牛や羊をたくさん飼えば飼うほど、新しい草地が必要になる。それで、草地を作るために、世界中の森の木が切られている。中央アメリカでは1960年から90年までに森の3分の1以上が消えてしまった。森が少なくなると、地球は暖かくなる。\nまた、いろいろな動物のえさに麦やとうもろこしがたくさん使われる。世界中の麦やとうもろこしの約40%は牛や豚、鶏などが食べている。アメリカでは70%が動物のために使われる。\n水やエネルギーも必要だ。アメリカでは1人が1年に食べる肉（112kg）を作るのに、石油190リットルのエネルギーと同じエネルギーが使われている。そして、牛肉を1kg作るのに、3,000リットル以上の水を使う。テキサスやカリフォルニアなど雨が少ない土地で牛を飼うからだ。\nヨーロッパや日本では1kgの肉のために、アメリカ以上のえさやエネルギーが使われる。日本では日本人が好きな軟らかい牛肉を1kg作るために、アメリカの2倍の麦などのえさが使われている。\n世界の人口の約20%の人は食べる物がない。肉をたくさん食べるのをやめれば、食べる物がない人たちに麦やとうもろこしを送ることができる。人と地球を守るために、何をしたらいいか、考えなければならない。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A thoughtful gentle environmental food illustration: a plate with a modest portion of meat, grains and vegetables in foreground, a peaceful cow pasture and intact forest beyond, shows connection between food and land; no slaughter or harm.",
+      "originalFile": "exec-ff33c15b-dbd2-436a-a3aa-58681ea218af.png",
+      "sha256": "5ebe9e74cba63756f24fb88ea4496ca5204524b247cd30993cb7556d9446f8cb",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-43",
+      "src": "/reading/covers/minna-topikku-43-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第43課 お元気ですか",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A Japanese traveler writes an email with travel photographs: a Galapagos giant tortoise on a rocky island and a healthy orangutan in a lush forest pictured in the photographs, theme of letters and animal conservation.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第43課 お元気ですか\n Reading content for disambiguation, DO NOT print the passage: 〈田中 博からのメール〉寒いですね。お元気ですか。お正月はいかがでしたか。僕はガラパゴスへ行って、カメを見て来ました。カメが大好きなんです。それに、4月に会社に入ったら、長い旅行はできないでしょう？ ちょっと遠いけど、頑張って行って来ました。\nところで、この間テレビや新聞でオランウータンのことがニュースになりましたね。あれは僕のうちの隣の人のことだったんですよ。隣の人、ペット屋からオランウータンの赤ちゃんを買ったんです。それがインドネシアから密輸入されたオランウータンだったので、インドネシアに戻されてしまったんです。\n隣の人、次にワニを飼いたいと言っていますが、僕はよくないことだと思います。新聞には近い将来、世界中の珍しい動物がいなくなりそうだと書いてあるでしょう？ もっと厳しい規則が必要だと思います。\nこちらは今晩から雪が降りそうです。おばさん、かぜをひかないように、気をつけてください。健太君、未来ちゃん、おじさんにもよろしく言ってください。田中 博\n〈佐藤朝子からの返信〉博君、メールをありがとう。こちらは少しずつ暖かくなって、もうすぐ梅が咲きそうです。ガラパゴス旅行の写真を見ました。とても楽しそうで、卒業するまえに、いい思い出ができて、よかったですね。\nカメのことですが、この間、隣の家のペットがうちへ入って来て、びっくりしました。とても大きいカメだったので、子どもたちが泣いて、騒いで、大変でした。もしかしたら、ガラパゴスのカメかもしれませんね。カメもちょっと悲しそうでした。ふるさとに戻してあげたいですね。卒業試験が終わったら、一度遊びに来てください。\n健太と未来も楽しみにしています。佐藤朝子\n追伸：お正月に撮った家族の写真を送ります。健太も未来も大きくなったでしょう？\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A Japanese traveler writes an email with travel photographs: a Galapagos giant tortoise on a rocky island and a healthy orangutan in a lush forest pictured in the photographs, theme of letters and animal conservation.",
+      "originalFile": "exec-a48f42fb-de83-47ba-8585-e173755ed954.png",
+      "sha256": "c946fca69c398cbfaaaea2a52f16aad0afd880342953545a8952c89d036c190e",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-44",
+      "src": "/reading/covers/minna-topikku-44-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第44課 カレー",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A richly colored close view of Japanese curry rice on a white plate: golden brown curry with potatoes, carrots and vegetables next to white rice, a family kitchen in soft background, appetizing warm light.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第44課 カレー\n Reading content for disambiguation, DO NOT print the passage: カレーライスを食べたことがありますか。日本のカレーライスは白いごはんの上にカレーをかけて食べます。このカレーはインド料理だと日本人は思っています。\nカレーは明治時代にイギリスから日本に紹介されました。18世紀にインドでカレーの作り方を覚えたイギリス人が国へ帰って作りました。インドのカレーは辛すぎましたから、イギリス人は作り方を変えて、食べやすくしました。日本人はこのイギリスの作り方を習いました。\n今のカレーには、いろいろな野菜が入っていますが、明治時代のカレーには入っていませんでした。肉は牛肉などのほかに、エビやカエルを使いました。値段も高すぎましたから、普通の人はあまり食べることができませんでした。\n大正時代になって、今と同じカレーになりました。また材料のカレー粉を輸入しないで日本で作れるようになって、値段も安くなりました。肉や野菜がたくさん入ったカレーはとても栄養がありますから、軍隊でも作りました。軍隊でカレーを食べた人たちが、うちでもカレーを作って食べました。それで日本中でカレーを食べるようになったと言われています。\n1960年代にインスタントのカレールウができて、ずっと作りやすくなりました。値段も安くなりました。それで、カレーを食べる人が増えました。\n今はいろいろなタイプのカレーがあります。カレーパン、カレーうどんなど、カレーを使った食べ物も人気があります。\nアメリカのスーパーでは日本のカレールウをたくさん売っています。あるインド人はそれを買って食べてみました。「うん、うまい。日本のカレーも悪くない。」と言って、国へ買って帰りました。日本のカレーは日本料理なのです。\nおいしくて、安くて、簡単に作れる日本のカレー。あなたも今晩はカレーにしませんか。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A richly colored close view of Japanese curry rice on a white plate: golden brown curry with potatoes, carrots and vegetables next to white rice, a family kitchen in soft background, appetizing warm light.",
+      "originalFile": "exec-29c2e597-1f4e-41df-80b4-595ddd21570e.png",
+      "sha256": "629468bde3ab67eb37d714939fa24530083460bf6bd0c2b10a73b3bf0bb021bf",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-45",
+      "src": "/reading/covers/minna-topikku-45-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第45課 119番に電話をかける",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A calm adult phones emergency services from a safe sidewalk while an ambulance approaches in the background and a responder listens in a small inset; no injury, no distress, no printed emergency numbers or logos.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第45課 119番に電話をかける\n Reading content for disambiguation, DO NOT print the passage: 急に病気になったり、大きなけがをしたりした場合は、すぐ119番に電話をかけて、救急車を呼ばなければなりません。しかし、電話をしたのに、うまく話せなくて、時間をむだにしてしまう場合があります。\n消防署で、こんな話を聞きました。「ある日、119番の電話がありました。女の人が『赤ちゃんが、赤ちゃんが』と言いながら泣いているんです。でも、赤ちゃんがどうしたのか、救急車はどこへ行けばいいのか、わかりません。『大丈夫ですから、落ち着いてください』と言って、やっと住所と名前を聞くことができましたが、救急車の出発が少し遅れてしまいました。急に家族が倒れたり、けがをしたりすると、たいていの人はびっくりして、ちゃんと話せなくなるんですね。」\nこんなとき、どうすれば電話で必要なことをきちんと伝えることができるか、消防署の人に聞いてみました。大切なことは次の4つです。\n①まず、病気か火事か、言う。（病気の場合は救急車、火事の場合は消防車）\n②名前と住所を言う。\n③病院へ運ぶ人は男の人か女の人か、言う。年齢も言う。\n④様子を説明する。\n「電話のそばに、住所と名前、電話番号が書いてあるメモをはっておいてください。慌てていても、メモがあれば、それを読むことができます。気持ちも落ち着きますよ。」と、消防署の人はアドバイスしてくれました。\n非常の場合にうまく電話がかけられるように、準備しておきましょう。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A calm adult phones emergency services from a safe sidewalk while an ambulance approaches in the background and a responder listens in a small inset; no injury, no distress, no printed emergency numbers or logos.",
+      "originalFile": "exec-7589aa6d-6894-4915-99a6-22213fdf7063.png",
+      "sha256": "3294703581f3a2e94697913527e9d2bab91bdd4b8440459d682f72ad00c88703",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-46",
+      "src": "/reading/covers/minna-topikku-46-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第46課 いとこの長靴",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A small fully clothed child in bright hand-me-down rubber rain boots sits safely inside a friendly Japanese police box, a kind officer offers bread while parents arrive relieved; no danger or punishment.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第46課 いとこの長靴\n Reading content for disambiguation, DO NOT print the passage: 僕は3歳のとき、パトカーに乗ったことがあります。冬のある日の午後でした。友達の健ちゃんの家へ遊びに行こうと思いました。母は弟の世話で忙しそうでしたから、僕は「健ちゃんのうちへ行く。」と言って一人で出かけました。\nお古の長靴をはいていました。いとこが大きくなって、はけなくなったので、くれたのです。もらったばかりで、うれしかったのをよく覚えています。\n健ちゃんのうちは隣の建物の5階で、建物は入り口が4つもありました。ぼくは何回も遊びに行ったことがあるのに、どれかよくわかりませんでした。\n「右から2つ目の入り口のはずだ」と思って、5階まで頑張って登りました。ドアをノックしましたが、ドアを開けた女の人は全然知らない人でした。「健ちゃんと遊ぶ。」と言いましたが、その人は健ちゃんを知りませんでした。ここに引っ越したばかりだったのです。\n名前を聞かれたので、「みのる」と答えました。家はどこか、父の名前は何か聞かれましたが、僕は答えられませんでした。女の人は僕の服や長靴を調べて、長靴の中にいとこの名前が書いてあるのを見つけました。でもその名前は僕が言ったのと違うし、住所もないので、女の人は僕を近くの交番へ連れて行きました。\n警官が名前とりうちを聞きました。僕は名前を教えましたが、警官も長靴の名前を見て、信じてくれませんでした。僕はパトカーで警察署へ連れて行かれました。ほかの警官がまた同じ質問をしましたが、僕はもう何も答えませんでした。\n5時ごろやっと両親が来ました。僕はテレビを見ながら、警官がくれたパンを食べているところでした。両親の顔を見て、大きな声で泣いてしまいました。\n母は健ちゃんのうちへ迎えに行きましたが、僕がいなかったので、びっくりしました。それで警察に連絡したのです。両親は警官にしかられました。\n僕はそれからしばらくパトカーに乗ったことが自慢でした。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A small fully clothed child in bright hand-me-down rubber rain boots sits safely inside a friendly Japanese police box, a kind officer offers bread while parents arrive relieved; no danger or punishment.",
+      "originalFile": "exec-ec381fe5-2679-485b-9f48-f0e5c98cdd1e.png",
+      "sha256": "b54a68d72530157c7e205bf3f1449138668432899e0fafb1601e564445cac661",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-47",
+      "src": "/reading/covers/minna-topikku-47-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第47課 空を飛ぶ自動車",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A charming retro-futuristic flying car with clearly visible wheels and compact vertical-lift propellers hovers safely above a Japanese city street, inspired by an early flying-car concept, no brand logo.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第47課 空を飛ぶ自動車\n Reading content for disambiguation, DO NOT print the passage: 空を飛ぶ自動車が欲しいと思ったことはありませんか。そんな車はないと思うかもしれませんが、実はあるのです。\nアメリカのある会社は、ほんとうに空を飛べるスカイカーを作っているそうです。この会社は垂直に飛べる飛行機の技術を持っています。\n今作っているスカイカーは4人乗りと1人乗りの2種類あるそうです。もちろん、道を走るとき邪魔になる羽は付いていません。道が込んでいたら、そのまま空へ上がったり、すいている場所まで飛んだりすることができるそうです。普通の人が乗るために作っていますが、パトカーにも使おうと思っているようです。\n売るためには、まだいろいろ問題がありますが、もし買えるようになったら、おもしろいですね。\nスカイカー（M400）の仕様：長さ5.5m×幅2.7m×高さ1.8m。乗れる人4人。いちばん速い速度624km/時間。飛べる距離1440km。ガソリン1リットルで走れる距離6.3km。エンジン960馬力。垂直に上がれる、下がれる。ガソリンが使える。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A charming retro-futuristic flying car with clearly visible wheels and compact vertical-lift propellers hovers safely above a Japanese city street, inspired by an early flying-car concept, no brand logo.",
+      "originalFile": "exec-a2cc2f95-bbd0-4039-9058-58a16e932133.png",
+      "sha256": "3dbc98dcece9032fc39ade92f373f9e56fd9b2a385e13c5033c3444cc4dacb7a",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-48",
+      "src": "/reading/covers/minna-topikku-48-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第48課 竹取物語",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: Princess Kaguya in graceful fully clothed traditional robes gazes toward a luminous full moon beside a bamboo grove, tiny glowing bamboo stalk and elderly bamboo cutter far behind, lyrical Japanese folktale atmosphere.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第48課 竹取物語\n Reading content for disambiguation, DO NOT print the passage: 昔、ある所におじいさんとおばあさんが住んでいました。おじいさんは山から竹を取って来て、いろいろな物を作って、売っていました。\nある日、おじいさんは不思議な光を出している竹を見つけて、切りました。中には小さな、かわいい女の子がいました。子どもがいないおじいさんとおばあさんはとても喜んで、女の子に「かぐや姫」という名前をつけて、大切に育てました。かぐや姫はどんどん大きくなって、とてもきれいになりました。\n美しいかぐや姫のことを聞いて、男たちが結婚を申し込みに来ました。「どうぞ、かぐや姫と結婚させてください。」おじいさんはかぐや姫に男たちの気持ちを伝えましたが、かぐや姫は結婚したくないと言いました。\nしかし、5人の男があきらめなかったので、「わたしがお願いした物を探して来た人と結婚します。」と言って、男たちを遠い国へ行かせました。かぐや姫が男たちに頼んだ物はとても珍しくて、探すのが大変でした。\n1人はインドへ仏の石の鉢を探しに行きました。1人は東の海にある山へ行って、宝石でできた木の枝を取って来なければなりませんでした。1人は絶対に燃えないねずみの皮の着物を探しに中国へ行きました。1人は竜の首の玉を、1人はつばめが持っている珍しい貝を取って来なければなりませんでした。しかし、3年過ぎても、だれも頼んだ物を持って来ることができませんでした。無理なことをして、病気になった男や死んでしまった男もいました。\n天皇もかぐや姫が好きになり、妻にしたいと思いました。何回も手紙で気持ちを伝えましたが、「はい」と言わせることはできませんでした。\nそして、また3年が過ぎて、夏になりました。かぐや姫は毎晩月を見て泣くようになりました。「かぐや姫、どうしたの？」「わたしはこの世界の者ではありません。月の世界から来たのです。次の満月の晩に月へ帰らなければなりません。それで、とても悲しいのです。」\nびっくりしたおじいさんは天皇に「かぐや姫を帰らせないでください。」とお願いしました。満月の夜、天皇はたくさんの兵隊におじいさんの家を守らせました。しかし、夜中に家の周りは不思議な光でいっぱいになって、兵隊たちは何も見えなくなりました。月から車が迎えに来たのです。かぐや姫が乗った月の車は空を飛んで行きました。\nところで、かぐや姫は帰るときに、おじいさんたちに贈り物をしました。それは「不死の薬」でした。しかし、おじいさんとおばあさんはとても悲しんで、薬を飲まないで、死んでしまいました。\n天皇はかぐや姫がいない世界で生きていても、意味がないと思って、高い山の上で薬を焼かせました。それから、その山は「不死の山」から「富士の山」、そして「富士山」という名前になったのです。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "Princess Kaguya in graceful fully clothed traditional robes gazes toward a luminous full moon beside a bamboo grove, tiny glowing bamboo stalk and elderly bamboo cutter far behind, lyrical Japanese folktale atmosphere.",
+      "originalFile": "exec-696b3ac2-2fc4-471f-ab4c-ed6208ff3055.png",
+      "sha256": "c348ab7943a9a27697327a35e8a37fed9495ec09351f0bd2df6a81b72f9662cb",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-49",
+      "src": "/reading/covers/minna-topikku-49-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第49課 人生",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A warm narrative of life's milestones as one flowing composition: young newlyweds, a middle-aged author writing a book, and the same couple elderly together in a garden; respectful optimistic life journey, no funeral imagery.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第49課 人生\n Reading content for disambiguation, DO NOT print the passage: 〈結婚式のスピーチ〉では、新郎新婦をご紹介いたします。新郎の宝田太郎さんは1971年に京都でお生まれになりました。ことし29歳でいらっしゃいます。1993年にさくら大学を卒業なさって、アップル銀行に入られました。銀行に入られて2年目にアメリカの大学に留学なさいました。学生時代は相撲をなさっていて、料理もお上手だそうです。\n新婦の花子さんは1965年にニューヨークでお生まれになり、パリ、ロンドン、モスクワで子ども時代を過ごされました。国際人でいらっしゃいます。ご趣味はいろいろなものをデザインすることで、特に帽子のデザインがお好きだそうです。いつかご自分の店を持ちたいとおっしゃっています。\n〈退職のスピーチ〉宝田部長はきょう退職なさいます。銀行に入られてから25年。世界中のいろいろな支店にお勤めになりました。働きながら見たこと、考えたことをお書きになり、本を出されました。書きたいことがまだまだあるので、書く時間を作るために、この度銀行をやめる決心をなさいました。デザイナーの花子夫人も賛成なさっているそうです。\n宝田さんの新しいご出発をお祝いし、ご成功をお祈りして、乾杯！\n〈結婚50周年のスピーチ〉宝田君、花子さん、ご結婚50周年おめでとうございます。「50年」と口で言うのは易しいですが、ほんとうに長い年月です。50年間いろいろなことがあったでしょう。たぶんけんかもなさったと思います。\nこれからも健康に気をつけて、お二人で人生を楽しみながら、60周年、70周年をお迎えください。乾杯！\n〈葬儀のスピーチ〉宝田さん、どうしてこんなに急にいってしまわれたのですか。何を話せばいいか、ことばが見つかりません。たぶん去年先にいかれた奥様にお会いになりたくて、急がれたのですね。わたしたちはとても寂しいですが、宝田さんは今ごろ奥様とお会いになって、いろいろなお話をなさっているのでしょう。\nどうぞ安らかにお眠りください。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A warm narrative of life's milestones as one flowing composition: young newlyweds, a middle-aged author writing a book, and the same couple elderly together in a garden; respectful optimistic life journey, no funeral imagery.",
+      "originalFile": "exec-c4ba1538-2c98-4e2a-80ba-9279ff50bf52.png",
+      "sha256": "c284dbc7c5f8096f4f31289f96714c098eda3d08b85335239f80ec50ffa1d68f",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "minna-topikku-50",
+      "src": "/reading/covers/minna-topikku-50-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Minna Topikku 25 · 第50課 紫式部に聞く",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A graceful Heian-era Japanese woman writer inspired by Murasaki Shikibu sits in layered traditional robes at a low writing desk with an ink brush and scroll, a modern interviewer listening politely at the side, literary time-travel interview.\n Lesson title for semantic context, DO NOT print it: Minna Topikku 25 · 第50課 紫式部に聞く\n Reading content for disambiguation, DO NOT print the passage: 〈司会〉皆さん、こんにちは。「タイム・マシン」の時間です。きょうは紫式部さんをお迎えしました。紫式部さんは世界で初めての長い小説「源氏物語」をお書きになった方です。\n〈司会〉では、お伺いします。紫式部さんは源氏物語をお書きになったとき、1,000年後も読まれると思われましたか。\n〈紫式部〉いいえ、今の人気にびっくりしております。漫画やミュージカルになっているそうですね。\n〈司会〉どうして1,000年後の今も人気があると思われますか。\n〈紫式部〉いろいろな読み方ができるからだと思います。この小説のテーマは愛ですが、昔も今も愛について人の考え方や気持ちは変わりません。また、平安時代の政治や文化、習慣を知ることができます。\n〈司会〉「源氏物語」が外国語に翻訳されているのをご存じですか。\n〈紫式部〉いいえ、存じませんでした。\n〈司会〉英語、フランス語、ドイツ語、イタリア語、ロシア語、中国語に翻訳されています。\n〈紫式部〉そうですか。でも、外国語で読まれた方は、できればもう一度、今の日本語で読んでくだされば、もっといいと思います。\n〈司会〉ところで、2000年に紫式部さんと源氏物語をデザインした二千円札が作られたのをご存じですか。\n〈紫式部〉はい、存じております。でも、絵が小さくて、私の顔がよく見えないのが残念でございます。\n〈司会〉ご家族を紹介していただけますか。\n〈紫式部〉私は20代の終わりごろ結婚いたしました。夫は藤原宣孝と申します。結婚してすぐ夫は九州に転勤になりましたが、私はいっしょに参りませんでした。頭がよくて、おもしろい人でしたが、2年後に病気で死んでしまいました。娘が1人おります。\n〈司会〉それからどうなさいましたか。\n〈紫式部〉天皇の奥様に和歌などをお教えする仕事をいたしました。\n〈司会〉働きながら「源氏物語」を書かれたのですね。\n〈紫式部〉はい。仕事を始めるまえから書いておりましたが、働くようになってからも続けました。\n〈司会〉キャリアウーマンですね。今のキャリアウーマンで、だれかお会いになりたい方がいらっしゃいますか。\n〈紫式部〉はい。日本の女性で初めて宇宙に行かれた向井千秋さんにぜひお目にかかりたいです。\n〈司会〉そうですか。今度機会があれば、式部さんと千秋さんの対談をこの番組でお願いしたいです。きょうはどうもありがとうございました。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A graceful Heian-era Japanese woman writer inspired by Murasaki Shikibu sits in layered traditional robes at a low writing desk with an ink brush and scroll, a modern interviewer listening politely at the side, literary time-travel interview.",
+      "originalFile": "exec-ca9fcacc-f51f-4f37-a415-454da2c7b774.png",
+      "sha256": "e59efd0c1e5928e2393e55239e9f8e5c2e90b42155f7993d641d31784726cc9b",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-blog",
+      "src": "/reading/covers/n4-blog-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Đề đọc hiểu N4 - Blog",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A warm Japanese seasonal gift-giving scene: a young woman offers a small box of chocolates, another small framed photograph gift sits on the table; cozy festive apartment, evokes the collection's first passage about Valentine's and gift customs.\n Lesson title for semantic context, DO NOT print it: Đề đọc hiểu N4 - Blog\n Reading content for disambiguation, DO NOT print the passage: ２月１４日は、日本ではバレンタインデーです。\nキリスト教の特別な日ですが、日本では、女の人が好きな人にチョコレートなどのプレゼントをする日になりました。\n世界にも同じような日があります。\nブラジルでは、６月１２日が「恋人の日」\nと呼ばれる日です。\nその日は、男の人も女の人もプレゼントを用意して、恋人におくります。\nブラジルでは、日本のようにチョコレートではなく、写真立てに写真を入れて、プレゼントするそうです。\nフィリピンのお正月はとてもにぎやかです。\n１２月３１日は、家族みんなが集まって、１２時になるのを待ちます。\n１２時になったら、いろいろなところで花火をします。\nたくさんの人が、大声で歌います。\n太鼓など楽器をならして、さわぐ人もいます。\nパーティーが大好きなフィリピンの人たちは、１２月のクリスマスから１月のお正月まで、毎日さわぎます。１年のはじめにパーティーをたくさんして、これから、１年頑張ろうという気持ちになります。\nリサさんは事務所で働いています。リサさんの机の上に、お菓子の箱と紙がおいてありました。\nリサさん\nこのお菓子は旅行のお土産です。\n今日はAB社の方が二人いらっしゃいますので、お茶と一緒に1つずつお出ししてください。\nお菓子は全部で１４個入っています。\n残ったお菓子はリサさん、チンさん、川田さん、大木さんで食べてくださいね。\n私は要りません。\n青山\nこれは、冷凍のすしの食べ方の説明です。\n外の袋から出して、中の袋にフォークで２～３個あなを開けてください。そして、電子レンジの500ワットで3分温めます。\nそのあと２０～３０分、そのままお待ちください。\nそれから、中の袋から出して召し上がってください。\n僕は一度、温泉に行ってみたいと思っていました。\n日本は、火山が多い国です。その火山の下、土の中で25℃以上になったお湯ができることがあります。それが温泉です。北から南まで日本中にあります。\n温泉には、体にいい成分が入っているそうです。昔から、人々は一日に何回も入って、体を温めながら、つかれをとったり病気を治したりしました。これは、自然からもらう大切なおくりものです。\n去年、親が日本に来た時、一緒に行きました。はじめは、42℃のお湯の熱さにおどろきました。\nでも、僕たちは、頑張ってお湯の中に入りました。\n僕は、それから何回か温泉に行きました。今では温泉が大好きになりました。広い温泉に入って外の景色をみるのは気分がいいです。\nレジ袋有料化のご案内\nいつも、ABCスーパーをご利用いただき、ありがとうございます。\n「環境にやさしく」をキーワードに、ABC スーパーは、社会のために頑張っています。\n今まで、レジ袋はお金をいただいていませんでしたが、10月1日から、1枚5円いただくことになりました。\nたくさんのレジ袋が、そのまま捨てられて、ゴミになっています。\n捨てられるレジ袋を少なくするために、環境にやさしいエコバッグをお使いください。\n7月1日から9月30日までエコバッグを特別に200円で売ります。赤、青、黄色の3色がございます。10月１日から1枚500円になります。エコバッグは軽くて丈夫なので、何度でも使えます。\n環境にやさしく、社会のために頑張っているABCスーパーを、これからもよろしくお願いします。\n2009年6月1日\nABCスーパー\n近所に本屋ができた。そこは壁いっぱいに本棚があって、真ん中にソファーとテーブルがあり、コーヒーも飲める。まるで喫茶店で本を読んでいるようだ。\n店を始めた中村さんは、自分の部屋にいるような本屋を作るのが夢だったそうだ。この近くには、いい本屋がなかったので、近所の人がその本やに集まるようになった。\n先週の日曜日は母の日でした。\n私は、日曜日は用事があったので、土曜日に母が好きな料理を作ってあげました。姉は仕事でパリに行っていたので、母にメールだけ送り、帰国したあと、パリで買ったバッグをあげました。\n弟は「なんでもしてあげます」と書いた紙を五あげました。母が弟に「じゃ、今度のテストでは１００点取ってくれる？」というと、弟は「あ、それは無理！」と答えました。\nあなたは使いたいものがいつもすぐに見つかりますか。見つからないという人は、それぞれのものの住所が決まっていないことが多いです。\n人に住所があるように、物にも住所を決めます。例えば、ペンは机の一番上の引き出し、鍵は玄関の横の棚というように、全部の小野を着あった場所に置くのです。\nそして、何かを使ったら、忙しくても必ず初めにあった場所に置きましょう。そうすれば、次に使いたいとき、すぐに見つけることができます。\n私が働いている保育園に、一歳のレイ君という男の子がいます。\nレイ君は、白雪姫（しらゆきひめ）の絵本が大好きです。\n私が白雪姫の絵本を読んであげると、悪い女王が怖い顔をしているページで、レイ君はいつも「ママ」\nと言って指をさします。\nある日、レイ君のお母さんに「レイ君は白雪姫の絵本を見ると、いつも「ママ」というんですよ」と話すと、お母さんはうれしそうに笑いました。どのページのことかは、言わないことにしました。\n「好きなことは仕事にしないほうがいい」という話を聞いたことがある。\n好きなことを仕事にしてしまうと、「やりたいことをやりたいときにだけやる」ということができなくなる。\nそれで、最後はそれが嫌いになってしまうというのだ。\nでも、私は好きなことを仕事にしたい。もし難しい問題が起きても頑張れると思うからだ。頑張り続けていたら前より上手になるだろう。好きなことがもっと上手になったら最高だ。\n日本では、多くの会社が１週間に２日休む。「１週間に３日休みたいですか」と聞いたら、「はい」より「いいえ」と答えた人のほうが多かったそうだ。\n休みが増えても仕事の多さは変わらない。\nだから、会社に残って仕事をしたり、家に仕事をもって帰ったりしなければならなくなると考えるのだろう。\nまた、パートタイムで働いている人は、休みが多ければ、給料が下がってしまう。\n日本には、長い休みを楽しむ文化が、まだないのかもしれない。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A warm Japanese seasonal gift-giving scene: a young woman offers a small box of chocolates, another small framed photograph gift sits on the table; cozy festive apartment, evokes the collection's first passage about Valentine's and gift customs.",
+      "originalFile": "exec-67b785d4-7122-43e1-b4fa-52a268a638ab.png",
+      "sha256": "e0c532d16fd4eb1da3508bc952d4ca111f6cdfca94e71a28dd898acf63414530",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-email-appointment-original",
+      "src": "/reading/covers/n4-email-appointment-original-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Email đổi lịch hẹn",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A young office worker composes a polite rescheduling email on a smartphone at a desk; through the window a Japanese train-station entrance and warm evening light evoke the meeting later that day.\n Lesson title for semantic context, DO NOT print it: N4 · Email đổi lịch hẹn\n Reading content for disambiguation, DO NOT print the passage: 田中さんへ\n明日の午後三時に駅で会う約束でしたが、仕事が長くなりそうです。\n申し訳ありませんが、午後五時に変えていただけませんか。\n駅の南口の前で待っています。都合が悪かったら、今日中にメールをください。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A young office worker composes a polite rescheduling email on a smartphone at a desk; through the window a Japanese train-station entrance and warm evening light evoke the meeting later that day.",
+      "originalFile": "exec-ea2e42ac-3fff-4787-9c42-c894b0df5a1c.png",
+      "sha256": "6cb3cbc879f2d0acb0d8e8bdc5dc7a9feb11931292dbeefd6fb64aa5dc14f64e",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-kosei",
+      "src": "/reading/covers/n4-kosei-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Đề đọc hiểu N4 - Kosei",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A friendly Japanese librarian reads an illustrated storybook to a small group of children in a bright welcoming library, layered bookshelves, cozy library corner.\n Lesson title for semantic context, DO NOT print it: Đề đọc hiểu N4 - Kosei\n Reading content for disambiguation, DO NOT print the passage: 石田さんは、川下図書館で働いています。\n本についての相談を受けたり、どこにどの本を置くのがいいか考えたりします。\nそれから、図書館の新聞によい本の紹介文を書いたり、小さな子どもたちに絵本を読んだりします。\n・教室のエアコンの温度は、夏は２５度、冬は２２度です。上げたり下げたりすることはできません。電源のボタン以外にはさわらないでください。\n・エアコンの使用中に窓を開けると、故障の原因になります。外の空気を入れたいときは、エアコンを消してから窓を開けてください。\n電気の安全チェックのご連絡\n明日、電気の安全チェックをします。朝１０時半から１２時まで、電気の止まる場所があります。\nエレベーターが動きません。マンションの１階入口のドアにも電気が来ませんから、開けたり閉めたりできません。チェックのあいだ、ドアは開けておきます。\n部屋の電気は止まりませんから、テレビやパソコンは使うことができます。部屋の電気は、別の日にチェックする予定です。\n最近、動物園では、お客さんに動物が動いているところを見せるために、新しい見せ方が考えられています。\nたとえば、Ａ動物園では、動物たちは自由に泳いだり、動いたり、飛んだりできるようになっていて、私たちはそれを近くで見ることができます。\nまた、昼は寝て、夜起きて動く動物を見せるために、特別な日を決めて、夜にお客さんが入れるようにした動物園もあります。\nこのように動物園はいろいろ変わってきています。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A friendly Japanese librarian reads an illustrated storybook to a small group of children in a bright welcoming library, layered bookshelves, cozy library corner.",
+      "originalFile": "exec-6386b88b-c12d-456c-9051-6eb23479bf23.png",
+      "sha256": "8dbb80ebd25174960aabed7a3652d6c7b3dce2452fd111638ed78540e99261e7",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-notice-class-original",
+      "src": "/reading/covers/n4-notice-class-original-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Thông báo thay đổi giờ học",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A teacher at a Japanese classroom entrance points to an analog clock showing two o'clock and a calendar notice while students carrying textbooks listen, warm afternoon sunshine.\n Lesson title for semantic context, DO NOT print it: N4 · Thông báo thay đổi giờ học\n Reading content for disambiguation, DO NOT print the passage: 日本語教室のお知らせ\n来週の水曜日は、先生の会議があるため、授業は午後二時から始まります。\nいつもの午前十時には教室に来ないでください。授業が終わる時間は午後四時です。\n教科書とノートを忘れないでください。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A teacher at a Japanese classroom entrance points to an analog clock showing two o'clock and a calendar notice while students carrying textbooks listen, warm afternoon sunshine.",
+      "originalFile": "exec-c6fd264e-61c7-4d0e-b697-55505d417abd.png",
+      "sha256": "5d52faf195d19f33ce071d219ed8251f80ecdf1f06a2c7e56279abe94dfb28c9",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-01",
+      "src": "/reading/covers/n4-practice-01-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Chiếc ô bỏ quên — 忘れたかさ",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A student retrieves a distinctive yellow umbrella from a Japanese library counter while a librarian checks the handle, rainy window in background.\n Lesson title for semantic context, DO NOT print it: N4 · Chiếc ô bỏ quên — 忘れたかさ\n Reading content for disambiguation, DO NOT print the passage: きのう、図書館にかさを忘れました。青いかさがたくさんあったので、すぐには見つかりませんでした。\n私のかさは外が青くて、中が黄色です。持つところには、小さいねこの絵があります。\n図書館に電話したら、係の人が「同じかさがあります。明日の午後六時までに取りに来てください」と言いました。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A student retrieves a distinctive yellow umbrella from a Japanese library counter while a librarian checks the handle, rainy window in background.",
+      "originalFile": "exec-bdff988c-f188-4c8d-a864-f26390a18f5e.png",
+      "sha256": "8822d1b6bf5735f918ef64a2d02e4efaf5e65f08743e391f6e78d454ad726cd8",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-02",
+      "src": "/reading/covers/n4-practice-02-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Lời nhắn ăn trưa — 昼ごはんのメモ",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: An office worker reads a handwritten lunch invitation note beside a reusable lunchbox and looks toward a bright Japanese cafe across the street; no legible text.\n Lesson title for semantic context, DO NOT print it: N4 · Lời nhắn ăn trưa — 昼ごはんのメモ\n Reading content for disambiguation, DO NOT print the passage: リーさんへ。きょうは新しい店でいっしょに昼ごはんを食べませんか。\n私は十二時まで会議があります。先に行って、入口に近い席で待っていてください。\n店は会社の前ではなく、本屋のとなりです。もしお弁当を持って来ていたら、あしたにしましょう。返事はメールでお願いします。　山田\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "An office worker reads a handwritten lunch invitation note beside a reusable lunchbox and looks toward a bright Japanese cafe across the street; no legible text.",
+      "originalFile": "exec-be6b0767-cc71-40de-a71d-26d89bcda6ef.png",
+      "sha256": "48d235ce24ad6f049231c3e618582afc20161832d266fb63d5f4dd12b49b44b2",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-03",
+      "src": "/reading/covers/n4-practice-03-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Giữ yên tĩnh trong ký túc xá — りょうでのお願い",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A considerate student in a cozy dorm room puts on headphones at night while a neighbor sleeps peacefully beyond a thin wall, soft indigo palette.\n Lesson title for semantic context, DO NOT print it: N4 · Giữ yên tĩnh trong ký túc xá — りょうでのお願い\n Reading content for disambiguation, DO NOT print the passage: りょうに住んでいるみなさんへ。最近、夜、音楽の音が大きくて眠れないという人がいます。\n午後十時から午前七時までは、音楽を聞くときにヘッドホンを使ってください。\n友だちと話すときも、小さい声でお願いします。休みの日も同じです。みんなが気持ちよく生活できるように、気をつけましょう。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A considerate student in a cozy dorm room puts on headphones at night while a neighbor sleeps peacefully beyond a thin wall, soft indigo palette.",
+      "originalFile": "exec-5309f884-1ad1-4c63-801f-61a3608dfc55.png",
+      "sha256": "5b4358ed0864c1c5b921b115088c2b3b53b807c017eafd9f4c11a977db524811",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-04",
+      "src": "/reading/covers/n4-practice-04-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Nhận lại bưu kiện — 荷物を受け取る",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A parcel courier hands a small cardboard package to a customer at a Japanese delivery counter, customer presents an identity card, friendly service scene.\n Lesson title for semantic context, DO NOT print it: N4 · Nhận lại bưu kiện — 荷物を受け取る\n Reading content for disambiguation, DO NOT print the passage: きょうの午後、配達の人が来ましたが、私は家にいませんでした。ドアのところに紙が入っていました。\n紙には「もう一度届けてほしい人は、電話してください。店で受け取る人は、この紙と名前がわかるものを持って来てください」と書いてありました。\n私はあしたから旅行なので、きょう、仕事のあとで店へ行くことにしました。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A parcel courier hands a small cardboard package to a customer at a Japanese delivery counter, customer presents an identity card, friendly service scene.",
+      "originalFile": "exec-3e337d7a-2923-417f-beeb-6d9bf2a7d3e3.png",
+      "sha256": "e9f5fd80056cc2bfa18f5a4f5e95a1a18bfbaedda7d4954b29b32aaae30a6370",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-05",
+      "src": "/reading/covers/n4-practice-05-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Đổi phương tiện đến trường — 電車が止まった朝",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A student checks a phone service notice on a Japanese station platform and heads toward a replacement bus at a nearby stop, cloudy morning.\n Lesson title for semantic context, DO NOT print it: N4 · Đổi phương tiện đến trường — 電車が止まった朝\n Reading content for disambiguation, DO NOT print the passage: 今朝、駅へ行くと、電車が止まっていました。駅の人は「九時ごろ動く予定です」と言いました。\n学校の試験は九時に始まるので、電車を待つことができません。\n駅の前からバスに乗れば、四十分で学校に着きます。タクシーより時間はかかりますが、お金があまりなかったので、バスを選びました。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A student checks a phone service notice on a Japanese station platform and heads toward a replacement bus at a nearby stop, cloudy morning.",
+      "originalFile": "exec-fbf1d8b4-ddb6-4bcd-ad25-20273f76bd3d.png",
+      "sha256": "4c20c43d7c8a5b2c1bc8c4aa8cdc976e66c4505974a4a9d291f8a014ccec8bd1",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-06",
+      "src": "/reading/covers/n4-practice-06-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Nhờ sửa ba lô — かばんを直す",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: Two friends at a small work table repair a blue backpack with a loose shoulder strap using a sewing kit, cheerful practical cooperation.\n Lesson title for semantic context, DO NOT print it: N4 · Nhờ sửa ba lô — かばんを直す\n Reading content for disambiguation, DO NOT print the passage: ミンさんへ。先週買ったかばんのひもが取れてしまいました。\n店に聞いたら、直すのに一週間かかるそうです。でも、土曜日の旅行に使いたいです。\nミンさんは物を直すのが上手ですね。金曜日までに直してもらえませんか。無理だったら、旅行の間だけ、かばんを貸してくれるとうれしいです。　アン\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "Two friends at a small work table repair a blue backpack with a loose shoulder strap using a sewing kit, cheerful practical cooperation.",
+      "originalFile": "exec-84b4b7dc-c188-4fef-8c43-9166d75c9be1.png",
+      "sha256": "7b30b76907c62373d4ecd014cbd09faaca9ef5e9086534565e5fa6636d5acaa5",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-07",
+      "src": "/reading/covers/n4-practice-07-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Vườn rau cuối tuần — 町の小さな畑",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: Neighbors of different ages plant small green vegetable seedlings together in a tidy community garden on a sunny Saturday morning, welcoming colorful scene.\n Lesson title for semantic context, DO NOT print it: N4 · Vườn rau cuối tuần — 町の小さな畑\n Reading content for disambiguation, DO NOT print the passage: 駅の近くに、町の人がいっしょに野菜を作る畑ができました。\n道具を持っていない人も、畑の道具を使うことができます。参加したい人は、土曜日の朝九時に入口に集まってください。\n野菜を作ったことがなくても大丈夫です。雨のときは休みます。お金はいりませんが、手ぶくろと飲み物は自分で持って来てください。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "Neighbors of different ages plant small green vegetable seedlings together in a tidy community garden on a sunny Saturday morning, welcoming colorful scene.",
+      "originalFile": "exec-336e0b6a-6c4c-4550-83af-667eaf50eeaf.png",
+      "sha256": "4b77e0f224f0b8e611ef7ed4c15d9b627aa5fbc91e9c666d979961a8b3a21478",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-08",
+      "src": "/reading/covers/n4-practice-08-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Chăm mèo giúp hàng xóm — ねこの世話",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A friendly neighbor fills a small cat's water bowl in a cozy apartment; cat sits beside a food bowl and a safe closed window with a houseplant far away.\n Lesson title for semantic context, DO NOT print it: N4 · Chăm mèo giúp hàng xóm — ねこの世話\n Reading content for disambiguation, DO NOT print the passage: 日曜日まで留守にします。ねこのミミの世話をお願いします。\nえさは朝と夜に一回ずつ、小さいお皿に入れてください。水は毎朝新しくしてください。\nミミは外へ出ると帰れなくなることがあるので、窓を開けたままにしないでください。土曜日は妹が来ますから、その日は来なくてもいいです。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A friendly neighbor fills a small cat's water bowl in a cozy apartment; cat sits beside a food bowl and a safe closed window with a houseplant far away.",
+      "originalFile": "exec-bd308045-2456-4fab-a276-3cd1eebfa887.png",
+      "sha256": "f59f14abe220bac70ac35b3a1881b6094ef83e965b8186c544f5989620a45177",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-09",
+      "src": "/reading/covers/n4-practice-09-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Trao đổi sách đã đọc — 読み終わった本",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: Japanese-language classmates exchange different used books at a cheerful small book-swap table, a novel and travel photo book visibly distinct, no lettering.\n Lesson title for semantic context, DO NOT print it: N4 · Trao đổi sách đã đọc — 読み終わった本\n Reading content for disambiguation, DO NOT print the passage: 来週、クラスで本の交換会をします。読み終わった本を持って来て、友だちの本と交換できます。\n一人三冊まで持って来られます。名前を書いた紙を本の中に入れておいてください。\n借りた本ではなく、自分の本を持って来てください。本がない人も、ほかの人の話を聞くだけなら参加できます。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "Japanese-language classmates exchange different used books at a cheerful small book-swap table, a novel and travel photo book visibly distinct, no lettering.",
+      "originalFile": "exec-94891d3f-50bf-4ac0-b5ee-9d0a59812c6c.png",
+      "sha256": "1064df67d439b15f79d5226ee51dd157652a3c4a96842bf5035abf6f0601fb99",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-10",
+      "src": "/reading/covers/n4-practice-10-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Giờ sử dụng hồ bơi — プールのお知らせ",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A bright clean indoor swimming pool with an instructor preparing a children's lesson in the near lanes and an adult waiting at the entrance with a swim bag; respectful modest sports clothing.\n Lesson title for semantic context, DO NOT print it: N4 · Giờ sử dụng hồ bơi — プールのお知らせ\n Reading content for disambiguation, DO NOT print the passage: 市民プールは、今月から日曜日の午前中に子どもの教室を開きます。\n教室の間、大人はプールを利用できません。午後一時からは、だれでも泳げます。\n月曜日は掃除のため休みです。ほかの日の利用時間は変わりません。教室に参加する子どもは、前の日までに受付で名前を書いてください。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A bright clean indoor swimming pool with an instructor preparing a children's lesson in the near lanes and an adult waiting at the entrance with a swim bag; respectful modest sports clothing.",
+      "originalFile": "exec-5a2e7547-6aae-46ba-a2c7-dd44e57ac7f3.png",
+      "sha256": "c4528f6c92f416e861f6dca6141c07dc700f77984fd54274721f49861ba4c16e",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-11",
+      "src": "/reading/covers/n4-practice-11-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Đường đi làm mới — 通勤のしかたを変えて",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A Japanese office worker cycles slowly along a green riverside path toward town at sunrise, a train bridge in the distance and bicycle basket in foreground.\n Lesson title for semantic context, DO NOT print it: N4 · Đường đi làm mới — 通勤のしかたを変えて\n Reading content for disambiguation, DO NOT print the passage: 私は毎朝、電車で会社へ通っていました。家から駅まで十五分歩き、電車に二十分乗って、会社までまた十分歩きます。電車の中はいつも込んでいて、会社に着く前に疲れてしまうことがありました。\nある日、近所の人が自転車で通っていると聞きました。その人は「川のそばの道を行けば、車が少なくて気持ちがいいですよ」と教えてくれました。そこで、休みの日に一度走ってみることにしました。\n実際に行ってみると、三十分ぐらいで着きました。駅まで歩いたり、電車を待ったりしなくてもいいので、思ったより早かったです。川の景色を見ながら走るのも楽しいと思いました。\n今は晴れた日は自転車を使っています。ただ、雨の日や夜遅くなる日は電車にします。毎日同じ方法にしなければならないと思わず、天気や予定によって選べばいいのだと思うようになりました。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A Japanese office worker cycles slowly along a green riverside path toward town at sunrise, a train bridge in the distance and bicycle basket in foreground.",
+      "originalFile": "exec-a0ee79a4-8159-4370-ac05-3c4b61f1e740.png",
+      "sha256": "cf6699800ccf0ec538c72e2c62de90415687fc4d04bb743a3c57fa975be015c4",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-12",
+      "src": "/reading/covers/n4-practice-12-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Buổi nhặt rác đầu tiên — 公園のそうじ",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: International students and local neighbors collect small litter with gloves and tongs in a sunny Japanese park, an older neighbor chats kindly with a newcomer.\n Lesson title for semantic context, DO NOT print it: N4 · Buổi nhặt rác đầu tiên — 公園のそうじ\n Reading content for disambiguation, DO NOT print the passage: 先月、町の公園のそうじに初めて参加しました。日本に来たばかりの私は、学校以外に知っている人があまりいませんでした。町の掲示板でそうじの案内を見て、参加したいと思いましたが、日本語でうまく話せるか心配でした。\n当日の朝、入口へ行くと、お年寄りから小さい子どもまで、いろいろな人が集まっていました。係の人が手ぶくろとごみを入れる袋を渡して、二人ずつの組を作ってくれました。私は近くに住む田中さんといっしょになりました。\n初めは何を話せばいいかわかりませんでした。でも、田中さんが木や花の名前をゆっくり教えてくれたので、少しずつ話せるようになりました。難しいことばは、実際の物を見ながら聞くと覚えやすかったです。\n一時間のそうじが終わるころには、公園もきれいになり、私の心配もなくなっていました。帰りに次のそうじの日を聞きました。ごみを拾うだけだと思っていましたが、町の人を知るよい機会にもなりました。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "International students and local neighbors collect small litter with gloves and tongs in a sunny Japanese park, an older neighbor chats kindly with a newcomer.",
+      "originalFile": "exec-fc7853be-a127-4189-9870-3c950ba55e59.png",
+      "sha256": "28412670d7a6ec05008835b623d67f4419e698d581128284ebb8c575be90834c",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-13",
+      "src": "/reading/covers/n4-practice-13-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Dạy bà dùng điện thoại — 祖母と写真",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Create ONE full-color wide landscape 16:9 reading-lesson cover in refined warm Japanese storybook watercolor/gouache style, subtle natural linework. Scene: a patient young granddaughter teaches her smiling elderly grandmother to photograph bright pink garden flowers with a plain unbranded smartphone in a cozy sunlit living room. Grandmother holds the phone naturally, granddaughter points gently to the camera screen. Small pictorial instruction cards on the table show only a generic CAMERA silhouette, a thumbnail of a FLOWER, and a plain RECTANGULAR POSTAL ENVELOPE. No paper-plane icon, no blue Telegram icon, no messaging app logos, no brands, no lettering or numerals. Educational theme is learning slowly one step at a time and sharing family photos. Keep subjects inside central 70% of image height for a 16:9 website thumbnail. No UI, title, border or watermark. Fully clothed, coherent anatomy, family-friendly and suitable for Facebook, no graphic harm or sexual content. Text target 0%, strictly below 25%.",
+      "scene": "A young adult patiently shows a grandmother how to take family photographs on a smartphone, handwritten pictorial step cards beside them, cozy living room.",
+      "originalFile": "exec-3792a77a-8c4c-4c5d-9fcf-bcc0a68f9873.png",
+      "sha256": "a32140648f3f138d14f3252ef88d53667f16430ba88a513be6e10e7026534066",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted.",
+      "revisionReason": "Use generic camera/flower/envelope pictograms instead of a recognizable messaging-app logo.",
+      "rejectedAttempts": 1
+    },
+    {
+      "id": "n4-practice-14",
+      "src": "/reading/covers/n4-practice-14-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Hộp cơm của tôi — お弁当を続ける工夫",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A young worker prepares a simple colorful bento with leftover vegetables and rice in a compact Japanese kitchen, small reusable boxes neatly arranged.\nLesson title for semantic context, DO NOT print it: N4 · Hộp cơm của tôi — お弁当を続ける工夫\nReading content for disambiguation, DO NOT print it: 会社の近くで昼ごはんを買うと、毎日かなりお金がかかります。そこで、先月からお弁当を作り始めました。初めの一週間は、料理の本を見て、毎朝ちがうおかずを何種類も作っていました。\nでも、いつもより一時間早く起きなければならず、すぐ疲れてしまいました。金曜日の朝には、もう作りたくなくなりました。お弁当を見た友だちにその話をすると、「毎日全部作らなくてもいいんじゃない」と言われました。\n今は晩ごはんを作るときに、次の日のお弁当の分も少し作っておきます。野菜を洗ったり切ったりするのも、夜のうちに済ませます。朝はご飯と用意しておいたおかずを入れるだけなので、十五分ぐらいでできます。\nおかずが少ない日もありますが、お金を節約するという目的は変わりません。見た目をよくしようと頑張りすぎるより、自分が続けられるやり方を見つけるほうが大切だと思います。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A young worker prepares a simple colorful bento with leftover vegetables and rice in a compact Japanese kitchen, small reusable boxes neatly arranged.",
+      "originalFile": "exec-f1fd1b8a-c152-427e-94e0-0441c000a7d4.png",
+      "sha256": "32d7fe0d31f7ed8cc29b1900e7f8c12ac7e9f3bb0494d5591b56b8908abb61ca",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-15",
+      "src": "/reading/covers/n4-practice-15-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Một cuốn sách, nhiều cách nghĩ — 読書会でわかったこと",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A diverse small Japanese book club discusses one novel around a round library table, different expressive reactions, open books and tea, no duplicate generic student desk scene.\nLesson title for semantic context, DO NOT print it: N4 · Một cuốn sách, nhiều cách nghĩ — 読書会でわかったこと\nReading content for disambiguation, DO NOT print it: 私は本を読むのが好きですが、人と本の感想を話すことはあまりありませんでした。先月、友だちに誘われて、近くの図書館の読書会に参加しました。みんなが同じ本を読んでから集まり、好きなところや気になったところを話す会です。\nその日の本には、長く住んだ町を出て、新しい仕事を始める女性が出てきました。私は、家族と離れても自分の夢を選んだこの人は強いと思いました。しかし、となりの人は「家族が何も言わずに送り出したところがよかった」と話しました。\n別の人は、最後まで名前が出てこない友だちのことが気になったそうです。私はその友だちのことをほとんど覚えていなかったので、驚きました。同じ文章を読んでも、人によって大切だと思うところがちがうのです。\n家に帰って、もう一度その本を開きました。前には気づかなかったことばが見つかり、本がもっとおもしろくなりました。読書会は正しい感想を決める場所ではなく、自分だけでは見えなかったものに出会う場所なのだと思いました。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A diverse small Japanese book club discusses one novel around a round library table, different expressive reactions, open books and tea, no duplicate generic student desk scene.",
+      "originalFile": "exec-87c187e2-d9e6-44bb-956e-26432d6f82f4.png",
+      "sha256": "fc60531090af21c05bcb7428d1c105d9e5ca6d7bdd5aea266e9503b20984a2a7",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-16",
+      "src": "/reading/covers/n4-practice-16-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Ngày đầu ở tiệm bánh — パン屋のアルバイト",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A new bakery employee holding a bread tray listens carefully to a helpful senior coworker who points out two similar but distinct bread rolls, warm flour-dusted bakery.\nLesson title for semantic context, DO NOT print it: N4 · Ngày đầu ở tiệm bánh — パン屋のアルバイト\nReading content for disambiguation, DO NOT print it: パン屋でアルバイトを始めて一か月になります。最初はパンの名前や値段を覚えるだけで大変でした。先輩は「わからないことがあったら、何度でも聞いてね」と言ってくれましたが、私は同じことを聞くのが恥ずかしいと思っていました。\nある日、お客さんに甘くないパンを聞かれました。よく似たパンが二つあり、どちらだったか自信がありませんでした。でも、忙しそうな先輩に聞かず、一つ選んで渡してしまいました。あとで、それは甘いクリームの入ったパンだとわかりました。\n先輩といっしょにお客さんに謝りました。先輩は私を強くしからず、「聞くのは失敗じゃないよ。わからないまま渡すほうが、お客さんを困らせるんだよ」と教えてくれました。そのことばを聞いて、考え方が変わりました。\n今は、わからないときはすぐ確かめて、小さいノートに書いています。何でも一人でできるように見せるより、正しく仕事をすることが大切です。少しずつ覚えたパンが増えて、お客さんに説明するのも楽しくなってきました。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A new bakery employee holding a bread tray listens carefully to a helpful senior coworker who points out two similar but distinct bread rolls, warm flour-dusted bakery.",
+      "originalFile": "exec-2015a72c-ec37-4979-8a5c-4100feddc87d.png",
+      "sha256": "a81babe810d4189b241ab1c205c35ce2d300939d5c32462aca0d8533f53f547f",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-17",
+      "src": "/reading/covers/n4-practice-17-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Chiếc bình nước nhỏ — 水を持ち歩く",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A student refills a modest green reusable water bottle at a clean campus water fountain, disposable bottle recycling bin visible in the distance, leafy sunshine.\nLesson title for semantic context, DO NOT print it: N4 · Chiếc bình nước nhỏ — 水を持ち歩く\nReading content for disambiguation, DO NOT print it: 私は大学へ行くたびに、駅の売店で水を買っていました。飲み終わったら、空になったペットボトルをごみ箱に入れます。ある日、家で一週間に使ったお金を数えてみると、水を買うお金も思ったより多いことに気づきました。\nそこで、家から水を持って行くことにしました。初めに買った大きな水筒は、たくさん入るので便利だと思いましたが、水を入れると重くなりました。教科書の多い日は、持って行くのがいやになることもありました。\n友だちに話すと、大学の食堂に水を入れられる場所があると教えてくれました。それから、小さい水筒に変え、足りなくなったらそこで水を入れています。毎朝たくさん用意しなくてもよくなり、かばんも軽くなりました。\n水を買う回数も、捨てるペットボトルの数も減りました。何かよいことを始めても、大変すぎると続きません。自分の生活に合う大きさを選んだことが、続けるためによかったのだと思います。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A student refills a modest green reusable water bottle at a clean campus water fountain, disposable bottle recycling bin visible in the distance, leafy sunshine.",
+      "originalFile": "exec-b9d203e7-47ee-47a3-a7a2-27ae91fa48d5.png",
+      "sha256": "266fc52e6d49167df6fc083832430ac45787abf7aba9e7e9b919edb8fa42b436",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-18",
+      "src": "/reading/covers/n4-practice-18-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Bữa tối ở nhà chủ — いっしょに料理をする",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A Japanese host family and an international student cook a simple Vietnamese noodle meal together, fresh herbs, a ladle and smiling cooperation, no brand text.\nLesson title for semantic context, DO NOT print it: N4 · Bữa tối ở nhà chủ — いっしょに料理をする\nReading content for disambiguation, DO NOT print it: ホームステイを始めたころ、私は毎晩、家族が作ってくれる料理を食べていました。初めて見る料理も多く、名前を聞くだけで会話が少し続きました。でも、一か月ぐらいたつと、食事中に何を話せばいいか困るようになりました。\nある日、お母さんに「あなたの国では、どんな料理を食べるの」と聞かれました。私は携帯電話で写真を見せながら、家でよく食べるめん料理を紹介しました。お母さんは興味を持って、「今度、いっしょに作ってみない」と言いました。\n近くの店では全部の材料が見つかりませんでした。国の母に電話すると、「同じ味にしようとしなくても、ある物で作ってみたら」と言われました。それで、買える野菜や肉を使って、少しちがう料理を作ることにしました。\n家族は「おいしい」と言って食べてくれました。料理のあいだ、家の台所や子どものころの話も自然にできました。ことばをたくさん覚えてから話そうと思っていましたが、いっしょに何かをすると、話すきっかけが見つかるのだとわかりました。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A Japanese host family and an international student cook a simple Vietnamese noodle meal together, fresh herbs, a ladle and smiling cooperation, no brand text.",
+      "originalFile": "exec-c9b2118e-a847-4dd5-8abf-93d0904d1743.png",
+      "sha256": "6fae76750d6e42b92da3b5d1250cbdd8a0493171eda727b1ed31d1490d29a4f6",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-19",
+      "src": "/reading/covers/n4-practice-19-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Bức thư đến nhầm — となりに届いた手紙",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A young resident and a friendly older neighbor examine a misdelivered envelope outside two nearby Japanese apartment doors, natural neighborhood connection, no readable addresses.\nLesson title for semantic context, DO NOT print it: N4 · Bức thư đến nhầm — となりに届いた手紙\nReading content for disambiguation, DO NOT print it: 新しいアパートに引っ越してから、二週間がたちました。駅にも店にも近くて便利ですが、まだとなりにだれが住んでいるか知りませんでした。朝、会ったときにあいさつをするだけで、話したことはありませんでした。\nある夕方、郵便受けを見ると、となりの部屋の人の手紙が入っていました。部屋の番号がよく似ているので、配達の人が間違えたようです。私はその手紙を持って、となりのドアをノックしました。\n出てきたのは、朝よく会うお年寄りでした。手紙を渡すと、とても喜んでくれました。お孫さんからの手紙を待っていたのだそうです。その人は「困ったことがあったら、いつでも聞いてね」と言って、近くの店のことを教えてくれました。\nその日から、あいさつのあとで少し話すようになりました。配達の間違いは困ることですが、今回は人と知り合うきっかけになりました。次に自分が手紙を出すときは、番号をもう一度確かめようとも思いました。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A young resident and a friendly older neighbor examine a misdelivered envelope outside two nearby Japanese apartment doors, natural neighborhood connection, no readable addresses.",
+      "originalFile": "exec-6856f5ce-c74f-42ee-9396-2de124b0a223.png",
+      "sha256": "c0498c684868d21f5514fa1d4bff38f548cf2039660be832556febf6542a0156",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-20",
+      "src": "/reading/covers/n4-practice-20-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Học từ ngoài lớp — 教室の外の日本語",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: An international learner pauses at a Japanese shopping street bulletin board with a small notebook while a shopkeeper patiently points out a simple notice, warm everyday language learning.\nLesson title for semantic context, DO NOT print it: N4 · Học từ ngoài lớp — 教室の外の日本語\nReading content for disambiguation, DO NOT print it: 日本語の授業では読める文も、町で見るとすぐにはわからないことがあります。私は店の入口のお知らせを見て、習った漢字があるのに意味がわからず、そのまま通り過ぎることがよくありました。難しいことばばかりだからだと思っていました。\nある日、先生に相談すると、「まず、どこにあるお知らせか考えてみて」と言われました。全部のことばを調べる前に、店の種類や近くにある絵を見れば、内容を予想できるということです。\n次の日、パン屋の前で紙を見つけました。知らない漢字もありましたが、時計の絵と朝の時間が書いてあったので、開く時間についてのお知らせだと考えました。店の人に聞くと、来週から開店が三十分早くなるそうでした。\nそれからは、まず予想して、あとで確かめるようにしています。間違えることもありますが、答えを知ると覚えやすくなります。教科書を閉じて町を歩く時間も、日本語を勉強する時間にできるのだと気づきました。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "An international learner pauses at a Japanese shopping street bulletin board with a small notebook while a shopkeeper patiently points out a simple notice, warm everyday language learning.",
+      "originalFile": "exec-fe8a28c5-b869-4b61-8de1-539d9fd2505a.png",
+      "sha256": "6a252970b252aeac1d8050f1878bc081699ea30eecd8e2811a73a4598ea7805a",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-21",
+      "src": "/reading/covers/n4-practice-21-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Tra cứu giờ thư viện — 図書館の利用案内",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A colorful Japanese public library entrance with a book-return slot, a librarian welcomes a family; an open calendar and simple clock icons hint at opening hours, no legible text.\nLesson title for semantic context, DO NOT print it: N4 · Tra cứu giờ thư viện — 図書館の利用案内\nReading content for disambiguation, DO NOT print it: みどり図書館の利用案内。火曜日から土曜日までは午前九時から午後七時まで、日曜日は午前十時から午後五時まで開いています。月曜日は休みです。\n本を借りるには利用カードが必要です。カードは受付で作れます。住所と名前がわかるものを持って来てください。町に住んでいる人も、町の学校や会社に通っている人も作れます。\n本は一人五冊まで、二週間借りられます。予約している人がいなければ、返す日を一週間先にすることができます。期限までに電話か受付で申し込んでください。\n図書館が閉まっているときは、入口の右にある箱に本を返せます。ただし、ＣＤは壊れやすいので、開いている時間に受付へ返してください。借りたカードをほかの人に貸してはいけません。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A colorful Japanese public library entrance with a book-return slot, a librarian welcomes a family; an open calendar and simple clock icons hint at opening hours, no legible text.",
+      "originalFile": "exec-8b9bccb8-10a2-4be2-9ba3-685aafc36b06.png",
+      "sha256": "20b3ca7a746fa74395bc38c01389479915352bc4f316c1775fb8a0045e023ca2",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-22",
+      "src": "/reading/covers/n4-practice-22-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Chọn lớp ở trung tâm — 市民教室の募集",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A Japanese community-center reception displays pictorial classes for cooking, photography and language learning; a newcomer compares a camera and cooking bowl, vibrant friendly scene.\nLesson title for semantic context, DO NOT print it: N4 · Chọn lớp ở trung tâm — 市民教室の募集\nReading content for disambiguation, DO NOT print it: さくら市民センターでは、来月の教室に参加する人を募集します。初めての人も参加できます。どの教室も、参加する日の三日前までに電話か受付で申し込んでください。\n料理教室は月曜日の午前十時から十二時までです。一回千二百円で、材料のお金も入っています。エプロンと手をふくタオルを持って来てください。八人まで参加できます。\n写真教室は火曜日の午後六時から七時半までです。一回八百円です。カメラでも携帯電話でも練習できます。自分が撮った写真を一枚、持って来てください。十二人までです。\n日本語の会話教室は土曜日の午後二時から三時半までです。無料です。教科書は使いません。町の生活について話します。十人までです。どの教室も、いっぱいになったら募集を終わります。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A Japanese community-center reception displays pictorial classes for cooking, photography and language learning; a newcomer compares a camera and cooking bowl, vibrant friendly scene.",
+      "originalFile": "exec-9cc2c8ed-a0cd-44b3-ab9e-f8fd30dce149.png",
+      "sha256": "4ebf60e140e24c5242d6cf5e82e2aea81cde187dd0feeb7ffe20cf01b9b3d1f2",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-23",
+      "src": "/reading/covers/n4-practice-23-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Vé vào bảo tàng — 美術館の案内",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A family enters a sunlit Japanese art museum; a student shows an ID at the ticket counter, colorful framed landscapes in a distant hall, no readable ticket text.\nLesson title for semantic context, DO NOT print it: N4 · Vé vào bảo tàng — 美術館の案内\nReading content for disambiguation, DO NOT print it: あおば美術館は午前十時から午後六時まで開いています。入れるのは午後五時半までです。月曜日は休みですが、月曜日が祝日の場合は開き、次の火曜日に休みます。\nいつもの展示を見る料金は、大人七百円、高校生と大学生四百円です。学生は学生証を見せてください。中学生以下は無料です。券は当日、入口で買えます。現金でもカードでも払えます。\n今月の特別展示を見る場合は、いつもの料金に二百円が必要です。無料で入れる人も、特別展示の料金は払ってください。一度外に出たあとで、同じ券ではもう一度入れません。\n写真を撮れるのは一階の入口のホールだけです。絵がある部屋では撮らないでください。大きい荷物は入口のロッカーへ入れてください。飲み物は休憩室で飲めます。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A family enters a sunlit Japanese art museum; a student shows an ID at the ticket counter, colorful framed landscapes in a distant hall, no readable ticket text.",
+      "originalFile": "exec-d4d18992-240d-4493-8912-5c000d38d2b3.png",
+      "sha256": "7c7da3b008ddb041ce708f4594a2aad24c13ea936081b347a4cb07fa706b8254",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-24",
+      "src": "/reading/covers/n4-practice-24-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Chọn chuyến xe buýt — 公園へ行くバス",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A parent and child compare a simple pictorial bus timetable at a Japanese station bus stop; a blue bus approaches with a green park visible in the distance, no legible lettering.\nLesson title for semantic context, DO NOT print it: N4 · Chọn chuyến xe buýt — 公園へ行くバス\nReading content for disambiguation, DO NOT print it: 駅前から、みどり公園行きのバスが出ています。公園までは三十分かかります。途中にある動物園までは十五分です。道が込んでいると、予定より遅く着くことがあります。\n午前の出発時刻は、月曜日から金曜日までが八時、八時半、九時、九時半です。土曜日と日曜日は八時二十分、九時、九時四十分、十時二十分です。\n公園までの料金は大人三百円、小学生百五十円です。小学校に入る前の子どもは、大人一人につき一人まで無料です。料金は降りるときに払ってください。動物園までの料金は別です。\n公園から駅へ帰る最後のバスは午後五時半です。雨の日も同じ時刻に走ります。大きい荷物は通路に置かず、足元に置いてください。朝の便に予約はいりません。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A parent and child compare a simple pictorial bus timetable at a Japanese station bus stop; a blue bus approaches with a green park visible in the distance, no legible lettering.",
+      "originalFile": "exec-84976051-18d5-41f8-b9bc-049974849b03.png",
+      "sha256": "ab3cc10fb88a4d9db381b10f3b32d27abada15991ffaad7d6c9d15204872a200",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-25",
+      "src": "/reading/covers/n4-practice-25-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Chuẩn bị đi cắm trại — キャンプ場の予約",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A cheerful family checks a tent and rolled sleeping mats at a green Japanese campsite reception, forest and calm lake, colorful camping scene without risky fire.\nLesson title for semantic context, DO NOT print it: N4 · Chuẩn bị đi cắm trại — キャンプ場の予約\nReading content for disambiguation, DO NOT print it: ひかりキャンプ場は四月から十月まで利用できます。泊まる日の三日前までに電話で予約してください。名前、人数、泊まる日を伝えてください。一度に二泊まで予約できます。\n場所の料金は一組一泊千五百円です。一組は四人までです。テントを借りるときは、一泊二千円です。四人用です。マットは一枚三百円ですが、自分の物を持って来てもかまいません。\nシャワーは午前八時から午後八時まで無料で使えます。食べ物は売っていませんから、来る前に用意してください。ごみは全部持って帰ってください。午後九時からは静かに過ごしましょう。\n少しの雨なら利用できますが、風や雨がひどい場合は休みます。休むときは、その日の午前七時までに係の人から電話します。天気が心配な人は、出発する前に電話で確かめてください。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A cheerful family checks a tent and rolled sleeping mats at a green Japanese campsite reception, forest and calm lake, colorful camping scene without risky fire.",
+      "originalFile": "exec-b1e5c81e-a5d6-4bae-91d1-15d8a422515d.png",
+      "sha256": "e02ffd36e83479ea0a617218d000cea67c989b699e66001d512fe920ca00d493",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-26",
+      "src": "/reading/covers/n4-practice-26-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Xem lịch phòng khám — クリニックの受付時間",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A calm visitor with an appointment envelope checks a calendar at a small friendly fictional Japanese clinic reception, seated receptionist and clean waiting room, no treatment or medical advice.\nLesson title for semantic context, DO NOT print it: N4 · Xem lịch phòng khám — クリニックの受付時間\nReading content for disambiguation, DO NOT print it: みどりクリニックの受付案内。月・火・木・金曜日は午前九時から十二時、午後三時から六時まで診察します。水・土曜日は午前中だけです。日曜日と祝日は休みです。\n受付は、午前も午後も、診察が終わる三十分前に終わります。予約している人も、受付の時間までに来てください。遅れそうなときは電話で連絡をお願いします。\n初めて来る人は、先に電話で予約してください。名前と生年月日を伝え、来られる日を相談します。当日は、名前を確認できる物と、予約のときに伝えられたカードなどを持って来てください。\n健康についての相談も予約が必要です。電話で薬の飲み方などの相談は受けていません。院内では携帯電話を静かな設定にしてください。この案内の料金や時間をほかの病院と間違えないようにしてください。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A calm visitor with an appointment envelope checks a calendar at a small friendly fictional Japanese clinic reception, seated receptionist and clean waiting room, no treatment or medical advice.",
+      "originalFile": "exec-f69c07c0-77cf-4117-8cae-4a8d9afb7261.png",
+      "sha256": "05d80c07a3e720f4d751433a4280bf172db7c6f9776350f5d889e20630adfe6c",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-27",
+      "src": "/reading/covers/n4-practice-27-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Phân loại rác ở ký túc xá — りょうのごみの出し方",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: Students sort clean paper, plastic bottles and ordinary waste into clearly different colored bins at a fictional dorm recycling area, pictorial recycling icons only, tidy educational scene.\nLesson title for semantic context, DO NOT print it: N4 · Phân loại rác ở ký túc xá — りょうのごみの出し方\nReading content for disambiguation, DO NOT print it: さくら学生りょうのごみの出し方。この案内は、りょうに住む学生のためのものです。ごみは、決められた日の朝八時までに、裏のごみ置き場へ出してください。前の晩から置いてはいけません。\n食べ物のごみや、汚れていて使えない紙は、月・木曜日です。中が見える袋に入れ、口をしっかりしばってください。水が多いごみは、水をよく切ってから入れましょう。\nペットボトルとかんは火・金曜日です。中を軽く洗ってください。ペットボトルのふたは外して、受付の横にある小さい箱に入れてください。びんは別なので、受付に聞いてください。\nきれいな新聞や雑誌は、第一日曜日にひもでまとめて出します。大きい家具はこの場所に置けません。捨てたい人は、先にりょうの係の人に相談してください。ほかの町ではルールが違う場合があります。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "Students sort clean paper, plastic bottles and ordinary waste into clearly different colored bins at a fictional dorm recycling area, pictorial recycling icons only, tidy educational scene.",
+      "originalFile": "exec-0d29c7cc-be42-4da3-bb5e-3d12f2499514.png",
+      "sha256": "f09efb3502ef5204c044b4613a54a61c90a26f563b38f02f45a9ba7d204ac0cb",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-28",
+      "src": "/reading/covers/n4-practice-28-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Lịch ngày hội âm nhạc — 町の音楽の日",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A small Japanese community music festival in an indoor hall, a gentle string ensemble rehearses on stage while families check a program with pictorial musical instruments, no readable lettering.\nLesson title for semantic context, DO NOT print it: N4 · Lịch ngày hội âm nhạc — 町の音楽の日\nReading content for disambiguation, DO NOT print it: 町の音楽の日を土曜日に市民ホールで開きます。会場は午前十時に開き、午後四時に終わります。駅から歩いて十分です。車を止める場所が少ないので、できるだけ電車やバスで来てください。\n午前十一時から子どもの歌、午後十二時からギターの演奏、午後二時から小さいオーケストラ、午後三時から町の人の歌があります。演奏の間は、席を移らないでください。\nオーケストラだけは、一人二百円の券が必要です。ほかの演奏は無料です。券は前の日までに受付で買えます。当日も午前九時から二十枚だけ売ります。電話での予約はできません。\n会場の中で食べ物を食べたり、演奏の写真を撮ったりしないでください。昼ごはんは一階の休憩室で食べられます。小さい子どもが泣いたときは、いったん休憩室を利用してください。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A small Japanese community music festival in an indoor hall, a gentle string ensemble rehearses on stage while families check a program with pictorial musical instruments, no readable lettering.",
+      "originalFile": "exec-d331aafb-6cad-47cb-9b27-8e085fc8772d.png",
+      "sha256": "6f39fd60641cfeb72791f13db7c53038eb349150d8baf57fe420b953ab3be989",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-29",
+      "src": "/reading/covers/n4-practice-29-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Chọn lớp thể thao — スポーツ教室を選ぶ",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: Three connected activity zones in a bright Japanese sports center: beginner swimming, gentle yoga and family badminton, friendly instructor at reception, tasteful modest sportswear.\nLesson title for semantic context, DO NOT print it: N4 · Chọn lớp thể thao — スポーツ教室を選ぶ\nReading content for disambiguation, DO NOT print it: あおぞらスポーツセンターの教室案内。どの教室も、参加する日の一週間前までに受付で申し込んでください。電話では空いているかどうかだけ聞けます。申し込みと支払いは受付でお願いします。\n初めての水泳は、月曜日の午後六時から七時までです。十六歳以上の人が参加できます。一回八百円です。水着、帽子、タオルを持って来てください。泳げない人も大丈夫です。\nやさしいヨガは、土曜日の午前十時から十一時までです。十八歳以上、一回六百円です。マットは無料で貸します。動きやすい服で来てください。室内用の靴はいりません。\n家族のバドミントンは、日曜日の午後二時から四時までです。小学生とその家族が対象です。一家族千円です。ラケットは借りられますが、室内用の靴は自分で用意してください。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "Three connected activity zones in a bright Japanese sports center: beginner swimming, gentle yoga and family badminton, friendly instructor at reception, tasteful modest sportswear.",
+      "originalFile": "exec-f01191bc-41fe-4d99-ab1a-014bc34777ce.png",
+      "sha256": "c43f10d5157615b3bd1ff778e5a3823336416121f92524c699bf7bb1e0e8a3b4",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-practice-30",
+      "src": "/reading/covers/n4-practice-30-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Dịch vụ giao hàng — スーパーの配達",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\nPrimary scene: A friendly small grocery delivery van brings fresh vegetables in a cardboard box to an apartment resident, shopkeeper checks a simple order slip, sunny Japanese neighborhood.\nLesson title for semantic context, DO NOT print it: N4 · Dịch vụ giao hàng — スーパーの配達\nReading content for disambiguation, DO NOT print it: さくらスーパーでは、三千円以上の買い物をしたお客さんに配達サービスを行っています。配達するのは月曜日から土曜日までの午後四時から六時です。日曜日は配達しません。店は日曜日も開いています。\n午前十二時までに申し込むと、その日に届けます。それよりあとに申し込んだ場合は、次の配達日になります。細かい時刻は選べません。届ける時間は家にいてください。\n配達料は一回三百円です。ただし、八千円以上買った場合は無料です。配達できるのは店から三キロ以内の家です。重い物も届けられますが、家具や自転車は配達しません。\n初めて利用する人は、受付で名前、住所、電話番号を書いてください。登録にお金はいりません。注文を変えたいときは、配達する日の午後一時までに電話してください。\nOne polished full-color editorial storybook illustration with refined natural linework and softly painted gouache/watercolor textures. Colors suit this scene. Warm, inviting, visually distinct subject matching this lesson. Simple composition legible as a small website thumbnail. Keep main subjects complete and inside central 70% of image height for 16:9 cropping. No UI, card frame or border.\nFully clothed people and coherent anatomy. Family-friendly educational imagery suitable for Facebook: no graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, title, text or decorative numerals; text target 0%, strictly below 25%.",
+      "scene": "A friendly small grocery delivery van brings fresh vegetables in a cardboard box to an apartment resident, shopkeeper checks a simple order slip, sunny Japanese neighborhood.",
+      "originalFile": "exec-1e15db1e-6005-4178-876c-815c51358030.png",
+      "sha256": "0df6f4093637b2a8afd594b3b494921c4d6de3b7621a13f72b0ab535b2613326",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-shop-notice-original",
+      "src": "/reading/covers/n4-shop-notice-original-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: N4 · Thông báo cửa hàng",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: A colorful neighborhood Japanese grocery store with fresh red tomatoes and golden potatoes in baskets, a smiling shopkeeper and a shopper choosing vegetables; no price lettering.\n Lesson title for semantic context, DO NOT print it: N4 · Thông báo cửa hàng\n Reading content for disambiguation, DO NOT print the passage: スーパーみどりからのお知らせ\n今週の土曜日と日曜日、野菜がいつもより安くなります。\n土曜日はトマトが一袋百円、日曜日はじゃがいもが一袋八十円です。\n店は朝九時から夜八時まで開いています。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "A colorful neighborhood Japanese grocery store with fresh red tomatoes and golden potatoes in baskets, a smiling shopkeeper and a shopper choosing vegetables; no price lettering.",
+      "originalFile": "exec-5a89dfbc-d617-4bc4-be2a-02b1eed1146c.png",
+      "sha256": "1b1b5b13cd60ad5feb6a6c8a5170c44b410f07bfdfee6dc2134e5bbdc12bc95d",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "n4-vnjp-inspired",
+      "src": "/reading/covers/n4-vnjp-inspired-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: Luyện đọc N4 – Chủ đề VNJPCLUB (bài biên soạn mới)",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: Japanese-language learners pause outside a classroom to check an updated timetable notice and wall clock; teacher welcomes them, simple notice uses only a calendar icon without letters.\n Lesson title for semantic context, DO NOT print it: Luyện đọc N4 – Chủ đề VNJPCLUB (bài biên soạn mới)\n Reading content for disambiguation, DO NOT print the passage: 来週の月曜日から、日本語のクラスは午前九時ではなく、午前十時に始まります。\n教室は今までと同じ二階の２０３号室です。\n先生は「遅れないように、時間を確認してください」と言いました。\n田中先生へ。\n今日は朝から熱があるので、学校を休みます。午後、病院へ行く予定です。\n宿題については、今晩、友だちの山田さんに電話で聞きます。\nよろしくお願いします。リン\n図書館からのお知らせ\n今週の土曜日は、電気の工事があるため、図書館は休みです。\n借りた本を返す人は、入口の横にある箱に入れてください。\n日曜日はいつもどおり午前九時から開いています。\n日曜日、私は友だちと海へ行く予定でした。\nでも、天気予報によると、日曜日は雨が強く降るそうです。\nそれで、海へ行くのをやめて、駅の近くの美術館へ行くことにしました。\n美術館を見たあとで、一緒に昼ご飯を食べます。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "Japanese-language learners pause outside a classroom to check an updated timetable notice and wall clock; teacher welcomes them, simple notice uses only a calendar icon without letters.",
+      "originalFile": "exec-0c1bc793-33d2-4ce6-bd8f-e91a7627da23.png",
+      "sha256": "5554709bfdb304c199d83c411f774c7adbf1d7f1bcf48ab280a8c4d8bedaa4d0",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    },
+    {
+      "id": "vnjp-n4-original-01",
+      "src": "/reading/covers/vnjp-n4-original-01-gpt-v1.webp",
+      "alt": "Ảnh bìa bài đọc: VNJPCLUB gốc – Bài 01: まんが",
+      "generator": "GPT built-in image generation",
+      "prompt": "Use case: illustration-story. Asset type: individual Japanese N4 reading lesson cover, wide landscape 16:9.\n Primary scene: Different generations enjoy original manga comic books in a Japanese bookshop, foreground open comic with clear panels showing an invented rabbit detective, no recognizable franchise character.\n Lesson title for semantic context, DO NOT print it: VNJPCLUB gốc – Bài 01: まんが\n Reading content for disambiguation, DO NOT print the passage: 日本では 子どもの ための まんがから 大人も 楽しめる まんがまで、いろいろな まんがが 売られて います。絵が じょうずだと いう ことも ありますが、話が おもしろいのです。「この 後 どうなるのだろう。」と 思うと、とちゅうで 止める ことが できなく なるほどです。\n人気が ある まんがから 映画や テレビの ばんぐみが 生まれる ことも あります。今では「まんが」は「ＭＡＮＧＡ」と なって 世界中で 日本の まんがが 読まれて います。\n Create one polished full-color editorial storybook illustration, refined natural linework and softly painted gouache/watercolor textures. Colors suit the scene; lively, warm and inviting, suitable for Japanese learners. One visually distinct cover matching this specific lesson, not a generic study-at-a-desk image. Thoughtful simple composition readable as a small website thumbnail. Keep main subjects complete and inside the central 70% of image height for 16:9 cropping. No UI, no card frame, no border.\n Fully clothed people, coherent anatomy. Family-friendly educational imagery suitable for Facebook. No graphic injury, sexual content, hate, brands, recognizable franchise characters, logos or watermark. No caption, no title, no text or decorative numerals; embedded text target 0%, strictly below 25%.",
+      "scene": "Different generations enjoy original manga comic books in a Japanese bookshop, foreground open comic with clear panels showing an invented rabbit detective, no recognizable franchise character.",
+      "originalFile": "exec-8124acd4-e6f1-4ae5-ace1-b2471833eb11.png",
+      "sha256": "a62a5506ce75a5d39c6314349ed0a963d45ad8aeb44c93bf8462997d3e111a8c",
+      "dimensions": [
+        960,
+        540
+      ],
+      "review": "Visually reviewed against lesson content and at thumbnail size; selected full-color cover accepted."
+    }
+  ]
+}
