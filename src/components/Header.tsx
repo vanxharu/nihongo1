@@ -126,8 +126,6 @@ export default function Header({
         return 'Nghe chép (ディクテーション)';
       case 'keigo':
         return 'Kính ngữ (敬語)';
-      case 'life':
-        return 'Sống ở Nhật (日本ライフ)';
       case 'kanji':
         return 'Thư viện Hán tự (Kanji)';
       case 'myvocab':

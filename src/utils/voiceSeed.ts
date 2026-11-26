@@ -65,7 +65,6 @@ export async function buildVoiceSeed(): Promise<VoiceItem[]> {
     import('../data/grammarN4Points'), import('../data/grammarN4Extra'),
     import('../data/realExamsN4_Official'), import('../data/realExamsN4_Official2012'), import('../data/realExamsN4_Official2018'),
     import('../data/jlptSuccessN4'), import('../data/dictationLessons.json'),
-    import('../data/lifeStory'), import('../data/lifeJobScenes'),
   ]);
   const out = new Map<string, VoiceItem>();
   for (const m of mods) collect(m, out);
