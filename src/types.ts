@@ -213,6 +213,8 @@ export interface DailyExam {
   thumbnailUrl?: string;
   questions: ExamQuestion[];
   durationMinutes: number;
+  /** A deliberately shortened practice test can specify its own time limit. */
+  durationMode?: 'fixed';
   sourcePaper?: { id: string; attemptId: string; mode: 'ALL' | ExamQuestion['section'] };
 }
 

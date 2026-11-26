@@ -46,10 +46,13 @@ import { DailyExam, ExamQuestion, UserProfile, ExamHistoryRecord } from '../type
 import { REAL_EXAMS_N4_OFFICIAL } from '../data/realExamsN4_Official';
 import { REAL_EXAMS_N4_OFFICIAL_2018 } from '../data/realExamsN4_Official2018';
 import { REAL_EXAMS_N4_OFFICIAL_2012 } from '../data/realExamsN4_Official2012';
+import { N4_PRACTICE_MOCKS } from '../data/n4PracticeMocks';
+import { JlptN4Resources } from './JlptN4Resources';
+import { fixedExamSeconds } from '../utils/fixedExamTiming';
 
 // Chỉ giữ đề chính thức mới thêm; các đề cũ đã xoá.
 import { JLPTSUCCESS_N4_EXAMS } from '../data/jlptSuccessN4';
-const JLPT_PAST_EXAMS: DailyExam[] = [REAL_EXAMS_N4_OFFICIAL_2018, REAL_EXAMS_N4_OFFICIAL_2012, REAL_EXAMS_N4_OFFICIAL, ...JLPTSUCCESS_N4_EXAMS];
+const JLPT_PAST_EXAMS: DailyExam[] = [REAL_EXAMS_N4_OFFICIAL_2018, REAL_EXAMS_N4_OFFICIAL_2012, REAL_EXAMS_N4_OFFICIAL, ...JLPTSUCCESS_N4_EXAMS, ...N4_PRACTICE_MOCKS];
 import { ensureFullExamQuestions, JLPT_LEVEL_TARGETS } from '../data/jlptExamGenerator';
 import SrsSwitch from './ui/SrsSwitch';
 import { reviewSRS } from '../utils/srs';
@@ -219,7 +222,7 @@ export const getSectionStandardDuration = (section: ExamSectionMode, level: stri
   const normLevel = (level || 'N4').toUpperCase();
   if (section === 'moji-goi') {
     if (normLevel === 'N5') return 25;
-    if (normLevel === 'N4') return 30;
+    if (normLevel === 'N4') return 25;
     if (normLevel === 'N3') return 30;
     if (normLevel === 'N2') return 30;
     return 25;
@@ -247,7 +250,7 @@ export const getSectionStandardDuration = (section: ExamSectionMode, level: stri
   }
   // Full exam duration
   if (normLevel === 'N5') return 105;
-  if (normLevel === 'N4') return 125;
+  if (normLevel === 'N4') return 115;
   if (normLevel === 'N3') return 140;
   if (normLevel === 'N2') return 155;
   return 170;
@@ -331,18 +334,18 @@ export const getPartsByLevel = (level: string): LevelPartInfo[] => {
       }
     ];
   }
-  // Default is N4
+  // N4: 25 + 55 + 35 minutes (jlpt.jp/guideline/pdf/n4_revised.pdf).
   return [
     {
       id: 'part1',
       label: 'Từ vựng',
-      durationSeconds: 30 * 60,
+      durationSeconds: 25 * 60,
       sections: ['moji-goi']
     },
     {
       id: 'part2',
       label: 'Ngữ pháp & Đọc hiểu',
-      durationSeconds: 60 * 60,
+      durationSeconds: 55 * 60,
       sections: ['bunpou', 'dokkai']
     },
     {
@@ -680,8 +683,8 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
   // Timer countdown hook (handles both Full Exam parts and Single Section exam)
   useEffect(() => {
     if (isPlaying && !isSubmitted && selectedExam) {
-      if (selectedSectionMode !== 'ALL') {
-        // Single section countdown
+      if (selectedSectionMode !== 'ALL' || selectedExam.durationMode === 'fixed') {
+        // Single-section practice and authored shortened tests use one countdown.
         if (sectionTimerLeft <= 0) {
           handleSubmit();
           return;
@@ -762,6 +765,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
   // Ngân hàng câu hỏi lớn (vd 542 câu) không thể làm trong 30 phút: mỗi lượt chỉ lấy ngẫu nhiên số câu của đề thật theo từng phần.
   const pickExamBatch = (exam: DailyExam, ids?: string[]): DailyExam => {
     if (ids) return { ...exam, questions: exam.questions.filter(q => ids.includes(q.id)) };
+    if (exam.durationMode === 'fixed') return exam; // curated sets keep all linked reading questions
     if (exam.questions.some(q => q.paperNo != null)) return exam; // đề giấy đầy đủ: giữ nguyên số câu và thứ tự
     const t = JLPT_LEVEL_TARGETS[exam.level] || JLPT_LEVEL_TARGETS.N5;
     const cap = { 'moji-goi': t.mojiGoi, bunpou: t.bunpou, dokkai: t.dokkai, choukai: t.choukai };
@@ -793,9 +797,8 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
     setIsSubmitted(false);
     setSubmittedViewTab('certificate');
 
-    if (sectionMode !== 'ALL') {
-      const standardMins = getSectionStandardDuration(sectionMode, exam.level);
-      setSectionTimerLeft(standardMins * 60);
+    if (sectionMode !== 'ALL' || exam.durationMode === 'fixed') {
+      setSectionTimerLeft(fixedExamSeconds(exam, sectionMode) ?? getSectionStandardDuration(sectionMode, exam.level) * 60);
     } else {
       const parts = getPartsByLevel(exam.level);
       const initialTimes: Record<string, number> = {};
@@ -815,9 +818,8 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
     setIsSubmitted(false);
     setSubmittedViewTab('certificate');
 
-    if (selectedSectionMode !== 'ALL') {
-      const standardMins = getSectionStandardDuration(selectedSectionMode, selectedExam.level);
-      setSectionTimerLeft(standardMins * 60);
+    if (selectedSectionMode !== 'ALL' || selectedExam.durationMode === 'fixed') {
+      setSectionTimerLeft(fixedExamSeconds(selectedExam, selectedSectionMode) ?? getSectionStandardDuration(selectedSectionMode, selectedExam.level) * 60);
     } else {
       const parts = getPartsByLevel(selectedExam.level);
       const initialTimes: Record<string, number> = {};
@@ -1328,6 +1330,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
                   visibleInteractiveExams.map(renderExamCard)
                 )}
               </div>
+              {(selectedLevel === 'ALL' || selectedLevel === 'N4') && <JlptN4Resources mode="exam" category={selectedCategory} query={searchQuery} />}
             </div>
           )}
 
@@ -1398,7 +1401,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
           onExit={() => setIsPlaying(false)}
           flaggedQuestions={flaggedQuestions}
           onToggleFlag={toggleFlagQuestion}
-          timeRemainingSeconds={selectedSectionMode !== 'ALL' ? sectionTimerLeft : (partTimes.part1 || 0)}
+          timeRemainingSeconds={selectedSectionMode !== 'ALL' || selectedExam.durationMode === 'fixed' ? sectionTimerLeft : (partTimes.part1 || 0)}
           formatTime={formatTime}
           onSwitchViewFormat={() => setExamViewFormat('interactive')}
           onRestartExam={handleRestartExam}
@@ -1469,7 +1472,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
               onExit={() => setIsPlaying(false)}
               flaggedQuestions={flaggedQuestions}
               onToggleFlag={toggleFlagQuestion}
-              timeRemainingSeconds={selectedSectionMode !== 'ALL' ? sectionTimerLeft : (partTimes.part1 || 0)}
+              timeRemainingSeconds={selectedSectionMode !== 'ALL' || selectedExam.durationMode === 'fixed' ? sectionTimerLeft : (partTimes.part1 || 0)}
               formatTime={formatTime}
               onRestartExam={handleRestartExam}
               onSwitchViewFormat={() => setExamViewFormat('booklet_pdf')}

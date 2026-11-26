@@ -4,13 +4,17 @@ import { Button as AnimatedButton } from '@animate-ui/react/primitives/buttons/b
 import './readingTheme.css';
 import React, { useMemo, useState } from 'react';
 import exams from '../data/readingExams.json';
+import practiceExams from '../data/readingPracticeN4.json';
+import illustrations from '../data/readingIllustrations.json';
+import { JlptN4Resources } from './JlptN4Resources';
 import { BookOpen, ChevronLeft, ChevronRight, Search, CheckCircle2 } from 'lucide-react';
 
 type Q = { n: number; q: string; qF: string; options: string[]; optionsF: string[]; answer: number; exp: string };
 type Item = { intro?: string; introF?: string; introVi?: string; lines: { jp: string; f: string; vi: string }[]; questions: Q[] };
 type Part = { title: string; instruction: string; items: Item[] };
-type Exam = { id: string; title: string; level: string; source: string; parts: Part[] };
-const EXAMS = exams as Exam[];
+type Exam = { id: string; title: string; level: string; source: string; readingType?: 'short' | 'medium' | 'notice'; parts: Part[] };
+const EXAMS = [...practiceExams, ...exams] as Exam[];
+const COVERS = new Map(illustrations.map(image => [image.id, image]));
 const SCORE_KEY = 'reading_exam_scores_v1';
 const readScores = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(SCORE_KEY) || '{}'); } catch { return {}; } };
 const totalQ = (e: Exam) => e.parts.reduce((n, p) => n + p.items.reduce((m, i) => m + i.questions.length, 0), 0);
@@ -57,7 +61,8 @@ export default function ReadingExam() {
       (libraryTab !== 'mine' || scores[e.id] !== undefined) &&
       (!query || (e.title + ' ' + e.parts.flatMap(p => p.items.flatMap(i => i.lines.map(l => l.vi))).join(' ')).toLocaleLowerCase('vi').includes(query)));
     const groups = [
-      { id: 'n4-general', title: 'N4 · Luyện đọc theo chủ đề', items: filtered.filter(e => e.level === 'N4' && !e.id.startsWith('minna-')) },
+      { id: 'n4-practice', title: 'N4 · Bài luyện đọc mới', items: filtered.filter(e => e.id.startsWith('n4-practice-')) },
+      { id: 'n4-general', title: 'N4 · Luyện đọc theo chủ đề', items: filtered.filter(e => e.level === 'N4' && !e.id.startsWith('minna-') && !e.id.startsWith('n4-practice-')) },
       { id: 'n4-minna', title: 'N4 · Minna Topikku 25', items: filtered.filter(e => e.level === 'N4' && e.id.startsWith('minna-')) },
       ...['N5', 'N3', 'N2', 'N1'].map(level => ({ id: level, title: level, items: filtered.filter(e => e.level === level) })),
     ].filter(g => g.items.length);
@@ -89,8 +94,9 @@ export default function ReadingExam() {
                   const characters = lines.reduce((n, l) => n + l.jp.replace(/\s/g, '').length, 0);
                   const title = e.title.replace(/^Minna Topikku 25 · /, '');
                   const description = lines.find(l => l.vi.trim())?.vi || e.parts[0]?.title || 'Luyện đọc hiểu tiếng Nhật';
+                  const cover = COVERS.get(e.id);
                   return <ExpressiveReveal key={e.id} index={index}><li><AnimatedButton type="button" tapScale={scale.choice} className="reading-library-card" onClick={() => open(e.id)}>
-                    <div className="reading-library-cover"><img src={e.id.startsWith('minna-') ? '/reading/reading-study.webp' : '/reading/reading-conversation.webp'} alt="" width="480" height="270" loading="lazy" /><span className="reading-library-level">{e.level}</span><span className="reading-library-count">{totalQ(e)} câu</span>{scores[e.id] !== undefined && <span className="reading-library-completed"><CheckCircle2 size={12} /> {scores[e.id]}/{totalQ(e)}</span>}</div>
+                    <div className="reading-library-cover"><img src={cover?.src || (e.id.startsWith('minna-') ? '/reading/reading-study.webp' : '/reading/reading-conversation.webp')} alt={cover?.alt || ''} width="960" height="540" loading="lazy" /><span className="reading-library-level">{e.level}</span><span className="reading-library-count">{totalQ(e)} câu</span>{scores[e.id] !== undefined && <span className="reading-library-completed"><CheckCircle2 size={12} /> {scores[e.id]}/{totalQ(e)}</span>}</div>
                     <h3>{title}</h3><p>{description}</p><small>{characters.toLocaleString('vi-VN')} ký tự · {e.parts.length} phần</small>
                   </AnimatedButton></li></ExpressiveReveal>;
                 })}
@@ -99,6 +105,7 @@ export default function ReadingExam() {
             </div>
           </section>;
         })}
+        {(libraryTab === 'library' || libraryTab === 'N4') && !query && <JlptN4Resources mode="reading" />}
       </div>
     );
   }
@@ -112,6 +119,7 @@ export default function ReadingExam() {
         <label className="flex items-center gap-2 text-xs text-[var(--ui-muted)] cursor-pointer"><input type="checkbox" checked={furi} onChange={e => setFuri(e.target.checked)} /> Furigana</label>
       </div>
       <h1 className="text-lg font-bold text-[var(--ui-ink)]">{exam.title}</h1>
+      {exam.readingType && <p className="text-xs text-[var(--ui-muted)]">Bài luyện do NIHON biên soạn · Có furigana, bản dịch và giải thích đáp án.</p>}
       {submitted && (
         <div role="status" className="reading-surface border border-emerald-500/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
           <strong className="text-[var(--ui-ink)]">Kết quả: {score}/{total} câu đúng</strong>

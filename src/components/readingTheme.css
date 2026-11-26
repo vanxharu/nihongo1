@@ -32,7 +32,7 @@
 .reading-library-cards li{min-width:0}
 .reading-library-card{text-align:left;width:100%;display:block;border-radius:12px}
 .reading-library-cover{position:relative;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--ui-line);border-radius:9px;background:#fff}
-.reading-library-cover img{width:100%;height:100%;object-fit:cover;opacity:1!important;transition:transform .2s;filter:grayscale(1)}
+.reading-library-cover img{width:100%;height:100%;object-fit:cover;opacity:1!important;transition:transform .2s}
 .reading-library-card:hover img{transform:scale(1.04)}
 .reading-library-card:focus-visible{outline:2px solid var(--ui-primary);outline-offset:4px}
 .reading-library-level,.reading-library-count,.reading-library-completed{position:absolute;display:flex;align-items:center;gap:4px;border-radius:4px;padding:2px 5px;font-size:10px;font-weight:700;background:var(--ui-ink);color:var(--ui-surface)}

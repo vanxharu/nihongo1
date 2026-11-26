@@ -1,0 +1,582 @@
+[
+  {
+    "id": "n4-practice-01",
+    "title": "N4 · Chiếc ô bỏ quên — 忘れたかさ",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "short",
+    "coverScene": "A student retrieves a distinctive yellow umbrella from a Japanese library counter while a librarian checks the handle, rainy window in background.",
+    "parts": [
+      {
+        "title": "短文読解 · Đọc đoạn ngắn",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "きのう、図書館にかさを忘れました。青いかさがたくさんあったので、すぐには見つかりませんでした。",
+                "Hôm qua tôi để quên ô ở thư viện. Vì có nhiều ô màu xanh nên tôi không tìm thấy ngay."
+              ],
+              [
+                "私のかさは外が青くて、中が黄色です。持つところには、小さいねこの絵があります。",
+                "Ô của tôi bên ngoài xanh, bên trong vàng. Trên tay cầm có hình một con mèo nhỏ."
+              ],
+              [
+                "きょう図書館に電話したら、係の人が「同じかさがあります。明日の午後六時までに取りに来てください」と言いました。",
+                "Hôm nay khi tôi gọi đến thư viện, nhân viên nói: “Có chiếc ô như vậy. Hãy đến lấy trước 6 giờ chiều mai.”"
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "私のかさはどれですか。",
+                "options": [
+                  "中も外も青いかさ",
+                  "中が黄色で、ねこの絵があるかさ",
+                  "外が黄色で、犬の絵があるかさ",
+                  "中も外も黄色いかさ"
+                ],
+                "answer": 1,
+                "exp": "Chiếc ô có mặt trong màu vàng và hình mèo ở tay cầm. Mặt ngoài mới là màu xanh."
+              },
+              {
+                "n": 2,
+                "q": "いつまでに図書館へ行きますか。",
+                "options": [
+                  "きのうの午後六時",
+                  "きょうの午前六時",
+                  "あしたの午後六時",
+                  "あしたの午前六時"
+                ],
+                "answer": 2,
+                "exp": "Nhân viên yêu cầu đến lấy trước 6 giờ chiều ngày mai. 午後六時 là 18 giờ, khác 午前六時."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-02",
+    "title": "N4 · Lời nhắn ăn trưa — 昼ごはんのメモ",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "short",
+    "coverScene": "An office worker reads a handwritten lunch invitation note beside a reusable lunchbox and looks toward a bright Japanese cafe across the street; no legible text.",
+    "parts": [
+      {
+        "title": "短文読解 · Đọc đoạn ngắn",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "リーさんへ。きょうは新しい店でいっしょに昼ごはんを食べませんか。",
+                "Gửi Lee. Hôm nay bạn có muốn ăn trưa cùng tôi ở quán mới không?"
+              ],
+              [
+                "私は十二時まで会議があります。先に行って、入口に近い席で待っていてください。",
+                "Tôi họp đến 12 giờ. Bạn hãy đến trước và đợi ở chỗ ngồi gần cửa ra vào."
+              ],
+              [
+                "店は会社の前ではなく、本屋のとなりです。もしお弁当を持って来ていたら、あしたにしましょう。返事はメールでお願いします。　山田",
+                "Quán không ở trước công ty mà ở cạnh hiệu sách. Nếu bạn đã mang cơm hộp thì để ngày mai nhé. Hãy trả lời bằng email. Yamada"
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "リーさんがきょう店へ行くなら、どうしますか。",
+                "options": [
+                  "山田さんの会議が終わるまで会社で待ちます",
+                  "会社の前の店へ行きます",
+                  "本屋の中で待ちます",
+                  "先に行って入口に近い席で待ちます"
+                ],
+                "answer": 3,
+                "exp": "Lee được nhờ đến trước và đợi ở bàn gần lối vào; Yamada còn họp đến 12 giờ."
+              },
+              {
+                "n": 2,
+                "q": "リーさんがお弁当を持って来ていたら、どうなりますか。",
+                "options": [
+                  "店へ行くのはあしたになります",
+                  "山田さんがお弁当を食べます",
+                  "きょうの会議がなくなります",
+                  "本屋でいっしょに食べます"
+                ],
+                "answer": 0,
+                "exp": "もしお弁当を持って来ていたら、あしたにしましょう nghĩa là nếu đã mang cơm hộp thì đổi buổi ăn ở quán sang ngày mai."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-03",
+    "title": "N4 · Giữ yên tĩnh trong ký túc xá — りょうでのお願い",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "short",
+    "coverScene": "A considerate student in a cozy dorm room puts on headphones at night while a neighbor sleeps peacefully beyond a thin wall, soft indigo palette.",
+    "parts": [
+      {
+        "title": "短文読解 · Đọc đoạn ngắn",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "りょうに住んでいるみなさんへ。最近、夜、音楽の音が大きくて眠れないという人がいます。",
+                "Gửi các bạn ở ký túc xá. Gần đây có người phản ánh không ngủ được vì tiếng nhạc lớn vào buổi tối."
+              ],
+              [
+                "午後十時から午前七時までは、音楽を聞くときにヘッドホンを使ってください。",
+                "Từ 10 giờ tối đến 7 giờ sáng, hãy dùng tai nghe khi nghe nhạc."
+              ],
+              [
+                "友だちと話すときも、小さい声でお願いします。休みの日も同じです。みんなが気持ちよく生活できるように、気をつけましょう。",
+                "Khi nói chuyện với bạn cũng xin nói nhỏ. Ngày nghỉ cũng áp dụng như vậy. Hãy chú ý để mọi người đều sinh hoạt thoải mái."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "日曜日の午後十一時に音楽を聞くなら、どうしますか。",
+                "options": [
+                  "ヘッドホンを使います",
+                  "いつもより大きい音で聞きます",
+                  "窓を開けて聞きます",
+                  "休みの日なので何もしなくてもいいです"
+                ],
+                "answer": 0,
+                "exp": "23 giờ Chủ nhật vẫn trong khoảng 22 giờ–7 giờ và quy định cũng áp dụng ngày nghỉ, nên phải dùng tai nghe."
+              },
+              {
+                "n": 2,
+                "q": "このお知らせの目的は何ですか。",
+                "options": [
+                  "みんなで音楽会を開くため",
+                  "友だちをりょうに呼ぶため",
+                  "夜の音に気をつけてもらうため",
+                  "ヘッドホンを売るため"
+                ],
+                "answer": 2,
+                "exp": "Thông báo xuất phát từ việc có người mất ngủ vì âm thanh lớn, nhằm nhắc mọi người giữ yên tĩnh."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-04",
+    "title": "N4 · Nhận lại bưu kiện — 荷物を受け取る",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "short",
+    "coverScene": "A parcel courier hands a small cardboard package to a customer at a Japanese delivery counter, customer presents an identity card, friendly service scene.",
+    "parts": [
+      {
+        "title": "短文読解 · Đọc đoạn ngắn",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "きょうの午後、配達の人が来ましたが、私は家にいませんでした。ドアのところに紙が入っていました。",
+                "Chiều nay người giao hàng đến nhưng tôi vắng nhà. Một tờ giấy được để ở cửa."
+              ],
+              [
+                "紙には「もう一度届けてほしい人は、電話してください。店で受け取る人は、この紙と名前がわかるものを持って来てください」と書いてありました。",
+                "Giấy ghi: “Nếu muốn giao lại hãy gọi điện. Nếu đến cửa hàng nhận, hãy mang giấy này và giấy tờ thể hiện tên của bạn.”"
+              ],
+              [
+                "私はあしたから旅行なので、きょう、仕事のあとで店へ行くことにしました。",
+                "Vì từ ngày mai tôi đi du lịch nên tôi quyết định đến cửa hàng sau giờ làm hôm nay."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "私はどうしてきょう店へ行きますか。",
+                "options": [
+                  "配達の仕事を始めるから",
+                  "あしたから旅行するから",
+                  "名前がわからないから",
+                  "店で紙を買うから"
+                ],
+                "answer": 1,
+                "exp": "Người viết đi du lịch từ ngày mai nên quyết định đến nhận bưu kiện ngay hôm nay."
+              },
+              {
+                "n": 2,
+                "q": "店へ行くとき、何が必要ですか。",
+                "options": [
+                  "旅行の写真だけ",
+                  "電話とお金だけ",
+                  "荷物と旅行のかばん",
+                  "配達の紙と名前がわかるもの"
+                ],
+                "answer": 3,
+                "exp": "Cần cả tờ giấy báo giao hàng và giấy tờ có tên. Cấu trúc AとB yêu cầu hai thứ, không phải chỉ một."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-05",
+    "title": "N4 · Đổi phương tiện đến trường — 電車が止まった朝",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "short",
+    "coverScene": "A student checks a phone service notice on a Japanese station platform and heads toward a replacement bus at a nearby stop, cloudy morning.",
+    "parts": [
+      {
+        "title": "短文読解 · Đọc đoạn ngắn",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "今朝、駅へ行くと、電車が止まっていました。駅の人は「九時ごろ動く予定です」と言いました。",
+                "Sáng nay đến ga thì tàu đang ngừng chạy. Nhân viên ga nói dự kiến khoảng 9 giờ sẽ chạy lại."
+              ],
+              [
+                "学校の試験は九時に始まるので、電車を待つことができません。",
+                "Bài thi ở trường bắt đầu lúc 9 giờ nên tôi không thể đợi tàu."
+              ],
+              [
+                "駅の前からバスに乗れば、四十分で学校に着きます。タクシーより時間はかかりますが、お金があまりなかったので、バスを選びました。",
+                "Nếu đi xe buýt trước ga thì 40 phút đến trường. Mất thời gian hơn taxi, nhưng vì không có nhiều tiền nên tôi chọn xe buýt."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "どうして電車を待ちませんでしたか。",
+                "options": [
+                  "バスに乗る練習をしたかったから",
+                  "電車のほうが高かったから",
+                  "九時から学校で試験があるから",
+                  "駅の人がいなかったから"
+                ],
+                "answer": 2,
+                "exp": "Tàu dự kiến chạy lại lúc 9 giờ, đúng giờ bắt đầu thi, nên không thể chờ."
+              },
+              {
+                "n": 2,
+                "q": "バスを選んだ理由は何ですか。",
+                "options": [
+                  "持っているお金が少なかったから",
+                  "タクシーより早く着くから",
+                  "学校の試験がなくなったから",
+                  "四十分待ちたかったから"
+                ],
+                "answer": 0,
+                "exp": "Người viết chọn xe buýt vì không có nhiều tiền; đoạn văn nêu rõ xe buýt chậm hơn taxi."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-06",
+    "title": "N4 · Nhờ sửa ba lô — かばんを直す",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "short",
+    "coverScene": "Two friends at a small work table repair a blue backpack with a loose shoulder strap using a sewing kit, cheerful practical cooperation.",
+    "parts": [
+      {
+        "title": "短文読解 · Đọc đoạn ngắn",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "ミンさんへ。先週買ったかばんのひもが取れてしまいました。",
+                "Gửi Minh. Quai của chiếc ba lô tôi mua tuần trước bị tuột ra."
+              ],
+              [
+                "店に聞いたら、直すのに一週間かかるそうです。でも、土曜日の旅行に使いたいです。",
+                "Hỏi cửa hàng thì họ nói cần một tuần để sửa. Nhưng tôi muốn dùng nó cho chuyến đi thứ Bảy."
+              ],
+              [
+                "ミンさんは物を直すのが上手ですね。金曜日までに直してもらえませんか。無理だったら、旅行の間だけ、かばんを貸してくれるとうれしいです。　アン",
+                "Bạn sửa đồ rất giỏi nhỉ. Bạn có thể sửa giúp trước thứ Sáu không? Nếu không được thì cho tôi mượn ba lô trong chuyến đi cũng tốt. An"
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "アンさんは、まず何を頼んでいますか。",
+                "options": [
+                  "旅行の予約をすること",
+                  "かばんを買いに行くこと",
+                  "一週間いっしょに旅行すること",
+                  "金曜日までにかばんを直すこと"
+                ],
+                "answer": 3,
+                "exp": "Yêu cầu đầu tiên là nhờ sửa ba lô trước thứ Sáu. Mượn ba lô chỉ là phương án khi không sửa được."
+              },
+              {
+                "n": 2,
+                "q": "直すことができない場合、ミンさんは何をするといいですか。",
+                "options": [
+                  "店に一週間あずけます",
+                  "旅行の間、かばんを貸します",
+                  "土曜日まで返事をしません",
+                  "アンさんの旅行をやめさせます"
+                ],
+                "answer": 1,
+                "exp": "無理だったら…かばんを貸してくれるとうれしい nghĩa là nếu không sửa được, An muốn mượn ba lô cho chuyến đi."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-07",
+    "title": "N4 · Vườn rau cuối tuần — 町の小さな畑",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "short",
+    "coverScene": "Neighbors of different ages plant small green vegetable seedlings together in a tidy community garden on a sunny Saturday morning, welcoming colorful scene.",
+    "parts": [
+      {
+        "title": "短文読解 · Đọc đoạn ngắn",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "駅の近くに、町の人がいっしょに野菜を作る畑ができました。",
+                "Gần ga vừa có khu vườn để cư dân trong thị trấn cùng trồng rau."
+              ],
+              [
+                "道具を持っていない人も、畑の道具を使うことができます。参加したい人は、土曜日の朝九時に入口に集まってください。",
+                "Ai không có dụng cụ cũng có thể dùng dụng cụ của khu vườn. Người muốn tham gia hãy tập trung ở lối vào lúc 9 giờ sáng thứ Bảy."
+              ],
+              [
+                "野菜を作ったことがなくても大丈夫です。雨のときは休みます。お金はいりませんが、手ぶくろと飲み物は自分で持って来てください。",
+                "Chưa từng trồng rau cũng không sao. Trời mưa thì nghỉ. Không mất phí nhưng hãy tự mang găng tay và nước uống."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "参加する人が持って行かなければならないものは何ですか。",
+                "options": [
+                  "野菜とお金",
+                  "すべての道具",
+                  "手ぶくろと飲み物",
+                  "畑の写真"
+                ],
+                "answer": 2,
+                "exp": "Khu vườn cho mượn dụng cụ và không thu phí; găng tay và nước uống phải tự mang."
+              },
+              {
+                "n": 2,
+                "q": "野菜を作ったことがない人は参加できますか。",
+                "options": [
+                  "はい、初めてでも参加できます",
+                  "はい、雨の日だけ参加できます",
+                  "いいえ、道具を買うまでできません",
+                  "いいえ、野菜を作れる人だけです"
+                ],
+                "answer": 0,
+                "exp": "Thông báo nói rõ 野菜を作ったことがなくても大丈夫, tức là chưa từng trồng rau vẫn tham gia được."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-08",
+    "title": "N4 · Chăm mèo giúp hàng xóm — ねこの世話",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "short",
+    "coverScene": "A friendly neighbor fills a small cat's water bowl in a cozy apartment; cat sits beside a food bowl and a safe closed window with a houseplant far away.",
+    "parts": [
+      {
+        "title": "短文読解 · Đọc đoạn ngắn",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "日曜日まで留守にします。ねこのミミの世話をお願いします。",
+                "Tôi sẽ vắng nhà đến Chủ nhật. Nhờ bạn chăm mèo Mimi giúp."
+              ],
+              [
+                "えさは朝と夜に一回ずつ、小さいお皿に入れてください。水は毎朝新しくしてください。",
+                "Hãy cho thức ăn vào đĩa nhỏ, mỗi lần một vào sáng và tối. Hãy thay nước mới mỗi sáng."
+              ],
+              [
+                "ミミは外へ出ると帰れなくなることがあるので、窓を開けたままにしないでください。土曜日は妹が来ますから、その日は来なくてもいいです。",
+                "Mimi có lúc ra ngoài rồi không tự về được nên đừng để cửa sổ mở. Thứ Bảy em gái tôi đến nên hôm đó bạn không cần đến."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "土曜日はどうしますか。",
+                "options": [
+                  "いつもより多くえさを入れます",
+                  "窓を一日中開けます",
+                  "ねこを外へ連れて行きます",
+                  "世話に行かなくてもいいです"
+                ],
+                "answer": 3,
+                "exp": "Thứ Bảy em gái người chủ sẽ đến chăm nên người được nhờ không cần đến."
+              },
+              {
+                "n": 2,
+                "q": "毎朝しなければならないことはどれですか。",
+                "options": [
+                  "小さいお皿を買うこと",
+                  "水を新しくすること",
+                  "妹に電話すること",
+                  "ねこを外へ出すこと"
+                ],
+                "answer": 1,
+                "exp": "Nước cần thay mới mỗi sáng. Không được để mèo ra ngoài hay để cửa sổ mở."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-09",
+    "title": "N4 · Trao đổi sách đã đọc — 読み終わった本",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "short",
+    "coverScene": "Japanese-language classmates exchange different used books at a cheerful small book-swap table, a novel and travel photo book visibly distinct, no lettering.",
+    "parts": [
+      {
+        "title": "短文読解 · Đọc đoạn ngắn",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "来週、クラスで本の交換会をします。読み終わった本を持って来て、友だちの本と交換できます。",
+                "Tuần sau lớp tổ chức buổi trao đổi sách. Bạn có thể mang sách đã đọc xong để đổi với sách của bạn khác."
+              ],
+              [
+                "一人三冊まで持って来られます。名前を書いた紙を本の中に入れておいてください。",
+                "Mỗi người được mang tối đa ba quyển. Hãy để giấy ghi tên mình vào trong sách."
+              ],
+              [
+                "借りた本ではなく、自分の本を持って来てください。本がない人も、ほかの人の話を聞くだけなら参加できます。",
+                "Hãy mang sách thuộc sở hữu của mình, không phải sách mượn. Ai không có sách vẫn được tham gia nếu chỉ nghe mọi người chia sẻ."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "持って来てもいい本はどれですか。",
+                "options": [
+                  "自分の読み終わった本を三冊",
+                  "図書館から借りた本を三冊",
+                  "友だちの本を五冊",
+                  "自分の本なら何冊でもいいです"
+                ],
+                "answer": 0,
+                "exp": "Được mang tối đa ba quyển sách của chính mình đã đọc xong; sách mượn không được phép."
+              },
+              {
+                "n": 2,
+                "q": "本がない人はどうしますか。",
+                "options": [
+                  "ほかの人の本を買わなければなりません",
+                  "会に参加できません",
+                  "話を聞くだけでも参加できます",
+                  "名前を書く必要がありません"
+                ],
+                "answer": 2,
+                "exp": "Câu cuối cho phép người không có sách tham gia với tư cách nghe chia sẻ."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "n4-practice-10",
+    "title": "N4 · Giờ sử dụng hồ bơi — プールのお知らせ",
+    "level": "N4",
+    "source": "NIHON biên soạn mới theo dạng bài đọc JLPT N4; tham khảo cấu trúc https://www.jlpt.jp/guideline/pdf/n4_revised.pdf",
+    "readingType": "short",
+    "coverScene": "A bright clean indoor swimming pool with an instructor preparing a children's lesson in the near lanes and an adult waiting at the entrance with a swim bag; respectful modest sports clothing.",
+    "parts": [
+      {
+        "title": "短文読解 · Đọc đoạn ngắn",
+        "instruction": "次の文章を読んで、質問の答えとして最もよいものを、１・２・３・４から一つ選んでください。",
+        "items": [
+          {
+            "lines": [
+              [
+                "市民プールは、今月から日曜日の午前中に子どもの教室を開きます。",
+                "Từ tháng này hồ bơi thành phố mở lớp cho trẻ em vào sáng Chủ nhật."
+              ],
+              [
+                "教室の間、大人はプールを利用できません。午後一時からは、だれでも泳げます。",
+                "Trong giờ học, người lớn không được sử dụng hồ bơi. Từ 1 giờ chiều ai cũng được bơi."
+              ],
+              [
+                "月曜日は掃除のため休みです。ほかの日の利用時間は変わりません。教室に参加する子どもは、前の日までに受付で名前を書いてください。",
+                "Thứ Hai đóng cửa để vệ sinh. Giờ sử dụng những ngày khác không đổi. Trẻ tham gia lớp hãy đăng ký tên tại quầy trước ngày học."
+              ]
+            ],
+            "questions": [
+              {
+                "n": 1,
+                "q": "大人が日曜日に泳ぎたいとき、いつ行けばいいですか。",
+                "options": [
+                  "午前中",
+                  "午後一時から",
+                  "月曜日の朝",
+                  "子どもの教室の間"
+                ],
+                "answer": 1,
+                "exp": "Chủ nhật buổi sáng dành cho lớp trẻ em; từ 13 giờ ai cũng được sử dụng."
+              },
+              {
+                "n": 2,
+                "q": "教室に参加するためには、どうしますか。",
+                "options": [
+                  "月曜日にプールを掃除します",
+                  "教室が終わってから申し込みます",
+                  "大人といっしょに泳ぎます",
+                  "前の日までに受付で名前を書きます"
+                ],
+                "answer": 3,
+                "exp": "Cần đăng ký tên tại quầy trước ngày học. 前の日までに chỉ hạn chót đăng ký, không phải đến sau khi lớp kết thúc."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

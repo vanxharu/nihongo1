@@ -3,7 +3,7 @@ import { DailyExam, ExamQuestion } from '../types';
 // Standard Question Count Breakdown per JLPT Level
 export const JLPT_LEVEL_TARGETS: Record<string, { mojiGoi: number; bunpou: number; dokkai: number; choukai: number; total: number; duration: number }> = {
   'N5': { mojiGoi: 35, bunpou: 23, dokkai: 4, choukai: 5, total: 67, duration: 105 },
-  'N4': { mojiGoi: 35, bunpou: 25, dokkai: 5, choukai: 5, total: 70, duration: 125 },
+  'N4': { mojiGoi: 35, bunpou: 25, dokkai: 5, choukai: 5, total: 70, duration: 115 },
   'N3': { mojiGoi: 35, bunpou: 22, dokkai: 11, choukai: 5, total: 73, duration: 140 },
   'N2': { mojiGoi: 30, bunpou: 21, dokkai: 15, choukai: 5, total: 71, duration: 155 },
   'N1': { mojiGoi: 25, bunpou: 19, dokkai: 17, choukai: 5, total: 66, duration: 170 },
@@ -90,6 +90,7 @@ export function sanitizeExam(exam: DailyExam): DailyExam {
 // ponytail: không còn "đệm" câu hỏi mẫu N5 cho đủ số câu — đề ít câu là đề rút gọn thật.
 export function ensureFullExamQuestions(rawExam: DailyExam): DailyExam {
   const exam = sanitizeExam(rawExam);
+  if (exam.durationMode === 'fixed' && Number.isFinite(exam.durationMinutes) && exam.durationMinutes > 0) return exam;
   const targets = JLPT_LEVEL_TARGETS[exam.level] || JLPT_LEVEL_TARGETS['N5'];
   return { ...exam, durationMinutes: exam.questions.length >= targets.total * 0.8 ? targets.duration : Math.max(10, Math.round(targets.duration * exam.questions.length / targets.total)) };
 }
