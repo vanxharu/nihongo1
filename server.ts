@@ -37,6 +37,7 @@ import { KEIGO_SYSTEM, keigoPrompt } from './src/server/keigoAssist';
 import { shadowingTranscript, shadowingAnalyze, sentenceTokens } from './src/server/shadowing';
 import { shadowingVideo, shadowingReadAnalysis } from './src/server/shadowingStore';
 import { shadowingPrepare } from './src/server/shadowingPrepare';
+import { shadowingCatalogList, adminCatalogList, adminCatalogResolve, adminCatalogInspect, adminCatalogCreate, adminCatalogUpdate, adminCatalogCaptions, adminCatalogDelete } from './src/server/shadowingCatalog';
 import { cleanVocabSymbols, sanitizeVocabItem, KANJI_TO_HAN_VIET } from './src/utils/japaneseUtils';
 import { deduplicateGrammars } from './src/utils/grammarDeduplicator';
 import { KANJI_DICTIONARY } from './src/data/kanjiDictionary';
@@ -159,6 +160,14 @@ app.post('/api/shadowing/video', shadowingVideo);
 app.all('/api/shadowing/refresh', (_req, res) => res.status(410).json({ error: 'Chức năng cập nhật phụ đề tự động đã được gỡ. Hãy dùng file phân tích tĩnh.' }));
 app.get('/api/shadowing/analysis', shadowingReadAnalysis);
 app.post('/api/shadowing/prepare', shadowingPrepare);
+app.get('/api/shadowing/catalog', shadowingCatalogList);
+app.get('/api/admin/shadowing/catalog', requireAuth, requireAdmin, adminCatalogList);
+app.post('/api/admin/shadowing/resolve', requireAuth, requireAdmin, adminCatalogResolve);
+app.post('/api/admin/shadowing/inspect', requireAuth, requireAdmin, adminCatalogInspect);
+app.post('/api/admin/shadowing/catalog', requireAuth, requireAdmin, adminCatalogCreate);
+app.patch('/api/admin/shadowing/catalog/:id', requireAuth, requireAdmin, adminCatalogUpdate);
+app.put('/api/admin/shadowing/catalog/:id/captions', requireAuth, requireAdmin, adminCatalogCaptions);
+app.delete('/api/admin/shadowing/catalog/:id', requireAuth, requireAdmin, adminCatalogDelete);
 app.post('/api/ja-sense-lookup', senseLookup); // outside the rate-limited /api/ja/sense prefix
 app.post('/api/ja/sense', senseCreate);
 // Word boundaries for tap-to-look-up (kuromoji): clients look words up in their own dictionary.

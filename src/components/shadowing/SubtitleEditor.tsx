@@ -3,7 +3,9 @@ import { auth } from '../../lib/firebase';
 import { parseShadowingSubtitles, parseShadowingTime, readShadowingResponse } from '../../utils/shadowing';
 import type { ShadowingCue } from '../../utils/shadowing';
 
-export default function SubtitleEditor({ videoId, title, cues, selected, revision, onChange, onSaved }: {
+export default function SubtitleEditor({ videoId, title, cues, selected, revision, onChange, onSaved, catalog = false }: {
+  /** Admin editing a library video: save to the shared catalog instead of the user's own copy. */
+  catalog?: boolean;
   videoId: string; title: string; cues: ShadowingCue[]; selected: number; revision: string | null;
   onChange: (cues: ShadowingCue[]) => void; onSaved: (revision: string, title: string) => void;
 }) {
@@ -52,16 +54,18 @@ export default function SubtitleEditor({ videoId, title, cues, selected, revisio
           onChange([...next]);
         }
       }
-      const response = await fetch('/api/shadowing/video', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ videoId, title: name, cues: next, revision }) });
+      const response = catalog
+        ? await fetch(`/api/admin/shadowing/catalog/${videoId}/captions`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ cues: next }) })
+        : await fetch('/api/shadowing/video', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ videoId, title: name, cues: next, revision }) });
       const result = await readShadowingResponse(response);
       if (!response.ok) throw new Error(result.error || 'Chưa lưu được phụ đề.');
-      onSaved(result.revision, name); setNotice(`Đã lưu ${next.length} câu vào database của bạn.`);
+      onSaved(result.revision || revision || '', name); setNotice(catalog ? `Đã lưu ${next.length} câu vào thư viện chung.` : `Đã lưu ${next.length} câu vào database của bạn.`);
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Chưa lưu được dữ liệu. Bản nháp vẫn được giữ.'); }
     finally { setBusy(false); }
   }
   const field = 'w-full rounded-lg border border-slate-600 bg-slate-950 p-2 text-slate-100';
   return <section aria-label="Soạn phụ đề video" className="space-y-3 rounded-xl border border-slate-600 bg-slate-900 p-4">
-    <h2 className="font-bold">Soạn phụ đề</h2>
+    <h2 className="font-bold">{catalog ? 'Sửa phụ đề thư viện chung' : 'Soạn phụ đề'}</h2>
     {!signedIn && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3"><p className="flex-1 text-sm text-amber-100">Đăng nhập để lưu video và phụ đề của bạn.</p><button type="button" className="rounded-lg bg-white px-4 py-2 text-sm font-bold text-slate-900" onClick={() => window.dispatchEvent(new Event('nihongo:open-login'))}>Đăng nhập với Google / email</button></div>}
     <label className="block text-sm">Tên video<input className={field} value={name} onChange={e => setName(e.target.value)} /></label>
     <details><summary className="cursor-pointer text-sm">Nhập SRT / VTT hoặc tải file</summary>

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Link2 } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { SHADOWING_VIDEOS } from '../../data/shadowingVideos';
+import { mergeCatalog, type CatalogEntry } from '../../utils/shadowingCatalog';
 import { formatDuration } from '../../utils/youtubeUtils';
 import { parseShadowingVideoId, parseShadowingTime, ShadowingCue, ShadowingAnalysis } from '../../utils/shadowing';
 import ShadowingPlayer, { ShadowingPlayerHandle } from './ShadowingPlayer';
@@ -58,6 +59,14 @@ export default function ShadowingHub({ onStudyReward }: { onStudyReward?: (activ
   const [category, setCategory] = useState('Tất cả');
   const cache = useRef(new Map<string, ShadowingAnalysis>());
   const [editing, setEditing] = useState(false);
+  const [catalogEntries, setCatalogEntries] = useState<CatalogEntry[]>(() => { try { return JSON.parse(sessionStorage.getItem('shadowing-catalog') || '[]'); } catch { return []; } });
+  useEffect(() => {
+    fetch('/api/shadowing/catalog').then(r => r.ok ? r.json() : null).then(d => {
+      if (!Array.isArray(d?.entries)) return;
+      setCatalogEntries(d.entries);
+      try { sessionStorage.setItem('shadowing-catalog', JSON.stringify(d.entries)); } catch {}
+    }).catch(() => { /* Built-in videos still work offline. */ });
+  }, []);
   const [revision, setRevision] = useState<string | null>(null);
   const [customTitle, setCustomTitle] = useState('');
   // Tiến độ xem: lưu vị trí mỗi 5 giây; mở lại video thì mời xem tiếp.
@@ -253,8 +262,9 @@ export default function ShadowingHub({ onStudyReward }: { onStudyReward?: (activ
     if (mode === 'dictation') playerRef.current?.playSentence(cue.start, cue.end, autoPause);
     else if (cue?.start !== null && cue?.start !== undefined) playerRef.current?.seek(cue.start);
   }
-  const library = SHADOWING_VIDEOS.filter(v => v.status === 'active');
-  const videoDuration = SHADOWING_VIDEOS.find(v => v.youtube_video_id === videoId)?.durationSeconds || cues[cues.length - 1]?.end || 0;
+  const allVideos = mergeCatalog(SHADOWING_VIDEOS, catalogEntries);
+  const library = allVideos.filter(v => v.status === 'active');
+  const videoDuration = allVideos.find(v => v.youtube_video_id === videoId)?.durationSeconds || cues[cues.length - 1]?.end || 0;
   useEffect(() => {
     if (!videoId || timeOwner.current !== videoId || currentTime <= 1 || !videoDuration || Math.abs(currentTime - lastSaved.current) < 5) return;
     lastSaved.current = currentTime;
@@ -262,7 +272,7 @@ export default function ShadowingHub({ onStudyReward }: { onStudyReward?: (activ
   }, [videoId, currentTime, videoDuration]);
   const watched = !!(videoId && watch[videoId]?.watched);
   const sources = [...new Set(library.map(v => v.source))];
-  const sourceTitle = customTitle || SHADOWING_VIDEOS.find(v => v.youtube_video_id === videoId)?.title;
+  const sourceTitle = customTitle || allVideos.find(v => v.youtube_video_id === videoId)?.title;
   return <div className="shadowing-page mx-auto max-w-7xl space-y-3 px-3 py-3 pb-28 text-slate-100 sm:px-6">
     {notice && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">{notice}</p>}
     {!videoId ? <ShadowingLibrary videos={library} personalVideos={personalVideos} onOpen={chooseVideo} onMode={setMode} progress={watch} /> : <>
@@ -333,7 +343,7 @@ export default function ShadowingHub({ onStudyReward }: { onStudyReward?: (activ
           
           <div className="space-y-4 max-lg:order-last">
           <button className={compactButton} aria-expanded={editing} onClick={() => { playerRef.current?.pause(); setEditing(value => !value); }}>{editing ? 'Đóng soạn phụ đề' : 'Soạn phụ đề video'}</button>
-          {editing && <SubtitleEditor videoId={videoId} title={sourceTitle || ''} cues={cues} selected={selected} revision={revision} onChange={next => { applyCues(next, true); try { localStorage.setItem(`shadowing-draft:${storageSuffix}`, JSON.stringify({ cues: next, revision })); } catch {} }} onSaved={(saved, title) => { setRevision(saved); setCustomTitle(title); try { localStorage.removeItem(`shadowing-draft:${storageSuffix}`); } catch {} setPersonalVideos(videos => [...videos.filter(v => v.videoId !== videoId), { videoId, title, cueCount: cues.length }]); }} />}
+          {editing && <SubtitleEditor catalog={params.get('catalog') === '1'} videoId={videoId} title={sourceTitle || ''} cues={cues} selected={selected} revision={revision} onChange={next => { applyCues(next, true); try { localStorage.setItem(`shadowing-draft:${storageSuffix}`, JSON.stringify({ cues: next, revision })); } catch {} }} onSaved={(saved, title) => { setRevision(saved); setCustomTitle(title); try { localStorage.removeItem(`shadowing-draft:${storageSuffix}`); } catch {} if (params.get('catalog') !== '1') setPersonalVideos(videos => [...videos.filter(v => v.videoId !== videoId), { videoId, title, cueCount: cues.length }]); }} />}
           </div>
         </div>
 

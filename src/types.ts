@@ -656,6 +656,7 @@ export interface YouTubeListeningVideo {
   description: string;
   duration?: string; // e.g. "32:15"
   durationSeconds?: number;
+  cueCount?: number;
   thumbnail?: string;
   has_answers: boolean;
   status: 'active' | 'hidden';
