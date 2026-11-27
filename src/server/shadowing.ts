@@ -94,10 +94,8 @@ function validateAnalysis(value: any): ShadowingAnalysis {
   };
 }
 
-export async function shadowingTranscript(req: Request, res: Response) {
-  if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'Chỉ hỗ trợ GET.' }); }
-  const videoId = req.query.videoId;
-  if (typeof videoId !== 'string' || !/^[\w-]{11}$/.test(videoId)) return res.status(400).json({ error: 'ID video YouTube không hợp lệ.' });
+/** Japanese captions for a YouTube video: YouTube first, then the managed provider. Throws when neither has them. */
+export async function loadJapaneseCaptions(videoId: string): Promise<{ cues: ShadowingCue[]; source: 'youtube' | 'native-provider' }> {
   try {
     let timeScale = 1;
     let nativeCues: ShadowingCue[] = [];
@@ -117,20 +115,28 @@ export async function shadowingTranscript(req: Request, res: Response) {
     const cues: ShadowingCue[] = nativeCues.length ? nativeCues : captions.filter(c => Number.isFinite(c.offset) && Number.isFinite(c.duration) && c.offset >= 0 && c.duration > 0 && typeof c.text === 'string')
       .slice(0, 500).map((c, i) => ({ id: `youtube-${i}`, text: c.text.replace(/<[^>]*>/g, '').slice(0, 1000), start: c.offset * timeScale, end: (c.offset + c.duration) * timeScale }));
     if (!cues.length) throw new Error('No Japanese captions');
-    res.setHeader('Cache-Control', 'public, max-age=300');
-    return res.json({ videoId, language: 'ja', cues });
+    return { cues, source: 'youtube' };
   } catch (error) {
     console.error('[Shadowing transcript]', error instanceof Error ? error.message : 'Unknown transcript error');
-    if (process.env.SUPADATA_API_KEY) {
-      try {
-        const cues = await fetchManagedCaptions(videoId);
-        res.setHeader('Cache-Control', 'public, max-age=300');
-        return res.json({ videoId, language: 'ja', source: 'native-provider', cues });
-      } catch (providerError) {
-        console.error('[Shadowing caption provider]', providerError instanceof Error ? providerError.message : 'Unknown provider error');
-        return res.status(422).json({ error: 'Dịch vụ phụ đề chưa trả được bản tiếng Nhật cho video này. Hãy thử lại hoặc nhập SRT/VTT.' });
-      }
+    if (!process.env.SUPADATA_API_KEY) throw Object.assign(new Error('CAPTION_FETCH_UNAVAILABLE'), { code: 'CAPTION_FETCH_UNAVAILABLE' });
+    try { return { cues: await fetchManagedCaptions(videoId), source: 'native-provider' }; }
+    catch (providerError) {
+      console.error('[Shadowing caption provider]', providerError instanceof Error ? providerError.message : 'Unknown provider error');
+      throw new Error('CAPTION_PROVIDER_FAILED');
     }
+  }
+}
+
+export async function shadowingTranscript(req: Request, res: Response) {
+  if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'Chỉ hỗ trợ GET.' }); }
+  const videoId = req.query.videoId;
+  if (typeof videoId !== 'string' || !/^[\w-]{11}$/.test(videoId)) return res.status(400).json({ error: 'ID video YouTube không hợp lệ.' });
+  try {
+    const { cues, source } = await loadJapaneseCaptions(videoId);
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.json({ videoId, language: 'ja', ...(source === 'native-provider' ? { source } : {}), cues });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'CAPTION_PROVIDER_FAILED') return res.status(422).json({ error: 'Dịch vụ phụ đề chưa trả được bản tiếng Nhật cho video này. Hãy thử lại hoặc nhập SRT/VTT.' });
     return res.status(422).json({ error: 'Chưa tải được phụ đề tiếng Nhật từ YouTube. YouTube có thể hạn chế truy cập từ máy chủ. Hãy thử lại hoặc nhập SRT/VTT.', code: 'CAPTION_FETCH_UNAVAILABLE' });
   }
 }

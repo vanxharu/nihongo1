@@ -95198,13 +95198,7 @@ function validateAnalysis(value) {
     note: "Ph\xE2n t\xEDch AI \u0111\u1EC3 tham kh\u1EA3o; h\xE3y \u0111\u1ED1i chi\u1EBFu c\xE1ch d\xF9ng trong video."
   };
 }
-async function shadowingTranscript(req, res) {
-  if (req.method !== "GET") {
-    res.setHeader("Allow", "GET");
-    return res.status(405).json({ error: "Ch\u1EC9 h\u1ED7 tr\u1EE3 GET." });
-  }
-  const videoId = req.query.videoId;
-  if (typeof videoId !== "string" || !/^[\w-]{11}$/.test(videoId)) return res.status(400).json({ error: "ID video YouTube kh\xF4ng h\u1EE3p l\u1EC7." });
+async function loadJapaneseCaptions(videoId) {
   try {
     let timeScale = 1;
     let nativeCues = [];
@@ -95222,20 +95216,31 @@ async function shadowingTranscript(req, res) {
     });
     const cues = nativeCues.length ? nativeCues : captions.filter((c) => Number.isFinite(c.offset) && Number.isFinite(c.duration) && c.offset >= 0 && c.duration > 0 && typeof c.text === "string").slice(0, 500).map((c, i) => ({ id: `youtube-${i}`, text: c.text.replace(/<[^>]*>/g, "").slice(0, 1e3), start: c.offset * timeScale, end: (c.offset + c.duration) * timeScale }));
     if (!cues.length) throw new Error("No Japanese captions");
-    res.setHeader("Cache-Control", "public, max-age=300");
-    return res.json({ videoId, language: "ja", cues });
+    return { cues, source: "youtube" };
   } catch (error) {
     console.error("[Shadowing transcript]", error instanceof Error ? error.message : "Unknown transcript error");
-    if (process.env.SUPADATA_API_KEY) {
-      try {
-        const cues = await fetchManagedCaptions(videoId);
-        res.setHeader("Cache-Control", "public, max-age=300");
-        return res.json({ videoId, language: "ja", source: "native-provider", cues });
-      } catch (providerError) {
-        console.error("[Shadowing caption provider]", providerError instanceof Error ? providerError.message : "Unknown provider error");
-        return res.status(422).json({ error: "D\u1ECBch v\u1EE5 ph\u1EE5 \u0111\u1EC1 ch\u01B0a tr\u1EA3 \u0111\u01B0\u1EE3c b\u1EA3n ti\u1EBFng Nh\u1EADt cho video n\xE0y. H\xE3y th\u1EED l\u1EA1i ho\u1EB7c nh\u1EADp SRT/VTT." });
-      }
+    if (!process.env.SUPADATA_API_KEY) throw Object.assign(new Error("CAPTION_FETCH_UNAVAILABLE"), { code: "CAPTION_FETCH_UNAVAILABLE" });
+    try {
+      return { cues: await fetchManagedCaptions(videoId), source: "native-provider" };
+    } catch (providerError) {
+      console.error("[Shadowing caption provider]", providerError instanceof Error ? providerError.message : "Unknown provider error");
+      throw new Error("CAPTION_PROVIDER_FAILED");
     }
+  }
+}
+async function shadowingTranscript(req, res) {
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    return res.status(405).json({ error: "Ch\u1EC9 h\u1ED7 tr\u1EE3 GET." });
+  }
+  const videoId = req.query.videoId;
+  if (typeof videoId !== "string" || !/^[\w-]{11}$/.test(videoId)) return res.status(400).json({ error: "ID video YouTube kh\xF4ng h\u1EE3p l\u1EC7." });
+  try {
+    const { cues, source } = await loadJapaneseCaptions(videoId);
+    res.setHeader("Cache-Control", "public, max-age=300");
+    return res.json({ videoId, language: "ja", ...source === "native-provider" ? { source } : {}, cues });
+  } catch (error) {
+    if (error instanceof Error && error.message === "CAPTION_PROVIDER_FAILED") return res.status(422).json({ error: "D\u1ECBch v\u1EE5 ph\u1EE5 \u0111\u1EC1 ch\u01B0a tr\u1EA3 \u0111\u01B0\u1EE3c b\u1EA3n ti\u1EBFng Nh\u1EADt cho video n\xE0y. H\xE3y th\u1EED l\u1EA1i ho\u1EB7c nh\u1EADp SRT/VTT." });
     return res.status(422).json({ error: "Ch\u01B0a t\u1EA3i \u0111\u01B0\u1EE3c ph\u1EE5 \u0111\u1EC1 ti\u1EBFng Nh\u1EADt t\u1EEB YouTube. YouTube c\xF3 th\u1EC3 h\u1EA1n ch\u1EBF truy c\u1EADp t\u1EEB m\xE1y ch\u1EE7. H\xE3y th\u1EED l\u1EA1i ho\u1EB7c nh\u1EADp SRT/VTT.", code: "CAPTION_FETCH_UNAVAILABLE" });
   }
 }
@@ -95304,6 +95309,271 @@ async function shadowingPrepare(req, res) {
   } catch (e) {
     if (e instanceof Error && e.message === "AUTH_REQUIRED") return res.status(401).json({ error: "\u0110\u0103ng nh\u1EADp \u0111\u1EC3 chu\u1EA9n b\u1ECB v\xE0 l\u01B0u ph\u1EE5 \u0111\u1EC1 c\u1EE7a b\u1EA1n." });
     return res.status(422).json({ error: "Ch\u01B0a chu\u1EA9n b\u1ECB \u0111\u1EE7 b\u1EA3n d\u1ECBch. B\u1EA3n nh\xE1p c\u1EE7a b\u1EA1n v\u1EABn \u0111\u01B0\u1EE3c gi\u1EEF; h\xE3y th\u1EED l\u1EA1i." });
+  }
+}
+
+// src/utils/shadowingCatalog.ts
+var CATALOG_LEVELS = ["N5", "N4", "N3", "N2", "N1"];
+var CATALOG_CATEGORIES = ["Listening Practice", "Sample Exam", "Mock Test", "JLPT-style", "Official Sample"];
+function parseYouTubeLinks(text2) {
+  const videoIds = [], playlists = [];
+  const add = (list, id) => {
+    if (!list.includes(id)) list.push(id);
+  };
+  for (const raw of text2.split(/[\s,]+/).filter(Boolean)) {
+    if (/^[\w-]{11}$/.test(raw)) {
+      add(videoIds, raw);
+      continue;
+    }
+    let url;
+    try {
+      url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    } catch {
+      continue;
+    }
+    const host = url.hostname.replace(/^(www\.|m\.|music\.)/, "");
+    if (host !== "youtube.com" && host !== "youtu.be" && host !== "youtube-nocookie.com") continue;
+    const list = url.searchParams.get("list");
+    const v = host === "youtu.be" ? url.pathname.slice(1, 12) : url.searchParams.get("v") || url.pathname.match(/^\/(?:shorts|embed|live|v)\/([\w-]{11})/)?.[1] || "";
+    if (/^[\w-]{11}$/.test(v)) add(videoIds, v);
+    else if (list && /^[\w-]{10,64}$/.test(list)) add(playlists, list);
+  }
+  return { videoIds, playlists };
+}
+function playlistIdsFromHtml(html) {
+  const ids = [
+    ...[...html.matchAll(/"playlistVideoRenderer":\{"videoId":"([\w-]{11})"/g)].map((m) => m[1]),
+    ...[...html.matchAll(/"contentId":"([\w-]{11})","contentType":"LOCKUP_CONTENT_TYPE_VIDEO"/g)].map((m) => m[1])
+  ];
+  return [...new Set(ids)];
+}
+var str = (v, max) => typeof v === "string" ? v.trim().slice(0, max) : "";
+function catalogPatch(body) {
+  const patch = {};
+  if (body?.title !== void 0) {
+    const t = str(body.title, 200);
+    if (!t) throw new Error("INVALID_TITLE");
+    patch.title = t;
+  }
+  if (body?.source !== void 0) {
+    const s = str(body.source, 80);
+    if (!s) throw new Error("INVALID_SOURCE");
+    patch.source = s;
+  }
+  if (body?.description !== void 0) patch.description = str(body.description, 1e3);
+  if (body?.level !== void 0) {
+    if (!CATALOG_LEVELS.includes(body.level)) throw new Error("INVALID_LEVEL");
+    patch.level = body.level;
+  }
+  if (body?.category !== void 0) {
+    if (!CATALOG_CATEGORIES.includes(body.category)) throw new Error("INVALID_CATEGORY");
+    patch.category = body.category;
+  }
+  if (body?.status !== void 0) {
+    if (body.status !== "active" && body.status !== "hidden") throw new Error("INVALID_STATUS");
+    patch.status = body.status;
+  }
+  if (body?.order !== void 0) {
+    if (!Number.isFinite(body.order) || Math.abs(body.order) > 1e13) throw new Error("INVALID_ORDER");
+    patch.order = Number(body.order);
+  }
+  return patch;
+}
+
+// src/server/shadowingCatalog.ts
+var COLLECTION = "shadowing_catalog";
+var MAX_INSPECT = 20;
+var catalog = () => shadowingDatabase().collection(COLLECTION);
+var builtinIds = () => new Set(SHADOWING_VIDEOS.map((v) => v.youtube_video_id));
+var cache = null;
+async function allEntries(fresh = false) {
+  if (!fresh && cache && Date.now() - cache.at < 6e4) return cache.entries;
+  const snap = await catalog().limit(1e3).get();
+  const entries = snap.docs.map((d) => d.data());
+  cache = { at: Date.now(), entries };
+  return entries;
+}
+var invalidate = () => {
+  cache = null;
+};
+async function shadowingCatalogList(_req, res) {
+  try {
+    const entries = await allEntries();
+    res.setHeader("Cache-Control", "public, max-age=60");
+    return res.json({ entries });
+  } catch (e) {
+    if (e instanceof Error && e.message === "DATABASE_NOT_CONFIGURED") return res.json({ entries: [] });
+    console.error("[Shadowing catalog]", e instanceof Error ? e.message : e);
+    return res.status(503).json({ error: "Ch\u01B0a t\u1EA3i \u0111\u01B0\u1EE3c th\u01B0 vi\u1EC7n video.", entries: [] });
+  }
+}
+async function adminCatalogList(_req, res) {
+  try {
+    return res.json({ entries: await allEntries(true) });
+  } catch {
+    return res.status(503).json({ error: "Ch\u01B0a \u0111\u1ECDc \u0111\u01B0\u1EE3c th\u01B0 vi\u1EC7n video t\u1EEB Firestore." });
+  }
+}
+async function oembed(videoId) {
+  const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`;
+  const r = await fetch(url, { signal: AbortSignal.timeout(1e4) });
+  if (r.status === 401 || r.status === 403) return { ok: false, reason: "Ch\u1EE7 video t\u1EAFt nh\xFAng (embed) \u2014 kh\xF4ng ph\xE1t \u0111\u01B0\u1EE3c trong app." };
+  if (!r.ok) return { ok: false, reason: "Video ri\xEAng t\u01B0, \u0111\xE3 b\u1ECB xo\xE1 ho\u1EB7c kh\xF4ng t\u1ED3n t\u1EA1i." };
+  const d = await r.json();
+  return { ok: true, title: String(d.title || "").slice(0, 200), channel: String(d.author_name || "").slice(0, 80), thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` };
+}
+async function playlistVideos(list) {
+  try {
+    const r = await fetch(`https://www.youtube.com/playlist?list=${encodeURIComponent(list)}&hl=ja`, { signal: AbortSignal.timeout(12e3), headers: { "Accept-Language": "ja,en;q=0.8" } });
+    if (!r.ok) return [];
+    return playlistIdsFromHtml(await r.text());
+  } catch {
+    return [];
+  }
+}
+async function adminCatalogResolve(req, res) {
+  const text2 = typeof req.body?.links === "string" ? req.body.links.slice(0, 2e4) : "";
+  const { videoIds, playlists } = parseYouTubeLinks(text2);
+  const notes = [];
+  for (const list of playlists.slice(0, 3)) {
+    const ids = await playlistVideos(list);
+    if (!ids.length) notes.push(`Kh\xF4ng \u0111\u1ECDc \u0111\u01B0\u1EE3c playlist ${list} (ri\xEAng t\u01B0 ho\u1EB7c YouTube ch\u1EB7n). H\xE3y d\xE1n t\u1EEBng link video.`);
+    ids.forEach((id) => {
+      if (!videoIds.includes(id)) videoIds.push(id);
+    });
+  }
+  if (!videoIds.length) return res.status(400).json({ error: notes[0] || "Kh\xF4ng t\xECm th\u1EA5y link YouTube h\u1EE3p l\u1EC7." });
+  if (videoIds.length > MAX_INSPECT) notes.push(`Ch\u1EC9 ki\u1EC3m tra ${MAX_INSPECT} video \u0111\u1EA7u ti\xEAn; d\xE1n ph\u1EA7n c\xF2n l\u1EA1i \u1EDF l\u01B0\u1EE3t sau.`);
+  return res.json({ videoIds: videoIds.slice(0, MAX_INSPECT), notes });
+}
+async function adminCatalogInspect(req, res) {
+  const videoId = typeof req.body?.videoId === "string" && /^[\w-]{11}$/.test(req.body.videoId) ? req.body.videoId : "";
+  if (!videoId) return res.status(400).json({ error: "ID video kh\xF4ng h\u1EE3p l\u1EC7." });
+  let existing = false;
+  try {
+    const doc3 = await catalog().doc(videoId).get();
+    existing = doc3.exists && !doc3.data()?.builtin;
+  } catch {
+  }
+  if (builtinIds().has(videoId) || existing) return res.json({ videoId, status: "duplicate", reason: "Video \u0111\xE3 c\xF3 trong th\u01B0 vi\u1EC7n." });
+  let meta;
+  try {
+    meta = await oembed(videoId);
+  } catch {
+    meta = { ok: false, reason: "Kh\xF4ng ki\u1EC3m tra \u0111\u01B0\u1EE3c video l\xFAc n\xE0y, h\xE3y th\u1EED l\u1EA1i." };
+  }
+  if (!meta.ok) return res.json({ videoId, status: "blocked", reason: meta.reason });
+  const info = { title: meta.title, channel: meta.channel, thumbnail: meta.thumbnail };
+  try {
+    const { cues, source } = await loadJapaneseCaptions(videoId);
+    return res.json({ videoId, status: "ready", ...info, cues, captionSource: source, durationSeconds: Math.ceil(Math.max(...cues.map((c) => c.end))) });
+  } catch {
+    return res.json({ videoId, status: "no-captions", ...info, reason: "Kh\xF4ng l\u1EA5y \u0111\u01B0\u1EE3c ph\u1EE5 \u0111\u1EC1 ti\u1EBFng Nh\u1EADt \u2014 h\xE3y d\xE1n ho\u1EB7c t\u1EA3i file SRT/VTT." });
+  }
+}
+async function adminCatalogCreate(req, res) {
+  const b = req.body || {};
+  const videoId = typeof b.videoId === "string" && /^[\w-]{11}$/.test(b.videoId) ? b.videoId : "";
+  if (!videoId) return res.status(400).json({ error: "ID video kh\xF4ng h\u1EE3p l\u1EC7." });
+  if (builtinIds().has(videoId)) return res.status(409).json({ error: "Video \u0111\xE3 c\xF3 trong th\u01B0 vi\u1EC7n." });
+  let patch, cues;
+  try {
+    patch = catalogPatch({ ...b, title: b.title, source: b.source || b.channel || "Video Shadowing" });
+    if (!patch.title) throw new Error("INVALID_TITLE");
+    cues = validateStoredCues(b.cues);
+  } catch (e) {
+    return res.status(400).json({ error: e instanceof Error && e.message === "INVALID_CUES" ? "Ph\u1EE5 \u0111\u1EC1 ch\u01B0a h\u1EE3p l\u1EC7 (c\u1EA7n m\u1ED1c th\u1EDDi gian t\u0103ng d\u1EA7n, t\u1ED1i \u0111a 500 c\xE2u)." : "Th\xF4ng tin video ch\u01B0a h\u1EE3p l\u1EC7." });
+  }
+  try {
+    const db = shadowingDatabase();
+    const ref = catalog().doc(videoId);
+    if ((await ref.get()).exists) return res.status(409).json({ error: "Video \u0111\xE3 c\xF3 trong th\u01B0 vi\u1EC7n." });
+    await writeVideo(db.collection("shadowing_videos").doc(videoId), patch.title, cues, void 0, "catalog");
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const entries = await allEntries(true);
+    const order = Math.min(0, ...entries.map((e) => e.order ?? 0), ...SHADOWING_VIDEOS.map((v) => v.order ?? 0)) - 1;
+    const entry = {
+      videoId,
+      title: patch.title,
+      channel: typeof b.channel === "string" ? b.channel.slice(0, 80) : "",
+      source: patch.source,
+      level: patch.level || "N4",
+      category: patch.category || "Listening Practice",
+      description: patch.description || "",
+      status: patch.status || "active",
+      order,
+      cueCount: cues.length,
+      durationSeconds: Math.ceil(cues[cues.length - 1].end),
+      thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      createdAt: now,
+      updatedAt: now
+    };
+    await ref.set(entry);
+    invalidate();
+    return res.json({ entry });
+  } catch (e) {
+    console.error("[Shadowing catalog create]", e instanceof Error ? e.message : e);
+    return res.status(503).json({ error: "Ch\u01B0a l\u01B0u \u0111\u01B0\u1EE3c video v\xE0o Firestore." });
+  }
+}
+async function adminCatalogUpdate(req, res) {
+  const videoId = req.params.id;
+  if (!/^[\w-]{11}$/.test(videoId)) return res.status(400).json({ error: "ID video kh\xF4ng h\u1EE3p l\u1EC7." });
+  let patch;
+  try {
+    patch = catalogPatch(req.body);
+  } catch {
+    return res.status(400).json({ error: "Th\xF4ng tin ch\u01B0a h\u1EE3p l\u1EC7." });
+  }
+  try {
+    const ref = catalog().doc(videoId);
+    const doc3 = await ref.get();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    if (doc3.exists) await ref.update({ ...patch, updatedAt: now });
+    else {
+      const v = SHADOWING_VIDEOS.find((x) => x.youtube_video_id === videoId);
+      if (!v) return res.status(404).json({ error: "Kh\xF4ng t\xECm th\u1EA5y video." });
+      await ref.set({ videoId, title: v.title, channel: v.source, source: v.source, level: v.level, category: v.category, description: v.description, status: v.status, order: v.order ?? 0, createdAt: v.createdAt || now, ...patch, updatedAt: now, builtin: true });
+    }
+    invalidate();
+    return res.json({ entry: (await ref.get()).data() });
+  } catch {
+    return res.status(503).json({ error: "Ch\u01B0a c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c video." });
+  }
+}
+async function adminCatalogCaptions(req, res) {
+  const videoId = req.params.id;
+  if (!/^[\w-]{11}$/.test(videoId) || builtinIds().has(videoId)) return res.status(400).json({ error: "Ch\u1EC9 s\u1EEDa ph\u1EE5 \u0111\u1EC1 cho video \u0111\xE3 th\xEAm qua trang qu\u1EA3n tr\u1ECB." });
+  let cues;
+  try {
+    cues = validateStoredCues(req.body?.cues);
+  } catch {
+    return res.status(400).json({ error: "Ph\u1EE5 \u0111\u1EC1 ch\u01B0a h\u1EE3p l\u1EC7." });
+  }
+  try {
+    const ref = catalog().doc(videoId);
+    const doc3 = await ref.get();
+    if (!doc3.exists) return res.status(404).json({ error: "Kh\xF4ng t\xECm th\u1EA5y video." });
+    await writeVideo(shadowingDatabase().collection("shadowing_videos").doc(videoId), doc3.data().title, cues, void 0, "catalog");
+    await ref.update({ cueCount: cues.length, durationSeconds: Math.ceil(cues[cues.length - 1].end), updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+    invalidate();
+    return res.json({ ok: true, cueCount: cues.length });
+  } catch {
+    return res.status(503).json({ error: "Ch\u01B0a l\u01B0u \u0111\u01B0\u1EE3c ph\u1EE5 \u0111\u1EC1." });
+  }
+}
+async function adminCatalogDelete(req, res) {
+  const videoId = req.params.id;
+  if (!/^[\w-]{11}$/.test(videoId)) return res.status(400).json({ error: "ID video kh\xF4ng h\u1EE3p l\u1EC7." });
+  if (builtinIds().has(videoId)) return res.status(400).json({ error: "Video c\xF3 s\u1EB5n trong app ch\u1EC9 c\xF3 th\u1EC3 \u1EA9n, kh\xF4ng xo\xE1." });
+  try {
+    const db = shadowingDatabase();
+    await db.recursiveDelete(db.collection("shadowing_videos").doc(videoId));
+    await catalog().doc(videoId).delete();
+    invalidate();
+    return res.json({ ok: true });
+  } catch {
+    return res.status(503).json({ error: "Ch\u01B0a xo\xE1 \u0111\u01B0\u1EE3c video." });
   }
 }
 
@@ -97859,9 +98129,9 @@ if (typeof window !== "undefined") window.setTimeout(() => {
   void loadTangoN4Keywords();
 }, 4e3);
 else void loadTangoN4Keywords();
-function cleanVocabSymbols(str) {
-  if (!str) return "";
-  let text2 = str.trim();
+function cleanVocabSymbols(str2) {
+  if (!str2) return "";
+  let text2 = str2.trim();
   const colMatch = text2.match(/^([^［\[（(「〈《〔【〖『]+)[［\[（(「〈《〔【〖『]([^］\]））」〉》〕】〗』]*[～~〜〰][^］\]））」〉》〕】〗』]*)[］\]））」〉》〕】〗』]/);
   if (colMatch) {
     text2 = colMatch[1].trim();
@@ -97913,9 +98183,9 @@ function sanitizeVocabItem(item) {
 }
 
 // src/utils/grammarDeduplicator.ts
-function normalizeGrammarPattern(str) {
-  if (!str) return "";
-  let s = str.normalize("NFKC").toLowerCase().replace(/[\s\u3000\u00A0\r\n\t]+/g, "").replace(/[\(（]/g, "(").replace(/[\)）]/g, ")").replace(/[\[\]【】]/g, "").replace(/[〜～~]/g, "~").replace(/[・·•]/g, "").replace(/[\/／]/g, "/").replace(/[…\.\,、]+$/g, "");
+function normalizeGrammarPattern(str2) {
+  if (!str2) return "";
+  let s = str2.normalize("NFKC").toLowerCase().replace(/[\s\u3000\u00A0\r\n\t]+/g, "").replace(/[\(（]/g, "(").replace(/[\)）]/g, ")").replace(/[\[\]【】]/g, "").replace(/[〜～~]/g, "~").replace(/[・·•]/g, "").replace(/[\/／]/g, "/").replace(/[…\.\,、]+$/g, "");
   s = s.replace(/v[12]?\(bỏます\)/g, "vstem");
   s = s.replace(/v[12]?\(bomasu\)/g, "vstem");
   s = s.replace(/v[12]?-?stem/g, "vstem");
@@ -98567,6 +98837,14 @@ app.post("/api/shadowing/video", shadowingVideo);
 app.all("/api/shadowing/refresh", (_req, res) => res.status(410).json({ error: "Ch\u1EE9c n\u0103ng c\u1EADp nh\u1EADt ph\u1EE5 \u0111\u1EC1 t\u1EF1 \u0111\u1ED9ng \u0111\xE3 \u0111\u01B0\u1EE3c g\u1EE1. H\xE3y d\xF9ng file ph\xE2n t\xEDch t\u0129nh." }));
 app.get("/api/shadowing/analysis", shadowingReadAnalysis);
 app.post("/api/shadowing/prepare", shadowingPrepare);
+app.get("/api/shadowing/catalog", shadowingCatalogList);
+app.get("/api/admin/shadowing/catalog", requireAuth, requireAdmin, adminCatalogList);
+app.post("/api/admin/shadowing/resolve", requireAuth, requireAdmin, adminCatalogResolve);
+app.post("/api/admin/shadowing/inspect", requireAuth, requireAdmin, adminCatalogInspect);
+app.post("/api/admin/shadowing/catalog", requireAuth, requireAdmin, adminCatalogCreate);
+app.patch("/api/admin/shadowing/catalog/:id", requireAuth, requireAdmin, adminCatalogUpdate);
+app.put("/api/admin/shadowing/catalog/:id/captions", requireAuth, requireAdmin, adminCatalogCaptions);
+app.delete("/api/admin/shadowing/catalog/:id", requireAuth, requireAdmin, adminCatalogDelete);
 app.post("/api/ja-sense-lookup", senseLookup);
 app.post("/api/ja/sense", senseCreate);
 app.post("/api/ja/tokens", async (req, res) => {
