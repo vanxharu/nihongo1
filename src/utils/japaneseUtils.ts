@@ -3633,7 +3633,11 @@ const loadTangoN4Keywords = () => import('../data/tangoN4Vocab').then(m => {
   PRECOMPILED_BASE_KEYWORDS = compileKeywords();
   sentenceFuriganaCache.clear();
 }).catch(() => { /* chỉ thiếu bớt furigana từ Tango N4 */ });
-if (typeof window !== 'undefined') window.setTimeout(() => { void loadTangoN4Keywords(); }, 4000);
+// Parsing ~580 KB of words is one long main-thread task: run it when the browser is idle so it does not delay taps.
+if (typeof window !== 'undefined') window.setTimeout(() => {
+  const run = () => void loadTangoN4Keywords();
+  if ('requestIdleCallback' in window) (window as any).requestIdleCallback(run, { timeout: 10000 }); else run();
+}, 4000);
 else void loadTangoN4Keywords();
 const MAX_CACHE_SIZE = 1000;
 
