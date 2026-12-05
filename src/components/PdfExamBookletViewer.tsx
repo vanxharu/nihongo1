@@ -289,7 +289,7 @@ export const PdfExamBookletViewer: React.FC<PdfExamBookletViewerProps> = ({
     setPdfFileName(name);
 
     try {
-      const loadingTask = pdfjsLib.getDocument({ data: buffer });
+      const loadingTask = pdfjsLib.getDocument({ data: buffer, isEvalSupported: false });
       const loadedPdf = await loadingTask.promise;
       setPdfDoc(loadedPdf);
       setNumPages(loadedPdf.numPages);

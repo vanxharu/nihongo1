@@ -40259,7 +40259,7 @@ var TANGO_N5_VOCABULARY = [
     "kanji": "[\u304A]\u306A\u307E\u3048",
     "hiragana": "[\u304A]\u306A\u307E\u3048",
     "meaning": "t\xEAn (c\u1EE7a b\u1EA1n)",
-    "exampleSentence": "A\u300C\u304A\u306A\u307E\u3048\u306F?\u300DB\u300C\u30C8\u30E0\u3067\u3059\u3002\u300D",
+    "exampleSentence": "A\u300C\u304A\u306A\u307E\u3048\u306F\uFF1F\u300DB\u300C\u30C8\u30E0\u3067\u3059\u3002\u300D",
     "exampleTranslation": "A: T\xEAn b\u1EA1n l\xE0 g\xEC? / B: L\xE0 Tom.",
     "lessonName": "Sec 1: \u301C\u3067\u3059 (L\xE0 \u301C) \xB7 Ph\u1EA7n 1: \u3058\u3053\u3057\u3087\u3046\u304B\u3044",
     "level": "N5",
@@ -44325,7 +44325,7 @@ var TANGO_N5_VOCABULARY = [
     "kanji": "\u3057\u3054\u3068",
     "hiragana": "\u3057\u3054\u3068",
     "meaning": "c\xF4ng vi\u1EC7c",
-    "exampleSentence": "A\u300C(\u304A)\u3057\u3054\u3068\u306F?\u300DB\u300C\u304D\u3087\u3046\u3057\u3067\u3059\u3002\u300D",
+    "exampleSentence": "A\u300C(\u304A)\u3057\u3054\u3068\u306F\uFF1F\u300DB\u300C\u304D\u3087\u3046\u3057\u3067\u3059\u3002\u300D",
     "exampleTranslation": "A: C\xF4ng vi\u1EC7c (c\u1EE7a b\u1EA1n) l\xE0 g\xEC? / B: L\xE0 gi\xE1o vi\xEAn.",
     "lessonName": "Sec 2: \u3057\u3054\u3068 (C\xF4ng vi\u1EC7c) \xB7 Ph\u1EA7n 3: \u3057\u3054\u3068",
     "level": "N5",
@@ -49645,7 +49645,7 @@ var TANGO_N5_VOCABULARY = [
     "kanji": "\u307B\u304B\u306B",
     "hiragana": "\u307B\u304B\u306B",
     "meaning": "ngo\xE0i ra, kh\xE1c",
-    "exampleSentence": "A\u300C\u307B\u304B\u306B \u3054\u3061\u3085\u3046\u3082\u3093\u306F?\u300DB\u300C\u30B3\u30FC\u30D2\u30FC\u3092 \u304A\u306D\u304C\u3044\u3057\u307E\u3059\u3002\u300D",
+    "exampleSentence": "A\u300C\u307B\u304B\u306B \u3054\u3061\u3085\u3046\u3082\u3093\u306F\uFF1F\u300DB\u300C\u30B3\u30FC\u30D2\u30FC\u3092 \u304A\u306D\u304C\u3044\u3057\u307E\u3059\u3002\u300D",
     "exampleTranslation": "A: Ngo\xE0i ra qu\xFD kh\xE1ch c\xF3 d\xF9ng g\xEC kh\xE1c kh\xF4ng \u1EA1? / B: Cho t\xF4i c\xE0 ph\xEA.",
     "lessonName": "Sec 4: \u30EC\u30B9\u30C8\u30E9\u30F3 (Nh\xE0 h\xE0ng) \xB7 Ph\u1EA7n 5: \u304D\u3087\u3046\u306E \u3054\u306F\u3093",
     "level": "N5",
@@ -49911,7 +49911,7 @@ var TANGO_N5_VOCABULARY = [
     "kanji": "\u304B\u3093\u3071\u3044",
     "hiragana": "\u304B\u3093\u3071\u3044",
     "meaning": "c\u1EA1n ly",
-    "exampleSentence": "A\u30FBB\u300C\u304B\u3093\u3071\u3044!\u300D",
+    "exampleSentence": "A\u30FBB\u300C\u304B\u3093\u3071\u3044\uFF01\u300D",
     "exampleTranslation": "A&B: C\u1EA1n ly!",
     "lessonName": "Sec 5: \u3069\u3046\u3067\u3059\u304B\u3002 (Nh\u01B0 th\u1EBF n\xE0o?) \xB7 Ph\u1EA7n 5: \u304D\u3087\u3046\u306E \u3054\u306F\u3093",
     "level": "N5",
@@ -50120,7 +50120,7 @@ var TANGO_N5_VOCABULARY = [
     "kanji": "\u3069\u3063\u3061",
     "hiragana": "\u3069\u3063\u3061",
     "meaning": "c\xE1i n\xE0o, \u0111\u1EB1ng n\xE0o (c\xE1ch n\xF3i th\xE2n m\u1EADt)",
-    "exampleSentence": "A\u300C\u30B5\u30C3\u30AB\u30FC\u3068 \u3084\u304D\u3085\u3046\u3068 \u3069\u3063\u3061\u304C \u597D\u304D?\u300DB\u300C\u30B5\u30C3\u30AB\u30FC\u306E \u307B\u3046\u304C \u597D\u304D\u3002\u300D",
+    "exampleSentence": "A\u300C\u30B5\u30C3\u30AB\u30FC\u3068 \u3084\u304D\u3085\u3046\u3068 \u3069\u3063\u3061\u304C \u597D\u304D\uFF1F\u300DB\u300C\u30B5\u30C3\u30AB\u30FC\u306E \u307B\u3046\u304C \u597D\u304D\u3002\u300D",
     "exampleTranslation": "A: B\xF3ng \u0111\xE1 v\xE0 b\xF3ng ch\xE0y, b\u1EA1n th\xEDch m\xF4n n\xE0o? / B: T\xF4i th\xEDch b\xF3ng \u0111\xE1 h\u01A1n.",
     "lessonName": "Sec 1: \u3057\u3085\u307F (S\u1EDF th\xEDch) \xB7 Ph\u1EA7n 6: \u3057\u3085\u307F",
     "level": "N5",
@@ -57359,7 +57359,7 @@ var TANGO_N5_VOCABULARY = [
     "kanji": "\u307C\u304F",
     "hiragana": "\u307C\u304F",
     "meaning": "t\xF4i",
-    "exampleSentence": "A\u300C\u4F55\u3092 \u98F2\u3080?\u300DB\u300C\u307C\u304F\u306F \u30B8\u30E5\u30FC\u30B9\u3002\u300D",
+    "exampleSentence": "A\u300C\u4F55\u3092 \u98F2\u3080\uFF1F\u300DB\u300C\u307C\u304F\u306F \u30B8\u30E5\u30FC\u30B9\u3002\u300D",
     "exampleTranslation": "A: B\u1EA1n u\u1ED1ng g\xEC? / B: T\xF4i th\xEC n\u01B0\u1EDBc tr\xE1i c\xE2y.",
     "lessonName": "Sec 4: \u5148\u751F\u306E\u3044\u3048 (Nh\xE0 c\u1EE7a gi\xE1o vi\xEAn) \xB7 Ph\u1EA7n 9: \u3059\u3080",
     "level": "N5",
@@ -59031,7 +59031,7 @@ var TANGO_N5_VOCABULARY = [
     "kanji": "\u3048\u3063",
     "hiragana": "\u3048\u3063",
     "meaning": "h\u1EA3, \u01A1",
-    "exampleSentence": "A\u300C\u3053\u306E \u30AB\u30E1\u30E9\u306F 500,000\u5186\u3067\u3059\u3002\u300DB\u300C\u3048\u3063?\u300D",
+    "exampleSentence": "A\u300C\u3053\u306E \u30AB\u30E1\u30E9\u306F 500,000\u5186\u3067\u3059\u3002\u300DB\u300C\u3048\u3063\uFF1F\u300D",
     "exampleTranslation": "A: C\xE1i m\xE1y \u1EA3nh n\xE0y 500.000 y\xEAn. / B: H\u1EA3?",
     "lessonName": "Sec 3: \u305F\u3044\u305B\u3064\u306A \u3082\u306E\u30FB\u3053\u3068 (V\u1EADt - Vi\u1EC7c quan tr\u1ECDng) \xB7 Ph\u1EA7n 10: \u3051\u3093\u3053\u3046 etc.",
     "level": "N5",
@@ -59829,7 +59829,7 @@ var TANGO_N5_VOCABULARY = [
     "kanji": "\u3057\u3064\u308C\u3044\u3067\u3059\u304C",
     "hiragana": "\u3057\u3064\u308C\u3044\u3067\u3059\u304C",
     "meaning": "Xin l\u1ED7i, \u301C",
-    "exampleSentence": "A\u300C\u3057\u3064\u308C\u3044\u3067\u3059\u304C\u3001\u304A\u306A\u307E\u3048\u306F?\u300DB\u300C\u5C71\u7530\u3067\u3059\u3002\u300D",
+    "exampleSentence": "A\u300C\u3057\u3064\u308C\u3044\u3067\u3059\u304C\u3001\u304A\u306A\u307E\u3048\u306F\uFF1F\u300DB\u300C\u5C71\u7530\u3067\u3059\u3002\u300D",
     "exampleTranslation": "A: Xin l\u1ED7i, t\xEAn b\u1EA1n l\xE0 g\xEC? / B: T\xF4i l\xE0 Yamada.",
     "lessonName": "Sec 5: \u3053\u308C\u3082 \u304A\u307C\u3048\u3088\u3046! (H\xE3y nh\u1EDB c\u1EA3 nh\u1EEFng t\u1EEB n\xE0y!) \xB7 Ph\u1EA7n 10: \u3051\u3093\u3053\u3046 etc.",
     "level": "N5",
@@ -79872,7 +79872,7 @@ var TANGO_N3_BASE = [
     "kanji": "\u3068\u3063\u304F\u306B",
     "hiragana": "\u3068\u3063\u304F\u306B",
     "meaning": "\u0111\xE3, t\u1EEB l\xE2u r\u1ED3i",
-    "exampleSentence": "A\u300C\u90E8\u9577\u306F?\u300DB\u300C\u3068\u3063\u304F\u306B\u5E30\u308A\u307E\u3057\u305F\u3088\u30021\u6642\u9593\u304F\u3089\u3044\u524D\u306B\u3002\u300D",
+    "exampleSentence": "A\u300C\u90E8\u9577\u306F\uFF1F\u300DB\u300C\u3068\u3063\u304F\u306B\u5E30\u308A\u307E\u3057\u305F\u3088\u30021\u6642\u9593\u304F\u3089\u3044\u524D\u306B\u3002\u300D",
     "exampleTranslation": "A: Tr\u01B0\u1EDFng ph\xF2ng \u0111\xE2u r\u1ED3i? B: V\u1EC1 t\u1EEB l\xE2u r\u1ED3i m\xE0! Kho\u1EA3ng 1 ti\u1EBFng tr\u01B0\u1EDBc.",
     "lessonName": "Sec 2: \u4F1A\u793E \xB7 Ph\u1EA7n 6: \u4ED5\u4E8B",
     "level": "N3",
@@ -98757,6 +98757,7 @@ function getHanVietWord(word) {
 }
 import_dotenv.default.config();
 var app = (0, import_express.default)();
+app.disable("x-powered-by");
 app.use((_req, _res, next) => persistentRequest(next));
 app.use(userLlmMiddleware);
 var PORT = 3e3;
@@ -101916,6 +101917,7 @@ app.get("/api/lessons", async (req, res) => {
 var cachedMappedVocabularies = null;
 var contentStoreUnavailable = false;
 app.get("/api/vocab-prompts", async (req, res) => {
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL) return res.status(404).json({ error: "Not found" });
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");

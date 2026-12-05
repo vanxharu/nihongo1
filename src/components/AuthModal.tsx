@@ -134,6 +134,8 @@ export default function AuthModal({ isOpen, onClose, required = false }: AuthMod
         {!required && <button type="button" onClick={handleClose} aria-label="Đóng" className="u062-x"><X className="w-5 h-5" /></button>}
 
         <div className="u062-head">
+          {/* The login gate is the only page search engines and screen readers see before sign-in. */}
+          {required && <h1 className="sr-only">NihonGo! – Học tiếng Nhật và luyện thi JLPT</h1>}
           <div className="flex justify-center"><JpStudyLogo size="lg" layout="vertical" dark={false} showSubtitle={false} /></div>
           <p>{required && isLogin ? 'Đăng nhập để vào trang học.' : isLogin ? 'Đăng nhập để đồng bộ tiến trình học trên mọi thiết bị.' : 'Tạo tài khoản để lưu từ vựng, ngữ pháp, chữ Hán và tiến độ học.'}</p>
         </div>
