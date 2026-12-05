@@ -586,3 +586,9 @@ img {
 
 /* One h1 per page: the route-title h1 in App gives way to a page's own h1. */
 #app-main-view:has(h1:not(.app-page-h1)) .app-page-h1 { display: none; }
+
+/* Static HTML for public SEO pages (scripts/prerender-public.mts); shown only until React mounts. */
+.seo-prerender { max-width: 48rem; margin: 0 auto; padding: 1.5rem 1rem; line-height: 1.7; }
+.seo-prerender h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 1rem; }
+.seo-prerender h2 { font-size: 1.125rem; font-weight: 700; margin-top: 1.25rem; }
+.seo-prerender a { text-decoration: underline; }

@@ -114,9 +114,8 @@ export default function App() {
     const conn = (navigator as any).connection;
     if (conn?.saveData || /(^|-)2g|3g/.test(conn?.effectiveType || '')) return;
     const t = setTimeout(() => {
-      import('./components/VocabularyPractice');
-      import('./components/KanjiExplorer');
-      import('./components/DictionaryLookup');
+      // Only a warm-up: a failed or aborted prefetch (page left mid-download) must not surface as an error.
+      for (const load of [() => import('./components/VocabularyPractice'), () => import('./components/KanjiExplorer'), () => import('./components/DictionaryLookup')]) load().catch(() => {});
     }, 3000); // wait 3s so it doesn't compete with first paint
     return () => clearTimeout(t);
   }, []);
