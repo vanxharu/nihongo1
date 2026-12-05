@@ -101987,9 +101987,11 @@ app.use(["/api/vocabularies", "/api/grammars", "/api/kanjis"], (req, res, next) 
   next();
 });
 app.get("/api/vocabularies", async (req, res) => {
-  if (contentStoreUnavailable) return res.json(VOCABULARY_DATA);
+  const level = typeof req.query.level === "string" && /^N[1-5]$/.test(req.query.level) ? req.query.level : null;
+  const ofLevel = (list) => level ? list.filter((v) => v.level === level) : list;
+  if (contentStoreUnavailable) return res.json(ofLevel(VOCABULARY_DATA));
   try {
-    const enrichedStatic = (await listContent("vocabularies")).map((v) => sanitizeVocabItem({ ...v, hanViet: v.hanViet || getHanVietWord(v.kanji || "") }));
+    const enrichedStatic = ofLevel(await listContent("vocabularies")).map((v) => sanitizeVocabItem({ ...v, hanViet: v.hanViet || getHanVietWord(v.kanji || "") }));
     res.setHeader("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
     res.setHeader("X-Data-Store", "firestore");
     return res.json(enrichedStatic);
@@ -102000,7 +102002,7 @@ app.get("/api/vocabularies", async (req, res) => {
     } else {
       console.error("Error in /api/vocabularies route, falling back to static data:", error);
     }
-    return res.json(VOCABULARY_DATA);
+    return res.json(ofLevel(VOCABULARY_DATA));
   }
 });
 app.post("/api/vocabularies/add-custom", requireAuth, requireAdmin, async (req, res) => {

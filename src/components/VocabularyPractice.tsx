@@ -624,10 +624,20 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
         return;
       }
       try {
-        const result = await safeFetchJson<VocabularyItem[]>('/api/vocabularies');
-        if (isMounted && result.ok && Array.isArray(result.data) && result.data.length > 0) {
+        // The open level first (about a third of the list), then the other levels in the background:
+        // SRS due words, the kanji family popup and jump-to-word look across every level.
+        const first = /^N[1-5]$/.test(levelFilter) ? levelFilter : '';
+        const result = await safeFetchJson<VocabularyItem[]>(first ? `/api/vocabularies?level=${first}` : '/api/vocabularies');
+        // An empty level (no N2/N1 words yet) is a valid answer: the other levels still come below.
+        if (isMounted && result.ok && Array.isArray(result.data) && (result.data.length > 0 || first)) {
           setVocabData(result.data.map(v => sanitizeVocabItem(v)));
           setLoading(false);
+          if (first) {
+            const rest = await Promise.all(['N5', 'N4', 'N3', 'N2', 'N1'].filter(l => l !== first)
+              .map(l => safeFetchJson<VocabularyItem[]>(`/api/vocabularies?level=${l}`)));
+            const more = rest.flatMap(r => (r.ok && Array.isArray(r.data) ? r.data : [])).map(v => sanitizeVocabItem(v));
+            if (isMounted && more.length) setVocabData(prev => [...prev, ...more]);
+          }
           return;
         }
       } catch {
