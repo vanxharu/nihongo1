@@ -104,3 +104,108 @@ Bối cảnh: đây là app dạy tiếng Nhật cho người Việt (giao diệ
 - **Trang đăng nhập vẫn tải phần lõi app** (~112 KB JS chính + 83 KB `japaneseUtils`).
 - **Không có sitemap:** nội dung nằm sau đăng nhập nên chưa có trang nào để đưa vào. Nếu muốn lên Google, cần mở công khai vài trang (ví dụ danh sách ngữ pháp N5).
 - **Chưa kiểm được:** Safari, Firefox, iOS thật (chỉ có Chrome headless); Core Web Vitals đo trên mạng di động thật.
+
+---
+
+# Vòng 3 — 05/12/2026 (nhánh `qa/round-3`)
+
+## Kết quả
+
+| Hạng mục | Kết quả |
+|---|---|
+| Test | 138/138 PASS (thêm `tests/publicRoutes.test.ts`) |
+| Type Check | PASS |
+| Build | PASS |
+| 17 trang × 3 khung (390 / 820 / 1280 px) | Không có lỗi JS, lỗi console hay tràn ngang |
+| Bấm thử nút (7 trang) | Không có lỗi |
+| CLS trên điện thoại | Trang chủ 0,061; các trang khác 0 (không đổi so với vòng 2) |
+| Accessibility | Mỗi trang có đúng 1 `h1` ở cả khung điện thoại và máy tính (18 trang đã kiểm) |
+| CSP | **Report-Only** đã cấu hình; 14 trang không vi phạm |
+| XLSX | **Đã vá**: lên 0.20.3, bản chính thức của SheetJS (không còn phát hành trên npm) |
+| PDF.js | **Giữ** 3.11.174 + `isEvalSupported: false` |
+| Firebase | **Giữ** 12.19, không hạ cấp |
+| SEO | Mở công khai 26 trang ngữ pháp N5 |
+| Safari / Firefox | **Chưa kiểm tra** (môi trường chỉ có Chrome) |
+| iPhone thật | **Chưa kiểm tra** |
+| Hiệu năng di động | LCP 348–580 ms, CLS ≤ 0,061. Đo trên Chrome giả lập khung 390 px, mạng nội bộ, **không phải** mạng 4G thật |
+
+## Cảnh báo thư viện: 17 → 12 (vòng 2) → 10
+
+- **XLSX: đã xử lý, không chỉ giảm thiểu.**
+  - Lỗi prototype pollution và ReDoS đã được sửa từ bản 0.19.3. SheetJS ngừng phát hành trên npm nên bản npm kẹt ở 0.18.5.
+  - Cài bản 0.20.3 từ CDN chính thức `cdn.sheetjs.com`. API không đổi.
+  - Đã chạy thử: ghi rồi đọc lại xlsx (tiếng Nhật + tiếng Việt), đọc CSV, đọc kiểu `binary` như `AdminDataPanel` đang dùng. Kết quả khớp.
+  - Thư viện chỉ chạy trong trình duyệt của admin, ở 3 màn nhập/xuất (`AdminDataPanel`, `AdminExamImport`, `AdminKanjiImport`); các route này đã có `requireAdmin`.
+  - Lưu ý bảo trì: `package.json` trỏ tới URL tarball; khi nâng cấp phải lấy bản mới từ cdn.sheetjs.com.
+- **PDF.js: giữ 3.11, rủi ro được chấp nhận.**
+  - Lỗ hổng thật (CVE-2024-4367, PDF chạy mã) đã chặn bằng `isEvalSupported: false` từ vòng 2.
+  - Đã kiểm: mở đề N4 07/2014 với cấu hình này → 22 trang, render đúng chữ Nhật, đọc được 373 đoạn chữ.
+  - Cảnh báo còn lại đến từ `canvas`/`tar`/`node-pre-gyp`: phần phụ chỉ dành cho Node, không được cài (`node_modules/canvas` không tồn tại) và không vào bản build trình duyệt.
+  - Lên 6.x phải đổi worker sang `.mjs`, đổi cách import và kiểm lại toàn bộ màn đề PDF. Nên làm thành một đợt riêng.
+- **Firebase: giữ 12.19, rủi ro được chấp nhận.**
+  - Cảnh báo đến từ `@grpc/grpc-js` 1.9 trong `@firebase/firestore`. Đây là đường truyền dành cho Node.
+  - Trên trình duyệt, Firestore dùng WebChannel: đã kiểm, bundle `vendor-firebase` không chứa grpc.
+  - Phía máy chủ dùng `firebase-admin`, vốn đã có grpc-js 1.14.7 (bản đã vá).
+  - npm đề xuất hạ về firebase 9.14: không làm.
+
+## CSP (Report-Only)
+
+- Header `Content-Security-Policy-Report-Only` trong `vercel.json`, liệt kê đúng nguồn app dùng:
+  - Firebase (`*.googleapis.com`, `*.firebaseio.com`, `apis.google.com`, cửa sổ đăng nhập `nihongo-fd01e.firebaseapp.com`, `accounts.google.com`);
+  - YouTube (iframe, ảnh `i.ytimg.com` / `img.youtube.com`);
+  - Google Fonts;
+  - KanjiVG (`cdn.jsdelivr.net`);
+  - worker PDF (`cdnjs.cloudflare.com`);
+  - ảnh đại diện Google (`*.googleusercontent.com`).
+- Không có `*` hay `https:` toàn cục. Còn `'unsafe-inline'` cho script và style (index.html có script inline áp theme trước khi vẽ trang). Muốn bỏ thì phải chuyển sang hash/nonce.
+- Vi phạm được gửi tới `POST /api/csp-report` và ghi log rút gọn (tối đa 16 KB mỗi báo cáo).
+- Đã kiểm bằng Chrome: gắn đúng policy này vào 14 trang (cả trang có video YouTube) → **0 vi phạm**. Thử chèn ảnh từ domain lạ → bắt được vi phạm, nên bộ kiểm tra hoạt động.
+- **Chưa kiểm:** đăng nhập Google bằng cửa sổ popup, giọng đọc với tài khoản thật, Safari/Firefox.
+- Đề xuất: theo dõi log `[CSP report-only]` trên Vercel 1–2 tuần, dùng thật đủ các tính năng; nếu không có vi phạm thì đổi tên header thành `Content-Security-Policy`.
+
+## Accessibility
+
+- Mỗi trang có `h1` ẩn mang tên trang, lấy từ tiêu đề route.
+- Trang nào tự có `h1` thì `h1` ẩn tự bỏ đi bằng CSS `:has()`, nên không bao giờ có 2 `h1`.
+- Trang Cá nhân trên điện thoại: tiêu đề `h1` bị `display:none` (trình đọc màn hình cũng mất). Đổi sang ẩn bằng mắt nhưng giữ cho trình đọc màn hình.
+- Giao diện không đổi.
+
+## SEO — thí điểm trang công khai N5
+
+- **Mở cho khách (không cần đăng nhập):** `/jlpt/n5/grammar` (danh sách) và `/bunpo/1` … `/bunpo/25` (25 bài N5). Bài 26 trở lên (N4) và mọi trang khác vẫn cần đăng nhập. Đã kiểm: đi từ trang công khai sang `/so-tay` thì màn đăng nhập hiện ra.
+- **Không lộ dữ liệu:** API giữ nguyên xác thực. Dữ liệu ngữ pháp N5 vốn nằm trong bundle; khách chỉ thấy giao diện app ở chế độ khách.
+- **Metadata:** mỗi trang có tiêu đề riêng ("Ngữ pháp JLPT N5 – Bài 7"), mô tả riêng và `canonical`.
+- **Chặn lập chỉ mục trang đăng nhập:** khi khách mở `/tango`, `/admin`… sẽ nhận `noindex`, để Google không lập chỉ mục cùng một trang đăng nhập dưới nhiều URL.
+- **`sitemap.xml`:** 26 URL; `robots.txt` trỏ tới sitemap.
+- **Rủi ro còn lại:**
+  - App vẽ nội dung bằng JavaScript nên Google phải chạy JS mới đọc được.
+  - Trang bài học hiện mẫu câu và nghĩa, còn giải thích chi tiết nằm sau thao tác bấm, nên nội dung đọc được còn mỏng.
+  - Nên xem Google Search Console sau 2–4 tuần trước khi mở thêm trang.
+
+## Kế hoạch kiểm thử môi trường chưa xác minh
+
+**Chưa thực hiện**, cần thiết bị/công cụ thật:
+
+| Môi trường | Cách kiểm | Nội dung |
+|---|---|---|
+| Safari macOS, Firefox | Mở trực tiếp hoặc BrowserStack | Đăng nhập Google (popup), Firestore đồng bộ, YouTube Shadowing, giọng đọc, mở đề PDF, nhập Excel (admin), font Noto Sans JP, chế độ tối, vi phạm CSP trong DevTools |
+| iPhone thật (iOS Safari + PWA) | Thêm vào màn hình chính | Như trên, cộng thêm: tự phát âm thanh (iOS chặn autoplay), bàn phím che ô gõ romaji, safe-area, ghi âm shadowing |
+| Android Chrome thật | Điện thoại tầm trung | Như trên, cộng thêm widget Android |
+| Mạng di động thật | PageSpeed Insights (CrUX) cho `/jlpt/n5/grammar`; Chrome DevTools giới hạn mạng "Fast 4G" + CPU 4× | LCP < 2,5 s, INP < 200 ms, CLS < 0,1 |
+
+## Phân loại vấn đề còn lại
+
+- **P0:** không còn.
+- **P1:**
+  - theo dõi log CSP rồi bật chế độ cưỡng chế;
+  - chạy kế hoạch kiểm thử Safari / iPhone;
+  - đo PageSpeed trên trang N5 công khai.
+- **P2:**
+  - nâng PDF.js lên 6.x thành đợt riêng;
+  - bỏ `'unsafe-inline'` khỏi CSP;
+  - render sẵn HTML (prerender) cho trang N5 để Google không cần chạy JS;
+  - làm phần giải thích ngữ pháp hiện sẵn trên trang bài học.
+- **Accepted Risk:**
+  - cảnh báo grpc-js (chỉ dùng trong Node, không vào trình duyệt);
+  - cảnh báo canvas/tar của pdfjs (không được cài, không vào bundle);
+  - pdfjs 3.11 (lỗ hổng thật đã chặn bằng `isEvalSupported: false`).

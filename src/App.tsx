@@ -29,6 +29,7 @@ const VocabularyPractice = lazyWithRetry(() => import('./components/VocabularyPr
 import NotFoundPage from './components/NotFoundPage';
 import { BRAND_NAME } from './constants/brand';
 import { getTabFromPathname, TAB_TO_ROUTE_MAP, getRoutePageTitle } from './routes/routesConfig';
+import { isPublicPath, publicPageDescription, publicPageTitle } from './routes/publicRoutes';
 
 import AdminRoute from './components/AdminRoute';
 
@@ -130,8 +131,19 @@ export default function App() {
 
   // Sync page title with current route & brand
   useEffect(() => {
-    const { title } = getRoutePageTitle(location.pathname);
+    const title = publicPageTitle(location.pathname) || getRoutePageTitle(location.pathname).title;
     document.title = `${title} | ${BRAND_NAME}`;
+    // Public pages get their own snippet and canonical URL; other pages keep the site default from index.html.
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (meta) {
+      meta.dataset.default ??= meta.content;
+      meta.content = publicPageDescription(location.pathname) || meta.dataset.default;
+    }
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (isPublicPath(location.pathname)) {
+      canonical ||= Object.assign(document.head.appendChild(document.createElement('link')), { rel: 'canonical' });
+      canonical.href = `https://nihongojlpt.vercel.app${location.pathname.replace(/\/+$/, '').toLowerCase()}`;
+    } else canonical?.remove();
   }, [location.pathname]);
 
   // Support legacy query parameters (e.g. ?tab=bunpo or ?page=kanji)
@@ -871,6 +883,8 @@ export default function App() {
               : 'overflow-y-auto pb-28 xl:pb-8'
           }`}
         >
+          {/* Screen readers need one page heading; it is dropped (CSS :has) on pages that render their own h1. */}
+          <h1 className="app-page-h1 sr-only">{getRoutePageTitle(location.pathname).title}</h1>
           <AnimatePresence mode="sync">
             <motion.div
               key={location.pathname}
