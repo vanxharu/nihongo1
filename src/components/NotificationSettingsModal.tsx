@@ -20,6 +20,7 @@ import {
   generateVocabNotificationImage,
   isNotificationSupported,
   getAllVocabPool,
+  loadVocabPool,
   getActiveLearningContext,
   getEffectiveVocabPool,
   formatVocabOriginLabel,
@@ -67,6 +68,10 @@ export default function NotificationSettingsModal({ isOpen, onClose }: Notificat
 
   const activeCtx = useMemo(() => getActiveLearningContext(), [isOpen]);
 
+  // Word lists are loaded on demand (not at startup): load them when the modal opens.
+  const [poolTick, setPoolTick] = useState(0);
+  useEffect(() => { if (isOpen) void loadVocabPool().then(() => setPoolTick(t => t + 1)); }, [isOpen]);
+
   const availableLessons = useMemo(() => {
     const pool = getAllVocabPool();
     const map = new Map<string, { id: string; name: string; curriculum: string; count: number }>();
@@ -86,7 +91,7 @@ export default function NotificationSettingsModal({ isOpen, onClose }: Notificat
       }
     }
     return Array.from(map.values());
-  }, []);
+  }, [poolTick]);
 
   useEffect(() => {
     if (isOpen) {

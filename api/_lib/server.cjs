@@ -98174,7 +98174,9 @@ var loadTangoN4Keywords = () => Promise.resolve().then(() => (init_tangoN4Vocab(
 }).catch(() => {
 });
 if (typeof window !== "undefined") window.setTimeout(() => {
-  void loadTangoN4Keywords();
+  const run = () => void loadTangoN4Keywords();
+  if ("requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 1e4 });
+  else run();
 }, 4e3);
 else void loadTangoN4Keywords();
 function cleanVocabSymbols(str2) {

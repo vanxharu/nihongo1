@@ -109,16 +109,20 @@ export default function App() {
   }, []);
 
   // Prefetch the most-visited chunks after initial paint so navigation feels instant
+  // Guests only reach the public grammar pages, so they skip it: these chunks (~700 KB) run on the main thread.
   useEffect(() => {
+    if (!user) return;
     // ~3 MB of word lists ride along with these chunks: skip on data-saver / slow connections.
     const conn = (navigator as any).connection;
     if (conn?.saveData || /(^|-)2g|3g/.test(conn?.effectiveType || '')) return;
-    const t = setTimeout(() => {
+    const warm = () => {
       // Only a warm-up: a failed or aborted prefetch (page left mid-download) must not surface as an error.
       for (const load of [() => import('./components/VocabularyPractice'), () => import('./components/KanjiExplorer'), () => import('./components/DictionaryLookup')]) load().catch(() => {});
-    }, 3000); // wait 3s so it doesn't compete with first paint
+    };
+    // After first paint, and only when the browser is idle so it does not delay taps.
+    const t = setTimeout(() => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(warm, { timeout: 10000 }) : warm()), 3000);
     return () => clearTimeout(t);
-  }, []);
+  }, [user]);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
 
   // If redirect auth returned with an error, automatically open auth modal with resolution guidance

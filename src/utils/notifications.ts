@@ -471,7 +471,10 @@ const loadTango = () => (tangoLoading ||= Promise.all([import('../data/tangoN4Vo
   .then(([a, b, c]) => { TANGO = { n4: a.TANGO_N4_VOCABULARY, n5: b.TANGO_N5_VOCABULARY, n3: c.TANGO_N3_VOCABULARY }; _cachedVocabPool = null; })
   .catch(() => { /* thử lại ở lần tải trang sau */ })
   .finally(() => resolveTangoReady()));
-if (typeof window !== 'undefined') window.setTimeout(() => { void loadTango(); }, 4000);
+// ~1.8 MB of word lists: only worth loading in the background when vocab reminders are on (off by default).
+// Otherwise the settings modal loads them on open (loadVocabPool).
+if (typeof window !== 'undefined') window.setTimeout(() => { if (getDefaultReminderSettings().vocabEnabled) void loadTango(); }, 4000);
+export const loadVocabPool = () => loadTango();
 export const whenVocabPoolReady = () => tangoReady;
 
 export const getAllVocabPool = (): VocabNotificationPayload[] => {
@@ -786,7 +789,8 @@ export const syncRemindersWithServiceWorker = async (
     const registration = await navigator.serviceWorker.ready;
     // Không gửi kho rỗng cho service worker khi bộ Tango còn đang nạp (sẽ xoá danh sách từ đã có ở SW).
     // Chờ lần nạp nền (không kích hoạt nạp sớm: hàm này chạy lúc khởi động).
-    if (!TANGO) { await tangoReady; if (!vocabList?.length) vocabList = undefined; }
+    // With vocab reminders off the word lists are not loaded; the worker ignores an empty list, so nothing is erased.
+    if (!TANGO && settings.vocabEnabled) { await loadTango(); if (!vocabList?.length) vocabList = undefined; }
     const list = vocabList || getEffectiveVocabPool(settings);
     const finalList = list.length > 0 ? list : getAllVocabPool();
 
