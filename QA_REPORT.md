@@ -342,3 +342,151 @@ Bối cảnh: đây là app dạy tiếng Nhật cho người Việt (giao diệ
   - grpc-js trong `@firebase/firestore` (chỉ dùng trong Node, không vào bundle trình duyệt);
   - canvas/tar của pdfjs-dist (không được cài);
   - pdfjs 3.11 (CVE đã chặn bằng `isEvalSupported:false`).
+
+---
+
+# Vòng 5 – Performance & Production Readiness (05/12/2026, PR #106)
+
+## Nguyên nhân JavaScript tải nặng
+
+Đo bằng **Chrome coverage** trên bản thật `/bunpo/1` (khách, khung điện thoại, 4 giây đầu): **3.862 KB JS được tải và chạy**. Phần lớn là danh sách từ vựng mà trang ngữ pháp không dùng:
+
+| Nguồn | Dung lượng (chưa nén) | Ai kéo vào |
+|---|---|---|
+| Tango N3 + N4 + N5 + N3 Extra | ~2.020 KB | `notifications.ts` nạp sau 4 giây cho **mọi** người, để phục vụ "thẻ từ vựng nổi" (mặc định **tắt**) |
+| VocabularyPractice + VocabularyIllustration | ~650 KB | `App.tsx` tải trước 3 trang hay dùng sau 3 giây, kể cả với khách chỉ xem trang công khai |
+| Tango N4 (từ khoá furigana) | 579 KB | `japaneseUtils.ts` nạp sau 4 giây để furigana đủ từ N4 |
+| Lõi app, Firebase, Motion, React | ~720 KB | Cần lúc khởi động (giữ nguyên) |
+
+Dynamic import **chạy** module ngay khi tải xong, không chỉ tải về, nên mỗi file dữ liệu vài trăm KB thành một tác vụ dài trên luồng chính. Đây là nguyên nhân chính của TBT ~3 giây trên mobile ở vòng 4. Dung lượng ảnh (đã giảm ở vòng 4) không phải nguyên nhân.
+
+## Các module đã tối ưu
+
+| Thay đổi | Ảnh hưởng chức năng | Kiểm chứng |
+|---|---|---|
+| `notifications.ts`: chỉ nạp Tango khi "Thẻ từ vựng nổi" đang bật, hoặc khi mở hộp "Nhắc nhở học tập" | Không đổi. Người đã bật vẫn được nạp lúc khởi động như cũ. Worker nhắc nhở bỏ qua danh sách rỗng (`sw.js`), nên không bị xoá danh sách đã lưu | Kiểm cả hai trạng thái: **tắt** → chỉ nạp N4 (furigana), mở hộp cài đặt thì nạp đủ, danh sách có 163 bài; **bật** → nạp đủ lúc khởi động, 163 bài |
+| Hộp cài đặt nhắc nhở: danh sách bài tính lại khi dữ liệu nạp xong | Sửa lỗi cũ: `useMemo` có dependency rỗng nên danh sách có thể thiếu nếu mở hộp trước khi dữ liệu nạp xong | Như trên |
+| `App.tsx`: tải trước 3 trang chỉ khi **đã đăng nhập**, chạy bằng `requestIdleCallback` | Khách không còn tải trước; người đăng nhập vẫn có, nhưng chạy lúc trình duyệt rảnh | Bấm thử nút: không lỗi |
+| `japaneseUtils.ts`: nạp từ khoá N4 trong `requestIdleCallback` | Không đổi (vẫn nạp, chỉ đổi thời điểm) | Test furigana pass |
+
+**Không thay đổi:**
+- **Firebase Auth / luồng đăng nhập: không đụng.** Phân tích cho thấy iframe đăng nhập (`/__/auth/iframe`, 93 KB + gapi 34 KB, ~0,45 s CPU trên mobile giả lập) được tải vì `AuthContext` gọi `getRedirectResult(auth)` mỗi lần mở app, và vì `getAuth()` chủ động khởi tạo iframe trên trình duyệt di động.
+  - Có thể trì hoãn bằng cách gọi `getRedirectResult` chỉ khi vừa quay về từ đăng nhập redirect (đặt cờ trong `sessionStorage` trước `signInWithRedirect`), và dùng `initializeAuth` + truyền `browserPopupRedirectResolver` khi gọi popup/redirect.
+  - Đây là cách Firebase hướng dẫn, nhưng **không kiểm được nếu không có tài khoản Google thật**, nên chưa làm (xem P1).
+- `vendor-motion` (157 KB) và lõi app vẫn tải lúc khởi động: dùng cho khung app trên mọi trang.
+
+## Bundle trước và sau (coverage, bản thật `/bunpo/1`, khách, điện thoại)
+
+| | Trước | Sau |
+|---|---|---|
+| JS tải và chạy trong 4 giây đầu | 3.862 KB | **1.741 KB** (−55%) |
+| Phần trong đó thực sự được dùng | 3.138 KB | 1.198 KB |
+
+## Lighthouse trước và sau (lab, cùng URL `https://nihongojlpt.vercel.app/bunpo/1`, Lighthouse 13, Chrome headless)
+
+PageSpeed Insights vẫn báo hết hạn mức, nên đây là **dữ liệu lab**. TBT **không phải** INP; chưa có dữ liệu người dùng thật (CrUX) nên **không** khẳng định Core Web Vitals thực tế đã cải thiện.
+
+| Mobile | Vòng 4 (3 lần) | Vòng 5 (3 lần) |
+|---|---|---|
+| Performance | 45 / 46 / 46 | 60 / 52 / 83 |
+| TBT | 2.710–3.500 ms | **630–1.020 ms** |
+| LCP | 7,1–8,5 s | 1,4 / 7,3 / 9,0 s |
+| FCP | 1,3–1,5 s | 1,4 s |
+| CLS | 0 | 0 |
+| Thời gian chạy JS (bootup) | ~5.000 ms (vòng 4, 1 lần) | 1.463–1.929 ms |
+| Tổng việc luồng chính | ~9.900 ms (vòng 4, 1 lần) | 4.799–5.410 ms |
+| JS truyền tải (đã nén) | — | ~576 KB |
+| Tổng dung lượng | 1.244 KB | 1.207–1.249 KB |
+
+| Desktop | Vòng 4 | Vòng 5 |
+|---|---|---|
+| Performance | 75 | **93** |
+| TBT | 430 ms | **10 ms** |
+| LCP | 1,6 s | 1,6 s |
+| CLS | 0 | 0 |
+
+**Đánh giá:**
+- **TBT mobile giảm khoảng 3–4 lần,** desktop gần như hết chặn luồng chính.
+- **LCP mobile còn dao động mạnh (1,4–9 s).** Khi phần tử LCP là nội dung HTML dựng sẵn thì LCP 1,4 s. Khi React thay nội dung đó bằng giao diện app (có khối chữ lớn hơn), Lighthouse tính lại LCP ở thời điểm app vẽ xong. Người dùng vẫn thấy nội dung từ 1,4 s. Muốn ổn định cần giao diện app khớp với HTML dựng sẵn (hydrate), nên để P2.
+- **Tài nguyên lớn nhất còn lại:** Tango N4 579 KB (furigana, chạy lúc rảnh), lõi app 333 KB, Firebase 178 KB, Motion 157 KB, japaneseUtils 128 KB.
+
+## Kiểm thử hồi quy
+
+| Hạng mục | Kết quả |
+|---|---|
+| Test tự động | 139/139 PASS |
+| Type Check | PASS |
+| Build | PASS |
+| 17 trang × 3 khung | Không lỗi |
+| H1 | Đúng 1/trang |
+| Bấm thử nút + CSP | Không lỗi, 0 vi phạm |
+| Trắc nghiệm từ vựng (dữ liệu Từ vựng) | Chấm đúng |
+| PDF / Kanji / JLPT | Trang mở không lỗi; PDF đã kiểm ở vòng 4, code PDF không đổi |
+| CLS | Trang chủ 0,061; N5 0; `/tango` thỉnh thoảng 0,014 (xem dưới) |
+| **Google Login** | **Chưa kiểm được** (không có tài khoản). Code đăng nhập **không thay đổi** trong vòng này |
+| **Firebase đồng bộ, Text-to-Speech, YouTube khi đăng nhập** | **Chưa kiểm được** với tài khoản thật. YouTube nhúng (khách) mở được trên `/shadowing?v=…` |
+
+**Ghi chú CLS `/tango`:** đo 18 lần trên bản `main` cũ thấy 1 lần dịch 0,014; trên bản mới 4/18 lần. Khung trang đổi lề 12 px → 0 px khoảng 0,7 s sau khi mở. Lỗi có từ trước, không do vòng này; mức vẫn dưới ngưỡng tốt (0,1). Ghi P2.
+
+## CSP
+
+- Vẫn **Report-Only**, không đổi chính sách trong vòng này.
+- Thời gian theo dõi thực tế mới **từ 05/12/2026**: **chưa đủ 1–2 tuần**.
+- Trang Quản trị → Hệ thống → Vi phạm CSP: **chưa xem được** (cần tài khoản admin). Kiểm tự động 17 trang + bấm thử các nút: 0 vi phạm.
+- **Rollback khi bật chặn thật:** đổi tên header `Content-Security-Policy` trở lại `Content-Security-Policy-Report-Only` trong `vercel.json` rồi deploy; hoặc revert PR bật chặn. Không đụng code app.
+
+## Sitemap và Search Console
+
+Đã kiểm trên bản thật:
+- `/sitemap.xml`: 200, `application/xml`, 26 URL.
+- `/robots.txt`: có dòng `Sitemap:`.
+- 26 trang N5 trả **200** kèm HTML dựng sẵn và `canonical` đúng; `/bunpo/26` và `/tango` không có (vẫn sau đăng nhập).
+- Liên kết nội bộ trong HTML: bài trước/sau và danh sách.
+
+**Chưa gửi sitemap: không có quyền vào Google Search Console.** Không có bằng chứng Google đã lập chỉ mục.
+
+**Hướng dẫn (chủ tài khoản thực hiện):**
+1. Vào https://search.google.com/search-console → *Thêm thuộc tính* → chọn **Tiền tố URL** → nhập `https://nihongojlpt.vercel.app/`. (Không dùng được loại *Miền* vì `vercel.app` không phải domain của bạn.)
+2. Xác minh bằng **thẻ HTML**: Google đưa một dòng `<meta name="google-site-verification" content="…">`. Gửi dòng đó cho Claude để thêm vào `index.html` (thẻ meta không ảnh hưởng CSP), deploy, rồi bấm *Xác minh*.
+3. Menu **Sơ đồ trang web** → nhập `sitemap.xml` → *Gửi*. Trạng thái mong đợi: "Thành công", 26 URL đã khám phá.
+4. **Kiểm tra URL** → dán `https://nihongojlpt.vercel.app/bunpo/1` → *Kiểm tra URL đang hoạt động* → *Xem trang đã kiểm tra*: phần HTML phải có nội dung bài 1. Bấm *Yêu cầu lập chỉ mục* cho `/jlpt/n5/grammar` và vài bài.
+5. Sau 1–2 tuần xem **Trang** (Lập chỉ mục) và **Hiệu suất**.
+
+## Checklist các hạng mục chưa tự xác minh (không tính PASS)
+
+**Google Login (mọi thiết bị):**
+- [ ] Đăng nhập Google bằng popup trên máy tính; đóng tab, mở lại: vẫn đăng nhập (khôi phục phiên).
+- [ ] Đăng nhập trên điện thoại (redirect nếu popup bị chặn): quay về đúng trang, không lặp đăng nhập.
+- [ ] Đăng xuất rồi vào `/tango`: thấy màn đăng nhập; vào `/bunpo/1`: xem được.
+- [ ] Sau khi đăng nhập, Quản trị → Hệ thống → Vi phạm CSP: không có dòng mới từ trang đăng nhập.
+
+**Safari thật (macOS):** đăng nhập; mở Từ vựng, Kanji, JLPT, `/bunpo/1`; phát giọng đọc; mở 1 đề PDF; xem 1 video Shadowing; Develop → Show JavaScript Console: không có lỗi đỏ, không có cảnh báo CSP.
+
+**iPhone thật (Safari + Thêm vào Màn hình chính):** như Safari, thêm:
+- [ ] Âm thanh phát khi bấm (iOS chặn tự phát).
+- [ ] Bàn phím không che ô gõ romaji.
+- [ ] Thanh dưới không đè nội dung (safe-area).
+- [ ] Ghi âm Shadowing xin quyền micro.
+- [ ] Đăng nhập lại sau khi đóng app.
+
+**Nhập Excel bằng admin thật:** làm theo 5 bước ở mục Vòng 4; xác nhận không có bản ghi thử nào còn lại trong dữ liệu thật.
+
+**CSP 1–2 tuần (khoảng 19/12/2026):**
+- [ ] Trang Vi phạm CSP không còn dòng hợp lệ chưa xử lý.
+- [ ] Đã dùng thật: đăng nhập, giọng đọc, YouTube, PDF, nhập Excel.
+- [ ] Bật chặn thật, kiểm lại trên bản thật, giữ sẵn cách rollback ở trên.
+
+## Rủi ro còn lại và phân loại
+
+- **P0:** không có.
+- **P1:**
+  - kiểm Google Login thật;
+  - trì hoãn iframe Firebase Auth theo phương án ở trên, **chỉ** khi có tài khoản để kiểm đăng nhập popup, redirect và khôi phục phiên;
+  - theo dõi CSP đến khoảng 19/12;
+  - Search Console (cần chủ tài khoản).
+- **P2:**
+  - LCP mobile dao động do nội dung dựng sẵn bị thay;
+  - CLS 0,014 thỉnh thoảng ở `/tango`;
+  - Tango N4 (579 KB) cho furigana có thể tách theo bài thay vì nạp cả bộ;
+  - nâng PDF.js 6.x.
+- **Accepted Risk:** như vòng 3–4.
