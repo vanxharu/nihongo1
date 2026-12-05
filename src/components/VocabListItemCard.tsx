@@ -39,14 +39,8 @@ export function getPartOfSpeechBadge(v: VocabularyItem): string {
     if (v.wordType.includes('ナ') || v.wordType.toLowerCase().includes('na-adj')) return 'ナ形';
     if (v.wordType.includes('接') || v.wordType.toLowerCase().includes('conj')) return '接';
   }
-  const h = v.hiragana || '';
-  const m = (v.meaning || '').toLowerCase();
-  if (m.includes('tính từ na') || m.includes('(na)')) return 'ナ形';
-  if (m.includes('tính từ i') || (h.endsWith('い') && !m.includes('người') && !m.includes('nhà') && !m.includes('tàu') && !m.includes('ngày') && !m.includes('máy'))) return 'イ形';
-  if (h.endsWith('する') || m.startsWith('làm ') || m.startsWith('đi ') || m.startsWith('ăn ') || m.startsWith('uống ') || m.startsWith('nói ') || m.startsWith('học ') || m.startsWith('chạy ') || m.startsWith('viết ') || m.startsWith('đọc ') || m.startsWith('mua ') || m.startsWith('xem ') || m.startsWith('mặc ')) return '動';
-  if (m.includes('phó từ') || m.includes('luôn luôn') || m.includes('rất') || m.includes('vừa mới') || m.includes('sắp')) return '副';
-  if (m.includes('từ nối') || m.includes('nhưng mà') || m.includes('sau đó') || m.includes('tóm lại')) return '接';
-  return '名';
+  // No part of speech in the data: show nothing rather than guess (the old guess called はい an i-adjective).
+  return '';
 }
 
 const getKanjiSemanticColor = (kanji: string) => {
@@ -293,7 +287,7 @@ function VocabListItemCardComponent({
             {renderWordWithFuriganaInternal(v.kanji, v.hiragana, v.meaning, hanViet, onSelectKanji, true)}
           </div>
           <div className="flex flex-col flex-1 min-w-0 gap-1">
-            <div className="flex items-center gap-2"><span className="bg-slate-900 border border-slate-700 text-slate-200 font-bold px-1.5 py-0.5 rounded text-[11px] font-mono leading-none">{posBadge}</span></div>
+            <div className="flex items-center gap-2">{posBadge && <span className="bg-slate-900 border border-slate-700 text-slate-200 font-bold px-1.5 py-0.5 rounded text-[11px] font-mono leading-none">{posBadge}</span>}</div>
             <div className="text-sm text-slate-200 font-bold leading-snug break-words">{v.meaning}</div>
             {(v.onyomi || v.kunyomi) && (
               <div lang="ja" className="text-xs text-slate-300 leading-snug break-words">
@@ -407,11 +401,11 @@ function VocabListItemCardComponent({
         {/* Left Column (POS, Meanings) */}
         <div className="w-full md:w-[40%] lg:w-[38%] flex px-2.5 pt-2 pb-1 sm:px-3 sm:py-2.5 md:border-r border-slate-700/70 gap-2.5 items-start">
           {/* POS Badge */}
-          <div className="shrink-0 mt-0.5 sm:ml-1">
+          {posBadge && <div className="shrink-0 mt-0.5 sm:ml-1">
             <span className="bg-slate-900 border border-slate-700 text-slate-200 font-bold px-1.5 py-0.5 rounded text-[11px] font-mono leading-none shadow-2xs">
               {posBadge}
             </span>
-          </div>
+          </div>}
           {/* Meaning Texts */}
           <div className="flex flex-col flex-1 min-w-0 gap-0.5 mt-0.5 sm:ml-2">
             {v.englishMeaning ? (
