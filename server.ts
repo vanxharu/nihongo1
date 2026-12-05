@@ -86,6 +86,13 @@ dotenv.config();
 
 const app = express();
 app.disable('x-powered-by');
+// CSP is in report-only mode (vercel.json): browsers POST violations here so the policy can be checked before enforcing it.
+app.post('/api/csp-report', express.json({ limit: '16kb', type: ['application/csp-report', 'application/reports+json', 'application/json'] }), (req, res) => {
+  const r = (req.body && (req.body['csp-report'] || req.body[0]?.body)) || {};
+  const pick = (v: unknown) => String(v ?? '').slice(0, 200);
+  console.warn('[CSP report-only]', pick(r['violated-directive'] || r.effectiveDirective), pick(r['blocked-uri'] || r.blockedURL), pick(r['document-uri'] || r.documentURL));
+  res.status(204).end();
+});
 app.use((_req,_res,next)=>persistentRequest(next));
 app.use(userLlmMiddleware);
 const PORT = 3000;
