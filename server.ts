@@ -85,6 +85,7 @@ function getHanVietWord(word: string) {
 dotenv.config();
 
 const app = express();
+app.disable('x-powered-by');
 app.use((_req,_res,next)=>persistentRequest(next));
 app.use(userLlmMiddleware);
 const PORT = 3000;
@@ -3398,6 +3399,8 @@ let contentStoreUnavailable = false;
 // Dev helper: lets a browser tool page (flow.google.com) read the exact prompt list
 // without any per-word file reads. CORS is needed because the caller is not localhost.
 app.get('/api/vocab-prompts', async (req, res) => {
+  // Dev tool: the prompt files are not deployed, so on a server it only ever produced a 500.
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) return res.status(404).json({ error: 'Not found' });
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');

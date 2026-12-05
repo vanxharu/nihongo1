@@ -12853,7 +12853,7 @@ const TANGO_N3_BASE: VocabularyItem[] = [
     "kanji": "とっくに",
     "hiragana": "とっくに",
     "meaning": "đã, từ lâu rồi",
-    "exampleSentence": "A「部長は?」B「とっくに帰りましたよ。1時間くらい前に。」",
+    "exampleSentence": "A「部長は？」B「とっくに帰りましたよ。1時間くらい前に。」",
     "exampleTranslation": "A: Trưởng phòng đâu rồi? B: Về từ lâu rồi mà! Khoảng 1 tiếng trước.",
     "lessonName": "Sec 2: 会社 · Phần 6: 仕事",
     "level": "N3",

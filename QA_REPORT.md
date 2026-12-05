@@ -63,3 +63,44 @@ Ngày: 05/12/2026 · Nhánh: `qa/round-1`
 - **Mọi luồng cần đăng nhập thật** (lưu tiến độ lên Firestore, đồng bộ, bảng xếp hạng của chính mình, trang admin với dữ liệu thật): không có tài khoản thử nên chỉ kiểm qua code và giao diện với dữ liệu giả lập.
 - **Các tính năng AI** (chấm viết tay, hội thoại, giải thích): bản cục bộ không có key, còn bản thật yêu cầu đăng nhập.
 - **Nghe hiểu có file âm thanh, ghi âm giọng nói, ứng dụng Android:** cần thiết bị thật.
+
+---
+
+# Vòng 2 — 05/12/2026 (nhánh `qa/round-2`)
+
+Phạm vi: bảo mật thư viện, header, SEO, chất lượng tiếng Nhật trong dữ liệu, hiệu năng tải, khả năng tiếp cận. Thời gian làm thực tế khoảng 1 giờ, không phải 3 giờ: các mục kiểm được đã kiểm hết.
+
+Bối cảnh: đây là app dạy tiếng Nhật cho người Việt (giao diện tiếng Việt, `lang="vi"`), và mọi trang đều nằm sau màn đăng nhập. Vì vậy "SEO tiếng Nhật" ở đây chỉ áp dụng cho trang đăng nhập; tiếng Nhật được kiểm ở phần dữ liệu học (câu ví dụ).
+
+## Đã sửa
+
+| # | Mức độ | Vấn đề | Cách sửa | Kiểm chứng |
+|---|---|---|---|---|
+| 1 | **Cao** | pdf.js 3.11 có lỗ hổng: file PDF độc hại có thể chạy mã JavaScript (CVE-2024-4367) | Tắt `isEvalSupported` khi mở PDF (cách vá chính thức cho bản 3.x) | Typecheck, build |
+| 2 | Cao / Trung bình | Thư viện có lỗ hổng: react-router (DoS, prototype pollution), ws và websocket-driver (DoS), express/qs (DoS) | `npm audit fix` (chỉ nâng bản vá nhỏ): react-router-dom 7.18.7, express 4.22.3, ws 8.23.1, qs 6.16.2 | Còn 17 → 12 cảnh báo; test 137/137 pass; build OK |
+| 3 | Thấp | API trả header `X-Powered-By: Express` (lộ công nghệ máy chủ) | `app.disable('x-powered-by')` | curl bản cục bộ: header đã mất |
+| 4 | Thấp | `/api/vocab-prompts` (công cụ chỉ dùng khi phát triển) chạy trên bản thật và trả lỗi 500 | Trả 404 trên máy chủ thật, như route anh em `vocab-flow-done` | Gọi thử 75 route GET trên bản thật: đây là route duy nhất trả 5xx |
+| 5 | SEO | `/robots.txt` trả về trang HTML của app | Thêm `public/robots.txt`: cho phép `/`, chặn `/api/` và `/admin` | curl: 200 `text/plain` |
+| 6 | SEO | Thiếu `og:image`, `og:type`, `og:locale`, thẻ Twitter: chia sẻ link lên Facebook/Zalo không có ảnh | Thêm vào `index.html` | Đọc lại HTML |
+| 7 | SEO / a11y | Trang đăng nhập (trang duy nhất máy tìm kiếm thấy) không có thẻ `h1` | Thêm `h1` ẩn khi ở màn đăng nhập bắt buộc | Typecheck |
+| 8 | Tiếng Nhật | 9 câu ví dụ dùng dấu `?` `!` nửa độ rộng giữa câu tiếng Nhật (おなまえは?) | Đổi thành `？` `！` toàn độ rộng | Script quét 3.722 câu: còn 0 câu sai |
+| 9 | Hiệu năng | Logo hiển thị tối đa 68 px nhưng tải ảnh 512 px (41 KB) | Thêm bản 192 px (12,6 KB) cho logo | Ảnh tải về rộng 192 px |
+
+## Kiểm tra, không thấy lỗi
+
+- **Header bảo mật:** HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` đều có. File JS/CSS có hash được cache 1 năm (`immutable`).
+- **Tiêu đề tab:** đổi theo từng trang (`document.title`).
+- **Layout shift (CLS) trên điện thoại:** 0 ở 15/16 trang, 0,061 ở trang chủ (ngưỡng tốt là < 0,1).
+- **Quét lại toàn bộ:** crawl 17 trang và bấm thử mọi nút sau khi sửa: không có lỗi mới.
+
+## Còn tồn đọng
+
+- **12 cảnh báo thư viện không vá an toàn được.**
+  - `xlsx` chưa có bản sửa; chỉ dùng cho chức năng nhập file của admin.
+  - Nhánh `tar`/`canvas` của pdfjs-dist: cần nâng lên 6.x (thay đổi lớn).
+  - firebase/grpc: npm đề xuất *hạ* về firebase 9 — sai, không làm.
+- **Chưa có Content-Security-Policy.** App gọi nhiều nguồn (Firebase, YouTube, Google Fonts, dịch vụ giọng nói), thêm CSP sai sẽ làm hỏng tính năng. Nên bật ở chế độ chỉ báo cáo (report-only) trước.
+- **Nhiều trang trong app không có `h1`** (trang chủ, Kanji, Từ vựng, JLPT, Lộ trình…). Ảnh hưởng người dùng trình đọc màn hình. Cần thống nhất chỗ đặt tiêu đề trang.
+- **Trang đăng nhập vẫn tải phần lõi app** (~112 KB JS chính + 83 KB `japaneseUtils`).
+- **Không có sitemap:** nội dung nằm sau đăng nhập nên chưa có trang nào để đưa vào. Nếu muốn lên Google, cần mở công khai vài trang (ví dụ danh sách ngữ pháp N5).
+- **Chưa kiểm được:** Safari, Firefox, iOS thật (chỉ có Chrome headless); Core Web Vitals đo trên mạng di động thật.
