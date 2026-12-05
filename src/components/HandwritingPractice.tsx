@@ -783,6 +783,7 @@ export default function HandwritingPractice({
                     type="button"
                     onClick={() => setCurrentExerciseIndex(prev => Math.max(0, prev - 1))}
                     disabled={currentExerciseIndex === 0}
+                    aria-label="Bài trước"
                     className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-300 transition cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -791,6 +792,7 @@ export default function HandwritingPractice({
                     type="button"
                     onClick={() => setCurrentExerciseIndex(prev => Math.min(exerciseList.length - 1, prev + 1))}
                     disabled={currentExerciseIndex === exerciseList.length - 1}
+                    aria-label="Bài tiếp"
                     className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-300 transition cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />

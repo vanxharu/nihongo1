@@ -139,7 +139,9 @@ export default function DictionaryLookup() {
       });
 
       if (!res.ok) {
-        throw new Error(`Tra cứu thất bại (${res.status})`);
+        // 401 (chưa đăng nhập) / 429 (quá nhanh): show the server's reason, not a generic connection error.
+        const reason = await res.json().then(b => b?.error, () => null);
+        throw Object.assign(new Error(`Tra cứu thất bại (${res.status})`), { reason: res.status === 401 || res.status === 429 ? reason : null });
       }
 
       const body = await res.json();
@@ -154,7 +156,7 @@ export default function DictionaryLookup() {
       if (controller.signal.aborted) return; // superseded or page left
       console.error('Dictionary search error:', err);
       // Never invent a meaning: an error is shown as an error.
-      setErrorMsg('Chưa tra được từ này (lỗi kết nối hoặc máy chủ đang bận). Vui lòng thử lại sau.');
+      setErrorMsg(err?.reason || 'Chưa tra được từ này (lỗi kết nối hoặc máy chủ đang bận). Vui lòng thử lại sau.');
     } finally {
       if (searchAbortRef.current === controller) { searchAbortRef.current = null; setIsLoading(false); }
     }

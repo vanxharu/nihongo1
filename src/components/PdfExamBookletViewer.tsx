@@ -760,37 +760,8 @@ export const PdfExamBookletViewer: React.FC<PdfExamBookletViewerProps> = ({
           return updatedPages;
         });
 
-        const scorePct = 85;
-        setOverallScore(scorePct);
+        // A PDF has no answer key here: the AI only reviews the learner's notes, so no score is saved or reported.
         setIsSubmitted(true);
-
-        // SAVE ATTEMPT RECORD TO LOCALSTORAGE HISTORY
-        saveExamAttempt({
-          examId: `pdf_exam_${Date.now()}`,
-          examTitle: `[PDF] ${pdfFileName}`,
-          level: initialExam?.level || 'N2',
-          score: Math.round((scorePct / 100) * 45),
-          totalQuestions: 45,
-          percentage: scorePct,
-          passed: scorePct >= 60,
-          sectionMode: 'Vẽ & Khoanh PDF Trực Tiếp',
-          timeSpentSeconds: (120 * 60) - timeRemainingSeconds,
-          userAnswers: {},
-          questionNotes: notesMapPayload,
-          examSnapshot: {
-            id: `pdf_snap_${Date.now()}`,
-            title: pdfFileName,
-            level: initialExam?.level || 'N2',
-            questions: [],
-            durationMinutes: 120
-          }
-        });
-
-        refreshSavedHistory();
-
-        if (onCompleteExam) {
-          onCompleteExam({ score: 85, total: 100, pct: 85, passed: true });
-        }
       }
     } catch (err: any) {
       console.error("AI Grading failed:", err);
@@ -956,7 +927,7 @@ export const PdfExamBookletViewer: React.FC<PdfExamBookletViewerProps> = ({
           ) : (
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-950 border border-emerald-500 text-emerald-300 font-bold text-xs whitespace-nowrap shrink-0">
               <Award className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span className="whitespace-nowrap">Đã chấm: {overallScore}% (ĐẠT)</span>
+              <span className="whitespace-nowrap">Đã nhận xét ghi chú</span>
             </div>
           )}
         </div>
