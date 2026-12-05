@@ -209,3 +209,136 @@ Bối cảnh: đây là app dạy tiếng Nhật cho người Việt (giao diệ
   - cảnh báo grpc-js (chỉ dùng trong Node, không vào trình duyệt);
   - cảnh báo canvas/tar của pdfjs (không được cài, không vào bundle);
   - pdfjs 3.11 (lỗ hổng thật đã chặn bằng `isEvalSupported: false`).
+
+---
+
+# Vòng 4 – Production Verification & SEO (05/12/2026, PR #104)
+
+## Thay đổi đã thực hiện
+
+| # | Thay đổi | Lý do / bằng chứng |
+|---|---|---|
+| 1 | CSP: thêm `'self'` vào `frame-src` | Lighthouse trên bản thật ghi lỗi console "Framing …/__/auth/iframe": iframe đăng nhập Firebase chạy cùng domain (`/__/auth`). Đây là **vi phạm hợp lệ đầu tiên** do Report-Only phát hiện; nếu đã bật cưỡng chế thì đăng nhập Google sẽ hỏng. Sau khi sửa, Lighthouse không còn lỗi console. |
+| 2 | Báo cáo CSP được lưu lại | Trước đây chỉ ghi `console.warn` vào log Vercel, và log chỉ giữ thời gian ngắn nên không đủ cho 1–2 tuần theo dõi. Giờ gom vào Firestore `csp_reports` (mỗi dòng: chỉ thị, origin bị chặn, đường dẫn trang, số lần, lần cuối; không lưu query string hay dữ liệu người dùng). Xem ở **Quản trị → Hệ thống → Vi phạm CSP**. Chống spam: mỗi dòng ghi tối đa 1 lần/phút/instance, tối đa 500 dòng trong bộ nhớ. Log `[CSP report-only]` vẫn giữ. |
+| 3 | `script-src` / `style-src`: hash thay cho `'unsafe-inline'` (vẫn Report-Only) | Kiểm kê: index.html có 2 script inline, 1 khối `<style>`, 1 thuộc tính `onload` (tải font). Đã thêm 4 hash SHA-256 (+ `'unsafe-hashes'` cho `onload`). Không tìm thấy thư viện nào chèn `<script>`/`<style>` lúc chạy: 18 trang + bấm thử 11 trang → 0 vi phạm. Thử chèn `<style>` / `<script>` giả → bị bắt đúng. **Lưu ý:** sửa script inline trong `index.html` thì phải cập nhật hash trong `vercel.json`. |
+| 4 | Ngữ pháp N5: giải thích + ví dụ hiện ngay trên thẻ mẫu câu | Dữ liệu sẵn có (`explanation`, `exampleSentence`, `exampleTranslation` trong `grammarData.ts`), không viết thêm nội dung. Áp dụng cho mọi cấp. Đã xem ở chế độ sáng/tối, điện thoại/máy tính. |
+| 5 | Liên kết thật giữa các bài | Thẻ bài trong danh sách đổi từ `div onClick` sang `<a href="/bunpo/N">` (người dùng bàn phím cũng mở được); nút "Bài sau" là `<a>`. Bấm vẫn chuyển trong app như cũ. |
+| 6 | HTML dựng sẵn cho 26 trang công khai | `scripts/prerender-public.mts` chạy sau `vite build`, ghi `dist/bunpo/1..25/index.html` và `dist/jlpt/n5/grammar/index.html`: tiêu đề, mô tả, canonical, h1, từng mẫu câu (h2) với ý nghĩa, giải thích, ví dụ, liên kết bài trước/sau/danh sách. React thay nội dung này khi chạy. **Đã kiểm bằng `curl` trên bản thật** (không chạy JS): `/bunpo/7` trả 200, không chuyển hướng, có đủ nội dung bài 7; `/tango` không có nội dung dựng sẵn. |
+| 7 | Mascot: 20 ảnh tư thế (~22 KB/ảnh) thay cho ảnh ghép 436 KB | Lighthouse: ảnh ghép là tài nguyên lớn nhất trên trang N5. Ảnh cắt đúng ô lưới của ảnh ghép, hình không đổi. Trang Thành tựu vẫn dùng ảnh ghép (biểu tượng SVG). |
+| 8 | Tải trước (prefetch) không còn báo lỗi | WebKit và Firefox báo "Importing a module script failed" khi rời trang lúc đang tải trước; lỗi không ảnh hưởng chức năng nhưng là promise không được bắt. |
+
+## Kiểm thử sau thay đổi
+
+| Hạng mục | Kết quả |
+|---|---|
+| Test tự động | 139/139 PASS (thêm `tests/cspReports.test.ts`) |
+| Type Check | PASS |
+| Build | PASS (kèm bước prerender) |
+| 17 trang × 3 khung | Không lỗi |
+| Bấm thử nút + theo dõi CSP (11 trang) | Không lỗi, 0 vi phạm |
+| H1 | Đúng 1 h1/trang, điện thoại và máy tính |
+| CLS (điện thoại) | Trang chủ 0,061; các trang khác 0 |
+
+## Kết quả nhập Excel admin
+
+- **Chưa kiểm bằng tài khoản admin thật:** không có thông tin đăng nhập admin. Không ghi PASS.
+- **Đã kiểm thư viện trong 3 trình duyệt** (Chromium, Firefox, WebKit): file xlsx có tiếng Nhật và tiếng Việt đọc đúng theo cả 2 cách app đang dùng:
+  - `readAsBinaryString` + `type:'binary'` (AdminDataPanel);
+  - `arrayBuffer` + `type:'array'` (AdminKanjiImport, AdminExamImport).
+- **File hỏng:** được đọc thành 0 dòng, và AdminDataPanel báo "File Excel trống…".
+- **Ghi chú:** lúc đầu thấy chữ Nhật bị méo, nhưng nguyên nhân là trang thử thiếu `<meta charset>`. Bản 0.18.5 cũ cũng méo y hệt trong trang đó; app có charset UTF-8 nên không bị ảnh hưởng.
+- **Quy trình kiểm bằng tài khoản admin thật** (thực hiện ở môi trường có quyền):
+  1. Tải file mẫu từ nút "Tải mẫu".
+  2. Điền 2–3 dòng thử có kanji, hiragana và tiếng Việt.
+  3. Nhập file, kiểm bảng xem trước.
+  4. **Không bấm lưu** nếu đang ở dữ liệu thật; hoặc lưu rồi xoá ngay các dòng thử.
+  5. Nhập file không phải Excel, kiểm thông báo lỗi.
+
+## Kết quả CSP Report-Only
+
+- **Header trên bản thật đã xác nhận bằng `curl`**, có `frame-src 'self'` và các hash.
+- **Endpoint `/api/csp-report` trả 204**; báo cáo được ghi vào Firestore và hiện trong trang admin.
+- **Vi phạm đã phát hiện và xử lý:** 1 (iframe đăng nhập Firebase, loại "tài nguyên hợp lệ").
+- **Chưa đủ điều kiện bật chặn thật.** Thời gian theo dõi mới bắt đầu (05/12/2026), và chưa dùng thật các chức năng: đăng nhập Google bằng popup, giọng đọc với tài khoản thật, nhập Excel.
+- **Điều kiện bật chặn thật** (sớm nhất khoảng 19/12/2026):
+  1. Trang "Vi phạm CSP" không còn dòng hợp lệ chưa xử lý sau ≥ 1 tuần dùng đủ tính năng.
+  2. Đăng nhập, YouTube, giọng đọc và PDF hoạt động bình thường trên bản thật.
+  3. Đổi tên header thành `Content-Security-Policy` và kiểm lại toàn bộ trên bản thật.
+
+## Safari / iPhone / Firefox
+
+| Môi trường | Trạng thái |
+|---|---|
+| WebKit giả lập iPhone 13 (Playwright, engine của Safari, chạy trên Linux) | Đã kiểm 10 trang: không lỗi ứng dụng, không tràn ngang, đúng 1 h1, font Nhật áp dụng; PDF render 22 trang; Excel đọc đúng |
+| WebKit desktop, Firefox desktop | Như trên |
+| **Safari thật (macOS), iPhone thật** | **Chưa kiểm** (không có thiết bị). WebKit trên Linux không thay được Safari thật: khác font hệ thống, autoplay âm thanh, bàn phím, PWA, đăng nhập popup |
+| Đăng nhập, Firebase đồng bộ, giọng đọc | **Chưa kiểm** trên các trình duyệt này (cần tài khoản) |
+
+## PageSpeed Insights
+
+- API PageSpeed Insights trả **429 (hết hạn mức miễn phí)**, nên đo bằng **Lighthouse 13** (cùng bộ máy PSI dùng) chạy cục bộ với Chrome, nhắm vào bản thật `/bunpo/1`.
+- Đây là **số đo phòng thí nghiệm (lab)**, không phải số liệu người dùng thật (CrUX): trang mới mở công khai nên chưa có dữ liệu CrUX.
+- **INP** không đo được trong lab; Lighthouse thay bằng TBT.
+
+| | Trước vòng 4 (Mobile) | Sau (Mobile, 3 lần) | Trước (Desktop) | Sau (Desktop) |
+|---|---|---|---|---|
+| Performance | 45 | 45 / 46 / 46 | 72 | 75 |
+| Accessibility | 94 | 94 | 94 | 94 |
+| Best Practices | 92 | 96 | 100 | 100 |
+| SEO | 100 | 100 | 100 | 100 |
+| FCP | 1,5 s | 1,3–1,5 s | 0,6 s | 0,6 s |
+| LCP | 6,7 s | 7,1–8,5 s | 1,9 s | 1,6 s |
+| TBT (thay INP) | 2.900 ms | 2.710–3.500 ms | 440 ms | 430 ms |
+| CLS | 0 | 0 | 0 | 0 |
+| Tổng dung lượng tải | 1.528 KB | 1.244 KB | 1.425 KB | 1.113 KB |
+| Ảnh | 456 KB | 30 KB | 456 KB | 54 KB |
+
+**Đánh giá:**
+- **Dung lượng giảm 19%, ảnh giảm 93%,** nhưng **điểm hiệu năng mobile không đổi.** Nút thắt là JavaScript:
+  - ~1 MB JS chạy lúc khởi động (React + app shell 344 KB, Motion 160 KB, Firebase 183 KB);
+  - iframe đăng nhập Firebase (93 KB + gapi) tải cả cho khách.
+  - Trên máy giả lập CPU chậm 4 lần, việc này chặn luồng chính ~3 giây.
+- **LCP mobile không tốt hơn** (dao động 7–8,5 s). Một phần có thể do nội dung dựng sẵn bị React thay thế khi khởi động, nên phần tử LCP được tính lại muộn hơn.
+- **Đề xuất (P1):**
+  - Firebase Auth chỉ tải iframe/popup khi người dùng bấm đăng nhập (`initializeAuth` không kèm `browserPopupRedirectResolver` lúc khởi động);
+  - trang N5 công khai không cần Motion/Firebase ở lần tải đầu.
+  - Cả hai đụng vào đăng nhập nên cần một đợt riêng có kiểm thử đăng nhập thật.
+
+## Kế hoạch nâng cấp PDF.js 6.x (chưa thực hiện)
+
+- **API đang dùng** (ít, nên rủi ro thấp):
+  - `GlobalWorkerOptions.workerSrc` (đang trỏ cdnjs `pdf.worker.min.js` 3.11);
+  - `getDocument({ data, isEvalSupported:false })`;
+  - `getPage`, `getViewport({scale})`, `page.render({ canvasContext, viewport })`.
+- **Thay đổi không tương thích cần xử lý:**
+  1. Bản 4+ chỉ phát hành ESM (`pdf.mjs`, `pdf.worker.mjs`). Nên lấy worker từ gói npm qua Vite (`pdfjs-dist/build/pdf.worker.min.mjs?url`) thay vì cdnjs; khi đó bỏ được `cdnjs.cloudflare.com` khỏi CSP.
+  2. Bản 5+ dùng `render({ canvas, viewport })` (`canvasContext` còn hỗ trợ nhưng bị đánh dấu cũ).
+  3. Bản 4.2.67+ đã vá CVE-2024-4367; `isEvalSupported` vẫn có thể giữ.
+  4. Yêu cầu trình duyệt mới hơn (bản 5+ cần ES2022 và một số API mới): cần kiểm Safari iOS cũ (iOS 16 trở xuống).
+- **Bộ test hồi quy:** mở 3 đề PDF (2014-07 paper, script, answer-key) trên Chrome, Firefox, WebKit; kiểm số trang, hình trang 1 và 2, chữ Nhật, phóng to/thu nhỏ, chuyển trang, ghi chú và nộp bài.
+- **Rollback:** nâng cấp trong một PR riêng chỉ chạm `package.json`, lockfile và `PdfExamBookletViewer.tsx`; hoàn tác bằng revert PR đó.
+
+## Vấn đề chưa thể xác minh
+
+- Nhập Excel bằng tài khoản admin thật.
+- Safari và iPhone thật.
+- Đăng nhập Google (popup) dưới CSP; giọng đọc với tài khoản thật.
+- Số liệu Core Web Vitals của người dùng thật (CrUX) và INP.
+- Google lập chỉ mục 26 trang N5: cần Search Console, theo dõi sau 2–4 tuần.
+
+## Phân loại
+
+- **P0:** không có.
+- **P1:**
+  - theo dõi trang "Vi phạm CSP" đến khoảng 19/12/2026 rồi quyết định bật chặn;
+  - kiểm Safari/iPhone thật và nhập Excel bằng admin thật theo quy trình trên;
+  - giảm JS khởi động (Firebase Auth tải muộn) để cải thiện mobile;
+  - gửi `sitemap.xml` lên Google Search Console.
+- **P2:**
+  - nâng PDF.js 6.x theo kế hoạch trên;
+  - biểu tượng Thành tựu dùng ảnh tư thế thay vì ảnh ghép;
+  - cân nhắc giữ nội dung dựng sẵn trùng khớp giao diện app để tránh LCP bị tính lại.
+- **Accepted Risk** (giữ nguyên như vòng 3):
+  - grpc-js trong `@firebase/firestore` (chỉ dùng trong Node, không vào bundle trình duyệt);
+  - canvas/tar của pdfjs-dist (không được cài);
+  - pdfjs 3.11 (CVE đã chặn bằng `isEvalSupported:false`).
