@@ -428,6 +428,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
             <div className="flex items-center gap-1.5 w-full sm:w-auto">
               <select
                 id="notebook-level-filter"
+                aria-label="Lọc theo cấp độ"
                 value={filterLevel}
                 onChange={e => setFilterLevel(e.target.value)}
                 className="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -517,6 +518,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
                           <button
                             type="button"
                             onClick={() => speakJapanese(word.example || '')}
+                            aria-label="Nghe câu ví dụ"
                             className="text-slate-400 hover:text-indigo-500 shrink-0"
                           >
                             <Volume2 className="w-3.5 h-3.5" />

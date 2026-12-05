@@ -883,6 +883,7 @@ export default function Kaiwa() {
               <button 
                 onClick={() => handleSendMessage(inputText)}
                 disabled={!inputText.trim() || isLoading}
+                aria-label="Gửi"
                 className="absolute right-2 top-1/2 -translate-y-1/2 w-8.5 h-8.5 bg-slate-600 rounded-lg flex items-center justify-center text-white hover:bg-slate-500 disabled:bg-slate-100 disabled:text-slate-500 transition-colors shadow-md cursor-pointer"
               >
                 <Send className="w-4 h-4" />
@@ -948,6 +949,7 @@ export default function Kaiwa() {
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Chọn chủ đề giao tiếp:</span>
             <div className="relative">
               <select
+                aria-label="Chủ đề hội thoại"
                 value={activeTopic.id}
                 onChange={(e) => {
                   const selected = TOPICS.find(t => t.id === e.target.value);
