@@ -128,14 +128,17 @@ export const GrammarLessonListView: React.FC<GrammarLessonListViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {lessonItems.map((item) => {
           const isAvailable = item.isUnlocked;
+          const Card = isAvailable ? 'a' : 'div';
 
           return (
-            <div
+            // A real link: keyboard users can reach it and search engines can follow it to the lesson page.
+            <Card
               key={item.lessonNumber}
-              onClick={() => {
-                if (isAvailable) {
-                  onSelectLesson(item.lessonNumber);
-                }
+              {...(isAvailable ? { href: `/bunpo/${item.lessonNumber}` } : {})}
+              onClick={(e: React.MouseEvent) => {
+                if (!isAvailable) return;
+                e.preventDefault();
+                onSelectLesson(item.lessonNumber);
               }}
               className={`p-4 rounded-xl border transition-colors duration-200 flex items-center justify-between ${
                 isAvailable
@@ -189,7 +192,7 @@ export const GrammarLessonListView: React.FC<GrammarLessonListViewProps> = ({
                   <Lock className="w-3.5 h-3.5 text-slate-600 ml-1" />
                 )}
               </div>
-            </div>
+            </Card>
           );
         })}
       </div>

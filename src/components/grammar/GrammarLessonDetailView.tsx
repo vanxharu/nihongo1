@@ -70,13 +70,16 @@ export const GrammarLessonDetailView: React.FC<GrammarLessonDetailViewProps> = (
         </AnimatedButton>
 
         {hasNextLesson && onSelectNextLesson && (
-          <AnimatedButton
-            type="button"
-            onClick={() => onSelectNextLesson(nextLessonNumber)}
-            className="inline-flex items-center gap-1 text-xs sm:text-sm text-blue-400 hover:text-blue-300 font-medium cursor-pointer transition-colors truncate max-w-[240px] sm:max-w-none"
-          >
-            <span>Bài {nextLessonNumber} · {nextLessonTheme}</span>
-            <ChevronRight className="w-4 h-4 shrink-0" />
+          <AnimatedButton asChild>
+            {/* A real link so search engines can follow lesson to lesson; clicks stay in-app. */}
+            <a
+              href={`/bunpo/${nextLessonNumber}`}
+              onClick={(e) => { e.preventDefault(); onSelectNextLesson(nextLessonNumber); }}
+              className="inline-flex items-center gap-1 text-xs sm:text-sm text-blue-400 hover:text-blue-300 font-medium cursor-pointer transition-colors truncate max-w-[240px] sm:max-w-none"
+            >
+              <span>Bài {nextLessonNumber} · {nextLessonTheme}</span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
+            </a>
           </AnimatedButton>
         )}
       </div>
@@ -117,8 +120,8 @@ export const GrammarLessonDetailView: React.FC<GrammarLessonDetailViewProps> = (
           return (
             <ExpressiveReveal key={grammar.id} index={index}><div
               key={grammar.id}
-              className="grammar-pattern-card rounded-xl bg-[#161b22] border border-[#30363d] shadow-sm group flex items-center justify-between gap-3"
-            >
+              className="grammar-pattern-card rounded-xl bg-[#161b22] border border-[#30363d] shadow-sm group"
+            ><div className="flex items-center justify-between gap-3">
               {/* Left: Structure & Meaning */}
               <AnimatedButton type="button" onClick={() => onSelectGrammar(grammar)} className="grammar-pattern-open min-w-0 flex-1 text-left p-4">
                 <div className="text-base font-bold text-white group-hover:text-blue-300 transition-colors font-japanese tracking-tight truncate">
@@ -145,6 +148,19 @@ export const GrammarLessonDetailView: React.FC<GrammarLessonDetailViewProps> = (
                   <PenTool className="w-4 h-4" />
                 </AnimatedButton>
               </div>
+            </div>
+              {/* The explanation and an example are on the lesson page itself, not only behind a tap. */}
+              {(grammar.explanation || grammar.exampleSentence) && (
+                <div className="px-4 pb-4 -mt-1 space-y-2 text-xs leading-relaxed">
+                  {grammar.explanation && <p className="text-slate-300">{grammar.explanation}</p>}
+                  {grammar.exampleSentence && (
+                    <p className="rounded-lg bg-[#0d1117] border border-[#21262d] px-3 py-2">
+                      <span lang="ja" className="block text-sm text-slate-100 font-japanese">{grammar.exampleSentence}</span>
+                      {grammar.exampleTranslation && <span className="block text-slate-400 mt-0.5">{grammar.exampleTranslation}</span>}
+                    </p>
+                  )}
+                </div>
+              )}
             </div></ExpressiveReveal>
           );
         })}

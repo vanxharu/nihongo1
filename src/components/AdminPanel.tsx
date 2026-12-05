@@ -9,6 +9,7 @@ import { Database, Users, Settings, Activity, Server, AlertCircle,
 import AdminDataPanel from "./AdminDataPanel";
 const AivisVoicePanel = React.lazy(() => import("./admin/AivisVoicePanel"));
 const ShadowingCatalogPanel = React.lazy(() => import("./admin/ShadowingCatalogPanel"));
+const CspReportsPanel = React.lazy(() => import("./admin/CspReportsPanel"));
 import ConfirmModal from "./ConfirmModal";
 import UserAvatar from "./UserAvatar";
 import { describeAvatar, inspectImage } from "../utils/blankImage";
@@ -530,7 +531,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
       )}
       {activeTab === 'shadowing' && <React.Suspense fallback={null}><ShadowingCatalogPanel /></React.Suspense>}
       {activeTab === 'voice' && <React.Suspense fallback={null}><AivisVoicePanel /></React.Suspense>}
-      {activeTab === 'system' && <SystemStatus token={token} />}
+      {activeTab === 'system' && <><SystemStatus token={token} /><React.Suspense fallback={null}><CspReportsPanel /></React.Suspense></>}
 
       {/* Editing User Modal */}
       <AnimatePresence>

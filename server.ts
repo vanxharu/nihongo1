@@ -1,3 +1,4 @@
+import { cspReport, adminCspReports } from './src/server/cspReports';
 import { listUserFiles, userFilePart, writeUserFile } from './src/server/userFiles';
 import { getLearningState, saveLearningState, stageLearningState, learningStateManifest, learningStatePart } from './src/server/cloudLearningState';
 import { persistentJsonExists, readPersistentJson, writePersistentJson, persistentRequest } from './src/server/persistentJson';
@@ -87,12 +88,7 @@ dotenv.config();
 const app = express();
 app.disable('x-powered-by');
 // CSP is in report-only mode (vercel.json): browsers POST violations here so the policy can be checked before enforcing it.
-app.post('/api/csp-report', express.json({ limit: '16kb', type: ['application/csp-report', 'application/reports+json', 'application/json'] }), (req, res) => {
-  const r = (req.body && (req.body['csp-report'] || req.body[0]?.body)) || {};
-  const pick = (v: unknown) => String(v ?? '').slice(0, 200);
-  console.warn('[CSP report-only]', pick(r['violated-directive'] || r.effectiveDirective), pick(r['blocked-uri'] || r.blockedURL), pick(r['document-uri'] || r.documentURL));
-  res.status(204).end();
-});
+app.post('/api/csp-report', express.json({ limit: '16kb', type: ['application/csp-report', 'application/reports+json', 'application/json'] }), cspReport);
 app.use((_req,_res,next)=>persistentRequest(next));
 app.use(userLlmMiddleware);
 const PORT = 3000;
@@ -3096,6 +3092,7 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
 
 // Admin-only endpoints for user management
 // Live status for the admin "Cài đặt & API" tab: only whether each service answers / is configured, never key values.
+app.get('/api/admin/csp-reports', requireAuth, requireAdmin, adminCspReports);
 app.get('/api/admin/system-status', requireAuth, requireAdmin, async (_req, res) => {
   const timed = async (fn: () => Promise<unknown>) => {
     const t = Date.now();

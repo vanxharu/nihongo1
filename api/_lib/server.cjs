@@ -19503,6 +19503,10 @@ __export(server_exports, {
 });
 module.exports = __toCommonJS(server_exports);
 
+// src/server/cspReports.ts
+var import_node_crypto2 = require("node:crypto");
+var import_firestore2 = require("firebase-admin/firestore");
+
 // src/server/firebaseStore.ts
 var import_node_crypto = require("node:crypto");
 
@@ -93709,6 +93713,50 @@ async function bulkSaveContent(kind, values) {
   return rows;
 }
 
+// src/server/cspReports.ts
+function cspKey(report) {
+  if (!report || typeof report !== "object") return null;
+  const directive = String(report["effective-directive"] || report["violated-directive"] || report.effectiveDirective || "").split(" ")[0].slice(0, 40);
+  if (!/^[a-z-]+$/.test(directive)) return null;
+  const raw = String(report["blocked-uri"] ?? report.blockedURL ?? "");
+  let blocked = raw.slice(0, 40);
+  try {
+    const u = new URL(raw);
+    blocked = u.protocol.startsWith("http") || u.protocol.startsWith("ws") ? u.origin : u.protocol;
+  } catch {
+  }
+  let page = "";
+  try {
+    page = new URL(String(report["document-uri"] ?? report.documentURL ?? "")).pathname.slice(0, 80);
+  } catch {
+  }
+  return { directive, blocked, page };
+}
+var lastWrite = /* @__PURE__ */ new Map();
+async function cspReport(req, res) {
+  res.status(204).end();
+  const body = req.body;
+  const reports = Array.isArray(body) ? body.map((r) => r?.body) : [body?.["csp-report"]];
+  for (const r of reports.slice(0, 5)) {
+    const key = cspKey(r);
+    if (!key) continue;
+    console.warn("[CSP report-only]", key.directive, key.blocked, key.page);
+    const id = (0, import_node_crypto2.createHash)("sha1").update(`${key.directive}|${key.blocked}|${key.page}`).digest("hex").slice(0, 20);
+    if (Date.now() - (lastWrite.get(id) || 0) < 6e4 || lastWrite.size > 500) continue;
+    lastWrite.set(id, Date.now());
+    firebaseDb().collection("csp_reports").doc(id).set({ ...key, count: import_firestore2.FieldValue.increment(1), lastSeen: (/* @__PURE__ */ new Date()).toISOString() }, { merge: true }).catch(() => {
+    });
+  }
+}
+async function adminCspReports(_req, res) {
+  try {
+    const snap = await firebaseDb().collection("csp_reports").orderBy("lastSeen", "desc").limit(200).get();
+    return res.json({ reports: snap.docs.map((d) => d.data()) });
+  } catch {
+    return res.status(503).json({ error: "Ch\u01B0a \u0111\u1ECDc \u0111\u01B0\u1EE3c b\xE1o c\xE1o CSP." });
+  }
+}
+
 // src/server/userFiles.ts
 var files = (uid) => firebaseDb().collection("app_users").doc(uid).collection("files");
 var valid = (v) => typeof v === "string" && /^[\w-]{1,160}$/.test(v);
@@ -93759,13 +93807,13 @@ async function writeUserFile(uid, input) {
 }
 
 // src/server/cloudLearningState.ts
-var import_node_crypto2 = require("node:crypto");
+var import_node_crypto3 = require("node:crypto");
 
 // src/utils/learningStateKeys.ts
 var isLearningStorageKey = (key) => /^(nihongo_(?:custom_reading|reading_read|kanji_pdf|jlpt_exam_history|guest_roadmap)|nhai_(?:japanese_ai_chat|daily_acc)|pdf_exam_|roadmap[-_:]|nihon:(?:video-learning|shadowing:analysis|shadowing-practice)|shadowing-(?:draft|practice)|jlpt_(?:starred|ai_exams|exam_|reading|vocab_mode|srs_questions)|jpstudy_(?:custom_vocabularies|reminder_settings)|nhai_(?:kanji_hw_history|reading)|todaii_(?:dict_search_history|user_notebooks|saved_words)|srs_|last_lesson_id_|(?:reading|grammar|kanji|daily-exam|jlpt-real-exam|pdf-exam|kaiwa|japanese-chat)[-_:])/i.test(key) && !/token|api.?key|password|auth|user_profile/i.test(key) && key.length <= 200;
 
 // src/server/cloudLearningState.ts
-var refFor = (uid, key) => firebaseDb().collection("app_users").doc(uid).collection("learning_state").doc((0, import_node_crypto2.createHash)("sha256").update(key).digest("hex"));
+var refFor = (uid, key) => firebaseDb().collection("app_users").doc(uid).collection("learning_state").doc((0, import_node_crypto3.createHash)("sha256").update(key).digest("hex"));
 async function saveLearningState(uid, entries) {
   if (!Array.isArray(entries) || entries.length > 40) throw new Error("INVALID_STATE");
   for (const entry of entries) {
@@ -93915,7 +93963,7 @@ async function readPersistentJson(file) {
 }
 
 // src/server/aiAnalysis.ts
-var import_node_crypto3 = require("node:crypto");
+var import_node_crypto4 = require("node:crypto");
 
 // src/server/llm.ts
 var import_node_async_hooks2 = require("node:async_hooks");
@@ -94089,7 +94137,7 @@ async function callLLM(options) {
 var AI_KINDS = ["vocab", "sentence", "reading", "video", "grammar", "question"];
 var LIMITS = { vocab: 200, sentence: 600, reading: 6e3, video: 1e3, grammar: 600, question: 3e3 };
 function analysisKey(kind, text2) {
-  return (0, import_node_crypto3.createHash)("sha256").update(`${kind}
+  return (0, import_node_crypto4.createHash)("sha256").update(`${kind}
 ${text2.trim()}`).digest("hex").slice(0, 40);
 }
 function validInput(kind, text2, context) {
@@ -94157,9 +94205,9 @@ async function aiAnalysisCreate(req, res) {
 }
 
 // src/server/jaSense.ts
-var import_node_crypto4 = require("node:crypto");
+var import_node_crypto5 = require("node:crypto");
 var memory = /* @__PURE__ */ new Map();
-var keyOf = (i) => (0, import_node_crypto4.createHash)("sha256").update([i.word, i.sentence, ...i.options].join("\n")).digest("hex").slice(0, 40);
+var keyOf = (i) => (0, import_node_crypto5.createHash)("sha256").update([i.word, i.sentence, ...i.options].join("\n")).digest("hex").slice(0, 40);
 var doc2 = (id) => firebaseDb().collection("ja_sense").doc(id);
 function senseInput(body) {
   const { word, sentence, options } = body || {};
@@ -94596,14 +94644,14 @@ function ttsParams(text2, voice, rate, pitch) {
 }
 
 // src/server/voiceStore.ts
-var import_node_crypto5 = require("node:crypto");
+var import_node_crypto6 = require("node:crypto");
 var AUDIO = "voice_audio";
 var QUEUE = "voice_queue";
 var MAX_TEXT = 600;
 var MAX_BASE64 = 9e5;
 var memo = /* @__PURE__ */ new Map();
 var MEMO_MAX = 800;
-var voiceKey = (text2, g) => (0, import_node_crypto5.createHash)("sha1").update(`${g}|${text2}`).digest("hex").slice(0, 24);
+var voiceKey = (text2, g) => (0, import_node_crypto6.createHash)("sha1").update(`${g}|${text2}`).digest("hex").slice(0, 24);
 var gender = (v) => v === "m" ? "m" : "f";
 var text = (v) => typeof v === "string" ? v.trim() : "";
 async function voiceGet(req, res) {
@@ -98758,12 +98806,7 @@ function getHanVietWord(word) {
 import_dotenv.default.config();
 var app = (0, import_express.default)();
 app.disable("x-powered-by");
-app.post("/api/csp-report", import_express.default.json({ limit: "16kb", type: ["application/csp-report", "application/reports+json", "application/json"] }), (req, res) => {
-  const r = req.body && (req.body["csp-report"] || req.body[0]?.body) || {};
-  const pick = (v) => String(v ?? "").slice(0, 200);
-  console.warn("[CSP report-only]", pick(r["violated-directive"] || r.effectiveDirective), pick(r["blocked-uri"] || r.blockedURL), pick(r["document-uri"] || r.documentURL));
-  res.status(204).end();
-});
+app.post("/api/csp-report", import_express.default.json({ limit: "16kb", type: ["application/csp-report", "application/reports+json", "application/json"] }), cspReport);
 app.use((_req, _res, next) => persistentRequest(next));
 app.use(userLlmMiddleware);
 var PORT = 3e3;
@@ -101568,6 +101611,7 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
     res.status(500).json({ error: internalError(error) });
   }
 });
+app.get("/api/admin/csp-reports", requireAuth, requireAdmin, adminCspReports);
 app.get("/api/admin/system-status", requireAuth, requireAdmin, async (_req, res) => {
   const timed = async (fn) => {
     const t = Date.now();
