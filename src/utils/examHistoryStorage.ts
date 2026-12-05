@@ -6,7 +6,8 @@ export function getExamHistory(): ExamHistoryRecord[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
-    return JSON.parse(raw);
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list : [];
   } catch (err) {
     console.error('Failed to load exam history from localStorage:', err);
     return [];
@@ -38,15 +39,7 @@ export function saveExamAttempt(params: {
   const minutes = String(now.getMinutes()).padStart(2, '0');
   const formattedDate = `${day}/${month}/${year}, ${hours}:${minutes}`;
 
-  // Date grouping: "Hôm nay, 07/09/2026", "Hôm qua, 06/09/2026", etc.
-  const todayDateStr = `${day}/${month}/${year}`;
-  const yesterday = new Date(Date.now() - 86400000);
-  const yesterdayDateStr = `${String(yesterday.getDate()).padStart(2, '0')}/${String(yesterday.getMonth() + 1).padStart(2, '0')}/${yesterday.getFullYear()}`;
-
-  let dateGroup = `Ngày ${todayDateStr}`;
-  if (todayDateStr === `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`) {
-    dateGroup = `Hôm nay (${todayDateStr})`;
-  }
+  const dateGroup = dateGroupLabel(dateISO, now);
 
   const record: ExamHistoryRecord = {
     id: `exam_hist_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -107,14 +100,23 @@ export function clearAllExamHistory(): void {
   }
 }
 
-export function groupHistoryByDate(records: ExamHistoryRecord[]): Record<string, ExamHistoryRecord[]> {
+const dmy = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+
+/** Group label from the attempt date, relative to now ("Hôm nay" must not stick to an old attempt). */
+export function dateGroupLabel(dateISO: string | undefined, now = new Date()): string {
+  const d = dateISO ? new Date(dateISO) : null;
+  if (!d || Number.isNaN(d.getTime())) return 'Khác';
+  const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+  if (dmy(d) === dmy(now)) return `Hôm nay (${dmy(d)})`;
+  if (dmy(d) === dmy(yesterday)) return `Hôm qua (${dmy(d)})`;
+  return `Ngày ${dmy(d)}`;
+}
+
+export function groupHistoryByDate(records: ExamHistoryRecord[], now = new Date()): Record<string, ExamHistoryRecord[]> {
   const grouped: Record<string, ExamHistoryRecord[]> = {};
   for (const record of records) {
-    const groupKey = record.dateGroup || 'Khác';
-    if (!grouped[groupKey]) {
-      grouped[groupKey] = [];
-    }
-    grouped[groupKey].push(record);
+    const groupKey = record.date ? dateGroupLabel(record.date, now) : record.dateGroup || 'Khác';
+    (grouped[groupKey] ||= []).push(record);
   }
   return grouped;
 }

@@ -3,7 +3,7 @@ const ROMAJI_TO_KANA: Record<string, string> = {
   'a':'あ','i':'い','u':'う','e':'え','o':'お',
   'ka':'か','ki':'き','ku':'く','ke':'け','ko':'こ',
   'sa':'さ','shi':'し','si':'し','su':'す','se':'せ','so':'そ',
-  'ta':'た','chi':'ち','ti':'てぃ','tsu':'つ','tu':'つ','te':'て','to':'と',
+  'ta':'た','chi':'ち','ti':'ち','tsu':'つ','tu':'つ','te':'て','to':'と',
   'na':'な','ni':'に','nu':'ぬ','ne':'ね','no':'の',
   'ha':'は','hi':'ひ','fu':'ふ','hu':'ふ','he':'へ','ho':'ほ',
   'ma':'ま','mi':'み','mu':'む','me':'め','mo':'も',
@@ -13,7 +13,7 @@ const ROMAJI_TO_KANA: Record<string, string> = {
   'wa':'わ','wo':'を','yi':'い','ye':'いぇ','wi':'うぃ','we':'うぇ',
   'ga':'が','gi':'ぎ','gu':'ぐ','ge':'げ','go':'ご',
   'za':'ざ','ji':'じ','zi':'じ','zu':'ず','ze':'ぜ','zo':'ぞ',
-  'da':'だ','di':'でぃ','du':'づ','de':'で','do':'ど',
+  'da':'だ','di':'ぢ','du':'づ','de':'で','do':'ど',
   'ba':'ば','bi':'び','bu':'ぶ','be':'べ','bo':'ぼ',
   'pa':'ぱ','pi':'ぴ','pu':'ぷ','pe':'ぺ','po':'ぽ',
   // Combos
@@ -103,7 +103,12 @@ export function convertRomajiToHiragana(text: string, isFinal = false): string {
     }
     // 7. Special handle for 'n'
     else if (str[i] === 'n') {
-      if (i + 1 < str.length && str[i + 1] === 'n') {
+      // n' is the IME way to write ん before a vowel (kan'i → かんい).
+      if (str[i + 1] === "'") {
+        result += 'ん';
+        i += 2;
+      }
+      else if (i + 1 < str.length && str[i + 1] === 'n') {
         result += 'ん';
         i += 2;
       }
