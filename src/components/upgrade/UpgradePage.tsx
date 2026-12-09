@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useMoney } from '../../utils/money';
 import { toast } from '../ui/Toasts';
 import { TOPUP_PRESETS, TOPUP_MIN_VND, LIFETIME, vipActive, planPriceYen, PRICE_TOLERANCE } from '../../data/vip';
+import { findBank } from '../../data/vietqrBanks';
 
 type Topup = { id: string; amountVnd: number; code: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; qr?: string | null };
 type Bank = { bankId: string; account: string; accountName: string } | null;
@@ -99,7 +100,7 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
           <div className="flex flex-col sm:flex-row gap-4 items-center p-3 rounded-xl" style={{ background: 'var(--ui-soft)' }}>
             {current.qr && <img src={current.qr} alt="Mã VietQR chuyển khoản" width={220} height={220} className="rounded-lg bg-white" />}
             <dl className="text-sm space-y-1.5 flex-1">
-              <div><dt className="inline" style={{ color: 'var(--ui-muted)' }}>Ngân hàng: </dt><dd className="inline font-bold uppercase">{bank.bankId}</dd></div>
+              <div><dt className="inline" style={{ color: 'var(--ui-muted)' }}>Ngân hàng: </dt><dd className="inline-flex items-center gap-1.5 align-middle font-bold">{findBank(bank.bankId) ? <><img src={findBank(bank.bankId)!.logo} alt="" className="h-5 w-12 object-contain bg-white rounded" />{findBank(bank.bankId)!.name}</> : <span className="uppercase">{bank.bankId}</span>}</dd></div>
               <div><dt className="inline" style={{ color: 'var(--ui-muted)' }}>Số tài khoản: </dt><dd className="inline font-bold">{bank.account}</dd> <button type="button" aria-label="Chép số tài khoản" onClick={() => copy(bank.account)}><Copy className="inline w-3.5 h-3.5" /></button></div>
               {bank.accountName && <div><dt className="inline" style={{ color: 'var(--ui-muted)' }}>Chủ tài khoản: </dt><dd className="inline font-bold">{bank.accountName}</dd></div>}
               <div><dt className="inline" style={{ color: 'var(--ui-muted)' }}>Số tiền: </dt><dd className="inline font-bold">{vnd(current.amountVnd)}</dd></div>

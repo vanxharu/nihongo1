@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extendVip, vipActive, chargeForPlan, VIP_PLANS, LIFETIME } from '../src/data/vip';
 import { renderMail, defaultTemplate, MAIL_DEFS, MAIL_KEYS, bodyHtml } from '../src/data/mailTemplates';
-import { planDaily, deviceLabel, dueCards } from '../src/server/mailEvents';
+import { planDaily, deviceLabel, dueCards, needsNag, weeklyVariant } from '../src/server/mailEvents';
 
 const now = new Date('2026-12-09T13:00:00Z'); // 20:00 giờ VN, thứ Tư
 
@@ -27,7 +27,7 @@ test('mẫu mail: biến được escape, nhiều ngôn ngữ nối tiếp, đ�
   const r = renderMail({ ...defaultTemplate('topup'), langs: ['vi', 'ja'] }, MAIL_DEFS.topup, { user: '<b>x</b>', amount: '100.000 ₫', code: 'NH1', balance: '5 ₫' }, { appUrl: 'https://a.vn' });
   assert.ok(!r.html.includes('<b>x</b>') && r.html.includes('&lt;b&gt;x&lt;/b&gt;'));
   assert.ok(r.html.indexOf('TIẾNG VIỆT') < r.html.indexOf('日本語'));
-  assert.equal(r.subject, 'Nạp tiền thành công 100.000 ₫ / チャージ完了：100.000 ₫');
+  assert.equal(r.subject, 'Đã cộng 100.000 ₫ vào ví của bạn 💰 / ウォレットに100.000 ₫を追加しました 💰');
   assert.ok(r.html.includes('https://a.vn/nang-cap'));
   assert.ok(!r.html.includes('Huỷ nhận')); // mail ví không có link huỷ
   assert.match(bodyHtml('- a\n- **b**', {}), /<ul[^>]*><li>a<\/li><li><b>b<\/b><\/li><\/ul>/);
@@ -56,4 +56,22 @@ test('lịch mail hằng ngày: chuỗi, ôn bài, gọi quay lại, tổng kế
 test('nhận diện thiết bị từ User-Agent', () => {
   assert.equal(deviceLabel('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'), 'Chrome · Android');
   assert.equal(deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1'), 'Safari · iOS');
+});
+
+test('mail nhắc: vắng 3 ngày, mất chuỗi, nhắc lần 2 lúc 22h, 7 bản không lặp trong tuần', () => {
+  const now = new Date('2026-12-09T13:00:00Z'), base = { email: 'a@b.vn' };
+  assert.equal(planDaily({ ...base, studyDays: '["2026-12-06"]' }, now).learning, 'absent');
+  assert.equal(planDaily({ ...base, studyDays: '["2026-12-06"]', mailLog: { absent: '2026-12-06' } }, now).learning, undefined);
+  const lost = planDaily({ ...base, studyDays: '["2026-12-05","2026-12-06","2026-12-07"]' }, now);
+  assert.equal(lost.learning, 'streak_lost'); assert.equal(lost.lostStreak, 3);
+  assert.equal(planDaily({ ...base, studyDays: '["2026-12-07"]' }, now).learning, undefined); // chuỗi 1 ngày: không gọi là mất chuỗi
+  const nag = { ...base, studyDays: '["2026-12-08"]', mailLog: { daily: '2026-12-09', kind: 'review' } };
+  assert.equal(needsNag(nag, now), true);
+  assert.equal(needsNag({ ...nag, studyDays: '["2026-12-09"]' }, now), false); // đã học sau mail 20h
+  assert.equal(needsNag({ ...nag, mailLog: { ...nag.mailLog, nag: '2026-12-09' } }, now), false);
+  assert.equal(needsNag({ ...nag, mailLog: { daily: '2026-12-09', kind: 'winback' } }, now), false);
+  assert.equal(needsNag({ ...nag, emailOptOut: true }, now), false);
+  const week = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'].map(d => weeklyVariant('u1', d));
+  assert.deepEqual([...week].sort(), [1, 2, 3, 4, 5, 6, 7]);
+  assert.notDeepEqual(week, ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'].map(d => weeklyVariant('u1', d)));
 });
