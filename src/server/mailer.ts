@@ -3,7 +3,7 @@ import nodemailer from 'nodemailer';
 
 // Gửi mail qua SMTP. Cấu hình bằng biến môi trường trên Vercel (không bao giờ lưu trong code):
 // SMTP_HOST, SMTP_PORT (mặc định 587; 465 = SSL), SMTP_USER, SMTP_PASS, MAIL_FROM (vd "Nihongo <no-reply@ten-mien.vn>").
-export const APP_URL = (process.env.APP_URL || 'https://nhojlpt.vercel.app').replace(/\/$/, '');
+export const APP_URL = (process.env.APP_URL || 'https://nihongojlpt.vercel.app').replace(/\/$/, '');
 const secret = () => process.env.MAIL_SECRET || process.env.CRON_SECRET || '';
 
 let transport: ReturnType<typeof nodemailer.createTransport> | null = null;

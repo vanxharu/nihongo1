@@ -17,6 +17,7 @@ import UserAvatar from "./UserAvatar";
 import { describeAvatar, inspectImage } from "../utils/blankImage";
 import AdminDialog from "./AdminDialog";
 import "./admin.css";
+import { VIETQR_BANKS, findBank } from "../data/vietqrBanks";
 
 type AdminTab = 'overview' | 'users' | 'topups' | 'vocab' | 'grammar' | 'kanji' | 'shadowing' | 'voice' | 'templates' | 'promo' | 'system' | 'csp';
 const ADMIN_NAV: { group: string; items: { id: AdminTab; label: string; Icon: React.ComponentType<{ className?: string }> }[] }[] = [
@@ -708,7 +709,7 @@ const CONFIG_META: Record<string, { label: string; hint?: string; placeholder?: 
   SMTP_USER: { label: 'Email gửi', placeholder: 'ban@gmail.com' },
   SMTP_PASS: { label: 'Mật khẩu ứng dụng', hint: 'Gmail: tạo mật khẩu ứng dụng 16 ký tự (cần bật xác minh 2 bước), không dùng mật khẩu đăng nhập.', link: 'https://myaccount.google.com/apppasswords' },
   MAIL_FROM: { label: 'Tên người gửi', placeholder: 'Nihongo <ban@gmail.com>', hint: 'Để trống thì dùng Email gửi.' },
-  BANK_ID: { label: 'Ngân hàng', hint: 'Gõ tên hoặc chọn trong danh sách; lưu mã BIN VietQR.' },
+  BANK_ID: { label: 'Ngân hàng' },
   BANK_ACCOUNT: { label: 'Số tài khoản', placeholder: '0123456789' },
   BANK_ACCOUNT_NAME: { label: 'Tên chủ tài khoản', placeholder: 'NGUYEN VAN A', hint: 'Tự viết hoa, bỏ dấu như trên thẻ.' },
   CRON_SECRET: { label: 'Mã bí mật lịch gửi mail', hint: 'Vercel Cron đọc mã này từ biến môi trường Vercel, nên phải đặt ở Vercel (Settings → Environment Variables), rồi Redeploy.' },
@@ -719,14 +720,6 @@ const SMTP_PRESETS = [
   { name: 'Zoho Mail', host: 'smtp.zoho.com', port: '465' },
   { name: 'Brevo', host: 'smtp-relay.brevo.com', port: '587' },
 ];
-// Mã BIN VietQR (https://api.vietqr.io/v2/banks).
-const VIETQR_BANKS: [string, string][] = [
-  ['970436', 'Vietcombank'], ['970415', 'VietinBank'], ['970418', 'BIDV'], ['970405', 'Agribank'], ['970407', 'Techcombank'],
-  ['970422', 'MB Bank'], ['970416', 'ACB'], ['970432', 'VPBank'], ['970423', 'TPBank'], ['970403', 'Sacombank'],
-  ['970441', 'VIB'], ['970443', 'SHB'], ['970437', 'HDBank'], ['970426', 'MSB'], ['970448', 'OCB'],
-  ['970440', 'SeABank'], ['970431', 'Eximbank'], ['970449', 'LPBank'], ['970428', 'Nam A Bank'], ['970454', 'Bản Việt (Timo)'], ['546034', 'Cake by VPBank'],
-];
-const bankName = (id: string) => VIETQR_BANKS.find(([bin]) => bin === id)?.[1];
 const upperNoMarks = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toUpperCase();
 const randomSecret = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
 
@@ -760,11 +753,12 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
   };
   const field = (i: ConfigItem) => {
     const m = CONFIG_META[i.key] || { label: i.key };
-    const shown = i.key === 'BANK_ID' && i.value ? `${bankName(i.value) || i.value}` : i.value;
-    const input = i.readOnly
+    const shown = i.key === 'BANK_ID' && i.value ? findBank(i.value)?.name || i.value : i.value;
+    const input = i.key === 'BANK_ID'
+      ? <BankPicker id={`cfg-${i.key}`} value={draft.BANK_ID || i.value} onChange={v => set('BANK_ID', v)} />
+      : i.readOnly
       ? <button type="button" onClick={() => void copySecret()} className="justify-self-start px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">Tạo mã ngẫu nhiên & sao chép</button>
       : <input id={`cfg-${i.key}`} type={i.secret ? 'password' : 'text'} autoComplete="off" spellCheck={false}
-          list={i.key === 'BANK_ID' ? 'cfg-banks' : undefined}
           inputMode={i.key === 'SMTP_PORT' || i.key === 'BANK_ACCOUNT' ? 'numeric' : undefined}
           value={draft[i.key] ?? ''}
           onChange={e => set(i.key, i.key === 'BANK_ACCOUNT_NAME' ? upperNoMarks(e.target.value) : e.target.value)}
@@ -792,7 +786,6 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
   };
   return (
     <form className="bg-white border border-slate-100 rounded-2xl p-4 space-y-4" onSubmit={e => { e.preventDefault(); void call('PUT', Object.fromEntries(changed.map(k => [k, draft[k]]))); }}>
-      <datalist id="cfg-banks">{VIETQR_BANKS.map(([bin, name]) => <option key={bin} value={bin}>{name}</option>)}</datalist>
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-slate-950">Khóa API & cấu hình</h3>
@@ -819,6 +812,43 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
         </fieldset>
       ))}
     </form>
+  );
+}
+
+/** Chọn ngân hàng theo tên + logo (lưu mã BIN VietQR). */
+function BankPicker({ id, value, onChange }: { id: string; value: string; onChange: (bin: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const cur = findBank(value);
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+  const list = VIETQR_BANKS.filter(b => !q || norm(`${b.name} ${b.fullName} ${b.bin}`).includes(norm(q)));
+  return (
+    <div className="relative" onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}>
+      <button id={id} type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 text-sm text-left cursor-pointer">
+        {cur ? <><img src={cur.logo} alt="" className="h-5 w-12 object-contain bg-white rounded" /><span className="font-semibold">{cur.name}</span><span className="text-xs text-slate-400 truncate">{cur.fullName}</span></>
+          : <span className="text-slate-400">{value ? `Mã ${value}` : 'Chọn ngân hàng'}</span>}
+        <span aria-hidden className="ml-auto text-slate-400">▾</span>
+      </button>
+      {open && (
+        <div className="absolute z-20 mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-lg">
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm ngân hàng…" aria-label="Tìm ngân hàng"
+            className="w-full px-2.5 py-2 border-b border-slate-100 text-sm bg-transparent" />
+          <ul role="listbox" aria-label="Ngân hàng" className="max-h-72 overflow-y-auto py-1">
+            {list.map(b => (
+              <li key={b.bin} role="option" aria-selected={b.bin === cur?.bin}>
+                <button type="button" onClick={() => { onChange(b.bin); setOpen(false); setQ(''); }}
+                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-sm text-left cursor-pointer hover:bg-slate-50 ${b.bin === cur?.bin ? 'font-bold' : ''}`}>
+                  <img src={b.logo} alt="" loading="lazy" className="h-5 w-12 object-contain bg-white rounded shrink-0" />
+                  <span>{b.name}</span><span className="text-xs text-slate-400 truncate">{b.fullName}</span>
+                </button>
+              </li>
+            ))}
+            {!list.length && <li className="px-2.5 py-2 text-xs text-slate-400">Không thấy ngân hàng.</li>}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -3,7 +3,9 @@
 export type Lang = 'vi' | 'en' | 'ja';
 export const LANGS: { id: Lang; label: string }[] = [{ id: 'vi', label: 'Tiếng Việt' }, { id: 'ja', label: '日本語' }, { id: 'en', label: 'English' }];
 export type MailText = { subject: string; title: string; body: string; cta?: string };
-export type MailKey = 'welcome' | 'review' | 'streak' | 'weekly' | 'winback' | 'login' | 'password' | 'promo'
+export const VARIANTS = 7;
+type N = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type MailKey = 'welcome' | `remind_${N}` | `nag_${N}` | 'streak' | 'streak_lost' | 'absent' | 'weekly' | 'winback' | 'login' | 'password' | 'promo'
   | 'vip_soon' | 'vip_today' | 'vip_expired' | 'vip_activated' | 'topup' | 'topup_rejected';
 export type MailTemplate = {
   langs: Lang[];               // ngôn ngữ gửi, theo thứ tự; nhiều ngôn ngữ = một mail nhiều khối
@@ -12,7 +14,7 @@ export type MailTemplate = {
   html?: { subject: string; html: string };
   enabled?: boolean;           // false = không gửi loại mail này
 };
-type Def = { label: string; group: 'Học tập' | 'Tài khoản' | 'Ví & VIP' | 'Khuyến mãi'; path?: string; vars: string[]; text: Record<Lang, MailText> };
+type Def = { label: string; group: 'Nhắc học 20h' | 'Nhắc học 22h' | 'Học tập' | 'Tài khoản' | 'Ví & VIP' | 'Khuyến mãi'; path?: string; vars: string[]; text: Record<Lang, MailText> };
 
 const COMMON = ['user', 'email', 'app_url'];
 export const MAIL_VARS: Record<string, string> = {
@@ -22,68 +24,154 @@ export const MAIL_VARS: Record<string, string> = {
   days_left: 'Số ngày VIP còn lại', time: 'Thời gian', device: 'Thiết bị', ip: 'Địa chỉ IP', subject: 'Tiêu đề (mail khuyến mãi)', content: 'Nội dung (mail khuyến mãi)',
 };
 
+type T = Record<Lang, MailText>;
+// 7 bản nhắc 20h (châm chọc, hài) và 7 bản 22h (gắt) — cron xoay vòng, mỗi người không lặp bản trong một tuần.
+const REMIND: T[] = [
+  {
+    vi: { subject: '{due} thẻ từ vựng đang chờ bạn như người yêu cũ chờ tin nhắn', title: '{user} ơi, thẻ từ đang ngóng!', cta: 'Mở app ôn ngay', body: 'Có **{due} thẻ** đến hạn ôn hôm nay, đứng đầu hàng là: {words}.\n\nChúng không đòi gì nhiều, chỉ 5 phút của bạn thôi. Rẻ hơn một ly trà sữa nhiều.' },
+    en: { subject: '{due} flashcards are waiting for you like an ex waiting for a text', title: '{user}, your cards are pining!', cta: 'Open the app', body: '**{due} cards** are due today, led by: {words}.\n\nThey don\'t ask for much, just 5 minutes of your time. Way cheaper than a bubble tea.' },
+    ja: { subject: '{due}枚の単語カードが、元恋人の返信みたいにあなたを待っています', title: '{user}さん、カードが待ちわびています！', cta: 'アプリを開く', body: '今日復習するカードが**{due}枚**。先頭は：{words}\n\n求めているのはたった5分。タピオカ1杯よりずっと安上がりです。' },
+  },
+  {
+    vi: { subject: 'Shiba vừa hỏi: chủ của em đâu rồi? 🐕', title: 'Shiba đang ngồi trước cửa chờ {user}', cta: 'Vào với Shiba', body: 'Shiba đếm được **{due} thẻ** cần ôn hôm nay ({words}). Em nó không biết đọc tiếng Nhật nên phải nhờ bạn.\n\nVào ôn 5 phút để Shiba được vẫy đuôi nhé.' },
+    en: { subject: 'Shiba just asked: where\'s my human? 🐕', title: 'Shiba is sitting by the door waiting for {user}', cta: 'Go see Shiba', body: 'Shiba counted **{due} cards** due today ({words}). Shiba can\'t read Japanese, so it\'s up to you.\n\nFive minutes of review and Shiba gets to wag its tail.' },
+    ja: { subject: '柴犬「ご主人はどこ？」🐕', title: '柴犬が玄関で{user}さんを待っています', cta: '柴犬に会いに行く', body: '柴犬が数えたところ、今日の復習カードは**{due}枚**（{words}）。柴犬は日本語が読めないので、あなたの出番です。\n\n5分だけ復習して、しっぽを振らせてあげましょう。' },
+  },
+  {
+    vi: { subject: 'Lướt TikTok được 2 tiếng, ôn {due} thẻ chỉ mất 5 phút', title: 'Một phép tính đơn giản, {user}', cta: 'Đổi 5 phút lấy vô giá', body: '- TikTok hôm nay: chắc cũng vài tiếng.\n- {due} thẻ từ vựng: khoảng 5 phút.\n- Cảm giác tự hào sau khi ôn xong: vô giá.\n\nTừ đang chờ: {words}.' },
+    en: { subject: '2 hours on TikTok, 5 minutes for {due} cards', title: 'Simple math, {user}', cta: 'Trade 5 minutes for priceless', body: '- TikTok today: probably a few hours.\n- {due} flashcards: about 5 minutes.\n- Feeling proud after reviewing: priceless.\n\nWaiting for you: {words}.' },
+    ja: { subject: 'TikTokは2時間、{due}枚の復習は5分', title: '{user}さん、簡単な計算です', cta: '5分でプライスレスを', body: '- 今日のTikTok：たぶん数時間\n- 単語カード{due}枚：約5分\n- 復習を終えた達成感：プライスレス\n\n待っている単語：{words}' },
+  },
+  {
+    vi: { subject: 'Não bạn đang lặng lẽ xoá {due} từ vựng 🧠', title: 'Cảnh báo: bộ nhớ sắp dọn rác', cta: 'Cứu từ vựng', body: 'Theo đường cong quên lãng, mấy từ như {words} đang bị não bạn cho dần vào thùng rác.\n\n**{due} thẻ** cần cứu hộ trước khi quá muộn. Và bạn là đội cứu hộ duy nhất.' },
+    en: { subject: 'Your brain is quietly deleting {due} words 🧠', title: 'Warning: memory cleanup in progress', cta: 'Rescue my words', body: 'According to the forgetting curve, words like {words} are slowly heading to your brain\'s trash bin.\n\n**{due} cards** need rescuing before it\'s too late. You are the only rescue team.' },
+    ja: { subject: 'あなたの脳が{due}語をこっそり削除中 🧠', title: '警告：記憶のゴミ箱が満杯に', cta: '単語を救出する', body: '忘却曲線によると、{words}などの単語が少しずつ脳のゴミ箱へ向かっています。\n\n手遅れになる前に**{due}枚**を救出しましょう。救助隊はあなただけです。' },
+  },
+  {
+    vi: { subject: 'Kỳ thi JLPT không hoãn vì bạn bận đâu nha', title: '{user}, lịch thi vẫn chạy đều', cta: 'Ôn cho kịp', body: 'Người ra đề không biết hôm nay bạn mệt. Họ chỉ biết bạn có nhớ từ hay không.\n\nHôm nay có **{due} thẻ** cần ôn, ví dụ {words}. Làm xong rồi nằm dài cũng chưa muộn.' },
+    en: { subject: 'The JLPT won\'t be postponed because you\'re busy', title: '{user}, the exam clock keeps ticking', cta: 'Catch up now', body: 'The examiners don\'t know you\'re tired today. They only know whether you remember the words.\n\n**{due} cards** are due today, like {words}. Finish them, then flop on the couch.' },
+    ja: { subject: 'JLPTはあなたが忙しくても延期されません', title: '{user}さん、試験日は待ってくれません', cta: '今すぐ復習', body: '出題者はあなたが今日疲れていることを知りません。知っているのは単語を覚えているかどうかだけ。\n\n今日の復習は**{due}枚**（例：{words}）。終わったらゴロゴロしても大丈夫です。' },
+  },
+  {
+    vi: { subject: 'Tối nay ăn gì chưa nghĩ ra? Ôn {due} thẻ trước đã 🍜', title: 'Món khai vị cho buổi tối của {user}', cta: 'Dùng món', body: 'Món khai vị hôm nay: **{due} thẻ từ vựng**, gồm {words}.\n\nĂn nhanh, không béo, tốt cho trí nhớ. Shiba đã dọn sẵn bàn.' },
+    en: { subject: 'Not sure what\'s for dinner? Start with {due} cards 🍜', title: 'An appetizer for {user}\'s evening', cta: 'Dig in', body: 'Today\'s appetizer: **{due} flashcards**, featuring {words}.\n\nQuick, zero calories, great for your memory. Shiba has set the table.' },
+    ja: { subject: '今夜のごはん、決まってない？まずは{due}枚の復習から 🍜', title: '{user}さんの夜の前菜', cta: 'いただきます', body: '本日の前菜：**単語カード{due}枚**（{words}）\n\nすぐ食べられて、カロリーゼロ、記憶力にも効きます。柴犬がテーブルを用意しました。' },
+  },
+  {
+    vi: { subject: 'Ai đó từng hứa học tiếng Nhật mỗi ngày… là bạn đó 👀', title: '{user} còn nhớ lời hứa không?', cta: 'Giữ lời hứa', body: 'Hôm bạn cài app, bạn quyết tâm lắm. Shiba vẫn nhớ rõ.\n\n**{due} thẻ** hôm nay ({words}) đang chờ bạn giữ lời. Chỉ 5 phút thôi.' },
+    en: { subject: 'Someone promised to study Japanese every day… that was you 👀', title: '{user}, remember that promise?', cta: 'Keep my promise', body: 'The day you installed the app, you were so determined. Shiba remembers.\n\n**{due} cards** today ({words}) are waiting for you to keep your word. Just 5 minutes.' },
+    ja: { subject: '毎日日本語を勉強すると約束したのは…あなたです 👀', title: '{user}さん、あの約束を覚えていますか？', cta: '約束を守る', body: 'アプリを入れた日、あなたはやる気に満ちていました。柴犬はちゃんと覚えています。\n\n今日の**{due}枚**（{words}）が約束を守るのを待っています。たった5分です。' },
+  },
+];
+const NAG: T[] = [
+  {
+    vi: { subject: '2 tiếng trôi qua. Vẫn chưa thấy bạn đâu.', title: '{user}, mail lúc 8 giờ bạn đọc rồi đúng không?', cta: 'Mở app ngay', body: 'Shiba đã nhắc lúc 20h. Giờ là 22h. App vẫn chưa được mở.\n\nCòn 2 tiếng trước nửa đêm. Mở app, ôn 5 phút, rồi đi ngủ với lương tâm trong sạch.' },
+    en: { subject: '2 hours later. Still no sign of you.', title: '{user}, you did read the 8 PM email, right?', cta: 'Open the app now', body: 'Shiba reminded you at 8 PM. It\'s 10 PM now. The app is still closed.\n\nTwo hours until midnight. Open the app, review for 5 minutes, then sleep with a clear conscience.' },
+    ja: { subject: 'あれから2時間。まだ姿が見えません。', title: '{user}さん、20時のメール、読みましたよね？', cta: '今すぐアプリを開く', body: '柴犬は20時にお知らせしました。今は22時。アプリはまだ開かれていません。\n\n深夜0時まであと2時間。アプリを開いて5分復習し、すっきりした気持ちで寝ましょう。' },
+  },
+  {
+    vi: { subject: 'Mục tiêu JLPT của bạn đang khóc thầm', title: 'Nói thật nhé, {user}', cta: 'Học 5 phút', body: 'Muốn đỗ JLPT mà ngày nào cũng hẹn "mai học" thì cái "mai" đó không bao giờ tới.\n\nHôm nay bạn chưa học chữ nào. Vẫn còn kịp. **5 phút**, không hơn.' },
+    en: { subject: 'Your JLPT goal is quietly crying', title: 'Let\'s be honest, {user}', cta: 'Study 5 minutes', body: 'Want to pass the JLPT but keep saying "tomorrow"? That tomorrow never comes.\n\nYou haven\'t studied a single word today. There\'s still time. **5 minutes**, nothing more.' },
+    ja: { subject: 'あなたのJLPT目標がこっそり泣いています', title: '{user}さん、正直に言いますね', cta: '5分だけ勉強', body: 'JLPTに合格したいのに毎日「明日やる」。その「明日」は永遠に来ません。\n\n今日はまだ1語も勉強していません。まだ間に合います。**5分**だけ。' },
+  },
+  {
+    vi: { subject: 'Hôm nay bạn bỏ học thật à?', title: 'Hôm nay = 0 phút tiếng Nhật', cta: 'Sửa con số 0', body: 'Bảng thành tích hôm nay của {user}: **0 thẻ, 0 phút, 0 từ mới**.\n\nSố 0 tròn trịa thật, nhưng chưa ai đỗ JLPT nhờ nó cả. Sửa lại trước 0 giờ đi.' },
+    en: { subject: 'Are you really skipping today?', title: 'Today = 0 minutes of Japanese', cta: 'Fix the zero', body: '{user}\'s scoreboard today: **0 cards, 0 minutes, 0 new words**.\n\nA lovely round zero, but nobody ever passed the JLPT with it. Fix it before midnight.' },
+    ja: { subject: '今日、本当にサボりますか？', title: '今日の日本語＝0分', cta: '0を書き換える', body: '{user}さんの今日の成績：**カード0枚、0分、新しい単語0語**\n\nきれいな0ですが、0でJLPTに合格した人はいません。0時までに書き換えましょう。' },
+  },
+  {
+    vi: { subject: 'Lời nhắc cuối cùng của hôm nay ⏰', title: 'Đây là lần nhắc cuối, {user}', cta: 'Chọn học', body: 'Tối nay Shiba không gửi thêm mail nào nữa. Quyết định là ở bạn.\n\nMột là mở app ôn 5 phút. Hai là để từ vựng rơi rụng thêm một ngày. Chọn đi.' },
+    en: { subject: 'Today\'s final reminder ⏰', title: 'This is the last reminder, {user}', cta: 'Choose to study', body: 'Shiba won\'t send any more emails tonight. It\'s your call.\n\nOption one: open the app for 5 minutes. Option two: let your vocabulary fade for another day. Choose.' },
+    ja: { subject: '本日最後のリマインダー ⏰', title: '{user}さん、これが最後のお知らせです', cta: '勉強を選ぶ', body: '今夜はもうメールを送りません。決めるのはあなたです。\n\nアプリを開いて5分復習するか、単語をもう1日忘れていくか。さあ、選んでください。' },
+  },
+  {
+    vi: { subject: 'Người khác đang học. Còn bạn?', title: 'Trong lúc bạn lướt điện thoại…', cta: 'Mở app, bằng họ', body: '…hàng nghìn người thi JLPT cùng đợt với bạn vừa ôn xong bài hôm nay.\n\nHọ không giỏi hơn bạn. Họ chỉ **chịu mở app**. Bạn cũng làm được, ngay bây giờ.' },
+    en: { subject: 'Others are studying. And you?', title: 'While you were scrolling…', cta: 'Catch up with them', body: '…thousands of people taking the same JLPT as you just finished today\'s review.\n\nThey\'re not smarter than you. They just **opened the app**. You can too, right now.' },
+    ja: { subject: 'みんな勉強しています。あなたは？', title: 'あなたがスマホを眺めている間に…', cta: 'アプリを開いて追いつく', body: '…同じJLPTを受ける何千人もの人が今日の復習を終えました。\n\n彼らがあなたより優秀なわけではありません。**アプリを開いただけ**です。あなたにもできます、今すぐ。' },
+  },
+  {
+    vi: { subject: 'Thôi đừng "để mai", mai cũng y chang', title: '{user}, "để mai" là cái bẫy', cta: 'Phá vòng lặp', body: 'Hôm qua để mai. Hôm nay lại để mai. Mai chắc cũng để mai nốt.\n\nPhá vòng lặp này đi: mở app, ôn **đúng 5 phút**, xong tắt máy đi ngủ.' },
+    en: { subject: 'Stop saying "tomorrow", it\'ll be the same', title: '{user}, "tomorrow" is a trap', cta: 'Break the loop', body: 'Yesterday: tomorrow. Today: tomorrow again. Tomorrow: probably tomorrow too.\n\nBreak the loop: open the app, review for **exactly 5 minutes**, then go to bed.' },
+    ja: { subject: '「明日やる」はもうやめよう、明日も同じだから', title: '{user}さん、「明日やる」は罠です', cta: 'ループを断ち切る', body: '昨日も明日やる。今日も明日やる。明日もきっと明日やる。\n\nこのループを断ち切りましょう。アプリを開いて**ぴったり5分**復習したら、寝てOKです。' },
+  },
+  {
+    vi: { subject: 'Shiba giận rồi đó 😤', title: 'Shiba quay mặt vào tường rồi', cta: 'Dỗ Shiba', body: 'Nhắc lần một, bạn lơ. Giờ là lần hai.\n\nShiba chỉ hết giận khi thấy bạn ôn bài trước nửa đêm. 5 phút thôi mà, đừng để em nó buồn.' },
+    en: { subject: 'Shiba is mad now 😤', title: 'Shiba is facing the wall', cta: 'Cheer Shiba up', body: 'First reminder: ignored. This is the second.\n\nShiba will only forgive you after a review before midnight. It\'s just 5 minutes, don\'t leave Shiba sulking.' },
+    ja: { subject: '柴犬が怒っています 😤', title: '柴犬が壁のほうを向いてしまいました', cta: '柴犬をなだめる', body: '1回目のお知らせはスルーされました。これが2回目です。\n\n深夜0時までに復習すれば、柴犬は機嫌を直します。たった5分、悲しませないであげてください。' },
+  },
+];
+
+const variants = (prefix: 'remind' | 'nag', list: T[], label: string, group: Def['group'], vars: string[]) =>
+  Object.fromEntries(list.map((text, i) => [`${prefix}_${i + 1}`, { label: `${label} · bản ${i + 1}`, group, path: '/', vars, text }])) as Record<`${typeof prefix}_${N}`, Def>;
+
 export const MAIL_DEFS: Record<MailKey, Def> = {
   welcome: { label: 'Chào mừng', group: 'Tài khoản', path: '/', vars: COMMON, text: {
-    vi: { subject: 'Chào mừng {user} đến với Nihongo 🎌', title: 'Chào mừng {user}!', cta: 'Bắt đầu học', body: 'Cảm ơn bạn đã tham gia Nihongo. Hãy bắt đầu với 3 bước đơn giản:\n\n- Chọn trình độ mục tiêu (N5–N1 hoặc Công sở).\n- Ôn thẻ từ vựng hôm nay ở trang chủ, chỉ vài phút mỗi ngày.\n- Thử **luyện dịch câu** để AI chấm điểm cho bạn.\n\nChúc bạn học vui và đều đặn!' },
-    en: { subject: 'Welcome to Nihongo, {user} 🎌', title: 'Welcome, {user}!', cta: 'Start learning', body: 'Thanks for joining Nihongo. Get started in 3 easy steps:\n\n- Pick your target level (N5–N1 or Business).\n- Review today\'s vocabulary cards on the home page, just a few minutes a day.\n- Try **sentence translation** and let AI grade it.\n\nHappy learning!' },
-    ja: { subject: '{user}さん、Nihongoへようこそ 🎌', title: '{user}さん、ようこそ！', cta: '学習を始める', body: 'Nihongoにご登録いただきありがとうございます。まずは3つのステップから始めましょう。\n\n- 目標レベル（N5〜N1またはビジネス）を選ぶ\n- ホーム画面で今日の単語カードを復習する（1日数分でOK）\n- **翻訳練習**でAIの採点を受けてみる\n\n楽しく続けていきましょう！' } } },
-  review: { label: 'Nhắc ôn hằng ngày', group: 'Học tập', path: '/', vars: [...COMMON, 'due', 'words'], text: {
-    vi: { subject: 'Hôm nay bạn còn {due} thẻ cần ôn', title: '{user} ơi, đến giờ ôn bài rồi!', cta: 'Ôn ngay', body: 'Bạn có **{due} thẻ** đến hạn ôn hôm nay.\n\nVí dụ: {words}\n\nÔn đúng hạn giúp nhớ lâu hơn nhiều so với học dồn.' },
-    en: { subject: 'You have {due} cards to review today', title: 'Time to review, {user}!', cta: 'Review now', body: 'You have **{due} cards** due for review today.\n\nFor example: {words}\n\nReviewing on time helps you remember far longer than cramming.' },
-    ja: { subject: '今日の復習カードが{due}枚あります', title: '{user}さん、復習の時間です！', cta: '今すぐ復習', body: '今日復習するカードが**{due}枚**あります。\n\n例：{words}\n\n期限どおりに復習すると、まとめて勉強するよりずっと長く覚えられます。' } } },
-  streak: { label: 'Cảnh báo mất chuỗi', group: 'Học tập', path: '/', vars: [...COMMON, 'streak', 'due'], text: {
-    vi: { subject: '🔥 Chuỗi {streak} ngày sắp mất!', title: 'Đừng để mất chuỗi {streak} ngày, {user}!', cta: 'Giữ chuỗi ngay', body: 'Hôm nay bạn chưa học. Chỉ cần ôn vài thẻ trước nửa đêm là giữ được chuỗi **{streak} ngày**.\n\nBạn đang có {due} thẻ đến hạn.' },
-    en: { subject: '🔥 Your {streak}-day streak is at risk!', title: 'Keep your {streak}-day streak, {user}!', cta: 'Save my streak', body: 'You haven\'t studied today. Review a few cards before midnight to keep your **{streak}-day** streak.\n\nYou have {due} cards due.' },
-    ja: { subject: '🔥 {streak}日連続記録が途切れそうです！', title: '{user}さん、{streak}日連続を守りましょう！', cta: '記録を守る', body: '今日はまだ学習していません。深夜0時までに数枚復習すれば**{streak}日連続**を守れます。\n\n期限のカードが{due}枚あります。' } } },
-  weekly: { label: 'Tổng kết tuần', group: 'Học tập', path: '/', vars: [...COMMON, 'days', 'streak', 'learned', 'due_tomorrow', 'balance'], text: {
-    vi: { subject: 'Tổng kết tuần: {days}/7 ngày học', title: 'Tuần này của {user}', cta: 'Học tiếp', body: '- Số ngày học: **{days}/7**\n- Chuỗi hiện tại: **{streak} ngày**\n- Tổng từ đã học: **{learned}**\n- Thẻ cần ôn ngày mai: **{due_tomorrow}**\n- Số dư ví: **{balance}**\n\nGiữ nhịp này cho tuần sau nhé!' },
-    en: { subject: 'Your week: {days}/7 study days', title: '{user}\'s week in review', cta: 'Keep learning', body: '- Study days: **{days}/7**\n- Current streak: **{streak} days**\n- Words learned: **{learned}**\n- Cards due tomorrow: **{due_tomorrow}**\n- Wallet balance: **{balance}**\n\nKeep the momentum going next week!' },
-    ja: { subject: '今週のまとめ：学習{days}/7日', title: '{user}さんの今週の学習', cta: '学習を続ける', body: '- 学習日数：**{days}/7日**\n- 連続記録：**{streak}日**\n- 学習した単語：**{learned}語**\n- 明日の復習カード：**{due_tomorrow}枚**\n- ウォレット残高：**{balance}**\n\n来週もこの調子で頑張りましょう！' } } },
+    vi: { subject: 'Chào {user}, Shiba đã chờ bạn lâu lắm rồi 🎌', title: 'Chào mừng {user} đến với Nihongo!', cta: 'Bắt đầu buổi học đầu tiên', body: 'Từ hôm nay, Shiba sẽ là bạn học (và là người nhắc bài hơi lắm mồm) của bạn.\n\n- Chọn trình độ mục tiêu: N5–N1 hoặc Công sở.\n- Mỗi ngày ôn vài thẻ từ vựng ở trang chủ, chỉ 5 phút.\n- Thử **luyện dịch câu** để AI chấm điểm.\n\nHọc đều mỗi ngày thắng học dồn cả tuần. Bắt đầu thôi!' },
+    en: { subject: 'Hi {user}, Shiba has been waiting for you 🎌', title: 'Welcome to Nihongo, {user}!', cta: 'Start your first lesson', body: 'From today, Shiba is your study buddy (and slightly nagging reminder).\n\n- Pick your target level: N5–N1 or Business.\n- Review a few flashcards on the home page every day, just 5 minutes.\n- Try **sentence translation** and let AI grade you.\n\nA little every day beats cramming once a week. Let\'s go!' },
+    ja: { subject: '{user}さん、柴犬がずっと待っていました 🎌', title: '{user}さん、Nihongoへようこそ！', cta: '最初のレッスンを始める', body: '今日から柴犬があなたの勉強仲間（そして少し口うるさいリマインダー）です。\n\n- 目標レベルを選ぶ：N5〜N1またはビジネス\n- 毎日ホームで単語カードを少し復習（5分でOK）\n- **翻訳練習**でAIの採点を受けてみる\n\n毎日少しずつが、週1回の詰め込みに勝ちます。さあ、始めましょう！' } } },
+  ...variants('remind', REMIND, 'Nhắc học 20h', 'Nhắc học 20h', [...COMMON, 'due', 'words']),
+  ...variants('nag', NAG, 'Nhắc lần 2 lúc 22h', 'Nhắc học 22h', COMMON),
+  streak: { label: 'Chuỗi sắp mất (20h)', group: 'Học tập', path: '/', vars: [...COMMON, 'streak', 'due'], text: {
+    vi: { subject: '🔥 Chuỗi {streak} ngày đang thở oxy', title: '{user}, chuỗi {streak} ngày sắp tắt thở!', cta: 'Cứu chuỗi ngay', body: 'Bạn mất **{streak} ngày** để xây chuỗi này, và chỉ cần một tối lười là nó bay màu.\n\nHôm nay bạn chưa học. Ôn vài thẻ trước nửa đêm là chuỗi sống tiếp. Đang có {due} thẻ chờ bạn.' },
+    en: { subject: '🔥 Your {streak}-day streak is on life support', title: '{user}, your {streak}-day streak is gasping!', cta: 'Save my streak', body: 'It took you **{streak} days** to build this streak, and one lazy evening to lose it.\n\nYou haven\'t studied today. Review a few cards before midnight and it lives on. {due} cards are waiting.' },
+    ja: { subject: '🔥 {streak}日連続記録が虫の息です', title: '{user}さん、{streak}日連続が消えそうです！', cta: '記録を救う', body: 'この記録を作るのに**{streak}日**かかりましたが、失うのはサボった一晩だけで十分です。\n\n今日はまだ学習していません。0時までに数枚復習すれば記録は続きます。{due}枚が待っています。' } } },
+  streak_lost: { label: 'Đã mất chuỗi', group: 'Học tập', path: '/', vars: [...COMMON, 'streak'], text: {
+    vi: { subject: 'Chuỗi {streak} ngày của bạn vừa ra đi. Thành kính phân ưu. 🕯️', title: 'Vĩnh biệt chuỗi {streak} ngày', cta: 'Xây lại từ ngày 1', body: '{user} thân mến, chuỗi **{streak} ngày** đã ra đi đêm qua, hưởng dương {streak} ngày. Nguyên nhân: chủ nhân bận… lướt điện thoại.\n\nShiba đã khóc. Nhưng tin tốt là chuỗi mới có thể bắt đầu ngay hôm nay. Đừng để nó chết yểu lần nữa nhé.' },
+    en: { subject: 'Your {streak}-day streak passed away. Our condolences. 🕯️', title: 'RIP, {streak}-day streak', cta: 'Start again from day 1', body: 'Dear {user}, your **{streak}-day** streak passed away last night, aged {streak} days. Cause of death: its owner was busy… scrolling.\n\nShiba cried. The good news: a new streak can start today. Try not to let this one die young too.' },
+    ja: { subject: '{streak}日連続記録が永眠しました。ご冥福をお祈りします 🕯️', title: 'さようなら、{streak}日連続記録', cta: '1日目からやり直す', body: '{user}さん、**{streak}日**続いた記録が昨夜、享年{streak}日で永眠しました。死因：持ち主がスマホに夢中だったこと。\n\n柴犬は泣きました。でも新しい記録は今日から始められます。今度は早死にさせないでくださいね。' } } },
+  absent: { label: 'Vắng 3 ngày', group: 'Học tập', path: '/', vars: [...COMMON, 'days'], text: {
+    vi: { subject: '{days} ngày rồi đó. Bạn đi đâu mất tiêu vậy? 🔍', title: 'Shiba đang dán thông báo tìm người', cta: 'Báo là mình vẫn ổn', body: '**TÌM NGƯỜI THẤT LẠC:** {user}, mất tích **{days} ngày** khỏi app học tiếng Nhật. Đặc điểm nhận dạng: từng rất quyết tâm thi JLPT.\n\nAi thấy xin nhắn bạn ấy mở app ôn 5 phút. Từ vựng đang rơi rụng từng ngày.' },
+    en: { subject: '{days} days already. Where did you go? 🔍', title: 'Shiba is putting up "missing" posters', cta: 'Tell Shiba I\'m fine', body: '**MISSING PERSON:** {user}, absent from their Japanese app for **{days} days**. Distinguishing feature: was once very determined to pass the JLPT.\n\nIf found, please tell them to open the app for 5 minutes. Their vocabulary is fading by the day.' },
+    ja: { subject: 'もう{days}日です。どこへ行ってしまったの？🔍', title: '柴犬が尋ね人のポスターを貼っています', cta: '元気だと知らせる', body: '**尋ね人：**{user}さん。日本語アプリから**{days}日間**行方不明。特徴：かつてJLPT合格に燃えていた。\n\n見かけた方は、5分だけアプリを開くよう伝えてください。単語が日に日に忘れられています。' } } },
   winback: { label: 'Gọi quay lại (7 ngày)', group: 'Học tập', path: '/', vars: [...COMMON, 'days'], text: {
-    vi: { subject: 'Lâu rồi không gặp bạn 👋', title: '{user} ơi, Shiba nhớ bạn!', cta: 'Quay lại học', body: 'Đã **{days} ngày** bạn chưa quay lại. Từ vựng đã học sẽ phai dần nếu không ôn.\n\nDành 5 phút hôm nay để ôn những thẻ quan trọng nhất nhé.' },
-    en: { subject: 'We miss you 👋', title: 'Shiba misses you, {user}!', cta: 'Come back', body: 'It\'s been **{days} days** since your last visit. Words you learned will fade without review.\n\nSpend just 5 minutes today on your most important cards.' },
-    ja: { subject: 'お久しぶりです 👋', title: '{user}さん、柴犬が待っています！', cta: '学習に戻る', body: '最後の学習から**{days}日**経ちました。復習しないと覚えた単語は少しずつ忘れてしまいます。\n\n今日5分だけ、大事なカードを復習しましょう。' } } },
+    vi: { subject: '{days} ngày không gặp. Từ vựng của bạn đang tự giải tán 👋', title: '{user} ơi, Shiba vẫn để đèn chờ bạn', cta: 'Quay lại học', body: 'Đã **{days} ngày** bạn chưa quay lại. Không trách đâu, ai cũng có lúc bận.\n\nNhưng từ vựng thì không chờ ai cả. Quay lại hôm nay, ôn 5 phút những thẻ quan trọng nhất, rồi mình làm lại từ đầu nhé.' },
+    en: { subject: '{days} days apart. Your vocabulary is dissolving 👋', title: '{user}, Shiba kept the light on for you', cta: 'Come back', body: 'It\'s been **{days} days**. No judgment, everyone gets busy.\n\nBut vocabulary waits for no one. Come back today, spend 5 minutes on your most important cards, and let\'s start fresh.' },
+    ja: { subject: '{days}日ぶり。単語たちが解散しかけています 👋', title: '{user}さん、柴犬は明かりをつけて待っています', cta: '学習に戻る', body: '最後の学習から**{days}日**。責めません、誰にでも忙しい時期はあります。\n\nでも単語は待ってくれません。今日戻ってきて、大事なカードを5分だけ復習し、また一から始めましょう。' } } },
+  weekly: { label: 'Tổng kết tuần', group: 'Học tập', path: '/', vars: [...COMMON, 'days', 'streak', 'learned', 'due_tomorrow', 'balance'], text: {
+    vi: { subject: 'Tuần này bạn học {days}/7 ngày. Shiba chấm điểm đây 📋', title: 'Bảng điểm tuần của {user}', cta: 'Học tiếp tuần mới', body: '- Số ngày học: **{days}/7**\n- Chuỗi hiện tại: **{streak} ngày**\n- Tổng từ đã học: **{learned}**\n- Thẻ cần ôn ngày mai: **{due_tomorrow}**\n- Số dư ví: **{balance}**\n\n7/7 thì Shiba tự hào. Dưới 4/7 thì Shiba im lặng nhìn bạn. Tuần sau mình phấn đấu nhé!' },
+    en: { subject: 'You studied {days}/7 days this week. Shiba\'s report card 📋', title: '{user}\'s weekly report card', cta: 'Start the new week', body: '- Study days: **{days}/7**\n- Current streak: **{streak} days**\n- Words learned: **{learned}**\n- Cards due tomorrow: **{due_tomorrow}**\n- Wallet balance: **{balance}**\n\n7/7 makes Shiba proud. Under 4/7 and Shiba just stares at you silently. Let\'s aim higher next week!' },
+    ja: { subject: '今週の学習は{days}/7日。柴犬の通知表です 📋', title: '{user}さんの今週の通知表', cta: '新しい週も学習する', body: '- 学習日数：**{days}/7日**\n- 連続記録：**{streak}日**\n- 学習した単語：**{learned}語**\n- 明日の復習カード：**{due_tomorrow}枚**\n- ウォレット残高：**{balance}**\n\n7/7なら柴犬は大喜び。4/7未満なら柴犬は黙ってあなたを見つめます。来週も頑張りましょう！' } } },
   login: { label: 'Cảnh báo đăng nhập', group: 'Tài khoản', path: '/cai-dat', vars: [...COMMON, 'time', 'device', 'ip'], text: {
-    vi: { subject: 'Cảnh báo: đăng nhập từ thiết bị mới', title: 'Tài khoản vừa được đăng nhập', cta: 'Đổi mật khẩu', body: 'Chào {user}, tài khoản của bạn vừa đăng nhập từ một thiết bị mới.\n\n- Thời gian: **{time}**\n- Thiết bị: **{device}**\n- IP: **{ip}**\n\nNếu là bạn, có thể bỏ qua mail này. Nếu không phải bạn, hãy **đổi mật khẩu ngay**.' },
-    en: { subject: 'Security alert: new sign-in', title: 'New sign-in to your account', cta: 'Change password', body: 'Hi {user}, your account was just signed in from a new device.\n\n- Time: **{time}**\n- Device: **{device}**\n- IP: **{ip}**\n\nIf this was you, you can ignore this email. If not, **change your password now**.' },
-    ja: { subject: 'セキュリティ通知：新しい端末からのログイン', title: '新しい端末からログインがありました', cta: 'パスワードを変更', body: '{user}さん、新しい端末からアカウントへのログインがありました。\n\n- 日時：**{time}**\n- 端末：**{device}**\n- IP：**{ip}**\n\nご本人の場合はこのメールを無視してください。心当たりがない場合は**すぐにパスワードを変更**してください。' } } },
-  password: { label: 'Đã đổi mật khẩu', group: 'Tài khoản', vars: [...COMMON, 'time'], text: {
-    vi: { subject: 'Mật khẩu của bạn đã được đổi', title: 'Mật khẩu vừa thay đổi', body: 'Chào {user}, mật khẩu tài khoản Nihongo đã được đổi lúc **{time}**.\n\nNếu không phải bạn làm, hãy dùng "Quên mật khẩu" để lấy lại tài khoản và trả lời mail này để báo cho chúng tôi.' },
-    en: { subject: 'Your password was changed', title: 'Password changed', body: 'Hi {user}, your Nihongo password was changed at **{time}**.\n\nIf this wasn\'t you, use "Forgot password" to recover your account and reply to this email to let us know.' },
-    ja: { subject: 'パスワードが変更されました', title: 'パスワード変更のお知らせ', body: '{user}さん、Nihongoのパスワードが**{time}**に変更されました。\n\n心当たりがない場合は「パスワードを忘れた」からアカウントを復旧し、このメールに返信してお知らせください。' } } },
+    vi: { subject: 'Có người vừa đăng nhập tài khoản Nihongo của bạn', title: 'Đăng nhập từ thiết bị mới', cta: 'Kiểm tra tài khoản', body: 'Chào {user}, tài khoản của bạn vừa được đăng nhập từ một thiết bị mới:\n\n- Thời gian: **{time}**\n- Thiết bị: **{device}**\n- IP: **{ip}**\n\nNếu là bạn, cứ bỏ qua mail này. Nếu không phải, hãy **đổi mật khẩu ngay** trong phần Cài đặt.' },
+    en: { subject: 'Someone just signed in to your Nihongo account', title: 'New device sign-in', cta: 'Check my account', body: 'Hi {user}, your account was just signed in from a new device:\n\n- Time: **{time}**\n- Device: **{device}**\n- IP: **{ip}**\n\nIf this was you, ignore this email. If not, **change your password now** in Settings.' },
+    ja: { subject: 'Nihongoアカウントに新しいログインがありました', title: '新しい端末からのログイン', cta: 'アカウントを確認', body: '{user}さん、新しい端末からアカウントにログインがありました。\n\n- 日時：**{time}**\n- 端末：**{device}**\n- IP：**{ip}**\n\nご本人の場合はこのメールを無視してください。心当たりがない場合は、設定から**すぐにパスワードを変更**してください。' } } },
+  password: { label: 'Đã đổi mật khẩu', group: 'Tài khoản', path: '/cai-dat', vars: [...COMMON, 'time'], text: {
+    vi: { subject: 'Mật khẩu Nihongo của bạn vừa được đổi', title: 'Mật khẩu đã thay đổi', cta: 'Mở Cài đặt', body: 'Chào {user}, mật khẩu tài khoản Nihongo đã được đổi lúc **{time}**.\n\nNếu là bạn, mọi thứ đã ổn. Nếu không phải, hãy dùng "Quên mật khẩu" để lấy lại tài khoản và trả lời mail này để báo cho chúng tôi.' },
+    en: { subject: 'Your Nihongo password was just changed', title: 'Password changed', cta: 'Open Settings', body: 'Hi {user}, your Nihongo password was changed at **{time}**.\n\nIf this was you, you\'re all set. If not, use "Forgot password" to recover your account and reply to this email to let us know.' },
+    ja: { subject: 'Nihongoのパスワードが変更されました', title: 'パスワードが変更されました', cta: '設定を開く', body: '{user}さん、Nihongoのパスワードが**{time}**に変更されました。\n\nご本人の操作であれば問題ありません。心当たりがない場合は「パスワードを忘れた」からアカウントを復旧し、このメールに返信してお知らせください。' } } },
   promo: { label: 'Khuyến mãi (admin gửi)', group: 'Khuyến mãi', path: '/nang-cap', vars: [...COMMON, 'subject', 'content', 'balance'], text: {
-    vi: { subject: '{subject}', title: '{subject}', cta: 'Xem ngay', body: 'Chào {user},\n\n{content}' },
-    en: { subject: '{subject}', title: '{subject}', cta: 'View now', body: 'Hi {user},\n\n{content}' },
-    ja: { subject: '{subject}', title: '{subject}', cta: '今すぐ見る', body: '{user}さん\n\n{content}' } } },
+    vi: { subject: '{subject}', title: '{subject}', cta: 'Xem ưu đãi', body: 'Chào {user},\n\n{content}' },
+    en: { subject: '{subject}', title: '{subject}', cta: 'See the offer', body: 'Hi {user},\n\n{content}' },
+    ja: { subject: '{subject}', title: '{subject}', cta: '特典を見る', body: '{user}さん\n\n{content}' } } },
   vip_soon: { label: 'VIP sắp hết hạn (3 ngày)', group: 'Ví & VIP', path: '/nang-cap', vars: [...COMMON, 'until', 'days_left', 'balance'], text: {
-    vi: { subject: 'Gói VIP còn {days_left} ngày', title: 'VIP của bạn sắp hết hạn', cta: 'Gia hạn VIP', body: 'Chào {user}, gói VIP của bạn hết hạn ngày **{until}**.\n\nGia hạn để tiếp tục dùng AI không giới hạn, đề thi JLPT, Kaiwa AI và Shadowing. Số dư ví hiện tại: **{balance}**.' },
-    en: { subject: 'Your VIP ends in {days_left} days', title: 'Your VIP is ending soon', cta: 'Renew VIP', body: 'Hi {user}, your VIP plan ends on **{until}**.\n\nRenew to keep unlimited AI, JLPT exams, Kaiwa AI and Shadowing. Current wallet balance: **{balance}**.' },
-    ja: { subject: 'VIPの残り期間は{days_left}日です', title: 'VIPの期限が近づいています', cta: 'VIPを更新', body: '{user}さん、VIPプランは**{until}**に終了します。\n\n更新すると、AI使い放題・JLPT模試・会話AI・シャドーイングを引き続きご利用いただけます。現在の残高：**{balance}**' } } },
+    vi: { subject: 'VIP còn {days_left} ngày. Shiba hơi lo 👑', title: 'VIP của {user} sắp hết hạn', cta: 'Gia hạn VIP', body: 'Gói VIP của bạn hết hạn ngày **{until}**, tức là còn **{days_left} ngày**.\n\nSau đó AI về lại 15 lượt/ngày, còn đề JLPT, Kaiwa AI và Shadowing sẽ khoá. Gia hạn sớm để học không bị đứt mạch. Số dư ví: **{balance}**.' },
+    en: { subject: 'VIP ends in {days_left} days. Shiba is a bit worried 👑', title: '{user}, your VIP ends soon', cta: 'Renew VIP', body: 'Your VIP plan ends on **{until}**, that\'s **{days_left} days** away.\n\nAfter that, AI drops back to 15 uses a day and JLPT exams, Kaiwa AI and Shadowing lock. Renew early to keep your momentum. Wallet balance: **{balance}**.' },
+    ja: { subject: 'VIPの残りは{days_left}日。柴犬がちょっと心配しています 👑', title: '{user}さん、VIPの期限が近づいています', cta: 'VIPを更新', body: 'VIPプランは**{until}**に終了します（残り**{days_left}日**）。\n\n終了後はAIが1日15回に戻り、JLPT模試・会話AI・シャドーイングはロックされます。勉強の流れを止めないよう早めに更新しましょう。残高：**{balance}**' } } },
   vip_today: { label: 'VIP hết hạn hôm nay', group: 'Ví & VIP', path: '/nang-cap', vars: [...COMMON, 'until', 'balance'], text: {
-    vi: { subject: 'Gói VIP hết hạn hôm nay', title: 'VIP hết hạn hôm nay', cta: 'Gia hạn VIP', body: 'Chào {user}, gói VIP của bạn hết hạn vào **{until}**.\n\nGia hạn ngay để không bị gián đoạn. Số dư ví: **{balance}**.' },
-    en: { subject: 'Your VIP ends today', title: 'VIP ends today', cta: 'Renew VIP', body: 'Hi {user}, your VIP plan ends on **{until}**.\n\nRenew now to avoid any interruption. Wallet balance: **{balance}**.' },
-    ja: { subject: 'VIPは本日で終了します', title: 'VIPは本日終了', cta: 'VIPを更新', body: '{user}さん、VIPプランは**{until}**で終了します。\n\n中断なくご利用いただくため、今すぐ更新してください。残高：**{balance}**' } } },
+    vi: { subject: 'Hôm nay là ngày cuối của VIP ⏳', title: 'VIP hết hạn hôm nay', cta: 'Gia hạn ngay', body: 'Chào {user}, gói VIP hết hạn vào **{until}**.\n\nGia hạn ngay hôm nay để sáng mai mở app vẫn còn đủ đề JLPT, Kaiwa AI và Shadowing. Số dư ví: **{balance}**.' },
+    en: { subject: 'Today is your last VIP day ⏳', title: 'VIP ends today', cta: 'Renew now', body: 'Hi {user}, your VIP plan ends on **{until}**.\n\nRenew today so tomorrow morning you still have JLPT exams, Kaiwa AI and Shadowing. Wallet balance: **{balance}**.' },
+    ja: { subject: '今日がVIP最終日です ⏳', title: 'VIPは本日終了', cta: '今すぐ更新', body: '{user}さん、VIPプランは**{until}**で終了します。\n\n明日の朝もJLPT模試・会話AI・シャドーイングを使えるよう、今日中に更新しましょう。残高：**{balance}**' } } },
   vip_expired: { label: 'VIP đã hết hạn', group: 'Ví & VIP', path: '/nang-cap', vars: [...COMMON, 'until', 'balance'], text: {
-    vi: { subject: 'Gói VIP của bạn đã hết hạn', title: 'VIP đã hết hạn', cta: 'Gia hạn VIP', body: 'Chào {user}, gói VIP đã hết hạn ngày **{until}**.\n\nLượt AI giới hạn lại 15 lượt/ngày và đề JLPT, Kaiwa AI, Shadowing tạm khoá. Gia hạn bất cứ lúc nào để mở lại.' },
-    en: { subject: 'Your VIP has expired', title: 'VIP expired', cta: 'Renew VIP', body: 'Hi {user}, your VIP plan expired on **{until}**.\n\nAI is back to 15 uses a day and JLPT exams, Kaiwa AI and Shadowing are locked. Renew anytime to unlock them again.' },
-    ja: { subject: 'VIPの有効期限が切れました', title: 'VIP期限切れ', cta: 'VIPを更新', body: '{user}さん、VIPプランは**{until}**に終了しました。\n\nAIは1日15回までとなり、JLPT模試・会話AI・シャドーイングはロックされました。いつでも更新して再開できます。' } } },
+    vi: { subject: 'VIP đã hết hạn. Shiba cất vương miện rồi 👑', title: 'VIP của {user} đã hết hạn', cta: 'Mở lại VIP', body: 'Gói VIP đã hết hạn ngày **{until}**.\n\nAI về lại 15 lượt/ngày, đề JLPT, Kaiwa AI và Shadowing tạm khoá. Vương miện vẫn được Shiba giữ cẩn thận, gia hạn bất cứ lúc nào để đội lại. Số dư ví: **{balance}**.' },
+    en: { subject: 'VIP expired. Shiba put the crown away 👑', title: '{user}, your VIP has expired', cta: 'Get VIP back', body: 'Your VIP plan expired on **{until}**.\n\nAI is back to 15 uses a day; JLPT exams, Kaiwa AI and Shadowing are locked. Shiba is keeping your crown safe, renew anytime to wear it again. Wallet balance: **{balance}**.' },
+    ja: { subject: 'VIPの期限が切れました。柴犬が王冠をしまいました 👑', title: '{user}さん、VIPの期限が切れました', cta: 'VIPを再開', body: 'VIPプランは**{until}**に終了しました。\n\nAIは1日15回に戻り、JLPT模試・会話AI・シャドーイングはロック中です。王冠は柴犬が大切に保管しています。いつでも更新して取り戻せます。残高：**{balance}**' } } },
   vip_activated: { label: 'Kích hoạt VIP', group: 'Ví & VIP', path: '/', vars: [...COMMON, 'plan', 'until', 'balance'], text: {
-    vi: { subject: 'Đã kích hoạt VIP {plan} 👑', title: 'Chào mừng {user} lên VIP!', cta: 'Vào học', body: 'Gói **VIP {plan}** đã kích hoạt, hiệu lực đến **{until}**.\n\n- AI không giới hạn\n- Đề thi JLPT\n- Kaiwa AI\n- Shadowing\n\nSố dư ví còn lại: **{balance}**.' },
-    en: { subject: 'VIP {plan} activated 👑', title: 'Welcome to VIP, {user}!', cta: 'Start learning', body: 'Your **VIP {plan}** plan is active until **{until}**.\n\n- Unlimited AI\n- JLPT exams\n- Kaiwa AI\n- Shadowing\n\nRemaining wallet balance: **{balance}**.' },
-    ja: { subject: 'VIP {plan}を有効化しました 👑', title: '{user}さん、VIPへようこそ！', cta: '学習を始める', body: '**VIP {plan}**が有効になりました（有効期限：**{until}**）。\n\n- AI使い放題\n- JLPT模試\n- 会話AI\n- シャドーイング\n\nウォレット残高：**{balance}**' } } },
+    vi: { subject: 'Chúc mừng {user} lên VIP {plan} 👑', title: 'Vương miện đã đội lên đầu {user}!', cta: 'Vào học với VIP', body: 'Gói **VIP {plan}** đã kích hoạt, hiệu lực đến **{until}**. Từ giờ bạn có:\n\n- AI không giới hạn\n- Đề thi JLPT\n- Kaiwa AI\n- Shadowing\n\nVIP rồi thì hết lý do để không học nhé. Số dư ví còn: **{balance}**.' },
+    en: { subject: 'Congrats {user}, you\'re VIP {plan} now 👑', title: 'The crown is yours, {user}!', cta: 'Study as VIP', body: 'Your **VIP {plan}** plan is active until **{until}**. You now have:\n\n- Unlimited AI\n- JLPT exams\n- Kaiwa AI\n- Shadowing\n\nNow that you\'re VIP, there\'s no excuse not to study. Remaining wallet balance: **{balance}**.' },
+    ja: { subject: '{user}さん、VIP {plan}おめでとうございます 👑', title: '{user}さん、王冠はあなたのものです！', cta: 'VIPで学習する', body: '**VIP {plan}**が有効になりました（有効期限：**{until}**）。これで使えるのは：\n\n- AI使い放題\n- JLPT模試\n- 会話AI\n- シャドーイング\n\nVIPになったからには、もう勉強しない言い訳はありませんね。残高：**{balance}**' } } },
   topup: { label: 'Nạp tiền thành công', group: 'Ví & VIP', path: '/nang-cap', vars: [...COMMON, 'amount', 'code', 'balance'], text: {
-    vi: { subject: 'Nạp tiền thành công {amount}', title: 'Ví đã được cộng tiền', cta: 'Nâng cấp VIP', body: 'Chào {user}, chúng tôi đã nhận khoản chuyển **{amount}** (mã **{code}**).\n\nSố dư ví hiện tại: **{balance}**.\n\nCảm ơn bạn đã ủng hộ Nihongo!' },
-    en: { subject: 'Top-up successful: {amount}', title: 'Your wallet has been credited', cta: 'Upgrade to VIP', body: 'Hi {user}, we received your transfer of **{amount}** (code **{code}**).\n\nCurrent wallet balance: **{balance}**.\n\nThank you for supporting Nihongo!' },
-    ja: { subject: 'チャージ完了：{amount}', title: 'ウォレットに入金されました', cta: 'VIPにアップグレード', body: '{user}さん、**{amount}**（コード **{code}**）のお振込みを確認しました。\n\n現在の残高：**{balance}**\n\nNihongoをご支援いただきありがとうございます！' } } },
+    vi: { subject: 'Đã cộng {amount} vào ví của bạn 💰', title: 'Nạp tiền thành công', cta: 'Nâng cấp VIP', body: 'Chào {user}, chúng tôi đã nhận khoản chuyển **{amount}** (mã **{code}**).\n\nSố dư ví hiện tại: **{balance}**. Dùng để mở VIP hoặc mua vật phẩm trong app.\n\nCảm ơn bạn đã ủng hộ Nihongo!' },
+    en: { subject: '{amount} added to your wallet 💰', title: 'Top-up successful', cta: 'Upgrade to VIP', body: 'Hi {user}, we received your transfer of **{amount}** (code **{code}**).\n\nCurrent wallet balance: **{balance}**. Use it for VIP or in-app items.\n\nThank you for supporting Nihongo!' },
+    ja: { subject: 'ウォレットに{amount}を追加しました 💰', title: 'チャージ完了', cta: 'VIPにアップグレード', body: '{user}さん、**{amount}**（コード **{code}**）のお振込みを確認しました。\n\n現在の残高：**{balance}**。VIPやアプリ内アイテムにご利用いただけます。\n\nNihongoをご支援いただきありがとうございます！' } } },
   topup_rejected: { label: 'Nạp tiền bị từ chối', group: 'Ví & VIP', path: '/nang-cap', vars: [...COMMON, 'amount', 'code'], text: {
-    vi: { subject: 'Yêu cầu nạp tiền chưa được duyệt', title: 'Chưa nhận được khoản chuyển', body: 'Chào {user}, yêu cầu nạp **{amount}** (mã **{code}**) chưa được duyệt vì chúng tôi chưa thấy khoản chuyển tương ứng.\n\nNếu bạn đã chuyển, hãy trả lời mail này kèm ảnh biên lai.' },
-    en: { subject: 'Top-up request not approved', title: 'Transfer not found', body: 'Hi {user}, your top-up of **{amount}** (code **{code}**) was not approved because we couldn\'t find the matching transfer.\n\nIf you did transfer, reply to this email with a photo of the receipt.' },
-    ja: { subject: 'チャージ申請が承認されませんでした', title: 'お振込みを確認できませんでした', body: '{user}さん、**{amount}**（コード **{code}**）のチャージ申請は、該当するお振込みを確認できなかったため承認されませんでした。\n\nお振込み済みの場合は、明細の画像を添えてこのメールにご返信ください。' } } },
+    vi: { subject: 'Chưa tìm thấy khoản chuyển {amount} của bạn', title: 'Yêu cầu nạp tiền chưa được duyệt', cta: 'Xem lại hướng dẫn nạp', body: 'Chào {user}, yêu cầu nạp **{amount}** (mã **{code}**) chưa được duyệt vì chúng tôi chưa thấy khoản chuyển tương ứng.\n\nHãy kiểm tra nội dung chuyển khoản có đúng mã **{code}** không. Nếu bạn đã chuyển, trả lời mail này kèm ảnh biên lai, chúng tôi sẽ xử lý ngay.' },
+    en: { subject: 'We couldn\'t find your {amount} transfer', title: 'Top-up not approved', cta: 'Review top-up steps', body: 'Hi {user}, your top-up of **{amount}** (code **{code}**) wasn\'t approved because we couldn\'t find the matching transfer.\n\nPlease check that the transfer note contains the code **{code}**. If you did transfer, reply to this email with a photo of the receipt and we\'ll sort it out.' },
+    ja: { subject: '{amount}のお振込みが確認できませんでした', title: 'チャージ申請が承認されませんでした', cta: 'チャージ方法を確認', body: '{user}さん、**{amount}**（コード **{code}**）のチャージ申請は、該当するお振込みを確認できなかったため承認されませんでした。\n\n振込メモにコード**{code}**が入っているかご確認ください。お振込み済みの場合は、明細の画像を添えてこのメールにご返信ください。すぐに対応します。' } } },
 };
 export const MAIL_KEYS = Object.keys(MAIL_DEFS) as MailKey[];
 export const defaultTemplate = (key: MailKey): MailTemplate => ({ langs: ['vi'], mode: 'text', text: MAIL_DEFS[key].text, enabled: true });
 /** Mail học tập / khuyến mãi tôn trọng "huỷ nhận mail"; mail tài khoản, ví, VIP luôn gửi. */
-export const OPT_OUT_KEYS: MailKey[] = ['review', 'streak', 'weekly', 'winback', 'promo'];
+export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'streak_lost', 'absent', 'weekly', 'winback', 'promo'];
 
 // ---- Dựng mail (dùng chung server gửi thật và trang admin xem trước) ----
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
