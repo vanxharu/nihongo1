@@ -235,6 +235,7 @@ export const Mascot: React.FC<MascotProps> = ({
         {animated && <span className="mascot-shadow" aria-hidden />}
         {sparks.map((k, i) => <span key={k} className="mascot-spark" style={{ left: `${30 + i * 14}%`, top: '20%', ['--dx' as any]: `${(i - 1.5) * 10}px` }} aria-hidden>{['✨', '🌸', '⭐', '✨'][i]}</span>)}
         <div className={`relative z-10 w-full h-full flex items-center justify-center`}>
+          <span className="shiba-acc" style={{ fontSize: Math.max(10, Math.round(pxSize * 0.28)) }} aria-hidden />
           <div key={clicked} className={`mascot-motion ${animated ? `mascot-m-${motion}` : ''} ${clicked ? 'mascot-clicked' : ''}`}><div className={`mascot-look ${animated ? "mascot-enter" : ""}`}>
           {!hasError ? (
             <span className={`shiba-sprite-window ${animated ? 'is-animated' : ''} shiba-pose-${poseIdx}`} style={{ position:'relative', display:'block', width:'100%', height:'100%', overflow:'hidden' }}><img

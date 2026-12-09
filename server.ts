@@ -6,6 +6,7 @@ import { aiAnalysisLookup, aiAnalysisCreate } from './src/server/aiAnalysis';
 import { senseLookup, senseCreate } from './src/server/jaSense';
 import { computeStreak, vnDate } from './src/utils/streak';
 import { guardProgress } from './src/server/progressGuard';
+import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
 import express from "express";
 import dotenv from "dotenv";
@@ -45,7 +46,7 @@ import { deduplicateGrammars } from './src/utils/grammarDeduplicator';
 import { KANJI_DICTIONARY } from './src/data/kanjiDictionary';
 import { requireAuth, requireAdmin, verifiedToken } from './src/middleware/auth';
 import { adminAuth } from './src/lib/firebase-admin';
-import { getOrCreateUser, updateUserProfile, getAllUsers, deleteUserByUid, findUserByUsername, isUsernameTaken, normalizeUsername, getLeaderboardUsers, importBrowserProfile } from './src/db/users';
+import { getOrCreateUser, updateUserProfile, getAllUsers, deleteUserByUid, findUserByUsername, isUsernameTaken, normalizeUsername, getLeaderboardUsers, importBrowserProfile, buyShopItem } from './src/db/users';
 import { verifyFirebasePassword } from './src/server/firebasePassword';
 import { readLearningProfile, saveLearningProfile } from './src/server/learningProfile';
 
@@ -3052,7 +3053,7 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
     const learning = req.body.studyRoadmap !== undefined ? await saveLearningProfile(req.dbUser.uid, req.body.studyRoadmap) : await readLearningProfile(req.dbUser.uid);
     const dbUser = { ...req.dbUser, ...learning };
     const {
-      name, targetLevel, xp, coins, studyDays, 
+      name, targetLevel, xp, coins, studyDays, streakFreezes,
       completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack 
     } = req.body;
     const avatar = (await inlineGooglePhoto(req.body.avatar)) ?? req.body.avatar;
@@ -3078,6 +3079,8 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
       const updatedUser = await updateUserProfile(dbUser.uid, {
         ...guarded,
         ...(guarded.studyDays && { streak: computeStreak(guarded.studyDays) }),
+        // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
+        ...(Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(dbUser.streakFreezes) || 0) && { streakFreezes }),
         name, avatar, targetLevel, username,
         completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack
       });
@@ -3087,6 +3090,23 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
     }
   } catch (error: any) {
     console.error("Error in /api/user/profile:", error);
+    res.status(500).json({ error: internalError(error) });
+  }
+});
+
+app.get('/api/exchange-rate', async (_req, res) => {
+  const rate = await jpyToVnd();
+  res.setHeader('Cache-Control', rate.live ? 'public, max-age=3600, s-maxage=21600' : 'no-store');
+  res.json(rate);
+});
+
+app.post('/api/user/shop/buy', requireAuth, async (req: any, res) => {
+  try {
+    const slot = typeof req.body?.equip === 'string' ? req.body.equip : undefined;
+    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ''), slot);
+    if ('error' in result) return res.status(400).json({ success: false, error: result.error });
+    res.json({ success: true, user: result.user });
+  } catch (error: any) {
     res.status(500).json({ error: internalError(error) });
   }
 });

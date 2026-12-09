@@ -55,6 +55,8 @@ interface AuthContextType {
   logout: () => Promise<void>;
   syncProfile: () => Promise<void>;
   updateDbProfile: (updatedFields: Partial<UserProfile>) => Promise<UserProfile | null>;
+  /** Mua món trong cửa hàng Yên (hoặc mặc/tháo khi có equip); trả về lỗi, null nếu xong. */
+  shop: (item: string, equip?: string) => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -151,6 +153,9 @@ const parseDbUser = (dbData: any): UserProfile => {
       xp: dbData.xp !== null && dbData.xp !== undefined ? dbData.xp : 0,
       streak: dbData.streak !== null && dbData.streak !== undefined ? dbData.streak : 0,
       coins: dbData.coins !== null && dbData.coins !== undefined ? dbData.coins : 0,
+      streakFreezes: Number(dbData.streakFreezes) || 0,
+      ownedItems: Array.isArray(dbData.ownedItems) ? dbData.ownedItems : [],
+      equipped: dbData.equipped && typeof dbData.equipped === 'object' ? dbData.equipped : {},
       lastActiveDate: dbData.lastActiveDate || dbData.last_active_date || undefined,
       studyDays: safeJson(dbData.studyDays, []),
       completedLessons: safeJson(dbData.completedLessons, []),
@@ -181,6 +186,20 @@ const parseDbUser = (dbData: any): UserProfile => {
     }
 
     return parsed;
+  };
+
+  const shop = async (item: string, equip?: string): Promise<string | null> => {
+    if (!auth.currentUser) return 'Đăng nhập để dùng cửa hàng.';
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      const r = await fetch('/api/user/shop/buy', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ item, equip }) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.user) return data.error || 'Không mua được, thử lại sau.';
+      const { coins, streakFreezes, ownedItems, equipped } = parseDbUser(data.user);
+      ++profileSeqRef.current; // một lần lưu hồ sơ cũ hơn không được ghi đè số dư mới
+      setDbUser(prev => { if (!prev) return prev; const next = { ...prev, coins, streakFreezes, ownedItems, equipped }; localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next)); return next; });
+      return null;
+    } catch { return 'Mất kết nối, thử lại sau.'; }
   };
 
   const syncProfile = async () => {
@@ -613,7 +632,8 @@ const parseDbUser = (dbData: any): UserProfile => {
       register,
       logout,
       syncProfile,
-      updateDbProfile
+      updateDbProfile,
+      shop
     }}>
       {children}
     </AuthContext.Provider>

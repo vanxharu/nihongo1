@@ -82,6 +82,7 @@ import { safeFetchJson } from '../utils/safeApi';
 import { shuffled, pickDistractors } from '../utils/quizShuffle';
 import { clickOnKey } from '../utils/a11y';
 import AiAnalyzeButton from './ai/AiAnalyzeButton';
+import { HintButton } from './shop/YenShop';
 // Module-level client cache for Kanji Breakdowns
 const clientKanjiBreakdownCache = new Map<string, any>();
 
@@ -1078,6 +1079,9 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
 
   const [quizQueryType, setQuizQueryType] = useState<'reading' | 'kanji' | 'meaning'>('reading');
   const [quizOptions, setQuizOptions] = useState<string[]>([]);
+  const [hiddenOptions, setHiddenOptions] = useState<number[]>([]); // đáp án sai đã bỏ bằng gợi ý 50/50
+  const hiddenOptionsRef = useRef<number[]>([]); hiddenOptionsRef.current = hiddenOptions; // phím 1–4 dùng closure cũ
+  useEffect(() => setHiddenOptions([]), [quizOptions]);
   const [selectedAnswerIndex, setSelectedAnswerIndex] = useState<number | null>(null);
   const [hasAnswered, setHasAnswered] = useState(false);
   
@@ -2294,8 +2298,12 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     }
   };
 
+  const quizCorrectValue = () => !currentItem ? '' : studyDirection === 'VI_JP'
+    ? (quizType === 'reading' ? currentItem.hiragana : (currentItem.kanji || currentItem.hiragana))
+    : (quizType === 'reading' ? currentItem.hiragana : quizType === 'kanji' ? currentItem.kanji || currentItem.hiragana : quizMeaning(currentItem.meaning));
+
   const handleSelectAnswer = (idx: number) => {
-    if (hasAnswered || !currentItem) return;
+    if (hasAnswered || !currentItem || hiddenOptionsRef.current.includes(idx)) return;
     setSelectedAnswerIndex(idx);
     setHasAnswered(true);
     
@@ -3473,7 +3481,7 @@ if (loading) {
                       : quizMeaning(currentItem.meaning));
                   const isCorrectAnswer = option === correctVal;
                   
-                  let btnStyle = 'bg-[#2b3353]/70 hover:bg-[#343e65] border-[#3e4873] text-white';
+                  let btnStyle = hiddenOptions.includes(idx) ? 'bg-[#202742]/40 border-slate-700/40 text-slate-500 opacity-25 line-through' : 'bg-[#2b3353]/70 hover:bg-[#343e65] border-[#3e4873] text-white';
                   if (hasAnswered) {
                     if (isCorrectAnswer) {
                       btnStyle = 'bg-emerald-950/70 border-emerald-500 text-emerald-300 ring-1 ring-emerald-500 font-bold';
@@ -3487,7 +3495,7 @@ if (loading) {
                   return (
                     <button
                       key={idx}
-                      disabled={hasAnswered}
+                      disabled={hasAnswered || hiddenOptions.includes(idx)}
                       onClick={() => handleSelectAnswer(idx)}
                       className={`px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-md border text-left flex items-center justify-between transition-all group cursor-pointer ${btnStyle}`}
                     >
@@ -3549,6 +3557,10 @@ if (loading) {
 
               <div className="vocab-quiz-footer flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mt-2">
                 <div className="flex-1 text-center">Nhấn <kbd>1–4</kbd> để chọn · <kbd>Space</kbd> để tiếp tục · <kbd>R</kbd> nghe audio</div>
+                <HintButton label="50/50" disabled={hasAnswered || hiddenOptions.length > 0} onUse={() => {
+                  const correct = quizCorrectValue();
+                  setHiddenOptions(shuffled(quizOptions.map((o, i) => o === correct ? -1 : i).filter(i => i >= 0)).slice(0, 2));
+                }} />
                 <button type="button" onClick={handleSurrender} disabled={hasAnswered} className="inline-flex items-center gap-1 text-slate-400 hover:text-white disabled:opacity-40"><Heart className="w-3 h-3" /> Câu này bó tay</button>
               </div>
               <div className="mt-5 text-xs text-slate-400">{currentIndex + 1} / {lessonItems.length}</div>

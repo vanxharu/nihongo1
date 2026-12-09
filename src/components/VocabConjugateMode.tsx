@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { HintButton } from './shop/YenShop';
 import { BookOpen, Settings2 } from 'lucide-react';
 import { FORMS, RULES, VERBS, conjugate, formApplies, verbsFromItems, type FormId, type Verb } from '../data/verbConjugation';
 import { convertRomajiToHiragana } from '../utils/romajiInput';
@@ -77,6 +78,7 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
   const [i, setI] = useState(0);
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
+  const [hinted, setHinted] = useState<string[] | null>(null); // gợi ý tốn Yên: đáp án sai đã bỏ (chọn) / [] khi đã điền sẵn (gõ)
   const [res, setRes] = useState<'ok' | 'bad' | null>(null);
   const [wrong, setWrong] = useState<Q[]>([]);
   const [score, setScore] = useState({ ok: 0, total: 0 });
@@ -84,7 +86,7 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
   const qs: Q[] = useMemo(() => retry ?? shuffle(pool).slice(0, Math.max(1, Math.floor(24 / picked.length)))
     .flatMap(verb => FORMS.filter(f => picked.includes(f.id) && formApplies(verb, f.id)).map(f => ({ verb, form: f.id }))), [pool, picked, run, retry]);
   useEffect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ mode, picked, showRule })); } catch { /* ignore */ } }, [mode, picked, showRule]);
-  const reset = () => { setI(0); setText(''); setChosen(null); setRes(null); setWrong([]); setScore({ ok: 0, total: 0 }); };
+  const reset = () => { setI(0); setText(''); setChosen(null); setRes(null); setHinted(null); setWrong([]); setScore({ ok: 0, total: 0 }); };
   const restart = (r: Q[] | null = null) => { setRetry(r); setRun(n => n + 1); reset(); };
   const togglePicked = (id: FormId) => { setPicked(p => p.includes(id) ? (p.length > 1 ? p.filter(x => x !== id) : p) : [...p, id]); restart(); };
   const q = qs[i];
@@ -94,14 +96,18 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
   const grade = (ok: boolean) => { setRes(ok ? 'ok' : 'bad'); setScore(s => ({ ok: s.ok + (ok ? 1 : 0), total: s.total + 1 })); if (!ok) setWrong(w => [...w, q]); };
   const check = () => { if (res !== null) return; const t = norm(convertRomajiToHiragana(text, true)); grade(t === norm(kanaAns) || t === norm(kanjiAns)); };
   const choose = (o: string) => { if (res) return; setChosen(o); grade(o === kanaAns); };
-  const next = () => { setI(n => n + 1); setText(''); setChosen(null); setRes(null); };
+  const next = () => { setI(n => n + 1); setText(''); setChosen(null); setRes(null); setHinted(null); };
+  const applyHint = () => {
+    if (mode === 'choice') setHinted(shuffle(options.filter(o => o !== kanaAns)).slice(0, 2));
+    else { setHinted([]); setText(kanaAns.slice(0, Math.ceil(kanaAns.length / 2))); }
+  };
   const form = q && FORMS.find(f => f.id === q.form)!;
   // Phím 1–4 chọn đáp án; Enter sang câu tiếp sau khi đã chấm.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!q || e.ctrlKey || e.metaKey || e.altKey) return;
       if (res !== null && e.key === 'Enter' && (e.target as HTMLElement)?.tagName !== 'BUTTON') { e.preventDefault(); next(); return; }
-      if (mode === 'choice' && res === null && /^[1-4]$/.test(e.key) && options[+e.key - 1]) { e.preventDefault(); choose(options[+e.key - 1]); }
+      if (mode === 'choice' && res === null && /^[1-4]$/.test(e.key) && options[+e.key - 1] && !hinted?.includes(options[+e.key - 1])) { e.preventDefault(); choose(options[+e.key - 1]); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -152,7 +158,8 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
               {options.map(o => {
                 const show = res !== null;
                 const cls = show ? (o === kanaAns ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : o === chosen ? 'border-rose-400 bg-rose-50 text-rose-900' : 'border-slate-200 bg-white text-slate-500') : 'border-slate-300 bg-white text-slate-900 hover:border-pink-400';
-                return <button key={o} disabled={show} onClick={() => choose(o)} className={`relative min-h-[52px] rounded-xl border-2 px-2 text-lg font-bold ${cls}`}><kbd className="absolute left-2 top-1.5 hidden text-[10px] font-mono text-slate-400 sm:block">{options.indexOf(o) + 1}</kbd>{o}</button>;
+                const gone = !show && !!hinted?.includes(o);
+                return <button key={o} disabled={show || gone} onClick={() => choose(o)} className={`relative min-h-[52px] rounded-xl border-2 px-2 text-lg font-bold ${cls} ${gone ? 'opacity-25 line-through' : ''}`}><kbd className="absolute left-2 top-1.5 hidden text-[10px] font-mono text-slate-400 sm:block">{options.indexOf(o) + 1}</kbd>{o}</button>;
               })}
             </div>
           ) : (
@@ -170,6 +177,7 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
           {res === 'ok' && <p className="text-sm font-bold text-emerald-700">Chính xác!</p>}
           {res === 'bad' && <div className="space-y-1.5"><p className="text-sm font-bold text-rose-700" lang="ja">Đáp án: {kanjiAns === kanaAns ? kanaAns : `${kanjiAns}（${kanaAns}）`}</p><RuleCard q={q} mark /></div>}
           <div className="flex gap-2">
+            {res === null && <HintButton disabled={hinted !== null} onUse={applyHint} label={mode === 'choice' ? '50/50' : 'Nửa đáp án'} className="min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700 disabled:opacity-40" />}
             {res === null && mode === 'type' && <button onClick={() => { setText(kanaAns); grade(false); }} className="min-h-[44px] px-4 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700">Xem đáp án</button>}
             {res === null && mode === 'type' && <button disabled={!text.trim()} onClick={check} className="flex-1 min-h-[44px] rounded-xl bg-pink-500 disabled:opacity-40 text-white text-sm font-bold">Kiểm tra</button>}
             {res !== null && <button onClick={next} autoFocus className="flex-1 min-h-[44px] rounded-xl bg-slate-900 text-white text-sm font-bold">Tiếp</button>}
