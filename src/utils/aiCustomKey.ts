@@ -1,4 +1,4 @@
-// Gemini API key riêng của người dùng (lưu trong trình duyệt này, gửi kèm mọi yêu cầu /api/ cùng nguồn).
+// API key riêng của người dùng (Groq gsk_…, hoặc Gemini cũ) (lưu trong trình duyệt này, gửi kèm mọi yêu cầu /api/ cùng nguồn).
 const KEY = 'nihongo_custom_llm_v1';
 export interface CustomLlm { model: string; apiKey: string }
 

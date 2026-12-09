@@ -4,6 +4,7 @@ import type { JLPTLevel, UserProfile, VocabularyItem } from '../../types';
 import { vnDate, addDays } from '../../utils/streak';
 import { speakJapanese } from '../../utils/audio';
 import VocabularyIllustration, { getVocabularyIllustration } from '../VocabularyIllustration';
+import { SaveWordHeart } from './SaveWordHeart';
 
 const card = 'rounded-2xl bg-[#121927] border border-[#1b253b] px-4 py-3';
 const WEEK = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -53,7 +54,7 @@ export function WeekStrip({ userProfile }: { userProfile: UserProfile }) {
 }
 
 // Vocabulary files are ~1 MB each, so the card loads only the deck it needs, after first paint.
-const loadDeck = (level: JLPTLevel | 'BIZ'): Promise<VocabularyItem[]> =>
+export const loadDeck = (level: JLPTLevel | 'BIZ'): Promise<VocabularyItem[]> =>
   level === 'BIZ' ? import('../../data/businessVocab').then(m => m.BUSINESS_VOCABULARY)
   : level === 'N5' ? import('../../data/tangoN5Vocab').then(m => m.TANGO_N5_VOCABULARY)
   : level === 'N4' ? import('../../data/tangoN4Vocab').then(m => m.TANGO_N4_VOCABULARY)
@@ -98,6 +99,7 @@ export function WordOfDay({ level }: { level: JLPTLevel | 'BIZ' }) {
             >
               <Volume2 className="w-4 h-4" />
             </button>
+            <SaveWordHeart word={word} />
           </div>
           {showReading && <div lang="ja" className="text-xs text-slate-400">{word.hiragana}</div>}
           <div className="text-sm text-[#2dd4bf] font-bold">{word.meaning}</div>

@@ -16,6 +16,7 @@ import * as cheerio from 'cheerio';
 import { GoogleGenAI, Type } from "@google/genai";
 import OpenAI from "openai";
 import { callLLM, callLLMWithInfo, generateGemini, getGeminiClient, getLlmConfig, userLlmMiddleware, DEFAULT_GEMINI_MODEL } from "./src/server/llm.js";
+import { gradePrompt, parseGradeInput, parseGradeResult, parseSentence, sentencePrompt } from "./src/server/translateGrade.js";
 import Kuroshiro from 'kuroshiro';
 import KuromojiAnalyzer from 'kuroshiro-analyzer-kuromoji';
 // hanviet-pinyin-words is ESM-only; use dynamic import so CJS bundling doesn't break
@@ -5262,6 +5263,30 @@ app.post('/api/chat-gpt', requireAuth, requireAdmin, async (req, res) => {
   } catch (error: any) {
     console.error("Error in /api/chat-gpt:", error);
     res.status(500).json({ error: error.message || "Lỗi xử lý yêu cầu ChatGPT" });
+  }
+});
+
+// Dịch câu (Việt⇄Nhật) và chấm điểm bằng AI. Lỗi AI trả mã lỗi thật, không bịa điểm.
+const aiErrorStatus = (err: any) => /(?:429|rate.limit|quota)/i.test(String(err?.message || err)) ? 429 : 502;
+app.post('/api/ai/translate-grade', requireAuth, async (req, res) => {
+  const input = parseGradeInput(req.body);
+  if (!input) return res.status(400).json({ error: 'Thiếu câu gốc hoặc bài dịch.' });
+  try {
+    const raw = await callLLM({ ...gradePrompt(input), json: true, maxTokens: 900 });
+    res.json(parseGradeResult(raw, input.reference));
+  } catch (err: any) {
+    console.error('[translate-grade]', String(err?.message || err).slice(0, 300));
+    res.status(aiErrorStatus(err)).json({ error: 'AI chưa chấm được, hãy thử lại.' });
+  }
+});
+app.post('/api/ai/translate-sentence', requireAuth, async (req, res) => {
+  const level = /^N[1-5]$/.test(String(req.body?.level)) ? String(req.body.level) : 'N4';
+  const words = (Array.isArray(req.body?.words) ? req.body.words : []).map((w: unknown) => String(w).slice(0, 20)).filter(Boolean);
+  try {
+    res.json(parseSentence(await callLLM({ ...sentencePrompt(level, words), json: true, maxTokens: 400 })));
+  } catch (err: any) {
+    console.error('[translate-sentence]', String(err?.message || err).slice(0, 300));
+    res.status(aiErrorStatus(err)).json({ error: 'AI chưa tạo được câu, hãy thử lại.' });
   }
 });
 

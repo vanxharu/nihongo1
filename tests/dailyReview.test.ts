@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildDailyQueue, pickSentences, translateCount } from '../src/utils/dailyReview';
+import { parseGradeInput, parseGradeResult, parseSentence } from '../src/server/translateGrade';
+import { calculateSRS, reviewSRS } from '../src/utils/srs';
+import { practicedStatus } from '../src/data/achievementsData';
+
+const w = (id: string, extra: any = {}) => ({ id, kanji: id, meaning: 'm', hiragana: id, lessonId: 'l', level: 'N4', ...extra }) as any;
+const past = new Date(Date.now() - 86400000).toISOString(), future = new Date(Date.now() + 5 * 86400000).toISOString();
+
+test('hàng ôn: từ đến hạn trước, rồi từ mới, bỏ từ chưa đến hạn', () => {
+  const deck = [w('a'), w('b'), w('c'), w('d')];
+  const status: any = { b: { interval: 1, easeFactor: 2.5, repetitions: 1, nextReviewDate: past }, c: { interval: 6, easeFactor: 2.5, repetitions: 2, nextReviewDate: future } };
+  assert.deepEqual(buildDailyQueue(deck, status, 10).map(x => x.id), ['b', 'a', 'd']);
+  assert.deepEqual(buildDailyQueue(deck, status, 2).map(x => x.id), ['b', 'a']);
+  assert.equal(translateCount(10), 2);
+});
+
+test('câu dịch lấy từ câu ví dụ có bản dịch, ổn định trong ngày', () => {
+  const deck = [w('a', { exampleSentence: 'Aです', exampleTranslation: 'Là A' }), w('b')];
+  const s = pickSentences(deck, '2026-12-09', 3);
+  assert.equal(s.length, 1);
+  assert.equal(s[0].ja, 'Aです');
+  assert.deepEqual(pickSentences([w('x')], '2026-12-09', 3), []);
+});
+
+test('chấm điểm: kiểm tra đầu vào và kẹp điểm', () => {
+  assert.equal(parseGradeInput({ source: '', answer: 'x' }), null);
+  assert.equal(parseGradeInput({ source: 'a', answer: 'b', dir: 'ja-vi' })?.dir, 'ja-vi');
+  const g = parseGradeResult('```json\n{"score": 140, "verdict": "tốt", "errors": ["e1", ""]}\n```', 'ref');
+  assert.equal(g.score, 100);
+  assert.equal(g.reference, 'ref');
+  assert.deepEqual(g.errors, ['e1']);
+  assert.throws(() => parseGradeResult('{"score": "abc"}'));
+  assert.throws(() => parseSentence('{"ja": ""}'));
+});
+
+test('đánh dấu "đã thuộc" giữ qua lần ôn, và từ đã ôn được đếm là đã học', () => {
+  const s: any = { ...reviewSRS(null, true), status: 'mastered' };
+  assert.equal((calculateSRS(s, 5) as any).status, 'mastered');
+  assert.ok(practicedStatus(reviewSRS(null, true)));
+  assert.ok(!practicedStatus(reviewSRS(null, false)));
+});

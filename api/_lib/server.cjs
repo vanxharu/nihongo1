@@ -93975,8 +93975,10 @@ function userLlmMiddleware(req, _res, next) {
   if (!apiKey) return next();
   perRequest.run({ apiKey, model: String(req.headers["x-llm-model"] || "").trim() }, next);
 }
+var isGroqKey = (k) => !!k && k.startsWith("gsk_");
 function getLlmConfig() {
   const u = perRequest.getStore();
+  if (isGroqKey(u?.apiKey)) return { apiKey: process.env.GEMINI_API_KEY || "", model: "" };
   return { apiKey: u?.apiKey || process.env.GEMINI_API_KEY || "", model: u?.model || "" };
 }
 var clients = /* @__PURE__ */ new Map();
@@ -94013,9 +94015,12 @@ async function withLlmTimeout(promise, ms) {
 }
 async function generateGemini(options) {
   const userKey = options.apiKey || perRequest.getStore()?.apiKey;
-  const groqKey = process.env.GROQ_API_KEY;
-  if (groqKey && !userKey) {
+  const userGroqKey = isGroqKey(userKey) ? userKey : "";
+  const userModel = options.model || perRequest.getStore()?.model || "";
+  const groqKey = userGroqKey || process.env.GROQ_API_KEY;
+  if (groqKey && (!userKey || userGroqKey)) {
     const candidates2 = [.../* @__PURE__ */ new Set([
+      ...userGroqKey && userModel && !userModel.startsWith("gemini") ? [userModel] : [],
       process.env.GROQ_MODEL || GROQ_PRIMARY_MODEL,
       GROQ_PRIMARY_MODEL,
       GROQ_BACKUP_MODEL
@@ -94057,7 +94062,7 @@ async function generateGemini(options) {
         if (status === 401 || status === 429) break;
       }
     }
-    if (!process.env.ANTHROPIC_API_KEY && !process.env.GEMINI_API_KEY) {
+    if (userGroqKey || !process.env.ANTHROPIC_API_KEY && !process.env.GEMINI_API_KEY) {
       throw groqError || new Error("GROQ_UNAVAILABLE");
     }
   }
@@ -94361,6 +94366,54 @@ var import_axios = __toESM(require("axios"), 1);
 var cheerio = __toESM(require("cheerio"), 1);
 var import_genai2 = require("@google/genai");
 var import_openai = __toESM(require("openai"), 1);
+
+// src/server/translateGrade.ts
+var clip = (s, n) => String(s ?? "").trim().slice(0, n);
+function parseGradeInput(body) {
+  const dir = body?.dir === "ja-vi" ? "ja-vi" : "vi-ja";
+  const source = clip(body?.source, 300), answer = clip(body?.answer, 300);
+  if (!source || !answer) return null;
+  return { dir, source, answer, reference: clip(body?.reference, 300) || void 0, level: clip(body?.level, 4) || void 0 };
+}
+function gradePrompt(i) {
+  const from = i.dir === "vi-ja" ? "ti\u1EBFng Vi\u1EC7t" : "ti\u1EBFng Nh\u1EADt", to = i.dir === "vi-ja" ? "ti\u1EBFng Nh\u1EADt" : "ti\u1EBFng Vi\u1EC7t";
+  const systemInstruction = `B\u1EA1n l\xE0 gi\xE1o vi\xEAn ti\u1EBFng Nh\u1EADt ch\u1EA5m b\xE0i d\u1ECBch cho ng\u01B0\u1EDDi Vi\u1EC7t${i.level ? ` tr\xECnh \u0111\u1ED9 JLPT ${i.level}` : ""}. Ch\u1EA5m nghi\xEAm nh\u01B0ng c\xF4ng b\u1EB1ng: \u0111\xFAng ngh\u0129a v\xE0 ng\u1EEF ph\xE1p l\xE0 ch\xEDnh, c\xE1ch di\u1EC5n \u0111\u1EA1t kh\xE1c b\u1EA3n tham kh\u1EA3o v\u1EABn \u0111\u01B0\u1EE3c \u0111i\u1EC3m cao n\u1EBFu t\u1EF1 nhi\xEAn. Gi\u1EA3i th\xEDch b\u1EB1ng ti\u1EBFng Vi\u1EC7t, ng\u1EAFn g\u1ECDn. Ch\u1EC9 tr\u1EA3 v\u1EC1 JSON h\u1EE3p l\u1EC7.`;
+  const prompt = `C\xE2u g\u1ED1c (${from}): ${i.source}
+${i.reference ? `B\u1EA3n d\u1ECBch tham kh\u1EA3o (${to}): ${i.reference}
+` : ""}B\xE0i d\u1ECBch c\u1EE7a h\u1ECDc vi\xEAn (${to}): ${i.answer}
+
+Tr\u1EA3 v\u1EC1 JSON:
+{"score": s\u1ED1 nguy\xEAn 0-100, "verdict": "nh\u1EADn x\xE9t 1 c\xE2u", "corrected": "b\xE0i c\u1EE7a h\u1ECDc vi\xEAn \u0111\xE3 s\u1EEDa l\u1ED7i (gi\u1EEF \xFD h\u1ECDc vi\xEAn)", "reference": "b\u1EA3n d\u1ECBch m\u1EABu t\u1EF1 nhi\xEAn", "errors": ["m\u1ED7i l\u1ED7i: ch\u1ED7 sai \u2192 s\u1EEDa, v\xEC sao"], "tip": "1 m\u1EB9o ng\u1EAFn"}`;
+  return { prompt, systemInstruction };
+}
+function parseGradeResult(text2, fallbackRef = "") {
+  const j = JSON.parse(text2.slice(text2.indexOf("{"), text2.lastIndexOf("}") + 1));
+  const score = Math.round(Number(j?.score));
+  if (!Number.isFinite(score)) throw new Error("INVALID_AI_RESPONSE");
+  return {
+    score: Math.max(0, Math.min(100, score)),
+    verdict: clip(j.verdict, 300),
+    corrected: clip(j.corrected, 400),
+    reference: clip(j.reference, 400) || fallbackRef,
+    errors: (Array.isArray(j.errors) ? j.errors : []).map((e) => clip(e, 300)).filter(Boolean).slice(0, 6),
+    tip: clip(j.tip, 300)
+  };
+}
+function sentencePrompt(level, words) {
+  return {
+    systemInstruction: "B\u1EA1n so\u1EA1n c\xE2u luy\u1EC7n d\u1ECBch ti\u1EBFng Nh\u1EADt cho ng\u01B0\u1EDDi Vi\u1EC7t. C\xE2u ph\u1EA3i t\u1EF1 nhi\xEAn, \u0111\xFAng ng\u1EEF ph\xE1p, \u0111\xFAng tr\xECnh \u0111\u1ED9. Ch\u1EC9 tr\u1EA3 v\u1EC1 JSON h\u1EE3p l\u1EC7.",
+    prompt: `So\u1EA1n 1 c\xE2u ti\u1EBFng Nh\u1EADt ng\u1EAFn tr\xECnh \u0111\u1ED9 JLPT ${level}${words.length ? `, d\xF9ng \xEDt nh\u1EA5t m\u1ED9t t\u1EEB trong: ${words.slice(0, 5).join("\u3001")}` : ""}.
+Tr\u1EA3 v\u1EC1 JSON: {"ja": "c\xE2u ti\u1EBFng Nh\u1EADt", "reading": "c\xE1ch \u0111\u1ECDc hiragana", "vi": "b\u1EA3n d\u1ECBch ti\u1EBFng Vi\u1EC7t t\u1EF1 nhi\xEAn"}`
+  };
+}
+function parseSentence(text2) {
+  const j = JSON.parse(text2.slice(text2.indexOf("{"), text2.lastIndexOf("}") + 1));
+  const ja = clip(j?.ja, 200), vi = clip(j?.vi, 300);
+  if (!ja || !vi) throw new Error("INVALID_AI_RESPONSE");
+  return { ja, vi, reading: clip(j?.reading, 300) };
+}
+
+// server.ts
 var import_kuroshiro = __toESM(require("kuroshiro"), 1);
 var import_kuroshiro_analyzer_kuromoji2 = __toESM(require("kuroshiro-analyzer-kuromoji"), 1);
 
@@ -94766,12 +94819,12 @@ var KEIGO_SYSTEM = [
   "Furigana: m\u1ED7i t\u1EEB ti\u1EBFng Nh\u1EADt c\xF3 ch\u1EEF H\xE1n ph\u1EA3i ghi c\xE1ch \u0111\u1ECDc theo \u0111\xFAng d\u1EA1ng {\u6F22\u5B57|\u3088\u307F}, v\xED d\u1EE5 {\u5148\u751F|\u305B\u3093\u305B\u3044}\u304C{\u6765\u9031|\u3089\u3044\u3057\u3085\u3046}\u3044\u3089\u3063\u3057\u3083\u3044\u307E\u3059, {\u4F3A|\u3046\u304B\u304C}\u3044\u307E\u3059, {\u7533|\u3082\u3046}\u3057{\u4E0A|\u3042}\u3052\u307E\u3059. Ch\u1EC9 b\u1ECDc ph\u1EA7n ch\u1EEF H\xE1n, okurigana \u0111\u1EC3 ngo\xE0i. Kh\xF4ng d\xF9ng d\u1EA5u ngo\u1EB7c () hay ruby HTML cho furigana.",
   'Ng\u1EAFn g\u1ECDn, r\xF5 r\xE0ng. Kh\xF4ng d\xF9ng markdown (**, #, b\u1EA3ng); d\xF9ng g\u1EA1ch \u0111\u1EA7u d\xF2ng "-" v\xE0 k\xFD hi\u1EC7u \u2713 / \u2717. N\u1EBFu c\xE1ch d\xF9ng c\xF2n tranh c\xE3i ho\u1EB7c t\xF9y v\xF9ng/t\xF9y ng\u01B0\u1EDDi, n\xF3i r\xF5. Kh\xF4ng b\u1ECBa ngu\u1ED3n. Ch\u1EC9 tr\u1EA3 l\u1EDDi ch\u1EE7 \u0111\u1EC1 ti\u1EBFng Nh\u1EADt; c\xE2u h\u1ECFi kh\xE1c th\xEC l\u1ECBch s\u1EF1 t\u1EEB ch\u1ED1i.'
 ].join("\n");
-var clip = (s, n) => String(s ?? "").trim().slice(0, n);
+var clip2 = (s, n) => String(s ?? "").trim().slice(0, n);
 function keigoPrompt(body) {
   const raw = Array.isArray(body?.messages) ? body.messages : [];
-  const turns = raw.map((m) => ({ role: m?.role === "ai" ? "ai" : "user", text: clip(m?.text, 1500) })).filter((m) => m.text).slice(-10);
+  const turns = raw.map((m) => ({ role: m?.role === "ai" ? "ai" : "user", text: clip2(m?.text, 1500) })).filter((m) => m.text).slice(-10);
   if (!turns.length || turns[turns.length - 1].role !== "user") return null;
-  const context = clip(body?.context, 1200);
+  const context = clip2(body?.context, 1200);
   const history = turns.map((t) => `${t.role === "user" ? "H\u1ECDc vi\xEAn" : "Gi\xE1o vi\xEAn"}: ${t.text}`).join("\n\n");
   return `${context ? `H\u1ECDc vi\xEAn \u0111ang xem n\u1ED9i dung n\xE0y trong app:
 ${context}
@@ -98524,6 +98577,7 @@ function profilePatch(fields, allowRoleChange = false) {
     const username = normalizeUsername(fields.username);
     if (username) out.username = username;
   }
+  if (Number.isFinite(fields.dailyReviewCount)) out.dailyReviewCount = Math.min(50, Math.max(5, Math.round(fields.dailyReviewCount)));
   for (const key of ["xp", "streak", "coins"]) if (Number.isFinite(fields[key])) out[key] = Math.min(1e7, Math.max(0, fields[key]));
   for (const key of jsonFields) if (fields[key] !== void 0) {
     const value = typeof fields[key] === "string" ? JSON.parse(fields[key]) : fields[key];
@@ -103614,6 +103668,28 @@ app.post("/api/chat-gpt", requireAuth, requireAdmin, async (req, res) => {
   } catch (error) {
     console.error("Error in /api/chat-gpt:", error);
     res.status(500).json({ error: error.message || "L\u1ED7i x\u1EED l\xFD y\xEAu c\u1EA7u ChatGPT" });
+  }
+});
+var aiErrorStatus = (err) => /(?:429|rate.limit|quota)/i.test(String(err?.message || err)) ? 429 : 502;
+app.post("/api/ai/translate-grade", requireAuth, async (req, res) => {
+  const input = parseGradeInput(req.body);
+  if (!input) return res.status(400).json({ error: "Thi\u1EBFu c\xE2u g\u1ED1c ho\u1EB7c b\xE0i d\u1ECBch." });
+  try {
+    const raw = await callLLM({ ...gradePrompt(input), json: true, maxTokens: 900 });
+    res.json(parseGradeResult(raw, input.reference));
+  } catch (err) {
+    console.error("[translate-grade]", String(err?.message || err).slice(0, 300));
+    res.status(aiErrorStatus(err)).json({ error: "AI ch\u01B0a ch\u1EA5m \u0111\u01B0\u1EE3c, h\xE3y th\u1EED l\u1EA1i." });
+  }
+});
+app.post("/api/ai/translate-sentence", requireAuth, async (req, res) => {
+  const level = /^N[1-5]$/.test(String(req.body?.level)) ? String(req.body.level) : "N4";
+  const words = (Array.isArray(req.body?.words) ? req.body.words : []).map((w) => String(w).slice(0, 20)).filter(Boolean);
+  try {
+    res.json(parseSentence(await callLLM({ ...sentencePrompt(level, words), json: true, maxTokens: 400 })));
+  } catch (err) {
+    console.error("[translate-sentence]", String(err?.message || err).slice(0, 300));
+    res.status(aiErrorStatus(err)).json({ error: "AI ch\u01B0a t\u1EA1o \u0111\u01B0\u1EE3c c\xE2u, h\xE3y th\u1EED l\u1EA1i." });
   }
 });
 app.post("/api/ai/free-test", requireAuth, async (req, res) => {

@@ -6,10 +6,9 @@ import { toast } from './ui/Toasts';
 import { readCustomLlm, saveCustomLlm } from '../utils/aiCustomKey';
 
 const MODELS = [
-  { id: '', name: 'Mặc định', desc: 'Hệ thống tự chọn model Gemini phù hợp' },
-  { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', desc: 'Nhanh, cân bằng' },
-  { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash Lite', desc: 'Rất nhanh, nhẹ' },
-  { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro', desc: 'Chậm hơn, chính xác hơn' },
+  { id: '', name: 'Mặc định', desc: 'GPT-OSS 120B, tự chuyển model nhỏ khi quá tải' },
+  { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B', desc: 'Chính xác hơn' },
+  { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B', desc: 'Rất nhanh, nhẹ' },
 ];
 
 interface AIConfigModalProps { isOpen: boolean; onClose: () => void; onConfigSaved?: () => void }
@@ -45,25 +44,25 @@ export default function AIConfigModal({ isOpen, onClose, onConfigSaved }: AIConf
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     saveCustomLlm(apiKey.trim() ? { apiKey: apiKey.trim(), model } : null);
-    toast(apiKey.trim() ? 'Đã lưu Gemini key cho trình duyệt này' : 'Đã xóa key riêng, dùng key của hệ thống');
+    toast(apiKey.trim() ? 'Đã lưu Groq key cho trình duyệt này' : 'Đã xóa key riêng, dùng key của hệ thống');
     onConfigSaved?.(); onClose();
   };
 
   return (
     <div className="fixed inset-0 z-[300] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Gemini API" className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl bg-[color:var(--ui-card,#fff)] border border-[color:var(--ui-line)] shadow-2xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Groq API" className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl bg-[color:var(--ui-card,#fff)] border border-[color:var(--ui-line)] shadow-2xl">
         <div className="flex items-center justify-between px-5 pt-5">
-          <h2 className="text-lg font-black text-[color:var(--ui-text)]">Gemini API</h2>
+          <h2 className="text-lg font-black text-[color:var(--ui-text)]">Groq API (miễn phí)</h2>
           <button type="button" onClick={onClose} aria-label="Đóng" className="w-9 h-9 grid place-items-center rounded-full hover:bg-[color:var(--ui-soft)] text-[color:var(--ui-muted)]"><X size={18} /></button>
         </div>
         <form onSubmit={save} className="p-5 space-y-5">
           <div>
-            <label className="block text-xs font-bold text-[color:var(--ui-muted)] mb-2" htmlFor="gemini-key">API key của bạn</label>
+            <label className="block text-xs font-bold text-[color:var(--ui-muted)] mb-2" htmlFor="groq-key">API key của bạn</label>
             <div className="relative">
-              <input id="gemini-key" className={`${field} pr-10`} type={showKey ? 'text' : 'password'} value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="Để trống = dùng key của hệ thống" autoComplete="off" />
+              <input id="groq-key" className={`${field} pr-10`} type={showKey ? 'text' : 'password'} value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="gsk_… (để trống = dùng key của hệ thống)" autoComplete="off" />
               <button type="button" onClick={() => setShowKey(s => !s)} aria-label={showKey ? 'Ẩn key' : 'Hiện key'} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[color:var(--ui-muted)]">{showKey ? <EyeOff size={16} /> : <Eye size={16} />}</button>
             </div>
-            <p className="text-xs text-[color:var(--ui-muted)] mt-2">Lấy key miễn phí tại aistudio.google.com/apikey. Key chỉ lưu trên trình duyệt này.</p>
+            <p className="text-xs text-[color:var(--ui-muted)] mt-2">Lấy key miễn phí tại console.groq.com/keys. Key chỉ lưu trên trình duyệt này.</p>
           </div>
 
           <div className="space-y-2" role="radiogroup" aria-label="Model">

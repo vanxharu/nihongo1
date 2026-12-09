@@ -17,6 +17,7 @@ export function profilePatch(fields:any,allowRoleChange=false) {
   if(fields.studyTrack==='business'||fields.studyTrack==='jlpt')out.studyTrack=fields.studyTrack;
   if(fields.xpToday&&typeof fields.xpToday.d==='string'&&Number.isFinite(fields.xpToday.n))out.xpToday={d:fields.xpToday.d,n:fields.xpToday.n};
   if(typeof fields.username==='string'){const username=normalizeUsername(fields.username);if(username)out.username=username;}
+  if(Number.isFinite(fields.dailyReviewCount))out.dailyReviewCount=Math.min(50,Math.max(5,Math.round(fields.dailyReviewCount)));
   for(const key of ['xp','streak','coins'])if(Number.isFinite(fields[key]))out[key]=Math.min(10000000,Math.max(0,fields[key]));
   for(const key of jsonFields)if(fields[key]!==undefined){const value=typeof fields[key]==='string'?JSON.parse(fields[key]):fields[key];out[key]=JSON.stringify(value);}
   if(allowRoleChange){if(fields.role==='admin'||fields.role==='user')out.role=fields.role;if(typeof fields.isVip==='boolean')out.isVip=fields.isVip;}

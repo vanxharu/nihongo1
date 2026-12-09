@@ -20,8 +20,13 @@ export const withUserLlm = (h: (req: any, res: any) => any) => (req: any, res: a
   return ran ? r : h(req, res);
 };
 
+// Key Groq của người dùng bắt đầu bằng gsk_; key Gemini (AIza…) vẫn được nhận như cũ.
+export const isGroqKey = (k?: string) => !!k && k.startsWith('gsk_');
+
 export function getLlmConfig() {
   const u = perRequest.getStore();
+  // Key Groq chỉ dùng cho generateGemini; các chỗ gọi thẳng Gemini SDK vẫn dùng key Gemini của hệ thống.
+  if (isGroqKey(u?.apiKey)) return { apiKey: process.env.GEMINI_API_KEY || '', model: '' };
   return { apiKey: u?.apiKey || process.env.GEMINI_API_KEY || '', model: u?.model || '' };
 }
 
@@ -64,12 +69,15 @@ async function withLlmTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 export async function generateGemini(options: { contents: any; model?: string; config?: any; apiKey?: string }) {
   const userKey = options.apiKey || perRequest.getStore()?.apiKey;
-  const groqKey = process.env.GROQ_API_KEY;
+  const userGroqKey = isGroqKey(userKey) ? userKey! : '';
+  const userModel = options.model || perRequest.getStore()?.model || '';
+  const groqKey = userGroqKey || process.env.GROQ_API_KEY;
 
-  // The server-level Groq key is tried first for visitors without a personal
-  // Gemini key. Never return a fabricated response when a provider fails.
-  if (groqKey && !userKey) {
+  // Groq (miễn phí) được thử trước: key Groq của người dùng, hoặc key hệ thống cho người không có key riêng.
+  // Never return a fabricated response when a provider fails.
+  if (groqKey && (!userKey || userGroqKey)) {
     const candidates = [...new Set([
+      ...(userGroqKey && userModel && !userModel.startsWith('gemini') ? [userModel] : []),
       process.env.GROQ_MODEL || GROQ_PRIMARY_MODEL,
       GROQ_PRIMARY_MODEL,
       GROQ_BACKUP_MODEL,
@@ -114,7 +122,7 @@ export async function generateGemini(options: { contents: any; model?: string; c
         if (status === 401 || status === 429) break;
       }
     }
-    if (!process.env.ANTHROPIC_API_KEY && !process.env.GEMINI_API_KEY) {
+    if (userGroqKey || (!process.env.ANTHROPIC_API_KEY && !process.env.GEMINI_API_KEY)) {
       throw groqError || new Error('GROQ_UNAVAILABLE');
     }
   }
