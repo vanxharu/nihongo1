@@ -30,7 +30,12 @@ test('chấm điểm: kiểm tra đầu vào và kẹp điểm', () => {
   const g = parseGradeResult('```json\n{"score": 140, "verdict": "tốt", "errors": ["e1", ""]}\n```', 'ref');
   assert.equal(g.score, 100);
   assert.equal(g.reference, 'ref');
-  assert.deepEqual(g.errors, ['e1']);
+  assert.deepEqual(g.errors, [{ wrong: '', fix: '', why: 'e1', type: '' }]);
+  assert.equal(g.criteria.meaning, 100); // thiếu tiêu chí thì lấy theo điểm tổng (đã kẹp)
+  const h = parseGradeResult('{"score": 60, "criteria": {"grammar": 30}, "errors": [{"wrong": "を", "fix": "に", "why": "chỉ nơi đến", "type": "Trợ từ"}], "keywords": [{"word": "入る", "reading": "はいる", "meaning": "vào"}, {"word": ""}]}');
+  assert.equal(h.criteria.grammar, 30);
+  assert.equal(h.errors[0].fix, 'に');
+  assert.equal(h.keywords.length, 1);
   assert.throws(() => parseGradeResult('{"score": "abc"}'));
   assert.throws(() => parseSentence('{"ja": ""}'));
 });

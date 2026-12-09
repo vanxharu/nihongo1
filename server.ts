@@ -5272,7 +5272,7 @@ app.post('/api/ai/translate-grade', requireAuth, async (req, res) => {
   const input = parseGradeInput(req.body);
   if (!input) return res.status(400).json({ error: 'Thiếu câu gốc hoặc bài dịch.' });
   try {
-    const raw = await callLLM({ ...gradePrompt(input), json: true, maxTokens: 900 });
+    const raw = await callLLM({ ...gradePrompt(input), json: true, maxTokens: 1400 });
     res.json(parseGradeResult(raw, input.reference));
   } catch (err: any) {
     console.error('[translate-grade]', String(err?.message || err).slice(0, 300));
