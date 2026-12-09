@@ -33,6 +33,7 @@ export function calculateSRS(
   nextReviewDate.setHours(0, 0, 0, 0); // đến hạn từ đầu ngày, không phụ thuộc giờ học trước đó
 
   return {
+    ...currentStatus, // giữ đánh dấu "đã thuộc" (status) khi ôn
     interval,
     easeFactor,
     nextReviewDate: nextReviewDate.toISOString(),

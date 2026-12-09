@@ -161,6 +161,7 @@ const parseDbUser = (dbData: any): UserProfile => {
       dailyTestResults: safeJson(dbData.dailyTestResults, []),
       studyRoadmap: dbData.studyRoadmap,
       studyTrack: dbData.studyTrack === 'business' ? 'business' : undefined,
+      dailyReviewCount: Number(dbData.dailyReviewCount) || undefined,
       shadowingStats: dbData.shadowingStats,
       unlockedBadges: dbData.unlockedBadges,
       savedWords: dbData.savedWords,

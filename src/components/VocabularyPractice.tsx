@@ -6,6 +6,7 @@ import VocabularyIllustration, { preloadVocabularyIllustrations } from './Vocabu
 
 import { useParams } from 'react-router-dom';
 import { reviewSRS } from '../utils/srs';
+import { practicedStatus } from '../data/achievementsData';
 import { locateVocabularyInSentence, maskVocabularyInExample } from '../utils/vocabularyCloze';
 import HeartLike from './ui/HeartLike';
 import SrsSwitch from './ui/SrsSwitch';
@@ -836,7 +837,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
         counts[v.lessonId] = { total: 0, learned: 0 };
       }
       counts[v.lessonId].total++;
-      if (userProfile.vocabStatus?.[v.id] === 'mastered' || userProfile.vocabStatus?.[v.id] === 'learning') {
+      if (practicedStatus(userProfile.vocabStatus?.[v.id])) {
         counts[v.lessonId].learned++;
       }
     });
@@ -2704,10 +2705,11 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     const status = { ...(userProfile.vocabStatus || {}) };
     const curr = status[vocabId];
     const isMastered = typeof curr === 'object' ? (curr as any)?.status === 'mastered' : curr === 'mastered';
+    // Giữ lịch SRS khi đánh dấu/bỏ đánh dấu "đã thuộc" (trước đây chuỗi 'mastered' ghi đè làm từ rơi khỏi lịch ôn).
     if (isMastered) {
-      delete status[vocabId];
+      if (typeof curr === 'object') { const { status: _m, ...rest } = curr as any; status[vocabId] = rest; } else delete status[vocabId];
     } else {
-      status[vocabId] = 'mastered';
+      status[vocabId] = { ...(typeof curr === 'object' ? curr : reviewSRS(null, true)), status: 'mastered' } as any;
     }
     updateProfile({ vocabStatus: status });
   }, [userProfile.vocabStatus, updateProfile]);

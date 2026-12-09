@@ -518,6 +518,7 @@ export interface UserProfile {
   studyRoadmap?: StudyRoadmapConfig;
   /** Mục tiêu học: 'business' = Từ vựng công sở thay cho bộ từ JLPT; không có = theo cấp JLPT. */
   studyTrack?: 'business';
+  dailyReviewCount?: number; // số câu ôn mỗi ngày ở trang chủ (5–50, mặc định 10)
   unlockedBadges?: string[];
   role?: UserRole;
   isVip?: boolean;

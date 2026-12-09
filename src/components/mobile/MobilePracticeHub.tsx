@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { useSrsAuto } from '../../utils/srsMode';
+import { practicedStatus } from '../../data/achievementsData';
 import { vnDate } from '../../utils/streak';
 import {
   BookOpen,
@@ -24,6 +23,7 @@ import ShibaMascot from '../mascot/ShibaMascot';
 import { GRAMMAR_DATA, KANJI_DATA } from '../../data/coreData';
 import ProgressDashboard from '../ProgressDashboard';
 import { WeekStrip, WordOfDay } from '../home/HomeToday';
+import DailyReview from '../home/DailyReview';
 
 interface MobilePracticeHubProps {
   userProfile: UserProfile;
@@ -36,8 +36,7 @@ type Tile = { id: string; label: string; to: string; sub: string; pct?: number; 
 
 const TAB_LABEL: Record<string, string> = { vocabulary: 'Từ vựng', grammar: 'Ngữ pháp', kanji: 'Kanji', reading: 'Đọc hiểu', exam: 'Luyện thi', 'japanese-chat': 'Kaiwa' };
 
-export default function MobilePracticeHub({ userProfile, onNavigate }: MobilePracticeHubProps) {
-  const [srsOn] = useSrsAuto();
+export default function MobilePracticeHub({ userProfile, updateProfile, onNavigate }: MobilePracticeHubProps) {
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [examHistory, setExamHistory] = useState<ExamHistoryRecord[]>([]);
   // Màn rộng: tiến độ chuyển sang cột trái để hết khoảng trống dưới lưới kỹ năng.
@@ -57,7 +56,7 @@ export default function MobilePracticeHub({ userProfile, onNavigate }: MobilePra
   const savedVocabCount = (userProfile.savedVocab || []).length;
   const savedKanjiCount = Object.values(userProfile.kanjiStatus || {}).filter(Boolean).length;
   const savedGrammarCount = Object.values(userProfile.grammarStatus || {}).filter(Boolean).length;
-  const masteredVocab = Object.values(userProfile.vocabStatus || {}).filter(v => v === 'mastered').length;
+  const masteredVocab = Object.values(userProfile.vocabStatus || {}).filter(practicedStatus).length;
   const pct = (n: number, total: number) => (total ? Math.min(100, Math.round((n / total) * 100)) : 0);
 
   const pos = userProfile.lastPosition;
@@ -65,7 +64,7 @@ export default function MobilePracticeHub({ userProfile, onNavigate }: MobilePra
 
   // Shadowing / Lộ trình / Tiến độ already live in the bottom nav, so they are not repeated here.
   const tiles: Tile[] = [
-    { id: 'vocab', label: 'Từ vựng', to: 'vocabulary', sub: `${masteredVocab} từ đã thuộc`, icon: <span className="text-base font-bold">文A</span>, tone: 'text-[#38bdf8] bg-[#14283d] border-[#38bdf8]/40', bar: 'bg-[#38bdf8]' },
+    { id: 'vocab', label: 'Từ vựng', to: 'vocabulary', sub: `${masteredVocab} từ đã học`, icon: <span className="text-base font-bold">文A</span>, tone: 'text-[#38bdf8] bg-[#14283d] border-[#38bdf8]/40', bar: 'bg-[#38bdf8]' },
     { id: 'grammar', label: 'Ngữ pháp', to: 'grammar', sub: `${savedGrammarCount}/${GRAMMAR_DATA.length} mẫu`, pct: pct(savedGrammarCount, GRAMMAR_DATA.length), icon: <span className="text-lg font-bold">品</span>, tone: 'text-[#c084fc] bg-[#241738] border-[#c084fc]/40', bar: 'bg-[#c084fc]' },
     { id: 'kanji', label: 'Kanji', to: 'kanji', sub: `${savedKanjiCount}/${KANJI_DATA.length} chữ`, pct: pct(savedKanjiCount, KANJI_DATA.length), icon: <PenTool className="w-5 h-5" />, tone: 'text-[#2dd4bf] bg-[#132828] border-[#2dd4bf]/40', bar: 'bg-[#2dd4bf]' },
     { id: 'reading', label: 'Đọc hiểu', to: 'reading', sub: 'Bài đọc & tin tức', icon: <BookOpen className="w-5 h-5" />, tone: 'text-[#fbbf24] bg-[#2f2014] border-[#fbbf24]/40', bar: 'bg-[#fbbf24]' },
@@ -87,8 +86,6 @@ export default function MobilePracticeHub({ userProfile, onNavigate }: MobilePra
   const [year, month, day] = todayStr.split('-').map(Number);
   const dayNumber = Math.floor(Date.UTC(year, month - 1, day) / 86400000);
   const dailyRotation = ((dayNumber % 7) + 7) % 7;
-  // Thanh này mở trang Từ vựng: chỉ đếm lịch của bộ từ vựng (bỏ kanji kj_, sổ tay my_, dữ liệu đã gỡ oj_) để khớp số ở trang.
-  const srsDue = Object.entries(userProfile.vocabStatus || {}).filter(([id, v]: [string, any]) => !/^(kj|my|oj)_/.test(id) && v && typeof v === 'object' && v.nextReviewDate && new Date(v.nextReviewDate) <= new Date()).length;
   type DailySkill = 'vocab' | 'grammar' | 'kanji';
   const skillNames: Record<DailySkill, string> = { vocab: 'Từ vựng', grammar: 'Ngữ pháp', kanji: 'Kanji' };
   const skillRoutes: Record<DailySkill, string> = { vocab: 'vocabulary', grammar: 'grammar', kanji: 'kanji' };
@@ -134,16 +131,6 @@ export default function MobilePracticeHub({ userProfile, onNavigate }: MobilePra
 
   return (
     <div className="w-full max-w-lg md:max-w-4xl mx-auto px-4 py-2 space-y-2 text-white pb-6 select-none">
-      {/* SRS tự động: từ đến hạn ôn hôm nay */}
-      {srsOn && srsDue > 0 && (
-        <Link to="/tango" id="btn-srs-auto" className="flex items-center gap-3 rounded-xl bg-[#121927] border border-[#1b253b] px-3 py-2 active:scale-[.99]">
-          <div className="flex-1 min-w-0">
-            <div className="text-[11px] text-slate-400">Ôn lặp lại ngắt quãng (SRS)</div>
-            <div className="text-sm font-bold text-white truncate">{srsDue} từ đến hạn ôn hôm nay</div>
-          </div>
-          <span className="shrink-0 rounded-lg bg-[#2dd4bf] px-3 py-1.5 text-xs font-bold text-slate-900">Ôn ngay</span>
-        </Link>
-      )}
 
       <div className="lg:grid lg:grid-cols-2 lg:gap-3 lg:items-start space-y-2 lg:space-y-0">
       <div className="space-y-2 min-w-0">
@@ -186,6 +173,7 @@ export default function MobilePracticeHub({ userProfile, onNavigate }: MobilePra
       {/* Tiến độ học tập chi tiết (gộp từ trang Tiến độ cũ): cột phải trên màn rộng */}
       <div className="min-w-0 space-y-2">
         <WeekStrip userProfile={userProfile} />
+        <DailyReview userProfile={userProfile} updateProfile={updateProfile} />
         <WordOfDay level={userProfile.studyTrack === 'business' ? 'BIZ' : targetLevel} />
         <ProgressDashboard userProfile={userProfile} todayXp={0} embedded part={wide ? 'rhythm' : undefined} />
       </div>
