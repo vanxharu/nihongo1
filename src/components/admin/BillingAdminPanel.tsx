@@ -8,9 +8,10 @@ const vnd = (n: number) => `${n.toLocaleString('vi-VN')} ₫`;
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40';
 
 /** Admin: duyệt nạp tiền, gửi mail khuyến mãi, sửa mẫu mail. */
-export default function BillingAdminPanel() {
+type Section = 'topups' | 'templates' | 'promo';
+export default function BillingAdminPanel({ section: fixed }: { section?: Section }) {
   const { billing } = useAuth();
-  const [section, setSection] = useState<'topups' | 'templates' | 'promo'>('topups');
+  const [section, setSection] = useState<Section>(fixed ?? 'topups');
   const [status, setStatus] = useState('pending');
   const [rows, setRows] = useState<Topup[]>([]);
   const [busy, setBusy] = useState('');
@@ -45,7 +46,7 @@ export default function BillingAdminPanel() {
   );
   return (
     <div className="space-y-3">
-      <div className="flex gap-2 flex-wrap">{tab('topups', 'Nạp tiền')}{tab('templates', 'Mẫu mail')}{tab('promo', 'Gửi khuyến mãi')}</div>
+      {!fixed && <div className="flex gap-2 flex-wrap">{tab('topups', 'Nạp tiền')}{tab('templates', 'Mẫu mail')}{tab('promo', 'Gửi khuyến mãi')}</div>}
 
       {section === 'topups' && (
         <div className="bg-white rounded-xl border border-slate-100 p-3 space-y-2">

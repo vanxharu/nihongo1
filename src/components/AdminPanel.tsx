@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { Database, Users, Settings, Activity, Server, AlertCircle, 
   Search, Shield, Trash2, Edit3, UserCheck, Award, Flame, Calendar, X, HelpCircle,
-  FileSpreadsheet, UploadCloud, Download, Volume2, Youtube
+  FileSpreadsheet, UploadCloud, Download, Volume2, Youtube, Wallet, BookOpen, Compass, Layers, Mail, Send, ShieldAlert
 } from 'lucide-react';
 import AdminDataPanel from "./AdminDataPanel";
 const AivisVoicePanel = React.lazy(() => import("./admin/AivisVoicePanel"));
@@ -18,13 +18,22 @@ import { describeAvatar, inspectImage } from "../utils/blankImage";
 import AdminDialog from "./AdminDialog";
 import "./admin.css";
 
+type AdminTab = 'overview' | 'users' | 'topups' | 'vocab' | 'grammar' | 'kanji' | 'shadowing' | 'voice' | 'templates' | 'promo' | 'system' | 'csp';
+const ADMIN_NAV: { group: string; items: { id: AdminTab; label: string; Icon: React.ComponentType<{ className?: string }> }[] }[] = [
+  { group: '', items: [{ id: 'overview', label: 'Tổng quan', Icon: Activity }] },
+  { group: 'Người dùng', items: [{ id: 'users', label: 'Học viên', Icon: Users }, { id: 'topups', label: 'Nạp tiền & VIP', Icon: Wallet }] },
+  { group: 'Nội dung', items: [{ id: 'vocab', label: 'Từ vựng', Icon: BookOpen }, { id: 'grammar', label: 'Ngữ pháp', Icon: Compass }, { id: 'kanji', label: 'Kanji', Icon: Layers }, { id: 'shadowing', label: 'Video Shadowing', Icon: Youtube }, { id: 'voice', label: 'Giọng đọc', Icon: Volume2 }] },
+  { group: 'Mail', items: [{ id: 'templates', label: 'Mẫu mail', Icon: Mail }, { id: 'promo', label: 'Gửi khuyến mãi', Icon: Send }] },
+  { group: 'Hệ thống', items: [{ id: 'system', label: 'Cấu hình & API', Icon: Settings }, { id: 'csp', label: 'Vi phạm CSP', Icon: ShieldAlert }] },
+];
+
 interface AdminPanelProps {
   userProfile: UserProfile;
 }
 
 export default function AdminPanel({ userProfile }: AdminPanelProps) {
   const { token, user: firebaseUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'data' | 'shadowing' | 'voice' | 'billing' | 'system'>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [openExcelModal, setOpenExcelModal] = useState(false);
   const [usersList, setUsersList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -266,73 +275,21 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
         </div>
       </div>
 
-      {/* Tabs Navigation */}
-      <div className="admin-tabs">
-        <button
-          onClick={() => setActiveTab('overview')}
-          className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-            activeTab === 'overview' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60' : 'text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Activity className="w-3.5 h-3.5 shrink-0" />
-          <span>Tổng quan</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('users')}
-          className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-            activeTab === 'users' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60' : 'text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Users className="w-3.5 h-3.5 shrink-0" />
-          <span>Học viên {usersLoaded && !usersUnavailable ? `(${usersList.length})` : ''}</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('data')}
-          className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-            activeTab === 'data' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-bold' : 'text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-          <span>Dữ liệu học tập</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('shadowing')}
-          className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-            activeTab === 'shadowing' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60' : 'text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Youtube className="w-3.5 h-3.5 shrink-0" />
-          <span>Video Shadowing</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('voice')}
-          className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-            activeTab === 'voice' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60' : 'text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Volume2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Giọng đọc</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('billing')}
-          className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-            activeTab === 'billing' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60' : 'text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Server className="w-3.5 h-3.5 shrink-0" />
-          <span>Ví, VIP & Mail</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('system')}
-          className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-            activeTab === 'system' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60' : 'text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Settings className="w-3.5 h-3.5 shrink-0" />
-          <span>Cài đặt & API</span>
-        </button>
-      </div>
+      <div className="admin-shell">
+      <nav className="admin-nav" aria-label="Mục quản trị">
+        {ADMIN_NAV.map(g => (
+          <div key={g.group} className="admin-nav-group">
+            {g.group && <p>{g.group}</p>}
+            {g.items.map(({ id, label, Icon }) => (
+              <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined} onClick={() => setActiveTab(id)}>
+                <Icon className="w-4 h-4 shrink-0" aria-hidden />
+                <span>{label}{id === 'users' && usersLoaded && !usersUnavailable ? ` (${usersList.length})` : ''}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <div className="admin-main space-y-4">
 
       {/* Notifications */}
       {error && (
@@ -403,7 +360,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
             <button
               onClick={() => {
                 setOpenExcelModal(true);
-                setActiveTab('data');
+                setActiveTab('vocab');
               }}
               className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
             >
@@ -541,16 +498,21 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
       )}
 
       {/* Tab 3: Data Management */}
-      {activeTab === 'data' && (
-        <AdminDataPanel 
-          initialOpenImportModal={openExcelModal} 
-          onCloseImportModal={() => setOpenExcelModal(false)} 
+      {(activeTab === 'vocab' || activeTab === 'grammar' || activeTab === 'kanji') && (
+        <AdminDataPanel
+          key={activeTab}
+          subTab={activeTab}
+          initialOpenImportModal={openExcelModal}
+          onCloseImportModal={() => setOpenExcelModal(false)}
         />
       )}
       {activeTab === 'shadowing' && <React.Suspense fallback={null}><ShadowingCatalogPanel /></React.Suspense>}
       {activeTab === 'voice' && <React.Suspense fallback={null}><AivisVoicePanel /></React.Suspense>}
-      {activeTab === 'billing' && <React.Suspense fallback={null}><BillingAdminPanel /></React.Suspense>}
-      {activeTab === 'system' && <><SystemStatus token={token} /><React.Suspense fallback={null}><CspReportsPanel /></React.Suspense></>}
+      {(activeTab === 'topups' || activeTab === 'templates' || activeTab === 'promo') && <React.Suspense fallback={null}><BillingAdminPanel key={activeTab} section={activeTab} /></React.Suspense>}
+      {activeTab === 'system' && <SystemStatus token={token} />}
+      {activeTab === 'csp' && <React.Suspense fallback={null}><CspReportsPanel /></React.Suspense>}
+      </div>
+      </div>
 
       {/* Editing User Modal */}
       <AnimatePresence>
@@ -706,8 +668,8 @@ function SystemStatus({ token }: { token: string | null | undefined }) {
   useEffect(() => { void run(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-      <div className="bg-white border border-slate-100 rounded-2xl p-6">
-        <div className="flex items-center justify-between gap-3 mb-4">
+      <div className="bg-white border border-slate-100 rounded-2xl p-4">
+        <div className="flex items-center justify-between gap-3 mb-2">
           <div>
             <h3 className="text-base font-bold text-slate-950">Kết nối hạ tầng</h3>
             <p className="text-xs text-slate-500 mt-0.5">{state ? `Kiểm tra lúc ${new Date(state.checkedAt).toLocaleTimeString('vi-VN')}` : 'Máy chủ kiểm tra trực tiếp từng dịch vụ.'}</p>
@@ -716,7 +678,7 @@ function SystemStatus({ token }: { token: string | null | undefined }) {
         </div>
         {err && <p role="alert" className="text-sm text-rose-600 mb-3">{err}</p>}
         <ul className="divide-y divide-slate-100">
-          {(state?.checks || []).map(c => (
+          {(state?.checks || []).filter(c => c.id === 'firestore' || c.id === 'tokenizer').map(c => (
             <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
               <span className="flex items-center gap-2 text-sm font-medium text-slate-900">
                 <span aria-hidden className={`w-2.5 h-2.5 rounded-full ${c.ok ? 'bg-emerald-500' : 'bg-rose-500'}`} />{c.label}
@@ -726,9 +688,64 @@ function SystemStatus({ token }: { token: string | null | undefined }) {
           ))}
           {!state && !err && <li className="py-2.5 text-sm text-slate-500">Đang kiểm tra…</li>}
         </ul>
-        <p className="text-xs text-slate-500 mt-4">Xác thực người dùng: Firebase Authentication. Khóa API đặt trong biến môi trường của Vercel; ở đây chỉ hiện đã cấu hình hay chưa.</p>
       </div>
+      <RuntimeConfig token={token} onSaved={() => void run()} />
     </motion.div>
+  );
+}
+
+type ConfigItem = { key: string; group: string; secret: boolean; source: '' | 'env' | 'admin'; value: string };
+/** Sửa khóa API / SMTP / ngân hàng: lưu ở máy chủ (Firestore), ghi đè biến Vercel; khóa bí mật chỉ hiện dạng che. */
+function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; onSaved: () => void }) {
+  const [items, setItems] = useState<ConfigItem[]>([]);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const call = async (method: 'GET' | 'PUT', values?: Record<string, string>) => {
+    if (!token) return;
+    setBusy(true); setMsg('');
+    try {
+      const r = await fetch('/api/admin/runtime-config', { method, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: values ? JSON.stringify({ values }) : undefined });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || `Máy chủ trả lỗi ${r.status}.`);
+      setItems(j.items); setDraft({});
+      if (values) { setMsg('Đã lưu, có hiệu lực ngay (máy chủ khác cập nhật trong ~1 phút).'); onSaved(); }
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'Không lưu được.'); }
+    finally { setBusy(false); }
+  };
+  useEffect(() => { void call('GET'); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changed = Object.keys(draft).filter(k => draft[k].trim());
+  const groups = [...new Set(items.map(i => i.group))];
+  return (
+    <form className="bg-white border border-slate-100 rounded-2xl p-4 space-y-3" onSubmit={e => { e.preventDefault(); void call('PUT', Object.fromEntries(changed.map(k => [k, draft[k]]))); }}>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h3 className="text-base font-bold text-slate-950">Khóa API & cấu hình</h3>
+          <p className="text-xs text-slate-500">Giá trị lưu ở đây ghi đè biến môi trường Vercel. Để trống ô = giữ nguyên. Khóa bí mật không bao giờ hiện đủ.</p>
+        </div>
+        <button type="submit" disabled={busy || !changed.length} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold cursor-pointer shrink-0">{busy ? 'Đang lưu…' : `Lưu${changed.length ? ` (${changed.length})` : ''}`}</button>
+      </div>
+      {msg && <p role="status" className="text-xs text-slate-600">{msg}</p>}
+      {groups.map(g => (
+        <fieldset key={g} className="space-y-1.5">
+          <legend className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">{g}</legend>
+          {items.filter(i => i.group === g).map(i => (
+            <div key={i.key} className="grid grid-cols-1 sm:grid-cols-[190px_minmax(0,1fr)_auto] items-center gap-2">
+              <label htmlFor={`cfg-${i.key}`} className="text-xs font-mono font-semibold text-slate-900 flex items-center gap-1.5">
+                <span aria-hidden className={`w-2 h-2 rounded-full ${i.source ? 'bg-emerald-500' : 'bg-rose-500'}`} />{i.key}
+              </label>
+              <input id={`cfg-${i.key}`} type={i.secret ? 'password' : 'text'} autoComplete="off" spellCheck={false}
+                value={draft[i.key] ?? ''} onChange={e => setDraft(d => ({ ...d, [i.key]: e.target.value }))}
+                placeholder={i.value ? `${i.value}${i.source === 'env' ? '  (từ Vercel)' : ''}` : 'Chưa cấu hình'}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-sm bg-transparent" />
+              {i.source === 'admin'
+                ? <button type="button" disabled={busy} onClick={() => void call('PUT', { [i.key]: '' })} className="text-xs underline text-slate-500 cursor-pointer whitespace-nowrap">Dùng lại biến Vercel</button>
+                : <span className="text-[11px] text-slate-400 whitespace-nowrap">{i.source === 'env' ? 'Vercel' : '—'}</span>}
+            </div>
+          ))}
+        </fieldset>
+      ))}
+    </form>
   );
 }
 

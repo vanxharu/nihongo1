@@ -7,10 +7,14 @@ export const APP_URL = (process.env.APP_URL || 'https://nhojlpt.vercel.app').rep
 const secret = () => process.env.MAIL_SECRET || process.env.CRON_SECRET || '';
 
 let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
+let transportKey = '';
 export const mailConfigured = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 
 function transporter() {
-  if (!transport) {
+  // Cấu hình SMTP có thể đổi trong trang admin → tạo lại kết nối khi giá trị đổi.
+  const key = [process.env.SMTP_HOST, process.env.SMTP_PORT, process.env.SMTP_USER, process.env.SMTP_PASS].join('\n');
+  if (!transport || key !== transportKey) {
+    transport?.close(); transportKey = key;
     const port = Number(process.env.SMTP_PORT) || 587;
     transport = nodemailer.createTransport({
       host: process.env.SMTP_HOST, port, secure: port === 465, pool: true, maxConnections: 3,

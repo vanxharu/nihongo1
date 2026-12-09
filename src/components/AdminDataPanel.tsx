@@ -18,11 +18,13 @@ import { invalidateVocabPoolCache } from '../utils/notifications';
 interface AdminDataPanelProps {
   initialOpenImportModal?: boolean;
   onCloseImportModal?: () => void;
+  /** Admin menu picks the section; the panel's own tab row is hidden then. */
+  subTab?: 'vocab' | 'grammar' | 'kanji';
 }
 
-export default function AdminDataPanel({ initialOpenImportModal = false, onCloseImportModal }: AdminDataPanelProps) {
+export default function AdminDataPanel({ initialOpenImportModal = false, onCloseImportModal, subTab }: AdminDataPanelProps) {
   const { token } = useAuth();
-  const [activeSubTab, setActiveSubTab] = useState<'vocab' | 'grammar' | 'kanji'>('vocab');
+  const [activeSubTab, setActiveSubTab] = useState<'vocab' | 'grammar' | 'kanji'>(subTab ?? 'vocab');
   
   const [data, setData] = useState<any[]>([]);
   const loadSequence = useRef(0);
@@ -443,7 +445,7 @@ export default function AdminDataPanel({ initialOpenImportModal = false, onClose
     <div className="admin-data space-y-6">
       {/* Sub Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="admin-data-tabs">
+        {!subTab && <div className="admin-data-tabs">
           <button
             onClick={() => setActiveSubTab('vocab')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
@@ -474,7 +476,7 @@ export default function AdminDataPanel({ initialOpenImportModal = false, onClose
           >
             <Layers className="w-3.5 h-3.5" /> Kanji
           </button>
-        </div>
+        </div>}
 
         {activeSubTab === 'kanji' && <div className="w-full"><AdminKanjiImport onChanged={fetchData} /></div>}
         <AdminExamImport />

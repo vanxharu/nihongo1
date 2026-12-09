@@ -50,6 +50,7 @@ import { cleanVocabSymbols, sanitizeVocabItem, KANJI_TO_HAN_VIET } from './src/u
 import { deduplicateGrammars } from './src/utils/grammarDeduplicator';
 import { KANJI_DICTIONARY } from './src/data/kanjiDictionary';
 import { requireAuth, requireAdmin, verifiedToken } from './src/middleware/auth';
+import { refreshRuntimeConfig, runtimeConfigView, saveRuntimeConfig } from './src/server/runtimeConfig';
 import { adminAuth } from './src/lib/firebase-admin';
 import { getOrCreateUser, updateUserProfile, getAllUsers, deleteUserByUid, findUserByUsername, isUsernameTaken, normalizeUsername, getLeaderboardUsers, importBrowserProfile, buyShopItem } from './src/db/users';
 import { verifyFirebasePassword } from './src/server/firebasePassword';
@@ -98,6 +99,8 @@ app.disable('x-powered-by');
 app.post('/api/csp-report', express.json({ limit: '16kb', type: ['application/csp-report', 'application/reports+json', 'application/json'] }), cspReport);
 app.use((_req,_res,next)=>persistentRequest(next));
 app.use(userLlmMiddleware);
+// Khóa API/SMTP/ngân hàng sửa trong admin (Firestore) ghi đè biến môi trường trước khi mọi route chạy.
+app.use('/api', async (_req,_res,next)=>{try{await refreshRuntimeConfig();}catch(e){console.warn('[runtime-config]',e);}next();});
 const PORT = 3000;
 
 // Express middleware
@@ -1020,7 +1023,7 @@ export interface ServerAIConfig {
 }
 
 let activeAIConfig: ServerAIConfig = {
-  openaiApiKey: process.env.OPENAI_API_KEY || "",
+  openaiApiKey: "", // empty → getActiveOpenAIApiKey falls back to process.env (incl. admin overrides)
   openaiModel: process.env.OPENAI_MODEL || "gpt-4o-mini",
   provider: "chatgpt",
 };
@@ -3142,6 +3145,11 @@ app.post('/api/user/shop/buy', requireAuth, async (req: any, res) => {
 // Admin-only endpoints for user management
 // Live status for the admin "Cài đặt & API" tab: only whether each service answers / is configured, never key values.
 app.get('/api/admin/csp-reports', requireAuth, requireAdmin, adminCspReports);
+app.get('/api/admin/runtime-config', requireAuth, requireAdmin, (_req, res) => { res.set('Cache-Control', 'no-store').json({ items: runtimeConfigView() }); });
+app.put('/api/admin/runtime-config', requireAuth, requireAdmin, async (req: any, res) => {
+  try { await saveRuntimeConfig(req.body?.values, req.user?.email || req.user?.uid || 'admin'); res.json({ items: runtimeConfigView() }); }
+  catch (e: any) { res.status(400).json({ error: String(e?.message || e) }); }
+});
 app.get('/api/admin/system-status', requireAuth, requireAdmin, async (_req, res) => {
   const timed = async (fn: () => Promise<unknown>) => {
     const t = Date.now();
