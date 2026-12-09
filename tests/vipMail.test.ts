@@ -93,3 +93,18 @@ test('userMailVars: số thật của từng học viên cho nút Gửi ngay', (
   assert.equal(userMailVars('streak_lost', u, 170, () => undefined, now).streak, 3);
   assert.equal(userMailVars('weekly', u, 170, () => undefined, now).days, 3);
 });
+
+test('PokoNihongo: mỗi mail có ảnh Poko hợp ngữ cảnh, tên người gửi đổi sang PokoNihongo', async () => {
+  const { existsSync } = await import('node:fs');
+  for (const k of MAIL_KEYS) assert.ok(existsSync(`public/mascot/poko/gif/${MAIL_DEFS[k].pose}.gif`), k);
+  assert.equal(MAIL_DEFS.topup.pose, 'yatta');
+  assert.equal(MAIL_DEFS.streak_lost.pose, 'tired');
+  assert.equal(MAIL_DEFS.remind_3.pose, 'ganbaru');
+  const r = renderMail(defaultTemplate('vip_expired'), MAIL_DEFS.vip_expired, { until: 'x', balance: 'y' }, { appUrl: 'https://a.vn' });
+  assert.match(r.html, /https:\/\/a\.vn\/mascot\/poko\/gif\/muri\.gif/);
+  assert.doesNotMatch(r.html + r.subject, /Shiba|柴犬/);
+  const { senderName } = await import('../src/server/mailer');
+  assert.equal(senderName('Nihongo <a@b.vn>'), 'PokoNihongo <a@b.vn>');
+  assert.equal(senderName('a@b.vn'), 'PokoNihongo <a@b.vn>');
+  assert.equal(senderName('Cô Lan <a@b.vn>'), 'Cô Lan <a@b.vn>');
+});

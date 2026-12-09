@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 
 // Gửi mail qua SMTP. Cấu hình bằng biến môi trường trên Vercel (không bao giờ lưu trong code):
-// SMTP_HOST, SMTP_PORT (mặc định 587; 465 = SSL), SMTP_USER, SMTP_PASS, MAIL_FROM (vd "Nihongo <no-reply@ten-mien.vn>").
+// SMTP_HOST, SMTP_PORT (mặc định 587; 465 = SSL), SMTP_USER, SMTP_PASS, MAIL_FROM (vd "PokoNihongo <no-reply@ten-mien.vn>").
 export const APP_URL = (process.env.APP_URL || 'https://nihongojlpt.vercel.app').replace(/\/$/, '');
 const secret = () => process.env.MAIL_SECRET || process.env.CRON_SECRET || '';
 
@@ -24,6 +24,12 @@ function transporter() {
   return transport;
 }
 
+/** Tên người gửi luôn là PokoNihongo: địa chỉ trần hoặc tên cũ "Nihongo" được gắn tên mới. */
+export const senderName = (from: string) => {
+  const addr = from.match(/<([^>]+)>/)?.[1] ?? from.trim();
+  return /^\s*"?(Nihongo|NihonGo!?)?"?\s*(<|$)/.test(from) || !from.includes('<') ? `PokoNihongo <${addr}>` : from;
+};
+
 export type Mail = { subject: string; html: string; text: string };
 
 /** Gửi một mail; trả về false (không ném lỗi) khi chưa cấu hình SMTP hoặc gửi hỏng, để luồng chính không bị chặn. */
@@ -32,7 +38,7 @@ export async function sendMail(to: string | undefined, mail: Mail, unsubscribeUi
   if (!mailConfigured()) { console.warn('[mail] SMTP chưa cấu hình, bỏ qua:', mail.subject); return false; }
   try {
     await transporter().sendMail({
-      from: process.env.MAIL_FROM || process.env.SMTP_USER, to, subject: mail.subject, html: mail.html, text: mail.text,
+      from: senderName(process.env.MAIL_FROM || process.env.SMTP_USER || ''), to, subject: mail.subject, html: mail.html, text: mail.text,
       ...(unsubscribeUid && { headers: { 'List-Unsubscribe': `<${unsubscribeUrl(unsubscribeUid)}>` } }),
     });
     return true;

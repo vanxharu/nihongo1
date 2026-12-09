@@ -1,8 +1,8 @@
 /**
- * Central Brand Constants for NihonGo!
- * Official brand name must strictly be "NihonGo!"
+ * Central Brand Constants for PokoNihongo
+ * Official brand name must strictly be "PokoNihongo"
  */
-export const BRAND_NAME = 'NihonGo!';
-export const APP_NAME = 'NihonGo!';
-export const SITE_NAME = 'NihonGo!';
-export const BRAND_TITLE = 'NihonGo!';
+export const BRAND_NAME = 'PokoNihongo';
+export const APP_NAME = 'PokoNihongo';
+export const SITE_NAME = 'PokoNihongo';
+export const BRAND_TITLE = 'PokoNihongo';

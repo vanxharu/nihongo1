@@ -135,7 +135,7 @@ export const PrintableExamBooklet: React.FC<PrintableExamBookletProps> = ({
 
         {/* Footer */}
         <div className="mt-10 pt-4 border-t-2 border-slate-300 text-center text-xs text-slate-500">
-          NihonGo! - Nền tảng học Tiếng Nhật & Luyện thi JLPT Chuẩn Bản Xứ • Trang tài liệu lưu trữ cá nhân
+          PokoNihongo - Nền tảng học Tiếng Nhật & Luyện thi JLPT Chuẩn Bản Xứ • Trang tài liệu lưu trữ cá nhân
         </div>
       </div>
     </div>

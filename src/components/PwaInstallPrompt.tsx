@@ -192,7 +192,7 @@ export default function PwaInstallPrompt({ onDismiss, initialTab }: PwaInstallPr
                     </span>
                   </div>
                   <h3 className="text-sm font-black text-white leading-tight">
-                    {platform === 'windows' ? 'Cài NihonGo! lên máy tính Windows' : 'Cài NihonGo! lên màn hình chính'}
+                    {platform === 'windows' ? 'Cài PokoNihongo lên máy tính Windows' : 'Cài PokoNihongo lên màn hình chính'}
                   </h3>
                   <p className="text-xs text-slate-300 font-medium leading-relaxed">
                     {platform === 'windows' 
@@ -253,7 +253,7 @@ export default function PwaInstallPrompt({ onDismiss, initialTab }: PwaInstallPr
                   </div>
                   <div>
                     <h3 className="font-black text-white text-base sm:text-lg flex items-center gap-1.5">
-                      Cài Đặt NihonGo!
+                      Cài Đặt PokoNihongo
                       <span className="text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-full">
                         Desktop & Mobile
                       </span>
@@ -323,7 +323,7 @@ export default function PwaInstallPrompt({ onDismiss, initialTab }: PwaInstallPr
                     className="w-full py-3 bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-500 hover:to-indigo-500 text-white font-black text-sm rounded-xl shadow-lg shadow-rose-500/30 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                   >
                     <Download className="w-4.5 h-4.5" />
-                    Cài Đặt NihonGo! Trên {activeTab === 'windows' ? 'Windows' : activeTab.toUpperCase()} Ngay
+                    Cài Đặt PokoNihongo Trên {activeTab === 'windows' ? 'Windows' : activeTab.toUpperCase()} Ngay
                   </button>
                 </div>
               )}
@@ -353,7 +353,7 @@ export default function PwaInstallPrompt({ onDismiss, initialTab }: PwaInstallPr
                         Cách 1: Bấm biểu tượng Cài đặt trên thanh địa chỉ (Address Bar)
                       </p>
                       <p className="text-slate-300 leading-relaxed">
-                        Nhìn vào góc phải thanh địa chỉ trình duyệt (nơi gõ link website), bạn sẽ thấy biểu tượng <strong>[+] App</strong> hoặc hình máy tính có mũi tên xuống <Download className="w-3.5 h-3.5 text-rose-400 inline" /> <strong>"Cài đặt NihonGo!"</strong>.
+                        Nhìn vào góc phải thanh địa chỉ trình duyệt (nơi gõ link website), bạn sẽ thấy biểu tượng <strong>[+] App</strong> hoặc hình máy tính có mũi tên xuống <Download className="w-3.5 h-3.5 text-rose-400 inline" /> <strong>"Cài đặt PokoNihongo"</strong>.
                       </p>
                     </div>
                   </div>
@@ -368,8 +368,8 @@ export default function PwaInstallPrompt({ onDismiss, initialTab }: PwaInstallPr
                         Cách 2: Cài qua Menu 3 chấm của trình duyệt
                       </p>
                       <ul className="list-disc list-inside text-slate-300 space-y-0.5">
-                        <li><strong>Microsoft Edge:</strong> Bấm <MoreVertical className="w-3.5 h-3.5 inline text-slate-400" /> góc trên phải → Chọn <strong>"Ứng dụng" (Apps)</strong> → Chọn <strong>"Cài đặt NihonGo!"</strong>.</li>
-                        <li><strong>Google Chrome:</strong> Bấm <MoreVertical className="w-3.5 h-3.5 inline text-slate-400" /> → Chọn <strong>"Lưu và chia sẻ" (Save & share)</strong> → Chọn <strong>"Cài đặt NihonGo!..."</strong>.</li>
+                        <li><strong>Microsoft Edge:</strong> Bấm <MoreVertical className="w-3.5 h-3.5 inline text-slate-400" /> góc trên phải → Chọn <strong>"Ứng dụng" (Apps)</strong> → Chọn <strong>"Cài đặt PokoNihongo"</strong>.</li>
+                        <li><strong>Google Chrome:</strong> Bấm <MoreVertical className="w-3.5 h-3.5 inline text-slate-400" /> → Chọn <strong>"Lưu và chia sẻ" (Save & share)</strong> → Chọn <strong>"Cài đặt PokoNihongo..."</strong>.</li>
                       </ul>
                     </div>
                   </div>
@@ -430,7 +430,7 @@ export default function PwaInstallPrompt({ onDismiss, initialTab }: PwaInstallPr
                       <p className="font-bold text-white">
                         Xác nhận "Cài đặt"
                       </p>
-                      <p className="text-slate-400">Biểu tượng NihonGo! sẽ tự động xuất hiện trên màn hình điện thoại Android!</p>
+                      <p className="text-slate-400">Biểu tượng PokoNihongo sẽ tự động xuất hiện trên màn hình điện thoại Android!</p>
                     </div>
                   </div>
                 </div>
@@ -475,7 +475,7 @@ export default function PwaInstallPrompt({ onDismiss, initialTab }: PwaInstallPr
                       <p className="font-bold text-white">
                         Nhấn "Thêm" (Add) ở góc trên phải
                       </p>
-                      <p className="text-slate-400">App NihonGo! đã sẵn sàng trên màn hình chính của bạn!</p>
+                      <p className="text-slate-400">App PokoNihongo đã sẵn sàng trên màn hình chính của bạn!</p>
                     </div>
                   </div>
                 </div>
@@ -572,7 +572,7 @@ export function InstallAppButton({ className }: { className?: string }) {
       <button
         onClick={handleClick}
         className={className || "flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 bg-gradient-to-r from-rose-600 via-rose-500 to-amber-500 hover:from-rose-500 hover:to-amber-400 text-white font-black text-xs rounded-lg shadow-xs transition-all cursor-pointer shrink-0 active:scale-95"}
-        title={platform === 'windows' ? "Cài đặt ứng dụng NihonGo! trên Windows PC" : "Cài đặt ứng dụng NihonGo!"}
+        title={platform === 'windows' ? "Cài đặt ứng dụng PokoNihongo trên Windows PC" : "Cài đặt ứng dụng PokoNihongo"}
       >
         {platform === 'windows' ? (
           <Monitor className="w-3.5 h-3.5" />

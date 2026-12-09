@@ -1,4 +1,4 @@
-/* Sakura Cream (light) / Shiba Night (dark): shared semantic palette. */
+/* Sakura Cream (light) / Poko Night (dark): shared semantic palette. */
 :root,[data-theme=light]{
  --ui-canvas:#faf5ed;--ui-surface:#fffdf9;--ui-soft:#f2e9dc;--ui-raised:#fff5ee;
  --ui-ink:#283149;--ui-muted:#726c67;--ui-line:#e9ddcc;
@@ -51,7 +51,7 @@ html[data-theme] #app-root-container .brand-hanko span{color:#fffaf4!important}
 .jlpt-real-paper.theme-dark{--ui-surface:#222a3e;--ui-soft:#2b354a;--ui-ink:#fff1df;--ui-muted:#b5b7c4;--ui-line:#384156}
 ::-webkit-scrollbar-track{background:var(--ui-canvas)}::-webkit-scrollbar-thumb{background:var(--ui-line)}
 @media(prefers-reduced-motion:reduce){#app-main-view .karaoke-char{background:none;color:var(--ui-ink)}#app-main-view .karaoke-char.is-spoken{color:var(--ui-primary)}}
-/* Đồ trang trí mua bằng Yên (src/data/shop.ts): khung avatar, màu nhấn, phụ kiện Shiba. */
+/* Đồ trang trí mua bằng Yên (src/data/shop.ts): khung avatar, màu nhấn, phụ kiện Poko. */
 html[data-frame=frame_sakura] .my-avatar,.yen-preview-frame_sakura>div:first-child{box-shadow:0 0 0 2px #fff,0 0 0 4px #f4a6c0!important;border-radius:9999px}
 html[data-frame=frame_matcha] .my-avatar,.yen-preview-frame_matcha>div:first-child{box-shadow:0 0 0 2px #fff,0 0 0 4px #7fb069!important;border-radius:9999px}
 html[data-frame=frame_night] .my-avatar,.yen-preview-frame_night>div:first-child{box-shadow:0 0 0 3px #312e81,0 0 10px 3px #818cf8!important;border-radius:9999px}

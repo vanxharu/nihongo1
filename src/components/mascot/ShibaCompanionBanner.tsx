@@ -37,7 +37,7 @@ export default function ShibaCompanionBanner({
       <button
         type="button"
         onClick={handleMascotClick}
-        title="Nhấn để đổi tư thế và nghe Shiba chào!"
+        title="Nhấn để đổi tư thế và nghe Poko chào!"
         className="shrink-0 w-16 h-16 rounded-xl bg-[#1d2440] border border-amber-400/40 flex items-center justify-center overflow-hidden active:scale-95 transition-transform cursor-pointer"
       >
         <ShibaMascot pose={poses[poseIndex]} size={56} animated={true} />

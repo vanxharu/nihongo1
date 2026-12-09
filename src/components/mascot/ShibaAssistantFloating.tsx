@@ -26,38 +26,38 @@ interface ShibaAssistantFloatingProps {
 
 const SHIBA_FEEDBACK_LINES = {
   correct: [
-    'Đúng rồi! Đuôi Shiba bật chế độ quạt 🐕',
+    'Đúng rồi! Cánh Poko vỗ như quạt máy 🐧',
     'Chuẩn luôn! Ai cho bạn giỏi vậy hả? 😎',
     'Chính xác! Thưởng một bánh mochi tưởng tượng 🍡',
     'Đúng rồi! Não bạn vừa lên sóng Wi-Fi 📶',
-    'Chuẩn quá! Shiba xin một chữ ký 🐾',
-    'Đúng rồi! Đập tay… à, đập chân nào 🐾',
-    'Chính xác! Shiba nhảy một vòng ăn mừng 🎉',
+    'Chuẩn quá! Poko xin một chữ ký 🐧',
+    'Đúng rồi! Đập tay… à, đập cánh nào 🐧',
+    'Chính xác! Poko nhảy một vòng ăn mừng 🎉',
     'Chuẩn luôn! Từ này hết đường trốn rồi 😆',
-    'Đúng rồi! Shiba vẫy đuôi muốn bay luôn 🚀',
-    'Chính xác! Bạn học, Shiba hưởng ké niềm vui 🐕',
-    'Đúng rồi! Một điểm cho bạn, một bánh cho cún 🍪',
-    'Chuẩn luôn! Shiba gật đầu rớt cả tai 😆',
+    'Đúng rồi! Poko vỗ cánh muốn bay luôn 🚀',
+    'Chính xác! Bạn học, Poko hưởng ké niềm vui 🐧',
+    'Đúng rồi! Một điểm cho bạn, một con cá cho Poko 🐟',
+    'Chuẩn luôn! Poko gật đầu rớt cả tai 😆',
   ],
   incorrect: [
-    'Ối, trượt rồi! Shiba trải đệm sẵn nè 🐾',
+    'Ối, trượt rồi! Poko trải đệm sẵn nè 🐧',
     'Chưa đúng! Não đi lấy trà rồi, gọi về nào 🍵',
     'Nhầm rồi! Từ này chơi trốn tìm giỏi ghê 😆',
-    'Chưa đúng nè! Shiba cũng nghiêng đầu theo 🐕',
+    'Chưa đúng nè! Poko cũng nghiêng đầu theo 🐧',
     'Ối! Đáp án chạy sang ô bên cạnh rồi 👀',
-    'Nhầm chút thôi! Quay xe cùng Shiba nào 🛵',
+    'Nhầm chút thôi! Quay xe cùng Poko nào 🛵',
     'Chưa đúng! Bắt quả tang từ này đánh lừa bạn 🕵️',
-    'Trượt rồi! Shiba nhặt lại tinh thần cho bạn 🐾',
+    'Trượt rồi! Poko nhặt lại tinh thần cho bạn 🐧',
     'Ối, nhầm nè! Ôn lại rồi phục thù nha 😎',
     'Chưa đúng! Cho não một miếng mochi rồi tiếp 🍡',
-    'Nhầm rồi! Shiba giữ chỗ, bạn xem đáp án nha 🐕',
+    'Nhầm rồi! Poko giữ chỗ, bạn xem đáp án nha 🐧',
     'Chưa đúng! Khởi động lại não trong 3… 2… 1 🚀',
   ],
   milestone: [
     'Tuyệt vời! Một cột mốc mới!',
-    'Thêm một cột mốc rồi! Shiba vui quá 🐕',
+    'Thêm một cột mốc rồi! Poko vui quá 🐧',
     'Bạn đã tiến xa hơn rồi! Cùng tiếp tục nhé.',
-    'Chúc mừng bạn! Tặng một cái đập tay 🐾',
+    'Chúc mừng bạn! Tặng một cái đập tay 🐧',
   ],
 };
 
@@ -67,7 +67,7 @@ const SHIBA_DAILY_QUOTES = [
   { ja: '七転び八起き。何度でも挑戦しよう！', vi: 'Ngã 7 lần, đứng dậy 8 lần. Hãy luôn thử sức nhé!', romaji: 'Nanakorobi yaoki.' },
   { ja: '継続は力なり。今日の積み重ねが未来を創る！', vi: 'Kiên trì là sức mạnh. Tích lũy hôm nay tạo dựng tương lai!', romaji: 'Keizoku wa chikara nari.' },
   { ja: '千里の道も一歩から。焦らず一歩ずつ進もう！', vi: 'Đường vạn dặm bắt đầu từ bước đầu tiên. Cứ vững vàng tiến bước!', romaji: 'Senri no michi mo ippo kara.' },
-  { ja: 'よく頑張っているね！柴犬の僕がいつも応援しているよ！', vi: 'Bạn đang làm rất tốt! Chú cún Shiba luôn ủng hộ bạn!', romaji: 'Yoku ganbatte iru ne!' },
+  { ja: 'よく頑張っているね！ペンギンの僕がいつも応援しているよ！', vi: 'Bạn đang làm rất tốt! Chim cánh cụt Poko luôn ủng hộ bạn!', romaji: 'Yoku ganbatte iru ne!' },
   { ja: '今日も日本語マスターへの一歩を踏み出そう！', vi: 'Hôm nay lại cùng tiến thêm một bước thành bậc thầy tiếng Nhật nào!', romaji: 'Kyou mo nihongo masutaa e no ippo o!' }
 ];
 
@@ -79,7 +79,7 @@ export default function ShibaAssistantFloating({
   const [isOpen, setIsOpen] = useState(false);
   const dialogRef = useDialogFocus(isOpen, () => setIsOpen(false));
   const [isDismissed, setIsDismissed] = useState(false);
-  const [bubbleText, setBubbleText] = useState<string>('Kon\'nichiwa! Cùng học nhé 🐕');
+  const [bubbleText, setBubbleText] = useState<string>('Kon\'nichiwa! Cùng học nhé 🐧');
   const [currentPose, setCurrentPose] = useState<ShibaPose>('welcome');
   const [quoteIndex, setQuoteIndex] = useState(0);
   const reducedMotion = useReducedMotion();
@@ -163,7 +163,7 @@ export default function ShibaAssistantFloating({
         break;
       default:
         setCurrentPose('welcome');
-        setBubbleText('Hôm nay học vui cùng Nihon Shiba nhé!');
+        setBubbleText('Hôm nay học vui cùng Poko nhé!');
         break;
     }
   }, [currentTab]);
@@ -196,7 +196,7 @@ export default function ShibaAssistantFloating({
         dragConstraints={vp.w < 1280
           ? { left: -(vp.w - 64), right: 0, top: 0, bottom: Math.max(0, vp.h - 130) }
           : { left:-Math.max(0, Math.min(220, vp.w - 120)), right:0, top:-Math.max(0, Math.min(240, vp.h - 220)), bottom:0 }} className={`shiba-floating-anchor feedback-${feedback} fixed bottom-20 xl:bottom-6 right-3 sm:right-6 z-[90] select-none pointer-events-auto`}>
-        {!isOpen && <button type="button" aria-label="Kéo để di chuyển Shiba" className="shiba-drag-handle" onPointerDown={event => dragControls.start(event)}>⠿</button>}
+        {!isOpen && <button type="button" aria-label="Kéo để di chuyển Poko" className="shiba-drag-handle" onPointerDown={event => dragControls.start(event)}>⠿</button>}
         <AnimatePresence>
           {!isOpen && (
             <motion.div
@@ -204,7 +204,7 @@ export default function ShibaAssistantFloating({
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0, opacity: 0, y: 10 }}
               transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-              className="relative flex items-center group cursor-pointer" role="button" tabIndex={0} aria-label="Mở trợ lý Nihon Shiba"
+              className="relative flex items-center group cursor-pointer" role="button" tabIndex={0} aria-label="Mở trợ lý Poko"
               onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setIsOpen(true); } }}
               onClick={() => { if (!dragged.current) setIsOpen(true); }}
             >
@@ -227,7 +227,7 @@ export default function ShibaAssistantFloating({
                 </motion.div>
               )}
 
-              {/* Floating Shiba Mascot Avatar Button */}
+              {/* Floating Poko Mascot Avatar Button */}
               <div 
                 className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#242d4a] to-[#12172A] border-2 border-[#E89A3C] shadow-xl shadow-black/60 p-1 flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 group-hover:border-[#F5A623] overflow-hidden"
               >
@@ -254,7 +254,7 @@ export default function ShibaAssistantFloating({
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.85, opacity: 0, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              ref={dialogRef} role="dialog" aria-modal="true" aria-label="Trợ lý Nihon Shiba" className="shiba-companion-panel w-80 sm:w-96 bg-[#12172A] border-2 border-[#E89A3C]/60 rounded-3xl p-4 shadow-2xl shadow-black/80 backdrop-blur-xl text-white overflow-hidden relative"
+              ref={dialogRef} role="dialog" aria-modal="true" aria-label="Trợ lý Poko" className="shiba-companion-panel w-80 sm:w-96 bg-[#12172A] border-2 border-[#E89A3C]/60 rounded-3xl p-4 shadow-2xl shadow-black/80 backdrop-blur-xl text-white overflow-hidden relative"
             >
               {/* Top Bar */}
               <div className="flex items-center justify-between pb-3 border-b border-[#1B223C]">
@@ -264,7 +264,7 @@ export default function ShibaAssistantFloating({
                   </div>
                   <div>
                     <h4 className="text-xs font-black text-amber-300 tracking-wide flex items-center gap-1.5">
-                      Nihon Shiba (にほんしば)
+                      Poko (ポコ)
                     </h4>
                     <p className="text-[10px] text-slate-400 font-medium">Bạn đồng hành tiếng Nhật của bạn</p>
                   </div>
@@ -333,7 +333,7 @@ export default function ShibaAssistantFloating({
                     </div>
                     <span className="text-xs font-bold text-purple-200">Chat AI Kaiwa</span>
                   </div>
-                  <p className="text-[10px] text-slate-400">Trò chuyện cùng Shiba</p>
+                  <p className="text-[10px] text-slate-400">Trò chuyện cùng Poko</p>
                 </button>
 
                 <button
@@ -395,7 +395,7 @@ export default function ShibaAssistantFloating({
                   <span>Chuỗi học: <strong className="text-amber-300 font-black">{userProfile?.streak || 0} ngày</strong></span>
                 </span>
                 <span className="text-[10px] font-medium text-slate-500">
-                  にほんしば • がんばろう!
+                  ポコ • がんばろう!
                 </span>
               </div>
             </motion.div>

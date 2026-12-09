@@ -455,7 +455,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
           {filteredWords.length === 0 ? (
             <MascotEmptyState
               title={searchQuery || filterStatus !== 'all' || filterLevel !== 'all' ? 'Không có từ nào khớp bộ lọc' : 'Chưa có từ vựng nào trong danh sách này'}
-              description="Hãy nhấn nút 'Thêm từ mới' ở trên hoặc tra cứu trong Từ điển / Bài đọc để lưu vào sổ tay cùng Nihon Shiba nhé!"
+              description="Hãy nhấn nút 'Thêm từ mới' ở trên hoặc tra cứu trong Từ điển / Bài đọc để lưu vào sổ tay cùng Poko nhé!"
               actionText={searchQuery || filterStatus !== 'all' || filterLevel !== 'all' ? 'Xóa bộ lọc' : '+ Thêm từ mới vào sổ tay'}
               onAction={() => { if (searchQuery || filterStatus !== 'all' || filterLevel !== 'all') { setSearchQuery(''); setFilterStatus('all'); setFilterLevel('all'); } else setIsWordModalOpen(true); }}
               className="py-10"
@@ -603,7 +603,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
           {filteredWords.length === 0 ? (
             <MascotEmptyState
               title="Chưa có từ nào để luyện Flashcard"
-              description="Hãy thêm từ vựng vào sổ tay hoặc chuyển sang thư mục khác để bắt đầu lật thẻ cùng Nihon Shiba nhé!"
+              description="Hãy thêm từ vựng vào sổ tay hoặc chuyển sang thư mục khác để bắt đầu lật thẻ cùng Poko nhé!"
               actionText="+ Thêm từ mới"
               onAction={() => setIsWordModalOpen(true)}
             />
@@ -833,7 +833,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
           {quizQuestions.length === 0 ? (
             <MascotEmptyState
               title="Cần ít nhất 2 từ để tạo bài trắc nghiệm"
-              description="Hãy lưu thêm từ vựng vào sổ tay để Nihon Shiba tạo câu hỏi kiểm tra cho bạn nhé!"
+              description="Hãy lưu thêm từ vựng vào sổ tay để Poko tạo câu hỏi kiểm tra cho bạn nhé!"
               actionText="+ Thêm từ vựng"
               onAction={() => setIsWordModalOpen(true)}
             />
@@ -848,7 +848,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
                     ? 'Xuất sắc tuyệt đối! 🌸'
                     : `Làm tốt lắm! Đúng ${quizScore}/${quizQuestions.length} câu`
                 }
-                speechSub="Nihon Shiba tự hào về bạn!"
+                speechSub="Poko tự hào về bạn!"
               />
               <h2 className="text-2xl font-black text-slate-900 dark:text-white mt-2">
                 Hoàn thành bài ôn tập!
