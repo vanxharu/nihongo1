@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { VocabularyItem } from '../types';
 import images from '../data/vocabularyIllustrations.json';
-import { cleanVocabSymbols } from '../utils/japaneseUtils';
+import { cleanVocabSymbols } from '../utils/vocabSymbols';
 
 type Illustration = { id: string; word: string; reading: string; src: string };
 const normalize = (value: string) => value.normalize('NFKC').replace(/\s+/g, '');

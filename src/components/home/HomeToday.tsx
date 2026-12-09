@@ -3,17 +3,13 @@ import { Check, Volume2 } from 'lucide-react';
 import type { JLPTLevel, UserProfile, VocabularyItem } from '../../types';
 import { vnDate, addDays } from '../../utils/streak';
 import { speakJapanese } from '../../utils/audio';
-import VocabularyIllustration, { getVocabularyIllustration } from '../VocabularyIllustration';
 import { SaveWordHeart } from './SaveWordHeart';
+
+// The illustration list (~470 KB) loads with the deck, after first paint, not with the home page.
+const loadWordOfDay = () => import('./wordOfDay');
 
 const card = 'rounded-2xl bg-[#121927] border border-[#1b253b] px-4 py-3';
 const WEEK = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-
-/** Days since epoch for a local YYYY-MM-DD, so rotations change exactly at local midnight. */
-const dayNumber = (ymd: string) => {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
-};
 
 /** T2–CN dots for the current week, filled on days found in studyDays. */
 export function WeekStrip({ userProfile }: { userProfile: UserProfile }) {
@@ -60,22 +56,17 @@ export const loadDeck = (level: JLPTLevel | 'BIZ'): Promise<VocabularyItem[]> =>
   : level === 'N4' ? import('../../data/tangoN4Vocab').then(m => m.TANGO_N4_VOCABULARY)
   : import('../../data/tangoN3Vocab').then(m => m.TANGO_N3_VOCABULARY); // shortcut: N2/N1 reuse N3 until those decks exist
 
-/** Same word all day for a level; illustrated words are preferred when the deck has them. */
-export function pickWordOfDay(deck: VocabularyItem[], ymd: string): VocabularyItem | undefined {
-  const usable = deck.filter(w => w.kanji && w.meaning);
-  const illustrated = usable.filter(w => getVocabularyIllustration(w));
-  const pool = illustrated.length ? illustrated : usable;
-  return pool.length ? pool[((dayNumber(ymd) % pool.length) + pool.length) % pool.length] : undefined;
-}
-
 export function WordOfDay({ level }: { level: JLPTLevel | 'BIZ' }) {
   const [word, setWord] = useState<VocabularyItem>();
+  const [Illustration, setIllustration] = useState<typeof import('../VocabularyIllustration').default>();
   useEffect(() => {
     let live = true;
-    loadDeck(level).then(deck => { if (live) setWord(pickWordOfDay(deck, vnDate())); }).catch(() => {});
+    Promise.all([loadDeck(level), loadWordOfDay()]).then(([deck, m]) => {
+      if (live) { setIllustration(() => m.VocabularyIllustration); setWord(m.pickWordOfDay(deck, vnDate())); }
+    }).catch(() => {});
     return () => { live = false; };
   }, [level]);
-  if (!word) return null;
+  if (!word || !Illustration) return null;
   // A reading only helps when the word has kanji (ありがとう ございました needs none).
   const showReading = !!word.hiragana && /[\u3400-\u9fff々]/.test(word.kanji || '') && word.hiragana.replace(/\s/g, '') !== (word.kanji || '').replace(/\s/g, '');
   return (
@@ -86,7 +77,7 @@ export function WordOfDay({ level }: { level: JLPTLevel | 'BIZ' }) {
       </div>
       <div className="flex items-center gap-3">
         <div className="shrink-0 [&_.vocab-word-illustration]:m-0 [&_img]:w-20 [&_img]:h-20 [&_img]:rounded-xl [&_img]:bg-white">
-          <VocabularyIllustration item={word} />
+          <Illustration item={word} />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">

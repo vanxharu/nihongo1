@@ -1,10 +1,10 @@
-import { load } from 'cheerio';
 import type { ShadowingCue } from '../utils/shadowing.js';
 import { validShadowingTimings } from '../utils/shadowing.js';
 
 /** Preserve srv3 word onsets which youtube-transcript otherwise discards. */
-export function parseYouTubeWordCaptions(xml: string): ShadowingCue[] {
+export async function parseYouTubeWordCaptions(xml: string): Promise<ShadowingCue[]> {
   if (!xml.includes('<timedtext') || xml.length > 2_000_000) return [];
+  const { load } = await import('cheerio'); // loaded on use: cheerio adds ~80 ms to every API cold start
   const $ = load(xml, { xml: true });
   const cues: ShadowingCue[] = [];
   $('body > p').each((_, element) => {

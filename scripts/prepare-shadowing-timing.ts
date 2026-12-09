@@ -10,7 +10,7 @@ for (const video of SHADOWING_VIDEOS) {
   const id = video.youtube_video_id;
   const path = `.shadowing-work/prepared/${id}.json`;
   const packet = JSON.parse(await readFile(path, 'utf8'));
-  const native = parseYouTubeWordCaptions(await readFile(`.shadowing-work/${id}.ja.srv3`, 'utf8'));
+  const native = await parseYouTubeWordCaptions(await readFile(`.shadowing-work/${id}.ja.srv3`, 'utf8'));
   if (!native.length) throw new Error(`${id}: thiếu phụ đề gốc`);
   let matched = 0;
   for (const cue of packet.cues as ShadowingCue[]) {

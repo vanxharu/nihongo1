@@ -19498,8 +19498,7 @@ __export(server_exports, {
   generateGeminiContentWithFallback: () => generateGeminiContentWithFallback,
   getActiveAIProvider: () => getActiveAIProvider,
   getActiveOpenAIApiKey: () => getActiveOpenAIApiKey,
-  getActiveOpenAIModel: () => getActiveOpenAIModel,
-  getOpenAIClient: () => getOpenAIClient
+  getActiveOpenAIModel: () => getActiveOpenAIModel
 });
 module.exports = __toCommonJS(server_exports);
 
@@ -95704,9 +95703,7 @@ var import_dotenv = __toESM(require("dotenv"), 1);
 var import_path = __toESM(require("path"), 1);
 var import_fs = __toESM(require("fs"), 1);
 var import_axios = __toESM(require("axios"), 1);
-var cheerio = __toESM(require("cheerio"), 1);
 var import_genai2 = require("@google/genai");
-var import_openai = __toESM(require("openai"), 1);
 
 // src/server/translateGrade.ts
 var clip = (s, n) => String(s ?? "").trim().slice(0, n);
@@ -96538,10 +96535,10 @@ function readingHit(tk, lookup2) {
 }
 
 // src/server/shadowingNativeTiming.ts
-var import_cheerio = require("cheerio");
-function parseYouTubeWordCaptions(xml) {
+async function parseYouTubeWordCaptions(xml) {
   if (!xml.includes("<timedtext") || xml.length > 2e6) return [];
-  const $ = (0, import_cheerio.load)(xml, { xml: true });
+  const { load } = await import("cheerio");
+  const $ = load(xml, { xml: true });
   const cues = [];
   $("body > p").each((_, element) => {
     const p = $(element);
@@ -96669,7 +96666,7 @@ async function loadJapaneseCaptions(videoId) {
         if (String(url).includes("/timedtext")) {
           const xml = await response.clone().text();
           if (/<p\s+t="\d+"\s+d="\d+"/.test(xml)) timeScale = 1e-3;
-          nativeCues = parseYouTubeWordCaptions(xml);
+          nativeCues = await parseYouTubeWordCaptions(xml);
         }
         return response;
       }
@@ -97035,6 +97032,33 @@ async function adminCatalogDelete(req, res) {
   } catch {
     return res.status(503).json({ error: "Ch\u01B0a xo\xE1 \u0111\u01B0\u1EE3c video." });
   }
+}
+
+// src/utils/vocabSymbols.ts
+function cleanVocabSymbols(str2) {
+  if (!str2) return "";
+  let text2 = str2.trim();
+  const colMatch = text2.match(/^([^［\[（(「〈《〔【〖『]+)[［\[（(「〈《〔【〖『]([^］\]））」〉》〕】〗』]*[～~〜〰][^］\]））」〉》〕】〗』]*)[］\]））」〉》〕】〗』]/);
+  if (colMatch) {
+    text2 = colMatch[1].trim();
+  }
+  text2 = text2.replace(/[［\[「〈《〔【〖『]お[］\]」〉》〕】〗』]/g, "\u304A").replace(/[［\[「〈《〔【〖『]ご[］\]」〉》〕】〗』]/g, "\u3054");
+  text2 = text2.replace(/[［\[「〈《〔【〖『](どうぞ|ご|お|どうも)[］\]」〉》〕】〗』]/g, "$1");
+  text2 = text2.replace(/[［\[「〈《〔【〖『](お願いします|ございます|ください)[］\]」〉》〕】〗』]/g, "$1");
+  const parenMatch = text2.match(/^([^（(［\[「〈《〔【〖『]+)[（(［\[「〈《〔【〖『]([^）)］\]」〉》〕】〗』]+)[）)］\]」〉》〕】〗』]/);
+  if (parenMatch) {
+    text2 = parenMatch[1].trim();
+  }
+  if (text2.includes("\uFF0F") || text2.includes("/")) {
+    const parts = text2.split(/[／\/]/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) {
+      text2 = parts[0];
+    }
+  }
+  let cleaned = text2.replace(/[\[\]［］()（）{}＜＞<>「」〈〉《》〔〕【】〖〗『』~～〜〰]/g, "");
+  cleaned = cleaned.replace(/^ー/, "");
+  cleaned = cleaned.replace(/([\u3040-\u30ff\u4e00-\u9faf])\s+([\u3040-\u30ff\u4e00-\u9faf])/g, "$1$2");
+  return cleaned.replace(/\s+/g, " ").trim();
 }
 
 // src/utils/japaneseUtils.ts
@@ -99591,31 +99615,6 @@ if (typeof window !== "undefined") window.setTimeout(() => {
   else run();
 }, 4e3);
 else void loadTangoN4Keywords();
-function cleanVocabSymbols(str2) {
-  if (!str2) return "";
-  let text2 = str2.trim();
-  const colMatch = text2.match(/^([^［\[（(「〈《〔【〖『]+)[［\[（(「〈《〔【〖『]([^］\]））」〉》〕】〗』]*[～~〜〰][^］\]））」〉》〕】〗』]*)[］\]））」〉》〕】〗』]/);
-  if (colMatch) {
-    text2 = colMatch[1].trim();
-  }
-  text2 = text2.replace(/[［\[「〈《〔【〖『]お[］\]」〉》〕】〗』]/g, "\u304A").replace(/[［\[「〈《〔【〖『]ご[］\]」〉》〕】〗』]/g, "\u3054");
-  text2 = text2.replace(/[［\[「〈《〔【〖『](どうぞ|ご|お|どうも)[］\]」〉》〕】〗』]/g, "$1");
-  text2 = text2.replace(/[［\[「〈《〔【〖『](お願いします|ございます|ください)[］\]」〉》〕】〗』]/g, "$1");
-  const parenMatch = text2.match(/^([^（(［\[「〈《〔【〖『]+)[（(［\[「〈《〔【〖『]([^）)］\]」〉》〕】〗』]+)[）)］\]」〉》〕】〗』]/);
-  if (parenMatch) {
-    text2 = parenMatch[1].trim();
-  }
-  if (text2.includes("\uFF0F") || text2.includes("/")) {
-    const parts = text2.split(/[／\/]/).map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) {
-      text2 = parts[0];
-    }
-  }
-  let cleaned = text2.replace(/[\[\]［］()（）{}＜＞<>「」〈〉《》〔〕【】〖〗『』~～〜〰]/g, "");
-  cleaned = cleaned.replace(/^ー/, "");
-  cleaned = cleaned.replace(/([\u3040-\u30ff\u4e00-\u9faf])\s+([\u3040-\u30ff\u4e00-\u9faf])/g, "$1$2");
-  return cleaned.replace(/\s+/g, " ").trim();
-}
 function sanitizeVocabItem(item) {
   if (!item) return item;
   let kanji = item.kanji ? cleanVocabSymbols(item.kanji) : item.kanji;
@@ -100900,19 +100899,6 @@ function getActiveOpenAIModel() {
 }
 function getActiveAIProvider() {
   return activeAIConfig.provider || "chatgpt";
-}
-var openaiClientInstance = null;
-var currentClientKey = "";
-function getOpenAIClient() {
-  const apiKey = getActiveOpenAIApiKey();
-  if (!apiKey) {
-    throw new Error("OPENAI_API_KEY_MISSING");
-  }
-  if (!openaiClientInstance || currentClientKey !== apiKey) {
-    openaiClientInstance = new import_openai.default({ apiKey });
-    currentClientKey = apiKey;
-  }
-  return openaiClientInstance;
 }
 async function callOpenAIGPT(options) {
   return callLLM({ prompt: options.prompt, systemInstruction: options.systemInstruction, json: options.jsonMode });
@@ -103894,6 +103880,7 @@ app.get("/api/kanji-strokes", async (req, res) => {
     if (!svgData) {
       return res.status(404).json({ error: "Kanji stroke data not found", character: targetChar });
     }
+    const cheerio = await import("cheerio");
     const $ = cheerio.load(svgData, { xmlMode: true });
     const strokes = [];
     const strokePaths = $('g[id*="StrokePaths"] path').length > 0 ? $('g[id*="StrokePaths"] path') : $('path[id*="-s"]').length > 0 ? $('path[id*="-s"]') : $("path");
@@ -104980,8 +104967,6 @@ app.post("/api/ai/config", requireAuth, requireAdmin, async (req, res) => {
       activeAIConfig.provider = provider;
     }
     activeAIConfig.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    openaiClientInstance = null;
-    currentClientKey = "";
     await writeRecord("server_settings", "ai-config", activeAIConfig);
     const key = getActiveOpenAIApiKey();
     const maskedKey = key ? key.length > 10 ? `${key.substring(0, 7)}...${key.substring(key.length - 4)}` : "********" : "";
@@ -105011,7 +104996,8 @@ app.post("/api/ai/test", requireAuth, requireAdmin, async (req, res) => {
         error: "Ch\u01B0a c\xF3 API Key OpenAI \u0111\u1EC3 ki\u1EC3m tra. Vui l\xF2ng nh\u1EADp OpenAI API Key."
       });
     }
-    const tempClient = new import_openai.default({ apiKey: testKey });
+    const { default: OpenAI } = await import("openai");
+    const tempClient = new OpenAI({ apiKey: testKey });
     const completion = await tempClient.chat.completions.create({
       model: testModel,
       messages: [
@@ -105541,8 +105527,7 @@ var server_default = app;
   generateGeminiContentWithFallback,
   getActiveAIProvider,
   getActiveOpenAIApiKey,
-  getActiveOpenAIModel,
-  getOpenAIClient
+  getActiveOpenAIModel
 });
 /**
  * @license
