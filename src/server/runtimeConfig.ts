@@ -17,9 +17,10 @@ export const RUNTIME_KEYS = [
   { key: 'BANK_ID', group: 'Ngân hàng', secret: false },
   { key: 'BANK_ACCOUNT', group: 'Ngân hàng', secret: false },
   { key: 'BANK_ACCOUNT_NAME', group: 'Ngân hàng', secret: false },
-  { key: 'CRON_SECRET', group: 'Lịch gửi mail', secret: true },
+  // Vercel Cron gửi header từ biến Vercel, nên CRON_SECRET chỉ xem trạng thái, không ghi đè ở đây.
+  { key: 'CRON_SECRET', group: 'Lịch gửi mail', secret: true, readOnly: true },
 ] as const;
-const KEYS = new Set<string>(RUNTIME_KEYS.map(k => k.key));
+const KEYS = new Set<string>(RUNTIME_KEYS.filter(k => !('readOnly' in k)).map(k => k.key));
 const DOC = 'runtime-env';
 
 const original: Record<string, string | undefined> = Object.fromEntries(RUNTIME_KEYS.map(k => [k.key, process.env[k.key]]));
@@ -46,9 +47,9 @@ const mask = (v: string) => v.length <= 8 ? '••••' : `••••${v.sl
 
 /** Trạng thái cho trang admin: khóa bí mật chỉ trả về dạng che, không bao giờ trả đủ. */
 export function runtimeConfigView() {
-  return RUNTIME_KEYS.map(({ key, group, secret }) => {
+  return RUNTIME_KEYS.map(({ key, group, secret, ...rest }) => {
     const v = process.env[key] || '';
-    return { key, group, secret, source: overrides[key] ? 'admin' : v ? 'env' : '', value: !v ? '' : secret ? mask(v) : v };
+    return { key, group, secret, readOnly: 'readOnly' in rest, source: overrides[key] ? 'admin' : v ? 'env' : '', value: !v ? '' : secret ? mask(v) : v };
   });
 }
 

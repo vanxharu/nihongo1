@@ -694,9 +694,45 @@ function SystemStatus({ token }: { token: string | null | undefined }) {
   );
 }
 
-type ConfigItem = { key: string; group: string; secret: boolean; source: '' | 'env' | 'admin'; value: string };
+type ConfigItem = { key: string; group: string; secret: boolean; readOnly?: boolean; source: '' | 'env' | 'admin'; value: string };
+// Nhãn tiếng Việt + gợi ý cho từng ô cấu hình (khóa vẫn hiện nhỏ bên dưới để đối chiếu với Vercel).
+const CONFIG_META: Record<string, { label: string; hint?: string; placeholder?: string; link?: string }> = {
+  GROQ_API_KEY: { label: 'Khóa Groq', link: 'https://console.groq.com/keys', placeholder: 'gsk_…' },
+  GEMINI_API_KEY: { label: 'Khóa Gemini', link: 'https://aistudio.google.com/apikey', placeholder: 'AIza…' },
+  OPENAI_API_KEY: { label: 'Khóa OpenAI', link: 'https://platform.openai.com/api-keys', placeholder: 'sk-…' },
+  ANTHROPIC_API_KEY: { label: 'Khóa Claude', link: 'https://console.anthropic.com/settings/keys', placeholder: 'sk-ant-…' },
+  SUPADATA_API_KEY: { label: 'Khóa Supadata', link: 'https://supadata.ai' },
+  ADMIN_EMAILS: { label: 'Email quản trị', placeholder: 'a@gmail.com, b@gmail.com', hint: 'Nhiều email cách nhau dấu phẩy.' },
+  SMTP_HOST: { label: 'Máy chủ SMTP', placeholder: 'smtp.gmail.com' },
+  SMTP_PORT: { label: 'Cổng', placeholder: '587' },
+  SMTP_USER: { label: 'Email gửi', placeholder: 'ban@gmail.com' },
+  SMTP_PASS: { label: 'Mật khẩu ứng dụng', hint: 'Gmail: tạo mật khẩu ứng dụng 16 ký tự (cần bật xác minh 2 bước), không dùng mật khẩu đăng nhập.', link: 'https://myaccount.google.com/apppasswords' },
+  MAIL_FROM: { label: 'Tên người gửi', placeholder: 'Nihongo <ban@gmail.com>', hint: 'Để trống thì dùng Email gửi.' },
+  BANK_ID: { label: 'Ngân hàng', hint: 'Gõ tên hoặc chọn trong danh sách; lưu mã BIN VietQR.' },
+  BANK_ACCOUNT: { label: 'Số tài khoản', placeholder: '0123456789' },
+  BANK_ACCOUNT_NAME: { label: 'Tên chủ tài khoản', placeholder: 'NGUYEN VAN A', hint: 'Tự viết hoa, bỏ dấu như trên thẻ.' },
+  CRON_SECRET: { label: 'Mã bí mật lịch gửi mail', hint: 'Vercel Cron đọc mã này từ biến môi trường Vercel, nên phải đặt ở Vercel (Settings → Environment Variables), rồi Redeploy.' },
+};
+const SMTP_PRESETS = [
+  { name: 'Gmail', host: 'smtp.gmail.com', port: '587' },
+  { name: 'Outlook / Hotmail', host: 'smtp.office365.com', port: '587' },
+  { name: 'Zoho Mail', host: 'smtp.zoho.com', port: '465' },
+  { name: 'Brevo', host: 'smtp-relay.brevo.com', port: '587' },
+];
+// Mã BIN VietQR (https://api.vietqr.io/v2/banks).
+const VIETQR_BANKS: [string, string][] = [
+  ['970436', 'Vietcombank'], ['970415', 'VietinBank'], ['970418', 'BIDV'], ['970405', 'Agribank'], ['970407', 'Techcombank'],
+  ['970422', 'MB Bank'], ['970416', 'ACB'], ['970432', 'VPBank'], ['970423', 'TPBank'], ['970403', 'Sacombank'],
+  ['970441', 'VIB'], ['970443', 'SHB'], ['970437', 'HDBank'], ['970426', 'MSB'], ['970448', 'OCB'],
+  ['970440', 'SeABank'], ['970431', 'Eximbank'], ['970449', 'LPBank'], ['970428', 'Nam A Bank'], ['970454', 'Bản Việt (Timo)'], ['546034', 'Cake by VPBank'],
+];
+const bankName = (id: string) => VIETQR_BANKS.find(([bin]) => bin === id)?.[1];
+const upperNoMarks = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toUpperCase();
+const randomSecret = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
+
 /** Sửa khóa API / SMTP / ngân hàng: lưu ở máy chủ (Firestore), ghi đè biến Vercel; khóa bí mật chỉ hiện dạng che. */
 function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; onSaved: () => void }) {
+  const email = useAuth().user?.email || '';
   const [items, setItems] = useState<ConfigItem[]>([]);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -714,10 +750,49 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
     finally { setBusy(false); }
   };
   useEffect(() => { void call('GET'); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (k: string, v: string) => setDraft(d => ({ ...d, [k]: v }));
   const changed = Object.keys(draft).filter(k => draft[k].trim());
   const groups = [...new Set(items.map(i => i.group))];
+  const copySecret = async () => {
+    const v = randomSecret();
+    try { await navigator.clipboard.writeText(v); setMsg('Đã tạo và sao chép mã mới. Dán vào biến CRON_SECRET trên Vercel rồi Redeploy.'); }
+    catch { setMsg(`Mã mới (sao chép tay): ${v}`); }
+  };
+  const field = (i: ConfigItem) => {
+    const m = CONFIG_META[i.key] || { label: i.key };
+    const shown = i.key === 'BANK_ID' && i.value ? `${bankName(i.value) || i.value}` : i.value;
+    const input = i.readOnly
+      ? <button type="button" onClick={() => void copySecret()} className="justify-self-start px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">Tạo mã ngẫu nhiên & sao chép</button>
+      : <input id={`cfg-${i.key}`} type={i.secret ? 'password' : 'text'} autoComplete="off" spellCheck={false}
+          list={i.key === 'BANK_ID' ? 'cfg-banks' : undefined}
+          inputMode={i.key === 'SMTP_PORT' || i.key === 'BANK_ACCOUNT' ? 'numeric' : undefined}
+          value={draft[i.key] ?? ''}
+          onChange={e => set(i.key, i.key === 'BANK_ACCOUNT_NAME' ? upperNoMarks(e.target.value) : e.target.value)}
+          placeholder={shown ? `${shown}${i.source === 'env' ? '  (từ Vercel)' : ''}` : m.placeholder || 'Chưa cấu hình'}
+          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-sm bg-transparent" />;
+    return (
+      <div key={i.key} className="grid grid-cols-1 sm:grid-cols-[190px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
+        <label htmlFor={`cfg-${i.key}`} className="pt-1.5">
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <span aria-hidden className={`w-2 h-2 rounded-full shrink-0 ${i.source ? 'bg-emerald-500' : 'bg-rose-500'}`} />{m.label}
+          </span>
+          <span className="block pl-3.5 text-[10px] font-mono text-slate-400">{i.key}</span>
+        </label>
+        <div className="min-w-0 space-y-1">
+          {input}
+          {(m.hint || m.link) && <p className="text-[11px] text-slate-500">{m.hint} {m.link && <a href={m.link} target="_blank" rel="noreferrer" className="underline">Lấy ở đây</a>}</p>}
+        </div>
+        {i.readOnly
+          ? <span className="pt-1.5 text-[11px] text-slate-400 whitespace-nowrap">{i.source ? 'Đã đặt ở Vercel' : 'Chưa đặt ở Vercel'}</span>
+          : i.source === 'admin'
+          ? <button type="button" disabled={busy} onClick={() => void call('PUT', { [i.key]: '' })} className="pt-1.5 text-xs underline text-slate-500 cursor-pointer whitespace-nowrap">Dùng lại biến Vercel</button>
+          : <span className="pt-1.5 text-[11px] text-slate-400 whitespace-nowrap">{i.source === 'env' ? 'Vercel' : '—'}</span>}
+      </div>
+    );
+  };
   return (
-    <form className="bg-white border border-slate-100 rounded-2xl p-4 space-y-3" onSubmit={e => { e.preventDefault(); void call('PUT', Object.fromEntries(changed.map(k => [k, draft[k]]))); }}>
+    <form className="bg-white border border-slate-100 rounded-2xl p-4 space-y-4" onSubmit={e => { e.preventDefault(); void call('PUT', Object.fromEntries(changed.map(k => [k, draft[k]]))); }}>
+      <datalist id="cfg-banks">{VIETQR_BANKS.map(([bin, name]) => <option key={bin} value={bin}>{name}</option>)}</datalist>
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-slate-950">Khóa API & cấu hình</h3>
@@ -725,24 +800,22 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
         </div>
         <button type="submit" disabled={busy || !changed.length} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold cursor-pointer shrink-0">{busy ? 'Đang lưu…' : `Lưu${changed.length ? ` (${changed.length})` : ''}`}</button>
       </div>
-      {msg && <p role="status" className="text-xs text-slate-600">{msg}</p>}
+      {msg && <p role="status" className="text-xs text-slate-600 break-all">{msg}</p>}
       {groups.map(g => (
-        <fieldset key={g} className="space-y-1.5">
-          <legend className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">{g}</legend>
-          {items.filter(i => i.group === g).map(i => (
-            <div key={i.key} className="grid grid-cols-1 sm:grid-cols-[190px_minmax(0,1fr)_auto] items-center gap-2">
-              <label htmlFor={`cfg-${i.key}`} className="text-xs font-mono font-semibold text-slate-900 flex items-center gap-1.5">
-                <span aria-hidden className={`w-2 h-2 rounded-full ${i.source ? 'bg-emerald-500' : 'bg-rose-500'}`} />{i.key}
-              </label>
-              <input id={`cfg-${i.key}`} type={i.secret ? 'password' : 'text'} autoComplete="off" spellCheck={false}
-                value={draft[i.key] ?? ''} onChange={e => setDraft(d => ({ ...d, [i.key]: e.target.value }))}
-                placeholder={i.value ? `${i.value}${i.source === 'env' ? '  (từ Vercel)' : ''}` : 'Chưa cấu hình'}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-sm bg-transparent" />
-              {i.source === 'admin'
-                ? <button type="button" disabled={busy} onClick={() => void call('PUT', { [i.key]: '' })} className="text-xs underline text-slate-500 cursor-pointer whitespace-nowrap">Dùng lại biến Vercel</button>
-                : <span className="text-[11px] text-slate-400 whitespace-nowrap">{i.source === 'env' ? 'Vercel' : '—'}</span>}
+        <fieldset key={g} className="space-y-2.5">
+          <legend className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1.5">{g}</legend>
+          {g === 'Gửi mail' && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-slate-500">Dịch vụ:</span>
+              {SMTP_PRESETS.map(p => (
+                <button key={p.name} type="button" aria-pressed={draft.SMTP_HOST === p.host}
+                  // Chọn dịch vụ: điền sẵn máy chủ, cổng, email đang đăng nhập; chỉ còn dán mật khẩu ứng dụng.
+                  onClick={() => setDraft(d => ({ ...d, SMTP_HOST: p.host, SMTP_PORT: p.port, ...(email && { SMTP_USER: d.SMTP_USER || email, MAIL_FROM: d.MAIL_FROM || `Nihongo <${email}>` }) }))}
+                  className={`px-2.5 py-1 rounded-full border cursor-pointer ${draft.SMTP_HOST === p.host ? 'border-indigo-500 text-indigo-600 font-semibold' : 'border-slate-200 text-slate-600'}`}>{p.name}</button>
+              ))}
             </div>
-          ))}
+          )}
+          {items.filter(i => i.group === g).map(field)}
         </fieldset>
       ))}
     </form>
