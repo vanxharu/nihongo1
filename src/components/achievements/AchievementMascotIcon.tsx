@@ -62,9 +62,9 @@ function Glyph({ metric }: { metric: string }) {
   }
 }
 
-// Real mascot poses in /mascot/shiba-journey-atlas.webp (5 cols x 4 rows):
-// 0 book+wave 1 writing 2 headphones 3 reading 4 thinking 5 cheer 6 thumbs-up 7 question 8 trophy 9 flag
-// 10 calligraphy 11 cards 12 puzzle 13 running 14 crown 15 hooray 16 sleepy 17 sakura 18 Fuji explorer 19 zen
+// Poko poses in /mascot/poko-atlas.webp (5 cols x 4 rows), same slots as /mascot/poses/<i>.webp:
+// 0 flag+JLPT 1 reading 2 headphones 3 reading 4 thinking 5 やった 6 fish 7 むり 8 samurai 9 flag
+// 10 reading 11 がんばるぞ 12 thinking 13 flag 14 samurai 15 がんばるぞ 16 collapsed 17 fish 18 walking away 19 headphones
 // Ten poses per achievement track, ordered by rank: the mascot's gesture changes as the goal gets harder.
 const TRACK_POSES: Record<string, number[]> = {
   days: [16, 0, 4, 6, 17, 13, 18, 5, 8, 14],
@@ -123,7 +123,7 @@ export const AchievementMascotIcon: React.FC<MascotIconProps> = ({
         <g clipPath={`url(#c-${uid})`}>
           <g opacity=".22" transform="translate(52 6) scale(.5)"><Glyph metric={metric} /></g>
           <svg x="12" y="6" width="76" height="76" viewBox={`${col * CW + pad} ${row * CH + pad} ${CW - 2 * pad} ${CH - 2 * pad}`} preserveAspectRatio="xMidYMid meet">
-            <image href="/mascot/shiba-journey-atlas.webp" width="1402" height="1122" />
+            <image href="/mascot/poko-atlas.webp" width="1402" height="1122" />
           </svg>
         </g>
         <path d={frame} transform="translate(7 7) scale(.86)" fill="none" stroke="#fff" strokeWidth="1.6" />

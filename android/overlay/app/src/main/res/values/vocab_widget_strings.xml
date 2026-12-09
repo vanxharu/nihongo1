@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_label">Từ vựng NihonGo!</string>
+    <string name="widget_label">Từ vựng PokoNihongo</string>
     <string name="widget_title">Từ vựng</string>
     <string name="widget_next">Từ khác</string>
     <string name="widget_settings">Cài đặt widget và thông báo</string>

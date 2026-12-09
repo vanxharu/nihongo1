@@ -8,27 +8,19 @@ interface Props {
 }
 
 const webp: Record<MascotState, string> = {
-  idle:      '/mascot-idle.webp',
-  correct:   '/mascot-celebrate.webp',
-  wrong:     '/mascot-writing.webp',
-  surrender: '/mascot-wink.webp',
-  thinking:  '/mascot-thinking.webp',
+  idle:      '/mascot/poko/hero.webp',
+  correct:   '/mascot/poko/yatta.webp',
+  wrong:     '/mascot/poko/e.webp',
+  surrender: '/mascot/poko/muri.webp',
+  thinking:  '/mascot/poko/question.webp',
 };
 
-const png: Record<MascotState, string> = {
-  idle:      '/mascot-idle.png',
-  correct:   '/mascot-celebrate.png',
-  wrong:     '/mascot-writing.png',
-  surrender: '/mascot-wink.png',
-  thinking:  '/mascot-thinking.png',
-};
 
 export default function ShibaMascot({ state, size = 120 }: Props) {
   return (
     <picture>
-      <source srcSet={webp[state]} type="image/webp" />
       <img
-        src={png[state]}
+        src={webp[state]}
         alt={`mascot-${state}`}
         width={size}
         height={size}

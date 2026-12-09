@@ -49,7 +49,7 @@ if (manifest.includes('VocabWidgetProvider')) {
     .map((p) => `    <uses-permission android:name="${p}" />\n`).join('');
   manifest = manifest.replace(/(<application[\s>])/, `${permissions}$1`);
   const components = `
-        <!-- NihonGo!: "Từ vựng hôm nay" home-screen widget -->
+        <!-- PokoNihongo: "Từ vựng hôm nay" home-screen widget -->
         <receiver android:name=".VocabWidgetProvider" android:exported="false" android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -57,7 +57,7 @@ if (manifest.includes('VocabWidgetProvider')) {
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/vocab_widget_info" />
         </receiver>
-        <!-- NihonGo!: daily vocabulary notification (20:00) -->
+        <!-- PokoNihongo: daily vocabulary notification (20:00) -->
         <receiver android:name=".DailyWord" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -65,7 +65,7 @@ if (manifest.includes('VocabWidgetProvider')) {
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
-        <!-- NihonGo!: widget + notification settings (also the widget's configuration screen) -->
+        <!-- PokoNihongo: widget + notification settings (also the widget's configuration screen) -->
         <activity android:name=".SettingsActivity" android:exported="true" android:label="@string/settings_title"
             android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>

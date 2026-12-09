@@ -1,8 +1,8 @@
 {
   "packageId": "app.nihongo.study",
   "host": "nihongojlpt.vercel.app",
-  "name": "NihonGo! - Học tiếng Nhật",
-  "launcherName": "NihonGo!",
+  "name": "PokoNihongo - Học tiếng Nhật",
+  "launcherName": "PokoNihongo",
   "display": "standalone",
   "themeColor": "#F36A78",
   "themeColorDark": "#0F172A",
@@ -20,8 +20,8 @@
     "path": "./nihongo-release.jks",
     "alias": "nihongo"
   },
-  "appVersionName": "1.4.0",
-  "appVersionCode": 6,
+  "appVersionName": "1.5.0",
+  "appVersionCode": 7,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://nihongojlpt.vercel.app/manifest.json",

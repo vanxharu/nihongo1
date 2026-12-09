@@ -44,7 +44,7 @@ export interface ShibaMascotProps extends Omit<MascotProps, 'pose' | 'state'> {
 
 /**
  * ShibaMascot Component
- * Powered by the official Nihon Shiba mascot image assets
+ * Powered by the official Poko mascot image assets
  */
 export default function ShibaMascot({
   pose = 'waving',
@@ -102,7 +102,7 @@ export function MascotEmptyState({
         fallback={<Mascot state="thinking" size="lg" animated={true} />}
       />
       <p className="mt-1 text-sm font-bold text-[#1F2639]">Chưa có dữ liệu ở đây nè!</p>
-      <p className="text-xs text-[#786D5E]">Nihon Shiba đang tìm kiếm cùng bạn 🔍</p>
+      <p className="text-xs text-[#786D5E]">Poko đang tìm kiếm cùng bạn 🔍</p>
       <h4 className="mt-4 text-base sm:text-lg font-black text-[#1F2639]">
         {title}
       </h4>

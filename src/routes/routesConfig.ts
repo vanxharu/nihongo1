@@ -1,5 +1,5 @@
 /**
- * Central routing configuration and utilities for NihonGo!
+ * Central routing configuration and utilities for PokoNihongo
  */
 
 export interface NavRouteItem {
@@ -222,5 +222,5 @@ export function getRoutePageTitle(pathname: string): { title: string; subtitle?:
     return { title: 'Quản trị hệ thống', subtitle: 'Bảng điều khiển quản trị viên' };
   }
 
-  return { title: 'Học tiếng Nhật', subtitle: 'Ứng dụng học tiếng Nhật NihonGo!' };
+  return { title: 'Học tiếng Nhật', subtitle: 'Ứng dụng học tiếng Nhật PokoNihongo' };
 }

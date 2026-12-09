@@ -534,7 +534,7 @@ export const JlptModernExamView: React.FC<JlptModernExamViewProps> = ({
               <h3 className="text-lg font-black text-[#1F2639]">Xác nhận nộp bài thi JLPT</h3>
               <p className="text-xs text-[#786D5E]">
                 {activeQuestions.length - answeredCount > 0
-                  ? 'Nihon Shiba nhắc bạn kiểm tra kỹ trước khi bấm nộp bài nhé!'
+                  ? 'Poko nhắc bạn kiểm tra kỹ trước khi bấm nộp bài nhé!'
                   : 'Bạn đã hoàn thành tất cả câu hỏi! Hãy cùng xem kết quả thi nhé.'}
               </p>
             </div>

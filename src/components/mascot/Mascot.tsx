@@ -43,13 +43,13 @@ export interface MascotProps {
   alt?: string;
 }
 
-// Map any state/pose to the corresponding official Nihon Shiba asset
+// Map any state/pose to the corresponding official Poko asset
 export function getMascotAssetUrl(stateOrPose: MascotState | string = 'default'): string {
-  // One ~22 KB image per pose, cut from the 436 KB atlas (public/mascot/shiba-journey-atlas.webp).
+  // One ~22 KB image per pose, cut from the Poko sticker sheet (assets/brand/poko-sticker-sheet.png).
   return `/mascot/poses/${getMascotPoseIndex(stateOrPose)}.webp`;
 }
 export function getMascotPoseIndex(pose: string): number {
-  const poses: Record<string, number> = { learning:1, study:1, studying:1, typing:1, listening:2, reading:3, thinking:4, curious:4, success:5, celebration:5, celebrating:5, joy:5, happy:6, encourage:6, winking:6, wrong_answer:7, warning:7, empty:7, empty_state:7, achievement:8, trophy:8, flag:9, 'level-up':14, walking:13, adventure:18 };
+  const poses: Record<string, number> = { learning:1, study:1, studying:1, typing:1, listening:2, reading:3, thinking:4, curious:4, success:5, celebration:5, celebrating:5, joy:5, happy:6, encourage:6, winking:6, wrong_answer:20, surprised:20, warning:7, empty:7, empty_state:7, achievement:8, trophy:8, flag:9, 'level-up':14, walking:13, adventure:18 };
   return poses[pose] ?? 0;
 }
 
@@ -73,7 +73,7 @@ export const Mascot: React.FC<MascotProps> = ({
   onClick,
   showBackdrop = false,
   showUploadOption = false,
-  alt = 'Nihon Shiba Mascot'
+  alt = 'Poko Mascot'
 }) => {
   const activeState = (state || pose || 'default') as MascotState;
   const primaryUrl = getMascotAssetUrl(activeState);
@@ -155,8 +155,8 @@ export const Mascot: React.FC<MascotProps> = ({
   }, [activeState]);
 
   const handleImageError = () => {
-    if (imgSrc !== '/brand/nihon-shiba-2026-corrected.svg') {
-      setImgSrc('/brand/nihon-shiba-2026-corrected.svg');
+    if (imgSrc !== '/brand/poko-512.webp') {
+      setImgSrc('/brand/poko-512.webp');
     } else {
       setHasError(true);
     }
@@ -231,7 +231,7 @@ export const Mascot: React.FC<MascotProps> = ({
           </div>
         )}
 
-        {/* The Official Nihon Shiba Mascot Image Asset */}
+        {/* The Official Poko Mascot Image Asset */}
         {animated && <span className="mascot-shadow" aria-hidden />}
         {sparks.map((k, i) => <span key={k} className="mascot-spark" style={{ left: `${30 + i * 14}%`, top: '20%', ['--dx' as any]: `${(i - 1.5) * 10}px` }} aria-hidden>{['✨', '🌸', '⭐', '✨'][i]}</span>)}
         <div className={`relative z-10 w-full h-full flex items-center justify-center`}>
@@ -244,13 +244,13 @@ export const Mascot: React.FC<MascotProps> = ({
               draggable={false}
               alt={alt}
               className={animated ? 'shiba-sprite-image' : ''}
-              style={imgSrc === '/mascot/shiba-journey-atlas.webp' ? { position:'absolute', width:'500%', height:'400%', maxWidth:'none', left:`${-(poseIdx % 5) * 100}%`, top:`${-Math.floor(poseIdx / 5) * 100}%`, objectFit:'fill' } : { width:'100%', height:'100%', objectFit:'contain' }}
+              style={imgSrc === '/mascot/poko-atlas.webp' ? { position:'absolute', width:'500%', height:'400%', maxWidth:'none', left:`${-(poseIdx % 5) * 100}%`, top:`${-Math.floor(poseIdx / 5) * 100}%`, objectFit:'fill' } : { width:'100%', height:'100%', objectFit:'contain' }}
               onError={handleImageError}
               referrerPolicy="no-referrer"
             /></span>
           ) : (
             <img
-              src="/brand/nihon-shiba-512.webp"
+              src="/brand/poko-512.webp"
               alt={alt}
               className="w-full h-full object-contain drop-shadow-md"
               referrerPolicy="no-referrer"

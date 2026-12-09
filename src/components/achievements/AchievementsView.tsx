@@ -120,7 +120,7 @@ export const AchievementsView: React.FC<Props> = ({ userProfile, onBack }) => {
         </nav>
         <div className="collection-results">
           <span>{items.length} huy hiệu</span>
-          <span>20 tư thế Shiba · 5 kiểu huy chương</span>
+          <span>20 tư thế Poko · 5 kiểu huy chương</span>
         </div>
         <div className="collection-grid">
           {items.map((item) => (
@@ -222,7 +222,7 @@ export const AchievementsView: React.FC<Props> = ({ userProfile, onBack }) => {
               className="badge-dialog-done"
               onClick={() => setSelected(null)}
             >
-              Cùng Shiba tiếp tục hành trình
+              Cùng Poko tiếp tục hành trình
             </button>
           </div>
         </div>

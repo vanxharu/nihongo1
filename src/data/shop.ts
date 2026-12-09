@@ -19,7 +19,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'accent_ocean', name: 'Màu Biển', price: 2000, kind: 'accent', icon: '🟦' },
   { id: 'accent_fuji', name: 'Màu Hoa Fuji', price: 2000, kind: 'accent', icon: '🟪' },
   { id: 'accent_mikan', name: 'Màu Quýt', price: 2000, kind: 'accent', icon: '🟧' },
-  // Phụ kiện cho Shiba
+  // Phụ kiện cho Poko
   { id: 'shiba_ribbon', name: 'Nơ', price: 1000, kind: 'shiba', icon: '🎀' },
   { id: 'shiba_sakura', name: 'Hoa anh đào', price: 1000, kind: 'shiba', icon: '🌸' },
   { id: 'shiba_glasses', name: 'Kính râm', price: 1500, kind: 'shiba', icon: '🕶️' },
@@ -27,7 +27,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'shiba_crown', name: 'Vương miện', price: 3000, kind: 'shiba', icon: '👑' },
 ];
 export const COSMETIC_SLOTS: { slot: CosmeticSlot; label: string }[] = [
-  { slot: 'frame', label: 'Khung avatar' }, { slot: 'accent', label: 'Màu giao diện' }, { slot: 'shiba', label: 'Phụ kiện Shiba' },
+  { slot: 'frame', label: 'Khung avatar' }, { slot: 'accent', label: 'Màu giao diện' }, { slot: 'shiba', label: 'Phụ kiện Poko' },
 ];
 
 type Wallet = { coins?: number; streakFreezes?: number; ownedItems?: string[]; equipped?: Equipped };

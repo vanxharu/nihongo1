@@ -59,7 +59,7 @@ export default function StreakCelebration() {
             ngày liên tiếp!
           </motion.p>
           <motion.p className="mt-1 text-sm text-slate-300" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }}>
-            Giữ lửa nhé, mai gặp lại 🐕
+            Giữ lửa nhé, mai gặp lại 🐧
           </motion.p>
         </motion.div>
       )}

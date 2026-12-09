@@ -280,7 +280,7 @@ export default function App() {
   // The newest profile, including XP given since the last render: rewards that arrive back to back
   // (two quick answers, XP then an exam result) must add up instead of overwriting each other.
   const money = useMoney();
-  // Đồ trang trí đang dùng → thuộc tính trên <html>, CSS trong brandTheme.css vẽ khung avatar, màu nhấn, phụ kiện Shiba.
+  // Đồ trang trí đang dùng → thuộc tính trên <html>, CSS trong brandTheme.css vẽ khung avatar, màu nhấn, phụ kiện Poko.
   const eq = activeProfile.equipped;
   useEffect(() => {
     const d = document.documentElement.dataset;
@@ -569,9 +569,9 @@ export default function App() {
 
     if (isLevelUp || justCompleted) playMilestoneChime();
     const message = isLevelUp
-      ? `Lên cấp ${newLevelInfo.level}! Shiba mở tiệc mochi 🍡`
-      : justCompleted ? 'Đủ 50 XP hôm nay! Shiba vẫy đuôi ăn mừng 🐕'
-      : bonusXp > 0 ? `Có thêm ${bonusXp} XP thưởng chuỗi ngày! 🐾` : '';
+      ? `Lên cấp ${newLevelInfo.level}! Poko mở tiệc mochi 🍡`
+      : justCompleted ? 'Đủ 50 XP hôm nay! Poko vỗ cánh ăn mừng 🐧'
+      : bonusXp > 0 ? `Có thêm ${bonusXp} XP thưởng chuỗi ngày! 🐧` : '';
     if (coinGain) toast(`+${money.format(coinGain)} thưởng 💴`);
     window.dispatchEvent(new CustomEvent('nihongo:xp-earned', { detail: { amount: totalXp, message } }));
     if (streakUp) window.dispatchEvent(new CustomEvent('nihongo:streak-up', { detail: { streak: updatedStreak } }));

@@ -24,6 +24,6 @@ export default function StudyExperienceHero({ kind, level, count, completed, onH
         <button type="button" onClick={onHistory}>{completed} {exam ? 'lượt làm bài' : 'bài trong lịch sử'} <ArrowUpRight size={15} /></button>
       </div>
     </div>
-    <div className="study-hero-mascot" aria-hidden="true"><span className="study-orbit" /><ShibaMascot pose={exam ? 'cheering' : 'reading'} size="lg" /><span className="study-mascot-note">{exam ? 'Mỗi lần luyện, một bước tiến.' : 'Cùng Shiba khám phá nhé!'}</span></div>
+    <div className="study-hero-mascot" aria-hidden="true"><span className="study-orbit" /><ShibaMascot pose={exam ? 'cheering' : 'reading'} size="lg" /><span className="study-mascot-note">{exam ? 'Mỗi lần luyện, một bước tiến.' : 'Cùng Poko khám phá nhé!'}</span></div>
   </header>;
 }
