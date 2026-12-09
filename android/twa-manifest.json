@@ -13,8 +13,8 @@
   "backgroundColor": "#0F172A",
   "enableNotifications": true,
   "startUrl": "/",
-  "iconUrl": "https://nihongojlpt.vercel.app/brand/poko-icon-512.png",
-  "maskableIconUrl": "https://nihongojlpt.vercel.app/brand/poko-icon-512.png",
+  "iconUrl": "https://nihongojlpt.vercel.app/icon-512.png",
+  "maskableIconUrl": "https://nihongojlpt.vercel.app/icon-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./nihongo-release.jks",
