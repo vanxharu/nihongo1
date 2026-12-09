@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { extendVip, vipActive, chargeForPlan, VIP_PLANS, LIFETIME } from '../src/data/vip';
+import { renderMail, defaultTemplate, MAIL_DEFS, MAIL_KEYS, bodyHtml } from '../src/data/mailTemplates';
+import { planDaily, deviceLabel, dueCards } from '../src/server/mailEvents';
+
+const now = new Date('2026-12-09T13:00:00Z'); // 20:00 giờ VN, thứ Tư
+
+test('VIP: gia hạn nối tiếp, hết hạn tính từ hôm nay, trọn đời giữ nguyên', () => {
+  assert.equal(extendVip({ isVip: true, vipUntil: '2026-12-19T00:00:00.000Z' }, 30, now), '2027-01-18T00:00:00.000Z');
+  assert.equal(extendVip({ isVip: true, vipUntil: '2026-12-01T00:00:00.000Z' }, 1, now), '2026-12-10T13:00:00.000Z');
+  assert.equal(extendVip({ isVip: true, vipUntil: LIFETIME }, 30, now), LIFETIME);
+  assert.equal(extendVip({}, 'lifetime', now), LIFETIME);
+  assert.equal(vipActive({ isVip: true, vipUntil: '2026-12-01T00:00:00.000Z' }, now), false);
+  assert.equal(vipActive({ isVip: true }, now), true); // VIP cũ do admin bật, không hạn
+});
+
+test('VIP: trừ tiền theo tỉ giá, cho thiếu tối đa 3%', () => {
+  const month = VIP_PLANS[0]; // 20.000 ₫ ở tỉ giá 170 = 118 ¥
+  assert.equal(chargeForPlan(200, month, 170), 118);
+  assert.equal(chargeForPlan(115, month, 170), 115);
+  assert.equal(chargeForPlan(100, month, 170), null);
+});
+
+test('mẫu mail: biến được escape, nhiều ngôn ngữ nối tiếp, đủ 3 ngôn ngữ cho mọi mẫu', () => {
+  for (const k of MAIL_KEYS) for (const l of ['vi', 'en', 'ja'] as const) assert.ok(MAIL_DEFS[k].text[l].subject && MAIL_DEFS[k].text[l].body, `${k}/${l}`);
+  const r = renderMail({ ...defaultTemplate('topup'), langs: ['vi', 'ja'] }, MAIL_DEFS.topup, { user: '<b>x</b>', amount: '100.000 ₫', code: 'NH1', balance: '5 ₫' }, { appUrl: 'https://a.vn' });
+  assert.ok(!r.html.includes('<b>x</b>') && r.html.includes('&lt;b&gt;x&lt;/b&gt;'));
+  assert.ok(r.html.indexOf('TIẾNG VIỆT') < r.html.indexOf('日本語'));
+  assert.equal(r.subject, 'Nạp tiền thành công 100.000 ₫ / チャージ完了：100.000 ₫');
+  assert.ok(r.html.includes('https://a.vn/nang-cap'));
+  assert.ok(!r.html.includes('Huỷ nhận')); // mail ví không có link huỷ
+  assert.match(bodyHtml('- a\n- **b**', {}), /<ul[^>]*><li>a<\/li><li><b>b<\/b><\/li><\/ul>/);
+  const plan = renderMail(defaultTemplate('vip_activated'), MAIL_DEFS.vip_activated, { plan: { vi: '1 năm', en: '1 year', ja: '1年' }, until: 'x', balance: 'y' }, { appUrl: 'https://a.vn' });
+  assert.ok(plan.subject.includes('1 năm'));
+});
+
+test('lịch mail hằng ngày: chuỗi, ôn bài, gọi quay lại, tổng kết, VIP', () => {
+  const due = JSON.stringify({ w1: { nextReviewDate: '2026-12-08T17:00:00.000Z' }, w2: { nextReviewDate: '2026-12-20T00:00:00.000Z' } });
+  const base = { email: 'a@b.vn', vocabStatus: due };
+  assert.deepEqual(dueCards(base, '2026-12-09'), ['w1']);
+  assert.equal(planDaily({ ...base, studyDays: '["2026-12-07","2026-12-08"]' }, now).learning, 'streak');
+  assert.equal(planDaily({ ...base, studyDays: '["2026-12-08"]' }, now).learning, 'review');
+  assert.equal(planDaily({ ...base, studyDays: '["2026-12-09"]' }, now).learning, undefined);
+  assert.equal(planDaily({ ...base, studyDays: '["2026-11-30"]' }, now).learning, 'winback');
+  assert.equal(planDaily({ ...base, studyDays: '["2026-11-30"]', mailLog: { winback: '2026-11-30' } }, now).learning, undefined);
+  assert.equal(planDaily({ ...base, emailOptOut: true, studyDays: '["2026-12-08"]' }, now).learning, undefined);
+  assert.equal(planDaily({ ...base, studyDays: '["2026-12-08"]', mailLog: { daily: '2026-12-09' } }, now).learning, undefined);
+  assert.equal(planDaily({ ...base, studyDays: '["2026-12-12"]' }, new Date('2026-12-13T13:00:00Z')).weekly, true); // Chủ nhật
+  assert.equal(planDaily({ ...base, isVip: true, vipUntil: '2026-12-11T00:00:00.000Z' }, now).vip, 'soon');
+  assert.equal(planDaily({ ...base, isVip: true, vipUntil: '2026-12-10T05:00:00.000Z' }, now).vip, 'today');
+  assert.equal(planDaily({ ...base, isVip: true, vipUntil: '2026-12-09T00:00:00.000Z' }, now).vip, 'expired');
+  assert.equal(planDaily({ ...base, isVip: true, vipUntil: '2026-12-11T00:00:00.000Z', vipNotified: 'soon:2026-12-11T00:00:00.000Z' }, now).vip, undefined);
+});
+
+test('nhận diện thiết bị từ User-Agent', () => {
+  assert.equal(deviceLabel('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'), 'Chrome · Android');
+  assert.equal(deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1'), 'Safari · iOS');
+});

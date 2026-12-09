@@ -1,0 +1,45 @@
+// Gói VIP và ví: dùng chung cho client (hiển thị) và server (tính tiền, gia hạn).
+export type VipPlanId = 'month' | 'half' | 'year' | 'lifetime';
+export type VipPlan = { id: VipPlanId; label: string; priceVnd: number; days: number | 'lifetime' };
+export const VIP_PLANS: VipPlan[] = [
+  { id: 'month', label: '1 tháng', priceVnd: 20_000, days: 30 },
+  { id: 'half', label: '6 tháng', priceVnd: 100_000, days: 182 },
+  { id: 'year', label: '1 năm', priceVnd: 150_000, days: 365 },
+  { id: 'lifetime', label: 'Trọn đời', priceVnd: 500_000, days: 'lifetime' },
+];
+export const VIP_PERKS = ['AI không giới hạn (user thường 15 lượt/ngày)', 'Đề thi JLPT', 'Kaiwa AI', 'Shadowing'];
+export const FREE_AI_PER_DAY = 15;
+export const LIFETIME = '9999-12-31T00:00:00.000Z';
+export const TOPUP_MIN_VND = 10_000, TOPUP_MAX_VND = 10_000_000;
+export const TOPUP_PRESETS = [20_000, 50_000, 100_000, 150_000, 500_000];
+// shortcut: ví lưu bằng Yên theo tỉ giá ngày; tỉ giá lệch giữa lúc nạp và lúc mua nên cho thiếu tối đa 3% giá gói. Bỏ khi ví chuyển sang lưu VND.
+export const PRICE_TOLERANCE = 0.03;
+
+type VipUser = { isVip?: boolean | null; vipUntil?: string | null; role?: string };
+const DAY = 86_400_000;
+
+/** VIP còn hiệu lực: isVip bật và chưa quá hạn (VIP cũ không có ngày hạn = vĩnh viễn). */
+export function vipActive(u: VipUser | null | undefined, now = new Date()): boolean {
+  if (!u?.isVip) return false;
+  return !u.vipUntil || new Date(u.vipUntil).getTime() > now.getTime();
+}
+/** Admin luôn dùng được mọi chức năng. */
+export const hasVipAccess = (u: VipUser | null | undefined, now = new Date()) => u?.role === 'admin' || vipActive(u, now);
+
+/** Ngày hết hạn mới khi cộng thêm ngày: cộng nối tiếp nếu còn hạn, tính từ hôm nay nếu đã hết. */
+export function extendVip(u: VipUser, days: number | 'lifetime', now = new Date()): string {
+  if (days === 'lifetime' || u.vipUntil === LIFETIME) return LIFETIME;
+  const current = u.isVip && u.vipUntil ? new Date(u.vipUntil).getTime() : NaN;
+  const base = Number.isFinite(current) && current > now.getTime() ? current : now.getTime();
+  return new Date(base + days * DAY).toISOString();
+}
+
+export const yenFromVnd = (vnd: number, rate: number) => Math.round(vnd / rate);
+export const planPriceYen = (plan: VipPlan, rate: number) => yenFromVnd(plan.priceVnd, rate);
+/** Số Yên trừ khi mua gói, hoặc null nếu không đủ tiền (cho thiếu tới PRICE_TOLERANCE do lệch tỉ giá). */
+export function chargeForPlan(balanceYen: number, plan: VipPlan, rate: number): number | null {
+  const price = planPriceYen(plan, rate);
+  if (balanceYen >= price) return price;
+  return balanceYen >= Math.floor(price * (1 - PRICE_TOLERANCE)) ? balanceYen : null;
+}
+export const daysLeft = (untilIso: string, now = new Date()) => Math.ceil((new Date(untilIso).getTime() - now.getTime()) / DAY);

@@ -48,6 +48,8 @@ const ShadowingHub = lazyWithRetry(() => import('./components/shadowing/Shadowin
 const DictationPage = lazyWithRetry(() => import('./components/dictation/DictationPage'));
 const TranslatePractice = lazyWithRetry(() => import('./components/translate/TranslatePractice'));
 const KeigoPage = lazyWithRetry(() => import('./components/keigo/KeigoPage'));
+const UpgradePage = lazyWithRetry(() => import('./components/upgrade/UpgradePage'));
+import { VipGate } from './components/upgrade/VipGate';
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
 const JlptRoadmapView = lazyWithRetry(() => import('./components/roadmap/JlptRoadmapView'));
 const AchievementsView = lazyWithRetry(() => import('./components/achievements/AchievementsView'));
@@ -719,8 +721,8 @@ export default function App() {
       <Route path="/cho/:examId" element={<Navigate to="/jlpt" replace />} />
 
       {/* 6. Luyện thi JLPT & Cấp độ JLPT */}
-      <Route path="/jlpt" element={<ExamRouteScreen userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} />} />
-      <Route path="/jlpt/:level" element={<ExamRouteScreen userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} />} />
+      <Route path="/jlpt" element={<VipGate feature="Đề thi JLPT"><ExamRouteScreen userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} /></VipGate>} />
+      <Route path="/jlpt/:level" element={<VipGate feature="Đề thi JLPT"><ExamRouteScreen userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} /></VipGate>} />
       <Route path="/jlpt/:level/listening" element={<Navigate to="/jlpt" replace />} />
       <Route path="/jlpt/:level/listening/:examId" element={<Navigate to="/jlpt" replace />} />
       <Route path="/jlpt/:level/vocabulary" element={<RoadmapVocabularyWrapper />} />
@@ -747,11 +749,11 @@ export default function App() {
       {/* 10. AI Kaiwa Chat */}
       <Route 
         path="/chat-ai" 
-        element={<JapaneseAiChat onBack={() => handleTabChange('practice')} />} 
+        element={<VipGate feature="Kaiwa AI"><JapaneseAiChat onBack={() => handleTabChange('practice')} /></VipGate>} 
       />
 
       {/* 11. Cộng đồng Kaiwa */}
-      <Route path="/cong-dong" element={<Kaiwa />} />
+      <Route path="/cong-dong" element={<VipGate feature="Kaiwa AI"><Kaiwa /></VipGate>} />
 
       {/* 12. Sổ tay từ vựng */}
       <Route path="/so-tay" element={<NotebookManager onStudyReward={handleStudyXp} />} />
@@ -772,7 +774,8 @@ export default function App() {
 
       {/* 15. Từ điển Jisho */}
       <Route path="/tu-dien" element={<DictionaryLookup />} />
-      <Route path="/shadowing" element={<ShadowingHub onStudyReward={handleStudyXp} />} />
+      <Route path="/shadowing" element={<VipGate feature="Shadowing"><ShadowingHub onStudyReward={handleStudyXp} /></VipGate>} />
+      <Route path="/nang-cap" element={<UpgradePage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
       <Route path="/nghe-chep" element={<DictationPage onStudyReward={handleStudyXp} />} />
       <Route path="/luyen-dich" element={<TranslatePractice userProfile={activeProfile} updateProfile={updateProfile} />} />
       <Route path="/kinh-ngu" element={<KeigoPage userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} />} />

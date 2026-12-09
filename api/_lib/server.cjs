@@ -94296,7 +94296,7 @@ function computeStreak(studyDays, today = vnDate()) {
 // src/server/progressGuard.ts
 var MAX_XP_PER_SAVE = 6e3;
 var MAX_XP_PER_DAY = 15e3;
-var MAX_COINS_PER_SAVE = 500;
+var MAX_COINS_PER_SAVE = 3e3;
 var parseDays = (v) => {
   try {
     const a = typeof v === "string" ? JSON.parse(v) : v;
@@ -94316,7 +94316,7 @@ function guardProgress(stored, incoming, today) {
   }
   if (typeof incoming.coins === "number") {
     const baseCoins = Number(stored.coins) || 0;
-    out.coins = Math.min(incoming.coins, baseCoins + MAX_COINS_PER_SAVE);
+    out.coins = Math.max(baseCoins, Math.min(incoming.coins, baseCoins + MAX_COINS_PER_SAVE));
   }
   if (incoming.studyDays !== void 0) {
     const known = new Set(parseDays(stored.studyDays));
@@ -94324,6 +94324,24 @@ function guardProgress(stored, incoming, today) {
     out.studyDays = [...known].sort();
   }
   return out;
+}
+
+// src/server/exchangeRate.ts
+var SOURCE = "https://open.er-api.com/v6/latest/JPY";
+var FALLBACK_VND_PER_JPY = 170;
+var cache = null;
+async function jpyToVnd() {
+  if (cache && Date.now() - cache.at < 6 * 36e5) return { ...cache, live: true };
+  try {
+    const r = await fetch(SOURCE, { signal: AbortSignal.timeout(6e3) });
+    const data = await r.json();
+    const rate = Number(data?.rates?.VND);
+    if (data?.result !== "success" || !Number.isFinite(rate) || rate <= 0) throw new Error("bad rate");
+    cache = { rate, updated: new Date((Number(data.time_last_update_unix) || Date.now() / 1e3) * 1e3).toISOString(), at: Date.now() };
+    return { ...cache, live: true };
+  } catch {
+    return cache ? { ...cache, live: true } : { rate: FALLBACK_VND_PER_JPY, updated: "", live: false };
+  }
 }
 
 // src/server/grammarProgress.ts
@@ -94355,6 +94373,974 @@ async function userGrammarProgress(uid) {
     const v = d.data();
     return [v.grammarId, { ...v, needsReview: v.needsReview || new Date(v.nextReviewAt) <= /* @__PURE__ */ new Date() }];
   }));
+}
+
+// src/server/billing.ts
+var import_node_crypto7 = __toESM(require("node:crypto"), 1);
+
+// src/lib/firebase-admin.ts
+var import_app2 = require("firebase-admin/app");
+var import_auth2 = require("firebase-admin/auth");
+
+// firebase-applet-config.json
+var firebase_applet_config_default = {
+  projectId: "nihongo-fd01e",
+  appId: "1:1062141512826:web:fc0d68902fd67f7a31ffc3",
+  apiKey: "AIzaSyBKyDT5yiz3hdscoK2puniykJwBUy51Lwk",
+  authDomain: "nihongo-fd01e.firebaseapp.com",
+  firestoreDatabaseId: "ai-studio-jpstudy-f29a2fee-6e51-4f8c-b662-48d131fbf1d0",
+  storageBucket: "nihongo-fd01e.firebasestorage.app",
+  messagingSenderId: "1062141512826",
+  measurementId: "G-65BLZ30D0W",
+  oAuthClientId: "",
+  recaptchaSiteKey: ""
+};
+
+// src/lib/firebase-admin.ts
+var authInstance = null;
+var targetProjectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || firebase_applet_config_default.projectId;
+try {
+  if (!(0, import_app2.getApps)().length) {
+    (0, import_app2.initializeApp)({
+      projectId: targetProjectId
+    });
+  }
+  authInstance = (0, import_auth2.getAuth)();
+} catch (e) {
+  console.warn("[Firebase Admin] Initialization deferred or fallback:", e?.message || e);
+}
+var adminAuth = authInstance;
+
+// src/server/bootstrapAdmin.ts
+function getBootstrapAdminEmails() {
+  const envVar = process.env.ADMIN_EMAILS || "";
+  const set = /* @__PURE__ */ new Set();
+  if (envVar) {
+    envVar.split(",").forEach((email) => {
+      const trimmed = email.trim().toLowerCase();
+      if (trimmed) set.add(trimmed);
+    });
+  }
+  return set;
+}
+function isBootstrapAdmin(email, emailVerified) {
+  return emailVerified === true && getBootstrapAdminEmails().has((email || "").trim().toLowerCase());
+}
+
+// src/data/shop.ts
+var MAX_STREAK_FREEZES = 2;
+var HINT_PRICE = 50;
+var SHOP_ITEMS = [
+  { id: "streak_freeze", name: "\u0110\xF3ng b\u0103ng chu\u1ED7i", price: 500, kind: "freeze", icon: "\u{1F9CA}" },
+  { id: "hint", name: "G\u1EE3i \xFD", price: HINT_PRICE, kind: "hint", icon: "\u{1F4A1}" },
+  // Khung avatar (vẽ bằng CSS trong brandTheme.css, theo id)
+  { id: "frame_sakura", name: "Khung Sakura", price: 1500, kind: "frame", icon: "\u{1F338}" },
+  { id: "frame_matcha", name: "Khung Matcha", price: 1500, kind: "frame", icon: "\u{1F375}" },
+  { id: "frame_night", name: "Khung \u0110\xEAm sao", price: 2e3, kind: "frame", icon: "\u{1F319}" },
+  { id: "frame_fire", name: "Khung L\u1EEDa chu\u1ED7i", price: 2e3, kind: "frame", icon: "\u{1F525}" },
+  { id: "frame_gold", name: "Khung V\xE0ng", price: 3e3, kind: "frame", icon: "\u{1F451}" },
+  // Màu nhấn toàn app
+  { id: "accent_matcha", name: "M\xE0u Matcha", price: 2e3, kind: "accent", icon: "\u{1F7E9}" },
+  { id: "accent_ocean", name: "M\xE0u Bi\u1EC3n", price: 2e3, kind: "accent", icon: "\u{1F7E6}" },
+  { id: "accent_fuji", name: "M\xE0u Hoa Fuji", price: 2e3, kind: "accent", icon: "\u{1F7EA}" },
+  { id: "accent_mikan", name: "M\xE0u Qu\xFDt", price: 2e3, kind: "accent", icon: "\u{1F7E7}" },
+  // Phụ kiện cho Shiba
+  { id: "shiba_ribbon", name: "N\u01A1", price: 1e3, kind: "shiba", icon: "\u{1F380}" },
+  { id: "shiba_sakura", name: "Hoa anh \u0111\xE0o", price: 1e3, kind: "shiba", icon: "\u{1F338}" },
+  { id: "shiba_glasses", name: "K\xEDnh r\xE2m", price: 1500, kind: "shiba", icon: "\u{1F576}\uFE0F" },
+  { id: "shiba_hat", name: "M\u0169 ph\u1EDBt", price: 1500, kind: "shiba", icon: "\u{1F3A9}" },
+  { id: "shiba_crown", name: "V\u01B0\u01A1ng mi\u1EC7n", price: 3e3, kind: "shiba", icon: "\u{1F451}" }
+];
+var COSMETIC_SLOTS = [
+  { slot: "frame", label: "Khung avatar" },
+  { slot: "accent", label: "M\xE0u giao di\u1EC7n" },
+  { slot: "shiba", label: "Ph\u1EE5 ki\u1EC7n Shiba" }
+];
+function applyPurchase(user, itemId) {
+  const item = SHOP_ITEMS.find((i) => i.id === itemId);
+  if (!item) return { error: "M\xF3n n\xE0y kh\xF4ng c\xF3 trong c\u1EEDa h\xE0ng." };
+  const coins = Number(user.coins) || 0;
+  const owned = Array.isArray(user.ownedItems) ? user.ownedItems : [];
+  if (item.kind !== "freeze" && item.kind !== "hint" && owned.includes(item.id)) return { error: "B\u1EA1n \u0111\xE3 c\xF3 m\xF3n n\xE0y." };
+  if (coins < item.price) return { error: `C\u1EA7n \xA5${item.price}, b\u1EA1n \u0111ang c\xF3 \xA5${coins}.` };
+  if (item.kind === "freeze") {
+    const freezes = Number(user.streakFreezes) || 0;
+    if (freezes >= MAX_STREAK_FREEZES) return { error: `B\u1EA1n \u0111\xE3 gi\u1EEF t\u1ED1i \u0111a ${MAX_STREAK_FREEZES} l\u01B0\u1EE3t \u0111\xF3ng b\u0103ng.` };
+    return { patch: { coins: coins - item.price, streakFreezes: freezes + 1 } };
+  }
+  if (item.kind === "hint") return { patch: { coins: coins - item.price } };
+  return { patch: { coins: coins - item.price, ownedItems: [...owned, item.id], equipped: { ...user.equipped, [item.kind]: item.id } } };
+}
+function applyEquip(user, slot, itemId) {
+  if (!COSMETIC_SLOTS.some((s) => s.slot === slot)) return { error: "\xD4 trang tr\xED kh\xF4ng h\u1EE3p l\u1EC7." };
+  const equipped = { ...user.equipped };
+  if (!itemId) {
+    delete equipped[slot];
+    return { patch: { equipped } };
+  }
+  const item = SHOP_ITEMS.find((i) => i.id === itemId && i.kind === slot);
+  if (!item || !(user.ownedItems || []).includes(itemId)) return { error: "B\u1EA1n ch\u01B0a c\xF3 m\xF3n n\xE0y." };
+  return { patch: { equipped: { ...equipped, [slot]: itemId } } };
+}
+
+// src/db/users.ts
+var ADMIN_EMAILS = getBootstrapAdminEmails();
+var collection = () => firebaseDb().collection("app_users");
+var MAX_NAME_LENGTH = 40;
+var normalizeUsername = (v) => typeof v === "string" ? v.toLowerCase().trim().replace(/[^a-z0-9_]/g, "").slice(0, 32) : "";
+function isAllowedAvatar(v) {
+  return v === "" || v.length <= 16 && !/[<>"']/.test(v) || /^https:\/\/[^\s"'<>]+$/.test(v) && v.length <= 2048 || /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 45e4;
+}
+var jsonFields = ["studyDays", "completedLessons", "vocabStatus", "grammarStatus", "kanjiStatus", "dailyTestResults", "lastPosition", "notificationSettings", "myWords", "sentenceSrs"];
+function profilePatch(fields, allowRoleChange = false) {
+  const out = {};
+  for (const key of ["targetLevel", "lastActiveDate"]) if (typeof fields[key] === "string") out[key] = fields[key].slice(0, 32);
+  if (typeof fields.name === "string") {
+    const name = fields.name.trim().slice(0, MAX_NAME_LENGTH);
+    if (name) out.name = name;
+  }
+  if (typeof fields.avatar === "string" && isAllowedAvatar(fields.avatar)) out.avatar = fields.avatar;
+  if (fields.studyTrack === "business" || fields.studyTrack === "jlpt") out.studyTrack = fields.studyTrack;
+  if (fields.xpToday && typeof fields.xpToday.d === "string" && Number.isFinite(fields.xpToday.n)) out.xpToday = { d: fields.xpToday.d, n: fields.xpToday.n };
+  if (typeof fields.username === "string") {
+    const username = normalizeUsername(fields.username);
+    if (username) out.username = username;
+  }
+  if (Number.isFinite(fields.dailyReviewCount)) out.dailyReviewCount = Math.min(50, Math.max(5, Math.round(fields.dailyReviewCount)));
+  for (const key of ["xp", "streak", "coins", "streakFreezes"]) if (Number.isFinite(fields[key])) out[key] = Math.min(1e7, Math.max(0, fields[key]));
+  for (const key of jsonFields) if (fields[key] !== void 0) {
+    const value = typeof fields[key] === "string" ? JSON.parse(fields[key]) : fields[key];
+    out[key] = JSON.stringify(value);
+  }
+  if (allowRoleChange) {
+    if (fields.role === "admin" || fields.role === "user") out.role = fields.role;
+    if (typeof fields.isVip === "boolean") out.isVip = fields.isVip;
+  }
+  return clean(out);
+}
+async function getOrCreateUser(uid, email, emailVerified = false) {
+  const ref = collection().doc(uid);
+  const normalized = (email || "").trim().toLowerCase();
+  const current = (await ref.get()).data();
+  if (current && !(isBootstrapAdmin(normalized, emailVerified) && current.role !== "admin")) return current;
+  return firebaseDb().runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref);
+    const existing = snapshot.data();
+    if (existing) {
+      if (isBootstrapAdmin(normalized, emailVerified) && existing.role !== "admin") {
+        tx.update(ref, { role: "admin" });
+        return { ...existing, role: "admin" };
+      }
+      return existing;
+    }
+    const today = vnDate();
+    const value = { id: uid, uid, email: normalized, username: normalized.split("@")[0].replace(/[^a-z0-9_]/g, ""), name: normalized.split("@")[0] || "H\u1ECDc vi\xEAn JLPT", avatar: "", targetLevel: "N4", xp: 0, streak: 0, coins: 0, lastActiveDate: today, studyDays: JSON.stringify([today]), completedLessons: "[]", vocabStatus: "{}", grammarStatus: "{}", kanjiStatus: "{}", dailyTestResults: "[]", role: isBootstrapAdmin(normalized, emailVerified) ? "admin" : "user", isVip: false, createdAt: (/* @__PURE__ */ new Date()).toISOString(), profileMigrationVersion: 0 };
+    tx.create(ref, value);
+    return value;
+  });
+}
+async function updateUserProfile(uid, fields, allowRoleChange = false) {
+  const patch = profilePatch(fields, allowRoleChange);
+  const ref = collection().doc(uid);
+  return firebaseDb().runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref);
+    if (!snapshot.exists) throw new Error("USER_NOT_FOUND");
+    tx.update(ref, patch);
+    return { ...snapshot.data(), ...patch };
+  });
+}
+async function buyShopItem(uid, itemId, equipSlot) {
+  const ref = collection().doc(uid);
+  return firebaseDb().runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref);
+    if (!snapshot.exists) throw new Error("USER_NOT_FOUND");
+    const result = equipSlot ? applyEquip(snapshot.data(), equipSlot, itemId) : applyPurchase(snapshot.data(), itemId);
+    if ("error" in result) return result;
+    tx.update(ref, result.patch);
+    return { user: { ...snapshot.data(), ...result.patch } };
+  });
+}
+async function getAllUsers() {
+  return (await collection().get()).docs.map((d) => d.data());
+}
+async function deleteUserByUid(uid) {
+  const ref = collection().doc(uid);
+  const previous = (await ref.get()).data();
+  await firebaseDb().recursiveDelete(ref);
+  return previous ? [previous] : [];
+}
+async function findUserByUsername(identifier) {
+  const key = normalizeUsername(identifier);
+  if (!key) return null;
+  const docs = (await collection().where("username", "==", key).limit(2).get()).docs;
+  return docs.length === 1 ? docs[0].data() : null;
+}
+async function isUsernameTaken(username, uid) {
+  const key = normalizeUsername(username);
+  if (!key) return false;
+  return (await collection().where("username", "==", key).limit(2).get()).docs.some((d) => d.id !== uid);
+}
+var LEADERBOARD_FIELDS = ["uid", "email", "name", "avatar", "targetLevel", "xp", "streak", "isVip"];
+async function getLeaderboardUsers(limit = 50) {
+  return (await collection().orderBy("xp", "desc").limit(limit).select(...LEADERBOARD_FIELDS).get()).docs.map((d) => d.data());
+}
+var IMPORT_MAX_XP = 2e4;
+var IMPORT_MAX_COINS = 2e4;
+var IMPORT_MAX_DAYS = 60;
+async function importBrowserProfile(uid, fields) {
+  const ref = collection().doc(uid);
+  const patch = profilePatch(fields);
+  delete patch.username;
+  const today = vnDate();
+  const oldest = vnDate(new Date(Date.now() - IMPORT_MAX_DAYS * 864e5));
+  if (patch.studyDays !== void 0) {
+    let days = [];
+    try {
+      days = JSON.parse(patch.studyDays);
+    } catch {
+    }
+    patch.studyDays = JSON.stringify((Array.isArray(days) ? days : []).filter((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= oldest && d <= today));
+  }
+  const importedDays = (() => {
+    try {
+      return JSON.parse(patch.studyDays || "[]").length;
+    } catch {
+      return 0;
+    }
+  })();
+  if (patch.xp !== void 0) patch.xp = Math.min(patch.xp, IMPORT_MAX_XP);
+  if (patch.coins !== void 0) patch.coins = Math.min(patch.coins, IMPORT_MAX_COINS);
+  if (patch.streak !== void 0) patch.streak = Math.min(patch.streak, importedDays);
+  delete patch.xpToday;
+  return firebaseDb().runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref);
+    const previous = snapshot.data();
+    if (!previous) throw new Error("USER_NOT_FOUND");
+    if (previous.profileMigrationVersion >= 1) return previous;
+    const incoming = Number(patch.xp) || 0;
+    const existing = Number(previous.xp) || 0;
+    const merged = { ...previous, ...incoming >= existing ? patch : {}, xp: Math.max(existing, incoming), role: previous.role, isVip: previous.isVip || false, profileMigrationVersion: 1 };
+    for (const key of ["studyDays", "completedLessons"]) {
+      const parse2 = (v) => {
+        try {
+          return JSON.parse(v || "[]");
+        } catch {
+          return [];
+        }
+      };
+      merged[key] = JSON.stringify([.../* @__PURE__ */ new Set([...parse2(previous[key]), ...parse2(patch[key])])]);
+    }
+    for (const key of ["vocabStatus", "grammarStatus", "kanjiStatus"]) {
+      const parse2 = (v) => {
+        try {
+          return JSON.parse(v || "{}");
+        } catch {
+          return {};
+        }
+      };
+      merged[key] = JSON.stringify({ ...parse2(patch[key]), ...parse2(previous[key]) });
+    }
+    merged.streak = Math.max(Number(previous.streak) || 0, Number(patch.streak) || 0);
+    tx.set(ref, clean(merged));
+    return merged;
+  });
+}
+
+// src/middleware/auth.ts
+function verifiedToken(req) {
+  const r = req;
+  if (!r._verifiedToken) {
+    const header = req.headers.authorization;
+    r._verifiedToken = header?.startsWith("Bearer ") && adminAuth ? adminAuth.verifyIdToken(header.slice(7)).catch(() => null) : Promise.resolve(null);
+  }
+  return r._verifiedToken;
+}
+var requireAuth = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Unauthorized: Missing token" });
+  }
+  try {
+    if (!adminAuth) {
+      console.error("Firebase Admin is not initialized; rejecting authenticated request.");
+      return res.status(503).json({ error: "Authentication service unavailable" });
+    }
+    const decodedToken = await verifiedToken(req);
+    if (!decodedToken) return res.status(401).json({ error: "Unauthorized: Invalid token" });
+    req.user = decodedToken;
+    try {
+      const userFromDb = await getOrCreateUser(
+        decodedToken.uid,
+        decodedToken.email || "",
+        decodedToken.email_verified === true
+      );
+      req.dbUser = {
+        ...userFromDb,
+        role: userFromDb.role === "admin" ? "admin" : "user"
+      };
+    } catch (dbErr) {
+      console.error("Firebase profile unavailable:", dbErr);
+      return res.status(503).json({ error: "Kh\xF4ng k\u1EBFt n\u1ED1i \u0111\u01B0\u1EE3c Firebase. D\u1EEF li\u1EC7u ch\u01B0a \u0111\u01B0\u1EE3c \u0111\u1ED3ng b\u1ED9." });
+    }
+    next();
+  } catch (error) {
+    console.error("Error verifying Firebase ID token:", error);
+    return res.status(401).json({ error: "Unauthorized: Invalid token" });
+  }
+};
+var requireAdmin = async (req, res, next) => {
+  if (!req.dbUser || req.dbUser.role !== "admin") {
+    return res.status(403).json({ error: "Forbidden: Admin access only" });
+  }
+  next();
+};
+
+// src/server/mailer.ts
+var import_node_crypto6 = __toESM(require("node:crypto"), 1);
+var import_nodemailer = __toESM(require("nodemailer"), 1);
+var APP_URL = (process.env.APP_URL || "https://nhojlpt.vercel.app").replace(/\/$/, "");
+var secret = () => process.env.MAIL_SECRET || process.env.CRON_SECRET || "";
+var transport = null;
+var mailConfigured = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+function transporter() {
+  if (!transport) {
+    const port = Number(process.env.SMTP_PORT) || 587;
+    transport = import_nodemailer.default.createTransport({
+      host: process.env.SMTP_HOST,
+      port,
+      secure: port === 465,
+      pool: true,
+      maxConnections: 3,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+    });
+  }
+  return transport;
+}
+async function sendMail(to, mail, unsubscribeUid) {
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
+  if (!mailConfigured()) {
+    console.warn("[mail] SMTP ch\u01B0a c\u1EA5u h\xECnh, b\u1ECF qua:", mail.subject);
+    return false;
+  }
+  try {
+    await transporter().sendMail({
+      from: process.env.MAIL_FROM || process.env.SMTP_USER,
+      to,
+      subject: mail.subject,
+      html: mail.html,
+      text: mail.text,
+      ...unsubscribeUid && { headers: { "List-Unsubscribe": `<${unsubscribeUrl(unsubscribeUid)}>` } }
+    });
+    return true;
+  } catch (e) {
+    console.error("[mail] g\u1EEDi l\u1ED7i:", String(e?.message || e).slice(0, 200));
+    return false;
+  }
+}
+var unsubscribeToken = (uid) => import_node_crypto6.default.createHmac("sha256", secret() || "nihongo-mail").update(`unsub:${uid}`).digest("hex").slice(0, 32);
+var unsubscribeUrl = (uid) => `${APP_URL}/api/email/unsubscribe?u=${encodeURIComponent(uid)}&t=${unsubscribeToken(uid)}`;
+function validUnsubscribe(uid, token) {
+  const want = Buffer.from(unsubscribeToken(uid)), got = Buffer.from(String(token || ""));
+  return want.length === got.length && import_node_crypto6.default.timingSafeEqual(want, got);
+}
+
+// src/data/mailTemplates.ts
+var LANGS = [{ id: "vi", label: "Ti\u1EBFng Vi\u1EC7t" }, { id: "ja", label: "\u65E5\u672C\u8A9E" }, { id: "en", label: "English" }];
+var COMMON = ["user", "email", "app_url"];
+var MAIL_DEFS = {
+  welcome: { label: "Ch\xE0o m\u1EEBng", group: "T\xE0i kho\u1EA3n", path: "/", vars: COMMON, text: {
+    vi: { subject: "Ch\xE0o m\u1EEBng {user} \u0111\u1EBFn v\u1EDBi Nihongo \u{1F38C}", title: "Ch\xE0o m\u1EEBng {user}!", cta: "B\u1EAFt \u0111\u1EA7u h\u1ECDc", body: "C\u1EA3m \u01A1n b\u1EA1n \u0111\xE3 tham gia Nihongo. H\xE3y b\u1EAFt \u0111\u1EA7u v\u1EDBi 3 b\u01B0\u1EDBc \u0111\u01A1n gi\u1EA3n:\n\n- Ch\u1ECDn tr\xECnh \u0111\u1ED9 m\u1EE5c ti\xEAu (N5\u2013N1 ho\u1EB7c C\xF4ng s\u1EDF).\n- \xD4n th\u1EBB t\u1EEB v\u1EF1ng h\xF4m nay \u1EDF trang ch\u1EE7, ch\u1EC9 v\xE0i ph\xFAt m\u1ED7i ng\xE0y.\n- Th\u1EED **luy\u1EC7n d\u1ECBch c\xE2u** \u0111\u1EC3 AI ch\u1EA5m \u0111i\u1EC3m cho b\u1EA1n.\n\nCh\xFAc b\u1EA1n h\u1ECDc vui v\xE0 \u0111\u1EC1u \u0111\u1EB7n!" },
+    en: { subject: "Welcome to Nihongo, {user} \u{1F38C}", title: "Welcome, {user}!", cta: "Start learning", body: "Thanks for joining Nihongo. Get started in 3 easy steps:\n\n- Pick your target level (N5\u2013N1 or Business).\n- Review today's vocabulary cards on the home page, just a few minutes a day.\n- Try **sentence translation** and let AI grade it.\n\nHappy learning!" },
+    ja: { subject: "{user}\u3055\u3093\u3001Nihongo\u3078\u3088\u3046\u3053\u305D \u{1F38C}", title: "{user}\u3055\u3093\u3001\u3088\u3046\u3053\u305D\uFF01", cta: "\u5B66\u7FD2\u3092\u59CB\u3081\u308B", body: "Nihongo\u306B\u3054\u767B\u9332\u3044\u305F\u3060\u304D\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\u3002\u307E\u305A\u306F3\u3064\u306E\u30B9\u30C6\u30C3\u30D7\u304B\u3089\u59CB\u3081\u307E\u3057\u3087\u3046\u3002\n\n- \u76EE\u6A19\u30EC\u30D9\u30EB\uFF08N5\u301CN1\u307E\u305F\u306F\u30D3\u30B8\u30CD\u30B9\uFF09\u3092\u9078\u3076\n- \u30DB\u30FC\u30E0\u753B\u9762\u3067\u4ECA\u65E5\u306E\u5358\u8A9E\u30AB\u30FC\u30C9\u3092\u5FA9\u7FD2\u3059\u308B\uFF081\u65E5\u6570\u5206\u3067OK\uFF09\n- **\u7FFB\u8A33\u7DF4\u7FD2**\u3067AI\u306E\u63A1\u70B9\u3092\u53D7\u3051\u3066\u307F\u308B\n\n\u697D\u3057\u304F\u7D9A\u3051\u3066\u3044\u304D\u307E\u3057\u3087\u3046\uFF01" }
+  } },
+  review: { label: "Nh\u1EAFc \xF4n h\u1EB1ng ng\xE0y", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "due", "words"], text: {
+    vi: { subject: "H\xF4m nay b\u1EA1n c\xF2n {due} th\u1EBB c\u1EA7n \xF4n", title: "{user} \u01A1i, \u0111\u1EBFn gi\u1EDD \xF4n b\xE0i r\u1ED3i!", cta: "\xD4n ngay", body: "B\u1EA1n c\xF3 **{due} th\u1EBB** \u0111\u1EBFn h\u1EA1n \xF4n h\xF4m nay.\n\nV\xED d\u1EE5: {words}\n\n\xD4n \u0111\xFAng h\u1EA1n gi\xFAp nh\u1EDB l\xE2u h\u01A1n nhi\u1EC1u so v\u1EDBi h\u1ECDc d\u1ED3n." },
+    en: { subject: "You have {due} cards to review today", title: "Time to review, {user}!", cta: "Review now", body: "You have **{due} cards** due for review today.\n\nFor example: {words}\n\nReviewing on time helps you remember far longer than cramming." },
+    ja: { subject: "\u4ECA\u65E5\u306E\u5FA9\u7FD2\u30AB\u30FC\u30C9\u304C{due}\u679A\u3042\u308A\u307E\u3059", title: "{user}\u3055\u3093\u3001\u5FA9\u7FD2\u306E\u6642\u9593\u3067\u3059\uFF01", cta: "\u4ECA\u3059\u3050\u5FA9\u7FD2", body: "\u4ECA\u65E5\u5FA9\u7FD2\u3059\u308B\u30AB\u30FC\u30C9\u304C**{due}\u679A**\u3042\u308A\u307E\u3059\u3002\n\n\u4F8B\uFF1A{words}\n\n\u671F\u9650\u3069\u304A\u308A\u306B\u5FA9\u7FD2\u3059\u308B\u3068\u3001\u307E\u3068\u3081\u3066\u52C9\u5F37\u3059\u308B\u3088\u308A\u305A\u3063\u3068\u9577\u304F\u899A\u3048\u3089\u308C\u307E\u3059\u3002" }
+  } },
+  streak: { label: "C\u1EA3nh b\xE1o m\u1EA5t chu\u1ED7i", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "streak", "due"], text: {
+    vi: { subject: "\u{1F525} Chu\u1ED7i {streak} ng\xE0y s\u1EAFp m\u1EA5t!", title: "\u0110\u1EEBng \u0111\u1EC3 m\u1EA5t chu\u1ED7i {streak} ng\xE0y, {user}!", cta: "Gi\u1EEF chu\u1ED7i ngay", body: "H\xF4m nay b\u1EA1n ch\u01B0a h\u1ECDc. Ch\u1EC9 c\u1EA7n \xF4n v\xE0i th\u1EBB tr\u01B0\u1EDBc n\u1EEDa \u0111\xEAm l\xE0 gi\u1EEF \u0111\u01B0\u1EE3c chu\u1ED7i **{streak} ng\xE0y**.\n\nB\u1EA1n \u0111ang c\xF3 {due} th\u1EBB \u0111\u1EBFn h\u1EA1n." },
+    en: { subject: "\u{1F525} Your {streak}-day streak is at risk!", title: "Keep your {streak}-day streak, {user}!", cta: "Save my streak", body: "You haven't studied today. Review a few cards before midnight to keep your **{streak}-day** streak.\n\nYou have {due} cards due." },
+    ja: { subject: "\u{1F525} {streak}\u65E5\u9023\u7D9A\u8A18\u9332\u304C\u9014\u5207\u308C\u305D\u3046\u3067\u3059\uFF01", title: "{user}\u3055\u3093\u3001{streak}\u65E5\u9023\u7D9A\u3092\u5B88\u308A\u307E\u3057\u3087\u3046\uFF01", cta: "\u8A18\u9332\u3092\u5B88\u308B", body: "\u4ECA\u65E5\u306F\u307E\u3060\u5B66\u7FD2\u3057\u3066\u3044\u307E\u305B\u3093\u3002\u6DF1\u591C0\u6642\u307E\u3067\u306B\u6570\u679A\u5FA9\u7FD2\u3059\u308C\u3070**{streak}\u65E5\u9023\u7D9A**\u3092\u5B88\u308C\u307E\u3059\u3002\n\n\u671F\u9650\u306E\u30AB\u30FC\u30C9\u304C{due}\u679A\u3042\u308A\u307E\u3059\u3002" }
+  } },
+  weekly: { label: "T\u1ED5ng k\u1EBFt tu\u1EA7n", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "days", "streak", "learned", "due_tomorrow", "balance"], text: {
+    vi: { subject: "T\u1ED5ng k\u1EBFt tu\u1EA7n: {days}/7 ng\xE0y h\u1ECDc", title: "Tu\u1EA7n n\xE0y c\u1EE7a {user}", cta: "H\u1ECDc ti\u1EBFp", body: "- S\u1ED1 ng\xE0y h\u1ECDc: **{days}/7**\n- Chu\u1ED7i hi\u1EC7n t\u1EA1i: **{streak} ng\xE0y**\n- T\u1ED5ng t\u1EEB \u0111\xE3 h\u1ECDc: **{learned}**\n- Th\u1EBB c\u1EA7n \xF4n ng\xE0y mai: **{due_tomorrow}**\n- S\u1ED1 d\u01B0 v\xED: **{balance}**\n\nGi\u1EEF nh\u1ECBp n\xE0y cho tu\u1EA7n sau nh\xE9!" },
+    en: { subject: "Your week: {days}/7 study days", title: "{user}'s week in review", cta: "Keep learning", body: "- Study days: **{days}/7**\n- Current streak: **{streak} days**\n- Words learned: **{learned}**\n- Cards due tomorrow: **{due_tomorrow}**\n- Wallet balance: **{balance}**\n\nKeep the momentum going next week!" },
+    ja: { subject: "\u4ECA\u9031\u306E\u307E\u3068\u3081\uFF1A\u5B66\u7FD2{days}/7\u65E5", title: "{user}\u3055\u3093\u306E\u4ECA\u9031\u306E\u5B66\u7FD2", cta: "\u5B66\u7FD2\u3092\u7D9A\u3051\u308B", body: "- \u5B66\u7FD2\u65E5\u6570\uFF1A**{days}/7\u65E5**\n- \u9023\u7D9A\u8A18\u9332\uFF1A**{streak}\u65E5**\n- \u5B66\u7FD2\u3057\u305F\u5358\u8A9E\uFF1A**{learned}\u8A9E**\n- \u660E\u65E5\u306E\u5FA9\u7FD2\u30AB\u30FC\u30C9\uFF1A**{due_tomorrow}\u679A**\n- \u30A6\u30A9\u30EC\u30C3\u30C8\u6B8B\u9AD8\uFF1A**{balance}**\n\n\u6765\u9031\u3082\u3053\u306E\u8ABF\u5B50\u3067\u9811\u5F35\u308A\u307E\u3057\u3087\u3046\uFF01" }
+  } },
+  winback: { label: "G\u1ECDi quay l\u1EA1i (7 ng\xE0y)", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "days"], text: {
+    vi: { subject: "L\xE2u r\u1ED3i kh\xF4ng g\u1EB7p b\u1EA1n \u{1F44B}", title: "{user} \u01A1i, Shiba nh\u1EDB b\u1EA1n!", cta: "Quay l\u1EA1i h\u1ECDc", body: "\u0110\xE3 **{days} ng\xE0y** b\u1EA1n ch\u01B0a quay l\u1EA1i. T\u1EEB v\u1EF1ng \u0111\xE3 h\u1ECDc s\u1EBD phai d\u1EA7n n\u1EBFu kh\xF4ng \xF4n.\n\nD\xE0nh 5 ph\xFAt h\xF4m nay \u0111\u1EC3 \xF4n nh\u1EEFng th\u1EBB quan tr\u1ECDng nh\u1EA5t nh\xE9." },
+    en: { subject: "We miss you \u{1F44B}", title: "Shiba misses you, {user}!", cta: "Come back", body: "It's been **{days} days** since your last visit. Words you learned will fade without review.\n\nSpend just 5 minutes today on your most important cards." },
+    ja: { subject: "\u304A\u4E45\u3057\u3076\u308A\u3067\u3059 \u{1F44B}", title: "{user}\u3055\u3093\u3001\u67F4\u72AC\u304C\u5F85\u3063\u3066\u3044\u307E\u3059\uFF01", cta: "\u5B66\u7FD2\u306B\u623B\u308B", body: "\u6700\u5F8C\u306E\u5B66\u7FD2\u304B\u3089**{days}\u65E5**\u7D4C\u3061\u307E\u3057\u305F\u3002\u5FA9\u7FD2\u3057\u306A\u3044\u3068\u899A\u3048\u305F\u5358\u8A9E\u306F\u5C11\u3057\u305A\u3064\u5FD8\u308C\u3066\u3057\u307E\u3044\u307E\u3059\u3002\n\n\u4ECA\u65E55\u5206\u3060\u3051\u3001\u5927\u4E8B\u306A\u30AB\u30FC\u30C9\u3092\u5FA9\u7FD2\u3057\u307E\u3057\u3087\u3046\u3002" }
+  } },
+  login: { label: "C\u1EA3nh b\xE1o \u0111\u0103ng nh\u1EADp", group: "T\xE0i kho\u1EA3n", path: "/cai-dat", vars: [...COMMON, "time", "device", "ip"], text: {
+    vi: { subject: "C\u1EA3nh b\xE1o: \u0111\u0103ng nh\u1EADp t\u1EEB thi\u1EBFt b\u1ECB m\u1EDBi", title: "T\xE0i kho\u1EA3n v\u1EEBa \u0111\u01B0\u1EE3c \u0111\u0103ng nh\u1EADp", cta: "\u0110\u1ED5i m\u1EADt kh\u1EA9u", body: "Ch\xE0o {user}, t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n v\u1EEBa \u0111\u0103ng nh\u1EADp t\u1EEB m\u1ED9t thi\u1EBFt b\u1ECB m\u1EDBi.\n\n- Th\u1EDDi gian: **{time}**\n- Thi\u1EBFt b\u1ECB: **{device}**\n- IP: **{ip}**\n\nN\u1EBFu l\xE0 b\u1EA1n, c\xF3 th\u1EC3 b\u1ECF qua mail n\xE0y. N\u1EBFu kh\xF4ng ph\u1EA3i b\u1EA1n, h\xE3y **\u0111\u1ED5i m\u1EADt kh\u1EA9u ngay**." },
+    en: { subject: "Security alert: new sign-in", title: "New sign-in to your account", cta: "Change password", body: "Hi {user}, your account was just signed in from a new device.\n\n- Time: **{time}**\n- Device: **{device}**\n- IP: **{ip}**\n\nIf this was you, you can ignore this email. If not, **change your password now**." },
+    ja: { subject: "\u30BB\u30AD\u30E5\u30EA\u30C6\u30A3\u901A\u77E5\uFF1A\u65B0\u3057\u3044\u7AEF\u672B\u304B\u3089\u306E\u30ED\u30B0\u30A4\u30F3", title: "\u65B0\u3057\u3044\u7AEF\u672B\u304B\u3089\u30ED\u30B0\u30A4\u30F3\u304C\u3042\u308A\u307E\u3057\u305F", cta: "\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5909\u66F4", body: "{user}\u3055\u3093\u3001\u65B0\u3057\u3044\u7AEF\u672B\u304B\u3089\u30A2\u30AB\u30A6\u30F3\u30C8\u3078\u306E\u30ED\u30B0\u30A4\u30F3\u304C\u3042\u308A\u307E\u3057\u305F\u3002\n\n- \u65E5\u6642\uFF1A**{time}**\n- \u7AEF\u672B\uFF1A**{device}**\n- IP\uFF1A**{ip}**\n\n\u3054\u672C\u4EBA\u306E\u5834\u5408\u306F\u3053\u306E\u30E1\u30FC\u30EB\u3092\u7121\u8996\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u5FC3\u5F53\u305F\u308A\u304C\u306A\u3044\u5834\u5408\u306F**\u3059\u3050\u306B\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5909\u66F4**\u3057\u3066\u304F\u3060\u3055\u3044\u3002" }
+  } },
+  password: { label: "\u0110\xE3 \u0111\u1ED5i m\u1EADt kh\u1EA9u", group: "T\xE0i kho\u1EA3n", vars: [...COMMON, "time"], text: {
+    vi: { subject: "M\u1EADt kh\u1EA9u c\u1EE7a b\u1EA1n \u0111\xE3 \u0111\u01B0\u1EE3c \u0111\u1ED5i", title: "M\u1EADt kh\u1EA9u v\u1EEBa thay \u0111\u1ED5i", body: 'Ch\xE0o {user}, m\u1EADt kh\u1EA9u t\xE0i kho\u1EA3n Nihongo \u0111\xE3 \u0111\u01B0\u1EE3c \u0111\u1ED5i l\xFAc **{time}**.\n\nN\u1EBFu kh\xF4ng ph\u1EA3i b\u1EA1n l\xE0m, h\xE3y d\xF9ng "Qu\xEAn m\u1EADt kh\u1EA9u" \u0111\u1EC3 l\u1EA5y l\u1EA1i t\xE0i kho\u1EA3n v\xE0 tr\u1EA3 l\u1EDDi mail n\xE0y \u0111\u1EC3 b\xE1o cho ch\xFAng t\xF4i.' },
+    en: { subject: "Your password was changed", title: "Password changed", body: `Hi {user}, your Nihongo password was changed at **{time}**.
+
+If this wasn't you, use "Forgot password" to recover your account and reply to this email to let us know.` },
+    ja: { subject: "\u30D1\u30B9\u30EF\u30FC\u30C9\u304C\u5909\u66F4\u3055\u308C\u307E\u3057\u305F", title: "\u30D1\u30B9\u30EF\u30FC\u30C9\u5909\u66F4\u306E\u304A\u77E5\u3089\u305B", body: "{user}\u3055\u3093\u3001Nihongo\u306E\u30D1\u30B9\u30EF\u30FC\u30C9\u304C**{time}**\u306B\u5909\u66F4\u3055\u308C\u307E\u3057\u305F\u3002\n\n\u5FC3\u5F53\u305F\u308A\u304C\u306A\u3044\u5834\u5408\u306F\u300C\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5FD8\u308C\u305F\u300D\u304B\u3089\u30A2\u30AB\u30A6\u30F3\u30C8\u3092\u5FA9\u65E7\u3057\u3001\u3053\u306E\u30E1\u30FC\u30EB\u306B\u8FD4\u4FE1\u3057\u3066\u304A\u77E5\u3089\u305B\u304F\u3060\u3055\u3044\u3002" }
+  } },
+  promo: { label: "Khuy\u1EBFn m\xE3i (admin g\u1EEDi)", group: "Khuy\u1EBFn m\xE3i", path: "/nang-cap", vars: [...COMMON, "subject", "content", "balance"], text: {
+    vi: { subject: "{subject}", title: "{subject}", cta: "Xem ngay", body: "Ch\xE0o {user},\n\n{content}" },
+    en: { subject: "{subject}", title: "{subject}", cta: "View now", body: "Hi {user},\n\n{content}" },
+    ja: { subject: "{subject}", title: "{subject}", cta: "\u4ECA\u3059\u3050\u898B\u308B", body: "{user}\u3055\u3093\n\n{content}" }
+  } },
+  vip_soon: { label: "VIP s\u1EAFp h\u1EBFt h\u1EA1n (3 ng\xE0y)", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "until", "days_left", "balance"], text: {
+    vi: { subject: "G\xF3i VIP c\xF2n {days_left} ng\xE0y", title: "VIP c\u1EE7a b\u1EA1n s\u1EAFp h\u1EBFt h\u1EA1n", cta: "Gia h\u1EA1n VIP", body: "Ch\xE0o {user}, g\xF3i VIP c\u1EE7a b\u1EA1n h\u1EBFt h\u1EA1n ng\xE0y **{until}**.\n\nGia h\u1EA1n \u0111\u1EC3 ti\u1EBFp t\u1EE5c d\xF9ng AI kh\xF4ng gi\u1EDBi h\u1EA1n, \u0111\u1EC1 thi JLPT, Kaiwa AI v\xE0 Shadowing. S\u1ED1 d\u01B0 v\xED hi\u1EC7n t\u1EA1i: **{balance}**." },
+    en: { subject: "Your VIP ends in {days_left} days", title: "Your VIP is ending soon", cta: "Renew VIP", body: "Hi {user}, your VIP plan ends on **{until}**.\n\nRenew to keep unlimited AI, JLPT exams, Kaiwa AI and Shadowing. Current wallet balance: **{balance}**." },
+    ja: { subject: "VIP\u306E\u6B8B\u308A\u671F\u9593\u306F{days_left}\u65E5\u3067\u3059", title: "VIP\u306E\u671F\u9650\u304C\u8FD1\u3065\u3044\u3066\u3044\u307E\u3059", cta: "VIP\u3092\u66F4\u65B0", body: "{user}\u3055\u3093\u3001VIP\u30D7\u30E9\u30F3\u306F**{until}**\u306B\u7D42\u4E86\u3057\u307E\u3059\u3002\n\n\u66F4\u65B0\u3059\u308B\u3068\u3001AI\u4F7F\u3044\u653E\u984C\u30FBJLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u3092\u5F15\u304D\u7D9A\u304D\u3054\u5229\u7528\u3044\u305F\u3060\u3051\u307E\u3059\u3002\u73FE\u5728\u306E\u6B8B\u9AD8\uFF1A**{balance}**" }
+  } },
+  vip_today: { label: "VIP h\u1EBFt h\u1EA1n h\xF4m nay", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "until", "balance"], text: {
+    vi: { subject: "G\xF3i VIP h\u1EBFt h\u1EA1n h\xF4m nay", title: "VIP h\u1EBFt h\u1EA1n h\xF4m nay", cta: "Gia h\u1EA1n VIP", body: "Ch\xE0o {user}, g\xF3i VIP c\u1EE7a b\u1EA1n h\u1EBFt h\u1EA1n v\xE0o **{until}**.\n\nGia h\u1EA1n ngay \u0111\u1EC3 kh\xF4ng b\u1ECB gi\xE1n \u0111o\u1EA1n. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
+    en: { subject: "Your VIP ends today", title: "VIP ends today", cta: "Renew VIP", body: "Hi {user}, your VIP plan ends on **{until}**.\n\nRenew now to avoid any interruption. Wallet balance: **{balance}**." },
+    ja: { subject: "VIP\u306F\u672C\u65E5\u3067\u7D42\u4E86\u3057\u307E\u3059", title: "VIP\u306F\u672C\u65E5\u7D42\u4E86", cta: "VIP\u3092\u66F4\u65B0", body: "{user}\u3055\u3093\u3001VIP\u30D7\u30E9\u30F3\u306F**{until}**\u3067\u7D42\u4E86\u3057\u307E\u3059\u3002\n\n\u4E2D\u65AD\u306A\u304F\u3054\u5229\u7528\u3044\u305F\u3060\u304F\u305F\u3081\u3001\u4ECA\u3059\u3050\u66F4\u65B0\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
+  } },
+  vip_expired: { label: "VIP \u0111\xE3 h\u1EBFt h\u1EA1n", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "until", "balance"], text: {
+    vi: { subject: "G\xF3i VIP c\u1EE7a b\u1EA1n \u0111\xE3 h\u1EBFt h\u1EA1n", title: "VIP \u0111\xE3 h\u1EBFt h\u1EA1n", cta: "Gia h\u1EA1n VIP", body: "Ch\xE0o {user}, g\xF3i VIP \u0111\xE3 h\u1EBFt h\u1EA1n ng\xE0y **{until}**.\n\nL\u01B0\u1EE3t AI gi\u1EDBi h\u1EA1n l\u1EA1i 15 l\u01B0\u1EE3t/ng\xE0y v\xE0 \u0111\u1EC1 JLPT, Kaiwa AI, Shadowing t\u1EA1m kho\xE1. Gia h\u1EA1n b\u1EA5t c\u1EE9 l\xFAc n\xE0o \u0111\u1EC3 m\u1EDF l\u1EA1i." },
+    en: { subject: "Your VIP has expired", title: "VIP expired", cta: "Renew VIP", body: "Hi {user}, your VIP plan expired on **{until}**.\n\nAI is back to 15 uses a day and JLPT exams, Kaiwa AI and Shadowing are locked. Renew anytime to unlock them again." },
+    ja: { subject: "VIP\u306E\u6709\u52B9\u671F\u9650\u304C\u5207\u308C\u307E\u3057\u305F", title: "VIP\u671F\u9650\u5207\u308C", cta: "VIP\u3092\u66F4\u65B0", body: "{user}\u3055\u3093\u3001VIP\u30D7\u30E9\u30F3\u306F**{until}**\u306B\u7D42\u4E86\u3057\u307E\u3057\u305F\u3002\n\nAI\u306F1\u65E515\u56DE\u307E\u3067\u3068\u306A\u308A\u3001JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u306F\u30ED\u30C3\u30AF\u3055\u308C\u307E\u3057\u305F\u3002\u3044\u3064\u3067\u3082\u66F4\u65B0\u3057\u3066\u518D\u958B\u3067\u304D\u307E\u3059\u3002" }
+  } },
+  vip_activated: { label: "K\xEDch ho\u1EA1t VIP", group: "V\xED & VIP", path: "/", vars: [...COMMON, "plan", "until", "balance"], text: {
+    vi: { subject: "\u0110\xE3 k\xEDch ho\u1EA1t VIP {plan} \u{1F451}", title: "Ch\xE0o m\u1EEBng {user} l\xEAn VIP!", cta: "V\xE0o h\u1ECDc", body: "G\xF3i **VIP {plan}** \u0111\xE3 k\xEDch ho\u1EA1t, hi\u1EC7u l\u1EF1c \u0111\u1EBFn **{until}**.\n\n- AI kh\xF4ng gi\u1EDBi h\u1EA1n\n- \u0110\u1EC1 thi JLPT\n- Kaiwa AI\n- Shadowing\n\nS\u1ED1 d\u01B0 v\xED c\xF2n l\u1EA1i: **{balance}**." },
+    en: { subject: "VIP {plan} activated \u{1F451}", title: "Welcome to VIP, {user}!", cta: "Start learning", body: "Your **VIP {plan}** plan is active until **{until}**.\n\n- Unlimited AI\n- JLPT exams\n- Kaiwa AI\n- Shadowing\n\nRemaining wallet balance: **{balance}**." },
+    ja: { subject: "VIP {plan}\u3092\u6709\u52B9\u5316\u3057\u307E\u3057\u305F \u{1F451}", title: "{user}\u3055\u3093\u3001VIP\u3078\u3088\u3046\u3053\u305D\uFF01", cta: "\u5B66\u7FD2\u3092\u59CB\u3081\u308B", body: "**VIP {plan}**\u304C\u6709\u52B9\u306B\u306A\u308A\u307E\u3057\u305F\uFF08\u6709\u52B9\u671F\u9650\uFF1A**{until}**\uFF09\u3002\n\n- AI\u4F7F\u3044\u653E\u984C\n- JLPT\u6A21\u8A66\n- \u4F1A\u8A71AI\n- \u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\n\n\u30A6\u30A9\u30EC\u30C3\u30C8\u6B8B\u9AD8\uFF1A**{balance}**" }
+  } },
+  topup: { label: "N\u1EA1p ti\u1EC1n th\xE0nh c\xF4ng", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "amount", "code", "balance"], text: {
+    vi: { subject: "N\u1EA1p ti\u1EC1n th\xE0nh c\xF4ng {amount}", title: "V\xED \u0111\xE3 \u0111\u01B0\u1EE3c c\u1ED9ng ti\u1EC1n", cta: "N\xE2ng c\u1EA5p VIP", body: "Ch\xE0o {user}, ch\xFAng t\xF4i \u0111\xE3 nh\u1EADn kho\u1EA3n chuy\u1EC3n **{amount}** (m\xE3 **{code}**).\n\nS\u1ED1 d\u01B0 v\xED hi\u1EC7n t\u1EA1i: **{balance}**.\n\nC\u1EA3m \u01A1n b\u1EA1n \u0111\xE3 \u1EE7ng h\u1ED9 Nihongo!" },
+    en: { subject: "Top-up successful: {amount}", title: "Your wallet has been credited", cta: "Upgrade to VIP", body: "Hi {user}, we received your transfer of **{amount}** (code **{code}**).\n\nCurrent wallet balance: **{balance}**.\n\nThank you for supporting Nihongo!" },
+    ja: { subject: "\u30C1\u30E3\u30FC\u30B8\u5B8C\u4E86\uFF1A{amount}", title: "\u30A6\u30A9\u30EC\u30C3\u30C8\u306B\u5165\u91D1\u3055\u308C\u307E\u3057\u305F", cta: "VIP\u306B\u30A2\u30C3\u30D7\u30B0\u30EC\u30FC\u30C9", body: "{user}\u3055\u3093\u3001**{amount}**\uFF08\u30B3\u30FC\u30C9 **{code}**\uFF09\u306E\u304A\u632F\u8FBC\u307F\u3092\u78BA\u8A8D\u3057\u307E\u3057\u305F\u3002\n\n\u73FE\u5728\u306E\u6B8B\u9AD8\uFF1A**{balance}**\n\nNihongo\u3092\u3054\u652F\u63F4\u3044\u305F\u3060\u304D\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01" }
+  } },
+  topup_rejected: { label: "N\u1EA1p ti\u1EC1n b\u1ECB t\u1EEB ch\u1ED1i", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "amount", "code"], text: {
+    vi: { subject: "Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n ch\u01B0a \u0111\u01B0\u1EE3c duy\u1EC7t", title: "Ch\u01B0a nh\u1EADn \u0111\u01B0\u1EE3c kho\u1EA3n chuy\u1EC3n", body: "Ch\xE0o {user}, y\xEAu c\u1EA7u n\u1EA1p **{amount}** (m\xE3 **{code}**) ch\u01B0a \u0111\u01B0\u1EE3c duy\u1EC7t v\xEC ch\xFAng t\xF4i ch\u01B0a th\u1EA5y kho\u1EA3n chuy\u1EC3n t\u01B0\u01A1ng \u1EE9ng.\n\nN\u1EBFu b\u1EA1n \u0111\xE3 chuy\u1EC3n, h\xE3y tr\u1EA3 l\u1EDDi mail n\xE0y k\xE8m \u1EA3nh bi\xEAn lai." },
+    en: { subject: "Top-up request not approved", title: "Transfer not found", body: "Hi {user}, your top-up of **{amount}** (code **{code}**) was not approved because we couldn't find the matching transfer.\n\nIf you did transfer, reply to this email with a photo of the receipt." },
+    ja: { subject: "\u30C1\u30E3\u30FC\u30B8\u7533\u8ACB\u304C\u627F\u8A8D\u3055\u308C\u307E\u305B\u3093\u3067\u3057\u305F", title: "\u304A\u632F\u8FBC\u307F\u3092\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F", body: "{user}\u3055\u3093\u3001**{amount}**\uFF08\u30B3\u30FC\u30C9 **{code}**\uFF09\u306E\u30C1\u30E3\u30FC\u30B8\u7533\u8ACB\u306F\u3001\u8A72\u5F53\u3059\u308B\u304A\u632F\u8FBC\u307F\u3092\u78BA\u8A8D\u3067\u304D\u306A\u304B\u3063\u305F\u305F\u3081\u627F\u8A8D\u3055\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002\n\n\u304A\u632F\u8FBC\u307F\u6E08\u307F\u306E\u5834\u5408\u306F\u3001\u660E\u7D30\u306E\u753B\u50CF\u3092\u6DFB\u3048\u3066\u3053\u306E\u30E1\u30FC\u30EB\u306B\u3054\u8FD4\u4FE1\u304F\u3060\u3055\u3044\u3002" }
+  } }
+};
+var MAIL_KEYS = Object.keys(MAIL_DEFS);
+var defaultTemplate = (key) => ({ langs: ["vi"], mode: "text", text: MAIL_DEFS[key].text, enabled: true });
+var OPT_OUT_KEYS = ["review", "streak", "weekly", "winback", "promo"];
+var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var pick = (v, lang) => v && typeof v === "object" ? v[lang] ?? v.vi ?? "" : v ?? "";
+var fill = (s, vars, html, lang = "vi") => s.replace(/\{(\w+)\}/g, (m, k) => k in vars ? html ? esc(pick(vars[k], lang)) : String(pick(vars[k], lang)) : m);
+var inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+function bodyHtml(body, vars, lang = "vi") {
+  return fill(esc(body), vars, true, lang).split(/\n{2,}/).map((block) => {
+    const lines = block.split("\n");
+    if (lines.every((l) => /^- /.test(l))) return `<ul style="margin:0 0 14px;padding-left:20px;line-height:1.7">${lines.map((l) => `<li>${inline(l.slice(2))}</li>`).join("")}</ul>`;
+    return `<p style="margin:0 0 14px;line-height:1.65">${inline(lines.join("<br>"))}</p>`;
+  }).join("");
+}
+function renderMail(tpl, def, vars, ctx) {
+  const all = { ...vars, app_url: ctx.appUrl, unsubscribe_url: ctx.unsubscribeUrl || "" };
+  if (tpl.mode === "html" && tpl.html?.html) {
+    const html2 = fill(tpl.html.html, all, true);
+    return { subject: fill(tpl.html.subject, all, false), html: html2, text: html2.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<br\s*\/?>|<\/(p|li|div|h\d|tr)>/g, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\n{3,}/g, "\n\n").trim() };
+  }
+  const langs = tpl.langs.length ? tpl.langs : ["vi"];
+  const href = ctx.appUrl + (ctx.path ?? def.path ?? "/");
+  const blocks = langs.map((l, i) => {
+    const t = tpl.text[l];
+    const cta = t.cta && (ctx.path ?? def.path) !== void 0 ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 4px"><tr><td style="border-radius:10px;background:#E8772E"><a href="${esc(href)}" style="display:inline-block;padding:13px 26px;color:#ffffff;font-weight:bold;text-decoration:none;font-size:15px">${esc(fill(t.cta, all, false, l))}</a></td></tr></table>` : "";
+    const label = langs.length > 1 ? `<div style="font-size:11px;letter-spacing:1px;color:#b08968;font-weight:bold;margin-bottom:8px">${LANGS.find((x) => x.id === l).label.toUpperCase()}</div>` : "";
+    return `${i ? '<hr style="border:none;border-top:1px dashed #ead7c3;margin:28px 0">' : ""}${label}<h1 style="margin:0 0 16px;font-size:21px;line-height:1.35;color:#2b2118">${esc(fill(t.title, all, false, l))}</h1>${bodyHtml(t.body, all, l)}${cta}`;
+  }).join("");
+  const foot = (l) => ctx.unsubscribeUrl ? { vi: "Kh\xF4ng mu\u1ED1n nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i?", en: "Don't want study reminders and offers?", ja: "\u5B66\u7FD2\u30EA\u30DE\u30A4\u30F3\u30C0\u30FC\u3084\u304A\u77E5\u3089\u305B\u304C\u4E0D\u8981\u306A\u5834\u5408\u306F" }[l] + ` <a href="${esc(ctx.unsubscribeUrl)}" style="color:#b08968">${{ vi: "Hu\u1EF7 nh\u1EADn", en: "Unsubscribe", ja: "\u914D\u4FE1\u505C\u6B62" }[l]}</a>` : { vi: "\u0110\xE2y l\xE0 mail t\u1EF1 \u0111\u1ED9ng v\u1EC1 t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n.", en: "This is an automated email about your account.", ja: "\u3053\u306E\u30E1\u30FC\u30EB\u306F\u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u95A2\u3059\u308B\u81EA\u52D5\u9001\u4FE1\u30E1\u30FC\u30EB\u3067\u3059\u3002" }[l];
+  const logo = ctx.logoUrl ?? `${ctx.appUrl}/brand/nihon-shiba-2026-corrected.svg`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f6efe6;font-family:'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;color:#3a2f26">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6efe6"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="padding:0 4px 16px"><a href="${esc(ctx.appUrl)}" style="text-decoration:none;color:#E8772E;font-size:20px;font-weight:bold"><img src="${esc(logo)}" width="32" height="32" alt="" style="vertical-align:middle;border:0;margin-right:8px">Nihongo</a></td></tr>
+<tr><td style="background:#ffffff;border-radius:16px;padding:32px 28px;border-top:4px solid #E8772E;font-size:15px">${blocks}</td></tr>
+<tr><td style="padding:18px 8px;font-size:12px;line-height:1.6;color:#9c8b7a;text-align:center">${langs.map(foot).join("<br>")}<br>\xA9 Nihongo \xB7 <a href="${esc(ctx.appUrl)}" style="color:#9c8b7a">${esc(ctx.appUrl.replace(/^https?:\/\//, ""))}</a></td></tr>
+</table></td></tr></table></body></html>`;
+  const text2 = langs.map((l) => {
+    const t = tpl.text[l];
+    return `${fill(t.title, all, false, l)}
+
+${fill(t.body, all, false, l).replace(/\*\*/g, "")}${t.cta ? `
+
+${fill(t.cta, all, false, l)}: ${href}` : ""}`;
+  }).join("\n\n\u2014 \u2014 \u2014\n\n") + (ctx.unsubscribeUrl ? `
+
+Unsubscribe: ${ctx.unsubscribeUrl}` : "");
+  return { subject: langs.map((l) => fill(tpl.text[l].subject, all, false, l)).join(" / "), html, text: text2 };
+}
+
+// src/server/mailTemplateStore.ts
+var col = () => firebaseDb().collection("mail_templates");
+var cache2 = null;
+function mergeTemplate(key, saved2) {
+  const base = defaultTemplate(key);
+  if (!saved2 || typeof saved2 !== "object") return base;
+  const langs = Array.isArray(saved2.langs) ? saved2.langs.filter((l) => LANGS.some((x) => x.id === l)) : [];
+  const text2 = { ...base.text };
+  for (const { id } of LANGS) {
+    const t = saved2.text?.[id];
+    if (t && typeof t === "object") text2[id] = { ...text2[id], ...Object.fromEntries(["subject", "title", "body", "cta"].filter((f) => typeof t[f] === "string").map((f) => [f, t[f].slice(0, f === "body" ? 8e3 : 300)])) };
+  }
+  const html = saved2.html && typeof saved2.html.html === "string" ? { subject: String(saved2.html.subject || "").slice(0, 300), html: saved2.html.html.slice(0, 1e5) } : void 0;
+  return { langs: [...new Set(langs)].length ? [...new Set(langs)] : base.langs, mode: saved2.mode === "html" && html?.html ? "html" : "text", text: text2, html, enabled: saved2.enabled !== false };
+}
+async function savedMap() {
+  if (!cache2 || Date.now() - cache2.at > 6e4) cache2 = { at: Date.now(), map: new Map((await col().get()).docs.map((d) => [d.id, d.data()])) };
+  return cache2.map;
+}
+async function getTemplate(key) {
+  try {
+    return mergeTemplate(key, (await savedMap()).get(key));
+  } catch {
+    return defaultTemplate(key);
+  }
+}
+async function sendTemplate(key, user, vars, path5) {
+  const optional = OPT_OUT_KEYS.includes(key);
+  if (!user?.email || optional && user.emailOptOut) return false;
+  const tpl = await getTemplate(key);
+  if (tpl.enabled === false) return false;
+  const unsub = optional && user.uid ? unsubscribeUrl(user.uid) : void 0;
+  const mail = renderMail(tpl, MAIL_DEFS[key], { user: user.name || user.email.split("@")[0], email: user.email, ...vars }, { appUrl: APP_URL, path: path5, unsubscribeUrl: unsub });
+  return sendMail(user.email, mail, unsub ? user.uid : void 0);
+}
+var SAMPLE_VARS = {
+  balance: "125.000 \u20AB",
+  amount: "100.000 \u20AB",
+  code: "NH3F9A2C",
+  due: 18,
+  words: "\u52C9\u5F37 \xB7 \u7D04\u675F \xB7 \u6E96\u5099",
+  streak: 12,
+  days: 5,
+  learned: 640,
+  due_tomorrow: 22,
+  plan: { vi: "1 n\u0103m", en: "1 year", ja: "1\u5E74" },
+  until: "09/12/2027",
+  days_left: 3,
+  time: "09/12/2026 19:30",
+  device: "Chrome \xB7 Android",
+  ip: "113.161.0.1",
+  subject: "Gi\u1EA3m 30% g\xF3i VIP n\u0103m",
+  content: "Ch\u1EC9 trong tu\u1EA7n n\xE0y, g\xF3i VIP 1 n\u0103m c\xF2n 105.000 \u20AB.\n\nN\xE2ng c\u1EA5p ngay \u0111\u1EC3 h\u1ECDc kh\xF4ng gi\u1EDBi h\u1EA1n!"
+};
+function registerMailTemplates(app2) {
+  app2.get("/api/admin/mail-templates", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      cache2 = null;
+      const map = await savedMap();
+      res.json({ success: true, templates: Object.fromEntries(MAIL_KEYS.map((k) => [k, mergeTemplate(k, map.get(k))])), customized: MAIL_KEYS.filter((k) => map.has(k)), sample: SAMPLE_VARS });
+    } catch {
+      res.status(503).json({ success: false, error: "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c m\u1EABu mail." });
+    }
+  });
+  app2.put("/api/admin/mail-templates/:key", requireAuth, requireAdmin, async (req, res) => {
+    const key = req.params.key;
+    if (!MAIL_KEYS.includes(key)) return res.status(404).json({ success: false, error: "Kh\xF4ng c\xF3 m\u1EABu n\xE0y." });
+    try {
+      const tpl = mergeTemplate(key, req.body);
+      await col().doc(key).set(JSON.parse(JSON.stringify({ ...tpl, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: req.dbUser.email || "" })));
+      cache2 = null;
+      res.json({ success: true, template: tpl });
+    } catch {
+      res.status(503).json({ success: false, error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c m\u1EABu." });
+    }
+  });
+  app2.delete("/api/admin/mail-templates/:key", requireAuth, requireAdmin, async (req, res) => {
+    const key = req.params.key;
+    if (!MAIL_KEYS.includes(key)) return res.status(404).json({ success: false, error: "Kh\xF4ng c\xF3 m\u1EABu n\xE0y." });
+    try {
+      await col().doc(key).delete();
+      cache2 = null;
+      res.json({ success: true, template: defaultTemplate(key) });
+    } catch {
+      res.status(503).json({ success: false, error: "Kh\xF4ng kh\xF4i ph\u1EE5c \u0111\u01B0\u1EE3c m\u1EABu." });
+    }
+  });
+  app2.post("/api/admin/mail-templates/:key/test", requireAuth, requireAdmin, async (req, res) => {
+    const key = req.params.key;
+    if (!MAIL_KEYS.includes(key)) return res.status(404).json({ success: false, error: "Kh\xF4ng c\xF3 m\u1EABu n\xE0y." });
+    const tpl = mergeTemplate(key, req.body);
+    const mail = renderMail(tpl, MAIL_DEFS[key], { user: req.dbUser.name || "Admin", email: req.dbUser.email, ...SAMPLE_VARS }, { appUrl: APP_URL, unsubscribeUrl: OPT_OUT_KEYS.includes(key) ? unsubscribeUrl(req.dbUser.uid) : void 0 });
+    const ok = await sendMail(req.dbUser.email, { ...mail, subject: `[Th\u1EED] ${mail.subject}` });
+    res.status(ok ? 200 : 503).json({ success: ok, ...!ok && { error: "G\u1EEDi th\u1EED kh\xF4ng \u0111\u01B0\u1EE3c: ki\u1EC3m tra SMTP trong C\xE0i \u0111\u1EB7t & API." } });
+  });
+}
+
+// src/data/vip.ts
+var VIP_PLANS = [
+  { id: "month", label: "1 th\xE1ng", priceVnd: 2e4, days: 30 },
+  { id: "half", label: "6 th\xE1ng", priceVnd: 1e5, days: 182 },
+  { id: "year", label: "1 n\u0103m", priceVnd: 15e4, days: 365 },
+  { id: "lifetime", label: "Tr\u1ECDn \u0111\u1EDDi", priceVnd: 5e5, days: "lifetime" }
+];
+var FREE_AI_PER_DAY = 15;
+var LIFETIME = "9999-12-31T00:00:00.000Z";
+var TOPUP_MIN_VND = 1e4;
+var TOPUP_MAX_VND = 1e7;
+var PRICE_TOLERANCE = 0.03;
+var DAY = 864e5;
+function vipActive(u, now = /* @__PURE__ */ new Date()) {
+  if (!u?.isVip) return false;
+  return !u.vipUntil || new Date(u.vipUntil).getTime() > now.getTime();
+}
+var hasVipAccess = (u, now = /* @__PURE__ */ new Date()) => u?.role === "admin" || vipActive(u, now);
+function extendVip(u, days, now = /* @__PURE__ */ new Date()) {
+  if (days === "lifetime" || u.vipUntil === LIFETIME) return LIFETIME;
+  const current = u.isVip && u.vipUntil ? new Date(u.vipUntil).getTime() : NaN;
+  const base = Number.isFinite(current) && current > now.getTime() ? current : now.getTime();
+  return new Date(base + days * DAY).toISOString();
+}
+var yenFromVnd = (vnd2, rate) => Math.round(vnd2 / rate);
+var planPriceYen = (plan, rate) => yenFromVnd(plan.priceVnd, rate);
+function chargeForPlan(balanceYen, plan, rate) {
+  const price = planPriceYen(plan, rate);
+  if (balanceYen >= price) return price;
+  return balanceYen >= Math.floor(price * (1 - PRICE_TOLERANCE)) ? balanceYen : null;
+}
+var daysLeft = (untilIso, now = /* @__PURE__ */ new Date()) => Math.ceil((new Date(untilIso).getTime() - now.getTime()) / DAY);
+
+// src/server/billing.ts
+var users = () => firebaseDb().collection("app_users");
+var topups = () => firebaseDb().collection("topup_requests");
+var ledger = () => firebaseDb().collection("wallet_tx");
+var nameOf = (u) => u?.name || String(u?.email || "").split("@")[0] || "b\u1EA1n";
+var vnd = (n) => `${Math.round(n).toLocaleString("vi-VN")} \u20AB`;
+var untilText = (iso) => !iso || iso === LIFETIME ? { vi: "tr\u1ECDn \u0111\u1EDDi", en: "lifetime", ja: "\u7121\u671F\u9650" } : new Date(iso).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+var balanceText = (yen, rate) => `${(Math.round((Number(yen) || 0) * rate / 100) * 100).toLocaleString("vi-VN")} \u20AB`;
+var fail = (res, status, error) => res.status(status).json({ success: false, error });
+var newCode = () => "NH" + import_node_crypto7.default.randomBytes(4).toString("hex").toUpperCase().slice(0, 6);
+function bankConfig() {
+  const id = process.env.BANK_ID, account = process.env.BANK_ACCOUNT;
+  if (!id || !account) return null;
+  return { bankId: id, account, accountName: process.env.BANK_ACCOUNT_NAME || "" };
+}
+function qrUrl(amountVnd, code) {
+  const b = bankConfig();
+  if (!b) return null;
+  return `https://img.vietqr.io/image/${encodeURIComponent(b.bankId)}-${encodeURIComponent(b.account)}-compact2.png?amount=${amountVnd}&addInfo=${encodeURIComponent(code)}&accountName=${encodeURIComponent(b.accountName)}`;
+}
+function registerBilling(app2) {
+  app2.get("/api/billing/config", (_req, res) => {
+    const b = bankConfig();
+    res.json({ plans: VIP_PLANS, bank: b && { bankId: b.bankId, account: b.account, accountName: b.accountName } });
+  });
+  app2.get("/api/billing/topups", requireAuth, async (req, res) => {
+    try {
+      const snap = await topups().where("uid", "==", req.dbUser.uid).limit(50).get();
+      const list = snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 10);
+      res.json({ success: true, topups: list.map((t) => ({ ...t, qr: t.status === "pending" ? qrUrl(t.amountVnd, t.code) : null })) });
+    } catch {
+      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED n\u1EA1p ti\u1EC1n.");
+    }
+  });
+  app2.post("/api/billing/topup", requireAuth, async (req, res) => {
+    const amountVnd = Math.round(Number(req.body?.amountVnd));
+    if (!Number.isFinite(amountVnd) || amountVnd < TOPUP_MIN_VND || amountVnd > TOPUP_MAX_VND || amountVnd % 1e3) return fail(res, 400, `S\u1ED1 ti\u1EC1n t\u1EEB ${vnd(TOPUP_MIN_VND)} \u0111\u1EBFn ${vnd(TOPUP_MAX_VND)}, ch\u1EB5n ngh\xECn.`);
+    if (!bankConfig()) return fail(res, 503, "Ch\u01B0a c\u1EA5u h\xECnh t\xE0i kho\u1EA3n nh\u1EADn ti\u1EC1n. H\xE3y b\xE1o admin.");
+    try {
+      const pending = await topups().where("uid", "==", req.dbUser.uid).where("status", "==", "pending").limit(5).get();
+      if (pending.size >= 3) return fail(res, 429, "B\u1EA1n \u0111ang c\xF3 3 y\xEAu c\u1EA7u ch\u1EDD duy\u1EC7t. \u0110\u1EE3i admin duy\u1EC7t r\u1ED3i n\u1EA1p ti\u1EBFp nh\xE9.");
+      const ref = topups().doc();
+      const row = { id: ref.id, uid: req.dbUser.uid, email: req.dbUser.email || "", name: nameOf(req.dbUser), amountVnd, code: newCode(), status: "pending", createdAt: (/* @__PURE__ */ new Date()).toISOString() };
+      await ref.set(row);
+      res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
+    } catch {
+      fail(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
+    }
+  });
+  app2.post("/api/billing/buy-vip", requireAuth, async (req, res) => {
+    const plan = VIP_PLANS.find((p) => p.id === req.body?.plan);
+    if (!plan) return fail(res, 400, "G\xF3i kh\xF4ng h\u1EE3p l\u1EC7.");
+    try {
+      const { rate } = await jpyToVnd();
+      const ref = users().doc(req.dbUser.uid);
+      const result = await firebaseDb().runTransaction(async (tx) => {
+        const u = (await tx.get(ref)).data();
+        if (!u) return { error: "Kh\xF4ng t\xECm th\u1EA5y t\xE0i kho\u1EA3n." };
+        if (u.vipUntil === LIFETIME && u.isVip) return { error: "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi." };
+        const balance = Number(u.coins) || 0;
+        const charge = chargeForPlan(balance, plan, rate);
+        if (charge === null) return { error: `C\u1EA7n ${vnd(plan.priceVnd)}, v\xED \u0111ang c\xF3 ${balanceText(balance, rate)}. H\xE3y n\u1EA1p th\xEAm.` };
+        const vipUntil = extendVip(u, plan.days);
+        const patch = { coins: balance - charge, isVip: true, vipUntil, vipNotified: null };
+        tx.update(ref, patch);
+        tx.set(ledger().doc(), { uid: u.uid, type: "vip", plan: plan.id, amountYen: -charge, amountVnd: plan.priceVnd, rate, at: (/* @__PURE__ */ new Date()).toISOString() });
+        return { user: { ...u, ...patch } };
+      });
+      if ("error" in result) return fail(res, 400, result.error);
+      await sendTemplate("vip_activated", result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
+      res.json({ success: true, user: result.user });
+    } catch {
+      fail(res, 503, "Kh\xF4ng mua \u0111\u01B0\u1EE3c g\xF3i, th\u1EED l\u1EA1i sau.");
+    }
+  });
+  app2.get("/api/email/unsubscribe", async (req, res) => {
+    const uid = String(req.query.u || ""), token = String(req.query.t || "");
+    if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send("Link kh\xF4ng h\u1EE3p l\u1EC7.");
+    try {
+      await users().doc(uid).update({ emailOptOut: true });
+      res.type("html").send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">\u0110\xE3 hu\u1EF7 nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i. B\u1EA1n c\xF3 th\u1EC3 b\u1EADt l\u1EA1i trong C\xE0i \u0111\u1EB7t c\u1EE7a app.</p>');
+    } catch {
+      res.status(503).send("Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c, th\u1EED l\u1EA1i sau.");
+    }
+  });
+  app2.post("/api/user/email-prefs", requireAuth, async (req, res) => {
+    try {
+      await users().doc(req.dbUser.uid).update({ emailOptOut: req.body?.optOut === true });
+      res.json({ success: true });
+    } catch {
+      fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail.");
+    }
+  });
+  app2.get("/api/admin/topups", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const status = ["pending", "approved", "rejected"].includes(String(req.query.status)) ? String(req.query.status) : "pending";
+      const snap = await topups().where("status", "==", status).limit(200).get();
+      res.json({ success: true, topups: snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) });
+    } catch {
+      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
+    }
+  });
+  app2.post("/api/admin/topups/:id/decide", requireAuth, requireAdmin, async (req, res) => {
+    const approve = req.body?.approve === true;
+    try {
+      const { rate } = await jpyToVnd();
+      const ref = topups().doc(String(req.params.id));
+      const result = await firebaseDb().runTransaction(async (tx) => {
+        const t2 = (await tx.get(ref)).data();
+        if (!t2) return { error: "Kh\xF4ng t\xECm th\u1EA5y y\xEAu c\u1EA7u." };
+        if (t2.status !== "pending") return { error: "Y\xEAu c\u1EA7u n\xE0y \u0111\xE3 \u0111\u01B0\u1EE3c x\u1EED l\xFD." };
+        const decided = { status: approve ? "approved" : "rejected", decidedAt: (/* @__PURE__ */ new Date()).toISOString(), decidedBy: req.dbUser.email || req.dbUser.uid };
+        if (!approve) {
+          tx.update(ref, decided);
+          return { t: t2, user: null };
+        }
+        const uref = users().doc(t2.uid);
+        const u = (await tx.get(uref)).data();
+        if (!u) return { error: "T\xE0i kho\u1EA3n \u0111\xE3 b\u1ECB xo\xE1." };
+        const credit = yenFromVnd(t2.amountVnd, rate);
+        const coins = (Number(u.coins) || 0) + credit;
+        tx.update(uref, { coins });
+        tx.update(ref, { ...decided, creditedYen: credit, rate });
+        tx.set(ledger().doc(), { uid: t2.uid, type: "topup", topupId: t2.id, amountYen: credit, amountVnd: t2.amountVnd, rate, at: decided.decidedAt });
+        return { t: t2, user: { ...u, coins } };
+      });
+      if ("error" in result) return fail(res, 400, result.error);
+      const { t, user } = result;
+      const mailed = user ? await sendTemplate("topup", user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) }) : await sendTemplate("topup_rejected", { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code });
+      res.json({ success: true, mailed });
+    } catch {
+      fail(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
+    }
+  });
+  app2.post("/api/admin/users/vip", requireAuth, requireAdmin, async (req, res) => {
+    const uid = String(req.body?.uid || ""), days = Math.round(Number(req.body?.days) || 0);
+    const lifetime = req.body?.lifetime === true, off = req.body?.off === true;
+    if (!uid || !off && !lifetime && (!days || Math.abs(days) > 36500)) return fail(res, 400, "S\u1ED1 ng\xE0y kh\xF4ng h\u1EE3p l\u1EC7.");
+    try {
+      const ref = users().doc(uid);
+      const user = await firebaseDb().runTransaction(async (tx) => {
+        const u = (await tx.get(ref)).data();
+        if (!u) return null;
+        let patch;
+        if (off) patch = { isVip: false, vipUntil: null };
+        else {
+          const vipUntil = extendVip(u, lifetime ? "lifetime" : days);
+          patch = { vipUntil, isVip: new Date(vipUntil).getTime() > Date.now(), vipNotified: null };
+        }
+        tx.update(ref, patch);
+        return { ...u, ...patch };
+      });
+      if (!user) return fail(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      if (!off && user.isVip && (lifetime || days > 0)) {
+        const { rate } = await jpyToVnd();
+        await sendTemplate("vip_activated", user, { plan: lifetime ? { vi: "tr\u1ECDn \u0111\u1EDDi", en: "Lifetime", ja: "\u7121\u671F\u9650" } : { vi: `+${days} ng\xE0y`, en: `+${days} days`, ja: `+${days}\u65E5` }, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) });
+      }
+      res.json({ success: true, user: { uid: user.uid, isVip: user.isVip, vipUntil: user.vipUntil } });
+    } catch {
+      fail(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c VIP.");
+    }
+  });
+  app2.post("/api/admin/email/promo", requireAuth, requireAdmin, async (req, res) => {
+    const subject = String(req.body?.subject || "").trim().slice(0, 150), content = String(req.body?.content || "").trim().slice(0, 5e3);
+    if (!subject || !content) return fail(res, 400, "C\u1EA7n ti\xEAu \u0111\u1EC1 v\xE0 n\u1ED9i dung.");
+    try {
+      const { rate } = await jpyToVnd();
+      const vars = (u) => ({ subject, content, balance: balanceText(u.coins, rate) });
+      if (req.body?.test === true) {
+        const ok = await sendTemplate("promo", { ...req.dbUser, emailOptOut: false }, vars(req.dbUser));
+        return res.json({ success: ok, sent: ok ? 1 : 0, total: 1, ...!ok && { error: 'G\u1EEDi th\u1EED kh\xF4ng \u0111\u01B0\u1EE3c: ki\u1EC3m tra SMTP ho\u1EB7c m\u1EABu "Khuy\u1EBFn m\xE3i" \u0111ang t\u1EAFt.' } });
+      }
+      const snap = await users().select("uid", "email", "name", "emailOptOut", "coins").get();
+      const targets = snap.docs.map((d) => d.data()).filter((u) => u.email && !u.emailOptOut).sort((a, b) => String(a.uid).localeCompare(String(b.uid)));
+      const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
+      const batch = targets.slice(offset, offset + 300);
+      let sent = 0;
+      for (let i = 0; i < batch.length; i += 5) {
+        const r = await Promise.all(batch.slice(i, i + 5).map((u) => sendTemplate("promo", u, vars(u))));
+        sent += r.filter(Boolean).length;
+      }
+      const next = offset + batch.length;
+      res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null });
+    } catch {
+      fail(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
+    }
+  });
+}
+
+// src/server/mailEvents.ts
+var import_node_crypto8 = __toESM(require("node:crypto"), 1);
+var users2 = () => firebaseDb().collection("app_users");
+var vnTime = (d = /* @__PURE__ */ new Date()) => d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+var parse = (v, fallback) => {
+  if (typeof v !== "string") return v ?? fallback;
+  try {
+    return JSON.parse(v);
+  } catch {
+    return fallback;
+  }
+};
+function deviceLabel(ua) {
+  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Tr\xECnh duy\u1EC7t kh\xE1c";
+  const os = /Android/.test(ua) ? "Android" : /iPhone|iPad|iPod/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "Kh\xE1c";
+  return `${browser} \xB7 ${os}`;
+}
+function dueCards(user, day) {
+  const end = (/* @__PURE__ */ new Date(`${addDays(day, 1)}T00:00:00+07:00`)).getTime();
+  const ids = [];
+  for (const field of ["vocabStatus", "kanjiStatus"]) {
+    const map = parse(user?.[field], {});
+    for (const [id, s] of Object.entries(map && typeof map === "object" ? map : {})) {
+      const t = s && typeof s === "object" ? new Date(s.nextReviewDate).getTime() : NaN;
+      if (Number.isFinite(t) && t < end) ids.push(id);
+    }
+  }
+  return ids;
+}
+function planDaily(user, now = /* @__PURE__ */ new Date()) {
+  const today = vnDate(now);
+  const days = parse(user.studyDays, []).filter((d) => typeof d === "string").sort();
+  const last = days[days.length - 1];
+  const inactiveDays = last ? Math.round((Date.parse(today) - Date.parse(last)) / 864e5) : 999;
+  const log = user.mailLog || {};
+  const due = dueCards(user, today);
+  const streak = computeStreak(days, today);
+  const plan = { inactiveDays, due, streak };
+  if (user.isVip && user.vipUntil && user.vipUntil !== LIFETIME) {
+    const left = daysLeft(user.vipUntil, now);
+    const stage = left <= 0 ? "expired" : left <= 1 ? "today" : left <= 3 ? "soon" : null;
+    if (stage && user.vipNotified !== `${stage}:${user.vipUntil}`) plan.vip = stage;
+  }
+  if (!user.email || user.emailOptOut) return plan;
+  const studiedToday = last === today;
+  if (log.daily !== today && last) {
+    if (inactiveDays >= 7) {
+      if (log.winback !== last) plan.learning = "winback";
+    } else if (!studiedToday && streak >= 2) plan.learning = "streak";
+    else if (!studiedToday && due.length) plan.learning = "review";
+  }
+  const weekDays = days.filter((d) => d > addDays(today, -7)).length;
+  if ((/* @__PURE__ */ new Date(`${today}T12:00:00+07:00`)).getUTCDay() === 0 && log.weekly !== today && weekDays > 0) plan.weekly = true;
+  return plan;
+}
+async function useAiQuota(uid) {
+  const ref = users2().doc(uid), today = vnDate();
+  return firebaseDb().runTransaction(async (tx) => {
+    const u = (await tx.get(ref)).data();
+    if (!u) return { ok: false, left: 0 };
+    if (hasVipAccess(u)) return { ok: true, left: Infinity };
+    const used = u.aiUsage?.d === today ? Number(u.aiUsage.n) || 0 : 0;
+    if (used >= FREE_AI_PER_DAY) return { ok: false, left: 0 };
+    tx.update(ref, { aiUsage: { d: today, n: used + 1 } });
+    return { ok: true, left: FREE_AI_PER_DAY - used - 1 };
+  });
+}
+function registerMailEvents(app2, wordLabel) {
+  app2.post("/api/user/login-event", requireAuth, async (req, res) => {
+    try {
+      const ref = users2().doc(req.dbUser.uid);
+      const label = deviceLabel(String(req.headers["user-agent"] || ""));
+      const key = import_node_crypto8.default.createHash("sha256").update(label).digest("hex").slice(0, 16);
+      const action = await firebaseDb().runTransaction(async (tx) => {
+        const u = (await tx.get(ref)).data();
+        if (!u) return null;
+        const known = Array.isArray(u.knownDevices) ? u.knownDevices : [];
+        const patch = {};
+        let welcome = false, alert = false;
+        if (!u.welcomeSent) {
+          patch.welcomeSent = true;
+          welcome = Date.now() - Date.parse(u.createdAt || 0) < 2 * 864e5;
+        }
+        if (!known.includes(key)) {
+          patch.knownDevices = [...known, key].slice(-10);
+          alert = known.length > 0;
+        }
+        if (Object.keys(patch).length) tx.update(ref, patch);
+        return { u, welcome, alert };
+      });
+      if (action?.welcome) await sendTemplate("welcome", action.u, {});
+      if (action?.alert) await sendTemplate("login", action.u, { time: vnTime(), device: label, ip: String(req.ip || "") });
+      res.json({ success: true });
+    } catch {
+      res.json({ success: false });
+    }
+  });
+  app2.post("/api/user/password-changed", requireAuth, async (req, res) => {
+    const fresh = Date.now() / 1e3 - Number(req.user?.auth_time || 0) < 600;
+    if (fresh) await sendTemplate("password", req.dbUser, { time: vnTime() });
+    res.json({ success: true });
+  });
+  app2.get("/api/cron/daily-mail", async (req, res) => {
+    const secret2 = process.env.CRON_SECRET;
+    if (!secret2 || req.headers.authorization !== `Bearer ${secret2}`) return res.status(401).json({ error: "Unauthorized" });
+    const started = Date.now(), today = vnDate();
+    const { rate } = await jpyToVnd();
+    const counts = {};
+    const add = (k) => {
+      counts[k] = (counts[k] || 0) + 1;
+    };
+    const snap = await users2().get();
+    for (const doc3 of snap.docs) {
+      if (Date.now() - started > 5e4) {
+        add("skipped_timeout");
+        continue;
+      }
+      const u = doc3.data();
+      const plan = planDaily(u);
+      const patch = {};
+      const balance = balanceText(u.coins, rate);
+      try {
+        if (plan.vip) {
+          if (plan.vip === "expired") patch.isVip = false;
+          patch.vipNotified = `${plan.vip}:${u.vipUntil}`;
+          if (await sendTemplate(`vip_${plan.vip}`, u, { until: untilText(u.vipUntil), days_left: daysLeft(u.vipUntil), balance })) add(`vip_${plan.vip}`);
+        }
+        if (plan.learning) {
+          const vars = plan.learning === "winback" ? { days: plan.inactiveDays } : plan.learning === "streak" ? { streak: plan.streak, due: plan.due.length } : { due: plan.due.length, words: plan.due.map(wordLabel).filter(Boolean).slice(0, 4).join(" \xB7 ") || "\u2014" };
+          if (await sendTemplate(plan.learning, { ...u, uid: doc3.id }, vars)) {
+            add(plan.learning);
+            patch.mailLog = { ...u.mailLog || {}, ...patch.mailLog, daily: today, ...plan.learning === "winback" && { winback: parse(u.studyDays, []).sort().pop() } };
+          }
+        }
+        if (plan.weekly) {
+          const days = parse(u.studyDays, []).filter((d) => d > addDays(today, -7)).length;
+          const learned = Object.keys(parse(u.vocabStatus, {}) || {}).length;
+          if (await sendTemplate("weekly", { ...u, uid: doc3.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance })) {
+            add("weekly");
+            patch.mailLog = { ...u.mailLog || {}, ...patch.mailLog, weekly: today };
+          }
+        }
+        if (Object.keys(patch).length) await doc3.ref.update(patch);
+      } catch (e) {
+        add("errors");
+        console.error("[cron mail]", doc3.id, String(e?.message || e).slice(0, 120));
+      }
+    }
+    res.json({ success: true, users: snap.size, ...counts });
+  });
 }
 
 // server.ts
@@ -94715,14 +95701,14 @@ function ttsParams(text2, voice, rate, pitch) {
 }
 
 // src/server/voiceStore.ts
-var import_node_crypto6 = require("node:crypto");
+var import_node_crypto9 = require("node:crypto");
 var AUDIO = "voice_audio";
 var QUEUE = "voice_queue";
 var MAX_TEXT = 600;
 var MAX_BASE64 = 9e5;
 var memo = /* @__PURE__ */ new Map();
 var MEMO_MAX = 800;
-var voiceKey = (text2, g) => (0, import_node_crypto6.createHash)("sha1").update(`${g}|${text2}`).digest("hex").slice(0, 24);
+var voiceKey = (text2, g) => (0, import_node_crypto9.createHash)("sha1").update(`${g}|${text2}`).digest("hex").slice(0, 24);
 var gender = (v) => v === "m" ? "m" : "f";
 var text = (v) => typeof v === "string" ? v.trim() : "";
 async function voiceGet(req, res) {
@@ -95504,16 +96490,16 @@ var COLLECTION = "shadowing_catalog";
 var MAX_INSPECT = 20;
 var catalog = () => shadowingDatabase().collection(COLLECTION);
 var builtinIds = () => new Set(SHADOWING_VIDEOS.map((v) => v.youtube_video_id));
-var cache = null;
+var cache3 = null;
 async function allEntries(fresh = false) {
-  if (!fresh && cache && Date.now() - cache.at < 6e4) return cache.entries;
+  if (!fresh && cache3 && Date.now() - cache3.at < 6e4) return cache3.entries;
   const snap = await catalog().limit(1e3).get();
   const entries = snap.docs.map((d) => d.data());
-  cache = { at: Date.now(), entries };
+  cache3 = { at: Date.now(), entries };
   return entries;
 }
 var invalidate = () => {
-  cache = null;
+  cache3 = null;
 };
 async function shadowingCatalogList(_req, res) {
   try {
@@ -98523,256 +99509,6 @@ function deduplicateGrammars(items) {
   return result;
 }
 
-// src/lib/firebase-admin.ts
-var import_app2 = require("firebase-admin/app");
-var import_auth2 = require("firebase-admin/auth");
-
-// firebase-applet-config.json
-var firebase_applet_config_default = {
-  projectId: "nihongo-fd01e",
-  appId: "1:1062141512826:web:fc0d68902fd67f7a31ffc3",
-  apiKey: "AIzaSyBKyDT5yiz3hdscoK2puniykJwBUy51Lwk",
-  authDomain: "nihongo-fd01e.firebaseapp.com",
-  firestoreDatabaseId: "ai-studio-jpstudy-f29a2fee-6e51-4f8c-b662-48d131fbf1d0",
-  storageBucket: "nihongo-fd01e.firebasestorage.app",
-  messagingSenderId: "1062141512826",
-  measurementId: "G-65BLZ30D0W",
-  oAuthClientId: "",
-  recaptchaSiteKey: ""
-};
-
-// src/lib/firebase-admin.ts
-var authInstance = null;
-var targetProjectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || firebase_applet_config_default.projectId;
-try {
-  if (!(0, import_app2.getApps)().length) {
-    (0, import_app2.initializeApp)({
-      projectId: targetProjectId
-    });
-  }
-  authInstance = (0, import_auth2.getAuth)();
-} catch (e) {
-  console.warn("[Firebase Admin] Initialization deferred or fallback:", e?.message || e);
-}
-var adminAuth = authInstance;
-
-// src/server/bootstrapAdmin.ts
-function getBootstrapAdminEmails() {
-  const envVar = process.env.ADMIN_EMAILS || "";
-  const set = /* @__PURE__ */ new Set();
-  if (envVar) {
-    envVar.split(",").forEach((email) => {
-      const trimmed = email.trim().toLowerCase();
-      if (trimmed) set.add(trimmed);
-    });
-  }
-  return set;
-}
-function isBootstrapAdmin(email, emailVerified) {
-  return emailVerified === true && getBootstrapAdminEmails().has((email || "").trim().toLowerCase());
-}
-
-// src/db/users.ts
-var ADMIN_EMAILS = getBootstrapAdminEmails();
-var collection = () => firebaseDb().collection("app_users");
-var MAX_NAME_LENGTH = 40;
-var normalizeUsername = (v) => typeof v === "string" ? v.toLowerCase().trim().replace(/[^a-z0-9_]/g, "").slice(0, 32) : "";
-function isAllowedAvatar(v) {
-  return v === "" || v.length <= 16 && !/[<>"']/.test(v) || /^https:\/\/[^\s"'<>]+$/.test(v) && v.length <= 2048 || /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 45e4;
-}
-var jsonFields = ["studyDays", "completedLessons", "vocabStatus", "grammarStatus", "kanjiStatus", "dailyTestResults", "lastPosition", "notificationSettings", "myWords", "sentenceSrs"];
-function profilePatch(fields, allowRoleChange = false) {
-  const out = {};
-  for (const key of ["targetLevel", "lastActiveDate"]) if (typeof fields[key] === "string") out[key] = fields[key].slice(0, 32);
-  if (typeof fields.name === "string") {
-    const name = fields.name.trim().slice(0, MAX_NAME_LENGTH);
-    if (name) out.name = name;
-  }
-  if (typeof fields.avatar === "string" && isAllowedAvatar(fields.avatar)) out.avatar = fields.avatar;
-  if (fields.studyTrack === "business" || fields.studyTrack === "jlpt") out.studyTrack = fields.studyTrack;
-  if (fields.xpToday && typeof fields.xpToday.d === "string" && Number.isFinite(fields.xpToday.n)) out.xpToday = { d: fields.xpToday.d, n: fields.xpToday.n };
-  if (typeof fields.username === "string") {
-    const username = normalizeUsername(fields.username);
-    if (username) out.username = username;
-  }
-  if (Number.isFinite(fields.dailyReviewCount)) out.dailyReviewCount = Math.min(50, Math.max(5, Math.round(fields.dailyReviewCount)));
-  for (const key of ["xp", "streak", "coins"]) if (Number.isFinite(fields[key])) out[key] = Math.min(1e7, Math.max(0, fields[key]));
-  for (const key of jsonFields) if (fields[key] !== void 0) {
-    const value = typeof fields[key] === "string" ? JSON.parse(fields[key]) : fields[key];
-    out[key] = JSON.stringify(value);
-  }
-  if (allowRoleChange) {
-    if (fields.role === "admin" || fields.role === "user") out.role = fields.role;
-    if (typeof fields.isVip === "boolean") out.isVip = fields.isVip;
-  }
-  return clean(out);
-}
-async function getOrCreateUser(uid, email, emailVerified = false) {
-  const ref = collection().doc(uid);
-  const normalized = (email || "").trim().toLowerCase();
-  const current = (await ref.get()).data();
-  if (current && !(isBootstrapAdmin(normalized, emailVerified) && current.role !== "admin")) return current;
-  return firebaseDb().runTransaction(async (tx) => {
-    const snapshot = await tx.get(ref);
-    const existing = snapshot.data();
-    if (existing) {
-      if (isBootstrapAdmin(normalized, emailVerified) && existing.role !== "admin") {
-        tx.update(ref, { role: "admin" });
-        return { ...existing, role: "admin" };
-      }
-      return existing;
-    }
-    const today = vnDate();
-    const value = { id: uid, uid, email: normalized, username: normalized.split("@")[0].replace(/[^a-z0-9_]/g, ""), name: normalized.split("@")[0] || "H\u1ECDc vi\xEAn JLPT", avatar: "", targetLevel: "N4", xp: 0, streak: 0, coins: 0, lastActiveDate: today, studyDays: JSON.stringify([today]), completedLessons: "[]", vocabStatus: "{}", grammarStatus: "{}", kanjiStatus: "{}", dailyTestResults: "[]", role: isBootstrapAdmin(normalized, emailVerified) ? "admin" : "user", isVip: false, createdAt: (/* @__PURE__ */ new Date()).toISOString(), profileMigrationVersion: 0 };
-    tx.create(ref, value);
-    return value;
-  });
-}
-async function updateUserProfile(uid, fields, allowRoleChange = false) {
-  const patch = profilePatch(fields, allowRoleChange);
-  const ref = collection().doc(uid);
-  return firebaseDb().runTransaction(async (tx) => {
-    const snapshot = await tx.get(ref);
-    if (!snapshot.exists) throw new Error("USER_NOT_FOUND");
-    tx.update(ref, patch);
-    return { ...snapshot.data(), ...patch };
-  });
-}
-async function getAllUsers() {
-  return (await collection().get()).docs.map((d) => d.data());
-}
-async function deleteUserByUid(uid) {
-  const ref = collection().doc(uid);
-  const previous = (await ref.get()).data();
-  await firebaseDb().recursiveDelete(ref);
-  return previous ? [previous] : [];
-}
-async function findUserByUsername(identifier) {
-  const key = normalizeUsername(identifier);
-  if (!key) return null;
-  const docs = (await collection().where("username", "==", key).limit(2).get()).docs;
-  return docs.length === 1 ? docs[0].data() : null;
-}
-async function isUsernameTaken(username, uid) {
-  const key = normalizeUsername(username);
-  if (!key) return false;
-  return (await collection().where("username", "==", key).limit(2).get()).docs.some((d) => d.id !== uid);
-}
-var LEADERBOARD_FIELDS = ["uid", "email", "name", "avatar", "targetLevel", "xp", "streak", "isVip"];
-async function getLeaderboardUsers(limit = 50) {
-  return (await collection().orderBy("xp", "desc").limit(limit).select(...LEADERBOARD_FIELDS).get()).docs.map((d) => d.data());
-}
-var IMPORT_MAX_XP = 2e4;
-var IMPORT_MAX_COINS = 2e3;
-var IMPORT_MAX_DAYS = 60;
-async function importBrowserProfile(uid, fields) {
-  const ref = collection().doc(uid);
-  const patch = profilePatch(fields);
-  delete patch.username;
-  const today = vnDate();
-  const oldest = vnDate(new Date(Date.now() - IMPORT_MAX_DAYS * 864e5));
-  if (patch.studyDays !== void 0) {
-    let days = [];
-    try {
-      days = JSON.parse(patch.studyDays);
-    } catch {
-    }
-    patch.studyDays = JSON.stringify((Array.isArray(days) ? days : []).filter((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= oldest && d <= today));
-  }
-  const importedDays = (() => {
-    try {
-      return JSON.parse(patch.studyDays || "[]").length;
-    } catch {
-      return 0;
-    }
-  })();
-  if (patch.xp !== void 0) patch.xp = Math.min(patch.xp, IMPORT_MAX_XP);
-  if (patch.coins !== void 0) patch.coins = Math.min(patch.coins, IMPORT_MAX_COINS);
-  if (patch.streak !== void 0) patch.streak = Math.min(patch.streak, importedDays);
-  delete patch.xpToday;
-  return firebaseDb().runTransaction(async (tx) => {
-    const snapshot = await tx.get(ref);
-    const previous = snapshot.data();
-    if (!previous) throw new Error("USER_NOT_FOUND");
-    if (previous.profileMigrationVersion >= 1) return previous;
-    const incoming = Number(patch.xp) || 0;
-    const existing = Number(previous.xp) || 0;
-    const merged = { ...previous, ...incoming >= existing ? patch : {}, xp: Math.max(existing, incoming), role: previous.role, isVip: previous.isVip || false, profileMigrationVersion: 1 };
-    for (const key of ["studyDays", "completedLessons"]) {
-      const parse = (v) => {
-        try {
-          return JSON.parse(v || "[]");
-        } catch {
-          return [];
-        }
-      };
-      merged[key] = JSON.stringify([.../* @__PURE__ */ new Set([...parse(previous[key]), ...parse(patch[key])])]);
-    }
-    for (const key of ["vocabStatus", "grammarStatus", "kanjiStatus"]) {
-      const parse = (v) => {
-        try {
-          return JSON.parse(v || "{}");
-        } catch {
-          return {};
-        }
-      };
-      merged[key] = JSON.stringify({ ...parse(patch[key]), ...parse(previous[key]) });
-    }
-    merged.streak = Math.max(Number(previous.streak) || 0, Number(patch.streak) || 0);
-    tx.set(ref, clean(merged));
-    return merged;
-  });
-}
-
-// src/middleware/auth.ts
-function verifiedToken(req) {
-  const r = req;
-  if (!r._verifiedToken) {
-    const header = req.headers.authorization;
-    r._verifiedToken = header?.startsWith("Bearer ") && adminAuth ? adminAuth.verifyIdToken(header.slice(7)).catch(() => null) : Promise.resolve(null);
-  }
-  return r._verifiedToken;
-}
-var requireAuth = async (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res.status(401).json({ error: "Unauthorized: Missing token" });
-  }
-  try {
-    if (!adminAuth) {
-      console.error("Firebase Admin is not initialized; rejecting authenticated request.");
-      return res.status(503).json({ error: "Authentication service unavailable" });
-    }
-    const decodedToken = await verifiedToken(req);
-    if (!decodedToken) return res.status(401).json({ error: "Unauthorized: Invalid token" });
-    req.user = decodedToken;
-    try {
-      const userFromDb = await getOrCreateUser(
-        decodedToken.uid,
-        decodedToken.email || "",
-        decodedToken.email_verified === true
-      );
-      req.dbUser = {
-        ...userFromDb,
-        role: userFromDb.role === "admin" ? "admin" : "user"
-      };
-    } catch (dbErr) {
-      console.error("Firebase profile unavailable:", dbErr);
-      return res.status(503).json({ error: "Kh\xF4ng k\u1EBFt n\u1ED1i \u0111\u01B0\u1EE3c Firebase. D\u1EEF li\u1EC7u ch\u01B0a \u0111\u01B0\u1EE3c \u0111\u1ED3ng b\u1ED9." });
-    }
-    next();
-  } catch (error) {
-    console.error("Error verifying Firebase ID token:", error);
-    return res.status(401).json({ error: "Unauthorized: Invalid token" });
-  }
-};
-var requireAdmin = async (req, res, next) => {
-  if (!req.dbUser || req.dbUser.role !== "admin") {
-    return res.status(403).json({ error: "Forbidden: Admin access only" });
-  }
-  next();
-};
-
 // src/server/firebasePassword.ts
 async function verifyFirebasePassword(email, password, origin) {
   const apiKey = process.env.VITE_FIREBASE_API_KEY || firebase_applet_config_default.apiKey;
@@ -98934,6 +99670,22 @@ var COST_BEARING_PATHS = [
 var RATE_WINDOW_MS = 6e4;
 var RATE_MAX_REQUESTS = 40;
 var rateBuckets = /* @__PURE__ */ new Map();
+var VIP_ONLY_PATHS = /* @__PURE__ */ new Set(["/api/kaiwa/chat", "/api/japanese-chat", "/api/chat-gpt"]);
+var AI_FREE_PATHS = /* @__PURE__ */ new Set(["/api/furigana", "/api/reading/lookup-word", "/api/ja/sense", "/api/listening/extract-frame-ocr", "/api/shadowing/transcript", "/api/shadowing/video", "/api/ai/analysis/lookup"]);
+async function aiGate(base, fullPath, uid, res, next) {
+  if (AI_FREE_PATHS.has(base) || AI_FREE_PATHS.has(fullPath)) return next();
+  try {
+    if (VIP_ONLY_PATHS.has(base)) {
+      const u = (await firebaseDb().collection("app_users").doc(uid).get()).data();
+      return hasVipAccess(u) ? next() : res.status(403).json({ success: false, code: "VIP_REQUIRED", error: "Kaiwa AI d\xE0nh cho t\xE0i kho\u1EA3n VIP. N\xE2ng c\u1EA5p \u1EDF m\u1EE5c N\xE2ng c\u1EA5p nh\xE9." });
+    }
+    const quota = await useAiQuota(uid);
+    if (!quota.ok) return res.status(429).json({ success: false, code: "AI_QUOTA", error: `B\u1EA1n \u0111\xE3 d\xF9ng h\u1EBFt ${FREE_AI_PER_DAY} l\u01B0\u1EE3t AI mi\u1EC5n ph\xED h\xF4m nay. N\xE2ng c\u1EA5p VIP \u0111\u1EC3 d\xF9ng kh\xF4ng gi\u1EDBi h\u1EA1n.` });
+  } catch (e) {
+    console.error("[ai gate]", e);
+  }
+  return next();
+}
 app.use(COST_BEARING_PATHS, async (req, res, next) => {
   const token = await verifiedToken(req);
   if (!token) return res.status(401).json({ success: false, error: "Vui l\xF2ng \u0111\u0103ng nh\u1EADp \u0111\u1EC3 d\xF9ng t\xEDnh n\u0103ng AI." });
@@ -98945,14 +99697,14 @@ app.use(COST_BEARING_PATHS, async (req, res, next) => {
   const bucket = rateBuckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     rateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return next();
+    return aiGate(req.baseUrl, (req.baseUrl + req.path).replace(/\/$/, ""), token.uid, res, next);
   }
   bucket.count += 1;
   if (bucket.count > RATE_MAX_REQUESTS) {
     res.setHeader("Retry-After", String(Math.ceil((bucket.resetAt - now) / 1e3)));
     return res.status(429).json({ success: false, error: "B\u1EA1n thao t\xE1c qu\xE1 nhanh. Vui l\xF2ng th\u1EED l\u1EA1i sau \xEDt ph\xFAt." });
   }
-  return next();
+  return aiGate(req.baseUrl, (req.baseUrl + req.path).replace(/\/$/, ""), token.uid, res, next);
 });
 app.get("/api/shadowing/transcript", shadowingTranscript);
 app.post("/api/shadowing/analyze", shadowingAnalyze);
@@ -101635,6 +102387,7 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
       xp,
       coins,
       studyDays,
+      streakFreezes,
       completedLessons,
       vocabStatus,
       grammarStatus,
@@ -101663,6 +102416,8 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
       const updatedUser = await updateUserProfile(dbUser.uid, {
         ...guarded,
         ...guarded.studyDays && { streak: computeStreak(guarded.studyDays) },
+        // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
+        ...Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(dbUser.streakFreezes) || 0) && { streakFreezes },
         name,
         avatar,
         targetLevel,
@@ -101682,6 +102437,25 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
     }
   } catch (error) {
     console.error("Error in /api/user/profile:", error);
+    res.status(500).json({ error: internalError(error) });
+  }
+});
+app.get("/api/exchange-rate", async (_req, res) => {
+  const rate = await jpyToVnd();
+  res.setHeader("Cache-Control", rate.live ? "public, max-age=3600, s-maxage=21600" : "no-store");
+  res.json(rate);
+});
+registerBilling(app);
+registerMailTemplates(app);
+var wordLabels = null;
+registerMailEvents(app, (id) => (wordLabels ||= new Map([...VOCABULARY_DATA, ...TANGO_N4_VOCABULARY].map((w) => [String(w.id), w.kanji || w.hiragana]))).get(id));
+app.post("/api/user/shop/buy", requireAuth, async (req, res) => {
+  try {
+    const slot = typeof req.body?.equip === "string" ? req.body.equip : void 0;
+    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ""), slot);
+    if ("error" in result) return res.status(400).json({ success: false, error: result.error });
+    res.json({ success: true, user: result.user });
+  } catch (error) {
     res.status(500).json({ error: internalError(error) });
   }
 });
@@ -101709,7 +102483,10 @@ app.get("/api/admin/system-status", requireAuth, requireAdmin, async (_req, res)
     { id: "openai", label: "AI: OpenAI (OPENAI_API_KEY)", ...key("OPENAI_API_KEY") },
     { id: "anthropic", label: "AI: Claude (ANTHROPIC_API_KEY)", ...key("ANTHROPIC_API_KEY") },
     { id: "supadata", label: "Ph\u1EE5 \u0111\u1EC1 YouTube (SUPADATA_API_KEY)", ...key("SUPADATA_API_KEY") },
-    { id: "admins", label: "Danh s\xE1ch qu\u1EA3n tr\u1ECB (ADMIN_EMAILS)", ...key("ADMIN_EMAILS") }
+    { id: "admins", label: "Danh s\xE1ch qu\u1EA3n tr\u1ECB (ADMIN_EMAILS)", ...key("ADMIN_EMAILS") },
+    { id: "smtp", label: "G\u1EEDi mail (SMTP_HOST, SMTP_USER, SMTP_PASS)", ok: mailConfigured(), detail: mailConfigured() ? "\u0110\xE3 c\u1EA5u h\xECnh" : "Ch\u01B0a c\u1EA5u h\xECnh" },
+    { id: "bank", label: "T\xE0i kho\u1EA3n nh\u1EADn ti\u1EC1n (BANK_ID, BANK_ACCOUNT)", ok: !!(process.env.BANK_ID && process.env.BANK_ACCOUNT), detail: process.env.BANK_ID && process.env.BANK_ACCOUNT ? "\u0110\xE3 c\u1EA5u h\xECnh" : "Ch\u01B0a c\u1EA5u h\xECnh" },
+    { id: "cron", label: "L\u1ECBch g\u1EEDi mail (CRON_SECRET)", ...key("CRON_SECRET") }
   ], checkedAt: (/* @__PURE__ */ new Date()).toISOString() });
 });
 app.get("/api/admin/users", requireAuth, requireAdmin, async (req, res) => {

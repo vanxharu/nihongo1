@@ -21,7 +21,8 @@ export function guardProgress(
   }
   if (typeof incoming.coins === 'number') {
     const baseCoins = Number(stored.coins) || 0;
-    out.coins = Math.min(incoming.coins, baseCoins + MAX_COINS_PER_SAVE);
+    // Không cho giảm: tiêu tiền đi qua server (cửa hàng, mua VIP); một bản hồ sơ cũ trên máy không được xoá tiền đã nạp.
+    out.coins = Math.max(baseCoins, Math.min(incoming.coins, baseCoins + MAX_COINS_PER_SAVE));
   }
   if (incoming.studyDays !== undefined) {
     // Only today or yesterday (streak freeze) can be added; past days already stored are kept.

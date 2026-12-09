@@ -1,0 +1,195 @@
+import crypto from 'node:crypto';
+import type { Express, Response } from 'express';
+import { firebaseDb } from './firebaseStore';
+import { jpyToVnd } from './exchangeRate';
+import { requireAuth, requireAdmin } from '../middleware/auth';
+import { validUnsubscribe } from './mailer';
+import { sendTemplate } from './mailTemplateStore';
+import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, extendVip, yenFromVnd, chargeForPlan } from '../data/vip';
+
+// Ví (nạp tiền bằng chuyển khoản VietQR, admin duyệt tay), mua gói VIP, admin cộng ngày VIP, mail khuyến mãi.
+const users = () => firebaseDb().collection('app_users');
+const topups = () => firebaseDb().collection('topup_requests');
+const ledger = () => firebaseDb().collection('wallet_tx');
+const nameOf = (u: any) => u?.name || String(u?.email || '').split('@')[0] || 'bạn';
+export const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} ₫`;
+/** Ngày hết hạn VIP để điền vào mail; trọn đời theo từng ngôn ngữ. */
+export const untilText = (iso?: string | null) => !iso || iso === LIFETIME ? { vi: 'trọn đời', en: 'lifetime', ja: '無期限' } : new Date(iso).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+export const balanceText = (yen: number, rate: number) => `${(Math.round((Number(yen) || 0) * rate / 100) * 100).toLocaleString('vi-VN')} ₫`;
+const fail = (res: Response, status: number, error: string) => res.status(status).json({ success: false, error });
+const newCode = () => 'NH' + crypto.randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
+
+/** Thông tin ngân hàng nhận tiền (biến môi trường): BANK_ID (mã/BIN VietQR, vd "vcb" hoặc "970436"), BANK_ACCOUNT, BANK_ACCOUNT_NAME. */
+export function bankConfig() {
+  const id = process.env.BANK_ID, account = process.env.BANK_ACCOUNT;
+  if (!id || !account) return null;
+  return { bankId: id, account, accountName: process.env.BANK_ACCOUNT_NAME || '' };
+}
+export function qrUrl(amountVnd: number, code: string) {
+  const b = bankConfig();
+  if (!b) return null;
+  return `https://img.vietqr.io/image/${encodeURIComponent(b.bankId)}-${encodeURIComponent(b.account)}-compact2.png?amount=${amountVnd}&addInfo=${encodeURIComponent(code)}&accountName=${encodeURIComponent(b.accountName)}`;
+}
+
+export function registerBilling(app: Express) {
+  // ---- User ----
+  app.get('/api/billing/config', (_req, res) => {
+    const b = bankConfig();
+    res.json({ plans: VIP_PLANS, bank: b && { bankId: b.bankId, account: b.account, accountName: b.accountName } });
+  });
+
+  app.get('/api/billing/topups', requireAuth, async (req: any, res) => {
+    try {
+      const snap = await topups().where('uid', '==', req.dbUser.uid).limit(50).get();
+      const list = snap.docs.map(d => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 10);
+      res.json({ success: true, topups: list.map(t => ({ ...t, qr: t.status === 'pending' ? qrUrl(t.amountVnd, t.code) : null })) });
+    } catch { fail(res, 503, 'Không tải được lịch sử nạp tiền.'); }
+  });
+
+  app.post('/api/billing/topup', requireAuth, async (req: any, res) => {
+    const amountVnd = Math.round(Number(req.body?.amountVnd));
+    if (!Number.isFinite(amountVnd) || amountVnd < TOPUP_MIN_VND || amountVnd > TOPUP_MAX_VND || amountVnd % 1000) return fail(res, 400, `Số tiền từ ${vnd(TOPUP_MIN_VND)} đến ${vnd(TOPUP_MAX_VND)}, chẵn nghìn.`);
+    if (!bankConfig()) return fail(res, 503, 'Chưa cấu hình tài khoản nhận tiền. Hãy báo admin.');
+    try {
+      const pending = await topups().where('uid', '==', req.dbUser.uid).where('status', '==', 'pending').limit(5).get();
+      if (pending.size >= 3) return fail(res, 429, 'Bạn đang có 3 yêu cầu chờ duyệt. Đợi admin duyệt rồi nạp tiếp nhé.');
+      const ref = topups().doc();
+      const row = { id: ref.id, uid: req.dbUser.uid, email: req.dbUser.email || '', name: nameOf(req.dbUser), amountVnd, code: newCode(), status: 'pending', createdAt: new Date().toISOString() };
+      await ref.set(row);
+      res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
+    } catch { fail(res, 503, 'Không tạo được yêu cầu nạp tiền.'); }
+  });
+
+  app.post('/api/billing/buy-vip', requireAuth, async (req: any, res) => {
+    const plan = VIP_PLANS.find(p => p.id === req.body?.plan);
+    if (!plan) return fail(res, 400, 'Gói không hợp lệ.');
+    try {
+      const { rate } = await jpyToVnd();
+      const ref = users().doc(req.dbUser.uid);
+      const result = await firebaseDb().runTransaction(async tx => {
+        const u = (await tx.get(ref)).data();
+        if (!u) return { error: 'Không tìm thấy tài khoản.' };
+        if (u.vipUntil === LIFETIME && u.isVip) return { error: 'Bạn đã có VIP trọn đời.' };
+        const balance = Number(u.coins) || 0;
+        const charge = chargeForPlan(balance, plan, rate);
+        if (charge === null) return { error: `Cần ${vnd(plan.priceVnd)}, ví đang có ${balanceText(balance, rate)}. Hãy nạp thêm.` };
+        const vipUntil = extendVip(u, plan.days);
+        const patch = { coins: balance - charge, isVip: true, vipUntil, vipNotified: null };
+        tx.update(ref, patch);
+        tx.set(ledger().doc(), { uid: u.uid, type: 'vip', plan: plan.id, amountYen: -charge, amountVnd: plan.priceVnd, rate, at: new Date().toISOString() });
+        return { user: { ...u, ...patch } };
+      });
+      if ('error' in result) return fail(res, 400, result.error!);
+      await sendTemplate('vip_activated', result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
+      res.json({ success: true, user: result.user });
+    } catch { fail(res, 503, 'Không mua được gói, thử lại sau.'); }
+  });
+
+  // Link huỷ nhận mail nhắc học / khuyến mãi (mail tài khoản như nạp tiền, đăng nhập vẫn gửi).
+  app.get('/api/email/unsubscribe', async (req, res) => {
+    const uid = String(req.query.u || ''), token = String(req.query.t || '');
+    if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send('Link không hợp lệ.');
+    try {
+      await users().doc(uid).update({ emailOptOut: true });
+      res.type('html').send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">Đã huỷ nhận mail nhắc học và khuyến mãi. Bạn có thể bật lại trong Cài đặt của app.</p>');
+    } catch { res.status(503).send('Không cập nhật được, thử lại sau.'); }
+  });
+  app.post('/api/user/email-prefs', requireAuth, async (req: any, res) => {
+    try { await users().doc(req.dbUser.uid).update({ emailOptOut: req.body?.optOut === true }); res.json({ success: true }); }
+    catch { fail(res, 503, 'Không lưu được cài đặt mail.'); }
+  });
+
+  // ---- Admin ----
+  app.get('/api/admin/topups', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const status = ['pending', 'approved', 'rejected'].includes(String(req.query.status)) ? String(req.query.status) : 'pending';
+      const snap = await topups().where('status', '==', status).limit(200).get();
+      res.json({ success: true, topups: snap.docs.map(d => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) });
+    } catch { fail(res, 503, 'Không tải được yêu cầu nạp tiền.'); }
+  });
+
+  app.post('/api/admin/topups/:id/decide', requireAuth, requireAdmin, async (req: any, res) => {
+    const approve = req.body?.approve === true;
+    try {
+      const { rate } = await jpyToVnd();
+      const ref = topups().doc(String(req.params.id));
+      const result = await firebaseDb().runTransaction(async tx => {
+        const t = (await tx.get(ref)).data();
+        if (!t) return { error: 'Không tìm thấy yêu cầu.' };
+        if (t.status !== 'pending') return { error: 'Yêu cầu này đã được xử lý.' };
+        const decided = { status: approve ? 'approved' : 'rejected', decidedAt: new Date().toISOString(), decidedBy: req.dbUser.email || req.dbUser.uid };
+        if (!approve) { tx.update(ref, decided); return { t, user: null }; }
+        const uref = users().doc(t.uid);
+        const u = (await tx.get(uref)).data();
+        if (!u) return { error: 'Tài khoản đã bị xoá.' };
+        const credit = yenFromVnd(t.amountVnd, rate);
+        const coins = (Number(u.coins) || 0) + credit;
+        tx.update(uref, { coins });
+        tx.update(ref, { ...decided, creditedYen: credit, rate });
+        tx.set(ledger().doc(), { uid: t.uid, type: 'topup', topupId: t.id, amountYen: credit, amountVnd: t.amountVnd, rate, at: decided.decidedAt });
+        return { t, user: { ...u, coins } };
+      });
+      if ('error' in result) return fail(res, 400, result.error!);
+      const { t, user } = result;
+      const mailed = user
+        ? await sendTemplate('topup', user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) })
+        : await sendTemplate('topup_rejected', { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code });
+      res.json({ success: true, mailed });
+    } catch { fail(res, 503, 'Không xử lý được yêu cầu.'); }
+  });
+
+  // Cộng (hoặc trừ, số âm) ngày VIP; "lifetime": true = trọn đời; off: true = tắt VIP.
+  app.post('/api/admin/users/vip', requireAuth, requireAdmin, async (req: any, res) => {
+    const uid = String(req.body?.uid || ''), days = Math.round(Number(req.body?.days) || 0);
+    const lifetime = req.body?.lifetime === true, off = req.body?.off === true;
+    if (!uid || (!off && !lifetime && (!days || Math.abs(days) > 36500))) return fail(res, 400, 'Số ngày không hợp lệ.');
+    try {
+      const ref = users().doc(uid);
+      const user = await firebaseDb().runTransaction(async tx => {
+        const u = (await tx.get(ref)).data();
+        if (!u) return null;
+        let patch: any;
+        if (off) patch = { isVip: false, vipUntil: null };
+        else {
+          const vipUntil = extendVip(u, lifetime ? 'lifetime' : days);
+          patch = { vipUntil, isVip: new Date(vipUntil).getTime() > Date.now(), vipNotified: null };
+        }
+        tx.update(ref, patch);
+        return { ...u, ...patch };
+      });
+      if (!user) return fail(res, 404, 'Không tìm thấy học viên.');
+      if (!off && user.isVip && (lifetime || days > 0)) {
+        const { rate } = await jpyToVnd();
+        await sendTemplate('vip_activated', user, { plan: lifetime ? { vi: 'trọn đời', en: 'Lifetime', ja: '無期限' } : { vi: `+${days} ngày`, en: `+${days} days`, ja: `+${days}日` }, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) });
+      }
+      res.json({ success: true, user: { uid: user.uid, isVip: user.isVip, vipUntil: user.vipUntil } });
+    } catch { fail(res, 503, 'Không cập nhật được VIP.'); }
+  });
+
+  // Mail khuyến mãi theo mẫu "promo": {subject} {content} admin nhập khi gửi. test: true = chỉ gửi cho admin đang bấm.
+  app.post('/api/admin/email/promo', requireAuth, requireAdmin, async (req: any, res) => {
+    const subject = String(req.body?.subject || '').trim().slice(0, 150), content = String(req.body?.content || '').trim().slice(0, 5000);
+    if (!subject || !content) return fail(res, 400, 'Cần tiêu đề và nội dung.');
+    try {
+      const { rate } = await jpyToVnd();
+      const vars = (u: any) => ({ subject, content, balance: balanceText(u.coins, rate) });
+      if (req.body?.test === true) {
+        const ok = await sendTemplate('promo', { ...req.dbUser, emailOptOut: false }, vars(req.dbUser));
+        return res.json({ success: ok, sent: ok ? 1 : 0, total: 1, ...(!ok && { error: 'Gửi thử không được: kiểm tra SMTP hoặc mẫu "Khuyến mãi" đang tắt.' }) });
+      }
+      const snap = await users().select('uid', 'email', 'name', 'emailOptOut', 'coins').get();
+      const targets = snap.docs.map(d => d.data()).filter(u => u.email && !u.emailOptOut).sort((a, b) => String(a.uid).localeCompare(String(b.uid)));
+      // shortcut: mỗi lần bấm gửi 300 mail từ vị trí offset (giới hạn 60 giây của Vercel và hạn mức SMTP); admin bấm "Gửi tiếp" cho phần sau. Cần hàng đợi khi có hàng nghìn user.
+      const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
+      const batch = targets.slice(offset, offset + 300);
+      let sent = 0;
+      for (let i = 0; i < batch.length; i += 5) {
+        const r = await Promise.all(batch.slice(i, i + 5).map(u => sendTemplate('promo', u, vars(u))));
+        sent += r.filter(Boolean).length;
+      }
+      const next = offset + batch.length;
+      res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null });
+    } catch { fail(res, 503, 'Không gửi được mail khuyến mãi.'); }
+  });
+}
+

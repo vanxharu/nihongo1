@@ -14,3 +14,9 @@ test('study days: only today/yesterday can be added, stored days kept', () => {
   const r = guardProgress({ studyDays: '["2026-10-20"]' }, { studyDays: ['2026-10-01', '2026-11-01', '2026-11-02'] }, '2026-11-02');
   assert.deepEqual(r.studyDays, ['2026-10-20', '2026-11-01', '2026-11-02']);
 });
+
+test('coins: gains capped per save, never decreased by a stale client', () => {
+  assert.equal(guardProgress({ coins: 100 }, { coins: 200 }, '2026-11-02').coins, 200);
+  assert.equal(guardProgress({ coins: 100 }, { coins: 99999 }, '2026-11-02').coins, 3100);
+  assert.equal(guardProgress({ coins: 5000 }, { coins: 0 }, '2026-11-02').coins, 5000);
+});
