@@ -9,7 +9,7 @@ import { guardProgress } from './src/server/progressGuard';
 import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
 import { registerBilling } from './src/server/billing';
-import { registerMailTemplates } from './src/server/mailTemplateStore';
+import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
 import { registerMailEvents, useAiQuota } from './src/server/mailEvents';
 import { mailConfigured } from './src/server/mailer';
 import { hasVipAccess, FREE_AI_PER_DAY } from './src/data/vip';
@@ -3129,6 +3129,11 @@ app.get('/api/exchange-rate', async (_req, res) => {
 registerBilling(app);
 registerMailTemplates(app);
 let wordLabels: Map<string, string> | null = null;
+setWordOfDay(() => {
+  const pool = TANGO_N4_VOCABULARY.filter((w: any) => w.kanji && w.meaning); // shortcut: luôn lấy từ N4, đổi theo trình độ khi có nhu cầu
+  const w: any = pool[Math.floor((Date.now() + 7 * 3600_000) / 86_400_000) % pool.length];
+  return w && { jp: w.kanji, kana: w.hiragana, meaning: w.meaning, ex: w.exampleSentence, exMeaning: w.exampleTranslation };
+});
 registerMailEvents(app, id => (wordLabels ||= new Map([...VOCABULARY_DATA, ...TANGO_N4_VOCABULARY].map((w: any) => [String(w.id), w.kanji || w.hiragana]))).get(id));
 
 app.post('/api/user/shop/buy', requireAuth, async (req: any, res) => {

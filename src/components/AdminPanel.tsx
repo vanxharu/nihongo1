@@ -18,6 +18,7 @@ import { describeAvatar, inspectImage } from "../utils/blankImage";
 import AdminDialog from "./AdminDialog";
 import "./admin.css";
 import { VIETQR_BANKS, findBank } from "../data/vietqrBanks";
+import { formatMoney, useMoney } from "../utils/money";
 
 type AdminTab = 'overview' | 'users' | 'topups' | 'vocab' | 'grammar' | 'kanji' | 'shadowing' | 'voice' | 'templates' | 'promo' | 'system' | 'csp';
 const ADMIN_NAV: { group: string; items: { id: AdminTab; label: string; Icon: React.ComponentType<{ className?: string }> }[] }[] = [
@@ -37,6 +38,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [openExcelModal, setOpenExcelModal] = useState(false);
   const [usersList, setUsersList] = useState<any[]>([]);
+  const { rate } = useMoney();
   const [loading, setLoading] = useState(false);
   const [usersLoaded, setUsersLoaded] = useState(false);
   const [usersUnavailable, setUsersUnavailable] = useState(false);
@@ -421,6 +423,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                     <th className="px-6 py-4 font-bold">Lĩnh vực</th>
                     <th className="px-6 py-4 font-bold text-center">Chuỗi Streak</th>
                     <th className="px-6 py-4 font-bold text-center">XP</th>
+                    <th className="px-6 py-4 font-bold text-right">Số dư</th>
                     <th className="px-6 py-4 font-bold">Vai trò</th>
                     <th className="px-6 py-4 font-bold text-center">Thao tác</th>
                   </tr>
@@ -460,6 +463,10 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                         </div>
                       </td>
                       <td data-label="XP" className="px-6 py-4 text-center font-bold text-slate-950">{u.xp || 0}</td>
+                      <td data-label="Số dư" className="px-6 py-4 text-right whitespace-nowrap">
+                        <p className="font-bold text-emerald-600">{formatMoney(Number(u.coins) || 0, 'JPY', rate)}</p>
+                        <p className="text-[10px] text-slate-400">≈ {formatMoney(Number(u.coins) || 0, 'VND', rate)}</p>
+                      </td>
 
                       <td data-label="Vai trò" className="px-6 py-4">
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border ${

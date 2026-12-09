@@ -37,7 +37,10 @@ export function dueCards(user: any, day: string) {
 
 export type DailyPlan = { learning?: 'winback' | 'absent' | 'streak_lost' | 'streak' | 'review'; lostStreak?: number; weekly?: boolean; vip?: 'soon' | 'today' | 'expired'; inactiveDays: number; due: string[]; streak: number };
 /** Quyết định mail nào gửi hôm nay cho một user (hàm thuần, chạy lúc ~20h giờ VN). */
-export function planDaily(user: any, now = new Date()): DailyPlan {
+/** Khung giờ (giờ VN): morning 9h = mất chuỗi, vắng 3 ngày, gọi quay lại, VIP; evening 20h = nhắc học / chuỗi sắp mất; weekly 19h Chủ nhật. Không truyền = tất cả. */
+export type MailSlot = 'morning' | 'evening' | 'weekly';
+export function planDaily(user: any, now = new Date(), slot?: MailSlot): DailyPlan {
+  const on = (s: MailSlot) => !slot || slot === s;
   const today = vnDate(now);
   const days: string[] = (parse(user.studyDays, []) as any[]).filter(d => typeof d === 'string').sort();
   const last = days[days.length - 1];
@@ -47,23 +50,26 @@ export function planDaily(user: any, now = new Date()): DailyPlan {
   const streak = computeStreak(days, today);
   const plan: DailyPlan = { inactiveDays, due, streak };
 
-  if (user.isVip && user.vipUntil && user.vipUntil !== LIFETIME) {
+  if (on('morning') && user.isVip && user.vipUntil && user.vipUntil !== LIFETIME) {
     const left = daysLeft(user.vipUntil, now);
     const stage = left <= 0 ? 'expired' : left <= 1 ? 'today' : left <= 3 ? 'soon' : null;
     if (stage && user.vipNotified !== `${stage}:${user.vipUntil}`) plan.vip = stage;
   }
   if (!user.email || user.emailOptOut) return plan;
   const studiedToday = last === today;
-  if (log.daily !== today && last) {
+  if (last && on('morning')) {
     const lostStreak = computeStreak(days, last); // chuỗi tính đến ngày học cuối
     if (inactiveDays >= 7) { if (log.winback !== last) plan.learning = 'winback'; }
     else if (inactiveDays >= 3) { if (log.absent !== last) plan.learning = 'absent'; }
     else if (inactiveDays === 2 && lostStreak >= 2 && log.lost !== last) { plan.learning = 'streak_lost'; plan.lostStreak = lostStreak; }
-    else if (!studiedToday && streak >= 2) plan.learning = 'streak';
-    else if (!studiedToday && due.length) plan.learning = 'review';
+  }
+  // Tối: chỉ nhắc người mới nghỉ ≤ 2 ngày; vắng lâu hơn đã có mail buổi sáng.
+  if (last && on('evening') && !plan.learning && log.daily !== today && !studiedToday && inactiveDays <= 2) {
+    if (streak >= 2) plan.learning = 'streak';
+    else if (due.length) plan.learning = 'review';
   }
   const weekDays = days.filter(d => d > addDays(today, -7)).length;
-  if (new Date(`${today}T12:00:00+07:00`).getUTCDay() === 0 && log.weekly !== today && weekDays > 0) plan.weekly = true;
+  if (on('weekly') && new Date(`${today}T12:00:00+07:00`).getUTCDay() === 0 && log.weekly !== today && weekDays > 0) plan.weekly = true;
   return plan;
 }
 
@@ -171,8 +177,9 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     res.json({ success: true, candidates: snap.size, sent, skipped });
   });
 
-  app.get('/api/cron/daily-mail', async (req, res) => {
-    if (!(await cronOk(req, 'daily-mail', 13))) return res.status(401).json({ error: 'Unauthorized' });
+  // Lịch Vercel (vercel.json, giờ UTC): 02:00 = 9h sáng VN, 13:00 = 20h, 12:00 Chủ nhật = 19h tổng kết tuần.
+  const runDaily = (job: string, hourUtc: number, slot: MailSlot) => async (req: any, res: any) => {
+    if (!(await cronOk(req, job, hourUtc))) return res.status(401).json({ error: 'Unauthorized' });
     const started = Date.now(), today = vnDate();
     const { rate } = await jpyToVnd();
     const counts: Record<string, number> = {};
@@ -182,7 +189,7 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
       // shortcut: một lượt cron xử lý tuần tự tối đa ~50 giây; cần chia lô khi có hàng nghìn user.
       if (Date.now() - started > 50_000) { add('skipped_timeout'); continue; }
       const u = doc.data();
-      const plan = planDaily(u);
+      const plan = planDaily(u, new Date(), slot);
       const patch: any = {};
       const balance = balanceText(u.coins, rate);
       try {
@@ -201,7 +208,7 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
           if (await sendTemplate(key, { ...u, uid: doc.id }, vars)) {
             add(key);
             const last = (parse(u.studyDays, []) as string[]).sort().pop();
-            patch.mailLog = { ...(u.mailLog || {}), ...patch.mailLog, daily: today, kind,
+            patch.mailLog = { ...(u.mailLog || {}), ...patch.mailLog, ...((kind === 'review' || kind === 'streak') && { daily: today, kind }),
               ...(kind === 'winback' && { winback: last }), ...(kind === 'absent' && { absent: last }), ...(kind === 'streak_lost' && { lost: last }) };
           }
         }
@@ -213,6 +220,9 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
         if (Object.keys(patch).length) await doc.ref.update(patch);
       } catch (e: any) { add('errors'); console.error('[cron mail]', doc.id, String(e?.message || e).slice(0, 120)); }
     }
-    res.json({ success: true, users: snap.size, ...counts });
-  });
+    res.json({ success: true, slot, users: snap.size, ...counts });
+  };
+  app.get('/api/cron/daily-mail', runDaily('daily-mail', 13, 'evening'));
+  app.get('/api/cron/morning-mail', runDaily('morning-mail', 2, 'morning'));
+  app.get('/api/cron/weekly-mail', runDaily('weekly-mail', 12, 'weekly'));
 }
