@@ -124,6 +124,8 @@ export default function Header({
         return 'Shadowing tiếng Nhật';
       case 'dictation':
         return 'Nghe chép (ディクテーション)';
+      case 'translate':
+        return 'Luyện dịch câu (翻訳)';
       case 'keigo':
         return 'Kính ngữ (敬語)';
       case 'kanji':

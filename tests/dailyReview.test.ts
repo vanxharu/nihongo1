@@ -46,3 +46,18 @@ test('đánh dấu "đã thuộc" giữ qua lần ôn, và từ đã ôn đượ
   assert.ok(practicedStatus(reviewSRS(null, true)));
   assert.ok(!practicedStatus(reviewSRS(null, false)));
 });
+
+test('luyện dịch: câu sai quay lại, câu đến hạn lên đầu hàng', async () => {
+  const { recordSentence, buildTranslateQueue } = await import('../src/utils/dailyReview');
+  const deck = [w('a', { exampleSentence: 'Aです', exampleTranslation: 'Là A' }), w('b', { exampleSentence: 'Bです', exampleTranslation: 'Là B' })];
+  let map = recordSentence({}, { ja: 'Bです', vi: 'Là B', word: deck[1] }, 40, 'N4');
+  assert.equal(map.b.srs.interval, 1);
+  map = recordSentence(map, { ja: 'AI文', vi: 'câu AI' }, 90, 'N4');
+  assert.ok(map['ai:AI文']);
+  const later = new Date(Date.now() + 2 * 86400000);
+  const q = buildTranslateQueue(deck, map, 'N4', later, () => 0);
+  assert.equal(q[0].ja, 'Bです'); // đến hạn trước
+  assert.equal(q.filter(s => s.ja === 'Bです').length, 1); // không lặp
+  assert.equal(q.length, 3); // b + câu AI đến hạn + a
+  assert.equal(buildTranslateQueue(deck, map, 'N3', later).length, 2); // trình độ khác: không lấy câu đến hạn của N4
+});
