@@ -128,3 +128,13 @@ test('PokoNihongo: mỗi mail có ảnh Poko hợp ngữ cảnh, tên người g
   assert.equal(senderName('a@b.vn'), 'PokoNihongo <a@b.vn>');
   assert.equal(senderName('Cô Lan <a@b.vn>'), 'Cô Lan <a@b.vn>');
 });
+
+test('mẫu mail admin đã lưu từ thời Shiba được đổi sang Poko', async () => {
+  const { mergeTemplate } = await import('../src/server/mailTemplateStore');
+  const t = mergeTemplate('welcome', { langs: ['vi', 'ja'], mode: 'html', text: { vi: { subject: 'Shiba chờ bạn ở Nihongo 🐕', body: 'Shiba vẫy đuôi' }, ja: { title: '柴犬です' } }, html: { subject: 'NihonGo! x', html: '<img src="https://a.vn/brand/nihon-shiba-180.png"> PokoNihongo' } });
+  assert.equal(t.text.vi.subject, 'Poko chờ bạn ở PokoNihongo 🐧');
+  assert.equal(t.text.vi.body, 'Poko vỗ cánh');
+  assert.equal(t.text.ja.title, 'ポコです');
+  assert.equal(t.html!.subject, 'PokoNihongo x');
+  assert.equal(t.html!.html, '<img src="https://a.vn/brand/poko-mail-180.png"> PokoNihongo');
+});

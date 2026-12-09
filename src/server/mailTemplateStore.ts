@@ -8,6 +8,10 @@ import { MAIL_DEFS, MAIL_KEYS, LANGS, OPT_OUT_KEYS, defaultTemplate, renderMail,
 const col = () => firebaseDb().collection('mail_templates');
 let cache: { at: number; map: Map<string, any> } | null = null;
 
+/** Bản admin lưu từ trước khi đổi thương hiệu: đổi Shiba/Nihongo cũ sang Poko/PokoNihongo. */
+export const poko = (t: string) => t.replace(/Nihon Shiba/g, 'Poko').replace(/(?<![A-Za-z])Shiba(?![A-Za-z])/g, 'Poko').replace(/柴犬/g, 'ポコ')
+  .replace(/vẫy đuôi/g, 'vỗ cánh').replace(/🐕|🐾/gu, '🐧').replace(/(?<![A-Za-z])(NihonGo!|Nihongo)(?![A-Za-z])/g, 'PokoNihongo').replace(/\/brand\/nihon-shiba-[\w-]+\.(png|svg|webp)/g, '/brand/poko-mail-180.png');
+
 /** Gộp bản lưu với mặc định: luôn đủ 3 ngôn ngữ, chỉ nhận trường hợp lệ. */
 export function mergeTemplate(key: MailKey, saved: any): MailTemplate {
   const base = defaultTemplate(key);
@@ -16,9 +20,9 @@ export function mergeTemplate(key: MailKey, saved: any): MailTemplate {
   const text = { ...base.text };
   for (const { id } of LANGS) {
     const t = saved.text?.[id];
-    if (t && typeof t === 'object') text[id] = { ...text[id], ...Object.fromEntries(['subject', 'title', 'body', 'cta'].filter(f => typeof t[f] === 'string').map(f => [f, t[f].slice(0, f === 'body' ? 8000 : 300)])) };
+    if (t && typeof t === 'object') text[id] = { ...text[id], ...Object.fromEntries(['subject', 'title', 'body', 'cta'].filter(f => typeof t[f] === 'string').map(f => [f, poko(t[f]).slice(0, f === 'body' ? 8000 : 300)])) };
   }
-  const html = saved.html && typeof saved.html.html === 'string' ? { subject: String(saved.html.subject || '').slice(0, 300), html: saved.html.html.slice(0, 100_000) } : undefined;
+  const html = saved.html && typeof saved.html.html === 'string' ? { subject: poko(String(saved.html.subject || '')).slice(0, 300), html: poko(saved.html.html).slice(0, 100_000) } : undefined;
   return { langs: [...new Set(langs)].length ? [...new Set(langs)] as Lang[] : base.langs, mode: saved.mode === 'html' && html?.html ? 'html' : 'text', text, html, enabled: saved.enabled !== false };
 }
 

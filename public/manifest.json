@@ -4,9 +4,9 @@
   "name": "PokoNihongo",
   "description": "Nền tảng học tiếng Nhật JLPT, Hán tự Kanji, ôn tập thông minh và thi thử trên Windows PC & Di động",
   "icons": [
-    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
-    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
-    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+    { "src": "/brand/poko-icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/brand/poko-icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "/brand/poko-icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
   ],
   "start_url": "/",
   "scope": "/",
@@ -31,7 +31,7 @@
       "url": "/?tab=vocabulary",
       "icons": [
         {
-          "src": "/icon-192.png",
+          "src": "/brand/poko-icon-192.png",
           "sizes": "192x192"
         }
       ]
@@ -43,7 +43,7 @@
       "url": "/?tab=kanji",
       "icons": [
         {
-          "src": "/icon-192.png",
+          "src": "/brand/poko-icon-192.png",
           "sizes": "192x192"
         }
       ]
@@ -55,7 +55,7 @@
       "url": "/?tab=exam",
       "icons": [
         {
-          "src": "/icon-192.png",
+          "src": "/brand/poko-icon-192.png",
           "sizes": "192x192"
         }
       ]
@@ -67,7 +67,7 @@
       "url": "/?tab=japanese-chat",
       "icons": [
         {
-          "src": "/icon-192.png",
+          "src": "/brand/poko-icon-192.png",
           "sizes": "192x192"
         }
       ]

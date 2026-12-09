@@ -15,7 +15,7 @@ export default function StudyExperienceHero({ kind, level, count, completed, onH
   const exam = kind === 'exam';
   return <header className={`study-hero study-hero-${kind}`}>
     <div className="study-hero-copy">
-      <span className="study-eyebrow">NIHON SHIBA · {exam ? 'JLPT PRACTICE' : 'READING ROOM'}</span>
+      <span className="study-eyebrow">POKO · {exam ? 'JLPT PRACTICE' : 'READING ROOM'}</span>
       <h1>{exam ? 'Tự tin bước vào kỳ thi.' : 'Đọc một bài. Hiểu thêm một chút.'}</h1>
       <p>{exam ? 'Chọn đề, luyện từng kỹ năng và nhìn lại những câu cần ôn.' : 'Đọc tiếng Nhật với furigana, nghĩa từ và ngữ pháp ngay trong bài.'}</p>
       <div className="study-hero-stats">
