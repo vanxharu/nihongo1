@@ -94383,19 +94383,37 @@ ${i.reference ? `B\u1EA3n d\u1ECBch tham kh\u1EA3o (${to}): ${i.reference}
 ` : ""}B\xE0i d\u1ECBch c\u1EE7a h\u1ECDc vi\xEAn (${to}): ${i.answer}
 
 Tr\u1EA3 v\u1EC1 JSON:
-{"score": s\u1ED1 nguy\xEAn 0-100, "verdict": "nh\u1EADn x\xE9t 1 c\xE2u", "corrected": "b\xE0i c\u1EE7a h\u1ECDc vi\xEAn \u0111\xE3 s\u1EEDa l\u1ED7i (gi\u1EEF \xFD h\u1ECDc vi\xEAn)", "reference": "b\u1EA3n d\u1ECBch m\u1EABu t\u1EF1 nhi\xEAn", "errors": ["m\u1ED7i l\u1ED7i: ch\u1ED7 sai \u2192 s\u1EEDa, v\xEC sao"], "tip": "1 m\u1EB9o ng\u1EAFn"}`;
+{"score": s\u1ED1 nguy\xEAn 0-100,
+ "criteria": {"meaning": 0-100 (\u0111\xFAng ngh\u0129a), "grammar": 0-100 (ng\u1EEF ph\xE1p), "vocab": 0-100 (d\xF9ng t\u1EEB), "natural": 0-100 (t\u1EF1 nhi\xEAn)},
+ "verdict": "nh\u1EADn x\xE9t 1-2 c\xE2u",
+ "corrected": "b\xE0i c\u1EE7a h\u1ECDc vi\xEAn \u0111\xE3 s\u1EEDa l\u1ED7i (gi\u1EEF \xFD h\u1ECDc vi\xEAn; n\u1EBFu b\xE0i kh\xF4ng d\xF9ng \u0111\u01B0\u1EE3c th\xEC \u0111\u1EC3 tr\u1ED1ng)",
+ "reference": "b\u1EA3n d\u1ECBch m\u1EABu t\u1EF1 nhi\xEAn",
+ "referenceReading": "${i.dir === "vi-ja" ? "c\xE1ch \u0111\u1ECDc hiragana c\u1EE7a b\u1EA3n d\u1ECBch m\u1EABu" : ""}",
+ "errors": [{"wrong": "\u0111o\u1EA1n sai trong b\xE0i", "fix": "s\u1EEDa th\xE0nh", "why": "gi\u1EA3i th\xEDch ng\u1EAFn", "type": "Ng\u1EEF ph\xE1p|T\u1EEB v\u1EF1ng|Tr\u1EE3 t\u1EEB|Chia \u0111\u1ED9ng t\u1EEB|Thi\u1EBFu \xFD|Ch\xEDnh t\u1EA3|Kh\xE1c"}],
+ "keywords": [{"word": "t\u1EEB ti\u1EBFng Nh\u1EADt quan tr\u1ECDng trong c\xE2u m\u1EABu", "reading": "hiragana", "meaning": "ngh\u0129a ti\u1EBFng Vi\u1EC7t"}],
+ "tip": "1 m\u1EB9o ng\u1EAFn"}`;
   return { prompt, systemInstruction };
 }
 function parseGradeResult(text2, fallbackRef = "") {
   const j = JSON.parse(text2.slice(text2.indexOf("{"), text2.lastIndexOf("}") + 1));
-  const score = Math.round(Number(j?.score));
-  if (!Number.isFinite(score)) throw new Error("INVALID_AI_RESPONSE");
+  const raw = Math.round(Number(j?.score));
+  if (!Number.isFinite(raw)) throw new Error("INVALID_AI_RESPONSE");
+  const score = Math.max(0, Math.min(100, raw));
+  const pct = (v) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : score;
+  };
+  const c = j.criteria || {};
   return {
-    score: Math.max(0, Math.min(100, score)),
+    score,
     verdict: clip(j.verdict, 300),
     corrected: clip(j.corrected, 400),
     reference: clip(j.reference, 400) || fallbackRef,
-    errors: (Array.isArray(j.errors) ? j.errors : []).map((e) => clip(e, 300)).filter(Boolean).slice(0, 6),
+    referenceReading: clip(j.referenceReading, 400),
+    criteria: { meaning: pct(c.meaning), grammar: pct(c.grammar), vocab: pct(c.vocab), natural: pct(c.natural) },
+    // Model cũ/nhỏ có thể trả lỗi dạng chuỗi: giữ làm phần giải thích.
+    errors: (Array.isArray(j.errors) ? j.errors : []).map((e) => typeof e === "string" ? { wrong: "", fix: "", why: clip(e, 300), type: "" } : { wrong: clip(e?.wrong, 120), fix: clip(e?.fix, 120), why: clip(e?.why, 300), type: clip(e?.type, 20) }).filter((e) => e.why || e.fix).slice(0, 6),
+    keywords: (Array.isArray(j.keywords) ? j.keywords : []).map((k) => ({ word: clip(k?.word, 30), reading: clip(k?.reading, 40), meaning: clip(k?.meaning, 80) })).filter((k) => k.word && k.meaning).slice(0, 6),
     tip: clip(j.tip, 300)
   };
 }
@@ -103675,7 +103693,7 @@ app.post("/api/ai/translate-grade", requireAuth, async (req, res) => {
   const input = parseGradeInput(req.body);
   if (!input) return res.status(400).json({ error: "Thi\u1EBFu c\xE2u g\u1ED1c ho\u1EB7c b\xE0i d\u1ECBch." });
   try {
-    const raw = await callLLM({ ...gradePrompt(input), json: true, maxTokens: 900 });
+    const raw = await callLLM({ ...gradePrompt(input), json: true, maxTokens: 1400 });
     res.json(parseGradeResult(raw, input.reference));
   } catch (err) {
     console.error("[translate-grade]", String(err?.message || err).slice(0, 300));

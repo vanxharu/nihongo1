@@ -17,7 +17,7 @@ const readDone = (): Done => { try { return { words: 0, sentences: 0, ...JSON.pa
 const writeDone = (d: Done) => { try { localStorage.setItem(doneKey(), JSON.stringify(d)); } catch { /* storage blocked */ } };
 
 type Dir = 'vi-ja' | 'ja-vi';
-type Grade = { score: number; verdict: string; corrected: string; reference: string; errors: string[]; tip: string };
+import type { GradeResult as Grade } from '../../server/translateGrade';
 
 interface Props { userProfile: UserProfile; updateProfile: (p: Partial<UserProfile>) => void }
 
@@ -203,18 +203,107 @@ function TranslateDrill({ level, deck, onGraded }: { level: JLPTLevel; deck: Voc
               </button>
             </form>
           ) : (
-            <div className="space-y-1 text-xs">
-              <p><b className={grade.score >= 80 ? 'text-emerald-400' : grade.score >= 50 ? 'text-amber-300' : 'text-rose-300'}>{grade.score}/100</b> <span className="text-slate-300">{grade.verdict}</span></p>
-              {grade.corrected && grade.corrected !== answer.trim() && <p className="text-slate-300">Sửa: <span lang={dir === 'vi-ja' ? 'ja' : 'vi'} className="text-white">{grade.corrected}</span></p>}
-              <p className="text-slate-300">Mẫu: <span lang={dir === 'vi-ja' ? 'ja' : 'vi'} className="text-white">{grade.reference}</span></p>
-              {grade.errors.length > 0 && <ul className="list-disc pl-4 text-slate-400">{grade.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>}
-              {grade.tip && <p className="text-slate-400">💡 {grade.tip}</p>}
-              <button type="button" onClick={next} className="mt-1 rounded-lg bg-[#1b253b] px-3 py-1.5 font-bold text-white">Câu tiếp</button>
+            <div className="space-y-2">
+              <GradeView grade={grade} answer={answer.trim()} ja={dir === 'vi-ja'} />
+              <button type="button" onClick={next} className="rounded-lg bg-[#1b253b] px-3 py-1.5 text-xs font-bold text-white">Câu tiếp</button>
             </div>
           )}
         </>
       ) : <p className="text-xs text-slate-400">Hết câu ví dụ, bấm "Câu AI" để AI tạo câu mới.</p>}
       {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+    </div>
+  );
+}
+
+const tone = (n: number) => n >= 80 ? { text: 'text-emerald-400', bar: 'bg-emerald-400', ring: '#34d399' } : n >= 50 ? { text: 'text-amber-300', bar: 'bg-amber-300', ring: '#fcd34d' } : { text: 'text-rose-300', bar: 'bg-rose-400', ring: '#fb7185' };
+const rank = (n: number) => n >= 90 ? 'Xuất sắc' : n >= 75 ? 'Tốt' : n >= 50 ? 'Khá' : n >= 25 ? 'Cần luyện thêm' : 'Chưa đạt';
+const CRITERIA: [keyof Grade['criteria'], string][] = [['meaning', 'Đúng nghĩa'], ['grammar', 'Ngữ pháp'], ['vocab', 'Từ vựng'], ['natural', 'Tự nhiên']];
+
+/** Kết quả chấm: vòng điểm, 4 tiêu chí, so sánh bài/sửa/mẫu, từng lỗi, từ khoá, mẹo. */
+export function GradeView({ grade, answer, ja }: { grade: Grade; answer: string; ja: boolean }) {
+  const t = tone(grade.score);
+  const r = 22, len = 2 * Math.PI * r;
+  const lang = ja ? 'ja' : 'vi';
+  const criteria = grade.criteria || { meaning: grade.score, grammar: grade.score, vocab: grade.score, natural: grade.score };
+  return (
+    <div className="space-y-2 text-xs">
+      <div className="flex items-center gap-3 rounded-xl bg-[#131316] p-2">
+        <svg width="56" height="56" viewBox="0 0 56 56" role="img" aria-label={`${grade.score} trên 100 điểm`} className="shrink-0">
+          <circle cx="28" cy="28" r={r} fill="none" stroke="#1b253b" strokeWidth="6" />
+          <circle cx="28" cy="28" r={r} fill="none" stroke={t.ring} strokeWidth="6" strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - grade.score / 100)} transform="rotate(-90 28 28)" />
+          <text x="28" y="33" textAnchor="middle" fontSize="15" fontWeight="800" fill="#fff">{grade.score}</text>
+        </svg>
+        <div className="min-w-0">
+          <b className={`block text-sm ${t.text}`}>{rank(grade.score)}</b>
+          <p className="text-slate-300">{grade.verdict}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+        {CRITERIA.map(([k, label]) => (
+          <div key={k}>
+            <div className="flex justify-between text-[11px]"><span className="text-slate-400">{label}</span><b className={tone(criteria[k]).text}>{criteria[k]}</b></div>
+            <div className="h-1.5 rounded-full bg-[#1b253b]"><div className={`h-full rounded-full ${tone(criteria[k]).bar}`} style={{ width: `${criteria[k]}%` }} /></div>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-xl border border-[#1b253b] divide-y divide-[#1b253b]">
+        <Row label="Bài của bạn" color="text-rose-300"><span lang={lang} className={grade.score < 25 ? 'line-through decoration-rose-400/70 text-slate-300' : 'text-white'}>{answer}</span></Row>
+        {grade.corrected && grade.corrected !== answer && <Row label="Đã sửa" color="text-amber-300"><span lang={lang} className="text-white">{grade.corrected}</span></Row>}
+        <Row label="Câu mẫu" color="text-emerald-400">
+          <span className="flex items-start gap-1">
+            <span className="flex-1">
+              <span lang={lang} className="block text-white font-bold">{grade.reference}</span>
+              {grade.referenceReading && <span lang="ja" className="block text-[11px] text-slate-400">{grade.referenceReading}</span>}
+            </span>
+            {ja && <button type="button" aria-label="Nghe câu mẫu" onClick={() => speakJapanese(grade.reference)} className="rounded-full p-1 text-[#38bdf8] hover:bg-[#14283d]"><Volume2 className="w-4 h-4" /></button>}
+          </span>
+        </Row>
+      </div>
+
+      {grade.errors.length > 0 && (
+        <div className="space-y-1.5">
+          <b className="text-slate-300">Lỗi cần sửa ({grade.errors.length})</b>
+          {grade.errors.map((e, i) => (
+            <div key={i} className="rounded-lg bg-rose-500/5 border border-rose-400/20 px-2 py-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {e.type && <span className="rounded bg-rose-400/15 px-1.5 text-[10px] font-bold text-rose-300">{e.type}</span>}
+                {e.wrong && <span lang={lang} className="line-through decoration-rose-400 text-rose-200">{e.wrong}</span>}
+                {e.wrong && e.fix && <span className="text-slate-500">→</span>}
+                {e.fix && <span lang={lang} className="font-bold text-emerald-300">{e.fix}</span>}
+              </div>
+              {e.why && <p className="text-slate-400 mt-0.5">{e.why}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {grade.keywords?.length > 0 && (
+        <div>
+          <b className="text-slate-300">Từ khoá trong câu</b>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {grade.keywords.map((k, i) => (
+              <button key={i} type="button" onClick={() => speakJapanese(k.reading || k.word)} className="rounded-lg bg-[#14283d] px-2 py-1 text-left" aria-label={`Nghe ${k.word}`}>
+                <span lang="ja" className="font-bold text-white">{k.word}</span>
+                {k.reading && k.reading !== k.word && <span lang="ja" className="ml-1 text-slate-400">{k.reading}</span>}
+                <span className="block text-[11px] text-[#2dd4bf]">{k.meaning}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {grade.tip && <p className="rounded-lg bg-amber-300/10 border border-amber-300/20 px-2 py-1.5 text-amber-100">💡 {grade.tip}</p>}
+    </div>
+  );
+}
+
+function Row({ label, color, children }: { label: string; color: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-2 px-2 py-1.5">
+      <span className={`w-20 shrink-0 font-bold ${color}`}>{label}</span>
+      <div className="flex-1 min-w-0">{children}</div>
     </div>
   );
 }
