@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extendVip, vipActive, chargeForPlan, VIP_PLANS, LIFETIME } from '../src/data/vip';
 import { renderMail, defaultTemplate, MAIL_DEFS, MAIL_KEYS, bodyHtml } from '../src/data/mailTemplates';
-import { planDaily, deviceLabel, dueCards, needsNag, weeklyVariant } from '../src/server/mailEvents';
+import { planDaily, deviceLabel, dueCards, needsNag, weeklyVariant, userMailVars } from '../src/server/mailEvents';
 
 const now = new Date('2026-12-09T13:00:00Z'); // 20:00 giờ VN, thứ Tư
 
@@ -81,4 +81,15 @@ test('cron dự phòng khi chưa có CRON_SECRET: chỉ Vercel Cron, đúng gi�
   assert.equal(cronFallbackAllowed('vercel-cron/1.0', 13, new Date('2026-12-09T13:42:00Z')), true);
   assert.equal(cronFallbackAllowed('vercel-cron/1.0', 13, new Date('2026-12-09T14:01:00Z')), false);
   assert.equal(cronFallbackAllowed('curl/8.0', 13, new Date('2026-12-09T13:05:00Z')), false);
+});
+
+test('userMailVars: số thật của từng học viên cho nút Gửi ngay', () => {
+  const now = new Date('2026-12-10T05:00:00Z');
+  const u = { coins: 100, studyDays: ['2026-12-05', '2026-12-06', '2026-12-07'], vocabStatus: { a: {}, b: {} } };
+  const v = userMailVars('absent', u, 170, () => undefined, now);
+  assert.equal(v.days, 3);
+  assert.equal(v.learned, 2);
+  assert.equal(v.balance, '17.000 ₫');
+  assert.equal(userMailVars('streak_lost', u, 170, () => undefined, now).streak, 3);
+  assert.equal(userMailVars('weekly', u, 170, () => undefined, now).days, 3);
 });

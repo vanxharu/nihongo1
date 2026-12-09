@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '../ui/Toasts';
-import { MAIL_DEFS, MAIL_KEYS, MAIL_VARS, LANGS, OPT_OUT_KEYS, SAMPLE_WORD, renderMail, type MailKey, type MailTemplate, type Lang, type MailVars } from '../../data/mailTemplates';
+import AdminDialog from '../AdminDialog';
+import { MAIL_DEFS, MAIL_KEYS, MAIL_VARS, LANGS, OPT_OUT_KEYS, SEND_NOW_KEYS, SAMPLE_WORD, renderMail, type MailKey, type MailTemplate, type Lang, type MailVars } from '../../data/mailTemplates';
 
 const input = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white';
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40';
@@ -16,6 +17,7 @@ export default function MailTemplatesPanel() {
   const [tpl, setTpl] = useState<MailTemplate | null>(null);
   const [lang, setLang] = useState<Lang>('vi');
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const lastField = useRef<{ el: HTMLInputElement | HTMLTextAreaElement; apply: (v: string) => void } | null>(null);
 
   useEffect(() => {
@@ -147,6 +149,7 @@ export default function MailTemplatesPanel() {
         <div className="flex flex-wrap gap-2 pt-1">
           <button type="button" disabled={busy || !dirty} onClick={save} className={`${btn} bg-indigo-600 text-white`}>Lưu mẫu</button>
           <button type="button" disabled={busy} onClick={test} className={`${btn} bg-slate-100`}>Gửi thử cho tôi</button>
+          {SEND_NOW_KEYS.includes(key) && <button type="button" disabled={busy || dirty} title={dirty ? 'Lưu mẫu trước khi gửi' : undefined} onClick={() => setSending(true)} className={`${btn} bg-emerald-600 text-white`}>Gửi ngay cho học viên</button>}
           {custom.includes(key) && <button type="button" onClick={reset} className={`${btn} bg-rose-50 text-rose-700`}>Khôi phục mặc định</button>}
           {dirty && <span className="text-xs text-amber-600 self-center">Chưa lưu</span>}
         </div>
@@ -157,6 +160,54 @@ export default function MailTemplatesPanel() {
         <div className="text-sm font-bold break-words">{preview?.subject}</div>
         <iframe title="Xem trước mail" sandbox="" srcDoc={preview?.html} className="w-full h-[620px] rounded-lg border border-slate-100 bg-white" />
       </div>
+      {sending && <SendNowDialog mailKey={key} onClose={() => setSending(false)} />}
     </div>
+  );
+}
+
+/** Chọn người nhận: tất cả học viên hoặc tick từng người. Số liệu trong mail lấy theo từng người ở máy chủ. */
+function SendNowDialog({ mailKey, onClose }: { mailKey: MailKey; onClose: () => void }) {
+  const { billing } = useAuth();
+  const [users, setUsers] = useState<any[] | null>(null);
+  const [all, setAll] = useState(true);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { billing('/api/admin/users').then(r => setUsers(r.success ? r.users.filter((u: any) => u.email) : [])); }, []);
+  const shown = (users || []).filter(u => `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase()));
+  const count = all ? users?.length ?? 0 : picked.length;
+  const send = async () => {
+    if (!window.confirm(`Gửi "${MAIL_DEFS[mailKey].label}" tới ${count} học viên? Không thu hồi được.`)) return;
+    setBusy(true);
+    const r = await billing(`/api/admin/mail-templates/${mailKey}/send`, { uids: all ? [] : picked });
+    setBusy(false);
+    if (!r.success) return toast(r.error || 'Gửi không được.');
+    toast(`Đã gửi ${r.sent}/${r.total}${r.skipped ? ` · bỏ qua ${r.skipped} (huỷ nhận hoặc lỗi)` : ''}${r.unfinished ? ` · còn ${r.unfinished} chưa gửi, bấm gửi lại` : ''}`);
+    onClose();
+  };
+  return (
+    <AdminDialog label="Gửi ngay" onClose={onClose}>
+      <div className="bg-white rounded-xl p-4 w-[min(92vw,460px)] space-y-3 text-sm">
+        <b className="text-base">Gửi ngay: {MAIL_DEFS[mailKey].label}</b>
+        <p className="text-xs text-slate-500">Gửi bản mẫu đã lưu. Biến như {'{due}'}, {'{streak}'}, {'{balance}'} lấy đúng số của từng người.</p>
+        <label className="flex items-center gap-2 cursor-pointer"><input type="radio" checked={all} onChange={() => setAll(true)} />Tất cả học viên ({users?.length ?? '…'})</label>
+        <label className="flex items-center gap-2 cursor-pointer"><input type="radio" checked={!all} onChange={() => setAll(false)} />Chọn từng người ({picked.length})</label>
+        {!all && <>
+          <input className={input} placeholder="Tìm tên hoặc email…" value={q} onChange={e => setQ(e.target.value)} />
+          <div className="max-h-64 overflow-auto border border-slate-100 rounded-lg divide-y divide-slate-100">
+            {users === null ? <p className="p-3 text-slate-400">Đang tải…</p> : shown.map(u => (
+              <label key={u.uid} className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-slate-50">
+                <input type="checkbox" checked={picked.includes(u.uid)} onChange={e => setPicked(e.target.checked ? [...picked, u.uid] : picked.filter(x => x !== u.uid))} />
+                <span className="font-bold truncate">{u.name || 'Học viên'}</span><span className="text-xs text-slate-400 truncate">{u.email}</span>
+              </label>
+            ))}
+          </div>
+        </>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className={`${btn} bg-slate-100`}>Huỷ</button>
+          <button type="button" disabled={busy || !count} onClick={send} className={`${btn} bg-emerald-600 text-white`}>{busy ? 'Đang gửi…' : `Gửi cho ${count} người`}</button>
+        </div>
+      </div>
+    </AdminDialog>
   );
 }

@@ -169,6 +169,8 @@ export const MAIL_DEFS: Record<MailKey, Def> = {
     ja: { subject: '{amount}のお振込みが確認できませんでした', title: 'チャージ申請が承認されませんでした', cta: 'チャージ方法を確認', body: '{user}さん、**{amount}**（コード **{code}**）のチャージ申請は、該当するお振込みを確認できなかったため承認されませんでした。\n\n振込メモにコード**{code}**が入っているかご確認ください。お振込み済みの場合は、明細の画像を添えてこのメールにご返信ください。すぐに対応します。' } } },
 };
 export const MAIL_KEYS = Object.keys(MAIL_DEFS) as MailKey[];
+/** Mẫu admin gửi ngay được: số liệu lấy từ hồ sơ học viên. Mail giao dịch / bảo mật cần sự kiện thật; khuyến mãi có trang riêng. */
+export const SEND_NOW_KEYS = MAIL_KEYS.filter(k => !['login', 'password', 'topup', 'topup_rejected', 'vip_activated', 'promo'].includes(k));
 export const defaultTemplate = (key: MailKey): MailTemplate => ({ langs: ['vi'], mode: 'text', text: MAIL_DEFS[key].text, enabled: true });
 /** Mail học tập / khuyến mãi tôn trọng "huỷ nhận mail"; mail tài khoản, ví, VIP luôn gửi. */
 export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'streak_lost', 'absent', 'weekly', 'winback', 'promo'];
