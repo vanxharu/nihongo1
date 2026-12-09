@@ -172,3 +172,9 @@ export function calculateEarnedXp(baseAmount: number, streakDays: number): {
     bonusInfo,
   };
 }
+
+/** Yên thưởng theo mốc: đủ mục tiêu ngày ¥100, lên cấp ¥300, chuỗi tròn 30 ngày ¥2000, tròn 7 ngày ¥500. */
+export function coinReward({ goal, levelUp, streak }: { goal: boolean; levelUp: boolean; streak: number }): number {
+  const streakBonus = streak > 0 && streak % 30 === 0 ? 2000 : streak > 0 && streak % 7 === 0 ? 500 : 0;
+  return (goal ? 100 : 0) + (levelUp ? 300 : 0) + streakBonus;
+}

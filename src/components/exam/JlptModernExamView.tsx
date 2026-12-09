@@ -39,6 +39,7 @@ import LiquidGlassButton from '../ui/LiquidGlassButton';
 
 import { svgDataUri } from '../../utils/sanitizeHtml';
 import AiAnalyzeButton from '../ai/AiAnalyzeButton';
+import { HintButton } from '../shop/YenShop';
 export interface JlptModernExamViewProps {
   exam: DailyExam;
   selectedSectionMode: ExamSectionMode;
@@ -99,6 +100,8 @@ export const JlptModernExamView: React.FC<JlptModernExamViewProps> = ({
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved');
   // Chế độ luyện: chọn xong hiện đúng/sai + giải thích ngay (như openjlpt).
   const [instant, setInstant] = useState<boolean>(() => { try { return localStorage.getItem('exam-instant') === '1'; } catch { return false; } });
+  // Gợi ý tốn Yên (chỉ khi luyện có "Hiện đáp án", không dùng lúc thi thử): đáp án sai đã bị loại theo câu.
+  const [eliminated, setEliminated] = useState<Record<string, number[]>>({});
   const toggleInstant = () => setInstant(v => { const n = !v; try { localStorage.setItem('exam-instant', n ? '1' : '0'); } catch {} return n; });
   const [tapOn, setTapOn] = useState(true);
   const [keywords, setKeywords] = useState(false);
@@ -728,10 +731,10 @@ export const JlptModernExamView: React.FC<JlptModernExamViewProps> = ({
             return (
               <button
                 key={optIdx}
-                disabled={reveal}
+                disabled={reveal || (eliminated[currentQuestion.id] || []).includes(optIdx)}
                 aria-pressed={isSelected}
                 onClick={() => onSelectOption(currentQuestion.id, optIdx)}
-                className={`w-full min-h-[56px] p-3.5 sm:p-4 rounded-xl border text-left transition-all flex items-center justify-between cursor-pointer disabled:cursor-default ${cardStyle}`}
+                className={`w-full min-h-[56px] p-3.5 sm:p-4 rounded-xl border text-left transition-all flex items-center justify-between cursor-pointer disabled:cursor-default ${cardStyle} ${!reveal && (eliminated[currentQuestion.id] || []).includes(optIdx) ? 'opacity-30 line-through' : ''}`}
               >
                 <div className="flex items-center gap-3.5 flex-1 min-w-0">
                   <span className={`w-7 h-7 rounded-lg font-mono text-xs font-black flex items-center justify-center shrink-0 border transition-all ${
@@ -760,6 +763,16 @@ export const JlptModernExamView: React.FC<JlptModernExamViewProps> = ({
             );
           })}
         </div>
+
+        {instant && !revealedNow && currentQuestion.options.length > 2 && (
+          <HintButton label="Loại 1 đáp án sai" disabled={(eliminated[currentQuestion.id] || []).length >= currentQuestion.options.length - 2}
+            className="text-xs font-bold text-[#786D5E] hover:text-[#1F2639] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            onUse={() => {
+              const q = currentQuestion, gone = eliminated[q.id] || [];
+              const left = q.options.map((_, k) => k).filter(k => k !== q.correctIndex && !gone.includes(k));
+              setEliminated(e => ({ ...e, [q.id]: [...gone, left[Math.floor(Math.random() * left.length)]] }));
+            }} />
+        )}
 
         {(isSubmitted || (instant && userAnswers[currentQuestion.id] !== undefined)) && (
           <div className="rounded-xl border-2 border-[#10B981] bg-white p-4 text-sm leading-relaxed space-y-2 text-[#1F2639]">

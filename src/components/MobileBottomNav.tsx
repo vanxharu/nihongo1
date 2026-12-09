@@ -227,7 +227,7 @@ export default function MobileBottomNav({
                         avatar={userProfile.avatar}
                         name={userProfile.name}
                         fallbackEmoji="🐸"
-                        className="w-10 h-10 rounded-xl bg-indigo-600/30 border border-indigo-400/50 text-lg shrink-0"
+                        className="my-avatar w-10 h-10 rounded-xl bg-indigo-600/30 border border-indigo-400/50 text-lg shrink-0"
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">

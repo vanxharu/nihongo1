@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { WalletChip } from './shop/YenShop';
 import VoiceCredit from './VoiceCredit';
 import TheoryRadial from './ui/TheoryRadial';
 import React, { useState } from 'react';
@@ -214,6 +215,7 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
             </div>
 
             <div className="flex items-center gap-2">
+              {userProfile?.uid && <WalletChip yen={userProfile.coins} />}
               {/* Streak */}
               {streak > 0 && (
                 <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-amber-300"

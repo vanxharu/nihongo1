@@ -51,3 +51,26 @@ html[data-theme] #app-root-container .brand-hanko span{color:#fffaf4!important}
 .jlpt-real-paper.theme-dark{--ui-surface:#222a3e;--ui-soft:#2b354a;--ui-ink:#fff1df;--ui-muted:#b5b7c4;--ui-line:#384156}
 ::-webkit-scrollbar-track{background:var(--ui-canvas)}::-webkit-scrollbar-thumb{background:var(--ui-line)}
 @media(prefers-reduced-motion:reduce){#app-main-view .karaoke-char{background:none;color:var(--ui-ink)}#app-main-view .karaoke-char.is-spoken{color:var(--ui-primary)}}
+/* Đồ trang trí mua bằng Yên (src/data/shop.ts): khung avatar, màu nhấn, phụ kiện Shiba. */
+html[data-frame=frame_sakura] .my-avatar,.yen-preview-frame_sakura>div:first-child{box-shadow:0 0 0 2px #fff,0 0 0 4px #f4a6c0!important;border-radius:9999px}
+html[data-frame=frame_matcha] .my-avatar,.yen-preview-frame_matcha>div:first-child{box-shadow:0 0 0 2px #fff,0 0 0 4px #7fb069!important;border-radius:9999px}
+html[data-frame=frame_night] .my-avatar,.yen-preview-frame_night>div:first-child{box-shadow:0 0 0 3px #312e81,0 0 10px 3px #818cf8!important;border-radius:9999px}
+html[data-frame=frame_fire] .my-avatar,.yen-preview-frame_fire>div:first-child{box-shadow:0 0 0 3px #f97316,0 0 12px 2px #fbbf24!important;border-radius:9999px}
+html[data-frame=frame_gold] .my-avatar,.yen-preview-frame_gold>div:first-child{box-shadow:0 0 0 2px #fde68a,0 0 0 4px #d4a017,0 0 12px 2px #facc15aa!important;border-radius:9999px}
+html[data-accent=accent_matcha]{--ui-primary:#4f8a3c;--ui-tint:#e6f1df}
+html[data-accent=accent_ocean]{--ui-primary:#2f6fa8;--ui-tint:#e2edf7}
+html[data-accent=accent_fuji]{--ui-primary:#8a5cc2;--ui-tint:#efe6f8}
+html[data-accent=accent_mikan]{--ui-primary:#de7a1e;--ui-tint:#fcebd9}
+html[data-theme=dark][data-accent=accent_matcha]{--ui-primary:#9fd38a;--ui-accent:#9fd38a;--ui-tint:#2c3d31}
+html[data-theme=dark][data-accent=accent_ocean]{--ui-primary:#8cc4f2;--ui-accent:#8cc4f2;--ui-tint:#283a4f}
+html[data-theme=dark][data-accent=accent_fuji]{--ui-primary:#c7a8f0;--ui-accent:#c7a8f0;--ui-tint:#3a3050}
+html[data-theme=dark][data-accent=accent_mikan]{--ui-primary:#f7a95c;--ui-accent:#f7a95c;--ui-tint:#45352a}
+.shiba-acc{position:absolute;z-index:20;top:2%;left:50%;transform:translateX(-50%);line-height:1;pointer-events:none}
+html[data-shiba-acc=shiba_ribbon] .shiba-acc::before{content:'🎀'}
+html[data-shiba-acc=shiba_sakura] .shiba-acc::before{content:'🌸'}
+html[data-shiba-acc=shiba_glasses] .shiba-acc{top:30%}
+html[data-shiba-acc=shiba_glasses] .shiba-acc::before{content:'🕶️'}
+html[data-shiba-acc=shiba_hat] .shiba-acc{top:-12%}
+html[data-shiba-acc=shiba_hat] .shiba-acc::before{content:'🎩'}
+html[data-shiba-acc=shiba_crown] .shiba-acc{top:-10%}
+html[data-shiba-acc=shiba_crown] .shiba-acc::before{content:'👑'}

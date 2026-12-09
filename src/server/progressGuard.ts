@@ -3,7 +3,7 @@ import { addDays } from '../utils/streak';
 // The client reports XP, coins and study days; the server only accepts believable changes so the
 // leaderboard and streak cannot be set by editing requests. Decreases (e.g. a progress reset) pass.
 // A full 98-question exam gives up to ~3000 XP (×streak bonus), so one save may carry several thousand.
-export const MAX_XP_PER_SAVE = 6000, MAX_XP_PER_DAY = 15000, MAX_COINS_PER_SAVE = 500;
+export const MAX_XP_PER_SAVE = 6000, MAX_XP_PER_DAY = 15000, MAX_COINS_PER_SAVE = 3000;
 const parseDays = (v: unknown): string[] => { try { const a = typeof v === 'string' ? JSON.parse(v) : v; return Array.isArray(a) ? a.filter(d => typeof d === 'string') : []; } catch { return []; } };
 
 export function guardProgress(

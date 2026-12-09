@@ -1,6 +1,7 @@
 import { firebaseDb, clean } from '../server/firebaseStore';
 import { getBootstrapAdminEmails, isBootstrapAdmin } from '../server/bootstrapAdmin';
 import { vnDate } from '../utils/streak';
+import { applyPurchase, applyEquip } from '../data/shop';
 export { getBootstrapAdminEmails } from '../server/bootstrapAdmin';
 export const ADMIN_EMAILS=getBootstrapAdminEmails();
 const collection=()=>firebaseDb().collection('app_users');
@@ -18,7 +19,7 @@ export function profilePatch(fields:any,allowRoleChange=false) {
   if(fields.xpToday&&typeof fields.xpToday.d==='string'&&Number.isFinite(fields.xpToday.n))out.xpToday={d:fields.xpToday.d,n:fields.xpToday.n};
   if(typeof fields.username==='string'){const username=normalizeUsername(fields.username);if(username)out.username=username;}
   if(Number.isFinite(fields.dailyReviewCount))out.dailyReviewCount=Math.min(50,Math.max(5,Math.round(fields.dailyReviewCount)));
-  for(const key of ['xp','streak','coins'])if(Number.isFinite(fields[key]))out[key]=Math.min(10000000,Math.max(0,fields[key]));
+  for(const key of ['xp','streak','coins','streakFreezes'])if(Number.isFinite(fields[key]))out[key]=Math.min(10000000,Math.max(0,fields[key]));
   for(const key of jsonFields)if(fields[key]!==undefined){const value=typeof fields[key]==='string'?JSON.parse(fields[key]):fields[key];out[key]=JSON.stringify(value);}
   if(allowRoleChange){if(fields.role==='admin'||fields.role==='user')out.role=fields.role;if(typeof fields.isVip==='boolean')out.isVip=fields.isVip;}
   return clean(out);
@@ -41,6 +42,13 @@ export async function updateUserProfile(uid:string,fields:any,allowRoleChange=fa
   const patch=profilePatch(fields,allowRoleChange);const ref=collection().doc(uid);
   return firebaseDb().runTransaction(async tx=>{const snapshot=await tx.get(ref);if(!snapshot.exists)throw new Error('USER_NOT_FOUND');tx.update(ref,patch);return {...snapshot.data(),...patch};});
 }
+/** Mua (hoặc mặc/tháo, khi có equipSlot) món trong cửa hàng Yên: kiểm tra số dư và trừ tiền trong cùng một giao dịch. */
+export async function buyShopItem(uid:string,itemId:string,equipSlot?:string){
+  const ref=collection().doc(uid);
+  return firebaseDb().runTransaction(async tx=>{const snapshot=await tx.get(ref);if(!snapshot.exists)throw new Error('USER_NOT_FOUND');
+    const result=equipSlot?applyEquip(snapshot.data()!,equipSlot,itemId):applyPurchase(snapshot.data()!,itemId);if('error' in result)return result;
+    tx.update(ref,result.patch);return {user:{...snapshot.data(),...result.patch}};});
+}
 export async function getAllUsers(){return (await collection().get()).docs.map(d=>d.data());}
 export async function deleteUserByUid(uid:string){const ref=collection().doc(uid);const previous=(await ref.get()).data();await firebaseDb().recursiveDelete(ref);return previous?[previous]:[];}
 // Login by username: only the username field is matched (never the display name, which anyone can set),
@@ -52,7 +60,7 @@ export async function isUsernameTaken(username:string,uid:string){const key=norm
 // Public leaderboard: only the top entries and only the fields it shows (no progress blobs, no email).
 const LEADERBOARD_FIELDS=['uid','email','name','avatar','targetLevel','xp','streak','isVip'];
 export async function getLeaderboardUsers(limit=50){return (await collection().orderBy('xp','desc').limit(limit).select(...LEADERBOARD_FIELDS).get()).docs.map(d=>d.data());}
-export const IMPORT_MAX_XP=20_000,IMPORT_MAX_COINS=2_000,IMPORT_MAX_DAYS=60;
+export const IMPORT_MAX_XP=20_000,IMPORT_MAX_COINS=20_000,IMPORT_MAX_DAYS=60;
 export async function importBrowserProfile(uid:string,fields:any){
   const ref=collection().doc(uid);const patch=profilePatch(fields);delete patch.username;
   // One-time migration of guest progress kept in the browser. Values come from the client, so they are

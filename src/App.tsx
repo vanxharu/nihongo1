@@ -16,7 +16,7 @@ import { playMilestoneChime } from './utils/audio';
 import { motion, AnimatePresence, useReducedMotion, MotionConfig } from 'motion/react';
 import { ArrowUp, Loader2, BookOpen, Layers, Compass, Languages, Menu } from 'lucide-react';
 import MobileBottomNav from './components/MobileBottomNav';
-import { calculateEarnedXp, getPlayerLevelInfo } from './utils/xpSystem';
+import { calculateEarnedXp, getPlayerLevelInfo, coinReward } from './utils/xpSystem';
 import { lazyWithRetry, AppErrorBoundary } from './utils/lazyWithRetry';
 // Startup bundle: overlays that are not part of the first screen load in their own chunks.
 const AuthModal = lazyWithRetry(() => import('./components/AuthModal'));
@@ -56,6 +56,8 @@ const MobileProfileView = lazyWithRetry(() => import('./components/mobile/Mobile
 const JlptWordDetailModal = lazyWithRetry(() => import('./components/JlptWordDetailModal')); // kéo theo Tango N4: chỉ nạp khi mở tra từ
 import ShibaMascot from './components/mascot/ShibaMascot';
 import Toasts, { toast } from './components/ui/Toasts';
+import YenShop from './components/shop/YenShop';
+import { useMoney } from './utils/money';
 import CommandPalette from './components/ui/CommandPalette';
 import OrbitLoader from './components/ui/OrbitLoader';
 
@@ -275,6 +277,13 @@ export default function App() {
   }, [dbUser, userProfile, user]);
   // The newest profile, including XP given since the last render: rewards that arrive back to back
   // (two quick answers, XP then an exam result) must add up instead of overwriting each other.
+  const money = useMoney();
+  // Đồ trang trí đang dùng → thuộc tính trên <html>, CSS trong brandTheme.css vẽ khung avatar, màu nhấn, phụ kiện Shiba.
+  const eq = activeProfile.equipped;
+  useEffect(() => {
+    const d = document.documentElement.dataset;
+    for (const [key, v] of [['frame', eq?.frame], ['accent', eq?.accent], ['shibaAcc', eq?.shiba]] as const) { if (v) d[key] = v; else delete d[key]; }
+  }, [eq?.frame, eq?.accent, eq?.shiba]);
   const latestProfileRef = useRef(activeProfile);
   latestProfileRef.current = activeProfile;
 
@@ -544,10 +553,13 @@ export default function App() {
     const newLevelInfo = getPlayerLevelInfo(newXpTotal);
     const isLevelUp = newLevelInfo.level > oldLevelInfo.level;
 
+    // Yên (¥) chỉ thưởng theo mốc: đủ 50 XP/ngày, lên cấp, chuỗi tròn 7 / 30 ngày.
+    const coinGain = coinReward({ goal: justCompleted, levelUp: isLevelUp, streak: streakUp ? updatedStreak : 0 });
     const updatedFields = {
       xp: newXpTotal,
       studyDays: updatedStudyDays,
-      streak: updatedStreak
+      streak: updatedStreak,
+      ...(coinGain && { coins: (base.coins || 0) + coinGain })
     };
 
     latestProfileRef.current = { ...base, ...updatedFields };
@@ -558,6 +570,7 @@ export default function App() {
       ? `Lên cấp ${newLevelInfo.level}! Shiba mở tiệc mochi 🍡`
       : justCompleted ? 'Đủ 50 XP hôm nay! Shiba vẫy đuôi ăn mừng 🐕'
       : bonusXp > 0 ? `Có thêm ${bonusXp} XP thưởng chuỗi ngày! 🐾` : '';
+    if (coinGain) toast(`+${money.format(coinGain)} thưởng 💴`);
     window.dispatchEvent(new CustomEvent('nihongo:xp-earned', { detail: { amount: totalXp, message } }));
     if (streakUp) window.dispatchEvent(new CustomEvent('nihongo:streak-up', { detail: { streak: updatedStreak } }));
     if (justCompleted) {
@@ -940,6 +953,7 @@ export default function App() {
       </AnimatePresence>
 
       <Toasts />
+      <YenShop />
       <CommandPalette />
 
       {/* Universal Save to Notebook Modal */}

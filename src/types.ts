@@ -499,6 +499,8 @@ export interface UserProfile {
   streak: number;
   coins: number;
   streakFreezes?: number;
+  ownedItems?: string[]; // đồ trang trí đã mua bằng Yên
+  equipped?: import('./data/shop').Equipped;
   lastActiveDate?: string;
   studyDays: string[]; // YYYY-MM-DD
   completedLessons: (string | number)[]; // List of vocab lessonIds completed
