@@ -13,7 +13,7 @@ if (!videoId || !/^[\w-]{11}$/.test(videoId)) throw new Error('Dùng --video-id 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const nativePath = option('--youtube-srv3');
 if (nativePath) {
-  const cues = parseYouTubeWordCaptions(await readFile(nativePath, 'utf8'));
+  const cues = await parseYouTubeWordCaptions(await readFile(nativePath, 'utf8'));
   const packet = { version: 1, videoId, source: 'youtube-native-word-onsets', cues };
   parseShadowingAlignment(packet, videoId);
   const output = resolve(root, 'public/shadowing-alignments', `${videoId}.json`);

@@ -19498,8 +19498,7 @@ __export(server_exports, {
   generateGeminiContentWithFallback: () => generateGeminiContentWithFallback,
   getActiveAIProvider: () => getActiveAIProvider,
   getActiveOpenAIApiKey: () => getActiveOpenAIApiKey,
-  getActiveOpenAIModel: () => getActiveOpenAIModel,
-  getOpenAIClient: () => getOpenAIClient
+  getActiveOpenAIModel: () => getActiveOpenAIModel
 });
 module.exports = __toCommonJS(server_exports);
 
@@ -94845,6 +94844,11 @@ var MAIL_DEFS = {
     en: { subject: "\u{1F525} Your {streak}-day streak is on life support", title: "{user}, your {streak}-day streak is gasping!", cta: "Save my streak", body: "It took you **{streak} days** to build this streak, and one lazy evening to lose it.\n\nYou haven't studied today. Review a few cards before midnight and it lives on. {due} cards are waiting." },
     ja: { subject: "\u{1F525} {streak}\u65E5\u9023\u7D9A\u8A18\u9332\u304C\u866B\u306E\u606F\u3067\u3059", title: "{user}\u3055\u3093\u3001{streak}\u65E5\u9023\u7D9A\u304C\u6D88\u3048\u305D\u3046\u3067\u3059\uFF01", cta: "\u8A18\u9332\u3092\u6551\u3046", body: "\u3053\u306E\u8A18\u9332\u3092\u4F5C\u308B\u306E\u306B**{streak}\u65E5**\u304B\u304B\u308A\u307E\u3057\u305F\u304C\u3001\u5931\u3046\u306E\u306F\u30B5\u30DC\u3063\u305F\u4E00\u6669\u3060\u3051\u3067\u5341\u5206\u3067\u3059\u3002\n\n\u4ECA\u65E5\u306F\u307E\u3060\u5B66\u7FD2\u3057\u3066\u3044\u307E\u305B\u3093\u30020\u6642\u307E\u3067\u306B\u6570\u679A\u5FA9\u7FD2\u3059\u308C\u3070\u8A18\u9332\u306F\u7D9A\u304D\u307E\u3059\u3002{due}\u679A\u304C\u5F85\u3063\u3066\u3044\u307E\u3059\u3002" }
   } },
+  skipped: { label: "B\u1ECF h\u1ECDc h\xF4m qua (6h s\xE1ng)", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "streak", "due"], text: {
+    vi: { subject: "\u2615 H\xF4m qua b\u1EA1n tr\u1ED1n h\u1ECDc. Poko bi\u1EBFt h\u1EBFt \u0111\u1EA5y.", title: "{user}, h\xF4m qua b\u1EA1n \u0111\xE3 \u1EDF \u0111\xE2u?", cta: "Chu\u1ED9c l\u1ED7i ngay s\xE1ng nay", body: "C\u1EA3 ng\xE0y h\xF4m qua kh\xF4ng m\u1EDF app l\u1EA5y m\u1ED9t l\u1EA7n. Kh\xF4ng m\u1ED9t th\u1EBB, kh\xF4ng m\u1ED9t ch\u1EEF.\n\nPoko \u0111\xE3 ng\u1ED3i ch\u1EDD t\u1EDBi n\u1EEDa \u0111\xEAm, nh\xECn **{due} th\u1EBB** ch\u1ED3ng l\xEAn nh\u01B0 n\xFAi b\xE1t ch\u01B0a r\u1EEDa. B\u1EA1n n\xF3i mu\u1ED1n \u0111\u1EADu JLPT, nh\u01B0ng h\xF4m qua th\xEC ai c\u0169ng th\u1EA5y b\u1EA1n ch\u1ECDn c\xE1i g\xEC.\n\n- Chu\u1ED7i c\xF2n l\u1EA1i: **{streak} ng\xE0y**. H\xF4m nay m\xE0 l\u1EB7n ti\u1EBFp l\xE0 m\u1EA5t s\u1EA1ch.\n- \xD4n tr\u01B0\u1EDBc gi\u1EDD \u0111i l\xE0m, \u0111i h\u1ECDc: 5 ph\xFAt, kh\xF4ng h\u01A1n.\n\n\u0110\u1EEBng \u0111\u1EC3 Poko ph\u1EA3i vi\u1EBFt mail n\xE0y l\u1EA7n th\u1EE9 hai." },
+    en: { subject: "\u2615 You skipped class yesterday. Poko saw everything.", title: "{user}, where were you yesterday?", cta: "Make up for it this morning", body: "Not a single visit yesterday. Not one card, not one word.\n\nPoko waited until midnight, watching **{due} cards** pile up like dirty dishes. You say you want to pass the JLPT, but yesterday we all saw what you chose instead.\n\n- Streak left: **{streak} days**. Skip today too and it is gone.\n- Review before work or class: 5 minutes, no more.\n\nDon't make Poko write this email twice." },
+    ja: { subject: "\u2615 \u6628\u65E5\u30B5\u30DC\u308A\u307E\u3057\u305F\u306D\u3002\u30DD\u30B3\u306F\u5168\u90E8\u898B\u3066\u3044\u307E\u3057\u305F\u3002", title: "{user}\u3055\u3093\u3001\u6628\u65E5\u306F\u3069\u3053\u306B\u3044\u305F\u3093\u3067\u3059\u304B\uFF1F", cta: "\u4ECA\u671D\u306E\u3046\u3061\u306B\u53D6\u308A\u8FD4\u3059", body: "\u6628\u65E5\u306F\u4E00\u5EA6\u3082\u30A2\u30D7\u30EA\u3092\u958B\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u30AB\u30FC\u30C91\u679A\u3001\u5358\u8A9E1\u3064\u3082\u306A\u3057\u3002\n\n\u30DD\u30B3\u306F\u6DF1\u591C0\u6642\u307E\u3067\u5F85\u3061\u306A\u304C\u3089\u3001**{due}\u679A**\u306E\u30AB\u30FC\u30C9\u304C\u6D17\u3063\u3066\u3044\u306A\u3044\u76BF\u306E\u3088\u3046\u306B\u7A4D\u307F\u4E0A\u304C\u308B\u306E\u3092\u898B\u3066\u3044\u307E\u3057\u305F\u3002JLPT\u306B\u5408\u683C\u3057\u305F\u3044\u3068\u8A00\u3063\u3066\u3044\u307E\u3057\u305F\u304C\u3001\u6628\u65E5\u3042\u306A\u305F\u304C\u4F55\u3092\u9078\u3093\u3060\u304B\u306F\u660E\u3089\u304B\u3067\u3059\u3002\n\n- \u6B8B\u308A\u306E\u9023\u7D9A\u8A18\u9332\uFF1A**{streak}\u65E5**\u3002\u4ECA\u65E5\u3082\u30B5\u30DC\u308C\u3070\u6D88\u3048\u307E\u3059\u3002\n- \u4ED5\u4E8B\u3084\u5B66\u6821\u306E\u524D\u306B5\u5206\u3060\u3051\u5FA9\u7FD2\u3057\u307E\u3057\u3087\u3046\u3002\n\n\u30DD\u30B3\u306B\u3053\u306E\u30E1\u30FC\u30EB\u30922\u56DE\u66F8\u304B\u305B\u306A\u3044\u3067\u304F\u3060\u3055\u3044\u3002" }
+  } },
   streak_lost: { label: "\u0110\xE3 m\u1EA5t chu\u1ED7i", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "streak"], text: {
     vi: { subject: "Chu\u1ED7i {streak} ng\xE0y c\u1EE7a b\u1EA1n v\u1EEBa ra \u0111i. Th\xE0nh k\xEDnh ph\xE2n \u01B0u. \u{1F56F}\uFE0F", title: "V\u0129nh bi\u1EC7t chu\u1ED7i {streak} ng\xE0y", cta: "X\xE2y l\u1EA1i t\u1EEB ng\xE0y 1", body: "{user} th\xE2n m\u1EBFn, chu\u1ED7i **{streak} ng\xE0y** \u0111\xE3 ra \u0111i \u0111\xEAm qua, h\u01B0\u1EDFng d\u01B0\u01A1ng {streak} ng\xE0y. Nguy\xEAn nh\xE2n: ch\u1EE7 nh\xE2n b\u1EADn\u2026 l\u01B0\u1EDBt \u0111i\u1EC7n tho\u1EA1i.\n\nPoko \u0111\xE3 kh\xF3c. Nh\u01B0ng tin t\u1ED1t l\xE0 chu\u1ED7i m\u1EDBi c\xF3 th\u1EC3 b\u1EAFt \u0111\u1EA7u ngay h\xF4m nay. \u0110\u1EEBng \u0111\u1EC3 n\xF3 ch\u1EBFt y\u1EC3u l\u1EA7n n\u1EEFa nh\xE9." },
     en: { subject: "Your {streak}-day streak passed away. Our condolences. \u{1F56F}\uFE0F", title: "RIP, {streak}-day streak", cta: "Start again from day 1", body: "Dear {user}, your **{streak}-day** streak passed away last night, aged {streak} days. Cause of death: its owner was busy\u2026 scrolling.\n\nPoko cried. The good news: a new streak can start today. Try not to let this one die young too." },
@@ -94920,6 +94924,7 @@ var POSE = {
   nag: "ikuzo",
   streak: "e",
   streak_lost: "tired",
+  skipped: "ikuzo",
   absent: "question",
   winback: "back",
   weekly: "reading",
@@ -94936,7 +94941,7 @@ var POSE = {
 for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split("_")[0]];
 var SEND_NOW_KEYS = MAIL_KEYS.filter((k) => !["login", "password", "topup", "topup_rejected", "vip_activated", "promo"].includes(k));
 var defaultTemplate = (key) => ({ langs: ["vi"], mode: "text", text: MAIL_DEFS[key].text, enabled: true });
-var OPT_OUT_KEYS = [...Object.keys(MAIL_DEFS).filter((k) => /^(remind|nag)_/.test(k)), "streak", "streak_lost", "absent", "weekly", "winback", "promo"];
+var OPT_OUT_KEYS = [...Object.keys(MAIL_DEFS).filter((k) => /^(remind|nag)_/.test(k)), "streak", "skipped", "streak_lost", "absent", "weekly", "winback", "promo"];
 var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var pick = (v, lang) => v && typeof v === "object" ? v[lang] ?? v.vi ?? "" : v ?? "";
 var fill = (s, vars, html, lang = "vi") => s.replace(/\{(\w+)\}/g, (m, k) => k in vars ? html ? esc(pick(vars[k], lang)) : String(pick(vars[k], lang)) : m);
@@ -95438,12 +95443,13 @@ function planDaily(user, now = /* @__PURE__ */ new Date(), slot) {
       plan.lostStreak = lostStreak;
     }
   }
+  if (last && slot === "dawn" && !plan.learning && inactiveDays === 1 && log.skipped !== last) plan.learning = "skipped";
   if (last && on("evening") && !plan.learning && log.daily !== today && !studiedToday && inactiveDays <= 2) {
     if (streak >= 2) plan.learning = "streak";
     else if (due.length) plan.learning = "review";
   }
   const weekDays = days.filter((d) => d > addDays(today, -7)).length;
-  if (on("weekly") && (/* @__PURE__ */ new Date(`${today}T12:00:00+07:00`)).getUTCDay() === 0 && log.weekly !== today && weekDays > 0) plan.weekly = true;
+  if ((slot === "weekly" || !slot && (/* @__PURE__ */ new Date(`${today}T12:00:00+07:00`)).getUTCDay() === 0) && log.weekly !== today && weekDays > 0) plan.weekly = true;
   return plan;
 }
 function needsNag(user, now = /* @__PURE__ */ new Date()) {
@@ -95525,8 +95531,7 @@ function registerMailEvents(app2, wordLabel) {
     if (secret2) return req.headers.authorization === `Bearer ${secret2}`;
     return cronFallbackAllowed(String(req.headers["user-agent"] || ""), hourUtc) && claimCronRun(job, vnDate());
   };
-  app2.get("/api/cron/nag-mail", async (req, res) => {
-    if (!await cronOk(req, "nag-mail", 15)) return res.status(401).json({ error: "Unauthorized" });
+  const runNag = async () => {
     const started = Date.now(), today = vnDate();
     let sent = 0, skipped = 0;
     const snap = await users2().where("mailLog.daily", "==", today).get();
@@ -95546,10 +95551,9 @@ function registerMailEvents(app2, wordLabel) {
         console.error("[cron nag]", doc3.id, String(e?.message || e).slice(0, 120));
       }
     }
-    res.json({ success: true, candidates: snap.size, sent, skipped });
-  });
-  const runDaily = (job, hourUtc, slot) => async (req, res) => {
-    if (!await cronOk(req, job, hourUtc)) return res.status(401).json({ error: "Unauthorized" });
+    return { candidates: snap.size, sent, skipped };
+  };
+  const runSlot = async (slot) => {
     const started = Date.now(), today = vnDate();
     const { rate } = await jpyToVnd();
     const counts = {};
@@ -95574,7 +95578,7 @@ function registerMailEvents(app2, wordLabel) {
         }
         if (plan.learning) {
           const kind = plan.learning;
-          const vars = kind === "winback" || kind === "absent" ? { days: plan.inactiveDays } : kind === "streak_lost" ? { streak: plan.lostStreak } : kind === "streak" ? { streak: plan.streak, due: plan.due.length } : { due: plan.due.length, words: plan.due.map(wordLabel).filter(Boolean).slice(0, 4).join(" \xB7 ") || "\u2014" };
+          const vars = kind === "winback" || kind === "absent" ? { days: plan.inactiveDays } : kind === "streak_lost" ? { streak: plan.lostStreak } : kind === "streak" || kind === "skipped" ? { streak: plan.streak, due: plan.due.length } : { due: plan.due.length, words: plan.due.map(wordLabel).filter(Boolean).slice(0, 4).join(" \xB7 ") || "\u2014" };
           const key = kind === "review" ? `remind_${weeklyVariant(doc3.id, today)}` : kind;
           if (await sendTemplate(key, { ...u, uid: doc3.id }, vars)) {
             add(key);
@@ -95584,6 +95588,7 @@ function registerMailEvents(app2, wordLabel) {
               ...patch.mailLog,
               ...(kind === "review" || kind === "streak") && { daily: today, kind },
               ...kind === "winback" && { winback: last },
+              ...kind === "skipped" && { skipped: last },
               ...kind === "absent" && { absent: last },
               ...kind === "streak_lost" && { lost: last }
             };
@@ -95603,7 +95608,7 @@ function registerMailEvents(app2, wordLabel) {
         console.error("[cron mail]", doc3.id, String(e?.message || e).slice(0, 120));
       }
     }
-    res.json({ success: true, slot, users: snap.size, ...counts });
+    return { users: snap.size, ...counts };
   };
   app2.post("/api/admin/mail-templates/:key/send", requireAuth, requireAdmin, async (req, res) => {
     const key = req.params.key;
@@ -95628,9 +95633,67 @@ function registerMailEvents(app2, wordLabel) {
     }
     res.json({ success: true, total: docs.length, sent, skipped, unfinished });
   });
-  app2.get("/api/cron/daily-mail", runDaily("daily-mail", 13, "evening"));
-  app2.get("/api/cron/morning-mail", runDaily("morning-mail", 2, "morning"));
-  app2.get("/api/cron/weekly-mail", runDaily("weekly-mail", 12, "weekly"));
+  app2.get("/api/cron/tick", async (req, res) => {
+    const h = Number(req.query.h);
+    if (!Number.isInteger(h) || h < 0 || h > 23 || !await cronOk(req, `tick-${h}`, h)) return res.status(401).json({ error: "Unauthorized" });
+    const jobs = dueJobs(await getMailSchedule(), /* @__PURE__ */ new Date());
+    const out = {};
+    for (const job of jobs) {
+      try {
+        out[job] = job === "nag" ? await runNag() : await runSlot(job);
+      } catch (e) {
+        out[job] = { error: String(e?.message || e).slice(0, 120) };
+      }
+    }
+    res.json({ success: true, jobs, ...out });
+  });
+  app2.get("/api/admin/mail-schedule", requireAuth, requireAdmin, async (_req, res) => res.json({ success: true, schedule: await getMailSchedule() }));
+  app2.post("/api/admin/mail-schedule", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const schedule = cleanSchedule(req.body);
+      await firebaseDb().collection("server_settings").doc("mail-schedule").set(schedule);
+      scheduleCache = null;
+      res.json({ success: true, schedule });
+    } catch (e) {
+      res.status(503).json({ success: false, error: `Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c gi\u1EDD g\u1EEDi: ${e?.message || e}` });
+    }
+  });
+}
+var DEFAULT_SCHEDULE = {
+  dawn: { hour: 6, on: true },
+  morning: { hour: 9, on: true },
+  evening: { hour: 20, on: true },
+  nag: { hour: 22, on: true },
+  weekly: { hour: 19, on: true, day: 0 }
+};
+var JOBS = Object.keys(DEFAULT_SCHEDULE);
+function cleanSchedule(raw) {
+  const int = (v, min, max, d) => Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max ? Number(v) : d;
+  return Object.fromEntries(JOBS.map((j) => {
+    const d = DEFAULT_SCHEDULE[j], r = raw?.[j] || {};
+    return [j, { hour: int(r.hour, 0, 23, d.hour), on: r.on !== false, ...j === "weekly" && { day: int(r.day, 0, 6, d.day) } }];
+  }));
+}
+var scheduleCache = null;
+async function getMailSchedule() {
+  if (scheduleCache && Date.now() - scheduleCache.at < 6e4) return scheduleCache.value;
+  try {
+    scheduleCache = { at: Date.now(), value: cleanSchedule((await firebaseDb().collection("server_settings").doc("mail-schedule").get()).data()) };
+  } catch {
+    return DEFAULT_SCHEDULE;
+  }
+  return scheduleCache.value;
+}
+function dueJobs(schedule, now) {
+  const vn = new Date(now.getTime() + 7 * 36e5);
+  const hour = vn.getUTCHours(), day = vn.getUTCDay();
+  return JOBS.filter((j) => {
+    const s = schedule[j];
+    if (!s.on || s.hour !== hour) return false;
+    if (j === "weekly") return s.day === day;
+    if (j === "nag") return schedule.evening.on && schedule.evening.hour < s.hour;
+    return true;
+  });
 }
 
 // server.ts
@@ -95639,9 +95702,7 @@ var import_dotenv = __toESM(require("dotenv"), 1);
 var import_path = __toESM(require("path"), 1);
 var import_fs = __toESM(require("fs"), 1);
 var import_axios = __toESM(require("axios"), 1);
-var cheerio = __toESM(require("cheerio"), 1);
 var import_genai2 = require("@google/genai");
-var import_openai = __toESM(require("openai"), 1);
 
 // src/server/translateGrade.ts
 var clip = (s, n) => String(s ?? "").trim().slice(0, n);
@@ -96473,10 +96534,10 @@ function readingHit(tk, lookup2) {
 }
 
 // src/server/shadowingNativeTiming.ts
-var import_cheerio = require("cheerio");
-function parseYouTubeWordCaptions(xml) {
+async function parseYouTubeWordCaptions(xml) {
   if (!xml.includes("<timedtext") || xml.length > 2e6) return [];
-  const $ = (0, import_cheerio.load)(xml, { xml: true });
+  const { load } = await import("cheerio");
+  const $ = load(xml, { xml: true });
   const cues = [];
   $("body > p").each((_, element) => {
     const p = $(element);
@@ -96604,7 +96665,7 @@ async function loadJapaneseCaptions(videoId) {
         if (String(url).includes("/timedtext")) {
           const xml = await response.clone().text();
           if (/<p\s+t="\d+"\s+d="\d+"/.test(xml)) timeScale = 1e-3;
-          nativeCues = parseYouTubeWordCaptions(xml);
+          nativeCues = await parseYouTubeWordCaptions(xml);
         }
         return response;
       }
@@ -96970,6 +97031,33 @@ async function adminCatalogDelete(req, res) {
   } catch {
     return res.status(503).json({ error: "Ch\u01B0a xo\xE1 \u0111\u01B0\u1EE3c video." });
   }
+}
+
+// src/utils/vocabSymbols.ts
+function cleanVocabSymbols(str2) {
+  if (!str2) return "";
+  let text2 = str2.trim();
+  const colMatch = text2.match(/^([^［\[（(「〈《〔【〖『]+)[［\[（(「〈《〔【〖『]([^］\]））」〉》〕】〗』]*[～~〜〰][^］\]））」〉》〕】〗』]*)[］\]））」〉》〕】〗』]/);
+  if (colMatch) {
+    text2 = colMatch[1].trim();
+  }
+  text2 = text2.replace(/[［\[「〈《〔【〖『]お[］\]」〉》〕】〗』]/g, "\u304A").replace(/[［\[「〈《〔【〖『]ご[］\]」〉》〕】〗』]/g, "\u3054");
+  text2 = text2.replace(/[［\[「〈《〔【〖『](どうぞ|ご|お|どうも)[］\]」〉》〕】〗』]/g, "$1");
+  text2 = text2.replace(/[［\[「〈《〔【〖『](お願いします|ございます|ください)[］\]」〉》〕】〗』]/g, "$1");
+  const parenMatch = text2.match(/^([^（(［\[「〈《〔【〖『]+)[（(［\[「〈《〔【〖『]([^）)］\]」〉》〕】〗』]+)[）)］\]」〉》〕】〗』]/);
+  if (parenMatch) {
+    text2 = parenMatch[1].trim();
+  }
+  if (text2.includes("\uFF0F") || text2.includes("/")) {
+    const parts = text2.split(/[／\/]/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) {
+      text2 = parts[0];
+    }
+  }
+  let cleaned = text2.replace(/[\[\]［］()（）{}＜＞<>「」〈〉《》〔〕【】〖〗『』~～〜〰]/g, "");
+  cleaned = cleaned.replace(/^ー/, "");
+  cleaned = cleaned.replace(/([\u3040-\u30ff\u4e00-\u9faf])\s+([\u3040-\u30ff\u4e00-\u9faf])/g, "$1$2");
+  return cleaned.replace(/\s+/g, " ").trim();
 }
 
 // src/utils/japaneseUtils.ts
@@ -99526,31 +99614,6 @@ if (typeof window !== "undefined") window.setTimeout(() => {
   else run();
 }, 4e3);
 else void loadTangoN4Keywords();
-function cleanVocabSymbols(str2) {
-  if (!str2) return "";
-  let text2 = str2.trim();
-  const colMatch = text2.match(/^([^［\[（(「〈《〔【〖『]+)[［\[（(「〈《〔【〖『]([^］\]））」〉》〕】〗』]*[～~〜〰][^］\]））」〉》〕】〗』]*)[］\]））」〉》〕】〗』]/);
-  if (colMatch) {
-    text2 = colMatch[1].trim();
-  }
-  text2 = text2.replace(/[［\[「〈《〔【〖『]お[］\]」〉》〕】〗』]/g, "\u304A").replace(/[［\[「〈《〔【〖『]ご[］\]」〉》〕】〗』]/g, "\u3054");
-  text2 = text2.replace(/[［\[「〈《〔【〖『](どうぞ|ご|お|どうも)[］\]」〉》〕】〗』]/g, "$1");
-  text2 = text2.replace(/[［\[「〈《〔【〖『](お願いします|ございます|ください)[］\]」〉》〕】〗』]/g, "$1");
-  const parenMatch = text2.match(/^([^（(［\[「〈《〔【〖『]+)[（(［\[「〈《〔【〖『]([^）)］\]」〉》〕】〗』]+)[）)］\]」〉》〕】〗』]/);
-  if (parenMatch) {
-    text2 = parenMatch[1].trim();
-  }
-  if (text2.includes("\uFF0F") || text2.includes("/")) {
-    const parts = text2.split(/[／\/]/).map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) {
-      text2 = parts[0];
-    }
-  }
-  let cleaned = text2.replace(/[\[\]［］()（）{}＜＞<>「」〈〉《》〔〕【】〖〗『』~～〜〰]/g, "");
-  cleaned = cleaned.replace(/^ー/, "");
-  cleaned = cleaned.replace(/([\u3040-\u30ff\u4e00-\u9faf])\s+([\u3040-\u30ff\u4e00-\u9faf])/g, "$1$2");
-  return cleaned.replace(/\s+/g, " ").trim();
-}
 function sanitizeVocabItem(item) {
   if (!item) return item;
   let kanji = item.kanji ? cleanVocabSymbols(item.kanji) : item.kanji;
@@ -100835,19 +100898,6 @@ function getActiveOpenAIModel() {
 }
 function getActiveAIProvider() {
   return activeAIConfig.provider || "chatgpt";
-}
-var openaiClientInstance = null;
-var currentClientKey = "";
-function getOpenAIClient() {
-  const apiKey = getActiveOpenAIApiKey();
-  if (!apiKey) {
-    throw new Error("OPENAI_API_KEY_MISSING");
-  }
-  if (!openaiClientInstance || currentClientKey !== apiKey) {
-    openaiClientInstance = new import_openai.default({ apiKey });
-    currentClientKey = apiKey;
-  }
-  return openaiClientInstance;
 }
 async function callOpenAIGPT(options) {
   return callLLM({ prompt: options.prompt, systemInstruction: options.systemInstruction, json: options.jsonMode });
@@ -103829,6 +103879,7 @@ app.get("/api/kanji-strokes", async (req, res) => {
     if (!svgData) {
       return res.status(404).json({ error: "Kanji stroke data not found", character: targetChar });
     }
+    const cheerio = await import("cheerio");
     const $ = cheerio.load(svgData, { xmlMode: true });
     const strokes = [];
     const strokePaths = $('g[id*="StrokePaths"] path').length > 0 ? $('g[id*="StrokePaths"] path') : $('path[id*="-s"]').length > 0 ? $('path[id*="-s"]') : $("path");
@@ -104915,8 +104966,6 @@ app.post("/api/ai/config", requireAuth, requireAdmin, async (req, res) => {
       activeAIConfig.provider = provider;
     }
     activeAIConfig.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    openaiClientInstance = null;
-    currentClientKey = "";
     await writeRecord("server_settings", "ai-config", activeAIConfig);
     const key = getActiveOpenAIApiKey();
     const maskedKey = key ? key.length > 10 ? `${key.substring(0, 7)}...${key.substring(key.length - 4)}` : "********" : "";
@@ -104946,7 +104995,8 @@ app.post("/api/ai/test", requireAuth, requireAdmin, async (req, res) => {
         error: "Ch\u01B0a c\xF3 API Key OpenAI \u0111\u1EC3 ki\u1EC3m tra. Vui l\xF2ng nh\u1EADp OpenAI API Key."
       });
     }
-    const tempClient = new import_openai.default({ apiKey: testKey });
+    const { default: OpenAI } = await import("openai");
+    const tempClient = new OpenAI({ apiKey: testKey });
     const completion = await tempClient.chat.completions.create({
       model: testModel,
       messages: [
@@ -105476,8 +105526,7 @@ var server_default = app;
   generateGeminiContentWithFallback,
   getActiveAIProvider,
   getActiveOpenAIApiKey,
-  getActiveOpenAIModel,
-  getOpenAIClient
+  getActiveOpenAIModel
 });
 /**
  * @license

@@ -18,9 +18,7 @@ import dotenv from "dotenv";
 import path from 'path';
 import fs from 'fs';
 import axios from 'axios';
-import * as cheerio from 'cheerio';
 import { GoogleGenAI, Type } from "@google/genai";
-import OpenAI from "openai";
 import { callLLM, callLLMWithInfo, generateGemini, getGeminiClient, getLlmConfig, userLlmMiddleware, DEFAULT_GEMINI_MODEL } from "./src/server/llm.js";
 import { gradePrompt, parseGradeInput, parseGradeResult, parseSentence, sentencePrompt } from "./src/server/translateGrade.js";
 import Kuroshiro from 'kuroshiro';
@@ -1043,21 +1041,6 @@ export function getActiveOpenAIModel(): string {
 
 export function getActiveAIProvider(): "chatgpt" | "gemini" {
   return activeAIConfig.provider || "chatgpt";
-}
-
-let openaiClientInstance: OpenAI | null = null;
-let currentClientKey: string = "";
-
-export function getOpenAIClient(): OpenAI {
-  const apiKey = getActiveOpenAIApiKey();
-  if (!apiKey) {
-    throw new Error("OPENAI_API_KEY_MISSING");
-  }
-  if (!openaiClientInstance || currentClientKey !== apiKey) {
-    openaiClientInstance = new OpenAI({ apiKey });
-    currentClientKey = apiKey;
-  }
-  return openaiClientInstance;
 }
 
 // Giữ tên cũ để không phải sửa ~15 nơi gọi: mọi lời gọi "GPT" giờ đi qua model miễn phí.
@@ -4203,6 +4186,7 @@ app.get('/api/kanji-strokes', async (req, res) => {
       return res.status(404).json({ error: 'Kanji stroke data not found', character: targetChar });
     }
 
+    const cheerio = await import('cheerio'); // loaded on use, keeps API cold starts lighter
     const $ = cheerio.load(svgData, { xmlMode: true });
     const strokes: Array<{ d: string; number: number; numX?: number; numY?: number }> = [];
 
@@ -5417,10 +5401,6 @@ app.post('/api/ai/config', requireAuth, requireAdmin, async (req, res) => {
     }
     activeAIConfig.updatedAt = new Date().toISOString();
 
-    // Reset client cache so new key takes effect immediately
-    openaiClientInstance = null;
-    currentClientKey = "";
-
     await writeRecord('server_settings','ai-config',activeAIConfig);
 
     const key = getActiveOpenAIApiKey();
@@ -5458,6 +5438,7 @@ app.post('/api/ai/test', requireAuth, requireAdmin, async (req, res) => {
       });
     }
 
+    const { default: OpenAI } = await import('openai'); // admin key test only: not loaded on cold start
     const tempClient = new OpenAI({ apiKey: testKey });
     const completion = await tempClient.chat.completions.create({
       model: testModel,

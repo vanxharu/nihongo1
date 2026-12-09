@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { pickWordOfDay, WeekStrip } from '../src/components/home/HomeToday';
+import { WeekStrip } from '../src/components/home/HomeToday';
+import { pickWordOfDay } from '../src/components/home/wordOfDay';
 import { TANGO_N4_VOCABULARY } from '../src/data/tangoN4Vocab';
 import { vnDate } from '../src/utils/streak';
 

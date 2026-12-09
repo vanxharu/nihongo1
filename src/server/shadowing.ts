@@ -107,7 +107,7 @@ export async function loadJapaneseCaptions(videoId: string): Promise<{ cues: Sha
         if (String(url).includes('/timedtext')) {
           const xml = await response.clone().text();
           if (/<p\s+t="\d+"\s+d="\d+"/.test(xml)) timeScale = 0.001;
-          nativeCues = parseYouTubeWordCaptions(xml);
+          nativeCues = await parseYouTubeWordCaptions(xml);
         }
         return response;
       },
