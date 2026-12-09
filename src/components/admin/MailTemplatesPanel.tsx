@@ -83,6 +83,8 @@ export default function MailTemplatesPanel() {
   const groups = [...new Set(MAIL_KEYS.map(k => MAIL_DEFS[k].group))];
   const t = tpl.text[lang];
   return (
+    <div className="space-y-3">
+    <MailSchedulePanel />
     <div className="grid lg:grid-cols-[220px_1fr_1fr] gap-3">
       <nav className="bg-white rounded-xl border border-slate-100 p-2 text-sm space-y-2 self-start">
         {groups.map(g => (
@@ -162,6 +164,59 @@ export default function MailTemplatesPanel() {
       </div>
       {sending && <SendNowDialog mailKey={key} onClose={() => setSending(false)} />}
     </div>
+    </div>
+  );
+}
+
+type Job = 'dawn' | 'morning' | 'evening' | 'nag' | 'weekly';
+type Schedule = Record<Job, { hour: number; on: boolean; day?: number }>;
+const JOB_INFO: [Job, string, string][] = [
+  ['dawn', 'Sáng sớm', 'Bỏ học hôm qua'],
+  ['morning', 'Buổi sáng', 'Mất chuỗi · Vắng 3 ngày · Gọi quay lại · VIP sắp/đã hết hạn'],
+  ['evening', 'Buổi tối', 'Nhắc học (7 bản) · Chuỗi sắp mất'],
+  ['nag', 'Nhắc lần 2', 'Người đã nhận nhắc tối mà vẫn chưa học (phải sau giờ buổi tối)'],
+  ['weekly', 'Tổng kết tuần', 'Tổng kết tuần'],
+];
+const DAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+/** Giờ gửi mail tự động (giờ Việt Nam). Máy chủ chạy mỗi giờ và gửi đợt nào trùng giờ đã hẹn; có thể trễ tối đa ~1 tiếng. */
+function MailSchedulePanel() {
+  const { billing } = useAuth();
+  const [saved, setSaved] = useState<Schedule | null>(null);
+  const [s, setS] = useState<Schedule | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { billing('/api/admin/mail-schedule').then(r => { if (r.success) { setSaved(r.schedule); setS(r.schedule); } }); }, []);
+  if (!s) return null;
+  const set = (j: Job, patch: Partial<Schedule[Job]>) => setS({ ...s, [j]: { ...s[j], ...patch } });
+  const save = async () => {
+    setBusy(true);
+    const r = await billing('/api/admin/mail-schedule', s);
+    setBusy(false);
+    if (!r.success) return toast(r.error || 'Không lưu được giờ gửi.');
+    setSaved(r.schedule); setS(r.schedule); toast('Đã lưu giờ gửi ✓');
+  };
+  const dirty = JSON.stringify(s) !== JSON.stringify(saved);
+  return (
+    <section className="bg-white rounded-xl border border-slate-100 p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div><b>Giờ gửi tự động</b> <span className="text-xs text-slate-500">(giờ Việt Nam, có thể trễ tối đa ~1 tiếng)</span></div>
+        <button type="button" disabled={busy || !dirty} onClick={save} className={`${btn} bg-indigo-600 text-white`}>Lưu giờ gửi</button>
+      </div>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+        {JOB_INFO.map(([j, name, mails]) => (
+          <div key={j} className={`rounded-lg border p-2 space-y-1.5 ${s[j].on ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-100 opacity-60'}`}>
+            <label className="flex items-center justify-between gap-2 font-bold cursor-pointer">{name}
+              <input type="checkbox" checked={s[j].on} onChange={e => set(j, { on: e.target.checked })} aria-label={`Bật ${name}`} />
+            </label>
+            <div className="flex gap-1">
+              {j === 'weekly' && <select className={input} value={s[j].day} onChange={e => set(j, { day: Number(e.target.value) })} aria-label="Ngày trong tuần">{DAYS.map((d, i) => <option key={i} value={i}>{d}</option>)}</select>}
+              <select className={input} value={s[j].hour} onChange={e => set(j, { hour: Number(e.target.value) })} aria-label={`Giờ gửi ${name}`}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{h}:00</option>)}</select>
+            </div>
+            <p className="text-[11px] text-slate-500 leading-snug">{mails}</p>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

@@ -101,3 +101,15 @@ test('planDaily dawn: hôm qua không học thì 6h sáng nhận mail gắt, m�
   assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-10'] }, now, 'dawn').learning, undefined); // nghỉ 2 ngày: mail mất chuỗi lúc 9h
   assert.notEqual(planDaily({ email: 'a@b.c', studyDays: ['2026-12-11'] }, now).learning, 'skipped'); // không truyền slot: không có mail 6h
 });
+
+test('giờ gửi mail do admin chỉnh: dueJobs theo giờ VN, cleanSchedule chặn giá trị sai', async () => {
+  const { dueJobs, cleanSchedule, DEFAULT_SCHEDULE } = await import('../src/server/mailEvents');
+  assert.deepEqual(dueJobs(DEFAULT_SCHEDULE, new Date('2026-12-10T13:20:00Z')), ['evening']); // 20h VN
+  assert.deepEqual(dueJobs(DEFAULT_SCHEDULE, new Date('2026-12-10T23:05:00Z')), ['dawn']); // 6h VN
+  assert.deepEqual(dueJobs(DEFAULT_SCHEDULE, new Date('2026-12-13T12:10:00Z')), ['weekly']); // 19h Chủ nhật
+  assert.deepEqual(dueJobs(DEFAULT_SCHEDULE, new Date('2026-12-10T12:10:00Z')), []); // 19h thứ Năm
+  const s = cleanSchedule({ evening: { hour: 21, on: true }, nag: { hour: 99 }, dawn: { on: false }, weekly: { day: 3, hour: 8 } });
+  assert.equal(s.evening.hour, 21); assert.equal(s.nag.hour, 22); assert.equal(s.dawn.on, false); assert.equal(s.weekly.day, 3);
+  assert.deepEqual(dueJobs(s, new Date('2026-12-10T23:05:00Z')), []);
+  assert.deepEqual(dueJobs({ ...s, nag: { hour: 20, on: true } }, new Date('2026-12-10T13:20:00Z')), []); // nhắc lần 2 không trước đợt tối
+});
