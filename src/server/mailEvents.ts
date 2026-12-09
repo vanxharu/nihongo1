@@ -35,10 +35,10 @@ export function dueCards(user: any, day: string) {
   return ids;
 }
 
-export type DailyPlan = { learning?: 'winback' | 'absent' | 'streak_lost' | 'streak' | 'review'; lostStreak?: number; weekly?: boolean; vip?: 'soon' | 'today' | 'expired'; inactiveDays: number; due: string[]; streak: number };
+export type DailyPlan = { learning?: 'winback' | 'absent' | 'skipped' | 'streak_lost' | 'streak' | 'review'; lostStreak?: number; weekly?: boolean; vip?: 'soon' | 'today' | 'expired'; inactiveDays: number; due: string[]; streak: number };
 /** Quyết định mail nào gửi hôm nay cho một user (hàm thuần, chạy lúc ~20h giờ VN). */
-/** Khung giờ (giờ VN): morning 9h = mất chuỗi, vắng 3 ngày, gọi quay lại, VIP; evening 20h = nhắc học / chuỗi sắp mất; weekly 19h Chủ nhật. Không truyền = tất cả. */
-export type MailSlot = 'morning' | 'evening' | 'weekly';
+/** Khung giờ (giờ VN): dawn 6h = bỏ học hôm qua; morning 9h = mất chuỗi, vắng 3 ngày, gọi quay lại, VIP; evening 20h = nhắc học / chuỗi sắp mất; weekly 19h Chủ nhật. Không truyền = tất cả. */
+export type MailSlot = 'dawn' | 'morning' | 'evening' | 'weekly';
 /** Biến mail của một học viên cho nút "Gửi ngay": số thật của từng người. */
 export function userMailVars(key: MailKey, user: any, rate: number, wordLabel: (id: string) => string | undefined, now = new Date()): MailVars {
   const today = vnDate(now);
@@ -78,6 +78,8 @@ export function planDaily(user: any, now = new Date(), slot?: MailSlot): DailyPl
     else if (inactiveDays >= 3) { if (log.absent !== last) plan.learning = 'absent'; }
     else if (inactiveDays === 2 && lostStreak >= 2 && log.lost !== last) { plan.learning = 'streak_lost'; plan.lostStreak = lostStreak; }
   }
+  // 6h sáng: hôm qua không học (hôm kia có học) → mail gắt.
+  if (last && slot === 'dawn' && !plan.learning && inactiveDays === 1 && log.skipped !== last) plan.learning = 'skipped';
   // Tối: chỉ nhắc người mới nghỉ ≤ 2 ngày; vắng lâu hơn đã có mail buổi sáng.
   if (last && on('evening') && !plan.learning && log.daily !== today && !studiedToday && inactiveDays <= 2) {
     if (streak >= 2) plan.learning = 'streak';
@@ -192,7 +194,7 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     res.json({ success: true, candidates: snap.size, sent, skipped });
   });
 
-  // Lịch Vercel (vercel.json, giờ UTC): 02:00 = 9h sáng VN, 13:00 = 20h, 12:00 Chủ nhật = 19h tổng kết tuần.
+  // Lịch Vercel (vercel.json, giờ UTC): 23:00 = 6h sáng VN, 02:00 = 9h sáng VN, 13:00 = 20h, 12:00 Chủ nhật = 19h tổng kết tuần.
   const runDaily = (job: string, hourUtc: number, slot: MailSlot) => async (req: any, res: any) => {
     if (!(await cronOk(req, job, hourUtc))) return res.status(401).json({ error: 'Unauthorized' });
     const started = Date.now(), today = vnDate();
@@ -217,14 +219,14 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
           const kind = plan.learning;
           const vars = kind === 'winback' || kind === 'absent' ? { days: plan.inactiveDays }
             : kind === 'streak_lost' ? { streak: plan.lostStreak }
-            : kind === 'streak' ? { streak: plan.streak, due: plan.due.length }
+            : kind === 'streak' || kind === 'skipped' ? { streak: plan.streak, due: plan.due.length }
             : { due: plan.due.length, words: plan.due.map(wordLabel).filter(Boolean).slice(0, 4).join(' · ') || '—' };
           const key = kind === 'review' ? `remind_${weeklyVariant(doc.id, today)}` as MailKey : kind;
           if (await sendTemplate(key, { ...u, uid: doc.id }, vars)) {
             add(key);
             const last = (parse(u.studyDays, []) as string[]).sort().pop();
             patch.mailLog = { ...(u.mailLog || {}), ...patch.mailLog, ...((kind === 'review' || kind === 'streak') && { daily: today, kind }),
-              ...(kind === 'winback' && { winback: last }), ...(kind === 'absent' && { absent: last }), ...(kind === 'streak_lost' && { lost: last }) };
+              ...(kind === 'winback' && { winback: last }), ...(kind === 'skipped' && { skipped: last }), ...(kind === 'absent' && { absent: last }), ...(kind === 'streak_lost' && { lost: last }) };
           }
         }
         if (plan.weekly) {
@@ -257,6 +259,7 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
   });
 
   app.get('/api/cron/daily-mail', runDaily('daily-mail', 13, 'evening'));
+  app.get('/api/cron/dawn-mail', runDaily('dawn-mail', 23, 'dawn'));
   app.get('/api/cron/morning-mail', runDaily('morning-mail', 2, 'morning'));
   app.get('/api/cron/weekly-mail', runDaily('weekly-mail', 12, 'weekly'));
 }

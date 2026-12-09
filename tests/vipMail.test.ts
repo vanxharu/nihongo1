@@ -93,3 +93,11 @@ test('userMailVars: số thật của từng học viên cho nút Gửi ngay', (
   assert.equal(userMailVars('streak_lost', u, 170, () => undefined, now).streak, 3);
   assert.equal(userMailVars('weekly', u, 170, () => undefined, now).days, 3);
 });
+
+test('planDaily dawn: hôm qua không học thì 6h sáng nhận mail gắt, một lần', () => {
+  const now = new Date('2026-12-11T23:30:00Z'); // 6h30 sáng 12/12 giờ VN
+  assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-11'] }, now, 'dawn').learning, 'skipped');
+  assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-11'], mailLog: { skipped: '2026-12-11' } }, now, 'dawn').learning, undefined);
+  assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-10'] }, now, 'dawn').learning, undefined); // nghỉ 2 ngày: mail mất chuỗi lúc 9h
+  assert.notEqual(planDaily({ email: 'a@b.c', studyDays: ['2026-12-11'] }, now).learning, 'skipped'); // không truyền slot: không có mail 6h
+});
