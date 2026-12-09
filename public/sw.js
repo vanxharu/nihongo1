@@ -1,5 +1,5 @@
 // JPStudy PWA Service Worker with Background Notification & Offline Support
-const CACHE_NAME = 'jpstudy-pwa-v13-content-swr';
+const CACHE_NAME = 'jpstudy-pwa-v14-content-swr';
 const DATA_CACHE_NAME = 'jpstudy-data-cache-v1';
 // Non-hashed static content (illustrations, ai-analysis JSON, covers): served stale-while-revalidate
 // and capped, so updates reach learners and the cache does not grow without bound.
@@ -9,7 +9,7 @@ const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/icon-192.png'
+  '/brand/poko-icon-192.png'
 ];
 
 // In-memory / cached reminder state
@@ -94,8 +94,8 @@ async function scheduleFutureNotifications() {
         
         await self.registration.showNotification(title, {
           body: scheduleBody,
-          icon: '/icon-192.png',
-          badge: '/icon-192.png',
+          icon: '/brand/poko-icon-192.png',
+          badge: '/brand/poko-icon-192.png',
           tag: `jpstudy-scheduled-${i}`,
           showTrigger: new TimestampTrigger(scheduledTime),
           data: {
@@ -720,8 +720,8 @@ async function triggerVocabNotification(customWord) {
 
     await self.registration.showNotification(title, {
       body,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      icon: '/brand/poko-icon-192.png',
+      badge: '/brand/poko-icon-192.png',
       image: imageUrl,
       tag: notificationTag,
       renotify: true,
@@ -884,8 +884,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || '🌸 PokoNihongo - Học Tiếng Nhật';
   const options = {
     body: data.body || 'Cùng mở PokoNihongo ôn từ vựng và Kanji ngay nào!',
-    icon: data.icon || '/icon-192.png',
-    badge: '/icon-192.png',
+    icon: data.icon || '/brand/poko-icon-192.png',
+    badge: '/brand/poko-icon-192.png',
     tag: data.tag || 'jlptgo-push-reminder',
     vibrate: [200, 100, 200],
     data: {

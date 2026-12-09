@@ -62,7 +62,7 @@ function Glyph({ metric }: { metric: string }) {
   }
 }
 
-// Poko poses in /mascot/poko-atlas.webp (5 cols x 4 rows), same slots as /mascot/poses/<i>.webp:
+// Poko poses in /mascot/poko-atlas.webp (5 cols x 4 rows), same slots as /mascot/poko/poses/<i>.webp:
 // 0 flag+JLPT 1 reading 2 headphones 3 reading 4 thinking 5 やった 6 fish 7 むり 8 samurai 9 flag
 // 10 reading 11 がんばるぞ 12 thinking 13 flag 14 samurai 15 がんばるぞ 16 collapsed 17 fish 18 walking away 19 headphones
 // Ten poses per achievement track, ordered by rank: the mascot's gesture changes as the goal gets harder.

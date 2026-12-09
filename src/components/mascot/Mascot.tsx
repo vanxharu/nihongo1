@@ -46,7 +46,7 @@ export interface MascotProps {
 // Map any state/pose to the corresponding official Poko asset
 export function getMascotAssetUrl(stateOrPose: MascotState | string = 'default'): string {
   // One ~22 KB image per pose, cut from the Poko sticker sheet (assets/brand/poko-sticker-sheet.png).
-  return `/mascot/poses/${getMascotPoseIndex(stateOrPose)}.webp`;
+  return `/mascot/poko/poses/${getMascotPoseIndex(stateOrPose)}.webp`;
 }
 export function getMascotPoseIndex(pose: string): number {
   const poses: Record<string, number> = { learning:1, study:1, studying:1, typing:1, listening:2, reading:3, thinking:4, curious:4, success:5, celebration:5, celebrating:5, joy:5, happy:6, encourage:6, winking:6, wrong_answer:20, surprised:20, warning:7, empty:7, empty_state:7, achievement:8, trophy:8, flag:9, 'level-up':14, walking:13, adventure:18 };

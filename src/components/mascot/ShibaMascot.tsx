@@ -1,8 +1,5 @@
 import React from 'react';
 import { Mascot, MascotProps, MascotState } from './Mascot';
-import LottieIcon from '../LottieIcon';
-// Loaded on demand (56 KB JSON). LottieFiles "Flirting Dog" by Margarita Ivanchikova (Lottie Simple License)
-const loadPeekAnim = () => import('../../assets/lottie/shiba-love.json');
 
 export type ShibaPose = 
   | 'idle'
@@ -96,11 +93,7 @@ export function MascotEmptyState({
 }: MascotEmptyStateProps) {
   return (
     <div className={`flex flex-col items-center justify-center p-8 text-center bg-white/70 backdrop-blur-xs border border-[#EADFCF] rounded-2xl shadow-xs ${className}`}>
-      <LottieIcon
-        load={loadPeekAnim}
-        size={140}
-        fallback={<Mascot state="thinking" size="lg" animated={true} />}
-      />
+      <Mascot state="empty" size="xl" animated={true} />
       <p className="mt-1 text-sm font-bold text-[#1F2639]">Chưa có dữ liệu ở đây nè!</p>
       <p className="text-xs text-[#786D5E]">Poko đang tìm kiếm cùng bạn 🔍</p>
       <h4 className="mt-4 text-base sm:text-lg font-black text-[#1F2639]">
