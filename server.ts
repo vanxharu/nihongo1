@@ -8,6 +8,11 @@ import { computeStreak, vnDate } from './src/utils/streak';
 import { guardProgress } from './src/server/progressGuard';
 import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
+import { registerBilling } from './src/server/billing';
+import { registerMailTemplates } from './src/server/mailTemplateStore';
+import { registerMailEvents, useAiQuota } from './src/server/mailEvents';
+import { mailConfigured } from './src/server/mailer';
+import { hasVipAccess, FREE_AI_PER_DAY } from './src/data/vip';
 import express from "express";
 import dotenv from "dotenv";
 import path from 'path';
@@ -136,6 +141,24 @@ const COST_BEARING_PATHS = [
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 40;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+// VIP: Kaiwa AI chỉ dành cho VIP; các tính năng AI khác user thường dùng FREE_AI_PER_DAY lượt/ngày.
+const VIP_ONLY_PATHS = new Set(['/api/kaiwa/chat', '/api/japanese-chat', '/api/chat-gpt']);
+// Tra từ, furigana, phụ đề tự chạy khi hiển thị nên không tính lượt.
+const AI_FREE_PATHS = new Set(['/api/furigana', '/api/reading/lookup-word', '/api/ja/sense', '/api/listening/extract-frame-ocr', '/api/shadowing/transcript', '/api/shadowing/video', '/api/ai/analysis/lookup']);
+async function aiGate(base: string, fullPath: string, uid: string, res: express.Response, next: express.NextFunction) {
+  if (AI_FREE_PATHS.has(base) || AI_FREE_PATHS.has(fullPath)) return next();
+  try {
+    if (VIP_ONLY_PATHS.has(base)) {
+      const u = (await firebaseDb().collection('app_users').doc(uid).get()).data();
+      return hasVipAccess(u) ? next() : res.status(403).json({ success: false, code: 'VIP_REQUIRED', error: 'Kaiwa AI dành cho tài khoản VIP. Nâng cấp ở mục Nâng cấp nhé.' });
+    }
+    const quota = await useAiQuota(uid);
+    if (!quota.ok) return res.status(429).json({ success: false, code: 'AI_QUOTA', error: `Bạn đã dùng hết ${FREE_AI_PER_DAY} lượt AI miễn phí hôm nay. Nâng cấp VIP để dùng không giới hạn.` });
+  } catch (e) {
+    console.error('[ai gate]', e); // lỗi đọc Firestore: không chặn người học
+  }
+  return next();
+}
 app.use(COST_BEARING_PATHS, async (req, res, next) => {
   // Khách chưa đăng nhập không được dùng AI: tránh người lạ tiêu hết hạn mức key của hệ thống.
   const token = await verifiedToken(req);
@@ -148,14 +171,14 @@ app.use(COST_BEARING_PATHS, async (req, res, next) => {
   const bucket = rateBuckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     rateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return next();
+    return aiGate(req.baseUrl, (req.baseUrl + req.path).replace(/\/$/, ''), token.uid, res, next);
   }
   bucket.count += 1;
   if (bucket.count > RATE_MAX_REQUESTS) {
     res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
     return res.status(429).json({ success: false, error: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.' });
   }
-  return next();
+  return aiGate(req.baseUrl, (req.baseUrl + req.path).replace(/\/$/, ''), token.uid, res, next);
 });
 
 app.get('/api/shadowing/transcript', shadowingTranscript);
@@ -3100,6 +3123,11 @@ app.get('/api/exchange-rate', async (_req, res) => {
   res.json(rate);
 });
 
+registerBilling(app);
+registerMailTemplates(app);
+let wordLabels: Map<string, string> | null = null;
+registerMailEvents(app, id => (wordLabels ||= new Map([...VOCABULARY_DATA, ...TANGO_N4_VOCABULARY].map((w: any) => [String(w.id), w.kanji || w.hiragana]))).get(id));
+
 app.post('/api/user/shop/buy', requireAuth, async (req: any, res) => {
   try {
     const slot = typeof req.body?.equip === 'string' ? req.body.equip : undefined;
@@ -3134,6 +3162,9 @@ app.get('/api/admin/system-status', requireAuth, requireAdmin, async (_req, res)
     { id: 'anthropic', label: 'AI: Claude (ANTHROPIC_API_KEY)', ...key('ANTHROPIC_API_KEY') },
     { id: 'supadata', label: 'Phụ đề YouTube (SUPADATA_API_KEY)', ...key('SUPADATA_API_KEY') },
     { id: 'admins', label: 'Danh sách quản trị (ADMIN_EMAILS)', ...key('ADMIN_EMAILS') },
+    { id: 'smtp', label: 'Gửi mail (SMTP_HOST, SMTP_USER, SMTP_PASS)', ok: mailConfigured(), detail: mailConfigured() ? 'Đã cấu hình' : 'Chưa cấu hình' },
+    { id: 'bank', label: 'Tài khoản nhận tiền (BANK_ID, BANK_ACCOUNT)', ok: !!(process.env.BANK_ID && process.env.BANK_ACCOUNT), detail: process.env.BANK_ID && process.env.BANK_ACCOUNT ? 'Đã cấu hình' : 'Chưa cấu hình' },
+    { id: 'cron', label: 'Lịch gửi mail (CRON_SECRET)', ...key('CRON_SECRET') },
   ], checkedAt: new Date().toISOString() });
 });
 

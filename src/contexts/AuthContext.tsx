@@ -57,6 +57,8 @@ interface AuthContextType {
   updateDbProfile: (updatedFields: Partial<UserProfile>) => Promise<UserProfile | null>;
   /** Mua món trong cửa hàng Yên (hoặc mặc/tháo khi có equip); trả về lỗi, null nếu xong. */
   shop: (item: string, equip?: string) => Promise<string | null>;
+  /** Gọi API ví / VIP (có token); trả về dữ liệu, cập nhật số dư và VIP khi server gửi user. */
+  billing: (path: string, body?: unknown) => Promise<any>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -174,7 +176,10 @@ const parseDbUser = (dbData: any): UserProfile => {
       savedVocab: dbData.savedVocab,
       lastPosition: safeJson(dbData.lastPosition, undefined),
       notificationSettings: safeJson(dbData.notificationSettings || dbData.notification_settings, undefined),
-      role: dbData.role || 'user'
+      role: dbData.role || 'user',
+      isVip: dbData.isVip === true,
+      vipUntil: dbData.vipUntil || undefined,
+      emailOptOut: dbData.emailOptOut === true
     };
 
     if (parsed.notificationSettings) {
@@ -273,7 +278,8 @@ const parseDbUser = (dbData: any): UserProfile => {
     provider.setCustomParameters({ prompt: 'select_account' });
     const started = Date.now();
     try {
-      await signInWithPopup(auth, provider);
+      const cred = await signInWithPopup(auth, provider);
+      reportLogin(cred.user);
     } catch (err: any) {
       // Popup blocked, or closed within 3s (browsers that cut the popup<->page channel): full-page redirect instead.
       if (err?.code === 'auth/popup-blocked' || (err?.code === 'auth/popup-closed-by-user' && Date.now() - started < 3000)) {
@@ -284,6 +290,23 @@ const parseDbUser = (dbData: any): UserProfile => {
       throw err;
     }
   };
+
+  const billing = async (path: string, body?: unknown): Promise<any> => {
+    if (!auth.currentUser) return { success: false, error: 'Hãy đăng nhập trước.' };
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      const r = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, ...(body !== undefined && { body: JSON.stringify(body) }) });
+      const data = await r.json().catch(() => ({ success: false, error: 'Máy chủ không phản hồi.' }));
+      if (data?.user) {
+        const { coins, isVip, vipUntil } = parseDbUser(data.user);
+        ++profileSeqRef.current;
+        setDbUser(prev => { if (!prev) return prev; const next = { ...prev, coins, isVip, vipUntil }; localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next)); return next; });
+      }
+      return r.ok ? data : { ...data, success: false };
+    } catch { return { success: false, error: 'Không kết nối được máy chủ.' }; }
+  };
+  // Báo server vừa đăng nhập: mail chào mừng lần đầu, cảnh báo khi thiết bị lạ. Không chặn đăng nhập nếu lỗi.
+  const reportLogin = (u: User) => { void u.getIdToken().then(t => fetch('/api/user/login-event', { method: 'POST', headers: { Authorization: `Bearer ${t}` } })).catch(() => {}); };
 
   const login = async (identifier: string, pass: string) => {
     setLoading(true);
@@ -317,6 +340,7 @@ const parseDbUser = (dbData: any): UserProfile => {
         setToken(idToken);
         const parsed=await loadOrCreateProfile(userCredential.user);
         setDbUser(parsed);localStorage.setItem(LOCAL_STORAGE_KEY,JSON.stringify(parsed));checkAndApplyRedirect(parsed.role);
+        reportLogin(userCredential.user);
       }
       setAuthStatus('AUTHENTICATED');
     } catch (err: any) {
@@ -367,6 +391,7 @@ const parseDbUser = (dbData: any): UserProfile => {
 
         const parsed=await loadOrCreateProfile(userCredential.user);
         setDbUser(parsed);localStorage.setItem(LOCAL_STORAGE_KEY,JSON.stringify(parsed));checkAndApplyRedirect(parsed.role);
+        reportLogin(userCredential.user);
       }
       setAuthStatus('AUTHENTICATED');
     } catch (err: any) {
@@ -504,7 +529,7 @@ const parseDbUser = (dbData: any): UserProfile => {
     let isMounted = true;
     setAuthStatus('INITIALIZING');
 
-    getRedirectResult(auth).catch((e) => {
+    getRedirectResult(auth).then(r => { if (r?.user) reportLogin(r.user); }).catch((e) => {
       console.error('[AUTH] Redirect sign-in failed:', e?.code, e?.message);
       if (isMounted) setLastAuthError({ code: e?.code || 'auth/redirect-failed', message: 'Đăng nhập Google thất bại.' });
     });
@@ -633,7 +658,8 @@ const parseDbUser = (dbData: any): UserProfile => {
       logout,
       syncProfile,
       updateDbProfile,
-      shop
+      shop,
+      billing
     }}>
       {children}
     </AuthContext.Provider>

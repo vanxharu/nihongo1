@@ -10,6 +10,8 @@ import AdminDataPanel from "./AdminDataPanel";
 const AivisVoicePanel = React.lazy(() => import("./admin/AivisVoicePanel"));
 const ShadowingCatalogPanel = React.lazy(() => import("./admin/ShadowingCatalogPanel"));
 const CspReportsPanel = React.lazy(() => import("./admin/CspReportsPanel"));
+const BillingAdminPanel = React.lazy(() => import("./admin/BillingAdminPanel"));
+import { LIFETIME, vipActive } from "../data/vip";
 import ConfirmModal from "./ConfirmModal";
 import UserAvatar from "./UserAvatar";
 import { describeAvatar, inspectImage } from "../utils/blankImage";
@@ -22,7 +24,7 @@ interface AdminPanelProps {
 
 export default function AdminPanel({ userProfile }: AdminPanelProps) {
   const { token, user: firebaseUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'data' | 'shadowing' | 'voice' | 'system'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'data' | 'shadowing' | 'voice' | 'billing' | 'system'>('overview');
   const [openExcelModal, setOpenExcelModal] = useState(false);
   const [usersList, setUsersList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -49,7 +51,15 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
   const [editRole, setEditRole] = useState<'user' | 'admin'>('user');
   const [editXp, setEditXp] = useState(0);
   const [editStreak, setEditStreak] = useState(0);
-  const [editVip, setEditVip] = useState(false);
+  const [vipDays, setVipDays] = useState(30);
+  // Cộng / trừ ngày VIP, trọn đời, tắt: lưu ngay (gửi mail kích hoạt khi cộng).
+  const changeVip = async (body: { days?: number; lifetime?: boolean; off?: boolean }) => {
+    if (!editingUser || !token) return;
+    const r = await fetch('/api/admin/users/vip', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ uid: editingUser.uid, ...body }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.success) return setError(data.error || 'Không cập nhật được VIP.');
+    setEditingUser({ ...editingUser, ...data.user }); setSuccess('Đã cập nhật VIP.'); void fetchUsers();
+  };
 
   const fetchUsers = async () => {
     if (!token) return;
@@ -115,8 +125,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
           name: editName,
           role: editRole,
           xp: editXp,
-          streak: editStreak,
-          isVip: editVip
+          streak: editStreak
         })
       });
 
@@ -180,7 +189,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
     setEditRole(user.role || 'user');
     setEditXp(user.xp || 0);
     setEditStreak(user.streak || 0);
-    setEditVip(user.isVip || false);
+    setVipDays(30);
   };
 
   // Filtered User list
@@ -304,6 +313,15 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
         >
           <Volume2 className="w-3.5 h-3.5 shrink-0" />
           <span>Giọng đọc</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('billing')}
+          className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+            activeTab === 'billing' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/60' : 'text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <Server className="w-3.5 h-3.5 shrink-0" />
+          <span>Ví, VIP & Mail</span>
         </button>
         <button
           onClick={() => setActiveTab('system')}
@@ -457,7 +475,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                         <div className="min-w-0">
                           <p className="font-bold text-slate-950 truncate flex items-center gap-1.5">
                             {u.name || 'Học viên JLPT'}
-                            {u.isVip && (
+                            {vipActive(u) && (
                               <span className="text-[9px] bg-amber-100 text-amber-700 font-mono px-1.5 py-0.5 rounded-full border border-amber-200 font-black uppercase">
                                 VIP
                               </span>
@@ -531,6 +549,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
       )}
       {activeTab === 'shadowing' && <React.Suspense fallback={null}><ShadowingCatalogPanel /></React.Suspense>}
       {activeTab === 'voice' && <React.Suspense fallback={null}><AivisVoicePanel /></React.Suspense>}
+      {activeTab === 'billing' && <React.Suspense fallback={null}><BillingAdminPanel /></React.Suspense>}
       {activeTab === 'system' && <><SystemStatus token={token} /><React.Suspense fallback={null}><CspReportsPanel /></React.Suspense></>}
 
       {/* Editing User Modal */}
@@ -620,15 +639,19 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                     </select>
 
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Tài khoản VIP</label>
-                    <label className="flex items-center gap-2 cursor-pointer h-[38px] px-3 border border-amber-200 bg-amber-50 rounded-xl">
-                      <input 
-                        type="checkbox"
-                        checked={editVip}
-                        onChange={(e) => setEditVip(e.target.checked)}
-                        className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-amber-300"
-                      />
-                      <span className="text-sm font-bold text-amber-700">Kích hoạt VIP</span>
-                    </label>
+                    <div className="px-3 py-2 border border-amber-200 bg-amber-50 rounded-xl space-y-2">
+                      <div className="text-xs font-bold text-amber-800">
+                        {vipActive(editingUser) ? (editingUser.vipUntil === LIFETIME ? 'VIP trọn đời' : editingUser.vipUntil ? `VIP đến ${new Date(editingUser.vipUntil).toLocaleDateString('vi-VN')}` : 'VIP (không hạn)') : 'Chưa có VIP'}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input type="number" value={vipDays} onChange={e => setVipDays(parseInt(e.target.value) || 0)} className="w-20 px-2 py-1 border border-amber-200 rounded-lg text-sm" aria-label="Số ngày VIP" />
+                        <button type="button" onClick={() => changeVip({ days: vipDays })} disabled={!vipDays} className="px-2 py-1 rounded-lg text-xs font-bold bg-amber-500 text-white disabled:opacity-40 cursor-pointer">{vipDays < 0 ? 'Trừ ngày' : 'Cộng ngày'}</button>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button type="button" onClick={() => changeVip({ lifetime: true })} className="px-2 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 cursor-pointer">Trọn đời</button>
+                        {vipActive(editingUser) && <button type="button" onClick={() => changeVip({ off: true })} className="px-2 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-700 cursor-pointer">Tắt VIP</button>}
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div className="pt-2 flex gap-3">

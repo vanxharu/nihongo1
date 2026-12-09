@@ -525,6 +525,8 @@ export interface UserProfile {
   unlockedBadges?: string[];
   role?: UserRole;
   isVip?: boolean;
+  vipUntil?: string; // ISO; '9999-12-31…' = trọn đời; không có = VIP cũ do admin bật (vĩnh viễn)
+  emailOptOut?: boolean; // đã huỷ nhận mail nhắc học / khuyến mãi
   notebooks?: NotebookFolder[];
   savedWords?: NotebookWord[];
   savedVocab?: Array<{ word: string; reading?: string; meaning?: string; hanViet?: string; level?: string; example?: string; exampleMeaning?: string }>;
