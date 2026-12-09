@@ -46,6 +46,7 @@ const DictionaryLookup = lazyWithRetry(() => import('./components/DictionaryLook
 const HandwritingPractice = lazyWithRetry(() => import('./components/HandwritingPractice'));
 const ShadowingHub = lazyWithRetry(() => import('./components/shadowing/ShadowingHub'));
 const DictationPage = lazyWithRetry(() => import('./components/dictation/DictationPage'));
+const TranslatePractice = lazyWithRetry(() => import('./components/translate/TranslatePractice'));
 const KeigoPage = lazyWithRetry(() => import('./components/keigo/KeigoPage'));
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
 const JlptRoadmapView = lazyWithRetry(() => import('./components/roadmap/JlptRoadmapView'));
@@ -760,6 +761,7 @@ export default function App() {
       <Route path="/tu-dien" element={<DictionaryLookup />} />
       <Route path="/shadowing" element={<ShadowingHub onStudyReward={handleStudyXp} />} />
       <Route path="/nghe-chep" element={<DictationPage onStudyReward={handleStudyXp} />} />
+      <Route path="/luyen-dich" element={<TranslatePractice userProfile={activeProfile} updateProfile={updateProfile} />} />
       <Route path="/kinh-ngu" element={<KeigoPage userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} />} />
       <Route path="/song-o-nhat" element={<Navigate to="/" replace />} />
 

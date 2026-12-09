@@ -1,5 +1,6 @@
 import type { UserProfile, VocabularyItem } from '../types';
-import { isDue } from './srs';
+import { isDue, reviewSRS } from './srs';
+import type { SRSStatus } from '../types';
 
 export type Sentence = { ja: string; vi: string; word?: VocabularyItem };
 type Status = UserProfile['vocabStatus'];
@@ -26,3 +27,32 @@ export function pickSentences(deck: VocabularyItem[], ymd: string, n: number): S
     .map(w => ({ ja: w.exampleSentence!, vi: w.exampleTranslation!, word: w }));
 }
 
+
+// ---- Luyện dịch (tab Luyện tập): SRS theo câu, lưu trong hồ sơ (Firebase) ----
+export type SentenceSrsRecord = { ja: string; vi: string; wordId?: string; level?: string; srs: SRSStatus };
+export type SentenceSrsMap = Record<string, SentenceSrsRecord>;
+export const PASS_SCORE = 70;
+export const sentenceKey = (s: Sentence) => s.word?.id || `ai:${s.ja}`;
+const MAX_SENTENCES = 500;
+
+/** Ghi một lần chấm: dưới 70 điểm là sai (ôn lại ngày mai), từ 70 là đúng (giãn lịch SM-2). */
+export function recordSentence(map: SentenceSrsMap = {}, s: Sentence, score: number, level?: string, now = new Date()): SentenceSrsMap {
+  const key = sentenceKey(s);
+  const next = { ...map, [key]: { ja: s.ja, vi: s.vi, wordId: s.word?.id, level, srs: reviewSRS(map[key]?.srs, score >= PASS_SCORE, now) } };
+  // shortcut: giữ tối đa 500 câu (bỏ câu đã thuộc lâu nhất) để hồ sơ Firestore không phình; tăng nếu người học cần nhiều hơn.
+  const keys = Object.keys(next);
+  if (keys.length > MAX_SENTENCES) keys.sort((a, b) => next[b].srs.interval - next[a].srs.interval).slice(0, keys.length - MAX_SENTENCES).forEach(k => delete next[k]);
+  return next;
+}
+
+/** Câu đến hạn ôn (của trình độ đang chọn) trước, rồi toàn bộ câu ví dụ của bộ theo thứ tự ngẫu nhiên. */
+export function buildTranslateQueue(deck: VocabularyItem[], map: SentenceSrsMap = {}, level?: string, now = new Date(), rand = Math.random): Sentence[] {
+  const byId = new Map(deck.map(w => [w.id, w]));
+  const due = Object.values(map).filter(r => (!level || r.level === level) && isDue(r.srs, now))
+    .map(r => ({ ja: r.ja, vi: r.vi, word: r.wordId ? byId.get(r.wordId) : undefined }));
+  const dueKeys = new Set(due.map(sentenceKey));
+  const pool = deck.filter(w => w.exampleSentence && w.exampleTranslation && w.exampleSentence !== w.kanji && !dueKeys.has(w.id))
+    .map(w => ({ ja: w.exampleSentence!, vi: w.exampleTranslation!, word: w }));
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  return [...due, ...pool];
+}

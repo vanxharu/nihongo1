@@ -8,7 +8,7 @@ export const MAX_NAME_LENGTH=40;
 export const normalizeUsername=(v:unknown)=>typeof v==='string'?v.toLowerCase().trim().replace(/[^a-z0-9_]/g,'').slice(0,32):'';
 // Emoji / short text, an https image URL, or an inlined image data URL (profile photos are kept under ~300 KB).
 export function isAllowedAvatar(v:string){return v===''||(v.length<=16&&!/[<>"']/.test(v))||(/^https:\/\/[^\s"'<>]+$/.test(v)&&v.length<=2048)||(/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v)&&v.length<=450_000);}
-const jsonFields=['studyDays','completedLessons','vocabStatus','grammarStatus','kanjiStatus','dailyTestResults','lastPosition','notificationSettings','myWords'];
+const jsonFields=['studyDays','completedLessons','vocabStatus','grammarStatus','kanjiStatus','dailyTestResults','lastPosition','notificationSettings','myWords','sentenceSrs'];
 export function profilePatch(fields:any,allowRoleChange=false) {
   const out:any={};
   for(const key of ['targetLevel','lastActiveDate'])if(typeof fields[key]==='string')out[key]=fields[key].slice(0,32);

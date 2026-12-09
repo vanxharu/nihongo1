@@ -98580,7 +98580,7 @@ var normalizeUsername = (v) => typeof v === "string" ? v.toLowerCase().trim().re
 function isAllowedAvatar(v) {
   return v === "" || v.length <= 16 && !/[<>"']/.test(v) || /^https:\/\/[^\s"'<>]+$/.test(v) && v.length <= 2048 || /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 45e4;
 }
-var jsonFields = ["studyDays", "completedLessons", "vocabStatus", "grammarStatus", "kanjiStatus", "dailyTestResults", "lastPosition", "notificationSettings", "myWords"];
+var jsonFields = ["studyDays", "completedLessons", "vocabStatus", "grammarStatus", "kanjiStatus", "dailyTestResults", "lastPosition", "notificationSettings", "myWords", "sentenceSrs"];
 function profilePatch(fields, allowRoleChange = false) {
   const out = {};
   for (const key of ["targetLevel", "lastActiveDate"]) if (typeof fields[key] === "string") out[key] = fields[key].slice(0, 32);

@@ -46,6 +46,7 @@ export default function DailyReview({ userProfile, updateProfile }: Props) {
   const sentencesTotal = translateCount(total);
   const sentencesLeft = Math.max(0, sentencesTotal - done.sentences);
   const word = active ? queue[0] : undefined;
+  const dailySentences = useMemo(() => pickSentences(deck, vnDate(), 30), [deck]);
 
   const bump = (k: keyof Done) => setDone(d => { const n = { ...d, [k]: d[k] + 1 }; writeDone(n); return n; });
 
@@ -109,7 +110,7 @@ export default function DailyReview({ userProfile, updateProfile }: Props) {
           </div>
         </div>
       ) : sentencesLeft > 0 ? (
-        <TranslateDrill level={choice === 'BIZ' ? userProfile.targetLevel : choice} deck={deck} onGraded={() => bump('sentences')} />
+        <TranslateDrill level={choice === 'BIZ' ? userProfile.targetLevel : choice} sentences={dailySentences} onGraded={() => bump('sentences')} />
       ) : (
         <p className="text-xs text-emerald-400 font-bold">Đã xong bài ôn hôm nay 🎉</p>
       )}
@@ -134,7 +135,8 @@ function Segmented<T extends string | number>({ label, value, options, onPick }:
 const DIR_KEY = 'translate_dir';
 const readDir = (): Dir => { try { return localStorage.getItem(DIR_KEY) === 'ja-vi' ? 'ja-vi' : 'vi-ja'; } catch { return 'vi-ja'; } };
 
-function TranslateDrill({ level, deck, onGraded }: { level: JLPTLevel; deck: VocabularyItem[]; onGraded: () => void }) {
+/** Một câu dịch + chấm AI. Hết danh sách thì quay vòng; "Câu AI" thêm câu mới. Dùng ở trang chủ và trang Luyện dịch. */
+export function TranslateDrill({ level, sentences, onGraded }: { level: JLPTLevel; sentences: Sentence[]; onGraded: (s: Sentence, g: Grade) => void }) {
   const [dir, setDir] = useState<Dir>(readDir);
   const [sentence, setSentence] = useState<Sentence | undefined>();
   const [used, setUsed] = useState(0);
@@ -142,9 +144,8 @@ function TranslateDrill({ level, deck, onGraded }: { level: JLPTLevel; deck: Voc
   const [grade, setGrade] = useState<Grade | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const sentences = useMemo(() => pickSentences(deck, vnDate(), 30), [deck]);
-
-  useEffect(() => { if (!sentence && sentences.length) setSentence(sentences[0]); }, [sentences, sentence]);
+  // Danh sách đổi (đổi trình độ) thì bắt đầu lại từ câu đầu.
+  useEffect(() => { setSentence(sentences[0]); setUsed(0); setGrade(null); setAnswer(''); }, [sentences]);
 
   const flip = () => { const d: Dir = dir === 'vi-ja' ? 'ja-vi' : 'vi-ja'; setDir(d); try { localStorage.setItem(DIR_KEY, d); } catch { /* ignore */ } setGrade(null); setAnswer(''); };
   const call = async (url: string, body: any) => {
@@ -157,7 +158,7 @@ function TranslateDrill({ level, deck, onGraded }: { level: JLPTLevel; deck: Voc
   const next = () => {
     setGrade(null); setAnswer(''); setError('');
     const i = used + 1; setUsed(i);
-    setSentence(sentences[i]);
+    setSentence(sentences.length ? sentences[i % sentences.length] : undefined);
   };
   const aiSentence = async () => {
     setBusy(true); setError(''); setGrade(null); setAnswer('');
@@ -171,7 +172,7 @@ function TranslateDrill({ level, deck, onGraded }: { level: JLPTLevel; deck: Voc
     setBusy(true); setError('');
     try {
       const g = await call('/api/ai/translate-grade', { dir, level, source: dir === 'vi-ja' ? sentence.vi : sentence.ja, reference: dir === 'vi-ja' ? sentence.ja : sentence.vi, answer });
-      setGrade(g); onGraded();
+      setGrade(g); onGraded(sentence, g);
     } catch (e: any) { setError(e.message); }
     setBusy(false);
   };
@@ -204,7 +205,7 @@ function TranslateDrill({ level, deck, onGraded }: { level: JLPTLevel; deck: Voc
             </form>
           ) : (
             <div className="space-y-2">
-              <GradeView grade={grade} answer={answer.trim()} ja={dir === 'vi-ja'} />
+              <GradeView grade={grade} answer={answer.trim()} ja={dir === 'vi-ja'} level={level} />
               <button type="button" onClick={next} className="rounded-lg bg-[#1b253b] px-3 py-1.5 text-xs font-bold text-white">Câu tiếp</button>
             </div>
           )}
@@ -220,7 +221,7 @@ const rank = (n: number) => n >= 90 ? 'Xuất sắc' : n >= 75 ? 'Tốt' : n >= 
 const CRITERIA: [keyof Grade['criteria'], string][] = [['meaning', 'Đúng nghĩa'], ['grammar', 'Ngữ pháp'], ['vocab', 'Từ vựng'], ['natural', 'Tự nhiên']];
 
 /** Kết quả chấm: vòng điểm, 4 tiêu chí, so sánh bài/sửa/mẫu, từng lỗi, từ khoá, mẹo. */
-export function GradeView({ grade, answer, ja }: { grade: Grade; answer: string; ja: boolean }) {
+export function GradeView({ grade, answer, ja, level }: { grade: Grade; answer: string; ja: boolean; level?: JLPTLevel }) {
   const t = tone(grade.score);
   const r = 22, len = 2 * Math.PI * r;
   const lang = ja ? 'ja' : 'vi';
@@ -284,11 +285,14 @@ export function GradeView({ grade, answer, ja }: { grade: Grade; answer: string;
           <b className="text-slate-300">Từ khoá trong câu</b>
           <div className="mt-1 flex flex-wrap gap-1">
             {grade.keywords.map((k, i) => (
-              <button key={i} type="button" onClick={() => speakJapanese(k.reading || k.word)} className="rounded-lg bg-[#14283d] px-2 py-1 text-left" aria-label={`Nghe ${k.word}`}>
-                <span lang="ja" className="font-bold text-white">{k.word}</span>
-                {k.reading && k.reading !== k.word && <span lang="ja" className="ml-1 text-slate-400">{k.reading}</span>}
-                <span className="block text-[11px] text-[#2dd4bf]">{k.meaning}</span>
-              </button>
+              <div key={i} className="flex items-center rounded-lg bg-[#14283d] pr-0.5">
+                <button type="button" onClick={() => speakJapanese(k.reading || k.word)} className="px-2 py-1 text-left" aria-label={`Nghe ${k.word}`}>
+                  <span lang="ja" className="font-bold text-white">{k.word}</span>
+                  {k.reading && k.reading !== k.word && <span lang="ja" className="ml-1 text-slate-400">{k.reading}</span>}
+                  <span className="block text-[11px] text-[#2dd4bf]">{k.meaning}</span>
+                </button>
+                <SaveWordHeart word={{ id: `kw_${k.word}`, kanji: k.word, hiragana: k.reading, meaning: k.meaning, level } as VocabularyItem} />
+              </div>
             ))}
           </div>
         </div>
