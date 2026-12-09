@@ -4,17 +4,21 @@ import { wavToMp3 } from '../../utils/wavToMp3';
 import { toneOf, speechTextFor, TONE_LABELS, TONE_SPEED, type VoiceTone } from '../../utils/voiceTone';
 
 const TONES = Object.keys(TONE_LABELS) as VoiceTone[];
-type ToneMap = Partial<Record<VoiceTone, number>>;
+type ToneMap = Partial<Record<VoiceTone, Sel>>;
 
 /**
- * Tạo giọng đọc bằng VOICEVOX (hoặc AivisSpeech) chạy trên máy này rồi tải lên web.
- * Trình duyệt gọi thẳng engine (VOICEVOX http://127.0.0.1:50021, AivisSpeech :10101), nén mp3 rồi gửi lên /api/admin/voice/upload.
+ * Tạo giọng đọc bằng VOICEVOX / AivisSpeech / VoiceStudio chạy trên máy này rồi tải lên web.
+ * Trình duyệt gọi thẳng engine (VOICEVOX http://127.0.0.1:50021, AivisSpeech :10101, VoiceStudio :3900), nén mp3 rồi gửi lên /api/admin/voice/upload.
+ * VoiceStudio (github.com/debpalash/voicestudio) dùng API kiểu OpenAI: GET /v1/audio/voices, POST /v1/audio/speech.
  */
-const ENGINES = [
-  { id: 'voicevox', name: 'VOICEVOX', url: 'http://127.0.0.1:50021' },
-  { id: 'aivis', name: 'AivisSpeech', url: 'http://127.0.0.1:10101' },
+type Kind = 'vv' | 'oai';
+const ENGINES: { id: string; name: string; url: string; kind: Kind }[] = [
+  { id: 'voicevox', name: 'VOICEVOX', url: 'http://127.0.0.1:50021', kind: 'vv' },
+  { id: 'aivis', name: 'AivisSpeech', url: 'http://127.0.0.1:10101', kind: 'vv' },
+  { id: 'voicestudio', name: 'VoiceStudio', url: 'http://127.0.0.1:3900', kind: 'oai' },
 ];
-type Style = { id: number; label: string; speaker: string };
+type Sel = string; // id kiểu giọng ('' = chưa chọn); VOICEVOX là số, VoiceStudio là id hồ sơ giọng
+type Style = { id: Sel; label: string; speaker: string };
 const LS = 'nihongo_aivis_settings_v1';
 const DONE = 'nihongo_aivis_done_v1';
 const SAMPLE = 'はじめまして。今日から一緒に日本語を勉強しましょう。';
@@ -30,9 +34,11 @@ function toBase64(bytes: Uint8Array) { let s = ''; for (let i = 0; i < bytes.len
 export default function AivisVoicePanel() {
   const saved = load();
   const [base, setBase] = useState<string>(saved.base || ENGINES[0].url);
+  const [kind, setKind] = useState<Kind>(saved.kind || 'vv');
+  const [apiKey, setApiKey] = useState<string>(saved.apiKey || '');
   const [styles, setStyles] = useState<Style[]>([]);
-  const [female, setFemale] = useState<number | ''>(saved.female ?? '');
-  const [male, setMale] = useState<number | ''>(saved.male ?? '');
+  const [female, setFemale] = useState<Sel>(saved.female != null ? String(saved.female) : '');
+  const [male, setMale] = useState<Sel>(saved.male != null ? String(saved.male) : '');
   // Kiểu nói (style) riêng cho từng loại câu; trống = dùng kiểu đã chọn ở trên.
   const [tones, setTones] = useState<{ f: ToneMap; m: ToneMap }>(saved.tones || { f: {}, m: {} });
   const [overwrite, setOverwrite] = useState(false);
@@ -44,19 +50,30 @@ export default function AivisVoicePanel() {
   const stopRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  useEffect(() => { localStorage.setItem(LS, JSON.stringify({ base, female, male, tones })); }, [base, female, male, tones]);
+  useEffect(() => { localStorage.setItem(LS, JSON.stringify({ base, kind, apiKey, female, male, tones })); }, [base, kind, apiKey, female, male, tones]);
   useEffect(() => {
     fetch('/api/admin/voice/queue').then(r => r.ok ? r.json() : null).then(d => d && setQueueCount(d.items.length)).catch(() => {});
   }, []);
 
   const engine = base.replace(/\/+$/, '');
+  const authHeaders: Record<string, string> = kind === 'oai' && apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
   const connect = async () => {
     setStatus('Đang kết nối phần mềm đọc…'); setConnError(false);
     try {
-      const r = await fetch(`${engine}/speakers`);
-      if (!r.ok) throw new Error(String(r.status));
-      const list = await r.json();
-      const all: Style[] = list.flatMap((sp: any) => (sp.styles || []).filter((st: any) => !st.type || st.type === 'talk').map((st: any) => ({ id: st.id, label: `${sp.name} · ${st.name}`, speaker: sp.name })));
+      let all: Style[];
+      if (kind === 'oai') {
+        const r = await fetch(`${engine}/v1/audio/voices`, { headers: authHeaders });
+        if (!r.ok) throw new Error(String(r.status));
+        const list = (await r.json()).voices || [];
+        // Hồ sơ giọng (clone/thiết kế trong VoiceStudio) + giọng mặc định của engine; bỏ các tên giả kiểu OpenAI.
+        all = [{ id: 'default', label: 'Giọng mặc định', speaker: 'default' },
+          ...list.filter((v: any) => v.type === 'profile').map((v: any) => ({ id: String(v.voice_id), label: v.language ? `${v.name} (${v.language})` : v.name, speaker: v.name }))];
+      } else {
+        const r = await fetch(`${engine}/speakers`);
+        if (!r.ok) throw new Error(String(r.status));
+        const list = await r.json();
+        all = list.flatMap((sp: any) => (sp.styles || []).filter((st: any) => !st.type || st.type === 'talk').map((st: any) => ({ id: String(st.id), label: `${sp.name} · ${st.name}`, speaker: sp.name })));
+      }
       setStyles(all);
       if (female === '' && all[0]) setFemale(all[0].id);
       setStatus(`Đã kết nối: ${all.length} kiểu giọng.`);
@@ -67,8 +84,14 @@ export default function AivisVoicePanel() {
   };
 
   /** Đọc một câu: câu hỏi thêm ？ để lên giọng, từ đơn đọc chậm hơn chút, kiểu nói theo loại câu nếu đã chọn. */
-  const synth = async (text: string, speaker: number, tone: VoiceTone = toneOf(text)) => {
+  const synth = async (text: string, speaker: Sel, tone: VoiceTone = toneOf(text)) => {
     const spoken = speechTextFor(text, tone);
+    if (kind === 'oai') {
+      const r = await fetch(`${engine}/v1/audio/speech`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ model: 'tts-1', input: spoken, voice: speaker, response_format: 'mp3', language: 'ja', speed: TONE_SPEED[tone] }) });
+      if (!r.ok) throw new Error(`speech ${r.status}`);
+      return new Uint8Array(await r.arrayBuffer());
+    }
     const q = await fetch(`${engine}/audio_query?text=${encodeURIComponent(spoken)}&speaker=${speaker}`, { method: 'POST' });
     if (!q.ok) throw new Error(`audio_query ${q.status}`);
     const query = await q.json();
@@ -77,13 +100,13 @@ export default function AivisVoicePanel() {
     if (!w.ok) throw new Error(`synthesis ${w.status}`);
     return wavToMp3(await w.arrayBuffer());
   };
-  const styleFor = (g: 'f' | 'm', tone: VoiceTone): number | '' => {
+  const styleFor = (g: 'f' | 'm', tone: VoiceTone): Sel => {
     const base = g === 'm' && male !== '' ? male : female;
     const map = g === 'm' && male !== '' ? tones.m : tones.f;
     return map[tone] ?? base;
   };
 
-  const preview = async (speaker: number | '', text = SAMPLE) => {
+  const preview = async (speaker: Sel, text = SAMPLE) => {
     if (speaker === '') return;
     try {
       setStatus('Đang tạo câu nghe thử…');
@@ -99,7 +122,7 @@ export default function AivisVoicePanel() {
     if (female === '') { setStatus('Chọn giọng nữ trước.'); return; }
     stopRef.current = false; setRunning(true);
     try {
-      const engineName = ENGINES.find(e => engine.endsWith(e.url.split(':').pop()!))?.name || 'VOICEVOX';
+      const engineName = ENGINES.find(e => engine.endsWith(e.url.split(':').pop()!))?.name || (kind === 'oai' ? 'VoiceStudio' : 'VOICEVOX');
       const credits = [...new Set([female, male].filter(v => v !== '').map(v => styles.find(st => st.id === v)?.speaker).filter(Boolean).map(n => `${engineName}:${n}`))];
       await fetch('/api/admin/voice/credit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credits }) }).catch(() => {});
       setStatus('Đang lấy danh sách câu…');
@@ -140,7 +163,7 @@ export default function AivisVoicePanel() {
         if (stopRef.current) break;
         setProgress({ done: ok, total: todo.length, failed, current: item.text });
         const tone = toneOf(item.text);
-        const speaker = styleFor(item.g, tone) as number;
+        const speaker = styleFor(item.g, tone);
         try {
           const mp3 = await synth(item.text, speaker, tone);
           const up = await fetch('/api/admin/voice/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: item.text, g: item.g, base64: toBase64(mp3) }) });
@@ -162,8 +185,8 @@ export default function AivisVoicePanel() {
   };
 
   const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
-  const select = (value: number | '', set: (v: number | '') => void, allowNone: boolean) => (
-    <select className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white disabled:bg-slate-50" value={value} onChange={e => set(e.target.value === '' ? '' : Number(e.target.value))} disabled={!styles.length}>
+  const select = (value: Sel, set: (v: Sel) => void, allowNone: boolean) => (
+    <select className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white disabled:bg-slate-50" value={value} onChange={e => set(e.target.value)} disabled={!styles.length}>
       {allowNone && <option value="">(dùng giọng nữ)</option>}
       {!allowNone && !styles.length && <option value="">Chưa kết nối</option>}
       {styles.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -173,17 +196,27 @@ export default function AivisVoicePanel() {
   return (
     <div className="space-y-4 text-sm" data-aivis-panel>
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-        <h3 className="font-bold text-slate-900">Giọng đọc VOICEVOX / AivisSpeech</h3>
-        <p className="text-xs text-slate-600">Mở VOICEVOX (hoặc AivisSpeech) trên máy này, kết nối, chọn giọng rồi bấm tạo. Trình duyệt dùng phần mềm trên máy bạn để đọc từng câu và tải file lên web, sau đó nghe được trên mọi thiết bị.</p>
+        <h3 className="font-bold text-slate-900">Giọng đọc VOICEVOX / AivisSpeech / VoiceStudio</h3>
+        <p className="text-xs text-slate-600">Mở VOICEVOX, AivisSpeech hoặc VoiceStudio trên máy này, kết nối, chọn giọng rồi bấm tạo. Trình duyệt dùng phần mềm trên máy bạn để đọc từng câu và tải file lên web, sau đó nghe được trên mọi thiết bị.</p>
         <div className="flex gap-2" role="group" aria-label="Phần mềm">
-          {ENGINES.map(e => <button key={e.id} type="button" onClick={() => { setBase(e.url); setStyles([]); setFemale(''); setMale(''); setConnError(false); setStatus(''); }}
+          {ENGINES.map(e => <button key={e.id} type="button" onClick={() => { setBase(e.url); setKind(e.kind); setStyles([]); setFemale(''); setMale(''); setConnError(false); setStatus(''); }}
             className={`px-3 py-1 rounded-lg border text-xs font-bold ${base === e.url ? 'bg-slate-900 text-white border-slate-900' : 'border-slate-300 text-slate-700'}`} disabled={running}>{e.name}</button>)}
         </div>
         <div className="flex gap-2">
           <input className="flex-1 min-w-0 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white" value={base} onChange={e => setBase(e.target.value)} aria-label="Địa chỉ engine" />
           <button type="button" className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-50" onClick={connect} disabled={running}>Kết nối</button>
         </div>
-        {connError && (
+        {kind === 'oai' && <input type="password" className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="API key (chỉ cần khi VoiceStudio chạy ở máy khác)" aria-label="API key VoiceStudio" autoComplete="off" />}
+        {connError && kind === 'oai' && (
+          <div className="text-xs bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
+            <p className="font-bold">Cần cho phép web gọi VoiceStudio (làm một lần):</p>
+            <p>1. Mở file <b>%USERPROFILE%\.config\omnivoice\env</b> (macOS/Linux: <b>~/.config/omnivoice/env</b>), thêm dòng:</p>
+            <p className="font-mono break-all bg-white border border-amber-200 rounded px-1.5 py-1">OMNIVOICE_ALLOWED_ORIGINS={window.location.origin},http://localhost:3901,http://127.0.0.1:3901,app://voicestudio</p>
+            <p>2. Tắt và mở lại VoiceStudio, rồi bấm Kết nối. Nếu Chrome hỏi quyền truy cập thiết bị trong mạng nội bộ, chọn Cho phép.</p>
+            <p>Muốn giọng nam/nữ riêng: tạo hồ sơ giọng (clone hoặc thiết kế giọng) tiếng Nhật trong VoiceStudio trước.</p>
+          </div>
+        )}
+        {connError && kind === 'vv' && (
           <div className="text-xs bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
             <p className="font-bold">Cần cho phép web gọi phần mềm đọc (làm một lần):</p>
             <p>1. Mở VOICEVOX/AivisSpeech, rồi mở <a className="underline" href={`${engine}/setting`} target="_blank" rel="noreferrer">{engine}/setting</a>.</p>
@@ -211,7 +244,7 @@ export default function AivisVoicePanel() {
                   <label key={t} className="flex flex-col gap-1 text-xs">
                     <span>{TONE_LABELS[t]}</span>
                     <select className="border border-slate-300 rounded-lg px-2 py-1 bg-white" disabled={own.length < 2}
-                      value={tones[g][t] ?? ''} onChange={e => setTones(cur => ({ ...cur, [g]: { ...cur[g], [t]: e.target.value === '' ? undefined : Number(e.target.value) } }))}>
+                      value={tones[g][t] ?? ''} onChange={e => setTones(cur => ({ ...cur, [g]: { ...cur[g], [t]: e.target.value === '' ? undefined : e.target.value } }))}>
                       <option value="">(mặc định)</option>
                       {own.map(st => <option key={st.id} value={st.id}>{st.label.split(' · ').pop()}</option>)}
                     </select>
