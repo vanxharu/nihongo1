@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '../ui/Toasts';
-import { MAIL_DEFS, MAIL_KEYS, MAIL_VARS, LANGS, OPT_OUT_KEYS, renderMail, type MailKey, type MailTemplate, type Lang, type MailVars } from '../../data/mailTemplates';
+import { MAIL_DEFS, MAIL_KEYS, MAIL_VARS, LANGS, OPT_OUT_KEYS, SAMPLE_WORD, renderMail, type MailKey, type MailTemplate, type Lang, type MailVars } from '../../data/mailTemplates';
 
 const input = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white';
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40';
@@ -28,7 +28,7 @@ export default function MailTemplatesPanel() {
 
   const def = MAIL_DEFS[key];
   const preview = useMemo(() => tpl && renderMail(tpl, def, { user: 'Minh Anh', email: 'minhanh@example.com', ...sample }, {
-    appUrl: window.location.origin, unsubscribeUrl: OPT_OUT_KEYS.includes(key) ? `${window.location.origin}/api/email/unsubscribe` : undefined,
+    appUrl: window.location.origin, unsubscribeUrl: OPT_OUT_KEYS.includes(key) ? `${window.location.origin}/api/email/unsubscribe` : undefined, word: SAMPLE_WORD,
   }), [tpl, key, sample]);
   if (!all || !tpl) return <p className="text-sm text-slate-400 p-4">Đang tải mẫu mail…</p>;
 

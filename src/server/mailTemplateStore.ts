@@ -2,7 +2,7 @@ import type { Express } from 'express';
 import { firebaseDb } from './firebaseStore';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { APP_URL, sendMail, unsubscribeUrl } from './mailer';
-import { MAIL_DEFS, MAIL_KEYS, LANGS, OPT_OUT_KEYS, defaultTemplate, renderMail, type MailKey, type MailTemplate, type MailVars, type Lang } from '../data/mailTemplates';
+import { MAIL_DEFS, MAIL_KEYS, LANGS, OPT_OUT_KEYS, defaultTemplate, renderMail, SAMPLE_WORD, type MailKey, type WordOfDay, type MailTemplate, type MailVars, type Lang } from '../data/mailTemplates';
 
 // Mẫu mail admin sửa: lưu ở Firestore mail_templates/{key}, đè lên mặc định trong code. Cache 60 giây mỗi instance.
 const col = () => firebaseDb().collection('mail_templates');
@@ -30,6 +30,10 @@ export async function getTemplate(key: MailKey) {
   try { return mergeTemplate(key, (await savedMap()).get(key)); } catch { return defaultTemplate(key); }
 }
 
+// Từ của ngày cho mail học tập; server.ts gắn nguồn từ vựng (tránh nạp bộ từ vào module này).
+let wordOfDay: () => WordOfDay | undefined = () => undefined;
+export const setWordOfDay = (fn: typeof wordOfDay) => { wordOfDay = fn; };
+
 /** Gửi mail theo mẫu. user cần email; uid để tạo link huỷ nhận (chỉ với mail học tập / khuyến mãi). */
 export async function sendTemplate(key: MailKey, user: { uid?: string; email?: string; name?: string; emailOptOut?: boolean; [k: string]: any }, vars: MailVars, path?: string): Promise<boolean> {
   const optional = OPT_OUT_KEYS.includes(key);
@@ -37,7 +41,7 @@ export async function sendTemplate(key: MailKey, user: { uid?: string; email?: s
   const tpl = await getTemplate(key);
   if (tpl.enabled === false) return false;
   const unsub = optional && user.uid ? unsubscribeUrl(user.uid) : undefined;
-  const mail = renderMail(tpl, MAIL_DEFS[key], { user: user.name || user.email.split('@')[0], email: user.email, ...vars }, { appUrl: APP_URL, path, unsubscribeUrl: unsub });
+  const mail = renderMail(tpl, MAIL_DEFS[key], { user: user.name || user.email.split('@')[0], email: user.email, ...vars }, { appUrl: APP_URL, path, unsubscribeUrl: unsub, word: wordOfDay() });
   return sendMail(user.email, mail, unsub ? user.uid : undefined);
 }
 
@@ -77,7 +81,7 @@ export function registerMailTemplates(app: Express) {
     const key = req.params.key as MailKey;
     if (!MAIL_KEYS.includes(key)) return res.status(404).json({ success: false, error: 'Không có mẫu này.' });
     const tpl = mergeTemplate(key, req.body);
-    const mail = renderMail(tpl, MAIL_DEFS[key], { user: req.dbUser.name || 'Admin', email: req.dbUser.email, ...SAMPLE_VARS }, { appUrl: APP_URL, unsubscribeUrl: OPT_OUT_KEYS.includes(key) ? unsubscribeUrl(req.dbUser.uid) : undefined });
+    const mail = renderMail(tpl, MAIL_DEFS[key], { user: req.dbUser.name || 'Admin', email: req.dbUser.email, ...SAMPLE_VARS }, { appUrl: APP_URL, unsubscribeUrl: OPT_OUT_KEYS.includes(key) ? unsubscribeUrl(req.dbUser.uid) : undefined, word: wordOfDay() || SAMPLE_WORD });
     const ok = await sendMail(req.dbUser.email, { ...mail, subject: `[Thử] ${mail.subject}` });
     res.status(ok ? 200 : 503).json({ success: ok, ...(!ok && { error: 'Gửi thử không được: kiểm tra SMTP trong Cài đặt & API.' }) });
   });

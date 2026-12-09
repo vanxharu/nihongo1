@@ -191,35 +191,80 @@ export function bodyHtml(body: string, vars: MailVars, lang: Lang = 'vi') {
 }
 
 export type Rendered = { subject: string; html: string; text: string };
-export type RenderCtx = { appUrl: string; path?: string; unsubscribeUrl?: string; logoUrl?: string };
+export type WordOfDay = { jp: string; kana?: string; meaning: string; ex?: string; exMeaning?: string };
+export type RenderCtx = { appUrl: string; path?: string; unsubscribeUrl?: string; logoUrl?: string; word?: WordOfDay };
 
-export function renderMail(tpl: MailTemplate, def: Pick<Def, 'path'>, vars: MailVars, ctx: RenderCtx): Rendered {
+// Khung "Bản tin xanh ngọc": banner tiêu đề, ô số liệu của học viên, việc hôm nay, từ của ngày.
+const TEAL = '#0f766e';
+const L = <V,>(vi: V, en: V, ja: V): Record<Lang, V> => ({ vi, en, ja });
+const KICKER: Record<Def['group'], Record<Lang, string>> = {
+  'Nhắc học 20h': L('NHẮC HỌC', 'STUDY REMINDER', '学習リマインダー'), 'Nhắc học 22h': L('NHẮC LẦN 2', 'SECOND REMINDER', '2回目のお知らせ'),
+  'Học tập': L('HỌC TẬP', 'YOUR PROGRESS', '学習状況'), 'Tài khoản': L('TÀI KHOẢN', 'ACCOUNT', 'アカウント'),
+  'Ví & VIP': L('VÍ & VIP', 'WALLET & VIP', 'ウォレット・VIP'), 'Khuyến mãi': L('ƯU ĐÃI', 'SPECIAL OFFER', 'キャンペーン'),
+};
+const STAT: Record<string, [string, Record<Lang, string>]> = {
+  streak: ['🔥', L('Chuỗi hiện tại', 'Current streak', '連続学習')], due: ['🃏', L('Thẻ cần ôn', 'Cards due', '復習カード')],
+  learned: ['📚', L('Từ đã học', 'Words learned', '学習済み単語')], days: ['📅', L('Số ngày', 'Days', '日数')],
+  due_tomorrow: ['⏭️', L('Cần ôn ngày mai', 'Due tomorrow', '明日の復習')], amount: ['💸', L('Số tiền', 'Amount', '金額')],
+  code: ['🔖', L('Mã giao dịch', 'Reference', '取引コード')], balance: ['👛', L('Số dư ví', 'Wallet balance', 'ウォレット残高')],
+  plan: ['⭐', L('Gói', 'Plan', 'プラン')], until: ['⏳', L('VIP đến ngày', 'VIP until', 'VIP期限')], days_left: ['⌛', L('Còn lại (ngày)', 'Days left', '残り日数')],
+  time: ['🕒', L('Thời gian', 'Time', '日時')], device: ['💻', L('Thiết bị', 'Device', 'デバイス')], ip: ['🌐', L('Địa chỉ IP', 'IP address', 'IPアドレス')],
+};
+const UI = {
+  tagline: L('Học tiếng Nhật mỗi ngày', 'Japanese, every day', '毎日の日本語学習'),
+  stats: L('Thông tin của bạn', 'Your details', 'あなたの情報'), todo: L('Việc hôm nay', 'Today\'s plan', '今日のやること'),
+  word: L('TỪ CỦA NGÀY', 'WORD OF THE DAY', '今日の言葉'), quick: L('Chỉ mất khoảng 5 phút', 'Takes about 5 minutes', '約5分で終わります'),
+  tasks: L(['Ôn {due} thẻ đến hạn', 'Học 5 từ mới', 'Luyện 1 câu dịch với AI'], ['Review {due} due cards', 'Learn 5 new words', 'Translate 1 sentence with AI'], ['期限の{due}枚を復習', '新しい単語を5つ', 'AI翻訳練習を1問']),
+};
+export const SAMPLE_WORD: WordOfDay = { jp: '約束', kana: 'やくそく', meaning: 'lời hứa', ex: '毎日勉強すると約束しました。', exMeaning: 'Tôi đã hứa sẽ học mỗi ngày.' };
+const isStudy = (g?: Def['group']) => g === 'Nhắc học 20h' || g === 'Nhắc học 22h' || g === 'Học tập';
+
+export function renderMail(tpl: MailTemplate, def: Pick<Def, 'path'> & Partial<Pick<Def, 'group' | 'vars'>>, vars: MailVars, ctx: RenderCtx): Rendered {
   const all: MailVars = { ...vars, app_url: ctx.appUrl, unsubscribe_url: ctx.unsubscribeUrl || '' };
   if (tpl.mode === 'html' && tpl.html?.html) {
     const html = fill(tpl.html.html, all, true);
     return { subject: fill(tpl.html.subject, all, false), html, text: html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<br\s*\/?>|<\/(p|li|div|h\d|tr)>/g, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\n{3,}/g, '\n\n').trim() };
   }
   const langs = tpl.langs.length ? tpl.langs : ['vi' as Lang];
+  const l0 = langs[0];
   const href = ctx.appUrl + (ctx.path ?? def.path ?? '/');
-  const blocks = langs.map((l, i) => {
+  const hasButton = (ctx.path ?? def.path) !== undefined;
+  const study = isStudy(def.group);
+  const v = (k: string, l: Lang) => esc(fill(`{${k}}`, all, false, l));
+  const stats = (def.vars || []).filter(k => STAT[k] && all[k] !== undefined && all[k] !== '');
+  const cta = (l: Lang) => {
     const t = tpl.text[l];
-    const cta = t.cta && (ctx.path ?? def.path) !== undefined ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 4px"><tr><td style="border-radius:10px;background:#E8772E"><a href="${esc(href)}" style="display:inline-block;padding:13px 26px;color:#ffffff;font-weight:bold;text-decoration:none;font-size:15px">${esc(fill(t.cta, all, false, l))}</a></td></tr></table>` : '';
-    const label = langs.length > 1 ? `<div style="font-size:11px;letter-spacing:1px;color:#b08968;font-weight:bold;margin-bottom:8px">${LANGS.find(x => x.id === l)!.label.toUpperCase()}</div>` : '';
-    return `${i ? '<hr style="border:none;border-top:1px dashed #ead7c3;margin:28px 0">' : ''}${label}<h1 style="margin:0 0 16px;font-size:21px;line-height:1.35;color:#2b2118">${esc(fill(t.title, all, false, l))}</h1>${bodyHtml(t.body, all, l)}${cta}`;
-  }).join('');
+    return t.cta && hasButton ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:22px auto 0"><tr><td bgcolor="${TEAL}" style="border-radius:999px;background:${TEAL}"><a href="${esc(href)}" style="display:inline-block;padding:14px 34px;color:#ffffff;font-weight:bold;text-decoration:none;font-size:15px">${esc(fill(t.cta, all, false, l))} &rarr;</a></td></tr></table>${study ? `<div style="font-size:12px;color:#94a3b8;margin-top:8px;text-align:center">${UI.quick[l]}</div>` : ''}` : '';
+  };
+  const box = (bg: string, color: string, head: string, rows: string) => `<div style="background:${bg};border-radius:12px;padding:14px 16px"><div style="font-weight:bold;color:${color};font-size:13px;margin-bottom:6px">${head}</div>${rows}</div>`;
+  const statBox = stats.length ? box('#f0fdfa', TEAL, `📊 ${UI.stats[l0]}`, stats.map(k => `<div style="font-size:13px;line-height:1.9">${STAT[k][0]} ${STAT[k][1][l0]}: <b>${v(k, l0)}</b></div>`).join('')) : '';
+  const todoBox = study && 'due' in all ? box('#fff7ed', '#c2410c', `✅ ${UI.todo[l0]}`, UI.tasks[l0].map(t => `<div style="font-size:13px;line-height:1.9">&bull; ${esc(fill(t, all, false, l0))}</div>`).join('')) : '';
+  const grid = statBox && todoBox
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px"><tr><td width="50%" valign="top" style="padding-right:6px">${statBox}</td><td width="50%" valign="top" style="padding-left:6px">${todoBox}</td></tr></table>`
+    : (statBox || todoBox) && `<div style="margin-top:6px">${statBox || todoBox}</div>`;
+  const w = study && ctx.word;
+  const wordBox = w ? `<div style="border:1px dashed #99f6e4;border-radius:12px;padding:14px 16px;margin-top:14px"><div style="font-size:12px;color:${TEAL};font-weight:bold">🌸 ${UI.word[l0]}</div><div style="font-size:22px;margin:4px 0"><b>${esc(w.jp)}</b> <span style="font-size:14px;color:#64748b">${w.kana && w.kana !== w.jp ? `(${esc(w.kana)}) ` : ''}${esc(w.meaning)}</span></div>${w.ex ? `<div style="font-size:13px;color:#475569;line-height:1.6">${esc(w.ex)}${w.exMeaning ? `<br>${esc(w.exMeaning)}` : ''}</div>` : ''}</div>` : '';
+  const label = (l: Lang) => langs.length > 1 ? `<div style="font-size:11px;letter-spacing:1px;color:${TEAL};font-weight:bold;margin-bottom:8px">${LANGS.find(x => x.id === l)!.label.toUpperCase()}</div>` : '';
+  const blocks = langs.map((l, i) => i === 0
+    ? `${label(l)}${bodyHtml(tpl.text[l].body, all, l)}${grid}${wordBox}${cta(l)}`
+    : `<hr style="border:none;border-top:1px dashed #cbd5e1;margin:28px 0">${label(l)}<h2 style="margin:0 0 14px;font-size:19px;line-height:1.35;color:#0f172a">${esc(fill(tpl.text[l].title, all, false, l))}</h2>${bodyHtml(tpl.text[l].body, all, l)}${cta(l)}`).join('');
   const foot = (l: Lang) => ctx.unsubscribeUrl
-    ? ({ vi: 'Không muốn nhận mail nhắc học và khuyến mãi?', en: 'Don\'t want study reminders and offers?', ja: '学習リマインダーやお知らせが不要な場合は' }[l] + ` <a href="${esc(ctx.unsubscribeUrl)}" style="color:#b08968">${{ vi: 'Huỷ nhận', en: 'Unsubscribe', ja: '配信停止' }[l]}</a>`)
+    ? ({ vi: 'Bạn nhận mail này vì đã đăng ký học ở Nihongo. Không muốn nhận mail nhắc học và khuyến mãi?', en: 'You get this email because you study with Nihongo. Don\'t want study reminders and offers?', ja: 'Nihongoで学習中のため送信しています。学習リマインダーやお知らせが不要な場合は' }[l] + ` <a href="${esc(ctx.unsubscribeUrl)}" style="color:#64748b">${{ vi: 'Huỷ nhận', en: 'Unsubscribe', ja: '配信停止' }[l]}</a>`)
     : { vi: 'Đây là mail tự động về tài khoản của bạn.', en: 'This is an automated email about your account.', ja: 'このメールはアカウントに関する自動送信メールです。' }[l];
-  const logo = ctx.logoUrl ?? `${ctx.appUrl}/brand/nihon-shiba-180.png`; // PNG: Gmail không hiện SVG
+  const logo = esc(ctx.logoUrl ?? `${ctx.appUrl}/brand/nihon-shiba-180.png`); // PNG: Gmail không hiện SVG
+  const kicker = def.group ? `<div style="font-size:12px;letter-spacing:1px;color:#99f6e4;font-weight:bold">${KICKER[def.group][l0]}</div>` : '';
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#f6efe6;font-family:'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;color:#3a2f26">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6efe6"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-<tr><td style="padding:0 4px 16px"><a href="${esc(ctx.appUrl)}" style="text-decoration:none;color:#E8772E;font-size:20px;font-weight:bold"><img src="${esc(logo)}" width="32" height="32" alt="" style="vertical-align:middle;border:0;margin-right:8px">Nihongo</a></td></tr>
-<tr><td style="background:#ffffff;border-radius:16px;padding:32px 28px;border-top:4px solid #E8772E;font-size:15px">${blocks}</td></tr>
-<tr><td style="padding:18px 8px;font-size:12px;line-height:1.6;color:#9c8b7a;text-align:center">${langs.map(foot).join('<br>')}<br>© Nihongo · <a href="${esc(ctx.appUrl)}" style="color:#9c8b7a">${esc(ctx.appUrl.replace(/^https?:\/\//, ''))}</a></td></tr>
+<body style="margin:0;padding:0;background:#eef6f3;font-family:'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;color:#1e293b">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef6f3"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px">
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:18px 18px 0 0;padding:14px 24px;border-bottom:1px solid #e5efe9"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><a href="${esc(ctx.appUrl)}" style="text-decoration:none;color:${TEAL};font-size:18px;font-weight:bold"><img src="${logo}" width="30" height="30" alt="" style="vertical-align:middle;border:0;margin-right:8px">Nihongo</a></td><td align="right" style="font-size:12px;color:#94a3b8">${UI.tagline[l0]}</td></tr></table></td></tr>
+<tr><td bgcolor="${TEAL}" style="background:${TEAL};padding:24px;color:#ffffff"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="middle">${kicker}<h1 style="margin:6px 0 0;font-size:22px;line-height:1.3;color:#ffffff">${esc(fill(tpl.text[l0].title, all, false, l0))}</h1></td><td width="92" align="right" valign="middle"><img src="${logo}" width="84" height="84" alt="Shiba" style="border:0;background:#ffffff;border-radius:50%;padding:4px"></td></tr></table></td></tr>
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 18px 18px;padding:24px 24px 28px;font-size:15px">${blocks}</td></tr>
+<tr><td style="padding:18px 8px;font-size:12px;line-height:1.7;color:#64748b;text-align:center">${langs.map(foot).join('<br>')}<br>© Nihongo · <a href="${esc(ctx.appUrl)}" style="color:#64748b">${esc(ctx.appUrl.replace(/^https?:\/\//, ''))}</a></td></tr>
 </table></td></tr></table></body></html>`;
+  const statText = stats.map(k => `${STAT[k][1][l0]}: ${fill(`{${k}}`, all, false, l0)}`).join('\n');
   const text = langs.map(l => { const t = tpl.text[l]; return `${fill(t.title, all, false, l)}\n\n${fill(t.body, all, false, l).replace(/\*\*/g, '')}${t.cta ? `\n\n${fill(t.cta, all, false, l)}: ${href}` : ''}`; }).join('\n\n— — —\n\n')
+    + (statText ? `\n\n${statText}` : '') + (w ? `\n\n${UI.word[l0]}: ${w.jp}${w.kana ? ` (${w.kana})` : ''} — ${w.meaning}` : '')
     + (ctx.unsubscribeUrl ? `\n\nUnsubscribe: ${ctx.unsubscribeUrl}` : '');
   return { subject: langs.map(l => fill(tpl.text[l].subject, all, false, l)).join(' / '), html, text };
 }

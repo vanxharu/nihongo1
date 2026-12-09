@@ -176,6 +176,14 @@
     {
       "path": "/api/cron/nag-mail",
       "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/cron/morning-mail",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/weekly-mail",
+      "schedule": "0 12 * * 0"
     }
   ]
 }
