@@ -83,6 +83,21 @@ export function weeklyVariant(uid: string, today: string): number {
   return order[dow];
 }
 
+/** Vercel Cron (gói Hobby) chạy trong khoảng giờ đã hẹn, có thể trễ tới ~59 phút. */
+export function cronFallbackAllowed(userAgent: string, hourUtc: number, now = new Date()) {
+  return /^vercel-cron\//i.test(userAgent) && now.getUTCHours() === hourUtc;
+}
+/** Giữ chỗ lượt chạy hôm nay; trả false nếu lượt này đã chạy. */
+async function claimCronRun(job: string, day: string) {
+  const ref = firebaseDb().collection('server_settings').doc('cron-runs');
+  return firebaseDb().runTransaction(async tx => {
+    const runs = (await tx.get(ref)).data() || {};
+    if (runs[job] === day) return false;
+    tx.set(ref, { [job]: day }, { merge: true });
+    return true;
+  });
+}
+
 export async function useAiQuota(uid: string): Promise<{ ok: boolean; left: number }> {
   const ref = users().doc(uid), today = vnDate();
   return firebaseDb().runTransaction(async tx => {
@@ -128,11 +143,17 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
   });
 
   // Cron Vercel (vercel.json, 13:00 UTC = 20:00 giờ VN): nhắc ôn (7 bản xoay vòng), giữ chuỗi, mất chuỗi, vắng 3 ngày, gọi quay lại (7 ngày), tổng kết tuần (Chủ nhật), hạn VIP.
-  const cronOk = (req: any) => { const secret = process.env.CRON_SECRET; return !!secret && req.headers.authorization === `Bearer ${secret}`; };
+  // Có CRON_SECRET (đặt trên Vercel): chỉ nhận header đúng. Chưa đặt: chỉ nhận lời gọi mang User-Agent của Vercel Cron,
+  // trong đúng giờ đã hẹn (UTC), và mỗi ngày một lần (khoá trong Firestore) — gọi giả cũng chỉ chạy đúng lượt vốn sẽ chạy.
+  const cronOk = async (req: any, job: string, hourUtc: number) => {
+    const secret = process.env.CRON_SECRET;
+    if (secret) return req.headers.authorization === `Bearer ${secret}`;
+    return cronFallbackAllowed(String(req.headers['user-agent'] || ''), hourUtc) && claimCronRun(job, vnDate());
+  };
 
   // Cron 15:00 UTC = 22:00 giờ VN: ai đã nhận mail nhắc 20h mà vẫn chưa học thì nhận bản nhắc gắt (7 bản xoay vòng).
   app.get('/api/cron/nag-mail', async (req, res) => {
-    if (!cronOk(req)) return res.status(401).json({ error: 'Unauthorized' });
+    if (!(await cronOk(req, 'nag-mail', 15))) return res.status(401).json({ error: 'Unauthorized' });
     const started = Date.now(), today = vnDate();
     let sent = 0, skipped = 0;
     const snap = await users().where('mailLog.daily', '==', today).get();
@@ -151,7 +172,7 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
   });
 
   app.get('/api/cron/daily-mail', async (req, res) => {
-    if (!cronOk(req)) return res.status(401).json({ error: 'Unauthorized' });
+    if (!(await cronOk(req, 'daily-mail', 13))) return res.status(401).json({ error: 'Unauthorized' });
     const started = Date.now(), today = vnDate();
     const { rate } = await jpyToVnd();
     const counts: Record<string, number> = {};

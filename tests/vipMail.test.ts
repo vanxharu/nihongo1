@@ -75,3 +75,10 @@ test('mail nhắc: vắng 3 ngày, mất chuỗi, nhắc lần 2 lúc 22h, 7 b�
   assert.deepEqual([...week].sort(), [1, 2, 3, 4, 5, 6, 7]);
   assert.notDeepEqual(week, ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'].map(d => weeklyVariant('u1', d)));
 });
+
+test('cron dự phòng khi chưa có CRON_SECRET: chỉ Vercel Cron, đúng giờ', async () => {
+  const { cronFallbackAllowed } = await import('../src/server/mailEvents');
+  assert.equal(cronFallbackAllowed('vercel-cron/1.0', 13, new Date('2026-12-09T13:42:00Z')), true);
+  assert.equal(cronFallbackAllowed('vercel-cron/1.0', 13, new Date('2026-12-09T14:01:00Z')), false);
+  assert.equal(cronFallbackAllowed('curl/8.0', 13, new Date('2026-12-09T13:05:00Z')), false);
+});

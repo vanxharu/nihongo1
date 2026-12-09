@@ -64,7 +64,7 @@ export function registerMailTemplates(app: Express) {
       await col().doc(key).set(JSON.parse(JSON.stringify({ ...tpl, updatedAt: new Date().toISOString(), updatedBy: req.dbUser.email || '' })));
       cache = null;
       res.json({ success: true, template: tpl });
-    } catch { res.status(503).json({ success: false, error: 'Không lưu được mẫu.' }); }
+    } catch (e: any) { console.error('[mail-templates save]', key, e); res.status(503).json({ success: false, error: `Không lưu được mẫu: ${String(e?.message || e).slice(0, 160)}` }); }
   });
   app.delete('/api/admin/mail-templates/:key', requireAuth, requireAdmin, async (req, res) => {
     const key = req.params.key as MailKey;

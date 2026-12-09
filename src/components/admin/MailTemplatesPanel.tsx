@@ -56,7 +56,7 @@ export default function MailTemplatesPanel() {
   };
   const save = async () => {
     setBusy(true);
-    const r = await fetchJson('PUT', `/api/admin/mail-templates/${key}`, tpl);
+    const r = await fetchJson('PUT', `/api/admin/mail-templates/${key}`, tpl).catch(e => ({ success: false, error: `Không gửi được yêu cầu: ${e?.message || e}` }));
     setBusy(false);
     if (!r.success) return toast(r.error || 'Không lưu được.');
     setAll({ ...all, [key]: r.template }); setCustom([...new Set([...custom, key])]); toast('Đã lưu mẫu ✓');
@@ -73,7 +73,9 @@ export default function MailTemplatesPanel() {
     const { auth } = await import('../../lib/firebase');
     const token = await auth.currentUser?.getIdToken();
     const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, ...(body !== undefined && { body: JSON.stringify(body) }) });
-    return r.json().catch(() => ({ success: false }));
+    // Máy chủ trả lỗi không phải JSON (hết thời gian, quá tải…): hiện mã lỗi để biết nguyên nhân.
+    const raw = await r.text().catch(() => '');
+    try { return JSON.parse(raw); } catch { return { success: false, error: `Máy chủ trả lỗi ${r.status}: ${raw.slice(0, 120) || r.statusText}` }; }
   }
 
   const groups = [...new Set(MAIL_KEYS.map(k => MAIL_DEFS[k].group))];
