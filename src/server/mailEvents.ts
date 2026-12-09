@@ -2,9 +2,9 @@ import crypto from 'node:crypto';
 import type { Express } from 'express';
 import { firebaseDb } from './firebaseStore';
 import { jpyToVnd } from './exchangeRate';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireAdmin } from '../middleware/auth';
 import { sendTemplate } from './mailTemplateStore';
-import type { MailKey } from '../data/mailTemplates';
+import { MAIL_DEFS, SEND_NOW_KEYS, type MailKey, type MailVars } from '../data/mailTemplates';
 import { balanceText, untilText } from './billing';
 import { vnDate, addDays, computeStreak } from '../utils/streak';
 import { LIFETIME, FREE_AI_PER_DAY, daysLeft, hasVipAccess } from '../data/vip';
@@ -39,6 +39,21 @@ export type DailyPlan = { learning?: 'winback' | 'absent' | 'streak_lost' | 'str
 /** Quyết định mail nào gửi hôm nay cho một user (hàm thuần, chạy lúc ~20h giờ VN). */
 /** Khung giờ (giờ VN): morning 9h = mất chuỗi, vắng 3 ngày, gọi quay lại, VIP; evening 20h = nhắc học / chuỗi sắp mất; weekly 19h Chủ nhật. Không truyền = tất cả. */
 export type MailSlot = 'morning' | 'evening' | 'weekly';
+/** Biến mail của một học viên cho nút "Gửi ngay": số thật của từng người. */
+export function userMailVars(key: MailKey, user: any, rate: number, wordLabel: (id: string) => string | undefined, now = new Date()): MailVars {
+  const today = vnDate(now);
+  const days: string[] = (parse(user.studyDays, []) as any[]).filter(d => typeof d === 'string').sort();
+  const last = days[days.length - 1];
+  const due = dueCards(user, today);
+  return {
+    due: due.length, words: due.map(wordLabel).filter(Boolean).slice(0, 4).join(' · ') || '—',
+    streak: computeStreak(days, key === 'streak_lost' && last ? last : today),
+    days: key === 'weekly' ? days.filter(d => d > addDays(today, -7)).length : last ? Math.round((Date.parse(today) - Date.parse(last)) / 86_400_000) : '—',
+    learned: Object.keys(parse(user.vocabStatus, {}) || {}).length, due_tomorrow: dueCards(user, addDays(today, 1)).length,
+    balance: balanceText(user.coins, rate), until: user.vipUntil ? untilText(user.vipUntil) : '—', days_left: user.vipUntil ? daysLeft(user.vipUntil, now) : '—',
+  };
+}
+
 export function planDaily(user: any, now = new Date(), slot?: MailSlot): DailyPlan {
   const on = (s: MailSlot) => !slot || slot === s;
   const today = vnDate(now);
@@ -222,6 +237,25 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     }
     res.json({ success: true, slot, users: snap.size, ...counts });
   };
+  // Admin bấm "Gửi ngay": gửi bản mẫu đã lưu tới tất cả (uids rỗng) hoặc các học viên được chọn.
+  app.post('/api/admin/mail-templates/:key/send', requireAuth, requireAdmin, async (req: any, res) => {
+    const key = req.params.key as MailKey;
+    if (!SEND_NOW_KEYS.includes(key)) return res.status(400).json({ success: false, error: 'Mẫu này không gửi tay được.' });
+    const uids: string[] = Array.isArray(req.body?.uids) ? req.body.uids.filter((u: any) => typeof u === 'string').slice(0, 500) : [];
+    const started = Date.now();
+    const { rate } = await jpyToVnd();
+    const docs = uids.length ? (await Promise.all(uids.map(id => users().doc(id).get()))).filter(d => d.exists) : (await users().get()).docs;
+    let sent = 0, skipped = 0, unfinished = 0;
+    for (const doc of docs) {
+      // shortcut: dừng sau ~50 giây (giới hạn hàm Vercel); cần hàng đợi khi có hàng nghìn học viên.
+      if (Date.now() - started > 50_000) { unfinished++; continue; }
+      const u = doc.data()!;
+      try { (await sendTemplate(key, { ...u, uid: doc.id }, userMailVars(key, u, rate, wordLabel), MAIL_DEFS[key].path)) ? sent++ : skipped++; }
+      catch (e: any) { skipped++; console.error('[send now]', doc.id, String(e?.message || e).slice(0, 120)); }
+    }
+    res.json({ success: true, total: docs.length, sent, skipped, unfinished });
+  });
+
   app.get('/api/cron/daily-mail', runDaily('daily-mail', 13, 'evening'));
   app.get('/api/cron/morning-mail', runDaily('morning-mail', 2, 'morning'));
   app.get('/api/cron/weekly-mail', runDaily('weekly-mail', 12, 'weekly'));
