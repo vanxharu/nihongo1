@@ -13,3 +13,9 @@ test('runtimeConfigView masks secrets and shows plain settings', () => {
   assert.equal(view.BANK_ID.value, 'vcb');
   assert.equal(view.CRON_SECRET.source, '');
 });
+
+test('CRON_SECRET is status-only (Vercel Cron reads it from Vercel env)', () => {
+  const cron = runtimeConfigView().find(i => i.key === 'CRON_SECRET')!;
+  assert.equal(cron.readOnly, true);
+  assert.equal(runtimeConfigView().find(i => i.key === 'SMTP_PASS')!.readOnly, false);
+});
