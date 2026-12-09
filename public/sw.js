@@ -1,5 +1,5 @@
 // JPStudy PWA Service Worker with Background Notification & Offline Support
-const CACHE_NAME = 'jpstudy-pwa-v12-content-swr';
+const CACHE_NAME = 'jpstudy-pwa-v13-content-swr';
 const DATA_CACHE_NAME = 'jpstudy-data-cache-v1';
 // Non-hashed static content (illustrations, ai-analysis JSON, covers): served stale-while-revalidate
 // and capped, so updates reach learners and the cache does not grow without bound.
@@ -81,7 +81,7 @@ async function scheduleFutureNotifications() {
         const randomWord = cachedVocabList[Math.floor(Math.random() * cachedVocabList.length)];
         
         const hideText = cachedSettings && cachedSettings.hideNotificationText !== false;
-        let title = 'NihonGo!';
+        let title = 'PokoNihongo';
         let scheduleBody = '';
 
         if (!hideText) {
@@ -698,7 +698,7 @@ async function triggerVocabNotification(customWord) {
     }
 
     const hideText = cachedSettings && cachedSettings.hideNotificationText !== false;
-    let title = 'NihonGo!';
+    let title = 'PokoNihongo';
     let body = '';
 
     if (!hideText) {
@@ -878,12 +878,12 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch (e) {
-    data = { title: '🌸 NihonGo! - Nhắc nhở học tập!', body: event.data ? event.data.text() : 'Đã đến giờ học tiếng Nhật hôm nay!' };
+    data = { title: '🌸 PokoNihongo - Nhắc nhở học tập!', body: event.data ? event.data.text() : 'Đã đến giờ học tiếng Nhật hôm nay!' };
   }
 
-  const title = data.title || '🌸 NihonGo! - Học Tiếng Nhật';
+  const title = data.title || '🌸 PokoNihongo - Học Tiếng Nhật';
   const options = {
-    body: data.body || 'Cùng mở NihonGo! ôn từ vựng và Kanji ngay nào!',
+    body: data.body || 'Cùng mở PokoNihongo ôn từ vựng và Kanji ngay nào!',
     icon: data.icon || '/icon-192.png',
     badge: '/icon-192.png',
     tag: data.tag || 'jlptgo-push-reminder',

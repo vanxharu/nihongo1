@@ -100,49 +100,49 @@ function PersonaPortrait({ persona }: { persona: AiPersona }) {
 const JAPANESE_PERSONAS: AiPersona[] = [
   {
     id: 'nihon-shiba',
-    name: 'Nihon Shiba (Linh vật)',
-    japaneseName: 'にほんしば',
-    avatar: '🐕',
+    name: 'Poko (Linh vật)',
+    japaneseName: 'ポコ',
+    avatar: '🐧',
     voice: 'ja-JP-NanamiNeural',
     role: 'Linh vật & Bạn đồng hành',
     roleJapanese: '公式マスコット & パートナー',
-    description: 'Chú cún Shiba Inu mặc happi truyền thống, đeo băng đô 日本語. Luôn vui vẻ, ấm áp, kiên nhẫn giảng giải ngữ pháp và cổ vũ bạn mỗi ngày!',
+    description: 'Chú chim cánh cụt Poko đeo băng đô hachimaki. Luôn vui vẻ, ấm áp, kiên nhẫn giảng giải ngữ pháp và cổ vũ bạn mỗi ngày!',
     speakingStyle: '明るく元気いっぱい！親しみやすく励ましてくれる日本語',
     badgeColor: 'from-amber-500 to-rose-500',
     icon: Smile,
     greeting: {
       'N5': {
-        japanese: 'ヤッホー！ぼくは「にほんしば」だよ！一緒に楽しく日本語を勉強しよう！今日はどんな言葉を覚えたい？',
-        furigana: 'ヤッホー！ぼくは「にほんしば」だよ！いっしょに たのしく にほんごを べんきょうしよう！きょうは どんな ことばを おぼえたい？',
-        explanation: 'Lời chào tràn đầy năng lượng của linh vật Nihon Shiba!',
-        vietnamese: 'Yaho! Mình là Nihon Shiba đây! Hãy cùng học tiếng Nhật thật vui nhé! Hôm nay bạn muốn học từ vựng nào nè?',
+        japanese: 'ヤッホー！ぼくは「ポコ」だよ！一緒に楽しく日本語を勉強しよう！今日はどんな言葉を覚えたい？',
+        furigana: 'ヤッホー！ぼくは「ポコ」だよ！いっしょに たのしく にほんごを べんきょうしよう！きょうは どんな ことばを おぼえたい？',
+        explanation: 'Lời chào tràn đầy năng lượng của linh vật Poko!',
+        vietnamese: 'Yaho! Mình là Poko đây! Hãy cùng học tiếng Nhật thật vui nhé! Hôm nay bạn muốn học từ vựng nào nè?',
         hints: ['こんにちは、しばちゃん！', 'ひらがなを練習したいです！', '自己紹介を教えてください！']
       },
       'N4': {
         japanese: 'こんにちは！毎日コツコツ勉強して偉いね！今日もぼくと一緒に日本語でたくさんおしゃべりしよう！',
         furigana: 'こんにちは！まいにち コツコツ べんきょうして えらいね！きょうも ぼくと いっしょに にほんごで たくさん おしゃべりしよう！',
-        explanation: 'Shiba khen ngợi sự kiên trì và mời gọi hội thoại tự nhiên.',
-        vietnamese: 'Xin chào! Bạn chăm chỉ học tập mỗi ngày giỏi quá! Hôm nay hãy cùng Shiba tán gẫu thật nhiều bằng tiếng Nhật nhé!',
+        explanation: 'Poko khen ngợi sự kiên trì và mời gọi hội thoại tự nhiên.',
+        vietnamese: 'Xin chào! Bạn chăm chỉ học tập mỗi ngày giỏi quá! Hôm nay hãy cùng Poko tán gẫu thật nhiều bằng tiếng Nhật nhé!',
         hints: ['今日の天気を教えて！', '日本の食べ物について話そう', '文法の使い方を質問したいです']
       },
       'N3': {
         japanese: 'お疲れ様！N3合格に向けて一歩一歩進んでいるね。何か分からない文法や表現があったらいつでも聞いてね！',
         furigana: 'おつかれさま！N3ごうかくに むけて いっぽ いっぽ すすんでいるね。なにか わからない ぶんぽうや ひょうげんが あったら いつでも きいてね！',
-        explanation: 'Shiba khích lệ tinh thần thi cử JLPT N3 và sẵn sàng hỗ trợ giải thích.',
+        explanation: 'Poko khích lệ tinh thần thi cử JLPT N3 và sẵn sàng hỗ trợ giải thích.',
         vietnamese: 'Cố gắng lên nào! Chúng ta đang từng bước tiến tới đỗ N3 đó. Có ngữ pháp hay cách diễn đạt nào chưa hiểu cứ hỏi mình nha!',
         hints: ['「〜わけではない」の使い方を教えて', '日常会話のニュアンスを知りたいです', 'おすすめの勉強法はある？']
       },
       'N2': {
         japanese: 'すごい！N2レベルまで来たね。複雑な表現やビジネス表現も、ぼくと一緒にマスターしていこう！',
         furigana: 'すごい！N2レベルまで きたね。ふくざつな ひょうげんや ビジネスひょうげんも、ぼくと いっしょに マスターしていこう！',
-        explanation: 'Lời cổ vũ cấp độ trung - cao cấp cùng Shiba.',
-        vietnamese: 'Tuyệt vời! Bạn đã đạt tới trình độ N2 rồi. Các mẫu câu phức tạp và tiếng Nhật công sở, hãy cùng Shiba chinh phục nhé!',
+        explanation: 'Lời cổ vũ cấp độ trung - cao cấp cùng Poko.',
+        vietnamese: 'Tuyệt vời! Bạn đã đạt tới trình độ N2 rồi. Các mẫu câu phức tạp và tiếng Nhật công sở, hãy cùng Poko chinh phục nhé!',
         hints: ['敬語の正しい使い分けを教えて', '日本のビジネスメールの書き方は？', '意見を述べる表現を練習したい']
       },
       'N1': {
         japanese: '素晴らしい実力だね！最難関のN1、新聞や小説の深いニュアンスまでじっくり語り合おう！',
         furigana: 'すばらしい じつりょくだね！さいなんかんのN1、しんぶんや しょうせつの ふかい ニュアンスまで じっくり かたりあおう！',
-        explanation: 'Đối thoại chuyên sâu cùng Nihon Shiba ở cấp độ cao nhất.',
+        explanation: 'Đối thoại chuyên sâu cùng Poko ở cấp độ cao nhất.',
         vietnamese: 'Thực lực của bạn thật đáng nể! N1 đỉnh cao, từ sắc thái báo chí đến chiều sâu văn hóa, hãy cùng mình trao đổi kỹ nhé!',
         hints: ['慣用句の微妙なニュアンスの違い', '時事問題についての議論をしよう', '高度な語彙の自然なコロケーション']
       }

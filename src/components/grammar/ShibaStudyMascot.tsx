@@ -27,7 +27,7 @@ export const ShibaStudyMascot: React.FC<ShibaStudyMascotProps> = ({ size = 60, c
           </linearGradient>
         </defs>
 
-        {/* Shiba Ears */}
+        {/* Poko Ears */}
         {/* Left Ear */}
         <polygon points="22,12 36,36 14,34" fill="url(#shibaFur)" stroke="#78350F" strokeWidth="2" strokeLinejoin="round" />
         <polygon points="23,16 33,33 18,32" fill="#FDE68A" />
@@ -57,7 +57,7 @@ export const ShibaStudyMascot: React.FC<ShibaStudyMascotProps> = ({ size = 60, c
         {/* Nose */}
         <path d="M 47 44 Q 50 42 53 44 Q 50 48 47 44 Z" fill="#1E1B4B" />
 
-        {/* Happy Shiba Mouth */}
+        {/* Happy Poko Mouth */}
         <path d="M 46 48 Q 50 51 54 48" stroke="#1E1B4B" strokeWidth="1.8" strokeLinecap="round" fill="none" />
 
         {/* Rosy Cheeks */}

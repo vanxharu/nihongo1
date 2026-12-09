@@ -13,7 +13,7 @@ const themes = LESSON_THEMES_MAP.N5;
 const lessons = FALLBACK_PATTERNS.N5;
 
 export function page(path: string, body: string): string {
-  const title = `${publicPageTitle(path)} | NihonGo!`;
+  const title = `${publicPageTitle(path)} | PokoNihongo`;
   const description = publicPageDescription(path)!;
   let html = template
     .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)

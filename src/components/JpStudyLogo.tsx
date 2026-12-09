@@ -13,7 +13,7 @@ interface JpStudyLogoProps {
 
 /** Official mascot emblem shared by every logo placement. */
 export function NihonGoEmblem({ className = '', size = 40 }: { className?: string; size?: number | string }) {
-  return <img src="/brand/nihon-shiba-192.webp" alt="Nihon Shiba" width={typeof size === 'number' ? size : undefined} height={typeof size === 'number' ? size : undefined} style={{width:size,height:size}} className={`shrink-0 object-contain drop-shadow-sm ${className}`} />;
+  return <img src="/brand/poko-192.webp" alt="Poko" width={typeof size === 'number' ? size : undefined} height={typeof size === 'number' ? size : undefined} style={{width:size,height:size}} className={`shrink-0 object-contain drop-shadow-sm ${className}`} />;
 }
 
 /**
@@ -78,7 +78,7 @@ export default function JpStudyLogo({
     <div 
       className={`group flex ${isVertical ? 'flex-col items-center text-center' : 'items-center'} gap-2.5 sm:gap-3 select-none ${className}`}
       role="banner"
-      aria-label="NihonGo! Logo"
+      aria-label="PokoNihongo Logo"
     >
       {/* Precision Vector Emblem */}
       <div className="relative shrink-0 flex items-center justify-center">
@@ -94,7 +94,7 @@ export default function JpStudyLogo({
               className={`font-black tracking-tight ${titleSizes} ${dark ? 'text-white' : 'text-slate-900'} transition-colors`}
               style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}
             >
-              にほんご
+              {BRAND_NAME}
             </span>
 
             {/* Authentic Japanese Red Hanko Seal (印鑑) */}

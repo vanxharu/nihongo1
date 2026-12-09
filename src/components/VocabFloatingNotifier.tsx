@@ -122,7 +122,7 @@ export default function VocabFloatingNotifier({ onEarnXp }: VocabFloatingNotifie
 
               <div className="min-w-0 flex-1">
                 <div style={{ fontSize: 11, fontWeight: 700, color: '#1e293b', lineHeight: 1 }}>
-                  Nihon Shiba
+                  Poko
                 </div>
                 {originInfo && (
                   <div style={{ fontSize: 9, color: '#94a3b8', marginTop: 1 }} className="truncate">

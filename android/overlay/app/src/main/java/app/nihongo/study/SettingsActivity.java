@@ -151,7 +151,7 @@ public class SettingsActivity extends Activity {
         timesNote = text("Chạm vào một giờ để sửa, chạm ✕ để xoá. Tối đa " + Prefs.MAX_TIMES + " lần mỗi ngày.", 12, MUTED, false);
         timesNote.setPadding(0, dp(8), 0, 0);
         timesBlock.addView(timesNote);
-        permissionNote = text("Android đang chặn thông báo của NihonGo!.", 13, 0xFFFBBF24, false);
+        permissionNote = text("Android đang chặn thông báo của PokoNihongo.", 13, 0xFFFBBF24, false);
         permissionNote.setPadding(0, dp(12), 0, dp(6));
         rem.addView(permissionNote);
         permissionButton = button("Cho phép thông báo", CARD, TEXT, true);

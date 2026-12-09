@@ -19616,13 +19616,13 @@ var NOOK = videos.map(([id, year, seconds], index) => ({
 }));
 var mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 var counters = {};
-var EXTRA = SHADOWING_EXTRA.map(([id, seconds, source, level, kind, original]) => {
+var EXTRA = SHADOWING_EXTRA.map(([id, seconds, source, level, kind, original2]) => {
   const n = counters[source] = (counters[source] || 0) + 1;
   const exam = kind === "exam";
   return {
     id: `shadowing-${kind}-${id}`,
     code: exam ? `N4 \u0110\u1EC1 ${n}` : `Podcast ${n}`,
-    title: exam ? `\u0110\u1EC1 luy\u1EC7n nghe N4 \xB7 B\xE0i ${String(n).padStart(2, "0")}` : original,
+    title: exam ? `\u0110\u1EC1 luy\u1EC7n nghe N4 \xB7 B\xE0i ${String(n).padStart(2, "0")}` : original2,
     youtube_url: `https://www.youtube.com/watch?v=${id}`,
     youtube_video_id: id,
     level,
@@ -94444,7 +94444,7 @@ var SHOP_ITEMS = [
   { id: "accent_ocean", name: "M\xE0u Bi\u1EC3n", price: 2e3, kind: "accent", icon: "\u{1F7E6}" },
   { id: "accent_fuji", name: "M\xE0u Hoa Fuji", price: 2e3, kind: "accent", icon: "\u{1F7EA}" },
   { id: "accent_mikan", name: "M\xE0u Qu\xFDt", price: 2e3, kind: "accent", icon: "\u{1F7E7}" },
-  // Phụ kiện cho Shiba
+  // Phụ kiện cho Poko
   { id: "shiba_ribbon", name: "N\u01A1", price: 1e3, kind: "shiba", icon: "\u{1F380}" },
   { id: "shiba_sakura", name: "Hoa anh \u0111\xE0o", price: 1e3, kind: "shiba", icon: "\u{1F338}" },
   { id: "shiba_glasses", name: "K\xEDnh r\xE2m", price: 1500, kind: "shiba", icon: "\u{1F576}\uFE0F" },
@@ -94454,7 +94454,7 @@ var SHOP_ITEMS = [
 var COSMETIC_SLOTS = [
   { slot: "frame", label: "Khung avatar" },
   { slot: "accent", label: "M\xE0u giao di\u1EC7n" },
-  { slot: "shiba", label: "Ph\u1EE5 ki\u1EC7n Shiba" }
+  { slot: "shiba", label: "Ph\u1EE5 ki\u1EC7n Poko" }
 ];
 function applyPurchase(user, itemId) {
   const item = SHOP_ITEMS.find((i) => i.id === itemId);
@@ -94698,12 +94698,16 @@ var requireAdmin = async (req, res, next) => {
 // src/server/mailer.ts
 var import_node_crypto6 = __toESM(require("node:crypto"), 1);
 var import_nodemailer = __toESM(require("nodemailer"), 1);
-var APP_URL = (process.env.APP_URL || "https://nhojlpt.vercel.app").replace(/\/$/, "");
+var APP_URL = (process.env.APP_URL || "https://nihongojlpt.vercel.app").replace(/\/$/, "");
 var secret = () => process.env.MAIL_SECRET || process.env.CRON_SECRET || "";
 var transport = null;
+var transportKey = "";
 var mailConfigured = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 function transporter() {
-  if (!transport) {
+  const key = [process.env.SMTP_HOST, process.env.SMTP_PORT, process.env.SMTP_USER, process.env.SMTP_PASS].join("\n");
+  if (!transport || key !== transportKey) {
+    transport?.close();
+    transportKey = key;
     const port = Number(process.env.SMTP_PORT) || 587;
     transport = import_nodemailer.default.createTransport({
       host: process.env.SMTP_HOST,
@@ -94716,6 +94720,10 @@ function transporter() {
   }
   return transport;
 }
+var senderName = (from) => {
+  const addr = from.match(/<([^>]+)>/)?.[1] ?? from.trim();
+  return /^\s*"?(Nihongo|NihonGo!?)?"?\s*(<|$)/.test(from) || !from.includes("<") ? `PokoNihongo <${addr}>` : from;
+};
 async function sendMail(to, mail, unsubscribeUid) {
   if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
   if (!mailConfigured()) {
@@ -94724,7 +94732,7 @@ async function sendMail(to, mail, unsubscribeUid) {
   }
   try {
     await transporter().sendMail({
-      from: process.env.MAIL_FROM || process.env.SMTP_USER,
+      from: senderName(process.env.MAIL_FROM || process.env.SMTP_USER || ""),
       to,
       subject: mail.subject,
       html: mail.html,
@@ -94747,83 +94755,188 @@ function validUnsubscribe(uid, token) {
 // src/data/mailTemplates.ts
 var LANGS = [{ id: "vi", label: "Ti\u1EBFng Vi\u1EC7t" }, { id: "ja", label: "\u65E5\u672C\u8A9E" }, { id: "en", label: "English" }];
 var COMMON = ["user", "email", "app_url"];
+var REMIND = [
+  {
+    vi: { subject: "{due} th\u1EBB t\u1EEB v\u1EF1ng \u0111ang ch\u1EDD b\u1EA1n nh\u01B0 ng\u01B0\u1EDDi y\xEAu c\u0169 ch\u1EDD tin nh\u1EAFn", title: "{user} \u01A1i, th\u1EBB t\u1EEB \u0111ang ng\xF3ng!", cta: "M\u1EDF app \xF4n ngay", body: "C\xF3 **{due} th\u1EBB** \u0111\u1EBFn h\u1EA1n \xF4n h\xF4m nay, \u0111\u1EE9ng \u0111\u1EA7u h\xE0ng l\xE0: {words}.\n\nCh\xFAng kh\xF4ng \u0111\xF2i g\xEC nhi\u1EC1u, ch\u1EC9 5 ph\xFAt c\u1EE7a b\u1EA1n th\xF4i. R\u1EBB h\u01A1n m\u1ED9t ly tr\xE0 s\u1EEFa nhi\u1EC1u." },
+    en: { subject: "{due} flashcards are waiting for you like an ex waiting for a text", title: "{user}, your cards are pining!", cta: "Open the app", body: "**{due} cards** are due today, led by: {words}.\n\nThey don't ask for much, just 5 minutes of your time. Way cheaper than a bubble tea." },
+    ja: { subject: "{due}\u679A\u306E\u5358\u8A9E\u30AB\u30FC\u30C9\u304C\u3001\u5143\u604B\u4EBA\u306E\u8FD4\u4FE1\u307F\u305F\u3044\u306B\u3042\u306A\u305F\u3092\u5F85\u3063\u3066\u3044\u307E\u3059", title: "{user}\u3055\u3093\u3001\u30AB\u30FC\u30C9\u304C\u5F85\u3061\u308F\u3073\u3066\u3044\u307E\u3059\uFF01", cta: "\u30A2\u30D7\u30EA\u3092\u958B\u304F", body: "\u4ECA\u65E5\u5FA9\u7FD2\u3059\u308B\u30AB\u30FC\u30C9\u304C**{due}\u679A**\u3002\u5148\u982D\u306F\uFF1A{words}\n\n\u6C42\u3081\u3066\u3044\u308B\u306E\u306F\u305F\u3063\u305F5\u5206\u3002\u30BF\u30D4\u30AA\u30AB1\u676F\u3088\u308A\u305A\u3063\u3068\u5B89\u4E0A\u304C\u308A\u3067\u3059\u3002" }
+  },
+  {
+    vi: { subject: "Poko v\u1EEBa h\u1ECFi: ch\u1EE7 c\u1EE7a em \u0111\xE2u r\u1ED3i? \u{1F427}", title: "Poko \u0111ang ng\u1ED3i tr\u01B0\u1EDBc c\u1EEDa ch\u1EDD {user}", cta: "V\xE0o v\u1EDBi Poko", body: "Poko \u0111\u1EBFm \u0111\u01B0\u1EE3c **{due} th\u1EBB** c\u1EA7n \xF4n h\xF4m nay ({words}). Em n\xF3 kh\xF4ng bi\u1EBFt \u0111\u1ECDc ti\u1EBFng Nh\u1EADt n\xEAn ph\u1EA3i nh\u1EDD b\u1EA1n.\n\nV\xE0o \xF4n 5 ph\xFAt \u0111\u1EC3 Poko \u0111\u01B0\u1EE3c v\u1ED7 c\xE1nh nh\xE9." },
+    en: { subject: "Poko just asked: where's my human? \u{1F427}", title: "Poko is sitting by the door waiting for {user}", cta: "Go see Poko", body: "Poko counted **{due} cards** due today ({words}). Poko can't read Japanese, so it's up to you.\n\nFive minutes of review and Poko gets to flap its wings." },
+    ja: { subject: "\u30DD\u30B3\u300C\u3054\u4E3B\u4EBA\u306F\u3069\u3053\uFF1F\u300D\u{1F427}", title: "\u30DD\u30B3\u304C\u7384\u95A2\u3067{user}\u3055\u3093\u3092\u5F85\u3063\u3066\u3044\u307E\u3059", cta: "\u30DD\u30B3\u306B\u4F1A\u3044\u306B\u884C\u304F", body: "\u30DD\u30B3\u304C\u6570\u3048\u305F\u3068\u3053\u308D\u3001\u4ECA\u65E5\u306E\u5FA9\u7FD2\u30AB\u30FC\u30C9\u306F**{due}\u679A**\uFF08{words}\uFF09\u3002\u30DD\u30B3\u306F\u65E5\u672C\u8A9E\u304C\u8AAD\u3081\u306A\u3044\u306E\u3067\u3001\u3042\u306A\u305F\u306E\u51FA\u756A\u3067\u3059\u3002\n\n5\u5206\u3060\u3051\u5FA9\u7FD2\u3057\u3066\u3001\u7FBD\u3092\u30D1\u30BF\u30D1\u30BF\u3055\u305B\u3066\u3042\u3052\u307E\u3057\u3087\u3046\u3002" }
+  },
+  {
+    vi: { subject: "L\u01B0\u1EDBt TikTok \u0111\u01B0\u1EE3c 2 ti\u1EBFng, \xF4n {due} th\u1EBB ch\u1EC9 m\u1EA5t 5 ph\xFAt", title: "M\u1ED9t ph\xE9p t\xEDnh \u0111\u01A1n gi\u1EA3n, {user}", cta: "\u0110\u1ED5i 5 ph\xFAt l\u1EA5y v\xF4 gi\xE1", body: "- TikTok h\xF4m nay: ch\u1EAFc c\u0169ng v\xE0i ti\u1EBFng.\n- {due} th\u1EBB t\u1EEB v\u1EF1ng: kho\u1EA3ng 5 ph\xFAt.\n- C\u1EA3m gi\xE1c t\u1EF1 h\xE0o sau khi \xF4n xong: v\xF4 gi\xE1.\n\nT\u1EEB \u0111ang ch\u1EDD: {words}." },
+    en: { subject: "2 hours on TikTok, 5 minutes for {due} cards", title: "Simple math, {user}", cta: "Trade 5 minutes for priceless", body: "- TikTok today: probably a few hours.\n- {due} flashcards: about 5 minutes.\n- Feeling proud after reviewing: priceless.\n\nWaiting for you: {words}." },
+    ja: { subject: "TikTok\u306F2\u6642\u9593\u3001{due}\u679A\u306E\u5FA9\u7FD2\u306F5\u5206", title: "{user}\u3055\u3093\u3001\u7C21\u5358\u306A\u8A08\u7B97\u3067\u3059", cta: "5\u5206\u3067\u30D7\u30E9\u30A4\u30B9\u30EC\u30B9\u3092", body: "- \u4ECA\u65E5\u306ETikTok\uFF1A\u305F\u3076\u3093\u6570\u6642\u9593\n- \u5358\u8A9E\u30AB\u30FC\u30C9{due}\u679A\uFF1A\u7D045\u5206\n- \u5FA9\u7FD2\u3092\u7D42\u3048\u305F\u9054\u6210\u611F\uFF1A\u30D7\u30E9\u30A4\u30B9\u30EC\u30B9\n\n\u5F85\u3063\u3066\u3044\u308B\u5358\u8A9E\uFF1A{words}" }
+  },
+  {
+    vi: { subject: "N\xE3o b\u1EA1n \u0111ang l\u1EB7ng l\u1EBD xo\xE1 {due} t\u1EEB v\u1EF1ng \u{1F9E0}", title: "C\u1EA3nh b\xE1o: b\u1ED9 nh\u1EDB s\u1EAFp d\u1ECDn r\xE1c", cta: "C\u1EE9u t\u1EEB v\u1EF1ng", body: "Theo \u0111\u01B0\u1EDDng cong qu\xEAn l\xE3ng, m\u1EA5y t\u1EEB nh\u01B0 {words} \u0111ang b\u1ECB n\xE3o b\u1EA1n cho d\u1EA7n v\xE0o th\xF9ng r\xE1c.\n\n**{due} th\u1EBB** c\u1EA7n c\u1EE9u h\u1ED9 tr\u01B0\u1EDBc khi qu\xE1 mu\u1ED9n. V\xE0 b\u1EA1n l\xE0 \u0111\u1ED9i c\u1EE9u h\u1ED9 duy nh\u1EA5t." },
+    en: { subject: "Your brain is quietly deleting {due} words \u{1F9E0}", title: "Warning: memory cleanup in progress", cta: "Rescue my words", body: "According to the forgetting curve, words like {words} are slowly heading to your brain's trash bin.\n\n**{due} cards** need rescuing before it's too late. You are the only rescue team." },
+    ja: { subject: "\u3042\u306A\u305F\u306E\u8133\u304C{due}\u8A9E\u3092\u3053\u3063\u305D\u308A\u524A\u9664\u4E2D \u{1F9E0}", title: "\u8B66\u544A\uFF1A\u8A18\u61B6\u306E\u30B4\u30DF\u7BB1\u304C\u6E80\u676F\u306B", cta: "\u5358\u8A9E\u3092\u6551\u51FA\u3059\u308B", body: "\u5FD8\u5374\u66F2\u7DDA\u306B\u3088\u308B\u3068\u3001{words}\u306A\u3069\u306E\u5358\u8A9E\u304C\u5C11\u3057\u305A\u3064\u8133\u306E\u30B4\u30DF\u7BB1\u3078\u5411\u304B\u3063\u3066\u3044\u307E\u3059\u3002\n\n\u624B\u9045\u308C\u306B\u306A\u308B\u524D\u306B**{due}\u679A**\u3092\u6551\u51FA\u3057\u307E\u3057\u3087\u3046\u3002\u6551\u52A9\u968A\u306F\u3042\u306A\u305F\u3060\u3051\u3067\u3059\u3002" }
+  },
+  {
+    vi: { subject: "K\u1EF3 thi JLPT kh\xF4ng ho\xE3n v\xEC b\u1EA1n b\u1EADn \u0111\xE2u nha", title: "{user}, l\u1ECBch thi v\u1EABn ch\u1EA1y \u0111\u1EC1u", cta: "\xD4n cho k\u1ECBp", body: "Ng\u01B0\u1EDDi ra \u0111\u1EC1 kh\xF4ng bi\u1EBFt h\xF4m nay b\u1EA1n m\u1EC7t. H\u1ECD ch\u1EC9 bi\u1EBFt b\u1EA1n c\xF3 nh\u1EDB t\u1EEB hay kh\xF4ng.\n\nH\xF4m nay c\xF3 **{due} th\u1EBB** c\u1EA7n \xF4n, v\xED d\u1EE5 {words}. L\xE0m xong r\u1ED3i n\u1EB1m d\xE0i c\u0169ng ch\u01B0a mu\u1ED9n." },
+    en: { subject: "The JLPT won't be postponed because you're busy", title: "{user}, the exam clock keeps ticking", cta: "Catch up now", body: "The examiners don't know you're tired today. They only know whether you remember the words.\n\n**{due} cards** are due today, like {words}. Finish them, then flop on the couch." },
+    ja: { subject: "JLPT\u306F\u3042\u306A\u305F\u304C\u5FD9\u3057\u304F\u3066\u3082\u5EF6\u671F\u3055\u308C\u307E\u305B\u3093", title: "{user}\u3055\u3093\u3001\u8A66\u9A13\u65E5\u306F\u5F85\u3063\u3066\u304F\u308C\u307E\u305B\u3093", cta: "\u4ECA\u3059\u3050\u5FA9\u7FD2", body: "\u51FA\u984C\u8005\u306F\u3042\u306A\u305F\u304C\u4ECA\u65E5\u75B2\u308C\u3066\u3044\u308B\u3053\u3068\u3092\u77E5\u308A\u307E\u305B\u3093\u3002\u77E5\u3063\u3066\u3044\u308B\u306E\u306F\u5358\u8A9E\u3092\u899A\u3048\u3066\u3044\u308B\u304B\u3069\u3046\u304B\u3060\u3051\u3002\n\n\u4ECA\u65E5\u306E\u5FA9\u7FD2\u306F**{due}\u679A**\uFF08\u4F8B\uFF1A{words}\uFF09\u3002\u7D42\u308F\u3063\u305F\u3089\u30B4\u30ED\u30B4\u30ED\u3057\u3066\u3082\u5927\u4E08\u592B\u3067\u3059\u3002" }
+  },
+  {
+    vi: { subject: "T\u1ED1i nay \u0103n g\xEC ch\u01B0a ngh\u0129 ra? \xD4n {due} th\u1EBB tr\u01B0\u1EDBc \u0111\xE3 \u{1F35C}", title: "M\xF3n khai v\u1ECB cho bu\u1ED5i t\u1ED1i c\u1EE7a {user}", cta: "D\xF9ng m\xF3n", body: "M\xF3n khai v\u1ECB h\xF4m nay: **{due} th\u1EBB t\u1EEB v\u1EF1ng**, g\u1ED3m {words}.\n\n\u0102n nhanh, kh\xF4ng b\xE9o, t\u1ED1t cho tr\xED nh\u1EDB. Poko \u0111\xE3 d\u1ECDn s\u1EB5n b\xE0n." },
+    en: { subject: "Not sure what's for dinner? Start with {due} cards \u{1F35C}", title: "An appetizer for {user}'s evening", cta: "Dig in", body: "Today's appetizer: **{due} flashcards**, featuring {words}.\n\nQuick, zero calories, great for your memory. Poko has set the table." },
+    ja: { subject: "\u4ECA\u591C\u306E\u3054\u306F\u3093\u3001\u6C7A\u307E\u3063\u3066\u306A\u3044\uFF1F\u307E\u305A\u306F{due}\u679A\u306E\u5FA9\u7FD2\u304B\u3089 \u{1F35C}", title: "{user}\u3055\u3093\u306E\u591C\u306E\u524D\u83DC", cta: "\u3044\u305F\u3060\u304D\u307E\u3059", body: "\u672C\u65E5\u306E\u524D\u83DC\uFF1A**\u5358\u8A9E\u30AB\u30FC\u30C9{due}\u679A**\uFF08{words}\uFF09\n\n\u3059\u3050\u98DF\u3079\u3089\u308C\u3066\u3001\u30AB\u30ED\u30EA\u30FC\u30BC\u30ED\u3001\u8A18\u61B6\u529B\u306B\u3082\u52B9\u304D\u307E\u3059\u3002\u30DD\u30B3\u304C\u30C6\u30FC\u30D6\u30EB\u3092\u7528\u610F\u3057\u307E\u3057\u305F\u3002" }
+  },
+  {
+    vi: { subject: "Ai \u0111\xF3 t\u1EEBng h\u1EE9a h\u1ECDc ti\u1EBFng Nh\u1EADt m\u1ED7i ng\xE0y\u2026 l\xE0 b\u1EA1n \u0111\xF3 \u{1F440}", title: "{user} c\xF2n nh\u1EDB l\u1EDDi h\u1EE9a kh\xF4ng?", cta: "Gi\u1EEF l\u1EDDi h\u1EE9a", body: "H\xF4m b\u1EA1n c\xE0i app, b\u1EA1n quy\u1EBFt t\xE2m l\u1EAFm. Poko v\u1EABn nh\u1EDB r\xF5.\n\n**{due} th\u1EBB** h\xF4m nay ({words}) \u0111ang ch\u1EDD b\u1EA1n gi\u1EEF l\u1EDDi. Ch\u1EC9 5 ph\xFAt th\xF4i." },
+    en: { subject: "Someone promised to study Japanese every day\u2026 that was you \u{1F440}", title: "{user}, remember that promise?", cta: "Keep my promise", body: "The day you installed the app, you were so determined. Poko remembers.\n\n**{due} cards** today ({words}) are waiting for you to keep your word. Just 5 minutes." },
+    ja: { subject: "\u6BCE\u65E5\u65E5\u672C\u8A9E\u3092\u52C9\u5F37\u3059\u308B\u3068\u7D04\u675F\u3057\u305F\u306E\u306F\u2026\u3042\u306A\u305F\u3067\u3059 \u{1F440}", title: "{user}\u3055\u3093\u3001\u3042\u306E\u7D04\u675F\u3092\u899A\u3048\u3066\u3044\u307E\u3059\u304B\uFF1F", cta: "\u7D04\u675F\u3092\u5B88\u308B", body: "\u30A2\u30D7\u30EA\u3092\u5165\u308C\u305F\u65E5\u3001\u3042\u306A\u305F\u306F\u3084\u308B\u6C17\u306B\u6E80\u3061\u3066\u3044\u307E\u3057\u305F\u3002\u30DD\u30B3\u306F\u3061\u3083\u3093\u3068\u899A\u3048\u3066\u3044\u307E\u3059\u3002\n\n\u4ECA\u65E5\u306E**{due}\u679A**\uFF08{words}\uFF09\u304C\u7D04\u675F\u3092\u5B88\u308B\u306E\u3092\u5F85\u3063\u3066\u3044\u307E\u3059\u3002\u305F\u3063\u305F5\u5206\u3067\u3059\u3002" }
+  }
+];
+var NAG = [
+  {
+    vi: { subject: "2 ti\u1EBFng tr\xF4i qua. V\u1EABn ch\u01B0a th\u1EA5y b\u1EA1n \u0111\xE2u.", title: "{user}, mail l\xFAc 8 gi\u1EDD b\u1EA1n \u0111\u1ECDc r\u1ED3i \u0111\xFAng kh\xF4ng?", cta: "M\u1EDF app ngay", body: "Poko \u0111\xE3 nh\u1EAFc l\xFAc 20h. Gi\u1EDD l\xE0 22h. App v\u1EABn ch\u01B0a \u0111\u01B0\u1EE3c m\u1EDF.\n\nC\xF2n 2 ti\u1EBFng tr\u01B0\u1EDBc n\u1EEDa \u0111\xEAm. M\u1EDF app, \xF4n 5 ph\xFAt, r\u1ED3i \u0111i ng\u1EE7 v\u1EDBi l\u01B0\u01A1ng t\xE2m trong s\u1EA1ch." },
+    en: { subject: "2 hours later. Still no sign of you.", title: "{user}, you did read the 8 PM email, right?", cta: "Open the app now", body: "Poko reminded you at 8 PM. It's 10 PM now. The app is still closed.\n\nTwo hours until midnight. Open the app, review for 5 minutes, then sleep with a clear conscience." },
+    ja: { subject: "\u3042\u308C\u304B\u30892\u6642\u9593\u3002\u307E\u3060\u59FF\u304C\u898B\u3048\u307E\u305B\u3093\u3002", title: "{user}\u3055\u3093\u300120\u6642\u306E\u30E1\u30FC\u30EB\u3001\u8AAD\u307F\u307E\u3057\u305F\u3088\u306D\uFF1F", cta: "\u4ECA\u3059\u3050\u30A2\u30D7\u30EA\u3092\u958B\u304F", body: "\u30DD\u30B3\u306F20\u6642\u306B\u304A\u77E5\u3089\u305B\u3057\u307E\u3057\u305F\u3002\u4ECA\u306F22\u6642\u3002\u30A2\u30D7\u30EA\u306F\u307E\u3060\u958B\u304B\u308C\u3066\u3044\u307E\u305B\u3093\u3002\n\n\u6DF1\u591C0\u6642\u307E\u3067\u3042\u30682\u6642\u9593\u3002\u30A2\u30D7\u30EA\u3092\u958B\u3044\u30665\u5206\u5FA9\u7FD2\u3057\u3001\u3059\u3063\u304D\u308A\u3057\u305F\u6C17\u6301\u3061\u3067\u5BDD\u307E\u3057\u3087\u3046\u3002" }
+  },
+  {
+    vi: { subject: "M\u1EE5c ti\xEAu JLPT c\u1EE7a b\u1EA1n \u0111ang kh\xF3c th\u1EA7m", title: "N\xF3i th\u1EADt nh\xE9, {user}", cta: "H\u1ECDc 5 ph\xFAt", body: 'Mu\u1ED1n \u0111\u1ED7 JLPT m\xE0 ng\xE0y n\xE0o c\u0169ng h\u1EB9n "mai h\u1ECDc" th\xEC c\xE1i "mai" \u0111\xF3 kh\xF4ng bao gi\u1EDD t\u1EDBi.\n\nH\xF4m nay b\u1EA1n ch\u01B0a h\u1ECDc ch\u1EEF n\xE0o. V\u1EABn c\xF2n k\u1ECBp. **5 ph\xFAt**, kh\xF4ng h\u01A1n.' },
+    en: { subject: "Your JLPT goal is quietly crying", title: "Let's be honest, {user}", cta: "Study 5 minutes", body: `Want to pass the JLPT but keep saying "tomorrow"? That tomorrow never comes.
+
+You haven't studied a single word today. There's still time. **5 minutes**, nothing more.` },
+    ja: { subject: "\u3042\u306A\u305F\u306EJLPT\u76EE\u6A19\u304C\u3053\u3063\u305D\u308A\u6CE3\u3044\u3066\u3044\u307E\u3059", title: "{user}\u3055\u3093\u3001\u6B63\u76F4\u306B\u8A00\u3044\u307E\u3059\u306D", cta: "5\u5206\u3060\u3051\u52C9\u5F37", body: "JLPT\u306B\u5408\u683C\u3057\u305F\u3044\u306E\u306B\u6BCE\u65E5\u300C\u660E\u65E5\u3084\u308B\u300D\u3002\u305D\u306E\u300C\u660E\u65E5\u300D\u306F\u6C38\u9060\u306B\u6765\u307E\u305B\u3093\u3002\n\n\u4ECA\u65E5\u306F\u307E\u30601\u8A9E\u3082\u52C9\u5F37\u3057\u3066\u3044\u307E\u305B\u3093\u3002\u307E\u3060\u9593\u306B\u5408\u3044\u307E\u3059\u3002**5\u5206**\u3060\u3051\u3002" }
+  },
+  {
+    vi: { subject: "H\xF4m nay b\u1EA1n b\u1ECF h\u1ECDc th\u1EADt \xE0?", title: "H\xF4m nay = 0 ph\xFAt ti\u1EBFng Nh\u1EADt", cta: "S\u1EEDa con s\u1ED1 0", body: "B\u1EA3ng th\xE0nh t\xEDch h\xF4m nay c\u1EE7a {user}: **0 th\u1EBB, 0 ph\xFAt, 0 t\u1EEB m\u1EDBi**.\n\nS\u1ED1 0 tr\xF2n tr\u1ECBa th\u1EADt, nh\u01B0ng ch\u01B0a ai \u0111\u1ED7 JLPT nh\u1EDD n\xF3 c\u1EA3. S\u1EEDa l\u1EA1i tr\u01B0\u1EDBc 0 gi\u1EDD \u0111i." },
+    en: { subject: "Are you really skipping today?", title: "Today = 0 minutes of Japanese", cta: "Fix the zero", body: "{user}'s scoreboard today: **0 cards, 0 minutes, 0 new words**.\n\nA lovely round zero, but nobody ever passed the JLPT with it. Fix it before midnight." },
+    ja: { subject: "\u4ECA\u65E5\u3001\u672C\u5F53\u306B\u30B5\u30DC\u308A\u307E\u3059\u304B\uFF1F", title: "\u4ECA\u65E5\u306E\u65E5\u672C\u8A9E\uFF1D0\u5206", cta: "0\u3092\u66F8\u304D\u63DB\u3048\u308B", body: "{user}\u3055\u3093\u306E\u4ECA\u65E5\u306E\u6210\u7E3E\uFF1A**\u30AB\u30FC\u30C90\u679A\u30010\u5206\u3001\u65B0\u3057\u3044\u5358\u8A9E0\u8A9E**\n\n\u304D\u308C\u3044\u306A0\u3067\u3059\u304C\u30010\u3067JLPT\u306B\u5408\u683C\u3057\u305F\u4EBA\u306F\u3044\u307E\u305B\u3093\u30020\u6642\u307E\u3067\u306B\u66F8\u304D\u63DB\u3048\u307E\u3057\u3087\u3046\u3002" }
+  },
+  {
+    vi: { subject: "L\u1EDDi nh\u1EAFc cu\u1ED1i c\xF9ng c\u1EE7a h\xF4m nay \u23F0", title: "\u0110\xE2y l\xE0 l\u1EA7n nh\u1EAFc cu\u1ED1i, {user}", cta: "Ch\u1ECDn h\u1ECDc", body: "T\u1ED1i nay Poko kh\xF4ng g\u1EEDi th\xEAm mail n\xE0o n\u1EEFa. Quy\u1EBFt \u0111\u1ECBnh l\xE0 \u1EDF b\u1EA1n.\n\nM\u1ED9t l\xE0 m\u1EDF app \xF4n 5 ph\xFAt. Hai l\xE0 \u0111\u1EC3 t\u1EEB v\u1EF1ng r\u01A1i r\u1EE5ng th\xEAm m\u1ED9t ng\xE0y. Ch\u1ECDn \u0111i." },
+    en: { subject: "Today's final reminder \u23F0", title: "This is the last reminder, {user}", cta: "Choose to study", body: "Poko won't send any more emails tonight. It's your call.\n\nOption one: open the app for 5 minutes. Option two: let your vocabulary fade for another day. Choose." },
+    ja: { subject: "\u672C\u65E5\u6700\u5F8C\u306E\u30EA\u30DE\u30A4\u30F3\u30C0\u30FC \u23F0", title: "{user}\u3055\u3093\u3001\u3053\u308C\u304C\u6700\u5F8C\u306E\u304A\u77E5\u3089\u305B\u3067\u3059", cta: "\u52C9\u5F37\u3092\u9078\u3076", body: "\u4ECA\u591C\u306F\u3082\u3046\u30E1\u30FC\u30EB\u3092\u9001\u308A\u307E\u305B\u3093\u3002\u6C7A\u3081\u308B\u306E\u306F\u3042\u306A\u305F\u3067\u3059\u3002\n\n\u30A2\u30D7\u30EA\u3092\u958B\u3044\u30665\u5206\u5FA9\u7FD2\u3059\u308B\u304B\u3001\u5358\u8A9E\u3092\u3082\u30461\u65E5\u5FD8\u308C\u3066\u3044\u304F\u304B\u3002\u3055\u3042\u3001\u9078\u3093\u3067\u304F\u3060\u3055\u3044\u3002" }
+  },
+  {
+    vi: { subject: "Ng\u01B0\u1EDDi kh\xE1c \u0111ang h\u1ECDc. C\xF2n b\u1EA1n?", title: "Trong l\xFAc b\u1EA1n l\u01B0\u1EDBt \u0111i\u1EC7n tho\u1EA1i\u2026", cta: "M\u1EDF app, b\u1EB1ng h\u1ECD", body: "\u2026h\xE0ng ngh\xECn ng\u01B0\u1EDDi thi JLPT c\xF9ng \u0111\u1EE3t v\u1EDBi b\u1EA1n v\u1EEBa \xF4n xong b\xE0i h\xF4m nay.\n\nH\u1ECD kh\xF4ng gi\u1ECFi h\u01A1n b\u1EA1n. H\u1ECD ch\u1EC9 **ch\u1ECBu m\u1EDF app**. B\u1EA1n c\u0169ng l\xE0m \u0111\u01B0\u1EE3c, ngay b\xE2y gi\u1EDD." },
+    en: { subject: "Others are studying. And you?", title: "While you were scrolling\u2026", cta: "Catch up with them", body: "\u2026thousands of people taking the same JLPT as you just finished today's review.\n\nThey're not smarter than you. They just **opened the app**. You can too, right now." },
+    ja: { subject: "\u307F\u3093\u306A\u52C9\u5F37\u3057\u3066\u3044\u307E\u3059\u3002\u3042\u306A\u305F\u306F\uFF1F", title: "\u3042\u306A\u305F\u304C\u30B9\u30DE\u30DB\u3092\u773A\u3081\u3066\u3044\u308B\u9593\u306B\u2026", cta: "\u30A2\u30D7\u30EA\u3092\u958B\u3044\u3066\u8FFD\u3044\u3064\u304F", body: "\u2026\u540C\u3058JLPT\u3092\u53D7\u3051\u308B\u4F55\u5343\u4EBA\u3082\u306E\u4EBA\u304C\u4ECA\u65E5\u306E\u5FA9\u7FD2\u3092\u7D42\u3048\u307E\u3057\u305F\u3002\n\n\u5F7C\u3089\u304C\u3042\u306A\u305F\u3088\u308A\u512A\u79C0\u306A\u308F\u3051\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002**\u30A2\u30D7\u30EA\u3092\u958B\u3044\u305F\u3060\u3051**\u3067\u3059\u3002\u3042\u306A\u305F\u306B\u3082\u3067\u304D\u307E\u3059\u3001\u4ECA\u3059\u3050\u3002" }
+  },
+  {
+    vi: { subject: 'Th\xF4i \u0111\u1EEBng "\u0111\u1EC3 mai", mai c\u0169ng y chang', title: '{user}, "\u0111\u1EC3 mai" l\xE0 c\xE1i b\u1EABy', cta: "Ph\xE1 v\xF2ng l\u1EB7p", body: "H\xF4m qua \u0111\u1EC3 mai. H\xF4m nay l\u1EA1i \u0111\u1EC3 mai. Mai ch\u1EAFc c\u0169ng \u0111\u1EC3 mai n\u1ED1t.\n\nPh\xE1 v\xF2ng l\u1EB7p n\xE0y \u0111i: m\u1EDF app, \xF4n **\u0111\xFAng 5 ph\xFAt**, xong t\u1EAFt m\xE1y \u0111i ng\u1EE7." },
+    en: { subject: `Stop saying "tomorrow", it'll be the same`, title: '{user}, "tomorrow" is a trap', cta: "Break the loop", body: "Yesterday: tomorrow. Today: tomorrow again. Tomorrow: probably tomorrow too.\n\nBreak the loop: open the app, review for **exactly 5 minutes**, then go to bed." },
+    ja: { subject: "\u300C\u660E\u65E5\u3084\u308B\u300D\u306F\u3082\u3046\u3084\u3081\u3088\u3046\u3001\u660E\u65E5\u3082\u540C\u3058\u3060\u304B\u3089", title: "{user}\u3055\u3093\u3001\u300C\u660E\u65E5\u3084\u308B\u300D\u306F\u7F60\u3067\u3059", cta: "\u30EB\u30FC\u30D7\u3092\u65AD\u3061\u5207\u308B", body: "\u6628\u65E5\u3082\u660E\u65E5\u3084\u308B\u3002\u4ECA\u65E5\u3082\u660E\u65E5\u3084\u308B\u3002\u660E\u65E5\u3082\u304D\u3063\u3068\u660E\u65E5\u3084\u308B\u3002\n\n\u3053\u306E\u30EB\u30FC\u30D7\u3092\u65AD\u3061\u5207\u308A\u307E\u3057\u3087\u3046\u3002\u30A2\u30D7\u30EA\u3092\u958B\u3044\u3066**\u3074\u3063\u305F\u308A5\u5206**\u5FA9\u7FD2\u3057\u305F\u3089\u3001\u5BDD\u3066OK\u3067\u3059\u3002" }
+  },
+  {
+    vi: { subject: "Poko gi\u1EADn r\u1ED3i \u0111\xF3 \u{1F624}", title: "Poko quay m\u1EB7t v\xE0o t\u01B0\u1EDDng r\u1ED3i", cta: "D\u1ED7 Poko", body: "Nh\u1EAFc l\u1EA7n m\u1ED9t, b\u1EA1n l\u01A1. Gi\u1EDD l\xE0 l\u1EA7n hai.\n\nPoko ch\u1EC9 h\u1EBFt gi\u1EADn khi th\u1EA5y b\u1EA1n \xF4n b\xE0i tr\u01B0\u1EDBc n\u1EEDa \u0111\xEAm. 5 ph\xFAt th\xF4i m\xE0, \u0111\u1EEBng \u0111\u1EC3 em n\xF3 bu\u1ED3n." },
+    en: { subject: "Poko is mad now \u{1F624}", title: "Poko is facing the wall", cta: "Cheer Poko up", body: "First reminder: ignored. This is the second.\n\nPoko will only forgive you after a review before midnight. It's just 5 minutes, don't leave Poko sulking." },
+    ja: { subject: "\u30DD\u30B3\u304C\u6012\u3063\u3066\u3044\u307E\u3059 \u{1F624}", title: "\u30DD\u30B3\u304C\u58C1\u306E\u307B\u3046\u3092\u5411\u3044\u3066\u3057\u307E\u3044\u307E\u3057\u305F", cta: "\u30DD\u30B3\u3092\u306A\u3060\u3081\u308B", body: "1\u56DE\u76EE\u306E\u304A\u77E5\u3089\u305B\u306F\u30B9\u30EB\u30FC\u3055\u308C\u307E\u3057\u305F\u3002\u3053\u308C\u304C2\u56DE\u76EE\u3067\u3059\u3002\n\n\u6DF1\u591C0\u6642\u307E\u3067\u306B\u5FA9\u7FD2\u3059\u308C\u3070\u3001\u30DD\u30B3\u306F\u6A5F\u5ACC\u3092\u76F4\u3057\u307E\u3059\u3002\u305F\u3063\u305F5\u5206\u3001\u60B2\u3057\u307E\u305B\u306A\u3044\u3067\u3042\u3052\u3066\u304F\u3060\u3055\u3044\u3002" }
+  }
+];
+var variants = (prefix, list, label, group, vars) => Object.fromEntries(list.map((text2, i) => [`${prefix}_${i + 1}`, { label: `${label} \xB7 b\u1EA3n ${i + 1}`, group, path: "/", vars, text: text2 }]));
 var MAIL_DEFS = {
   welcome: { label: "Ch\xE0o m\u1EEBng", group: "T\xE0i kho\u1EA3n", path: "/", vars: COMMON, text: {
-    vi: { subject: "Ch\xE0o m\u1EEBng {user} \u0111\u1EBFn v\u1EDBi Nihongo \u{1F38C}", title: "Ch\xE0o m\u1EEBng {user}!", cta: "B\u1EAFt \u0111\u1EA7u h\u1ECDc", body: "C\u1EA3m \u01A1n b\u1EA1n \u0111\xE3 tham gia Nihongo. H\xE3y b\u1EAFt \u0111\u1EA7u v\u1EDBi 3 b\u01B0\u1EDBc \u0111\u01A1n gi\u1EA3n:\n\n- Ch\u1ECDn tr\xECnh \u0111\u1ED9 m\u1EE5c ti\xEAu (N5\u2013N1 ho\u1EB7c C\xF4ng s\u1EDF).\n- \xD4n th\u1EBB t\u1EEB v\u1EF1ng h\xF4m nay \u1EDF trang ch\u1EE7, ch\u1EC9 v\xE0i ph\xFAt m\u1ED7i ng\xE0y.\n- Th\u1EED **luy\u1EC7n d\u1ECBch c\xE2u** \u0111\u1EC3 AI ch\u1EA5m \u0111i\u1EC3m cho b\u1EA1n.\n\nCh\xFAc b\u1EA1n h\u1ECDc vui v\xE0 \u0111\u1EC1u \u0111\u1EB7n!" },
-    en: { subject: "Welcome to Nihongo, {user} \u{1F38C}", title: "Welcome, {user}!", cta: "Start learning", body: "Thanks for joining Nihongo. Get started in 3 easy steps:\n\n- Pick your target level (N5\u2013N1 or Business).\n- Review today's vocabulary cards on the home page, just a few minutes a day.\n- Try **sentence translation** and let AI grade it.\n\nHappy learning!" },
-    ja: { subject: "{user}\u3055\u3093\u3001Nihongo\u3078\u3088\u3046\u3053\u305D \u{1F38C}", title: "{user}\u3055\u3093\u3001\u3088\u3046\u3053\u305D\uFF01", cta: "\u5B66\u7FD2\u3092\u59CB\u3081\u308B", body: "Nihongo\u306B\u3054\u767B\u9332\u3044\u305F\u3060\u304D\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\u3002\u307E\u305A\u306F3\u3064\u306E\u30B9\u30C6\u30C3\u30D7\u304B\u3089\u59CB\u3081\u307E\u3057\u3087\u3046\u3002\n\n- \u76EE\u6A19\u30EC\u30D9\u30EB\uFF08N5\u301CN1\u307E\u305F\u306F\u30D3\u30B8\u30CD\u30B9\uFF09\u3092\u9078\u3076\n- \u30DB\u30FC\u30E0\u753B\u9762\u3067\u4ECA\u65E5\u306E\u5358\u8A9E\u30AB\u30FC\u30C9\u3092\u5FA9\u7FD2\u3059\u308B\uFF081\u65E5\u6570\u5206\u3067OK\uFF09\n- **\u7FFB\u8A33\u7DF4\u7FD2**\u3067AI\u306E\u63A1\u70B9\u3092\u53D7\u3051\u3066\u307F\u308B\n\n\u697D\u3057\u304F\u7D9A\u3051\u3066\u3044\u304D\u307E\u3057\u3087\u3046\uFF01" }
+    vi: { subject: "Ch\xE0o {user}, Poko \u0111\xE3 ch\u1EDD b\u1EA1n l\xE2u l\u1EAFm r\u1ED3i \u{1F38C}", title: "Ch\xE0o m\u1EEBng {user} \u0111\u1EBFn v\u1EDBi PokoNihongo!", cta: "B\u1EAFt \u0111\u1EA7u bu\u1ED5i h\u1ECDc \u0111\u1EA7u ti\xEAn", body: "T\u1EEB h\xF4m nay, Poko s\u1EBD l\xE0 b\u1EA1n h\u1ECDc (v\xE0 l\xE0 ng\u01B0\u1EDDi nh\u1EAFc b\xE0i h\u01A1i l\u1EAFm m\u1ED3m) c\u1EE7a b\u1EA1n.\n\n- Ch\u1ECDn tr\xECnh \u0111\u1ED9 m\u1EE5c ti\xEAu: N5\u2013N1 ho\u1EB7c C\xF4ng s\u1EDF.\n- M\u1ED7i ng\xE0y \xF4n v\xE0i th\u1EBB t\u1EEB v\u1EF1ng \u1EDF trang ch\u1EE7, ch\u1EC9 5 ph\xFAt.\n- Th\u1EED **luy\u1EC7n d\u1ECBch c\xE2u** \u0111\u1EC3 AI ch\u1EA5m \u0111i\u1EC3m.\n\nH\u1ECDc \u0111\u1EC1u m\u1ED7i ng\xE0y th\u1EAFng h\u1ECDc d\u1ED3n c\u1EA3 tu\u1EA7n. B\u1EAFt \u0111\u1EA7u th\xF4i!" },
+    en: { subject: "Hi {user}, Poko has been waiting for you \u{1F38C}", title: "Welcome to PokoNihongo, {user}!", cta: "Start your first lesson", body: "From today, Poko is your study buddy (and slightly nagging reminder).\n\n- Pick your target level: N5\u2013N1 or Business.\n- Review a few flashcards on the home page every day, just 5 minutes.\n- Try **sentence translation** and let AI grade you.\n\nA little every day beats cramming once a week. Let's go!" },
+    ja: { subject: "{user}\u3055\u3093\u3001\u30DD\u30B3\u304C\u305A\u3063\u3068\u5F85\u3063\u3066\u3044\u307E\u3057\u305F \u{1F38C}", title: "{user}\u3055\u3093\u3001PokoNihongo\u3078\u3088\u3046\u3053\u305D\uFF01", cta: "\u6700\u521D\u306E\u30EC\u30C3\u30B9\u30F3\u3092\u59CB\u3081\u308B", body: "\u4ECA\u65E5\u304B\u3089\u30DD\u30B3\u304C\u3042\u306A\u305F\u306E\u52C9\u5F37\u4EF2\u9593\uFF08\u305D\u3057\u3066\u5C11\u3057\u53E3\u3046\u308B\u3055\u3044\u30EA\u30DE\u30A4\u30F3\u30C0\u30FC\uFF09\u3067\u3059\u3002\n\n- \u76EE\u6A19\u30EC\u30D9\u30EB\u3092\u9078\u3076\uFF1AN5\u301CN1\u307E\u305F\u306F\u30D3\u30B8\u30CD\u30B9\n- \u6BCE\u65E5\u30DB\u30FC\u30E0\u3067\u5358\u8A9E\u30AB\u30FC\u30C9\u3092\u5C11\u3057\u5FA9\u7FD2\uFF085\u5206\u3067OK\uFF09\n- **\u7FFB\u8A33\u7DF4\u7FD2**\u3067AI\u306E\u63A1\u70B9\u3092\u53D7\u3051\u3066\u307F\u308B\n\n\u6BCE\u65E5\u5C11\u3057\u305A\u3064\u304C\u3001\u90311\u56DE\u306E\u8A70\u3081\u8FBC\u307F\u306B\u52DD\u3061\u307E\u3059\u3002\u3055\u3042\u3001\u59CB\u3081\u307E\u3057\u3087\u3046\uFF01" }
   } },
-  review: { label: "Nh\u1EAFc \xF4n h\u1EB1ng ng\xE0y", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "due", "words"], text: {
-    vi: { subject: "H\xF4m nay b\u1EA1n c\xF2n {due} th\u1EBB c\u1EA7n \xF4n", title: "{user} \u01A1i, \u0111\u1EBFn gi\u1EDD \xF4n b\xE0i r\u1ED3i!", cta: "\xD4n ngay", body: "B\u1EA1n c\xF3 **{due} th\u1EBB** \u0111\u1EBFn h\u1EA1n \xF4n h\xF4m nay.\n\nV\xED d\u1EE5: {words}\n\n\xD4n \u0111\xFAng h\u1EA1n gi\xFAp nh\u1EDB l\xE2u h\u01A1n nhi\u1EC1u so v\u1EDBi h\u1ECDc d\u1ED3n." },
-    en: { subject: "You have {due} cards to review today", title: "Time to review, {user}!", cta: "Review now", body: "You have **{due} cards** due for review today.\n\nFor example: {words}\n\nReviewing on time helps you remember far longer than cramming." },
-    ja: { subject: "\u4ECA\u65E5\u306E\u5FA9\u7FD2\u30AB\u30FC\u30C9\u304C{due}\u679A\u3042\u308A\u307E\u3059", title: "{user}\u3055\u3093\u3001\u5FA9\u7FD2\u306E\u6642\u9593\u3067\u3059\uFF01", cta: "\u4ECA\u3059\u3050\u5FA9\u7FD2", body: "\u4ECA\u65E5\u5FA9\u7FD2\u3059\u308B\u30AB\u30FC\u30C9\u304C**{due}\u679A**\u3042\u308A\u307E\u3059\u3002\n\n\u4F8B\uFF1A{words}\n\n\u671F\u9650\u3069\u304A\u308A\u306B\u5FA9\u7FD2\u3059\u308B\u3068\u3001\u307E\u3068\u3081\u3066\u52C9\u5F37\u3059\u308B\u3088\u308A\u305A\u3063\u3068\u9577\u304F\u899A\u3048\u3089\u308C\u307E\u3059\u3002" }
+  ...variants("remind", REMIND, "Nh\u1EAFc h\u1ECDc 20h", "Nh\u1EAFc h\u1ECDc 20h", [...COMMON, "due", "words"]),
+  ...variants("nag", NAG, "Nh\u1EAFc l\u1EA7n 2 l\xFAc 22h", "Nh\u1EAFc h\u1ECDc 22h", COMMON),
+  streak: { label: "Chu\u1ED7i s\u1EAFp m\u1EA5t (20h)", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "streak", "due"], text: {
+    vi: { subject: "\u{1F525} Chu\u1ED7i {streak} ng\xE0y \u0111ang th\u1EDF oxy", title: "{user}, chu\u1ED7i {streak} ng\xE0y s\u1EAFp t\u1EAFt th\u1EDF!", cta: "C\u1EE9u chu\u1ED7i ngay", body: "B\u1EA1n m\u1EA5t **{streak} ng\xE0y** \u0111\u1EC3 x\xE2y chu\u1ED7i n\xE0y, v\xE0 ch\u1EC9 c\u1EA7n m\u1ED9t t\u1ED1i l\u01B0\u1EDDi l\xE0 n\xF3 bay m\xE0u.\n\nH\xF4m nay b\u1EA1n ch\u01B0a h\u1ECDc. \xD4n v\xE0i th\u1EBB tr\u01B0\u1EDBc n\u1EEDa \u0111\xEAm l\xE0 chu\u1ED7i s\u1ED1ng ti\u1EBFp. \u0110ang c\xF3 {due} th\u1EBB ch\u1EDD b\u1EA1n." },
+    en: { subject: "\u{1F525} Your {streak}-day streak is on life support", title: "{user}, your {streak}-day streak is gasping!", cta: "Save my streak", body: "It took you **{streak} days** to build this streak, and one lazy evening to lose it.\n\nYou haven't studied today. Review a few cards before midnight and it lives on. {due} cards are waiting." },
+    ja: { subject: "\u{1F525} {streak}\u65E5\u9023\u7D9A\u8A18\u9332\u304C\u866B\u306E\u606F\u3067\u3059", title: "{user}\u3055\u3093\u3001{streak}\u65E5\u9023\u7D9A\u304C\u6D88\u3048\u305D\u3046\u3067\u3059\uFF01", cta: "\u8A18\u9332\u3092\u6551\u3046", body: "\u3053\u306E\u8A18\u9332\u3092\u4F5C\u308B\u306E\u306B**{streak}\u65E5**\u304B\u304B\u308A\u307E\u3057\u305F\u304C\u3001\u5931\u3046\u306E\u306F\u30B5\u30DC\u3063\u305F\u4E00\u6669\u3060\u3051\u3067\u5341\u5206\u3067\u3059\u3002\n\n\u4ECA\u65E5\u306F\u307E\u3060\u5B66\u7FD2\u3057\u3066\u3044\u307E\u305B\u3093\u30020\u6642\u307E\u3067\u306B\u6570\u679A\u5FA9\u7FD2\u3059\u308C\u3070\u8A18\u9332\u306F\u7D9A\u304D\u307E\u3059\u3002{due}\u679A\u304C\u5F85\u3063\u3066\u3044\u307E\u3059\u3002" }
   } },
-  streak: { label: "C\u1EA3nh b\xE1o m\u1EA5t chu\u1ED7i", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "streak", "due"], text: {
-    vi: { subject: "\u{1F525} Chu\u1ED7i {streak} ng\xE0y s\u1EAFp m\u1EA5t!", title: "\u0110\u1EEBng \u0111\u1EC3 m\u1EA5t chu\u1ED7i {streak} ng\xE0y, {user}!", cta: "Gi\u1EEF chu\u1ED7i ngay", body: "H\xF4m nay b\u1EA1n ch\u01B0a h\u1ECDc. Ch\u1EC9 c\u1EA7n \xF4n v\xE0i th\u1EBB tr\u01B0\u1EDBc n\u1EEDa \u0111\xEAm l\xE0 gi\u1EEF \u0111\u01B0\u1EE3c chu\u1ED7i **{streak} ng\xE0y**.\n\nB\u1EA1n \u0111ang c\xF3 {due} th\u1EBB \u0111\u1EBFn h\u1EA1n." },
-    en: { subject: "\u{1F525} Your {streak}-day streak is at risk!", title: "Keep your {streak}-day streak, {user}!", cta: "Save my streak", body: "You haven't studied today. Review a few cards before midnight to keep your **{streak}-day** streak.\n\nYou have {due} cards due." },
-    ja: { subject: "\u{1F525} {streak}\u65E5\u9023\u7D9A\u8A18\u9332\u304C\u9014\u5207\u308C\u305D\u3046\u3067\u3059\uFF01", title: "{user}\u3055\u3093\u3001{streak}\u65E5\u9023\u7D9A\u3092\u5B88\u308A\u307E\u3057\u3087\u3046\uFF01", cta: "\u8A18\u9332\u3092\u5B88\u308B", body: "\u4ECA\u65E5\u306F\u307E\u3060\u5B66\u7FD2\u3057\u3066\u3044\u307E\u305B\u3093\u3002\u6DF1\u591C0\u6642\u307E\u3067\u306B\u6570\u679A\u5FA9\u7FD2\u3059\u308C\u3070**{streak}\u65E5\u9023\u7D9A**\u3092\u5B88\u308C\u307E\u3059\u3002\n\n\u671F\u9650\u306E\u30AB\u30FC\u30C9\u304C{due}\u679A\u3042\u308A\u307E\u3059\u3002" }
+  streak_lost: { label: "\u0110\xE3 m\u1EA5t chu\u1ED7i", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "streak"], text: {
+    vi: { subject: "Chu\u1ED7i {streak} ng\xE0y c\u1EE7a b\u1EA1n v\u1EEBa ra \u0111i. Th\xE0nh k\xEDnh ph\xE2n \u01B0u. \u{1F56F}\uFE0F", title: "V\u0129nh bi\u1EC7t chu\u1ED7i {streak} ng\xE0y", cta: "X\xE2y l\u1EA1i t\u1EEB ng\xE0y 1", body: "{user} th\xE2n m\u1EBFn, chu\u1ED7i **{streak} ng\xE0y** \u0111\xE3 ra \u0111i \u0111\xEAm qua, h\u01B0\u1EDFng d\u01B0\u01A1ng {streak} ng\xE0y. Nguy\xEAn nh\xE2n: ch\u1EE7 nh\xE2n b\u1EADn\u2026 l\u01B0\u1EDBt \u0111i\u1EC7n tho\u1EA1i.\n\nPoko \u0111\xE3 kh\xF3c. Nh\u01B0ng tin t\u1ED1t l\xE0 chu\u1ED7i m\u1EDBi c\xF3 th\u1EC3 b\u1EAFt \u0111\u1EA7u ngay h\xF4m nay. \u0110\u1EEBng \u0111\u1EC3 n\xF3 ch\u1EBFt y\u1EC3u l\u1EA7n n\u1EEFa nh\xE9." },
+    en: { subject: "Your {streak}-day streak passed away. Our condolences. \u{1F56F}\uFE0F", title: "RIP, {streak}-day streak", cta: "Start again from day 1", body: "Dear {user}, your **{streak}-day** streak passed away last night, aged {streak} days. Cause of death: its owner was busy\u2026 scrolling.\n\nPoko cried. The good news: a new streak can start today. Try not to let this one die young too." },
+    ja: { subject: "{streak}\u65E5\u9023\u7D9A\u8A18\u9332\u304C\u6C38\u7720\u3057\u307E\u3057\u305F\u3002\u3054\u51A5\u798F\u3092\u304A\u7948\u308A\u3057\u307E\u3059 \u{1F56F}\uFE0F", title: "\u3055\u3088\u3046\u306A\u3089\u3001{streak}\u65E5\u9023\u7D9A\u8A18\u9332", cta: "1\u65E5\u76EE\u304B\u3089\u3084\u308A\u76F4\u3059", body: "{user}\u3055\u3093\u3001**{streak}\u65E5**\u7D9A\u3044\u305F\u8A18\u9332\u304C\u6628\u591C\u3001\u4EAB\u5E74{streak}\u65E5\u3067\u6C38\u7720\u3057\u307E\u3057\u305F\u3002\u6B7B\u56E0\uFF1A\u6301\u3061\u4E3B\u304C\u30B9\u30DE\u30DB\u306B\u5922\u4E2D\u3060\u3063\u305F\u3053\u3068\u3002\n\n\u30DD\u30B3\u306F\u6CE3\u304D\u307E\u3057\u305F\u3002\u3067\u3082\u65B0\u3057\u3044\u8A18\u9332\u306F\u4ECA\u65E5\u304B\u3089\u59CB\u3081\u3089\u308C\u307E\u3059\u3002\u4ECA\u5EA6\u306F\u65E9\u6B7B\u306B\u3055\u305B\u306A\u3044\u3067\u304F\u3060\u3055\u3044\u306D\u3002" }
   } },
-  weekly: { label: "T\u1ED5ng k\u1EBFt tu\u1EA7n", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "days", "streak", "learned", "due_tomorrow", "balance"], text: {
-    vi: { subject: "T\u1ED5ng k\u1EBFt tu\u1EA7n: {days}/7 ng\xE0y h\u1ECDc", title: "Tu\u1EA7n n\xE0y c\u1EE7a {user}", cta: "H\u1ECDc ti\u1EBFp", body: "- S\u1ED1 ng\xE0y h\u1ECDc: **{days}/7**\n- Chu\u1ED7i hi\u1EC7n t\u1EA1i: **{streak} ng\xE0y**\n- T\u1ED5ng t\u1EEB \u0111\xE3 h\u1ECDc: **{learned}**\n- Th\u1EBB c\u1EA7n \xF4n ng\xE0y mai: **{due_tomorrow}**\n- S\u1ED1 d\u01B0 v\xED: **{balance}**\n\nGi\u1EEF nh\u1ECBp n\xE0y cho tu\u1EA7n sau nh\xE9!" },
-    en: { subject: "Your week: {days}/7 study days", title: "{user}'s week in review", cta: "Keep learning", body: "- Study days: **{days}/7**\n- Current streak: **{streak} days**\n- Words learned: **{learned}**\n- Cards due tomorrow: **{due_tomorrow}**\n- Wallet balance: **{balance}**\n\nKeep the momentum going next week!" },
-    ja: { subject: "\u4ECA\u9031\u306E\u307E\u3068\u3081\uFF1A\u5B66\u7FD2{days}/7\u65E5", title: "{user}\u3055\u3093\u306E\u4ECA\u9031\u306E\u5B66\u7FD2", cta: "\u5B66\u7FD2\u3092\u7D9A\u3051\u308B", body: "- \u5B66\u7FD2\u65E5\u6570\uFF1A**{days}/7\u65E5**\n- \u9023\u7D9A\u8A18\u9332\uFF1A**{streak}\u65E5**\n- \u5B66\u7FD2\u3057\u305F\u5358\u8A9E\uFF1A**{learned}\u8A9E**\n- \u660E\u65E5\u306E\u5FA9\u7FD2\u30AB\u30FC\u30C9\uFF1A**{due_tomorrow}\u679A**\n- \u30A6\u30A9\u30EC\u30C3\u30C8\u6B8B\u9AD8\uFF1A**{balance}**\n\n\u6765\u9031\u3082\u3053\u306E\u8ABF\u5B50\u3067\u9811\u5F35\u308A\u307E\u3057\u3087\u3046\uFF01" }
+  absent: { label: "V\u1EAFng 3 ng\xE0y", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "days"], text: {
+    vi: { subject: "{days} ng\xE0y r\u1ED3i \u0111\xF3. B\u1EA1n \u0111i \u0111\xE2u m\u1EA5t ti\xEAu v\u1EADy? \u{1F50D}", title: "Poko \u0111ang d\xE1n th\xF4ng b\xE1o t\xECm ng\u01B0\u1EDDi", cta: "B\xE1o l\xE0 m\xECnh v\u1EABn \u1ED5n", body: "**T\xCCM NG\u01AF\u1EDCI TH\u1EA4T L\u1EA0C:** {user}, m\u1EA5t t\xEDch **{days} ng\xE0y** kh\u1ECFi app h\u1ECDc ti\u1EBFng Nh\u1EADt. \u0110\u1EB7c \u0111i\u1EC3m nh\u1EADn d\u1EA1ng: t\u1EEBng r\u1EA5t quy\u1EBFt t\xE2m thi JLPT.\n\nAi th\u1EA5y xin nh\u1EAFn b\u1EA1n \u1EA5y m\u1EDF app \xF4n 5 ph\xFAt. T\u1EEB v\u1EF1ng \u0111ang r\u01A1i r\u1EE5ng t\u1EEBng ng\xE0y." },
+    en: { subject: "{days} days already. Where did you go? \u{1F50D}", title: 'Poko is putting up "missing" posters', cta: "Tell Poko I'm fine", body: "**MISSING PERSON:** {user}, absent from their Japanese app for **{days} days**. Distinguishing feature: was once very determined to pass the JLPT.\n\nIf found, please tell them to open the app for 5 minutes. Their vocabulary is fading by the day." },
+    ja: { subject: "\u3082\u3046{days}\u65E5\u3067\u3059\u3002\u3069\u3053\u3078\u884C\u3063\u3066\u3057\u307E\u3063\u305F\u306E\uFF1F\u{1F50D}", title: "\u30DD\u30B3\u304C\u5C0B\u306D\u4EBA\u306E\u30DD\u30B9\u30BF\u30FC\u3092\u8CBC\u3063\u3066\u3044\u307E\u3059", cta: "\u5143\u6C17\u3060\u3068\u77E5\u3089\u305B\u308B", body: "**\u5C0B\u306D\u4EBA\uFF1A**{user}\u3055\u3093\u3002\u65E5\u672C\u8A9E\u30A2\u30D7\u30EA\u304B\u3089**{days}\u65E5\u9593**\u884C\u65B9\u4E0D\u660E\u3002\u7279\u5FB4\uFF1A\u304B\u3064\u3066JLPT\u5408\u683C\u306B\u71C3\u3048\u3066\u3044\u305F\u3002\n\n\u898B\u304B\u3051\u305F\u65B9\u306F\u30015\u5206\u3060\u3051\u30A2\u30D7\u30EA\u3092\u958B\u304F\u3088\u3046\u4F1D\u3048\u3066\u304F\u3060\u3055\u3044\u3002\u5358\u8A9E\u304C\u65E5\u306B\u65E5\u306B\u5FD8\u308C\u3089\u308C\u3066\u3044\u307E\u3059\u3002" }
   } },
   winback: { label: "G\u1ECDi quay l\u1EA1i (7 ng\xE0y)", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "days"], text: {
-    vi: { subject: "L\xE2u r\u1ED3i kh\xF4ng g\u1EB7p b\u1EA1n \u{1F44B}", title: "{user} \u01A1i, Shiba nh\u1EDB b\u1EA1n!", cta: "Quay l\u1EA1i h\u1ECDc", body: "\u0110\xE3 **{days} ng\xE0y** b\u1EA1n ch\u01B0a quay l\u1EA1i. T\u1EEB v\u1EF1ng \u0111\xE3 h\u1ECDc s\u1EBD phai d\u1EA7n n\u1EBFu kh\xF4ng \xF4n.\n\nD\xE0nh 5 ph\xFAt h\xF4m nay \u0111\u1EC3 \xF4n nh\u1EEFng th\u1EBB quan tr\u1ECDng nh\u1EA5t nh\xE9." },
-    en: { subject: "We miss you \u{1F44B}", title: "Shiba misses you, {user}!", cta: "Come back", body: "It's been **{days} days** since your last visit. Words you learned will fade without review.\n\nSpend just 5 minutes today on your most important cards." },
-    ja: { subject: "\u304A\u4E45\u3057\u3076\u308A\u3067\u3059 \u{1F44B}", title: "{user}\u3055\u3093\u3001\u67F4\u72AC\u304C\u5F85\u3063\u3066\u3044\u307E\u3059\uFF01", cta: "\u5B66\u7FD2\u306B\u623B\u308B", body: "\u6700\u5F8C\u306E\u5B66\u7FD2\u304B\u3089**{days}\u65E5**\u7D4C\u3061\u307E\u3057\u305F\u3002\u5FA9\u7FD2\u3057\u306A\u3044\u3068\u899A\u3048\u305F\u5358\u8A9E\u306F\u5C11\u3057\u305A\u3064\u5FD8\u308C\u3066\u3057\u307E\u3044\u307E\u3059\u3002\n\n\u4ECA\u65E55\u5206\u3060\u3051\u3001\u5927\u4E8B\u306A\u30AB\u30FC\u30C9\u3092\u5FA9\u7FD2\u3057\u307E\u3057\u3087\u3046\u3002" }
+    vi: { subject: "{days} ng\xE0y kh\xF4ng g\u1EB7p. T\u1EEB v\u1EF1ng c\u1EE7a b\u1EA1n \u0111ang t\u1EF1 gi\u1EA3i t\xE1n \u{1F44B}", title: "{user} \u01A1i, Poko v\u1EABn \u0111\u1EC3 \u0111\xE8n ch\u1EDD b\u1EA1n", cta: "Quay l\u1EA1i h\u1ECDc", body: "\u0110\xE3 **{days} ng\xE0y** b\u1EA1n ch\u01B0a quay l\u1EA1i. Kh\xF4ng tr\xE1ch \u0111\xE2u, ai c\u0169ng c\xF3 l\xFAc b\u1EADn.\n\nNh\u01B0ng t\u1EEB v\u1EF1ng th\xEC kh\xF4ng ch\u1EDD ai c\u1EA3. Quay l\u1EA1i h\xF4m nay, \xF4n 5 ph\xFAt nh\u1EEFng th\u1EBB quan tr\u1ECDng nh\u1EA5t, r\u1ED3i m\xECnh l\xE0m l\u1EA1i t\u1EEB \u0111\u1EA7u nh\xE9." },
+    en: { subject: "{days} days apart. Your vocabulary is dissolving \u{1F44B}", title: "{user}, Poko kept the light on for you", cta: "Come back", body: "It's been **{days} days**. No judgment, everyone gets busy.\n\nBut vocabulary waits for no one. Come back today, spend 5 minutes on your most important cards, and let's start fresh." },
+    ja: { subject: "{days}\u65E5\u3076\u308A\u3002\u5358\u8A9E\u305F\u3061\u304C\u89E3\u6563\u3057\u304B\u3051\u3066\u3044\u307E\u3059 \u{1F44B}", title: "{user}\u3055\u3093\u3001\u30DD\u30B3\u306F\u660E\u304B\u308A\u3092\u3064\u3051\u3066\u5F85\u3063\u3066\u3044\u307E\u3059", cta: "\u5B66\u7FD2\u306B\u623B\u308B", body: "\u6700\u5F8C\u306E\u5B66\u7FD2\u304B\u3089**{days}\u65E5**\u3002\u8CAC\u3081\u307E\u305B\u3093\u3001\u8AB0\u306B\u3067\u3082\u5FD9\u3057\u3044\u6642\u671F\u306F\u3042\u308A\u307E\u3059\u3002\n\n\u3067\u3082\u5358\u8A9E\u306F\u5F85\u3063\u3066\u304F\u308C\u307E\u305B\u3093\u3002\u4ECA\u65E5\u623B\u3063\u3066\u304D\u3066\u3001\u5927\u4E8B\u306A\u30AB\u30FC\u30C9\u30925\u5206\u3060\u3051\u5FA9\u7FD2\u3057\u3001\u307E\u305F\u4E00\u304B\u3089\u59CB\u3081\u307E\u3057\u3087\u3046\u3002" }
+  } },
+  weekly: { label: "T\u1ED5ng k\u1EBFt tu\u1EA7n", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "days", "streak", "learned", "due_tomorrow", "balance"], text: {
+    vi: { subject: "Tu\u1EA7n n\xE0y b\u1EA1n h\u1ECDc {days}/7 ng\xE0y. Poko ch\u1EA5m \u0111i\u1EC3m \u0111\xE2y \u{1F4CB}", title: "B\u1EA3ng \u0111i\u1EC3m tu\u1EA7n c\u1EE7a {user}", cta: "H\u1ECDc ti\u1EBFp tu\u1EA7n m\u1EDBi", body: "- S\u1ED1 ng\xE0y h\u1ECDc: **{days}/7**\n- Chu\u1ED7i hi\u1EC7n t\u1EA1i: **{streak} ng\xE0y**\n- T\u1ED5ng t\u1EEB \u0111\xE3 h\u1ECDc: **{learned}**\n- Th\u1EBB c\u1EA7n \xF4n ng\xE0y mai: **{due_tomorrow}**\n- S\u1ED1 d\u01B0 v\xED: **{balance}**\n\n7/7 th\xEC Poko t\u1EF1 h\xE0o. D\u01B0\u1EDBi 4/7 th\xEC Poko im l\u1EB7ng nh\xECn b\u1EA1n. Tu\u1EA7n sau m\xECnh ph\u1EA5n \u0111\u1EA5u nh\xE9!" },
+    en: { subject: "You studied {days}/7 days this week. Poko's report card \u{1F4CB}", title: "{user}'s weekly report card", cta: "Start the new week", body: "- Study days: **{days}/7**\n- Current streak: **{streak} days**\n- Words learned: **{learned}**\n- Cards due tomorrow: **{due_tomorrow}**\n- Wallet balance: **{balance}**\n\n7/7 makes Poko proud. Under 4/7 and Poko just stares at you silently. Let's aim higher next week!" },
+    ja: { subject: "\u4ECA\u9031\u306E\u5B66\u7FD2\u306F{days}/7\u65E5\u3002\u30DD\u30B3\u306E\u901A\u77E5\u8868\u3067\u3059 \u{1F4CB}", title: "{user}\u3055\u3093\u306E\u4ECA\u9031\u306E\u901A\u77E5\u8868", cta: "\u65B0\u3057\u3044\u9031\u3082\u5B66\u7FD2\u3059\u308B", body: "- \u5B66\u7FD2\u65E5\u6570\uFF1A**{days}/7\u65E5**\n- \u9023\u7D9A\u8A18\u9332\uFF1A**{streak}\u65E5**\n- \u5B66\u7FD2\u3057\u305F\u5358\u8A9E\uFF1A**{learned}\u8A9E**\n- \u660E\u65E5\u306E\u5FA9\u7FD2\u30AB\u30FC\u30C9\uFF1A**{due_tomorrow}\u679A**\n- \u30A6\u30A9\u30EC\u30C3\u30C8\u6B8B\u9AD8\uFF1A**{balance}**\n\n7/7\u306A\u3089\u30DD\u30B3\u306F\u5927\u559C\u3073\u30024/7\u672A\u6E80\u306A\u3089\u30DD\u30B3\u306F\u9ED9\u3063\u3066\u3042\u306A\u305F\u3092\u898B\u3064\u3081\u307E\u3059\u3002\u6765\u9031\u3082\u9811\u5F35\u308A\u307E\u3057\u3087\u3046\uFF01" }
   } },
   login: { label: "C\u1EA3nh b\xE1o \u0111\u0103ng nh\u1EADp", group: "T\xE0i kho\u1EA3n", path: "/cai-dat", vars: [...COMMON, "time", "device", "ip"], text: {
-    vi: { subject: "C\u1EA3nh b\xE1o: \u0111\u0103ng nh\u1EADp t\u1EEB thi\u1EBFt b\u1ECB m\u1EDBi", title: "T\xE0i kho\u1EA3n v\u1EEBa \u0111\u01B0\u1EE3c \u0111\u0103ng nh\u1EADp", cta: "\u0110\u1ED5i m\u1EADt kh\u1EA9u", body: "Ch\xE0o {user}, t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n v\u1EEBa \u0111\u0103ng nh\u1EADp t\u1EEB m\u1ED9t thi\u1EBFt b\u1ECB m\u1EDBi.\n\n- Th\u1EDDi gian: **{time}**\n- Thi\u1EBFt b\u1ECB: **{device}**\n- IP: **{ip}**\n\nN\u1EBFu l\xE0 b\u1EA1n, c\xF3 th\u1EC3 b\u1ECF qua mail n\xE0y. N\u1EBFu kh\xF4ng ph\u1EA3i b\u1EA1n, h\xE3y **\u0111\u1ED5i m\u1EADt kh\u1EA9u ngay**." },
-    en: { subject: "Security alert: new sign-in", title: "New sign-in to your account", cta: "Change password", body: "Hi {user}, your account was just signed in from a new device.\n\n- Time: **{time}**\n- Device: **{device}**\n- IP: **{ip}**\n\nIf this was you, you can ignore this email. If not, **change your password now**." },
-    ja: { subject: "\u30BB\u30AD\u30E5\u30EA\u30C6\u30A3\u901A\u77E5\uFF1A\u65B0\u3057\u3044\u7AEF\u672B\u304B\u3089\u306E\u30ED\u30B0\u30A4\u30F3", title: "\u65B0\u3057\u3044\u7AEF\u672B\u304B\u3089\u30ED\u30B0\u30A4\u30F3\u304C\u3042\u308A\u307E\u3057\u305F", cta: "\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5909\u66F4", body: "{user}\u3055\u3093\u3001\u65B0\u3057\u3044\u7AEF\u672B\u304B\u3089\u30A2\u30AB\u30A6\u30F3\u30C8\u3078\u306E\u30ED\u30B0\u30A4\u30F3\u304C\u3042\u308A\u307E\u3057\u305F\u3002\n\n- \u65E5\u6642\uFF1A**{time}**\n- \u7AEF\u672B\uFF1A**{device}**\n- IP\uFF1A**{ip}**\n\n\u3054\u672C\u4EBA\u306E\u5834\u5408\u306F\u3053\u306E\u30E1\u30FC\u30EB\u3092\u7121\u8996\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u5FC3\u5F53\u305F\u308A\u304C\u306A\u3044\u5834\u5408\u306F**\u3059\u3050\u306B\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5909\u66F4**\u3057\u3066\u304F\u3060\u3055\u3044\u3002" }
+    vi: { subject: "C\xF3 ng\u01B0\u1EDDi v\u1EEBa \u0111\u0103ng nh\u1EADp t\xE0i kho\u1EA3n PokoNihongo c\u1EE7a b\u1EA1n", title: "\u0110\u0103ng nh\u1EADp t\u1EEB thi\u1EBFt b\u1ECB m\u1EDBi", cta: "Ki\u1EC3m tra t\xE0i kho\u1EA3n", body: "Ch\xE0o {user}, t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n v\u1EEBa \u0111\u01B0\u1EE3c \u0111\u0103ng nh\u1EADp t\u1EEB m\u1ED9t thi\u1EBFt b\u1ECB m\u1EDBi:\n\n- Th\u1EDDi gian: **{time}**\n- Thi\u1EBFt b\u1ECB: **{device}**\n- IP: **{ip}**\n\nN\u1EBFu l\xE0 b\u1EA1n, c\u1EE9 b\u1ECF qua mail n\xE0y. N\u1EBFu kh\xF4ng ph\u1EA3i, h\xE3y **\u0111\u1ED5i m\u1EADt kh\u1EA9u ngay** trong ph\u1EA7n C\xE0i \u0111\u1EB7t." },
+    en: { subject: "Someone just signed in to your PokoNihongo account", title: "New device sign-in", cta: "Check my account", body: "Hi {user}, your account was just signed in from a new device:\n\n- Time: **{time}**\n- Device: **{device}**\n- IP: **{ip}**\n\nIf this was you, ignore this email. If not, **change your password now** in Settings." },
+    ja: { subject: "PokoNihongo\u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u65B0\u3057\u3044\u30ED\u30B0\u30A4\u30F3\u304C\u3042\u308A\u307E\u3057\u305F", title: "\u65B0\u3057\u3044\u7AEF\u672B\u304B\u3089\u306E\u30ED\u30B0\u30A4\u30F3", cta: "\u30A2\u30AB\u30A6\u30F3\u30C8\u3092\u78BA\u8A8D", body: "{user}\u3055\u3093\u3001\u65B0\u3057\u3044\u7AEF\u672B\u304B\u3089\u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u30ED\u30B0\u30A4\u30F3\u304C\u3042\u308A\u307E\u3057\u305F\u3002\n\n- \u65E5\u6642\uFF1A**{time}**\n- \u7AEF\u672B\uFF1A**{device}**\n- IP\uFF1A**{ip}**\n\n\u3054\u672C\u4EBA\u306E\u5834\u5408\u306F\u3053\u306E\u30E1\u30FC\u30EB\u3092\u7121\u8996\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u5FC3\u5F53\u305F\u308A\u304C\u306A\u3044\u5834\u5408\u306F\u3001\u8A2D\u5B9A\u304B\u3089**\u3059\u3050\u306B\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5909\u66F4**\u3057\u3066\u304F\u3060\u3055\u3044\u3002" }
   } },
-  password: { label: "\u0110\xE3 \u0111\u1ED5i m\u1EADt kh\u1EA9u", group: "T\xE0i kho\u1EA3n", vars: [...COMMON, "time"], text: {
-    vi: { subject: "M\u1EADt kh\u1EA9u c\u1EE7a b\u1EA1n \u0111\xE3 \u0111\u01B0\u1EE3c \u0111\u1ED5i", title: "M\u1EADt kh\u1EA9u v\u1EEBa thay \u0111\u1ED5i", body: 'Ch\xE0o {user}, m\u1EADt kh\u1EA9u t\xE0i kho\u1EA3n Nihongo \u0111\xE3 \u0111\u01B0\u1EE3c \u0111\u1ED5i l\xFAc **{time}**.\n\nN\u1EBFu kh\xF4ng ph\u1EA3i b\u1EA1n l\xE0m, h\xE3y d\xF9ng "Qu\xEAn m\u1EADt kh\u1EA9u" \u0111\u1EC3 l\u1EA5y l\u1EA1i t\xE0i kho\u1EA3n v\xE0 tr\u1EA3 l\u1EDDi mail n\xE0y \u0111\u1EC3 b\xE1o cho ch\xFAng t\xF4i.' },
-    en: { subject: "Your password was changed", title: "Password changed", body: `Hi {user}, your Nihongo password was changed at **{time}**.
+  password: { label: "\u0110\xE3 \u0111\u1ED5i m\u1EADt kh\u1EA9u", group: "T\xE0i kho\u1EA3n", path: "/cai-dat", vars: [...COMMON, "time"], text: {
+    vi: { subject: "M\u1EADt kh\u1EA9u PokoNihongo c\u1EE7a b\u1EA1n v\u1EEBa \u0111\u01B0\u1EE3c \u0111\u1ED5i", title: "M\u1EADt kh\u1EA9u \u0111\xE3 thay \u0111\u1ED5i", cta: "M\u1EDF C\xE0i \u0111\u1EB7t", body: 'Ch\xE0o {user}, m\u1EADt kh\u1EA9u t\xE0i kho\u1EA3n PokoNihongo \u0111\xE3 \u0111\u01B0\u1EE3c \u0111\u1ED5i l\xFAc **{time}**.\n\nN\u1EBFu l\xE0 b\u1EA1n, m\u1ECDi th\u1EE9 \u0111\xE3 \u1ED5n. N\u1EBFu kh\xF4ng ph\u1EA3i, h\xE3y d\xF9ng "Qu\xEAn m\u1EADt kh\u1EA9u" \u0111\u1EC3 l\u1EA5y l\u1EA1i t\xE0i kho\u1EA3n v\xE0 tr\u1EA3 l\u1EDDi mail n\xE0y \u0111\u1EC3 b\xE1o cho ch\xFAng t\xF4i.' },
+    en: { subject: "Your PokoNihongo password was just changed", title: "Password changed", cta: "Open Settings", body: `Hi {user}, your PokoNihongo password was changed at **{time}**.
 
-If this wasn't you, use "Forgot password" to recover your account and reply to this email to let us know.` },
-    ja: { subject: "\u30D1\u30B9\u30EF\u30FC\u30C9\u304C\u5909\u66F4\u3055\u308C\u307E\u3057\u305F", title: "\u30D1\u30B9\u30EF\u30FC\u30C9\u5909\u66F4\u306E\u304A\u77E5\u3089\u305B", body: "{user}\u3055\u3093\u3001Nihongo\u306E\u30D1\u30B9\u30EF\u30FC\u30C9\u304C**{time}**\u306B\u5909\u66F4\u3055\u308C\u307E\u3057\u305F\u3002\n\n\u5FC3\u5F53\u305F\u308A\u304C\u306A\u3044\u5834\u5408\u306F\u300C\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5FD8\u308C\u305F\u300D\u304B\u3089\u30A2\u30AB\u30A6\u30F3\u30C8\u3092\u5FA9\u65E7\u3057\u3001\u3053\u306E\u30E1\u30FC\u30EB\u306B\u8FD4\u4FE1\u3057\u3066\u304A\u77E5\u3089\u305B\u304F\u3060\u3055\u3044\u3002" }
+If this was you, you're all set. If not, use "Forgot password" to recover your account and reply to this email to let us know.` },
+    ja: { subject: "PokoNihongo\u306E\u30D1\u30B9\u30EF\u30FC\u30C9\u304C\u5909\u66F4\u3055\u308C\u307E\u3057\u305F", title: "\u30D1\u30B9\u30EF\u30FC\u30C9\u304C\u5909\u66F4\u3055\u308C\u307E\u3057\u305F", cta: "\u8A2D\u5B9A\u3092\u958B\u304F", body: "{user}\u3055\u3093\u3001PokoNihongo\u306E\u30D1\u30B9\u30EF\u30FC\u30C9\u304C**{time}**\u306B\u5909\u66F4\u3055\u308C\u307E\u3057\u305F\u3002\n\n\u3054\u672C\u4EBA\u306E\u64CD\u4F5C\u3067\u3042\u308C\u3070\u554F\u984C\u3042\u308A\u307E\u305B\u3093\u3002\u5FC3\u5F53\u305F\u308A\u304C\u306A\u3044\u5834\u5408\u306F\u300C\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5FD8\u308C\u305F\u300D\u304B\u3089\u30A2\u30AB\u30A6\u30F3\u30C8\u3092\u5FA9\u65E7\u3057\u3001\u3053\u306E\u30E1\u30FC\u30EB\u306B\u8FD4\u4FE1\u3057\u3066\u304A\u77E5\u3089\u305B\u304F\u3060\u3055\u3044\u3002" }
   } },
   promo: { label: "Khuy\u1EBFn m\xE3i (admin g\u1EEDi)", group: "Khuy\u1EBFn m\xE3i", path: "/nang-cap", vars: [...COMMON, "subject", "content", "balance"], text: {
-    vi: { subject: "{subject}", title: "{subject}", cta: "Xem ngay", body: "Ch\xE0o {user},\n\n{content}" },
-    en: { subject: "{subject}", title: "{subject}", cta: "View now", body: "Hi {user},\n\n{content}" },
-    ja: { subject: "{subject}", title: "{subject}", cta: "\u4ECA\u3059\u3050\u898B\u308B", body: "{user}\u3055\u3093\n\n{content}" }
+    vi: { subject: "{subject}", title: "{subject}", cta: "Xem \u01B0u \u0111\xE3i", body: "Ch\xE0o {user},\n\n{content}" },
+    en: { subject: "{subject}", title: "{subject}", cta: "See the offer", body: "Hi {user},\n\n{content}" },
+    ja: { subject: "{subject}", title: "{subject}", cta: "\u7279\u5178\u3092\u898B\u308B", body: "{user}\u3055\u3093\n\n{content}" }
   } },
   vip_soon: { label: "VIP s\u1EAFp h\u1EBFt h\u1EA1n (3 ng\xE0y)", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "until", "days_left", "balance"], text: {
-    vi: { subject: "G\xF3i VIP c\xF2n {days_left} ng\xE0y", title: "VIP c\u1EE7a b\u1EA1n s\u1EAFp h\u1EBFt h\u1EA1n", cta: "Gia h\u1EA1n VIP", body: "Ch\xE0o {user}, g\xF3i VIP c\u1EE7a b\u1EA1n h\u1EBFt h\u1EA1n ng\xE0y **{until}**.\n\nGia h\u1EA1n \u0111\u1EC3 ti\u1EBFp t\u1EE5c d\xF9ng AI kh\xF4ng gi\u1EDBi h\u1EA1n, \u0111\u1EC1 thi JLPT, Kaiwa AI v\xE0 Shadowing. S\u1ED1 d\u01B0 v\xED hi\u1EC7n t\u1EA1i: **{balance}**." },
-    en: { subject: "Your VIP ends in {days_left} days", title: "Your VIP is ending soon", cta: "Renew VIP", body: "Hi {user}, your VIP plan ends on **{until}**.\n\nRenew to keep unlimited AI, JLPT exams, Kaiwa AI and Shadowing. Current wallet balance: **{balance}**." },
-    ja: { subject: "VIP\u306E\u6B8B\u308A\u671F\u9593\u306F{days_left}\u65E5\u3067\u3059", title: "VIP\u306E\u671F\u9650\u304C\u8FD1\u3065\u3044\u3066\u3044\u307E\u3059", cta: "VIP\u3092\u66F4\u65B0", body: "{user}\u3055\u3093\u3001VIP\u30D7\u30E9\u30F3\u306F**{until}**\u306B\u7D42\u4E86\u3057\u307E\u3059\u3002\n\n\u66F4\u65B0\u3059\u308B\u3068\u3001AI\u4F7F\u3044\u653E\u984C\u30FBJLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u3092\u5F15\u304D\u7D9A\u304D\u3054\u5229\u7528\u3044\u305F\u3060\u3051\u307E\u3059\u3002\u73FE\u5728\u306E\u6B8B\u9AD8\uFF1A**{balance}**" }
+    vi: { subject: "VIP c\xF2n {days_left} ng\xE0y. Poko h\u01A1i lo \u{1F451}", title: "VIP c\u1EE7a {user} s\u1EAFp h\u1EBFt h\u1EA1n", cta: "Gia h\u1EA1n VIP", body: "G\xF3i VIP c\u1EE7a b\u1EA1n h\u1EBFt h\u1EA1n ng\xE0y **{until}**, t\u1EE9c l\xE0 c\xF2n **{days_left} ng\xE0y**.\n\nSau \u0111\xF3 AI v\u1EC1 l\u1EA1i 15 l\u01B0\u1EE3t/ng\xE0y, c\xF2n \u0111\u1EC1 JLPT, Kaiwa AI v\xE0 Shadowing s\u1EBD kho\xE1. Gia h\u1EA1n s\u1EDBm \u0111\u1EC3 h\u1ECDc kh\xF4ng b\u1ECB \u0111\u1EE9t m\u1EA1ch. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
+    en: { subject: "VIP ends in {days_left} days. Poko is a bit worried \u{1F451}", title: "{user}, your VIP ends soon", cta: "Renew VIP", body: "Your VIP plan ends on **{until}**, that's **{days_left} days** away.\n\nAfter that, AI drops back to 15 uses a day and JLPT exams, Kaiwa AI and Shadowing lock. Renew early to keep your momentum. Wallet balance: **{balance}**." },
+    ja: { subject: "VIP\u306E\u6B8B\u308A\u306F{days_left}\u65E5\u3002\u30DD\u30B3\u304C\u3061\u3087\u3063\u3068\u5FC3\u914D\u3057\u3066\u3044\u307E\u3059 \u{1F451}", title: "{user}\u3055\u3093\u3001VIP\u306E\u671F\u9650\u304C\u8FD1\u3065\u3044\u3066\u3044\u307E\u3059", cta: "VIP\u3092\u66F4\u65B0", body: "VIP\u30D7\u30E9\u30F3\u306F**{until}**\u306B\u7D42\u4E86\u3057\u307E\u3059\uFF08\u6B8B\u308A**{days_left}\u65E5**\uFF09\u3002\n\n\u7D42\u4E86\u5F8C\u306FAI\u304C1\u65E515\u56DE\u306B\u623B\u308A\u3001JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u306F\u30ED\u30C3\u30AF\u3055\u308C\u307E\u3059\u3002\u52C9\u5F37\u306E\u6D41\u308C\u3092\u6B62\u3081\u306A\u3044\u3088\u3046\u65E9\u3081\u306B\u66F4\u65B0\u3057\u307E\u3057\u3087\u3046\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
   } },
   vip_today: { label: "VIP h\u1EBFt h\u1EA1n h\xF4m nay", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "until", "balance"], text: {
-    vi: { subject: "G\xF3i VIP h\u1EBFt h\u1EA1n h\xF4m nay", title: "VIP h\u1EBFt h\u1EA1n h\xF4m nay", cta: "Gia h\u1EA1n VIP", body: "Ch\xE0o {user}, g\xF3i VIP c\u1EE7a b\u1EA1n h\u1EBFt h\u1EA1n v\xE0o **{until}**.\n\nGia h\u1EA1n ngay \u0111\u1EC3 kh\xF4ng b\u1ECB gi\xE1n \u0111o\u1EA1n. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
-    en: { subject: "Your VIP ends today", title: "VIP ends today", cta: "Renew VIP", body: "Hi {user}, your VIP plan ends on **{until}**.\n\nRenew now to avoid any interruption. Wallet balance: **{balance}**." },
-    ja: { subject: "VIP\u306F\u672C\u65E5\u3067\u7D42\u4E86\u3057\u307E\u3059", title: "VIP\u306F\u672C\u65E5\u7D42\u4E86", cta: "VIP\u3092\u66F4\u65B0", body: "{user}\u3055\u3093\u3001VIP\u30D7\u30E9\u30F3\u306F**{until}**\u3067\u7D42\u4E86\u3057\u307E\u3059\u3002\n\n\u4E2D\u65AD\u306A\u304F\u3054\u5229\u7528\u3044\u305F\u3060\u304F\u305F\u3081\u3001\u4ECA\u3059\u3050\u66F4\u65B0\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
+    vi: { subject: "H\xF4m nay l\xE0 ng\xE0y cu\u1ED1i c\u1EE7a VIP \u23F3", title: "VIP h\u1EBFt h\u1EA1n h\xF4m nay", cta: "Gia h\u1EA1n ngay", body: "Ch\xE0o {user}, g\xF3i VIP h\u1EBFt h\u1EA1n v\xE0o **{until}**.\n\nGia h\u1EA1n ngay h\xF4m nay \u0111\u1EC3 s\xE1ng mai m\u1EDF app v\u1EABn c\xF2n \u0111\u1EE7 \u0111\u1EC1 JLPT, Kaiwa AI v\xE0 Shadowing. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
+    en: { subject: "Today is your last VIP day \u23F3", title: "VIP ends today", cta: "Renew now", body: "Hi {user}, your VIP plan ends on **{until}**.\n\nRenew today so tomorrow morning you still have JLPT exams, Kaiwa AI and Shadowing. Wallet balance: **{balance}**." },
+    ja: { subject: "\u4ECA\u65E5\u304CVIP\u6700\u7D42\u65E5\u3067\u3059 \u23F3", title: "VIP\u306F\u672C\u65E5\u7D42\u4E86", cta: "\u4ECA\u3059\u3050\u66F4\u65B0", body: "{user}\u3055\u3093\u3001VIP\u30D7\u30E9\u30F3\u306F**{until}**\u3067\u7D42\u4E86\u3057\u307E\u3059\u3002\n\n\u660E\u65E5\u306E\u671D\u3082JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u3092\u4F7F\u3048\u308B\u3088\u3046\u3001\u4ECA\u65E5\u4E2D\u306B\u66F4\u65B0\u3057\u307E\u3057\u3087\u3046\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
   } },
   vip_expired: { label: "VIP \u0111\xE3 h\u1EBFt h\u1EA1n", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "until", "balance"], text: {
-    vi: { subject: "G\xF3i VIP c\u1EE7a b\u1EA1n \u0111\xE3 h\u1EBFt h\u1EA1n", title: "VIP \u0111\xE3 h\u1EBFt h\u1EA1n", cta: "Gia h\u1EA1n VIP", body: "Ch\xE0o {user}, g\xF3i VIP \u0111\xE3 h\u1EBFt h\u1EA1n ng\xE0y **{until}**.\n\nL\u01B0\u1EE3t AI gi\u1EDBi h\u1EA1n l\u1EA1i 15 l\u01B0\u1EE3t/ng\xE0y v\xE0 \u0111\u1EC1 JLPT, Kaiwa AI, Shadowing t\u1EA1m kho\xE1. Gia h\u1EA1n b\u1EA5t c\u1EE9 l\xFAc n\xE0o \u0111\u1EC3 m\u1EDF l\u1EA1i." },
-    en: { subject: "Your VIP has expired", title: "VIP expired", cta: "Renew VIP", body: "Hi {user}, your VIP plan expired on **{until}**.\n\nAI is back to 15 uses a day and JLPT exams, Kaiwa AI and Shadowing are locked. Renew anytime to unlock them again." },
-    ja: { subject: "VIP\u306E\u6709\u52B9\u671F\u9650\u304C\u5207\u308C\u307E\u3057\u305F", title: "VIP\u671F\u9650\u5207\u308C", cta: "VIP\u3092\u66F4\u65B0", body: "{user}\u3055\u3093\u3001VIP\u30D7\u30E9\u30F3\u306F**{until}**\u306B\u7D42\u4E86\u3057\u307E\u3057\u305F\u3002\n\nAI\u306F1\u65E515\u56DE\u307E\u3067\u3068\u306A\u308A\u3001JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u306F\u30ED\u30C3\u30AF\u3055\u308C\u307E\u3057\u305F\u3002\u3044\u3064\u3067\u3082\u66F4\u65B0\u3057\u3066\u518D\u958B\u3067\u304D\u307E\u3059\u3002" }
+    vi: { subject: "VIP \u0111\xE3 h\u1EBFt h\u1EA1n. Poko c\u1EA5t v\u01B0\u01A1ng mi\u1EC7n r\u1ED3i \u{1F451}", title: "VIP c\u1EE7a {user} \u0111\xE3 h\u1EBFt h\u1EA1n", cta: "M\u1EDF l\u1EA1i VIP", body: "G\xF3i VIP \u0111\xE3 h\u1EBFt h\u1EA1n ng\xE0y **{until}**.\n\nAI v\u1EC1 l\u1EA1i 15 l\u01B0\u1EE3t/ng\xE0y, \u0111\u1EC1 JLPT, Kaiwa AI v\xE0 Shadowing t\u1EA1m kho\xE1. V\u01B0\u01A1ng mi\u1EC7n v\u1EABn \u0111\u01B0\u1EE3c Poko gi\u1EEF c\u1EA9n th\u1EADn, gia h\u1EA1n b\u1EA5t c\u1EE9 l\xFAc n\xE0o \u0111\u1EC3 \u0111\u1ED9i l\u1EA1i. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
+    en: { subject: "VIP expired. Poko put the crown away \u{1F451}", title: "{user}, your VIP has expired", cta: "Get VIP back", body: "Your VIP plan expired on **{until}**.\n\nAI is back to 15 uses a day; JLPT exams, Kaiwa AI and Shadowing are locked. Poko is keeping your crown safe, renew anytime to wear it again. Wallet balance: **{balance}**." },
+    ja: { subject: "VIP\u306E\u671F\u9650\u304C\u5207\u308C\u307E\u3057\u305F\u3002\u30DD\u30B3\u304C\u738B\u51A0\u3092\u3057\u307E\u3044\u307E\u3057\u305F \u{1F451}", title: "{user}\u3055\u3093\u3001VIP\u306E\u671F\u9650\u304C\u5207\u308C\u307E\u3057\u305F", cta: "VIP\u3092\u518D\u958B", body: "VIP\u30D7\u30E9\u30F3\u306F**{until}**\u306B\u7D42\u4E86\u3057\u307E\u3057\u305F\u3002\n\nAI\u306F1\u65E515\u56DE\u306B\u623B\u308A\u3001JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u306F\u30ED\u30C3\u30AF\u4E2D\u3067\u3059\u3002\u738B\u51A0\u306F\u30DD\u30B3\u304C\u5927\u5207\u306B\u4FDD\u7BA1\u3057\u3066\u3044\u307E\u3059\u3002\u3044\u3064\u3067\u3082\u66F4\u65B0\u3057\u3066\u53D6\u308A\u623B\u305B\u307E\u3059\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
   } },
   vip_activated: { label: "K\xEDch ho\u1EA1t VIP", group: "V\xED & VIP", path: "/", vars: [...COMMON, "plan", "until", "balance"], text: {
-    vi: { subject: "\u0110\xE3 k\xEDch ho\u1EA1t VIP {plan} \u{1F451}", title: "Ch\xE0o m\u1EEBng {user} l\xEAn VIP!", cta: "V\xE0o h\u1ECDc", body: "G\xF3i **VIP {plan}** \u0111\xE3 k\xEDch ho\u1EA1t, hi\u1EC7u l\u1EF1c \u0111\u1EBFn **{until}**.\n\n- AI kh\xF4ng gi\u1EDBi h\u1EA1n\n- \u0110\u1EC1 thi JLPT\n- Kaiwa AI\n- Shadowing\n\nS\u1ED1 d\u01B0 v\xED c\xF2n l\u1EA1i: **{balance}**." },
-    en: { subject: "VIP {plan} activated \u{1F451}", title: "Welcome to VIP, {user}!", cta: "Start learning", body: "Your **VIP {plan}** plan is active until **{until}**.\n\n- Unlimited AI\n- JLPT exams\n- Kaiwa AI\n- Shadowing\n\nRemaining wallet balance: **{balance}**." },
-    ja: { subject: "VIP {plan}\u3092\u6709\u52B9\u5316\u3057\u307E\u3057\u305F \u{1F451}", title: "{user}\u3055\u3093\u3001VIP\u3078\u3088\u3046\u3053\u305D\uFF01", cta: "\u5B66\u7FD2\u3092\u59CB\u3081\u308B", body: "**VIP {plan}**\u304C\u6709\u52B9\u306B\u306A\u308A\u307E\u3057\u305F\uFF08\u6709\u52B9\u671F\u9650\uFF1A**{until}**\uFF09\u3002\n\n- AI\u4F7F\u3044\u653E\u984C\n- JLPT\u6A21\u8A66\n- \u4F1A\u8A71AI\n- \u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\n\n\u30A6\u30A9\u30EC\u30C3\u30C8\u6B8B\u9AD8\uFF1A**{balance}**" }
+    vi: { subject: "Ch\xFAc m\u1EEBng {user} l\xEAn VIP {plan} \u{1F451}", title: "V\u01B0\u01A1ng mi\u1EC7n \u0111\xE3 \u0111\u1ED9i l\xEAn \u0111\u1EA7u {user}!", cta: "V\xE0o h\u1ECDc v\u1EDBi VIP", body: "G\xF3i **VIP {plan}** \u0111\xE3 k\xEDch ho\u1EA1t, hi\u1EC7u l\u1EF1c \u0111\u1EBFn **{until}**. T\u1EEB gi\u1EDD b\u1EA1n c\xF3:\n\n- AI kh\xF4ng gi\u1EDBi h\u1EA1n\n- \u0110\u1EC1 thi JLPT\n- Kaiwa AI\n- Shadowing\n\nVIP r\u1ED3i th\xEC h\u1EBFt l\xFD do \u0111\u1EC3 kh\xF4ng h\u1ECDc nh\xE9. S\u1ED1 d\u01B0 v\xED c\xF2n: **{balance}**." },
+    en: { subject: "Congrats {user}, you're VIP {plan} now \u{1F451}", title: "The crown is yours, {user}!", cta: "Study as VIP", body: "Your **VIP {plan}** plan is active until **{until}**. You now have:\n\n- Unlimited AI\n- JLPT exams\n- Kaiwa AI\n- Shadowing\n\nNow that you're VIP, there's no excuse not to study. Remaining wallet balance: **{balance}**." },
+    ja: { subject: "{user}\u3055\u3093\u3001VIP {plan}\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059 \u{1F451}", title: "{user}\u3055\u3093\u3001\u738B\u51A0\u306F\u3042\u306A\u305F\u306E\u3082\u306E\u3067\u3059\uFF01", cta: "VIP\u3067\u5B66\u7FD2\u3059\u308B", body: "**VIP {plan}**\u304C\u6709\u52B9\u306B\u306A\u308A\u307E\u3057\u305F\uFF08\u6709\u52B9\u671F\u9650\uFF1A**{until}**\uFF09\u3002\u3053\u308C\u3067\u4F7F\u3048\u308B\u306E\u306F\uFF1A\n\n- AI\u4F7F\u3044\u653E\u984C\n- JLPT\u6A21\u8A66\n- \u4F1A\u8A71AI\n- \u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\n\nVIP\u306B\u306A\u3063\u305F\u304B\u3089\u306B\u306F\u3001\u3082\u3046\u52C9\u5F37\u3057\u306A\u3044\u8A00\u3044\u8A33\u306F\u3042\u308A\u307E\u305B\u3093\u306D\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
   } },
   topup: { label: "N\u1EA1p ti\u1EC1n th\xE0nh c\xF4ng", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "amount", "code", "balance"], text: {
-    vi: { subject: "N\u1EA1p ti\u1EC1n th\xE0nh c\xF4ng {amount}", title: "V\xED \u0111\xE3 \u0111\u01B0\u1EE3c c\u1ED9ng ti\u1EC1n", cta: "N\xE2ng c\u1EA5p VIP", body: "Ch\xE0o {user}, ch\xFAng t\xF4i \u0111\xE3 nh\u1EADn kho\u1EA3n chuy\u1EC3n **{amount}** (m\xE3 **{code}**).\n\nS\u1ED1 d\u01B0 v\xED hi\u1EC7n t\u1EA1i: **{balance}**.\n\nC\u1EA3m \u01A1n b\u1EA1n \u0111\xE3 \u1EE7ng h\u1ED9 Nihongo!" },
-    en: { subject: "Top-up successful: {amount}", title: "Your wallet has been credited", cta: "Upgrade to VIP", body: "Hi {user}, we received your transfer of **{amount}** (code **{code}**).\n\nCurrent wallet balance: **{balance}**.\n\nThank you for supporting Nihongo!" },
-    ja: { subject: "\u30C1\u30E3\u30FC\u30B8\u5B8C\u4E86\uFF1A{amount}", title: "\u30A6\u30A9\u30EC\u30C3\u30C8\u306B\u5165\u91D1\u3055\u308C\u307E\u3057\u305F", cta: "VIP\u306B\u30A2\u30C3\u30D7\u30B0\u30EC\u30FC\u30C9", body: "{user}\u3055\u3093\u3001**{amount}**\uFF08\u30B3\u30FC\u30C9 **{code}**\uFF09\u306E\u304A\u632F\u8FBC\u307F\u3092\u78BA\u8A8D\u3057\u307E\u3057\u305F\u3002\n\n\u73FE\u5728\u306E\u6B8B\u9AD8\uFF1A**{balance}**\n\nNihongo\u3092\u3054\u652F\u63F4\u3044\u305F\u3060\u304D\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01" }
+    vi: { subject: "\u0110\xE3 c\u1ED9ng {amount} v\xE0o v\xED c\u1EE7a b\u1EA1n \u{1F4B0}", title: "N\u1EA1p ti\u1EC1n th\xE0nh c\xF4ng", cta: "N\xE2ng c\u1EA5p VIP", body: "Ch\xE0o {user}, ch\xFAng t\xF4i \u0111\xE3 nh\u1EADn kho\u1EA3n chuy\u1EC3n **{amount}** (m\xE3 **{code}**).\n\nS\u1ED1 d\u01B0 v\xED hi\u1EC7n t\u1EA1i: **{balance}**. D\xF9ng \u0111\u1EC3 m\u1EDF VIP ho\u1EB7c mua v\u1EADt ph\u1EA9m trong app.\n\nC\u1EA3m \u01A1n b\u1EA1n \u0111\xE3 \u1EE7ng h\u1ED9 PokoNihongo!" },
+    en: { subject: "{amount} added to your wallet \u{1F4B0}", title: "Top-up successful", cta: "Upgrade to VIP", body: "Hi {user}, we received your transfer of **{amount}** (code **{code}**).\n\nCurrent wallet balance: **{balance}**. Use it for VIP or in-app items.\n\nThank you for supporting PokoNihongo!" },
+    ja: { subject: "\u30A6\u30A9\u30EC\u30C3\u30C8\u306B{amount}\u3092\u8FFD\u52A0\u3057\u307E\u3057\u305F \u{1F4B0}", title: "\u30C1\u30E3\u30FC\u30B8\u5B8C\u4E86", cta: "VIP\u306B\u30A2\u30C3\u30D7\u30B0\u30EC\u30FC\u30C9", body: "{user}\u3055\u3093\u3001**{amount}**\uFF08\u30B3\u30FC\u30C9 **{code}**\uFF09\u306E\u304A\u632F\u8FBC\u307F\u3092\u78BA\u8A8D\u3057\u307E\u3057\u305F\u3002\n\n\u73FE\u5728\u306E\u6B8B\u9AD8\uFF1A**{balance}**\u3002VIP\u3084\u30A2\u30D7\u30EA\u5185\u30A2\u30A4\u30C6\u30E0\u306B\u3054\u5229\u7528\u3044\u305F\u3060\u3051\u307E\u3059\u3002\n\nNihongo\u3092\u3054\u652F\u63F4\u3044\u305F\u3060\u304D\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01" }
   } },
   topup_rejected: { label: "N\u1EA1p ti\u1EC1n b\u1ECB t\u1EEB ch\u1ED1i", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "amount", "code"], text: {
-    vi: { subject: "Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n ch\u01B0a \u0111\u01B0\u1EE3c duy\u1EC7t", title: "Ch\u01B0a nh\u1EADn \u0111\u01B0\u1EE3c kho\u1EA3n chuy\u1EC3n", body: "Ch\xE0o {user}, y\xEAu c\u1EA7u n\u1EA1p **{amount}** (m\xE3 **{code}**) ch\u01B0a \u0111\u01B0\u1EE3c duy\u1EC7t v\xEC ch\xFAng t\xF4i ch\u01B0a th\u1EA5y kho\u1EA3n chuy\u1EC3n t\u01B0\u01A1ng \u1EE9ng.\n\nN\u1EBFu b\u1EA1n \u0111\xE3 chuy\u1EC3n, h\xE3y tr\u1EA3 l\u1EDDi mail n\xE0y k\xE8m \u1EA3nh bi\xEAn lai." },
-    en: { subject: "Top-up request not approved", title: "Transfer not found", body: "Hi {user}, your top-up of **{amount}** (code **{code}**) was not approved because we couldn't find the matching transfer.\n\nIf you did transfer, reply to this email with a photo of the receipt." },
-    ja: { subject: "\u30C1\u30E3\u30FC\u30B8\u7533\u8ACB\u304C\u627F\u8A8D\u3055\u308C\u307E\u305B\u3093\u3067\u3057\u305F", title: "\u304A\u632F\u8FBC\u307F\u3092\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F", body: "{user}\u3055\u3093\u3001**{amount}**\uFF08\u30B3\u30FC\u30C9 **{code}**\uFF09\u306E\u30C1\u30E3\u30FC\u30B8\u7533\u8ACB\u306F\u3001\u8A72\u5F53\u3059\u308B\u304A\u632F\u8FBC\u307F\u3092\u78BA\u8A8D\u3067\u304D\u306A\u304B\u3063\u305F\u305F\u3081\u627F\u8A8D\u3055\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002\n\n\u304A\u632F\u8FBC\u307F\u6E08\u307F\u306E\u5834\u5408\u306F\u3001\u660E\u7D30\u306E\u753B\u50CF\u3092\u6DFB\u3048\u3066\u3053\u306E\u30E1\u30FC\u30EB\u306B\u3054\u8FD4\u4FE1\u304F\u3060\u3055\u3044\u3002" }
+    vi: { subject: "Ch\u01B0a t\xECm th\u1EA5y kho\u1EA3n chuy\u1EC3n {amount} c\u1EE7a b\u1EA1n", title: "Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n ch\u01B0a \u0111\u01B0\u1EE3c duy\u1EC7t", cta: "Xem l\u1EA1i h\u01B0\u1EDBng d\u1EABn n\u1EA1p", body: "Ch\xE0o {user}, y\xEAu c\u1EA7u n\u1EA1p **{amount}** (m\xE3 **{code}**) ch\u01B0a \u0111\u01B0\u1EE3c duy\u1EC7t v\xEC ch\xFAng t\xF4i ch\u01B0a th\u1EA5y kho\u1EA3n chuy\u1EC3n t\u01B0\u01A1ng \u1EE9ng.\n\nH\xE3y ki\u1EC3m tra n\u1ED9i dung chuy\u1EC3n kho\u1EA3n c\xF3 \u0111\xFAng m\xE3 **{code}** kh\xF4ng. N\u1EBFu b\u1EA1n \u0111\xE3 chuy\u1EC3n, tr\u1EA3 l\u1EDDi mail n\xE0y k\xE8m \u1EA3nh bi\xEAn lai, ch\xFAng t\xF4i s\u1EBD x\u1EED l\xFD ngay." },
+    en: { subject: "We couldn't find your {amount} transfer", title: "Top-up not approved", cta: "Review top-up steps", body: "Hi {user}, your top-up of **{amount}** (code **{code}**) wasn't approved because we couldn't find the matching transfer.\n\nPlease check that the transfer note contains the code **{code}**. If you did transfer, reply to this email with a photo of the receipt and we'll sort it out." },
+    ja: { subject: "{amount}\u306E\u304A\u632F\u8FBC\u307F\u304C\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F", title: "\u30C1\u30E3\u30FC\u30B8\u7533\u8ACB\u304C\u627F\u8A8D\u3055\u308C\u307E\u305B\u3093\u3067\u3057\u305F", cta: "\u30C1\u30E3\u30FC\u30B8\u65B9\u6CD5\u3092\u78BA\u8A8D", body: "{user}\u3055\u3093\u3001**{amount}**\uFF08\u30B3\u30FC\u30C9 **{code}**\uFF09\u306E\u30C1\u30E3\u30FC\u30B8\u7533\u8ACB\u306F\u3001\u8A72\u5F53\u3059\u308B\u304A\u632F\u8FBC\u307F\u3092\u78BA\u8A8D\u3067\u304D\u306A\u304B\u3063\u305F\u305F\u3081\u627F\u8A8D\u3055\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002\n\n\u632F\u8FBC\u30E1\u30E2\u306B\u30B3\u30FC\u30C9**{code}**\u304C\u5165\u3063\u3066\u3044\u308B\u304B\u3054\u78BA\u8A8D\u304F\u3060\u3055\u3044\u3002\u304A\u632F\u8FBC\u307F\u6E08\u307F\u306E\u5834\u5408\u306F\u3001\u660E\u7D30\u306E\u753B\u50CF\u3092\u6DFB\u3048\u3066\u3053\u306E\u30E1\u30FC\u30EB\u306B\u3054\u8FD4\u4FE1\u304F\u3060\u3055\u3044\u3002\u3059\u3050\u306B\u5BFE\u5FDC\u3057\u307E\u3059\u3002" }
   } }
 };
 var MAIL_KEYS = Object.keys(MAIL_DEFS);
+var POSE = {
+  welcome: "hero",
+  remind: "ganbaru",
+  nag: "ikuzo",
+  streak: "e",
+  streak_lost: "tired",
+  absent: "question",
+  winback: "back",
+  weekly: "reading",
+  login: "e",
+  password: "question",
+  promo: "fish",
+  vip_soon: "e",
+  vip_today: "muri",
+  vip_expired: "muri",
+  vip_activated: "yatta",
+  topup: "yatta",
+  topup_rejected: "muri"
+};
+for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split("_")[0]];
+var SEND_NOW_KEYS = MAIL_KEYS.filter((k) => !["login", "password", "topup", "topup_rejected", "vip_activated", "promo"].includes(k));
 var defaultTemplate = (key) => ({ langs: ["vi"], mode: "text", text: MAIL_DEFS[key].text, enabled: true });
-var OPT_OUT_KEYS = ["review", "streak", "weekly", "winback", "promo"];
+var OPT_OUT_KEYS = [...Object.keys(MAIL_DEFS).filter((k) => /^(remind|nag)_/.test(k)), "streak", "streak_lost", "absent", "weekly", "winback", "promo"];
 var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var pick = (v, lang) => v && typeof v === "object" ? v[lang] ?? v.vi ?? "" : v ?? "";
 var fill = (s, vars, html, lang = "vi") => s.replace(/\{(\w+)\}/g, (m, k) => k in vars ? html ? esc(pick(vars[k], lang)) : String(pick(vars[k], lang)) : m);
@@ -94835,6 +94948,42 @@ function bodyHtml(body, vars, lang = "vi") {
     return `<p style="margin:0 0 14px;line-height:1.65">${inline(lines.join("<br>"))}</p>`;
   }).join("");
 }
+var TEAL = "#0f766e";
+var L = (vi, en, ja) => ({ vi, en, ja });
+var KICKER = {
+  "Nh\u1EAFc h\u1ECDc 20h": L("NH\u1EAEC H\u1ECCC", "STUDY REMINDER", "\u5B66\u7FD2\u30EA\u30DE\u30A4\u30F3\u30C0\u30FC"),
+  "Nh\u1EAFc h\u1ECDc 22h": L("NH\u1EAEC L\u1EA6N 2", "SECOND REMINDER", "2\u56DE\u76EE\u306E\u304A\u77E5\u3089\u305B"),
+  "H\u1ECDc t\u1EADp": L("H\u1ECCC T\u1EACP", "YOUR PROGRESS", "\u5B66\u7FD2\u72B6\u6CC1"),
+  "T\xE0i kho\u1EA3n": L("T\xC0I KHO\u1EA2N", "ACCOUNT", "\u30A2\u30AB\u30A6\u30F3\u30C8"),
+  "V\xED & VIP": L("V\xCD & VIP", "WALLET & VIP", "\u30A6\u30A9\u30EC\u30C3\u30C8\u30FBVIP"),
+  "Khuy\u1EBFn m\xE3i": L("\u01AFU \u0110\xC3I", "SPECIAL OFFER", "\u30AD\u30E3\u30F3\u30DA\u30FC\u30F3")
+};
+var STAT = {
+  streak: ["\u{1F525}", L("Chu\u1ED7i hi\u1EC7n t\u1EA1i", "Current streak", "\u9023\u7D9A\u5B66\u7FD2")],
+  due: ["\u{1F0CF}", L("Th\u1EBB c\u1EA7n \xF4n", "Cards due", "\u5FA9\u7FD2\u30AB\u30FC\u30C9")],
+  learned: ["\u{1F4DA}", L("T\u1EEB \u0111\xE3 h\u1ECDc", "Words learned", "\u5B66\u7FD2\u6E08\u307F\u5358\u8A9E")],
+  days: ["\u{1F4C5}", L("S\u1ED1 ng\xE0y", "Days", "\u65E5\u6570")],
+  due_tomorrow: ["\u23ED\uFE0F", L("C\u1EA7n \xF4n ng\xE0y mai", "Due tomorrow", "\u660E\u65E5\u306E\u5FA9\u7FD2")],
+  amount: ["\u{1F4B8}", L("S\u1ED1 ti\u1EC1n", "Amount", "\u91D1\u984D")],
+  code: ["\u{1F516}", L("M\xE3 giao d\u1ECBch", "Reference", "\u53D6\u5F15\u30B3\u30FC\u30C9")],
+  balance: ["\u{1F45B}", L("S\u1ED1 d\u01B0 v\xED", "Wallet balance", "\u30A6\u30A9\u30EC\u30C3\u30C8\u6B8B\u9AD8")],
+  plan: ["\u2B50", L("G\xF3i", "Plan", "\u30D7\u30E9\u30F3")],
+  until: ["\u23F3", L("VIP \u0111\u1EBFn ng\xE0y", "VIP until", "VIP\u671F\u9650")],
+  days_left: ["\u231B", L("C\xF2n l\u1EA1i (ng\xE0y)", "Days left", "\u6B8B\u308A\u65E5\u6570")],
+  time: ["\u{1F552}", L("Th\u1EDDi gian", "Time", "\u65E5\u6642")],
+  device: ["\u{1F4BB}", L("Thi\u1EBFt b\u1ECB", "Device", "\u30C7\u30D0\u30A4\u30B9")],
+  ip: ["\u{1F310}", L("\u0110\u1ECBa ch\u1EC9 IP", "IP address", "IP\u30A2\u30C9\u30EC\u30B9")]
+};
+var UI = {
+  tagline: L("H\u1ECDc ti\u1EBFng Nh\u1EADt m\u1ED7i ng\xE0y", "Japanese, every day", "\u6BCE\u65E5\u306E\u65E5\u672C\u8A9E\u5B66\u7FD2"),
+  stats: L("Th\xF4ng tin c\u1EE7a b\u1EA1n", "Your details", "\u3042\u306A\u305F\u306E\u60C5\u5831"),
+  todo: L("Vi\u1EC7c h\xF4m nay", "Today's plan", "\u4ECA\u65E5\u306E\u3084\u308B\u3053\u3068"),
+  word: L("T\u1EEA C\u1EE6A NG\xC0Y", "WORD OF THE DAY", "\u4ECA\u65E5\u306E\u8A00\u8449"),
+  quick: L("Ch\u1EC9 m\u1EA5t kho\u1EA3ng 5 ph\xFAt", "Takes about 5 minutes", "\u7D045\u5206\u3067\u7D42\u308F\u308A\u307E\u3059"),
+  tasks: L(["\xD4n {due} th\u1EBB \u0111\u1EBFn h\u1EA1n", "H\u1ECDc 5 t\u1EEB m\u1EDBi", "Luy\u1EC7n 1 c\xE2u d\u1ECBch v\u1EDBi AI"], ["Review {due} due cards", "Learn 5 new words", "Translate 1 sentence with AI"], ["\u671F\u9650\u306E{due}\u679A\u3092\u5FA9\u7FD2", "\u65B0\u3057\u3044\u5358\u8A9E\u30925\u3064", "AI\u7FFB\u8A33\u7DF4\u7FD2\u30921\u554F"])
+};
+var SAMPLE_WORD = { jp: "\u7D04\u675F", kana: "\u3084\u304F\u305D\u304F", meaning: "l\u1EDDi h\u1EE9a", ex: "\u6BCE\u65E5\u52C9\u5F37\u3059\u308B\u3068\u7D04\u675F\u3057\u307E\u3057\u305F\u3002", exMeaning: "T\xF4i \u0111\xE3 h\u1EE9a s\u1EBD h\u1ECDc m\u1ED7i ng\xE0y." };
+var isStudy = (g) => g === "Nh\u1EAFc h\u1ECDc 20h" || g === "Nh\u1EAFc h\u1ECDc 22h" || g === "H\u1ECDc t\u1EADp";
 function renderMail(tpl, def, vars, ctx) {
   const all = { ...vars, app_url: ctx.appUrl, unsubscribe_url: ctx.unsubscribeUrl || "" };
   if (tpl.mode === "html" && tpl.html?.html) {
@@ -94842,23 +94991,38 @@ function renderMail(tpl, def, vars, ctx) {
     return { subject: fill(tpl.html.subject, all, false), html: html2, text: html2.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<br\s*\/?>|<\/(p|li|div|h\d|tr)>/g, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\n{3,}/g, "\n\n").trim() };
   }
   const langs = tpl.langs.length ? tpl.langs : ["vi"];
+  const l0 = langs[0];
   const href = ctx.appUrl + (ctx.path ?? def.path ?? "/");
-  const blocks = langs.map((l, i) => {
+  const hasButton = (ctx.path ?? def.path) !== void 0;
+  const study = isStudy(def.group);
+  const v = (k, l) => esc(fill(`{${k}}`, all, false, l));
+  const stats = (def.vars || []).filter((k) => STAT[k] && all[k] !== void 0 && all[k] !== "");
+  const cta = (l) => {
     const t = tpl.text[l];
-    const cta = t.cta && (ctx.path ?? def.path) !== void 0 ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 4px"><tr><td style="border-radius:10px;background:#E8772E"><a href="${esc(href)}" style="display:inline-block;padding:13px 26px;color:#ffffff;font-weight:bold;text-decoration:none;font-size:15px">${esc(fill(t.cta, all, false, l))}</a></td></tr></table>` : "";
-    const label = langs.length > 1 ? `<div style="font-size:11px;letter-spacing:1px;color:#b08968;font-weight:bold;margin-bottom:8px">${LANGS.find((x) => x.id === l).label.toUpperCase()}</div>` : "";
-    return `${i ? '<hr style="border:none;border-top:1px dashed #ead7c3;margin:28px 0">' : ""}${label}<h1 style="margin:0 0 16px;font-size:21px;line-height:1.35;color:#2b2118">${esc(fill(t.title, all, false, l))}</h1>${bodyHtml(t.body, all, l)}${cta}`;
-  }).join("");
-  const foot = (l) => ctx.unsubscribeUrl ? { vi: "Kh\xF4ng mu\u1ED1n nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i?", en: "Don't want study reminders and offers?", ja: "\u5B66\u7FD2\u30EA\u30DE\u30A4\u30F3\u30C0\u30FC\u3084\u304A\u77E5\u3089\u305B\u304C\u4E0D\u8981\u306A\u5834\u5408\u306F" }[l] + ` <a href="${esc(ctx.unsubscribeUrl)}" style="color:#b08968">${{ vi: "Hu\u1EF7 nh\u1EADn", en: "Unsubscribe", ja: "\u914D\u4FE1\u505C\u6B62" }[l]}</a>` : { vi: "\u0110\xE2y l\xE0 mail t\u1EF1 \u0111\u1ED9ng v\u1EC1 t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n.", en: "This is an automated email about your account.", ja: "\u3053\u306E\u30E1\u30FC\u30EB\u306F\u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u95A2\u3059\u308B\u81EA\u52D5\u9001\u4FE1\u30E1\u30FC\u30EB\u3067\u3059\u3002" }[l];
-  const logo = ctx.logoUrl ?? `${ctx.appUrl}/brand/nihon-shiba-2026-corrected.svg`;
+    return t.cta && hasButton ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:22px auto 0"><tr><td bgcolor="${TEAL}" style="border-radius:999px;background:${TEAL}"><a href="${esc(href)}" style="display:inline-block;padding:14px 34px;color:#ffffff;font-weight:bold;text-decoration:none;font-size:15px">${esc(fill(t.cta, all, false, l))} &rarr;</a></td></tr></table>${study ? `<div style="font-size:12px;color:#94a3b8;margin-top:8px;text-align:center">${UI.quick[l]}</div>` : ""}` : "";
+  };
+  const box = (bg, color, head, rows) => `<div style="background:${bg};border-radius:12px;padding:14px 16px"><div style="font-weight:bold;color:${color};font-size:13px;margin-bottom:6px">${head}</div>${rows}</div>`;
+  const statBox = stats.length ? box("#f0fdfa", TEAL, `\u{1F4CA} ${UI.stats[l0]}`, stats.map((k) => `<div style="font-size:13px;line-height:1.9">${STAT[k][0]} ${STAT[k][1][l0]}: <b>${v(k, l0)}</b></div>`).join("")) : "";
+  const todoBox = study && "due" in all ? box("#fff7ed", "#c2410c", `\u2705 ${UI.todo[l0]}`, UI.tasks[l0].map((t) => `<div style="font-size:13px;line-height:1.9">&bull; ${esc(fill(t, all, false, l0))}</div>`).join("")) : "";
+  const grid = statBox && todoBox ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px"><tr><td width="50%" valign="top" style="padding-right:6px">${statBox}</td><td width="50%" valign="top" style="padding-left:6px">${todoBox}</td></tr></table>` : (statBox || todoBox) && `<div style="margin-top:6px">${statBox || todoBox}</div>`;
+  const w = study && ctx.word;
+  const wordBox = w ? `<div style="border:1px dashed #99f6e4;border-radius:12px;padding:14px 16px;margin-top:14px"><div style="font-size:12px;color:${TEAL};font-weight:bold">\u{1F338} ${UI.word[l0]}</div><div style="font-size:22px;margin:4px 0"><b>${esc(w.jp)}</b> <span style="font-size:14px;color:#64748b">${w.kana && w.kana !== w.jp ? `(${esc(w.kana)}) ` : ""}${esc(w.meaning)}</span></div>${w.ex ? `<div style="font-size:13px;color:#475569;line-height:1.6">${esc(w.ex)}${w.exMeaning ? `<br>${esc(w.exMeaning)}` : ""}</div>` : ""}</div>` : "";
+  const label = (l) => langs.length > 1 ? `<div style="font-size:11px;letter-spacing:1px;color:${TEAL};font-weight:bold;margin-bottom:8px">${LANGS.find((x) => x.id === l).label.toUpperCase()}</div>` : "";
+  const blocks = langs.map((l, i) => i === 0 ? `${label(l)}${bodyHtml(tpl.text[l].body, all, l)}${grid}${wordBox}${cta(l)}` : `<hr style="border:none;border-top:1px dashed #cbd5e1;margin:28px 0">${label(l)}<h2 style="margin:0 0 14px;font-size:19px;line-height:1.35;color:#0f172a">${esc(fill(tpl.text[l].title, all, false, l))}</h2>${bodyHtml(tpl.text[l].body, all, l)}${cta(l)}`).join("");
+  const foot = (l) => ctx.unsubscribeUrl ? { vi: "B\u1EA1n nh\u1EADn mail n\xE0y v\xEC \u0111\xE3 \u0111\u0103ng k\xFD h\u1ECDc \u1EDF PokoNihongo. Kh\xF4ng mu\u1ED1n nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i?", en: "You get this email because you study with PokoNihongo. Don't want study reminders and offers?", ja: "PokoNihongo\u3067\u5B66\u7FD2\u4E2D\u306E\u305F\u3081\u9001\u4FE1\u3057\u3066\u3044\u307E\u3059\u3002\u5B66\u7FD2\u30EA\u30DE\u30A4\u30F3\u30C0\u30FC\u3084\u304A\u77E5\u3089\u305B\u304C\u4E0D\u8981\u306A\u5834\u5408\u306F" }[l] + ` <a href="${esc(ctx.unsubscribeUrl)}" style="color:#64748b">${{ vi: "Hu\u1EF7 nh\u1EADn", en: "Unsubscribe", ja: "\u914D\u4FE1\u505C\u6B62" }[l]}</a>` : { vi: "\u0110\xE2y l\xE0 mail t\u1EF1 \u0111\u1ED9ng v\u1EC1 t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n.", en: "This is an automated email about your account.", ja: "\u3053\u306E\u30E1\u30FC\u30EB\u306F\u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u95A2\u3059\u308B\u81EA\u52D5\u9001\u4FE1\u30E1\u30FC\u30EB\u3067\u3059\u3002" }[l];
+  const logo = esc(ctx.logoUrl ?? `${ctx.appUrl}/brand/poko-mail-180.png`);
+  const poko = esc(`${ctx.appUrl}/mascot/poko/gif/${def.pose || "hero"}.gif`);
+  const kicker = def.group ? `<div style="font-size:12px;letter-spacing:1px;color:#99f6e4;font-weight:bold">${KICKER[def.group][l0]}</div>` : "";
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#f6efe6;font-family:'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;color:#3a2f26">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6efe6"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-<tr><td style="padding:0 4px 16px"><a href="${esc(ctx.appUrl)}" style="text-decoration:none;color:#E8772E;font-size:20px;font-weight:bold"><img src="${esc(logo)}" width="32" height="32" alt="" style="vertical-align:middle;border:0;margin-right:8px">Nihongo</a></td></tr>
-<tr><td style="background:#ffffff;border-radius:16px;padding:32px 28px;border-top:4px solid #E8772E;font-size:15px">${blocks}</td></tr>
-<tr><td style="padding:18px 8px;font-size:12px;line-height:1.6;color:#9c8b7a;text-align:center">${langs.map(foot).join("<br>")}<br>\xA9 Nihongo \xB7 <a href="${esc(ctx.appUrl)}" style="color:#9c8b7a">${esc(ctx.appUrl.replace(/^https?:\/\//, ""))}</a></td></tr>
+<body style="margin:0;padding:0;background:#eef6f3;font-family:'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;color:#1e293b">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef6f3"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px">
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:18px 18px 0 0;padding:14px 24px;border-bottom:1px solid #e5efe9"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><a href="${esc(ctx.appUrl)}" style="text-decoration:none;color:${TEAL};font-size:18px;font-weight:bold"><img src="${logo}" width="30" height="30" alt="" style="vertical-align:middle;border:0;margin-right:8px">PokoNihongo</a></td><td align="right" style="font-size:12px;color:#94a3b8">${UI.tagline[l0]}</td></tr></table></td></tr>
+<tr><td bgcolor="${TEAL}" style="background:${TEAL};padding:24px;color:#ffffff"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="middle">${kicker}<h1 style="margin:6px 0 0;font-size:22px;line-height:1.3;color:#ffffff">${esc(fill(tpl.text[l0].title, all, false, l0))}</h1></td><td width="92" align="right" valign="middle"><img src="${poko}" width="88" height="88" alt="Poko" style="border:0;background:#ffffff;border-radius:50%;padding:4px"></td></tr></table></td></tr>
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 18px 18px;padding:24px 24px 28px;font-size:15px">${blocks}</td></tr>
+<tr><td style="padding:18px 8px;font-size:12px;line-height:1.7;color:#64748b;text-align:center">${langs.map(foot).join("<br>")}<br>\xA9 PokoNihongo \xB7 <a href="${esc(ctx.appUrl)}" style="color:#64748b">${esc(ctx.appUrl.replace(/^https?:\/\//, ""))}</a></td></tr>
 </table></td></tr></table></body></html>`;
+  const statText = stats.map((k) => `${STAT[k][1][l0]}: ${fill(`{${k}}`, all, false, l0)}`).join("\n");
   const text2 = langs.map((l) => {
     const t = tpl.text[l];
     return `${fill(t.title, all, false, l)}
@@ -94866,7 +95030,11 @@ function renderMail(tpl, def, vars, ctx) {
 ${fill(t.body, all, false, l).replace(/\*\*/g, "")}${t.cta ? `
 
 ${fill(t.cta, all, false, l)}: ${href}` : ""}`;
-  }).join("\n\n\u2014 \u2014 \u2014\n\n") + (ctx.unsubscribeUrl ? `
+  }).join("\n\n\u2014 \u2014 \u2014\n\n") + (statText ? `
+
+${statText}` : "") + (w ? `
+
+${UI.word[l0]}: ${w.jp}${w.kana ? ` (${w.kana})` : ""} \u2014 ${w.meaning}` : "") + (ctx.unsubscribeUrl ? `
 
 Unsubscribe: ${ctx.unsubscribeUrl}` : "");
   return { subject: langs.map((l) => fill(tpl.text[l].subject, all, false, l)).join(" / "), html, text: text2 };
@@ -94898,13 +95066,17 @@ async function getTemplate(key) {
     return defaultTemplate(key);
   }
 }
+var wordOfDay = () => void 0;
+var setWordOfDay = (fn) => {
+  wordOfDay = fn;
+};
 async function sendTemplate(key, user, vars, path5) {
   const optional = OPT_OUT_KEYS.includes(key);
   if (!user?.email || optional && user.emailOptOut) return false;
   const tpl = await getTemplate(key);
   if (tpl.enabled === false) return false;
   const unsub = optional && user.uid ? unsubscribeUrl(user.uid) : void 0;
-  const mail = renderMail(tpl, MAIL_DEFS[key], { user: user.name || user.email.split("@")[0], email: user.email, ...vars }, { appUrl: APP_URL, path: path5, unsubscribeUrl: unsub });
+  const mail = renderMail(tpl, MAIL_DEFS[key], { user: user.name || user.email.split("@")[0], email: user.email, ...vars }, { appUrl: APP_URL, path: path5, unsubscribeUrl: unsub, word: wordOfDay() });
   return sendMail(user.email, mail, unsub ? user.uid : void 0);
 }
 var SAMPLE_VARS = {
@@ -94944,8 +95116,9 @@ function registerMailTemplates(app2) {
       await col().doc(key).set(JSON.parse(JSON.stringify({ ...tpl, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: req.dbUser.email || "" })));
       cache2 = null;
       res.json({ success: true, template: tpl });
-    } catch {
-      res.status(503).json({ success: false, error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c m\u1EABu." });
+    } catch (e) {
+      console.error("[mail-templates save]", key, e);
+      res.status(503).json({ success: false, error: `Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c m\u1EABu: ${String(e?.message || e).slice(0, 160)}` });
     }
   });
   app2.delete("/api/admin/mail-templates/:key", requireAuth, requireAdmin, async (req, res) => {
@@ -94963,7 +95136,7 @@ function registerMailTemplates(app2) {
     const key = req.params.key;
     if (!MAIL_KEYS.includes(key)) return res.status(404).json({ success: false, error: "Kh\xF4ng c\xF3 m\u1EABu n\xE0y." });
     const tpl = mergeTemplate(key, req.body);
-    const mail = renderMail(tpl, MAIL_DEFS[key], { user: req.dbUser.name || "Admin", email: req.dbUser.email, ...SAMPLE_VARS }, { appUrl: APP_URL, unsubscribeUrl: OPT_OUT_KEYS.includes(key) ? unsubscribeUrl(req.dbUser.uid) : void 0 });
+    const mail = renderMail(tpl, MAIL_DEFS[key], { user: req.dbUser.name || "Admin", email: req.dbUser.email, ...SAMPLE_VARS }, { appUrl: APP_URL, unsubscribeUrl: OPT_OUT_KEYS.includes(key) ? unsubscribeUrl(req.dbUser.uid) : void 0, word: wordOfDay() || SAMPLE_WORD });
     const ok = await sendMail(req.dbUser.email, { ...mail, subject: `[Th\u1EED] ${mail.subject}` });
     res.status(ok ? 200 : 503).json({ success: ok, ...!ok && { error: "G\u1EEDi th\u1EED kh\xF4ng \u0111\u01B0\u1EE3c: ki\u1EC3m tra SMTP trong C\xE0i \u0111\u1EB7t & API." } });
   });
@@ -95220,7 +95393,25 @@ function dueCards(user, day) {
   }
   return ids;
 }
-function planDaily(user, now = /* @__PURE__ */ new Date()) {
+function userMailVars(key, user, rate, wordLabel, now = /* @__PURE__ */ new Date()) {
+  const today = vnDate(now);
+  const days = parse(user.studyDays, []).filter((d) => typeof d === "string").sort();
+  const last = days[days.length - 1];
+  const due = dueCards(user, today);
+  return {
+    due: due.length,
+    words: due.map(wordLabel).filter(Boolean).slice(0, 4).join(" \xB7 ") || "\u2014",
+    streak: computeStreak(days, key === "streak_lost" && last ? last : today),
+    days: key === "weekly" ? days.filter((d) => d > addDays(today, -7)).length : last ? Math.round((Date.parse(today) - Date.parse(last)) / 864e5) : "\u2014",
+    learned: Object.keys(parse(user.vocabStatus, {}) || {}).length,
+    due_tomorrow: dueCards(user, addDays(today, 1)).length,
+    balance: balanceText(user.coins, rate),
+    until: user.vipUntil ? untilText(user.vipUntil) : "\u2014",
+    days_left: user.vipUntil ? daysLeft(user.vipUntil, now) : "\u2014"
+  };
+}
+function planDaily(user, now = /* @__PURE__ */ new Date(), slot) {
+  const on = (s) => !slot || slot === s;
   const today = vnDate(now);
   const days = parse(user.studyDays, []).filter((d) => typeof d === "string").sort();
   const last = days[days.length - 1];
@@ -95229,22 +95420,58 @@ function planDaily(user, now = /* @__PURE__ */ new Date()) {
   const due = dueCards(user, today);
   const streak = computeStreak(days, today);
   const plan = { inactiveDays, due, streak };
-  if (user.isVip && user.vipUntil && user.vipUntil !== LIFETIME) {
+  if (on("morning") && user.isVip && user.vipUntil && user.vipUntil !== LIFETIME) {
     const left = daysLeft(user.vipUntil, now);
     const stage = left <= 0 ? "expired" : left <= 1 ? "today" : left <= 3 ? "soon" : null;
     if (stage && user.vipNotified !== `${stage}:${user.vipUntil}`) plan.vip = stage;
   }
   if (!user.email || user.emailOptOut) return plan;
   const studiedToday = last === today;
-  if (log.daily !== today && last) {
+  if (last && on("morning")) {
+    const lostStreak = computeStreak(days, last);
     if (inactiveDays >= 7) {
       if (log.winback !== last) plan.learning = "winback";
-    } else if (!studiedToday && streak >= 2) plan.learning = "streak";
-    else if (!studiedToday && due.length) plan.learning = "review";
+    } else if (inactiveDays >= 3) {
+      if (log.absent !== last) plan.learning = "absent";
+    } else if (inactiveDays === 2 && lostStreak >= 2 && log.lost !== last) {
+      plan.learning = "streak_lost";
+      plan.lostStreak = lostStreak;
+    }
+  }
+  if (last && on("evening") && !plan.learning && log.daily !== today && !studiedToday && inactiveDays <= 2) {
+    if (streak >= 2) plan.learning = "streak";
+    else if (due.length) plan.learning = "review";
   }
   const weekDays = days.filter((d) => d > addDays(today, -7)).length;
-  if ((/* @__PURE__ */ new Date(`${today}T12:00:00+07:00`)).getUTCDay() === 0 && log.weekly !== today && weekDays > 0) plan.weekly = true;
+  if (on("weekly") && (/* @__PURE__ */ new Date(`${today}T12:00:00+07:00`)).getUTCDay() === 0 && log.weekly !== today && weekDays > 0) plan.weekly = true;
   return plan;
+}
+function needsNag(user, now = /* @__PURE__ */ new Date()) {
+  const today = vnDate(now), log = user.mailLog || {};
+  const days = parse(user.studyDays, []).filter((d) => typeof d === "string");
+  return !!user.email && !user.emailOptOut && log.daily === today && (log.kind === "review" || log.kind === "streak") && !days.includes(today) && log.nag !== today;
+}
+function weeklyVariant(uid, today) {
+  const dow = ((/* @__PURE__ */ new Date(`${today}T12:00:00Z`)).getUTCDay() + 6) % 7;
+  const seed2 = import_node_crypto8.default.createHash("sha256").update(`${uid}:${addDays(today, -dow)}`).digest();
+  const order = [1, 2, 3, 4, 5, 6, 7];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = seed2[i] % (i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order[dow];
+}
+function cronFallbackAllowed(userAgent, hourUtc, now = /* @__PURE__ */ new Date()) {
+  return /^vercel-cron\//i.test(userAgent) && now.getUTCHours() === hourUtc;
+}
+async function claimCronRun(job, day) {
+  const ref = firebaseDb().collection("server_settings").doc("cron-runs");
+  return firebaseDb().runTransaction(async (tx) => {
+    const runs = (await tx.get(ref)).data() || {};
+    if (runs[job] === day) return false;
+    tx.set(ref, { [job]: day }, { merge: true });
+    return true;
+  });
 }
 async function useAiQuota(uid) {
   const ref = users2().doc(uid), today = vnDate();
@@ -95293,9 +95520,36 @@ function registerMailEvents(app2, wordLabel) {
     if (fresh) await sendTemplate("password", req.dbUser, { time: vnTime() });
     res.json({ success: true });
   });
-  app2.get("/api/cron/daily-mail", async (req, res) => {
+  const cronOk = async (req, job, hourUtc) => {
     const secret2 = process.env.CRON_SECRET;
-    if (!secret2 || req.headers.authorization !== `Bearer ${secret2}`) return res.status(401).json({ error: "Unauthorized" });
+    if (secret2) return req.headers.authorization === `Bearer ${secret2}`;
+    return cronFallbackAllowed(String(req.headers["user-agent"] || ""), hourUtc) && claimCronRun(job, vnDate());
+  };
+  app2.get("/api/cron/nag-mail", async (req, res) => {
+    if (!await cronOk(req, "nag-mail", 15)) return res.status(401).json({ error: "Unauthorized" });
+    const started = Date.now(), today = vnDate();
+    let sent = 0, skipped = 0;
+    const snap = await users2().where("mailLog.daily", "==", today).get();
+    for (const doc3 of snap.docs) {
+      if (Date.now() - started > 5e4) {
+        skipped++;
+        continue;
+      }
+      const u = doc3.data();
+      if (!needsNag(u)) continue;
+      try {
+        if (await sendTemplate(`nag_${weeklyVariant(doc3.id, today)}`, { ...u, uid: doc3.id }, {})) {
+          sent++;
+          await doc3.ref.update({ "mailLog.nag": today });
+        }
+      } catch (e) {
+        console.error("[cron nag]", doc3.id, String(e?.message || e).slice(0, 120));
+      }
+    }
+    res.json({ success: true, candidates: snap.size, sent, skipped });
+  });
+  const runDaily = (job, hourUtc, slot) => async (req, res) => {
+    if (!await cronOk(req, job, hourUtc)) return res.status(401).json({ error: "Unauthorized" });
     const started = Date.now(), today = vnDate();
     const { rate } = await jpyToVnd();
     const counts = {};
@@ -95309,7 +95563,7 @@ function registerMailEvents(app2, wordLabel) {
         continue;
       }
       const u = doc3.data();
-      const plan = planDaily(u);
+      const plan = planDaily(u, /* @__PURE__ */ new Date(), slot);
       const patch = {};
       const balance = balanceText(u.coins, rate);
       try {
@@ -95319,10 +95573,20 @@ function registerMailEvents(app2, wordLabel) {
           if (await sendTemplate(`vip_${plan.vip}`, u, { until: untilText(u.vipUntil), days_left: daysLeft(u.vipUntil), balance })) add(`vip_${plan.vip}`);
         }
         if (plan.learning) {
-          const vars = plan.learning === "winback" ? { days: plan.inactiveDays } : plan.learning === "streak" ? { streak: plan.streak, due: plan.due.length } : { due: plan.due.length, words: plan.due.map(wordLabel).filter(Boolean).slice(0, 4).join(" \xB7 ") || "\u2014" };
-          if (await sendTemplate(plan.learning, { ...u, uid: doc3.id }, vars)) {
-            add(plan.learning);
-            patch.mailLog = { ...u.mailLog || {}, ...patch.mailLog, daily: today, ...plan.learning === "winback" && { winback: parse(u.studyDays, []).sort().pop() } };
+          const kind = plan.learning;
+          const vars = kind === "winback" || kind === "absent" ? { days: plan.inactiveDays } : kind === "streak_lost" ? { streak: plan.lostStreak } : kind === "streak" ? { streak: plan.streak, due: plan.due.length } : { due: plan.due.length, words: plan.due.map(wordLabel).filter(Boolean).slice(0, 4).join(" \xB7 ") || "\u2014" };
+          const key = kind === "review" ? `remind_${weeklyVariant(doc3.id, today)}` : kind;
+          if (await sendTemplate(key, { ...u, uid: doc3.id }, vars)) {
+            add(key);
+            const last = parse(u.studyDays, []).sort().pop();
+            patch.mailLog = {
+              ...u.mailLog || {},
+              ...patch.mailLog,
+              ...(kind === "review" || kind === "streak") && { daily: today, kind },
+              ...kind === "winback" && { winback: last },
+              ...kind === "absent" && { absent: last },
+              ...kind === "streak_lost" && { lost: last }
+            };
           }
         }
         if (plan.weekly) {
@@ -95339,8 +95603,34 @@ function registerMailEvents(app2, wordLabel) {
         console.error("[cron mail]", doc3.id, String(e?.message || e).slice(0, 120));
       }
     }
-    res.json({ success: true, users: snap.size, ...counts });
+    res.json({ success: true, slot, users: snap.size, ...counts });
+  };
+  app2.post("/api/admin/mail-templates/:key/send", requireAuth, requireAdmin, async (req, res) => {
+    const key = req.params.key;
+    if (!SEND_NOW_KEYS.includes(key)) return res.status(400).json({ success: false, error: "M\u1EABu n\xE0y kh\xF4ng g\u1EEDi tay \u0111\u01B0\u1EE3c." });
+    const uids = Array.isArray(req.body?.uids) ? req.body.uids.filter((u) => typeof u === "string").slice(0, 500) : [];
+    const started = Date.now();
+    const { rate } = await jpyToVnd();
+    const docs = uids.length ? (await Promise.all(uids.map((id) => users2().doc(id).get()))).filter((d) => d.exists) : (await users2().get()).docs;
+    let sent = 0, skipped = 0, unfinished = 0;
+    for (const doc3 of docs) {
+      if (Date.now() - started > 5e4) {
+        unfinished++;
+        continue;
+      }
+      const u = doc3.data();
+      try {
+        await sendTemplate(key, { ...u, uid: doc3.id }, userMailVars(key, u, rate, wordLabel), MAIL_DEFS[key].path) ? sent++ : skipped++;
+      } catch (e) {
+        skipped++;
+        console.error("[send now]", doc3.id, String(e?.message || e).slice(0, 120));
+      }
+    }
+    res.json({ success: true, total: docs.length, sent, skipped, unfinished });
   });
+  app2.get("/api/cron/daily-mail", runDaily("daily-mail", 13, "evening"));
+  app2.get("/api/cron/morning-mail", runDaily("morning-mail", 2, "morning"));
+  app2.get("/api/cron/weekly-mail", runDaily("weekly-mail", 12, "weekly"));
 }
 
 // server.ts
@@ -99509,6 +99799,67 @@ function deduplicateGrammars(items) {
   return result;
 }
 
+// src/server/runtimeConfig.ts
+var RUNTIME_KEYS = [
+  { key: "GROQ_API_KEY", group: "AI", secret: true },
+  { key: "GEMINI_API_KEY", group: "AI", secret: true },
+  { key: "OPENAI_API_KEY", group: "AI", secret: true },
+  { key: "ANTHROPIC_API_KEY", group: "AI", secret: true },
+  { key: "SUPADATA_API_KEY", group: "Ph\u1EE5 \u0111\u1EC1 YouTube", secret: true },
+  { key: "ADMIN_EMAILS", group: "Qu\u1EA3n tr\u1ECB", secret: false },
+  { key: "SMTP_HOST", group: "G\u1EEDi mail", secret: false },
+  { key: "SMTP_PORT", group: "G\u1EEDi mail", secret: false },
+  { key: "SMTP_USER", group: "G\u1EEDi mail", secret: false },
+  { key: "SMTP_PASS", group: "G\u1EEDi mail", secret: true },
+  { key: "MAIL_FROM", group: "G\u1EEDi mail", secret: false },
+  { key: "BANK_ID", group: "Ng\xE2n h\xE0ng", secret: false },
+  { key: "BANK_ACCOUNT", group: "Ng\xE2n h\xE0ng", secret: false },
+  { key: "BANK_ACCOUNT_NAME", group: "Ng\xE2n h\xE0ng", secret: false },
+  // Vercel Cron gửi header từ biến Vercel, nên CRON_SECRET chỉ xem trạng thái, không ghi đè ở đây.
+  { key: "CRON_SECRET", group: "L\u1ECBch g\u1EEDi mail", secret: true, readOnly: true }
+];
+var KEYS = new Set(RUNTIME_KEYS.filter((k) => !("readOnly" in k)).map((k) => k.key));
+var DOC = "runtime-env";
+var original = Object.fromEntries(RUNTIME_KEYS.map((k) => [k.key, process.env[k.key]]));
+var overrides = {};
+var checkedAt = 0;
+function apply(next) {
+  overrides = next;
+  for (const k of KEYS) {
+    const v = next[k] ?? original[k];
+    if (v === void 0) delete process.env[k];
+    else process.env[k] = v;
+  }
+}
+async function refreshRuntimeConfig(force = false) {
+  if (!force && Date.now() - checkedAt < 6e4) return;
+  const saved2 = (await readRecord("server_settings", DOC))?.values || {};
+  apply(Object.fromEntries(Object.entries(saved2).filter(([k, v]) => KEYS.has(k) && typeof v === "string" && v)));
+  checkedAt = Date.now();
+}
+var mask = (v) => v.length <= 8 ? "\u2022\u2022\u2022\u2022" : `\u2022\u2022\u2022\u2022${v.slice(-4)}`;
+function runtimeConfigView() {
+  return RUNTIME_KEYS.map(({ key, group, secret: secret2, ...rest }) => {
+    const v = process.env[key] || "";
+    return { key, group, secret: secret2, readOnly: "readOnly" in rest, source: overrides[key] ? "admin" : v ? "env" : "", value: !v ? "" : secret2 ? mask(v) : v };
+  });
+}
+async function saveRuntimeConfig(values, by) {
+  await refreshRuntimeConfig(true);
+  const next = { ...overrides };
+  for (const [k, v] of Object.entries(values || {})) {
+    if (!KEYS.has(k) || typeof v !== "string") continue;
+    const t = v.trim();
+    if (t.length > 4e3) throw new Error(`${k} qu\xE1 d\xE0i.`);
+    if (t) next[k] = t;
+    else delete next[k];
+  }
+  if (next.SMTP_PORT && !/^\d{2,5}$/.test(next.SMTP_PORT)) throw new Error("SMTP_PORT ph\u1EA3i l\xE0 s\u1ED1.");
+  await writeRecord("server_settings", DOC, { values: next, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: by });
+  apply(next);
+  checkedAt = Date.now();
+}
+
 // src/server/firebasePassword.ts
 async function verifyFirebasePassword(email, password, origin) {
   const apiKey = process.env.VITE_FIREBASE_API_KEY || firebase_applet_config_default.apiKey;
@@ -99619,6 +99970,14 @@ app.disable("x-powered-by");
 app.post("/api/csp-report", import_express.default.json({ limit: "16kb", type: ["application/csp-report", "application/reports+json", "application/json"] }), cspReport);
 app.use((_req, _res, next) => persistentRequest(next));
 app.use(userLlmMiddleware);
+app.use("/api", async (_req, _res, next) => {
+  try {
+    await refreshRuntimeConfig();
+  } catch (e) {
+    console.warn("[runtime-config]", e);
+  }
+  next();
+});
 var PORT = 3e3;
 var BIG_BODY_PATH = /ocr|transcribe|handwriting|mascot|upload|import|kaiwa|japanese-chat|live|admin|exam|annotat|image|audio|voice|listening\/(questions|mappings)|user\/profile/i;
 var smallJson = import_express.default.json({ limit: "1mb" });
@@ -99769,7 +100128,7 @@ app.get("/api/mascot/status", async (_req, res) => {
 });
 app.get("/api/mascot/image", async (_req, res) => {
   try {
-    if (!await persistentJsonExists(MASCOT_CLOUD_PATH)) return res.redirect("/brand/nihon-shiba-2026-corrected.svg");
+    if (!await persistentJsonExists(MASCOT_CLOUD_PATH)) return res.redirect("/brand/poko-512.webp");
     const image = await readPersistentJson(MASCOT_CLOUD_PATH);
     res.setHeader("Content-Type", image.mime);
     res.setHeader("Cache-Control", "no-cache");
@@ -100456,7 +100815,8 @@ Source verified: false`);
 });
 var AI_CONFIG_FILE = import_path.default.join(process.cwd(), "ai-config.json");
 var activeAIConfig = {
-  openaiApiKey: process.env.OPENAI_API_KEY || "",
+  openaiApiKey: "",
+  // empty → getActiveOpenAIApiKey falls back to process.env (incl. admin overrides)
   openaiModel: process.env.OPENAI_MODEL || "gpt-4o-mini",
   provider: "chatgpt"
 };
@@ -102448,6 +102808,11 @@ app.get("/api/exchange-rate", async (_req, res) => {
 registerBilling(app);
 registerMailTemplates(app);
 var wordLabels = null;
+setWordOfDay(() => {
+  const pool = TANGO_N4_VOCABULARY.filter((w2) => w2.kanji && w2.meaning);
+  const w = pool[Math.floor((Date.now() + 7 * 36e5) / 864e5) % pool.length];
+  return w && { jp: w.kanji, kana: w.hiragana, meaning: w.meaning, ex: w.exampleSentence, exMeaning: w.exampleTranslation };
+});
 registerMailEvents(app, (id) => (wordLabels ||= new Map([...VOCABULARY_DATA, ...TANGO_N4_VOCABULARY].map((w) => [String(w.id), w.kanji || w.hiragana]))).get(id));
 app.post("/api/user/shop/buy", requireAuth, async (req, res) => {
   try {
@@ -102460,6 +102825,17 @@ app.post("/api/user/shop/buy", requireAuth, async (req, res) => {
   }
 });
 app.get("/api/admin/csp-reports", requireAuth, requireAdmin, adminCspReports);
+app.get("/api/admin/runtime-config", requireAuth, requireAdmin, (_req, res) => {
+  res.set("Cache-Control", "no-store").json({ items: runtimeConfigView() });
+});
+app.put("/api/admin/runtime-config", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    await saveRuntimeConfig(req.body?.values, req.user?.email || req.user?.uid || "admin");
+    res.json({ items: runtimeConfigView() });
+  } catch (e) {
+    res.status(400).json({ error: String(e?.message || e) });
+  }
+});
 app.get("/api/admin/system-status", requireAuth, requireAdmin, async (_req, res) => {
   const timed = async (fn) => {
     const t = Date.now();

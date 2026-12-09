@@ -1,6 +1,6 @@
 # Android app (TWA)
 
-`NihonGo!` for Android is a Trusted Web Activity: the APK opens
+`PokoNihongo` for Android is a Trusted Web Activity: the APK opens
 https://nihongojlpt.vercel.app full-screen in Chrome, so every web deploy updates the app
 without rebuilding the APK.
 

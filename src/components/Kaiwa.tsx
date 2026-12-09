@@ -70,7 +70,7 @@ const TOPICS: Topic[] = [
       { kanji: '会計', romaji: 'kaikei', meaning: 'thanh toán hóa đơn' }
     ],
     characters: [
-      { id: 'shiba', name: 'Nihon Shiba (Bạn đồng hành)', avatar: '🐕', role: 'Linh vật luyện nói', description: 'Ấm áp, kiên nhẫn sửa lỗi phát âm và động viên bạn nói tự nhiên' },
+      { id: 'shiba', name: 'Poko (Bạn đồng hành)', avatar: '🐧', role: 'Linh vật luyện nói', description: 'Ấm áp, kiên nhẫn sửa lỗi phát âm và động viên bạn nói tự nhiên' },
       { id: 'tenin', name: 'Tenin-san (Nhân viên)', avatar: '🧑‍🍳', role: 'Nhân viên phục vụ', description: 'Chu đáo, lịch sự, sử dụng kính ngữ Keigo cơ bản' },
       { id: 'tenchou', name: 'Tenchou (Chủ quán)', avatar: '👨‍🍳', role: 'Chủ cửa hàng', description: 'Thân thiện, xởi lởi, nói chuyện ấm áp và gần gũi' }
     ],
@@ -635,7 +635,7 @@ export default function Kaiwa() {
                     }`}
                   >
                     <span className="text-xl shrink-0 bg-white w-8 h-8 rounded-full border border-slate-50 flex items-center justify-center shadow-3xs overflow-hidden">
-                      {char.avatar === '🐕' ? <ShibaMascot pose="speaking" size={26} animated={false} /> : char.avatar}
+                      {char.avatar === '🐧' ? <ShibaMascot pose="speaking" size={26} animated={false} /> : char.avatar}
                     </span>
                     <div className="min-w-0">
                       <p className="text-[11px] font-bold leading-tight truncate">{char.name}</p>
@@ -681,7 +681,7 @@ export default function Kaiwa() {
         <div className="p-3 sm:p-4 bg-slate-50 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-xl shadow-inner border border-slate-200 shrink-0 overflow-hidden">
-              {activeCharacter.avatar === '🐕' ? (
+              {activeCharacter.avatar === '🐧' ? (
                 <ShibaMascot pose="speaking" size={32} animated={false} />
               ) : (
                 activeCharacter.avatar
@@ -746,10 +746,10 @@ export default function Kaiwa() {
             return (
               <div key={msg.id} className={`flex gap-2 sm:gap-3 max-w-full sm:max-w-[85%] ${!isBot ? 'ml-auto flex-row-reverse' : ''}`}>
                 <div className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-sm shadow-inner border border-slate-200 mt-1 overflow-hidden ${
-                  isBot ? (activeCharacter.avatar === '🐕' ? 'bg-amber-100' : 'bg-slate-600') : 'bg-emerald-600'
+                  isBot ? (activeCharacter.avatar === '🐧' ? 'bg-amber-100' : 'bg-slate-600') : 'bg-emerald-600'
                 }`}>
                   {isBot ? (
-                    activeCharacter.avatar === '🐕' ? (
+                    activeCharacter.avatar === '🐧' ? (
                       <ShibaMascot pose="speaking" size={26} animated={false} />
                     ) : (
                       activeCharacter.avatar

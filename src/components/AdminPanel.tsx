@@ -715,7 +715,7 @@ const CONFIG_META: Record<string, { label: string; hint?: string; placeholder?: 
   SMTP_PORT: { label: 'Cổng', placeholder: '587' },
   SMTP_USER: { label: 'Email gửi', placeholder: 'ban@gmail.com' },
   SMTP_PASS: { label: 'Mật khẩu ứng dụng', hint: 'Gmail: tạo mật khẩu ứng dụng 16 ký tự (cần bật xác minh 2 bước), không dùng mật khẩu đăng nhập.', link: 'https://myaccount.google.com/apppasswords' },
-  MAIL_FROM: { label: 'Tên người gửi', placeholder: 'Nihongo <ban@gmail.com>', hint: 'Để trống thì dùng Email gửi.' },
+  MAIL_FROM: { label: 'Tên người gửi', placeholder: 'PokoNihongo <ban@gmail.com>', hint: 'Để trống thì dùng Email gửi.' },
   BANK_ID: { label: 'Ngân hàng' },
   BANK_ACCOUNT: { label: 'Số tài khoản', placeholder: '0123456789' },
   BANK_ACCOUNT_NAME: { label: 'Tên chủ tài khoản', placeholder: 'NGUYEN VAN A', hint: 'Tự viết hoa, bỏ dấu như trên thẻ.' },
@@ -810,7 +810,7 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
               {SMTP_PRESETS.map(p => (
                 <button key={p.name} type="button" aria-pressed={draft.SMTP_HOST === p.host}
                   // Chọn dịch vụ: điền sẵn máy chủ, cổng, email đang đăng nhập; chỉ còn dán mật khẩu ứng dụng.
-                  onClick={() => setDraft(d => ({ ...d, SMTP_HOST: p.host, SMTP_PORT: p.port, ...(email && { SMTP_USER: d.SMTP_USER || email, MAIL_FROM: d.MAIL_FROM || `Nihongo <${email}>` }) }))}
+                  onClick={() => setDraft(d => ({ ...d, SMTP_HOST: p.host, SMTP_PORT: p.port, ...(email && { SMTP_USER: d.SMTP_USER || email, MAIL_FROM: d.MAIL_FROM || `PokoNihongo <${email}>` }) }))}
                   className={`px-2.5 py-1 rounded-full border cursor-pointer ${draft.SMTP_HOST === p.host ? 'border-indigo-500 text-indigo-600 font-semibold' : 'border-slate-200 text-slate-600'}`}>{p.name}</button>
               ))}
             </div>

@@ -1,6 +1,6 @@
 import { DailyExam } from '../types';
 
-// Câu hỏi luyện tập JLPT N1 do NihonGo! biên soạn theo dạng đề (không phải đề thi đã thi).
+// Câu hỏi luyện tập JLPT N1 do PokoNihongo biên soạn theo dạng đề (không phải đề thi đã thi).
 // Vị trí đáp án đúng được rải đều (scripts: kiểm tra trong tests/examData.test.ts).
 export const REAL_EXAMS_N1: DailyExam[] = [
   {

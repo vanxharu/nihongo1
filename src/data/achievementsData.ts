@@ -34,7 +34,7 @@ const tracks: {
 }[] = [
   {
     metric: "days",
-    name: "Dấu chân Shiba",
+    name: "Dấu chân Poko",
     category: "onboarding",
     categoryName: "Hành trình",
     thresholds: [0, 1, 2, 3, 5, 7, 14, 30, 60, 100],
@@ -137,7 +137,7 @@ export const ACHIEVEMENTS_LIST: AchievementItem[] = tracks.flatMap(
           : `${track.name} · ${ranks[tier]}`,
       description:
         threshold === 0
-          ? "Bắt đầu hành trình học tiếng Nhật cùng Nihon Shiba."
+          ? "Bắt đầu hành trình học tiếng Nhật cùng Poko."
           : `Đạt ${threshold.toLocaleString("vi-VN")} ${track.unit}.`,
       character: "shiba-welcome" as AchievementCharacter,
       category: track.category,

@@ -1,6 +1,6 @@
 import { DailyExam, ExamQuestion } from '../types';
 
-// Đề ngữ pháp N4 theo chủ điểm — câu hỏi do NihonGo! tự soạn (không sao chép từ sách).
+// Đề ngữ pháp N4 theo chủ điểm — câu hỏi do PokoNihongo tự soạn (không sao chép từ sách).
 // [câu, gợi ý (mẫu ngữ pháp), 4 đáp án, đáp án đúng (0-3), giải thích]
 type Q = [string, string, [string, string, string, string], number, string];
 const Q4: Q[] = [

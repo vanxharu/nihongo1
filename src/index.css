@@ -40,7 +40,7 @@
 /* ==================== NIHON SHIBA DESIGN TOKENS (SOURCE OF TRUTH) ==================== */
 :root {
   /* 1. Core Brand Colors (From Mascot Analysis) */
-  /* Primary: Shiba Golden Amber Fur */
+  /* Primary: Poko Golden Amber Fur */
   --shiba-primary: #F4A643;
   --shiba-primary-rgb: 244, 166, 67;
   --shiba-primary-hsl: 34, 88%, 61%;
@@ -61,13 +61,13 @@
   --shiba-accent-soft: #EF5B68;
   --shiba-accent-pink: #FFA7B8;
 
-  /* Neutral Shiba Cream / Fur Muzzle & Canvas */
+  /* Neutral Poko Cream / Fur Muzzle & Canvas */
   --shiba-cream: #FDF1E2;
   --shiba-cream-rgb: 253, 241, 226;
   --shiba-cream-hsl: 33, 82%, 94%;
   --shiba-white: #FFFFFF;
 
-  /* 2. Neutral Scale (Warmed with 3-5% Shiba Amber/Navy Undertone) */
+  /* 2. Neutral Scale (Warmed with 3-5% Poko Amber/Navy Undertone) */
   --gray-50: #FAF8F5;
   --gray-100: #F4EFEA;
   --gray-200: #E6DFD5;
