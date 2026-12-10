@@ -20,7 +20,7 @@ export function userLines(u: any): Lines {
   if (!u) return {};
   const days = (() => { try { const d = Array.isArray(u.studyDays) ? u.studyDays : JSON.parse(u.studyDays || '[]'); return Array.isArray(d) ? d.length : undefined; } catch { return undefined; } })();
   return {
-    'Học viên': u.name, Email: u.email, 'Tên đăng nhập': u.username, UID: u.uid || u.id,
+    'Học viên': u.name, Email: u.email, 'Tên đăng nhập': u.username, 'Mã HV': u.memberCode, UID: u.uid || u.id,
     'Trình độ': u.targetLevel, VIP: u.isVip ? `có, đến ${u.vipUntil === LIFETIME || !u.vipUntil ? 'trọn đời' : new Date(u.vipUntil).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : 'không',
     'Ví (¥)': u.coins !== undefined ? Number(u.coins) || 0 : undefined, XP: u.xp, 'Chuỗi': u.streak !== undefined ? `${u.streak} ngày` : undefined,
     'Tổng ngày học': days, 'Ngày tạo TK': u.createdAt ? vnNow(new Date(u.createdAt)) : undefined,
