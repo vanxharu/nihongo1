@@ -7,8 +7,9 @@ export const VIP_PLANS: VipPlan[] = [
   { id: 'year', label: '1 năm', priceVnd: 150_000, days: 365 },
   { id: 'lifetime', label: 'Trọn đời', priceVnd: 500_000, days: 'lifetime' },
 ];
-export const VIP_PERKS = ['AI không giới hạn (user thường 15 lượt/ngày)', 'Đề thi JLPT', 'Kaiwa AI', 'Shadowing'];
-export const FREE_AI_PER_DAY = 15;
+export const VIP_PERKS = ['AI không giới hạn (user thường 10 lượt/ngày)', 'Đề thi JLPT', 'Kaiwa AI', 'Shadowing', 'Luyện dịch, Nghe chép, Kính ngữ không giới hạn (user thường 10 câu/ngày)'];
+export const FREE_AI_PER_DAY = 10;
+export const FREE_QUESTIONS_PER_DAY = 10;
 export const LIFETIME = '9999-12-31T00:00:00.000Z';
 export const TOPUP_MIN_VND = 10_000, TOPUP_MAX_VND = 10_000_000;
 export const TOPUP_PRESETS = [20_000, 50_000, 100_000, 150_000, 500_000];

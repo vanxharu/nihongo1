@@ -4,6 +4,7 @@ import { ArrowLeft, Check, ChevronRight, Eye, Headphones, Lightbulb, Loader2, Pa
 import LESSONS from '../../data/dictationLessons.json';
 import type { JaToken } from '../../utils/jaWords';
 import { chunkTokens, DICTATION_RATIOS, isCorrect, pickBlanks, ratioHint, romajiToKana, toHira, type DictationChunk, type DictationLesson } from '../../utils/dictation';
+import { useFreeDaily, VipLimitCard } from '../upgrade/VipGate';
 import { playCorrectSound, playIncorrectSound, speakJapanese, stopJapaneseSpeech, type JapaneseSpeechHandle } from '../../utils/audio';
 
 const lessons = LESSONS as DictationLesson[];
@@ -162,6 +163,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
   const [current, setCurrent] = useState(0);
   const [blanks, setBlanks] = useState<Record<string, BlankState>>({});
   const [heard, setHeard] = useState<Set<number>>(new Set());
+  const free = useFreeDaily('dictation');
   const [playing, setPlaying] = useState<{ line: number; all: boolean } | null>(null);
   const [finished, setFinished] = useState<{ pct: number; reward: boolean } | null>(null);
   const speech = useRef<JapaneseSpeechHandle | null>(null);
@@ -252,6 +254,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
     hidden[i]?.length ? hidden[i].every(idx => ['ok', 'shown'].includes(state[key(i, idx)]?.status || 'empty')) : heardSet.has(i);
 
   const advance = (state: Record<string, BlankState>) => {
+    if (!lineDone(current)) free.use(); // mỗi câu làm xong lần đầu tính 1 câu
     const heardNow = new Set(heard).add(current);
     setHeard(heardNow);
     if (lesson.lines.every((_, i) => lineDoneIn(state, heardNow, i))) { finish(state); return; }
@@ -326,6 +329,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
   const lineHidden = new Set(hidden[current] || []);
   const isFiller = !!tokens && !lineHidden.size;
   const currentDone = lineDone(current);
+  if (free.locked && !finished) return <VipLimitCard feature="Nghe chép" />;
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-3 px-3 pb-24 pt-3 sm:px-4">

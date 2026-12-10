@@ -95155,7 +95155,7 @@ var VIP_PLANS = [
   { id: "year", label: "1 n\u0103m", priceVnd: 15e4, days: 365 },
   { id: "lifetime", label: "Tr\u1ECDn \u0111\u1EDDi", priceVnd: 5e5, days: "lifetime" }
 ];
-var FREE_AI_PER_DAY = 15;
+var FREE_AI_PER_DAY = 10;
 var LIFETIME = "9999-12-31T00:00:00.000Z";
 var TOPUP_MIN_VND = 1e4;
 var TOPUP_MAX_VND = 1e7;

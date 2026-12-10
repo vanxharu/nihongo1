@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Crown } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { VIP_PLANS, VIP_PERKS, hasVipAccess } from '../../data/vip';
+import { VIP_PLANS, FREE_QUESTIONS_PER_DAY, hasVipAccess } from '../../data/vip';
+import { vnDate } from '../../utils/streak';
 
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')} ₫`;
 const card = { background: 'var(--ui-surface)', border: '1px solid var(--ui-line)', color: 'var(--ui-ink)' };
@@ -11,11 +12,37 @@ const card = { background: 'var(--ui-surface)', border: '1px solid var(--ui-line
 export function VipGate({ feature, children }: { feature: string; children: React.ReactNode }) {
   const { dbUser } = useAuth();
   if (hasVipAccess(dbUser)) return <>{children}</>;
+  return <VipLockCard title={`${feature} dành cho VIP`} />;
+}
+
+/** Thẻ mời nâng cấp khi user thường hết lượt miễn phí trong ngày. */
+export const VipLimitCard = ({ feature }: { feature: string }) =>
+  <VipLockCard title={`Hết ${FREE_QUESTIONS_PER_DAY} câu ${feature} miễn phí hôm nay`} />;
+
+/**
+ * Đếm câu miễn phí mỗi ngày của một tính năng cho user thường (VIP, admin không giới hạn).
+ * shortcut: đếm ở localStorage nên đổi máy / xoá dữ liệu trình duyệt là đếm lại; chuyển lên server nếu bị lạm dụng.
+ */
+export function useFreeDaily(feature: string) {
+  const { dbUser } = useAuth();
+  const vip = hasVipAccess(dbUser);
+  const storeKey = `free_daily_${feature}_${dbUser?.uid || 'guest'}_${vnDate()}`;
+  const [used, setUsed] = useState(() => Number(localStorage.getItem(storeKey)) || 0);
+  const use = useCallback(() => {
+    if (vip) return;
+    const n = (Number(localStorage.getItem(storeKey)) || 0) + 1;
+    localStorage.setItem(storeKey, String(n));
+    setUsed(n);
+  }, [vip, storeKey]);
+  return { locked: !vip && used >= FREE_QUESTIONS_PER_DAY, use };
+}
+
+function VipLockCard({ title }: { title: string }) {
   return (
     <div className="max-w-md mx-auto mt-10 p-6 rounded-2xl text-center space-y-3" style={card}>
       <Crown className="w-10 h-10 mx-auto text-amber-500" />
-      <h2 className="text-lg font-black">{feature} dành cho VIP</h2>
-      <p className="text-sm" style={{ color: 'var(--ui-muted)' }}>Nâng cấp từ {vnd(VIP_PLANS[0].priceVnd)}/tháng để mở {VIP_PERKS.slice(1).join(', ')} và dùng AI không giới hạn.</p>
+      <h2 className="text-lg font-black">{title}</h2>
+      <p className="text-sm" style={{ color: 'var(--ui-muted)' }}>Nâng cấp từ {vnd(VIP_PLANS[0].priceVnd)}/tháng để mở Đề thi JLPT, Kaiwa AI, Shadowing và học, dùng AI không giới hạn.</p>
       <Link to="/nang-cap" className="inline-block px-4 py-2 rounded-xl font-bold" style={{ background: 'var(--ui-primary)', color: 'var(--ui-on-primary)' }}>Xem gói VIP</Link>
     </div>
   );

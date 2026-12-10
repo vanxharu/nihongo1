@@ -5,6 +5,7 @@ import { buildTranslateQueue, PASS_SCORE, recordSentence } from '../../utils/dai
 import { TARGET_CHOICES, targetChoice, targetLabel, type TargetChoice } from '../../utils/studyTarget';
 import { loadDeck } from '../home/HomeToday';
 import { TranslateDrill } from '../home/DailyReview';
+import { useFreeDaily, VipLimitCard } from '../upgrade/VipGate';
 
 interface Props { userProfile: UserProfile; updateProfile: (p: Partial<UserProfile>) => void }
 
@@ -14,6 +15,7 @@ export default function TranslatePractice({ userProfile, updateProfile }: Props)
   const [deck, setDeck] = useState<VocabularyItem[]>([]);
   const [session, setSession] = useState({ n: 0, sum: 0, pass: 0 });
   const map = userProfile.sentenceSrs || {};
+  const free = useFreeDaily('translate');
 
   useEffect(() => {
     let live = true;
@@ -49,9 +51,10 @@ export default function TranslatePractice({ userProfile, updateProfile }: Props)
       </div>
 
       <div className="rounded-2xl bg-[#121927] border border-[#1b253b] px-4 py-3">
-        {deck.length ? (
+        {free.locked ? <VipLimitCard feature="Luyện dịch" /> : deck.length ? (
           <TranslateDrill level={jlpt} sentences={queue} onGraded={(s, g) => {
             updateProfile({ sentenceSrs: recordSentence(userProfile.sentenceSrs, s, g.score, level) });
+            free.use();
             setSession(x => ({ n: x.n + 1, sum: x.sum + g.score, pass: x.pass + (g.score >= PASS_SCORE ? 1 : 0) }));
           }} />
         ) : <p className="text-xs text-slate-400">Đang tải câu…</p>}
