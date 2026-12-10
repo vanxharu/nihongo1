@@ -3023,6 +3023,8 @@ app.post('/api/user/sync', requireAuth, async (req: any, res) => {
     const updatedStreak = computeStreak(studyDays, todayStr);
     const newLastActive = todayStr;
     if (dbUser.mailLog?.hello !== todayStr) await onDailyVisit(dbUser.uid, req);
+    // Giờ mở app gần nhất cho trang Quản trị (phiên đăng nhập sẵn không gọi login-event).
+    firebaseDb().collection('app_users').doc(dbUser.uid).update({ lastSeenAt: new Date().toISOString() }).catch(() => {});
 
     // Chưa chọn ảnh riêng (emoji mặc định) → lưu ảnh tài khoản Google lên hồ sơ ngay khi đăng nhập.
     const picture = typeof req.user?.picture === 'string' && /^https:\/\//.test(req.user.picture) ? req.user.picture : '';

@@ -467,7 +467,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                       </td>
                       <td data-label="Đăng nhập cuối" className="px-6 py-4 text-xs whitespace-nowrap">
                         <p className="font-medium text-slate-800">{vnDateTime(u.lastLoginAt) || 'Chưa ghi nhận'}</p>
-                        <p className="text-[10px] text-slate-400">{u.lastLoginDevice ? `${u.lastLoginDevice} · ` : ''}Vào app: {u.lastActiveDate || '—'}</p>
+                        <p className="text-[10px] text-slate-400">{u.lastLoginDevice ? `${u.lastLoginDevice} · ` : ''}Vào app: {vnDateTime(u.lastSeenAt) || u.lastActiveDate || '—'}</p>
                       </td>
                       <td data-label="Số dư" className="px-6 py-4 text-right whitespace-nowrap">
                         <p className="font-bold text-emerald-600">{formatMoney(Number(u.coins) || 0, 'JPY', rate)}</p>
