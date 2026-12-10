@@ -751,15 +751,18 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
     } catch (e) { setMsg(e instanceof Error ? e.message : 'Không lưu được.'); }
     finally { setBusy(false); }
   };
+  const [tgMsg, setTgMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const testTelegram = async () => {
     if (!token) return;
-    setBusy(true); setMsg('');
+    setBusy(true); setTgMsg(null);
     try {
-      const r = await fetch('/api/admin/telegram/test', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      // Gửi kèm token / chat id đang gõ để khỏi phải bấm Lưu trước.
+      const body = { TELEGRAM_BOT_TOKEN: draft.TELEGRAM_BOT_TOKEN || '', TELEGRAM_CHAT_ID: draft.TELEGRAM_CHAT_ID || '' };
+      const r = await fetch('/api/admin/telegram/test', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
-      if (j.items) setItems(j.items);
-      setMsg(j.success ? `Đã gửi tin thử tới Telegram${j.chatId ? ` (tự lưu chat id ${j.chatId})` : ''}.` : j.error || `Máy chủ trả lỗi ${r.status}.`);
-    } catch { setMsg('Không gửi thử được.'); }
+      if (j.items) { setItems(j.items); setDraft(d => { const { TELEGRAM_BOT_TOKEN: _a, TELEGRAM_CHAT_ID: _b, ...rest } = d; return rest; }); }
+      setTgMsg(j.success ? { ok: true, text: `Đã gửi tin thử. Mở Telegram để xem${j.chatId ? ` (đã tự lưu chat id ${j.chatId})` : ''}.` } : { ok: false, text: j.error || `Máy chủ trả lỗi ${r.status}.` });
+    } catch { setTgMsg({ ok: false, text: 'Không kết nối được máy chủ, thử lại sau.' }); }
     finally { setBusy(false); }
   };
   useEffect(() => { void call('GET'); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -845,7 +848,10 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
           )}
           {items.filter(i => i.group === g).map(field)}
           {g === 'Telegram admin' && (
-            <button type="button" disabled={busy} onClick={() => void testTelegram()} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">Gửi thử Telegram</button>
+            <div className="space-y-1.5">
+              <button type="button" disabled={busy} onClick={() => void testTelegram()} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">{busy ? 'Đang gửi…' : 'Gửi thử Telegram'}</button>
+              {tgMsg && <p role="status" className={`text-xs font-semibold ${tgMsg.ok ? 'text-emerald-600' : 'text-rose-600'}`}>{tgMsg.text}</p>}
+            </div>
           )}
         </fieldset>
       ))}

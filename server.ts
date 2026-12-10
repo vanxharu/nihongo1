@@ -11,7 +11,7 @@ import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarP
 import { registerBilling } from './src/server/billing';
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
 import { registerMailEvents, useAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
-import { notifyAdmin, userLines, sendTelegram, formatAdminMessage, latestChatId, telegramConfigured } from './src/server/telegram';
+import { notifyAdmin, userLines, sendTelegram, formatAdminMessage, latestChatId, telegramConfigured, telegramLastError } from './src/server/telegram';
 import { mailConfigured } from './src/server/mailer';
 import { hasVipAccess, FREE_AI_PER_DAY } from './src/data/vip';
 import express from "express";
@@ -3166,17 +3166,32 @@ app.put('/api/admin/runtime-config', requireAuth, requireAdmin, async (req: any,
 });
 // Gửi thử Telegram. Chưa có chat id: lấy từ tin nhắn gần nhất gửi cho bot (admin nhắn /start cho bot trước) và lưu lại.
 app.post('/api/admin/telegram/test', requireAuth, requireAdmin, async (req: any, res) => {
+  const by = req.user?.email || 'admin';
+  const fail = (error: string) => res.json({ success: false, error, items: runtimeConfigView() });
   try {
-    if (!process.env.TELEGRAM_BOT_TOKEN) return res.status(400).json({ success: false, error: 'Chưa nhập Bot token.' });
+    // Giá trị đang gõ (chưa bấm Lưu) được lưu luôn; rồi đọc lại Firestore vì máy chủ khác có thể chưa thấy bản mới.
+    const draft = Object.fromEntries(['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID'].filter(k => typeof req.body?.[k] === 'string' && req.body[k].trim()).map(k => [k, req.body[k].trim()]));
+    if (Object.keys(draft).length) await saveRuntimeConfig(draft, by);
+    await refreshRuntimeConfig(true);
+    if (!process.env.TELEGRAM_BOT_TOKEN) return fail('Chưa có Bot token: dán token rồi bấm Gửi thử.');
     let found = '';
     if (!process.env.TELEGRAM_CHAT_ID) {
       found = (await latestChatId()) || '';
-      if (!found) return res.status(400).json({ success: false, error: 'Chưa thấy chat nào: mở bot trên Telegram, bấm Start (hoặc thêm bot vào nhóm và nhắn một tin), rồi bấm Gửi thử lại.' });
-      await saveRuntimeConfig({ TELEGRAM_CHAT_ID: found }, req.user?.email || 'admin');
+      if (!found) {
+        const err = telegramLastError();
+        return fail(/unauthorized|not found/i.test(err) ? 'Bot token sai (Telegram báo Unauthorized). Sao chép lại token từ @BotFather.'
+          : err ? `Telegram báo lỗi: ${err}` : 'Bot chưa nhận tin nào: mở bot trên Telegram, bấm Start (hoặc nhắn một tin trong nhóm có bot), rồi bấm Gửi thử lại.');
+      }
+      await saveRuntimeConfig({ TELEGRAM_CHAT_ID: found }, by);
     }
     const ok = telegramConfigured() && await sendTelegram(formatAdminMessage('✅ PokoNihongo: thông báo admin đã hoạt động', { Admin: req.user?.email, 'Chat id': process.env.TELEGRAM_CHAT_ID }));
-    res.status(ok ? 200 : 502).json({ success: ok, chatId: found || undefined, items: runtimeConfigView(), ...(!ok && { error: 'Telegram không nhận tin: kiểm tra Bot token và chat id (bot phải ở trong nhóm/được Start).' }) });
-  } catch (e: any) { res.status(502).json({ success: false, error: String(e?.message || e).slice(0, 160) }); }
+    if (!ok) {
+      const err = telegramLastError();
+      return fail(/unauthorized/i.test(err) ? 'Bot token sai (Unauthorized). Sao chép lại token từ @BotFather.'
+        : /chat not found|blocked|kicked/i.test(err) ? `Chat id không nhận được tin (${err}). Bấm Start với bot, hoặc xoá Chat id rồi bấm Gửi thử để lấy lại.` : `Telegram không nhận tin: ${err || 'không rõ lỗi'}`);
+    }
+    res.json({ success: true, chatId: found || undefined, items: runtimeConfigView() });
+  } catch (e: any) { fail(String(e?.message || e).slice(0, 160)); }
 });
 app.get('/api/admin/system-status', requireAuth, requireAdmin, async (_req, res) => {
   const timed = async (fn: () => Promise<unknown>) => {

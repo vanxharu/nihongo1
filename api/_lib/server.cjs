@@ -94095,7 +94095,7 @@ async function generateGemini(options) {
   const client = getGeminiClient(options.apiKey);
   const primary = getLlmConfig().model || options.model || DEFAULT_GEMINI_MODEL;
   const candidates = [.../* @__PURE__ */ new Set([primary, "gemini-3.6-flash"])].slice(0, 2);
-  let lastError;
+  let lastError2;
   for (const model of candidates) {
     try {
       const response = await withLlmTimeout(
@@ -94112,11 +94112,11 @@ async function generateGemini(options) {
       if (!response?.text) throw new Error("Gemini returned empty content");
       return { text: response.text, provider: "gemini", modelUsed: response.modelVersion || model };
     } catch (err) {
-      lastError = err;
+      lastError2 = err;
       console.warn("[LLM] Gemini candidate failed:", model, err?.status || err?.name || "error");
     }
   }
-  throw lastError || new Error("ALL_AI_PROVIDERS_FAILED");
+  throw lastError2 || new Error("ALL_AI_PROVIDERS_FAILED");
 }
 async function callLLMWithInfo(options) {
   const res = await generateGemini({
@@ -95331,21 +95331,28 @@ async function tg(method, body) {
   });
   return r.json().catch(() => null);
 }
+var lastError = "";
+var telegramLastError = () => lastError;
 async function sendTelegram(text2) {
   if (!telegramConfigured()) return false;
   const chats = String(process.env.TELEGRAM_CHAT_ID).split(",").map((s) => s.trim()).filter(Boolean);
   const results = await Promise.all(chats.map((chat_id) => tg("sendMessage", { chat_id, text: text2, parse_mode: "HTML", disable_web_page_preview: true }).then((j) => {
-    if (!j?.ok) console.warn("[telegram]", j?.description || "l\u1ED7i");
+    if (!j?.ok) {
+      lastError = `${chat_id}: ${j?.description || "Telegram kh\xF4ng tr\u1EA3 l\u1EDDi"}`;
+      console.warn("[telegram]", lastError);
+    }
     return !!j?.ok;
   }).catch((e) => {
-    console.warn("[telegram]", String(e?.message || e).slice(0, 120));
+    lastError = `${chat_id}: ${String(e?.message || e).slice(0, 120)}`;
+    console.warn("[telegram]", lastError);
     return false;
   })));
   return results.some(Boolean);
 }
 var notifyAdmin = (title, ...blocks) => sendTelegram(formatAdminMessage(title, ...blocks));
 async function latestChatId() {
-  const j = await tg("getUpdates", { limit: 20 }).catch(() => null);
+  const j = await tg("getUpdates", { limit: 20 }).catch((e) => ({ description: String(e?.message || e) }));
+  if (!j?.ok) lastError = j?.description || "Telegram kh\xF4ng tr\u1EA3 l\u1EDDi";
   const ups = Array.isArray(j?.result) ? j.result : [];
   for (let i = ups.length - 1; i >= 0; i--) {
     const chat = (ups[i].message || ups[i].channel_post || ups[i].my_chat_member)?.chat;
@@ -103208,18 +103215,30 @@ app.put("/api/admin/runtime-config", requireAuth, requireAdmin, async (req, res)
   }
 });
 app.post("/api/admin/telegram/test", requireAuth, requireAdmin, async (req, res) => {
+  const by = req.user?.email || "admin";
+  const fail2 = (error) => res.json({ success: false, error, items: runtimeConfigView() });
   try {
-    if (!process.env.TELEGRAM_BOT_TOKEN) return res.status(400).json({ success: false, error: "Ch\u01B0a nh\u1EADp Bot token." });
+    const draft = Object.fromEntries(["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"].filter((k) => typeof req.body?.[k] === "string" && req.body[k].trim()).map((k) => [k, req.body[k].trim()]));
+    if (Object.keys(draft).length) await saveRuntimeConfig(draft, by);
+    await refreshRuntimeConfig(true);
+    if (!process.env.TELEGRAM_BOT_TOKEN) return fail2("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
     let found = "";
     if (!process.env.TELEGRAM_CHAT_ID) {
       found = await latestChatId() || "";
-      if (!found) return res.status(400).json({ success: false, error: "Ch\u01B0a th\u1EA5y chat n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c th\xEAm bot v\xE0o nh\xF3m v\xE0 nh\u1EAFn m\u1ED9t tin), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i." });
-      await saveRuntimeConfig({ TELEGRAM_CHAT_ID: found }, req.user?.email || "admin");
+      if (!found) {
+        const err = telegramLastError();
+        return fail2(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
+      }
+      await saveRuntimeConfig({ TELEGRAM_CHAT_ID: found }, by);
     }
     const ok = telegramConfigured() && await sendTelegram(formatAdminMessage("\u2705 PokoNihongo: th\xF4ng b\xE1o admin \u0111\xE3 ho\u1EA1t \u0111\u1ED9ng", { Admin: req.user?.email, "Chat id": process.env.TELEGRAM_CHAT_ID }));
-    res.status(ok ? 200 : 502).json({ success: ok, chatId: found || void 0, items: runtimeConfigView(), ...!ok && { error: "Telegram kh\xF4ng nh\u1EADn tin: ki\u1EC3m tra Bot token v\xE0 chat id (bot ph\u1EA3i \u1EDF trong nh\xF3m/\u0111\u01B0\u1EE3c Start)." } });
+    if (!ok) {
+      const err = telegramLastError();
+      return fail2(/unauthorized/i.test(err) ? "Bot token sai (Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : /chat not found|blocked|kicked/i.test(err) ? `Chat id kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c tin (${err}). B\u1EA5m Start v\u1EDBi bot, ho\u1EB7c xo\xE1 Chat id r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED \u0111\u1EC3 l\u1EA5y l\u1EA1i.` : `Telegram kh\xF4ng nh\u1EADn tin: ${err || "kh\xF4ng r\xF5 l\u1ED7i"}`);
+    }
+    res.json({ success: true, chatId: found || void 0, items: runtimeConfigView() });
   } catch (e) {
-    res.status(502).json({ success: false, error: String(e?.message || e).slice(0, 160) });
+    fail2(String(e?.message || e).slice(0, 160));
   }
 });
 app.get("/api/admin/system-status", requireAuth, requireAdmin, async (_req, res) => {
