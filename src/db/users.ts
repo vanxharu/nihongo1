@@ -20,6 +20,8 @@ export function profilePatch(fields:any,allowRoleChange=false) {
   if(typeof fields.username==='string'){const username=normalizeUsername(fields.username);if(username)out.username=username;}
   if(Number.isFinite(fields.dailyReviewCount))out.dailyReviewCount=Math.min(50,Math.max(5,Math.round(fields.dailyReviewCount)));
   for(const key of ['xp','streak','coins','streakFreezes'])if(Number.isFinite(fields[key]))out[key]=Math.min(10000000,Math.max(0,fields[key]));
+  if(Number.isInteger(fields.yenLevel))out.yenLevel=fields.yenLevel;
+  if(typeof fields.yenRoadmapDay==='string')out.yenRoadmapDay=fields.yenRoadmapDay.slice(0,10);
   for(const key of jsonFields)if(fields[key]!==undefined){const value=typeof fields[key]==='string'?JSON.parse(fields[key]):fields[key];out[key]=JSON.stringify(value);}
   if(allowRoleChange){if(fields.role==='admin'||fields.role==='user')out.role=fields.role;if(typeof fields.isVip==='boolean')out.isVip=fields.isVip;}
   return clean(out);
@@ -38,9 +40,11 @@ export async function getOrCreateUser(uid:string,email:string,emailVerified=fals
     tx.create(ref,value);return value;
   });
 }
-export async function updateUserProfile(uid:string,fields:any,allowRoleChange=false) {
-  const patch=profilePatch(fields,allowRoleChange);const ref=collection().doc(uid);
-  return firebaseDb().runTransaction(async tx=>{const snapshot=await tx.get(ref);if(!snapshot.exists)throw new Error('USER_NOT_FOUND');tx.update(ref,patch);return {...snapshot.data(),...patch};});
+// fields may be a function of the stored profile, so values derived from it (XP caps, Yên rewards) are computed inside the transaction.
+export async function updateUserProfile(uid:string,fields:any|((current:any)=>any),allowRoleChange=false) {
+  const ref=collection().doc(uid);
+  return firebaseDb().runTransaction(async tx=>{const snapshot=await tx.get(ref);if(!snapshot.exists)throw new Error('USER_NOT_FOUND');
+    const patch=profilePatch(typeof fields==='function'?fields(snapshot.data()):fields,allowRoleChange);tx.update(ref,patch);return {...snapshot.data(),...patch};});
 }
 /** Mua (hoặc mặc/tháo, khi có equipSlot) món trong cửa hàng Yên: kiểm tra số dư và trừ tiền trong cùng một giao dịch. */
 export async function buyShopItem(uid:string,itemId:string,equipSlot?:string){
@@ -60,7 +64,7 @@ export async function isUsernameTaken(username:string,uid:string){const key=norm
 // Public leaderboard: only the top entries and only the fields it shows (no progress blobs, no email).
 const LEADERBOARD_FIELDS=['uid','email','name','avatar','targetLevel','xp','streak','isVip'];
 export async function getLeaderboardUsers(limit=50){return (await collection().orderBy('xp','desc').limit(limit).select(...LEADERBOARD_FIELDS).get()).docs.map(d=>d.data());}
-export const IMPORT_MAX_XP=20_000,IMPORT_MAX_COINS=20_000,IMPORT_MAX_DAYS=60;
+export const IMPORT_MAX_XP=20_000,IMPORT_MAX_DAYS=60;
 export async function importBrowserProfile(uid:string,fields:any){
   const ref=collection().doc(uid);const patch=profilePatch(fields);delete patch.username;
   // One-time migration of guest progress kept in the browser. Values come from the client, so they are
@@ -70,7 +74,8 @@ export async function importBrowserProfile(uid:string,fields:any){
   if(patch.studyDays!==undefined){let days:any[]=[];try{days=JSON.parse(patch.studyDays);}catch{}patch.studyDays=JSON.stringify((Array.isArray(days)?days:[]).filter(d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>=oldest&&d<=today));}
   const importedDays=(()=>{try{return JSON.parse(patch.studyDays||'[]').length;}catch{return 0;}})();
   if(patch.xp!==undefined)patch.xp=Math.min(patch.xp,IMPORT_MAX_XP);
-  if(patch.coins!==undefined)patch.coins=Math.min(patch.coins,IMPORT_MAX_COINS);
+  // Yên là tiền nạp thật: hồ sơ khách trong trình duyệt không được mang Yên, lượt đóng băng hay mốc thưởng vào tài khoản.
+  delete patch.coins;delete patch.streakFreezes;delete patch.yenLevel;delete patch.yenRoadmapDay;
   if(patch.streak!==undefined)patch.streak=Math.min(patch.streak,importedDays);
   delete patch.xpToday;
   return firebaseDb().runTransaction(async tx=>{const snapshot=await tx.get(ref);const previous=snapshot.data();if(!previous)throw new Error('USER_NOT_FOUND');if(previous.profileMigrationVersion>=1)return previous;
