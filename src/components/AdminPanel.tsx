@@ -68,6 +68,15 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
   const [editXp, setEditXp] = useState(0);
   const [editStreak, setEditStreak] = useState(0);
   const [vipDays, setVipDays] = useState(30);
+  const [addYen, setAddYen] = useState(100);
+  // Cộng / trừ Yên vào ví: máy chủ kiểm quyền admin, ghi lịch sử ví và báo Telegram.
+  const changeCoins = async () => {
+    if (!editingUser || !token || !addYen) return;
+    const r = await fetch('/api/admin/users/coins', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ uid: editingUser.uid, amount: addYen }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.success) return setError(data.error || 'Không cộng được Yên.');
+    setEditingUser({ ...editingUser, coins: data.coins }); setSuccess(`Đã ${addYen > 0 ? 'cộng' : 'trừ'} ¥${Math.abs(addYen)}.`); void fetchUsers();
+  };
   // Cộng / trừ ngày VIP, trọn đời, tắt: lưu ngay (gửi mail kích hoạt khi cộng).
   const changeVip = async (body: { days?: number; lifetime?: boolean; off?: boolean }) => {
     if (!editingUser || !token) return;
@@ -206,6 +215,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
     setEditXp(user.xp || 0);
     setEditStreak(user.streak || 0);
     setVipDays(30);
+    setAddYen(100);
   };
 
   // Filtered User list
@@ -601,6 +611,14 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                         required
                       />
                       <Flame className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+                    </div>
+                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 mt-4">Ví Yên</label>
+                    <div className="px-3 py-2 border border-emerald-200 bg-emerald-50 rounded-xl space-y-2">
+                      <div className="text-xs font-bold text-emerald-800">Số dư ¥{Number(editingUser.coins) || 0}</div>
+                      <div className="flex gap-1.5">
+                        <input type="number" value={addYen} onChange={e => setAddYen(parseInt(e.target.value) || 0)} className="w-20 px-2 py-1 border border-emerald-200 rounded-lg text-sm" aria-label="Số Yên" />
+                        <button type="button" onClick={changeCoins} disabled={!addYen} className="px-2 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white disabled:opacity-40 cursor-pointer">{addYen < 0 ? 'Trừ ¥' : 'Cộng ¥'}</button>
+                      </div>
                     </div>
                   </div>
                   <div>
