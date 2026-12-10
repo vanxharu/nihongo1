@@ -7,7 +7,7 @@ import { TARGET_CHOICES, targetChoice, targetLabel, targetPatch, type TargetChoi
 import { createPortal } from 'react-dom';
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { User, LogIn, ChevronRight, ChevronDown, ChevronLeft, RefreshCw, Trophy, Settings, Menu, Volume2, VolumeX, TrendingUp, BookOpen, CheckCircle2, Bell, Monitor, Flame } from 'lucide-react';
+import { User, LogIn, ChevronRight, ChevronDown, ChevronLeft, RefreshCw, Trophy, Settings, Menu, Volume2, VolumeX, TrendingUp, BookOpen, CheckCircle2, Bell, Monitor, Flame, Shield, LogOut, X } from 'lucide-react';
 import { UserProfile } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { motion } from 'motion/react';
@@ -165,15 +165,27 @@ export default function Header({
     }
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateProfile({
-      name: tempName || 'Học viên JLPT',
-      ...targetPatch(tempTarget)
-    });
-    setIsProfileOpen(false);
+  // Hồ sơ tự lưu: tên khi rời ô nhập, mục tiêu ngay khi chọn.
+  const [justSaved, setJustSaved] = useState(false);
+  useEffect(() => {
+    if (!justSaved) return;
+    const t = setTimeout(() => setJustSaved(false), 1500);
+    return () => clearTimeout(t);
+  }, [justSaved]);
+  const saveName = () => {
+    const name = tempName.trim() || 'Học viên JLPT';
+    if (name === userProfile.name) return;
+    updateProfile({ name });
+    setJustSaved(true);
+  };
+  const saveTarget = (c: TargetChoice) => {
+    setTempTarget(c);
+    if (c === targetChoice(userProfile)) return;
+    updateProfile(targetPatch(c));
+    setJustSaved(true);
   };
 
+  const levelInfo = getPlayerLevelInfo(userProfile.xp || 0);
   const avatars = ['🌸', '🐱', '🐼', '🐸', '🐨', '🦄', '🐯', '🐙', '🐶', '🐰', '🦁', '🦉', '🐢', '🦖', '😀', '😎', '🤓', '😇', '🤖'];
 
   // Calculate learning progress
@@ -290,142 +302,122 @@ export default function Header({
           <div 
             id="profile-drawer-content" 
             role="dialog" aria-modal="true" aria-label="Hồ sơ và cài đặt"
-            className="w-full sm:w-96 max-w-full bg-white border-l border-slate-100 h-full p-6 flex flex-col justify-between shadow-2xl relative animate-slide-left overflow-y-auto"
+            className="w-full sm:w-96 max-w-full bg-white border-l border-slate-100 h-full p-6 flex flex-col shadow-2xl relative animate-slide-left overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Top info */}
-            <div>
-              <div className="flex items-center justify-between border-b border-slate-50 pb-4 mb-4">
-                <h3 className="font-display font-bold text-slate-950 text-lg flex items-center gap-2">
-                  <User className="w-5 h-5 text-slate-600" />
-                  Hồ sơ học tập
-                </h3>
-                <button 
-                  id="profile-drawer-close"
-                  onClick={() => setIsProfileOpen(false)}
-                  className="text-slate-400 hover:text-slate-800 text-lg font-bold"
-                >
-                  ✕
-                </button>
-              </div>
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="font-display font-bold text-slate-950 text-base">Hồ sơ học tập</h3>
+              <button
+                id="profile-drawer-close"
+                type="button"
+                aria-label="Đóng"
+                onClick={() => setIsProfileOpen(false)}
+                className="p-1 -mr-1 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-              {/* Cloud Sync Section */}
-              {user ? (
-                <div className="bg-emerald-50 border border-emerald-100 p-3.5 rounded-2xl mb-5 text-xs text-emerald-800 flex flex-col">
+            {/* Tài khoản + tiến độ */}
+            <div className="border border-slate-200 rounded-2xl p-4">
+              <div className="flex items-center gap-3">
+                <UserAvatar avatar={userProfile.avatar} name={userProfile.name} className="my-avatar w-12 h-12 rounded-full text-2xl shrink-0" />
+                <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="font-bold text-emerald-900">Đã đồng bộ đám mây (Cloud)</span>
+                    <span className="font-bold text-slate-950 text-[15px] truncate">{getDisplayUserName(userProfile.name, user?.email)}</span>
+                    {userProfile.role === 'admin' && (
+                      <span className="text-[10px] font-black tracking-wide px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 shrink-0">ADMIN</span>
+                    )}
                   </div>
-                  <span className="text-slate-500 font-mono text-[11px] mt-1 truncate">{user.email}</span>
-                  
-                  {/* If user is admin, show admin badge and navigation link; otherwise purely student view */}
-                  {userProfile.role === 'admin' && (
-                    <div className="mt-2 pt-2 border-t border-emerald-100 flex items-center justify-between">
-                      <span className="text-[10px] font-black uppercase text-amber-700 bg-amber-100 px-2 py-0.5 rounded">
-                        Quyền Quản Trị (Admin)
-                      </span>
-                      {setCurrentTab && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCurrentTab('admin');
-                            setIsProfileOpen(false);
-                          }}
-                          className="text-xs font-black text-amber-700 hover:text-amber-800 underline cursor-pointer"
-                        >
-                          Mở trang Quản trị →
-                        </button>
-                      )}
+                  {user ? (
+                    <div className="flex items-center gap-1.5 text-xs text-slate-500 min-w-0" title="Đã đồng bộ đám mây">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      <span className="truncate">{user.email}</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
+                      Chế độ khách, chỉ lưu trên trình duyệt này
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmDialog({
-                        isOpen: true,
-                        title: 'Đăng xuất tài khoản',
-                        message: 'Bạn có chắc chắn muốn đăng xuất tài khoản của mình?',
-                        onConfirm: () => {
-                          logout();
-                          setIsProfileOpen(false);
-                        },
-                        isDanger: true
-                      });
-                    }}
-                    className="mt-2.5 text-rose-600 hover:text-rose-700 font-bold transition-all text-xs text-left cursor-pointer"
-                  >
-                    Đăng xuất tài khoản
-                  </button>
                 </div>
-              ) : (
-                <div className="bg-amber-50 border border-amber-100 p-3.5 rounded-2xl mb-5 text-xs text-amber-800">
-                  <p className="font-bold flex items-center gap-1 text-amber-900">
-                    ⚠️ Chế độ khách (Offline)
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-1">Tiến trình chỉ lưu tạm ở trình duyệt này. Hãy đăng nhập để lưu trữ vĩnh viễn và đồng bộ streak!</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsProfileOpen(false);
-                      onOpenAuth();
-                    }}
-                    className="mt-2.5 w-full py-2 bg-slate-600 hover:bg-slate-500 text-white font-bold rounded-xl transition-all text-xs cursor-pointer shadow-md shadow-slate-600/10"
-                  >
-                    Đăng nhập / Đăng ký ngay
-                  </button>
-                </div>
-              )}
-
-              {/* Profile details form */}
-              <form onSubmit={handleSaveProfile} className="space-y-4">
-                <div>
-                  <label className="text-xs text-slate-400 uppercase tracking-wider block mb-2 font-bold">Họ và tên</label>
-                  <input
-                    id="profile-input-name"
-                    type="text"
-                    value={tempName}
-                    onChange={(e) => setTempName(e.target.value)}
-                    placeholder="Nhập tên của bạn..."
-                    className="w-full bg-white border border-slate-100 focus:border-slate-500 rounded-xl px-4 py-2.5 text-slate-950 text-sm outline-hidden font-medium focus:ring-1 focus:ring-slate-500"
-                    maxLength={20}
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs text-slate-400 uppercase tracking-wider block mb-2 font-bold">Mục tiêu hiện tại</label>
-                  <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
-                    {TARGET_CHOICES.map((lvl) => (
-                      <button
-                        key={lvl}
-                        id={`target-level-choice-${lvl}`}
-                        type="button"
-                        onClick={() => setTempTarget(lvl)}
-                        className={`py-2 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                          tempTarget === lvl
-                            ? 'bg-emerald-600 border-emerald-500 text-white shadow-md shadow-emerald-600/20'
-                            : 'bg-white border-slate-100 text-slate-500 hover:border-slate-400 hover:text-slate-950'
-                        }`}
-                      >
-                        {targetLabel(lvl)}
-                      </button>
-                    ))}
+              </div>
+              <div className="grid grid-cols-3 gap-2 mt-4">
+                {[
+                  { value: <><Flame className="w-4 h-4 text-[#E89A3C]" />{userProfile.streak || 0}</>, label: 'ngày streak' },
+                  { value: <>Lv {levelInfo.level}</>, label: 'cấp độ' },
+                  { value: <>¥ {(userProfile.coins || 0).toLocaleString('vi-VN')}</>, label: 'ví Yên' },
+                ].map(({ value, label }) => (
+                  <div key={label} className="bg-slate-50 rounded-xl py-2 text-center">
+                    <div className="flex items-center justify-center gap-1 font-bold text-slate-950 text-[15px]">{value}</div>
+                    <div className="text-[11px] text-slate-500">{label}</div>
                   </div>
+                ))}
+              </div>
+              <div className="mt-3">
+                <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-full rounded-full bg-[#E89A3C]" style={{ width: `${levelInfo.progressPercent}%` }} />
                 </div>
+                <div className="mt-1 text-[11px] text-slate-400 text-right">{levelInfo.xpInLevel}/{levelInfo.xpRequiredInLevel} XP tới Lv {levelInfo.level + 1}</div>
+              </div>
+            </div>
+            {!user && (
+              <button
+                type="button"
+                onClick={() => { setIsProfileOpen(false); onOpenAuth(); }}
+                className="mt-4 w-full py-2.5 rounded-xl bg-[#E89A3C] hover:bg-[#D48628] text-slate-950 font-bold text-sm cursor-pointer"
+              >
+                Đăng nhập để lưu tiến độ
+              </button>
+            )}
 
-                {/* Profile Save Button */}
+            {/* Họ tên + mục tiêu: tự lưu, không cần nút Lưu */}
+            <label htmlFor="profile-input-name" className="text-[11px] text-slate-400 uppercase tracking-wider block mt-6 mb-2 font-bold">Họ và tên</label>
+            <input
+              id="profile-input-name"
+              type="text"
+              value={tempName}
+              onChange={(e) => setTempName(e.target.value)}
+              onBlur={saveName}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+              placeholder="Nhập tên của bạn..."
+              className="w-full bg-white border border-slate-200 focus:border-[#E89A3C] rounded-xl px-3.5 py-2.5 text-slate-950 text-sm outline-hidden font-semibold focus:ring-1 focus:ring-[#E89A3C]"
+              maxLength={20}
+            />
+
+            <div className="flex items-center justify-between mt-5 mb-2">
+              <span className="text-[11px] text-slate-400 uppercase tracking-wider font-bold">Mục tiêu</span>
+              <span className={`text-[11px] font-semibold text-slate-400 transition-opacity ${justSaved ? 'opacity-100' : 'opacity-0'}`} aria-live="polite">
+                {justSaved ? 'Đã lưu ✓' : ''}
+              </span>
+            </div>
+            <div className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-slate-100" role="radiogroup" aria-label="Mục tiêu">
+              {TARGET_CHOICES.map((lvl) => (
                 <button
-                  id="profile-btn-save"
-                  type="submit"
-                  className="w-full py-3 bg-slate-600 hover:bg-slate-500 active:bg-slate-700 text-white font-bold text-sm rounded-xl transition-all shadow-lg shadow-slate-600/20 mt-4 cursor-pointer"
+                  key={lvl}
+                  id={`target-level-choice-${lvl}`}
+                  type="button"
+                  role="radio"
+                  aria-checked={tempTarget === lvl}
+                  onClick={() => saveTarget(lvl)}
+                  className={`py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    tempTarget === lvl
+                      ? 'bg-white text-[#C2410C] shadow-sm'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
                 >
-                  Lưu thay đổi
+                  {targetLabel(lvl)}
                 </button>
-              </form>
+              ))}
             </div>
 
             {/* Cài đặt */}
-            <div className="mt-6 border-t border-slate-100 divide-y divide-slate-100">
+            <span className="text-[11px] text-slate-400 uppercase tracking-wider block mt-6 mb-2 font-bold">Cài đặt</span>
+            <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 overflow-hidden">
               {[
+                ...(userProfile.role === 'admin' && setCurrentTab
+                  ? [{ label: 'Trang quản trị', icon: Shield, open: () => setCurrentTab('admin') }]
+                  : []),
                 { label: 'Cấu hình API', icon: Settings, open: () => setIsAiConfigModalOpen(true) },
                 { label: 'Nhắc nhở học tập', icon: Bell, open: () => setIsNotificationModalOpen(true) },
               ].map(({ label, icon: Icon, open }) => (
@@ -433,7 +425,7 @@ export default function Header({
                   key={label}
                   type="button"
                   onClick={() => { setIsProfileOpen(false); open(); }}
-                  className="w-full py-3 flex items-center gap-3 text-sm font-semibold text-slate-700 hover:text-slate-950 cursor-pointer"
+                  className="w-full px-3.5 py-3 flex items-center gap-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-950 cursor-pointer"
                 >
                   <Icon className="w-4 h-4 text-slate-400" />
                   <span className="flex-1 text-left">{label}</span>
@@ -441,6 +433,28 @@ export default function Header({
                 </button>
               ))}
             </div>
+
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDialog({
+                    isOpen: true,
+                    title: 'Đăng xuất tài khoản',
+                    message: 'Bạn có chắc chắn muốn đăng xuất tài khoản của mình?',
+                    onConfirm: () => {
+                      logout();
+                      setIsProfileOpen(false);
+                    },
+                    isDanger: true
+                  });
+                }}
+                className="mt-auto pt-6 w-full flex items-center justify-center gap-2 text-sm font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                Đăng xuất
+              </button>
+            )}
           </div>
         </div>
       )}
