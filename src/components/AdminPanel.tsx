@@ -423,10 +423,8 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                 <thead className="bg-slate-50/50 text-slate-500 border-b border-slate-100 font-bold">
                   <tr>
                     <th className="px-6 py-4 font-bold">Học viên</th>
-                    <th className="px-6 py-4 font-bold">Email liên kết</th>
+                    <th className="px-6 py-4 font-bold">Email</th>
                     <th className="px-6 py-4 font-bold">Lĩnh vực</th>
-                    <th className="px-6 py-4 font-bold text-center">Chuỗi Streak</th>
-                    <th className="px-6 py-4 font-bold text-center">XP</th>
                     <th className="px-6 py-4 font-bold">Tiến độ học</th>
                     <th className="px-6 py-4 font-bold">Đăng nhập cuối</th>
                     <th className="px-6 py-4 font-bold text-right">Số dư</th>
@@ -462,14 +460,8 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                           JLPT {u.targetLevel || u.target_level || 'N4'}
                         </span>
                       </td>
-                      <td data-label="Chuỗi học" className="px-6 py-4 text-center font-bold text-orange-600">
-                        <div className="flex items-center justify-center gap-1">
-                          <Flame className="w-3.5 h-3.5 fill-orange-500 text-orange-500 shrink-0" />
-                          {u.streak || 0}
-                        </div>
-                      </td>
-                      <td data-label="XP" className="px-6 py-4 text-center font-bold text-slate-950">{u.xp || 0}</td>
                       <td data-label="Tiến độ học" className="px-6 py-4 text-xs text-slate-700 whitespace-nowrap">
+                        <p className="flex items-center gap-1 font-bold"><Flame className="w-3.5 h-3.5 fill-orange-500 text-orange-500 shrink-0" /><span className="text-orange-600">{u.streak || 0}</span> · {u.xp || 0} XP</p>
                         <p>Từ <b>{countOf(u.vocabStatus)}</b> · Kanji <b>{countOf(u.kanjiStatus)}</b> · NP <b>{countOf(u.grammarStatus)}</b></p>
                         <p className="text-[10px] text-slate-400">{countOf(u.studyDays)} ngày học · {countOf(u.completedLessons)} bài xong</p>
                       </td>
