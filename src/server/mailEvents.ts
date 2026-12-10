@@ -257,12 +257,15 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
 
   // Vercel Hobby chỉ cho mỗi cron chạy 1 lần/ngày, nên vercel.json có 24 cron (mỗi giờ một cái) gọi /api/cron/tick?h=<giờ UTC>.
   // Mỗi lượt đọc giờ admin đã hẹn (Quản trị → Mail) và chạy các đợt trùng giờ Việt Nam hiện tại.
+  // Dịch vụ ngoài (cron-job.org) có thể gọi mỗi phút, không kèm h: bắt buộc có CRON_SECRET (cronOk kiểm tra).
   app.get('/api/cron/tick', async (req: any, res) => {
-    const h = Number(req.query.h);
+    const h = req.query.h === undefined ? new Date().getUTCHours() : Number(req.query.h);
     if (!Number.isInteger(h) || h < 0 || h > 23 || !(await cronOk(req, `tick-${h}`, h))) return res.status(401).json({ error: 'Unauthorized' });
     const jobs = dueJobs(await getMailSchedule(), new Date());
     const out: Record<string, unknown> = {};
     for (const job of jobs) {
+      // Mỗi đợt chỉ chạy 1 lần/ngày dù được gọi mỗi phút.
+      if (!(await claimCronRun(`job-${job}`, vnDate()))) { out[job] = 'đã chạy hôm nay'; continue; }
       try { out[job] = job === 'nag' ? await runNag() : await runSlot(job); }
       catch (e: any) { out[job] = { error: String(e?.message || e).slice(0, 120) }; }
     }
