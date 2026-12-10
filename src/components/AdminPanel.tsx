@@ -11,7 +11,7 @@ const AivisVoicePanel = React.lazy(() => import("./admin/AivisVoicePanel"));
 const ShadowingCatalogPanel = React.lazy(() => import("./admin/ShadowingCatalogPanel"));
 const CspReportsPanel = React.lazy(() => import("./admin/CspReportsPanel"));
 const BillingAdminPanel = React.lazy(() => import("./admin/BillingAdminPanel"));
-import { LIFETIME, vipActive } from "../data/vip";
+import { LIFETIME, vipActive, daysLeft } from "../data/vip";
 import ConfirmModal from "./ConfirmModal";
 import UserAvatar from "./UserAvatar";
 import { describeAvatar, inspectImage } from "../utils/blankImage";
@@ -23,6 +23,8 @@ const countOf = (v: any) => { try { const x = typeof v === 'string' ? JSON.parse
 const vnDateTime = (iso?: string) => iso ? new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
 import { VIETQR_BANKS, findBank } from "../data/vietqrBanks";
 import { formatMoney, useMoney } from "../utils/money";
+import { installBusyButtons } from "../utils/busyButtons";
+import { useSearchParams } from "react-router-dom";
 
 type AdminTab = 'overview' | 'users' | 'topups' | 'vocab' | 'grammar' | 'kanji' | 'shadowing' | 'voice' | 'templates' | 'promo' | 'system' | 'csp';
 const ADMIN_NAV: { group: string; items: { id: AdminTab; label: string; Icon: React.ComponentType<{ className?: string }> }[] }[] = [
@@ -39,7 +41,11 @@ interface AdminPanelProps {
 
 export default function AdminPanel({ userProfile }: AdminPanelProps) {
   const { token, user: firebaseUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  // Mục admin đang mở nằm trong URL (?tab=users) để tải lại trang vẫn ở đúng chỗ.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab: AdminTab = ADMIN_NAV.some(g => g.items.some(i => i.id === tabParam)) ? tabParam as AdminTab : 'overview';
+  const setActiveTab = (tab: AdminTab) => setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true });
   const [openExcelModal, setOpenExcelModal] = useState(false);
   const [usersList, setUsersList] = useState<any[]>([]);
   const { rate } = useMoney();
@@ -68,7 +74,10 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
   const [editXp, setEditXp] = useState(0);
   const [editStreak, setEditStreak] = useState(0);
   const [vipDays, setVipDays] = useState(30);
+  useEffect(() => installBusyButtons(), []);
   const [addYen, setAddYen] = useState(100);
+  // VIP trọn đời: không cộng ngày; chỉ hủy hoặc đổi sang VIP có hạn tính từ hôm nay.
+  const lifetimeVip = !!editingUser && vipActive(editingUser) && editingUser.vipUntil === LIFETIME;
   // Cộng / trừ Yên vào ví: máy chủ kiểm quyền admin, ghi lịch sử ví và báo Telegram.
   const changeCoins = async () => {
     if (!editingUser || !token || !addYen) return;
@@ -78,7 +87,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
     setEditingUser({ ...editingUser, coins: data.coins }); setSuccess(`Đã ${addYen > 0 ? 'cộng' : 'trừ'} ¥${Math.abs(addYen)}.`); void fetchUsers();
   };
   // Cộng / trừ ngày VIP, trọn đời, tắt: lưu ngay (gửi mail kích hoạt khi cộng).
-  const changeVip = async (body: { days?: number; lifetime?: boolean; off?: boolean }) => {
+  const changeVip = async (body: { days?: number; lifetime?: boolean; off?: boolean; fromToday?: boolean }) => {
     if (!editingUser || !token) return;
     const r = await fetch('/api/admin/users/vip', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ uid: editingUser.uid, ...body }) });
     const data = await r.json().catch(() => ({}));
@@ -452,7 +461,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                             {u.name || 'Học viên JLPT'}
                             {vipActive(u) && (
                               <span className="text-[9px] bg-amber-100 text-amber-700 font-mono px-1.5 py-0.5 rounded-full border border-amber-200 font-black uppercase">
-                                VIP
+                                VIP · {u.vipUntil === LIFETIME || !u.vipUntil ? 'Trọn đời' : `còn ${daysLeft(u.vipUntil)} ngày`}
                               </span>
                             )}
                             {u.uid === firebaseUser?.uid && (
@@ -477,7 +486,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                       </td>
                       <td data-label="Đăng nhập cuối" className="px-6 py-4 text-xs whitespace-nowrap">
                         <p className="font-medium text-slate-800">{vnDateTime(u.lastLoginAt) || 'Chưa ghi nhận'}</p>
-                        <p className="text-[10px] text-slate-400">{u.lastLoginDevice ? `${u.lastLoginDevice} · ` : ''}Vào app: {vnDateTime(u.lastSeenAt) || u.lastActiveDate || '—'}</p>
+                        <p className="text-[10px] text-slate-400">{u.lastLoginDevice ? `${u.lastLoginDevice} · ` : ''}{vnDateTime(u.lastSeenAt) || u.lastActiveDate || '—'}</p>
                       </td>
                       <td data-label="Số dư" className="px-6 py-4 text-right whitespace-nowrap">
                         <p className="font-bold text-emerald-600">{formatMoney(Number(u.coins) || 0, 'JPY', rate)}</p>
@@ -641,15 +650,15 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Tài khoản VIP</label>
                     <div className="flex flex-col gap-2 h-full px-3 py-2.5 border border-slate-100 bg-slate-50/50 rounded-xl">
                       <div className="text-xs font-bold text-slate-700">
-                        {vipActive(editingUser) ? (editingUser.vipUntil === LIFETIME ? 'VIP trọn đời' : editingUser.vipUntil ? `VIP đến ${new Date(editingUser.vipUntil).toLocaleDateString('vi-VN')}` : 'VIP (không hạn)') : 'Chưa có VIP'}
+                        {vipActive(editingUser) ? (editingUser.vipUntil === LIFETIME ? 'VIP trọn đời' : editingUser.vipUntil ? `VIP đến ${new Date(editingUser.vipUntil).toLocaleDateString('vi-VN')} · còn ${daysLeft(editingUser.vipUntil)} ngày` : 'VIP (không hạn)') : 'Chưa có VIP'}
                       </div>
                       <div className="flex gap-1.5">
                         <input type="number" value={vipDays} onChange={e => setVipDays(parseInt(e.target.value) || 0)} className="min-w-0 flex-1 px-2 py-1.5 border border-slate-100 rounded-lg text-sm bg-transparent" aria-label="Số ngày VIP" />
-                        <button type="button" onClick={() => changeVip({ days: vipDays })} disabled={!vipDays} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-600 hover:bg-slate-500 text-white disabled:opacity-40 cursor-pointer whitespace-nowrap">{vipDays < 0 ? 'Trừ ngày' : 'Cộng ngày'}</button>
+                        <button type="button" onClick={() => changeVip(lifetimeVip ? { days: vipDays, fromToday: true } : { days: vipDays })} disabled={lifetimeVip ? vipDays <= 0 : !vipDays} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-600 hover:bg-slate-500 text-white disabled:opacity-40 cursor-pointer whitespace-nowrap">{lifetimeVip ? 'Đổi sang số ngày' : vipDays < 0 ? 'Trừ ngày' : 'Cộng ngày'}</button>
                       </div>
                       <div className="flex gap-1.5">
-                        <button type="button" onClick={() => changeVip({ lifetime: true })} className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-100 text-slate-700 hover:bg-slate-50/50 cursor-pointer">Trọn đời</button>
-                        {vipActive(editingUser) && <button type="button" onClick={() => changeVip({ off: true })} className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-100 text-slate-700 hover:bg-slate-50/50 cursor-pointer">Tắt VIP</button>}
+                        {!lifetimeVip && <button type="button" onClick={() => changeVip({ lifetime: true })} className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-100 text-slate-700 hover:bg-slate-50/50 cursor-pointer">Trọn đời</button>}
+                        {vipActive(editingUser) && <button type="button" onClick={() => changeVip({ off: true })} className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-100 text-slate-700 hover:bg-slate-50/50 cursor-pointer">Hủy VIP</button>}
                       </div>
                     </div>
                   </div>

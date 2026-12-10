@@ -173,6 +173,8 @@ export function registerBilling(app: Express) {
   app.post('/api/admin/users/vip', requireAuth, requireAdmin, async (req: any, res) => {
     const uid = String(req.body?.uid || ''), days = Math.round(Number(req.body?.days) || 0);
     const lifetime = req.body?.lifetime === true, off = req.body?.off === true;
+    const fromToday = req.body?.fromToday === true;
+    if (fromToday && days <= 0) return fail(res, 400, 'Số ngày phải lớn hơn 0.');
     if (!uid || (!off && !lifetime && (!days || Math.abs(days) > 36500))) return fail(res, 400, 'Số ngày không hợp lệ.');
     try {
       const ref = users().doc(uid);
@@ -182,14 +184,14 @@ export function registerBilling(app: Express) {
         let patch: any;
         if (off) patch = { isVip: false, vipUntil: null };
         else {
-          const vipUntil = extendVip(u, lifetime ? 'lifetime' : days);
+          const vipUntil = fromToday ? new Date(Date.now() + days * 86_400_000).toISOString() : extendVip(u, lifetime ? 'lifetime' : days);
           patch = { vipUntil, isVip: new Date(vipUntil).getTime() > Date.now(), vipNotified: null };
         }
         tx.update(ref, patch);
         return { ...u, ...patch };
       });
       if (!user) return fail(res, 404, 'Không tìm thấy học viên.');
-      await notifyAdmin('🎛️ Admin chỉnh VIP học viên', { Admin: req.dbUser.email || req.dbUser.uid, 'Thao tác': off ? 'tắt VIP' : lifetime ? 'VIP trọn đời' : `${days > 0 ? '+' : ''}${days} ngày` }, userLines(user));
+      await notifyAdmin('🎛️ Admin chỉnh VIP học viên', { Admin: req.dbUser.email || req.dbUser.uid, 'Thao tác': off ? 'hủy VIP' : fromToday ? `đổi sang ${days} ngày từ hôm nay` : lifetime ? 'VIP trọn đời' : `${days > 0 ? '+' : ''}${days} ngày` }, userLines(user));
       if (!off && user.isVip && (lifetime || days > 0)) {
         const { rate } = await jpyToVnd();
         await sendTemplate('vip_activated', user, { plan: lifetime ? { vi: 'trọn đời', en: 'Lifetime', ja: '無期限' } : { vi: `+${days} ngày`, en: `+${days} days`, ja: `+${days}日` }, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) });
