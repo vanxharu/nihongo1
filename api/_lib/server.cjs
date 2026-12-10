@@ -94292,10 +94292,63 @@ function computeStreak(studyDays, today = vnDate()) {
   return n;
 }
 
+// src/utils/xpSystem.ts
+function getRequiredXpForLevel(level) {
+  if (level <= 1) return 0;
+  const k = level - 1;
+  return 50 * k * k + 50 * k;
+}
+function getPlayerLevelInfo(totalXp) {
+  const safeXp = Math.max(0, totalXp || 0);
+  const k = Math.floor((Math.sqrt(1 + safeXp / 12.5) - 1) / 2);
+  const level = Math.max(1, k + 1);
+  const levelStartXp = getRequiredXpForLevel(level);
+  const nextLevelXp = getRequiredXpForLevel(level + 1);
+  const xpInLevel = safeXp - levelStartXp;
+  const xpRequiredInLevel = Math.max(1, nextLevelXp - levelStartXp);
+  const progressPercent = Math.min(100, Math.round(xpInLevel / xpRequiredInLevel * 100));
+  let title = "\u{1F331} T\u1EADp S\u1EF1 Ti\u1EBFng Nh\u1EADt";
+  let badge = "\u{1F331}";
+  if (level >= 36) {
+    title = "\u{1F30C} Huy\u1EC1n Tho\u1EA1i JLPT";
+    badge = "\u{1F30C}";
+  } else if (level >= 26) {
+    title = "\u{1F451} B\u1EADc Th\u1EA7y N1";
+    badge = "\u{1F451}";
+  } else if (level >= 19) {
+    title = "\u26A1 Chinh Ph\u1EE5c N2";
+    badge = "\u26A1";
+  } else if (level >= 13) {
+    title = "\u{1F680} B\u1EE9t Ph\xE1 N3";
+    badge = "\u{1F680}";
+  } else if (level >= 8) {
+    title = "\u{1F3AF} Cao Th\u1EE7 N5-N4";
+    badge = "\u{1F3AF}";
+  } else if (level >= 4) {
+    title = "\u{1F4D8} H\u1ECDc Vi\xEAn Chuy\xEAn C\u1EA7n";
+    badge = "\u{1F4D8}";
+  }
+  return {
+    level,
+    title,
+    badge,
+    currentXp: safeXp,
+    levelStartXp,
+    nextLevelXp,
+    xpInLevel,
+    xpRequiredInLevel,
+    progressPercent
+  };
+}
+function coinReward({ goal, levelUp, streak }) {
+  const streakBonus = streak > 0 && streak % 30 === 0 ? 2e3 : streak > 0 && streak % 7 === 0 ? 500 : 0;
+  return (goal ? 100 : 0) + (levelUp ? 300 : 0) + streakBonus;
+}
+var roadmapReward = (checkpoint) => 5 + (checkpoint ? 20 : 0);
+
 // src/server/progressGuard.ts
 var MAX_XP_PER_SAVE = 6e3;
 var MAX_XP_PER_DAY = 15e3;
-var MAX_COINS_PER_SAVE = 3e3;
 var parseDays = (v) => {
   try {
     const a = typeof v === "string" ? JSON.parse(v) : v;
@@ -94313,16 +94366,36 @@ function guardProgress(stored, incoming, today) {
     out.xp = incoming.xp < baseXp ? incoming.xp : baseXp + gain;
     if (gain) out.xpToday = { d: today, n: usedToday + gain };
   }
-  if (typeof incoming.coins === "number") {
-    const baseCoins = Number(stored.coins) || 0;
-    out.coins = Math.max(baseCoins, Math.min(incoming.coins, baseCoins + MAX_COINS_PER_SAVE));
-  }
   if (incoming.studyDays !== void 0) {
     const known = new Set(parseDays(stored.studyDays));
     for (const d of parseDays(incoming.studyDays)) if (d === today || d === addDays(today, -1)) known.add(d);
     out.studyDays = [...known].sort();
   }
   return out;
+}
+function earnedYen(stored, accepted, today, roadmap) {
+  const out = {};
+  const before = stored.xpToday?.d === today ? Number(stored.xpToday.n) || 0 : 0;
+  const goal = before < 50 && (accepted.xpToday?.n ?? before) >= 50;
+  const rewardedLevel = Math.max(Number(stored.yenLevel) || 0, getPlayerLevelInfo(Number(stored.xp) || 0).level);
+  const level = getPlayerLevelInfo(accepted.xp ?? (Number(stored.xp) || 0)).level;
+  if (rewardedLevel !== stored.yenLevel || level > rewardedLevel) out.yenLevel = Math.max(level, rewardedLevel);
+  const oldStreak = computeStreak(parseDays(stored.studyDays), today);
+  const newStreak = accepted.studyDays ? computeStreak(accepted.studyDays, today) : oldStreak;
+  let gain = coinReward({ goal, levelUp: level > rewardedLevel, streak: newStreak > oldStreak ? newStreak : 0 });
+  if (roadmap && stored.yenRoadmapDay !== today) {
+    gain += roadmapReward(roadmap.checkpoint);
+    out.yenRoadmapDay = today;
+  }
+  if (gain) out.coins = (Number(stored.coins) || 0) + gain;
+  return out;
+}
+function newRoadmapDay(before, after) {
+  const done = new Set(before?.completedDays || []);
+  const fresh = after.completedDays.filter((d) => !done.has(d));
+  if (!fresh.length) return null;
+  const ends = new Set([0, 1, 2, 3, 4, 5].map((i) => Math.floor((i + 1) * after.durationDays / 6)));
+  return { checkpoint: fresh.some((d) => ends.has(d)) };
 }
 
 // src/server/exchangeRate.ts
@@ -94507,6 +94580,8 @@ function profilePatch(fields, allowRoleChange = false) {
   }
   if (Number.isFinite(fields.dailyReviewCount)) out.dailyReviewCount = Math.min(50, Math.max(5, Math.round(fields.dailyReviewCount)));
   for (const key of ["xp", "streak", "coins", "streakFreezes"]) if (Number.isFinite(fields[key])) out[key] = Math.min(1e7, Math.max(0, fields[key]));
+  if (Number.isInteger(fields.yenLevel)) out.yenLevel = fields.yenLevel;
+  if (typeof fields.yenRoadmapDay === "string") out.yenRoadmapDay = fields.yenRoadmapDay.slice(0, 10);
   for (const key of jsonFields) if (fields[key] !== void 0) {
     const value = typeof fields[key] === "string" ? JSON.parse(fields[key]) : fields[key];
     out[key] = JSON.stringify(value);
@@ -94539,11 +94614,11 @@ async function getOrCreateUser(uid, email, emailVerified = false) {
   });
 }
 async function updateUserProfile(uid, fields, allowRoleChange = false) {
-  const patch = profilePatch(fields, allowRoleChange);
   const ref = collection().doc(uid);
   return firebaseDb().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
     if (!snapshot.exists) throw new Error("USER_NOT_FOUND");
+    const patch = profilePatch(typeof fields === "function" ? fields(snapshot.data()) : fields, allowRoleChange);
     tx.update(ref, patch);
     return { ...snapshot.data(), ...patch };
   });
@@ -94584,7 +94659,6 @@ async function getLeaderboardUsers(limit = 50) {
   return (await collection().orderBy("xp", "desc").limit(limit).select(...LEADERBOARD_FIELDS).get()).docs.map((d) => d.data());
 }
 var IMPORT_MAX_XP = 2e4;
-var IMPORT_MAX_COINS = 2e4;
 var IMPORT_MAX_DAYS = 60;
 async function importBrowserProfile(uid, fields) {
   const ref = collection().doc(uid);
@@ -94608,7 +94682,10 @@ async function importBrowserProfile(uid, fields) {
     }
   })();
   if (patch.xp !== void 0) patch.xp = Math.min(patch.xp, IMPORT_MAX_XP);
-  if (patch.coins !== void 0) patch.coins = Math.min(patch.coins, IMPORT_MAX_COINS);
+  delete patch.coins;
+  delete patch.streakFreezes;
+  delete patch.yenLevel;
+  delete patch.yenRoadmapDay;
   if (patch.streak !== void 0) patch.streak = Math.min(patch.streak, importedDays);
   delete patch.xpToday;
   return firebaseDb().runTransaction(async (tx) => {
@@ -95843,11 +95920,15 @@ function registerMailEvents(app2, wordLabel) {
     res.json({ success: true, total: docs.length, sent, skipped, unfinished });
   });
   app2.get("/api/cron/tick", async (req, res) => {
-    const h = Number(req.query.h);
+    const h = req.query.h === void 0 ? (/* @__PURE__ */ new Date()).getUTCHours() : Number(req.query.h);
     if (!Number.isInteger(h) || h < 0 || h > 23 || !await cronOk(req, `tick-${h}`, h)) return res.status(401).json({ error: "Unauthorized" });
     const jobs = dueJobs(await getMailSchedule(), /* @__PURE__ */ new Date());
     const out = {};
     for (const job of jobs) {
+      if (!await claimCronRun(`job-${job}`, vnDate())) {
+        out[job] = "\u0111\xE3 ch\u1EA1y h\xF4m nay";
+        continue;
+      }
       try {
         out[job] = job === "nag" ? await runNag() : await runSlot(job);
       } catch (e) {
@@ -100300,20 +100381,28 @@ var COST_BEARING_PATHS = [
   "/api/kanji/ai-mnemonic",
   "/api/sentence/analyze",
   "/api/ai/analysis",
-  "/api/keigo/assist"
+  "/api/keigo/assist",
+  "/api/ai/translate-grade",
+  "/api/ai/translate-sentence"
 ];
 var RATE_WINDOW_MS = 6e4;
 var RATE_MAX_REQUESTS = 40;
 var rateBuckets = /* @__PURE__ */ new Map();
-var VIP_ONLY_PATHS = /* @__PURE__ */ new Set(["/api/kaiwa/chat", "/api/japanese-chat", "/api/chat-gpt"]);
-var AI_FREE_PATHS = /* @__PURE__ */ new Set(["/api/furigana", "/api/reading/lookup-word", "/api/ja/sense", "/api/listening/extract-frame-ocr", "/api/shadowing/transcript", "/api/shadowing/video", "/api/ai/analysis/lookup"]);
+var VIP_ONLY_PATHS = /* @__PURE__ */ new Set(["/api/kaiwa/chat", "/api/japanese-chat", "/api/chat-gpt", "/api/shadowing/analyze", "/api/shadowing/prepare", "/api/shadowing/transcript"]);
+var AI_FREE_PATHS = /* @__PURE__ */ new Set(["/api/furigana", "/api/reading/lookup-word", "/api/ja/sense", "/api/listening/extract-frame-ocr", "/api/shadowing/video", "/api/ai/analysis/lookup", "/api/ai/translate-grade", "/api/ai/translate-sentence"]);
 async function aiGate(base, fullPath, uid, res, next) {
+  if (VIP_ONLY_PATHS.has(base)) {
+    try {
+      const u = (await firebaseDb().collection("app_users").doc(uid).get()).data();
+      const feature = base.startsWith("/api/shadowing") ? "Shadowing" : "Kaiwa AI";
+      return hasVipAccess(u) ? next() : res.status(403).json({ success: false, code: "VIP_REQUIRED", error: `${feature} d\xE0nh cho t\xE0i kho\u1EA3n VIP. N\xE2ng c\u1EA5p \u1EDF m\u1EE5c N\xE2ng c\u1EA5p nh\xE9.` });
+    } catch (e) {
+      console.error("[vip gate]", e);
+      return res.status(503).json({ success: false, error: "Kh\xF4ng ki\u1EC3m tra \u0111\u01B0\u1EE3c t\xE0i kho\u1EA3n, th\u1EED l\u1EA1i sau." });
+    }
+  }
   if (AI_FREE_PATHS.has(base) || AI_FREE_PATHS.has(fullPath)) return next();
   try {
-    if (VIP_ONLY_PATHS.has(base)) {
-      const u = (await firebaseDb().collection("app_users").doc(uid).get()).data();
-      return hasVipAccess(u) ? next() : res.status(403).json({ success: false, code: "VIP_REQUIRED", error: "Kaiwa AI d\xE0nh cho t\xE0i kho\u1EA3n VIP. N\xE2ng c\u1EA5p \u1EDF m\u1EE5c N\xE2ng c\u1EA5p nh\xE9." });
-    }
     const quota = await useAiQuota(uid);
     if (!quota.ok) return res.status(429).json({ success: false, code: "AI_QUOTA", error: `B\u1EA1n \u0111\xE3 d\xF9ng h\u1EBFt ${FREE_AI_PER_DAY} l\u01B0\u1EE3t AI mi\u1EC5n ph\xED h\xF4m nay. N\xE2ng c\u1EA5p VIP \u0111\u1EC3 d\xF9ng kh\xF4ng gi\u1EDBi h\u1EA1n.` });
   } catch (e) {
@@ -103003,13 +103092,14 @@ async function inlineGooglePhoto(url) {
 }
 app.post("/api/user/profile", requireAuth, async (req, res) => {
   try {
+    const roadmapBefore = req.body.studyRoadmap !== void 0 ? (await readLearningProfile(req.dbUser.uid)).studyRoadmap : void 0;
     const learning = req.body.studyRoadmap !== void 0 ? await saveLearningProfile(req.dbUser.uid, req.body.studyRoadmap) : await readLearningProfile(req.dbUser.uid);
+    const roadmapDone = req.body.studyRoadmap !== void 0 && learning.studyRoadmap ? newRoadmapDay(roadmapBefore, learning.studyRoadmap) : null;
     const dbUser = { ...req.dbUser, ...learning };
     const {
       name,
       targetLevel,
       xp,
-      coins,
       studyDays,
       streakFreezes,
       completedLessons,
@@ -103024,10 +103114,9 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
     const avatar = await inlineGooglePhoto(req.body.avatar) ?? req.body.avatar;
     const badNum = (v) => v !== void 0 && v !== null && (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1e7);
     const tooBig = (v) => v !== void 0 && JSON.stringify(v).length > 1e6;
-    if (badNum(xp) || badNum(coins) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || myWords !== void 0 && !Array.isArray(myWords)) {
+    if (badNum(xp) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || myWords !== void 0 && !Array.isArray(myWords)) {
       return res.status(400).json({ success: false, error: "Invalid profile data" });
     }
-    const guarded = guardProgress(dbUser, { xp, coins, studyDays }, vnDate());
     let username;
     if (req.body.username !== void 0) {
       username = normalizeUsername(req.body.username);
@@ -103037,34 +103126,39 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
       }
     }
     try {
-      const updatedUser = await updateUserProfile(dbUser.uid, {
-        ...guarded,
-        ...guarded.studyDays && { streak: computeStreak(guarded.studyDays) },
-        // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
-        ...Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(dbUser.streakFreezes) || 0) && { streakFreezes },
-        name,
-        avatar,
-        targetLevel,
-        username,
-        completedLessons,
-        vocabStatus,
-        grammarStatus,
-        kanjiStatus,
-        dailyTestResults,
-        lastPosition,
-        myWords,
-        studyTrack
-      });
       const today = vnDate();
-      const hadToday = (() => {
+      const updatedUser = await updateUserProfile(dbUser.uid, (current) => {
+        const guarded = guardProgress(current, { xp, studyDays }, today);
+        return {
+          ...guarded,
+          ...earnedYen(current, guarded, today, roadmapDone),
+          ...guarded.studyDays && { streak: computeStreak(guarded.studyDays) },
+          // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
+          ...Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(current.streakFreezes) || 0) && { streakFreezes },
+          name,
+          avatar,
+          targetLevel,
+          username,
+          completedLessons,
+          vocabStatus,
+          grammarStatus,
+          kanjiStatus,
+          dailyTestResults,
+          lastPosition,
+          myWords,
+          studyTrack
+        };
+      });
+      const days = (v) => {
         try {
-          const d = Array.isArray(dbUser.studyDays) ? dbUser.studyDays : JSON.parse(dbUser.studyDays || "[]");
-          return Array.isArray(d) && d.includes(today);
+          const d = Array.isArray(v) ? v : JSON.parse(v || "[]");
+          return Array.isArray(d) ? d : [];
         } catch {
-          return false;
+          return [];
         }
-      })();
-      if (guarded.studyDays?.includes(today) && !hadToday) await onStudyDay(dbUser.uid, guarded.studyDays, updatedUser?.xp);
+      };
+      const newDays = days(updatedUser?.studyDays);
+      if (newDays.includes(today) && !days(dbUser.studyDays).includes(today)) await onStudyDay(dbUser.uid, newDays, updatedUser?.xp);
       res.json({ success: true, user: { ...updatedUser || dbUser, ...learning } });
     } catch (dbErr) {
       return res.status(503).json({ error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c h\u1ED3 s\u01A1 l\xEAn Firebase. H\xE3y th\u1EED l\u1EA1i." });

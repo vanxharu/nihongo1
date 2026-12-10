@@ -249,7 +249,9 @@ const parseDbUser = (dbData: any): UserProfile => {
       if (response.ok) {
         const data = await response.json();
         if (data.success && data.user) {
-          const parsed = { ...parseDbUser(data.user), ...(chosenTargetRef.current && { targetLevel: chosenTargetRef.current as any }), ...updatedFields };
+          const server = parseDbUser(data.user);
+          // Số dư Yên luôn lấy theo máy chủ (máy chủ tự tính thưởng, bỏ qua coins gửi lên).
+          const parsed = { ...server, ...(chosenTargetRef.current && { targetLevel: chosenTargetRef.current as any }), ...updatedFields, coins: server.coins };
           if (seq !== profileSeqRef.current) return parsed;
           setDbUser(parsed);
           localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(parsed));

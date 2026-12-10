@@ -5,7 +5,7 @@ import { persistentJsonExists, readPersistentJson, writePersistentJson, persiste
 import { aiAnalysisLookup, aiAnalysisCreate } from './src/server/aiAnalysis';
 import { senseLookup, senseCreate } from './src/server/jaSense';
 import { computeStreak, vnDate } from './src/utils/streak';
-import { guardProgress } from './src/server/progressGuard';
+import { guardProgress, earnedYen, newRoadmapDay } from './src/server/progressGuard';
 import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
 import { registerBilling } from './src/server/billing';
@@ -139,21 +139,26 @@ const COST_BEARING_PATHS = [
   '/api/kaiwa/chat', '/api/japanese-chat', '/api/chat-gpt', '/api/transcribe-audio',
   '/api/handwriting/grade', '/api/handwriting/generate-exercise', '/api/kanji/ai-mnemonic',
   '/api/sentence/analyze', '/api/ai/analysis', '/api/keigo/assist',
+  '/api/ai/translate-grade', '/api/ai/translate-sentence',
 ];
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 40;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 // VIP: Kaiwa AI chỉ dành cho VIP; các tính năng AI khác user thường dùng FREE_AI_PER_DAY lượt/ngày.
-const VIP_ONLY_PATHS = new Set(['/api/kaiwa/chat', '/api/japanese-chat', '/api/chat-gpt']);
+const VIP_ONLY_PATHS = new Set(['/api/kaiwa/chat', '/api/japanese-chat', '/api/chat-gpt', '/api/shadowing/analyze', '/api/shadowing/prepare', '/api/shadowing/transcript']);
 // Tra từ, furigana, phụ đề tự chạy khi hiển thị nên không tính lượt.
-const AI_FREE_PATHS = new Set(['/api/furigana', '/api/reading/lookup-word', '/api/ja/sense', '/api/listening/extract-frame-ocr', '/api/shadowing/transcript', '/api/shadowing/video', '/api/ai/analysis/lookup']);
+// Luyện dịch / ôn tập hằng ngày: chỉ giới hạn tốc độ (đếm câu miễn phí vẫn ở trình duyệt).
+const AI_FREE_PATHS = new Set(['/api/furigana', '/api/reading/lookup-word', '/api/ja/sense', '/api/listening/extract-frame-ocr', '/api/shadowing/video', '/api/ai/analysis/lookup', '/api/ai/translate-grade', '/api/ai/translate-sentence']);
 async function aiGate(base: string, fullPath: string, uid: string, res: express.Response, next: express.NextFunction) {
+  if (VIP_ONLY_PATHS.has(base)) {
+    try {
+      const u = (await firebaseDb().collection('app_users').doc(uid).get()).data();
+      const feature = base.startsWith('/api/shadowing') ? 'Shadowing' : 'Kaiwa AI';
+      return hasVipAccess(u) ? next() : res.status(403).json({ success: false, code: 'VIP_REQUIRED', error: `${feature} dành cho tài khoản VIP. Nâng cấp ở mục Nâng cấp nhé.` });
+    } catch (e) { console.error('[vip gate]', e); return res.status(503).json({ success: false, error: 'Không kiểm tra được tài khoản, thử lại sau.' }); }
+  }
   if (AI_FREE_PATHS.has(base) || AI_FREE_PATHS.has(fullPath)) return next();
   try {
-    if (VIP_ONLY_PATHS.has(base)) {
-      const u = (await firebaseDb().collection('app_users').doc(uid).get()).data();
-      return hasVipAccess(u) ? next() : res.status(403).json({ success: false, code: 'VIP_REQUIRED', error: 'Kaiwa AI dành cho tài khoản VIP. Nâng cấp ở mục Nâng cấp nhé.' });
-    }
     const quota = await useAiQuota(uid);
     if (!quota.ok) return res.status(429).json({ success: false, code: 'AI_QUOTA', error: `Bạn đã dùng hết ${FREE_AI_PER_DAY} lượt AI miễn phí hôm nay. Nâng cấp VIP để dùng không giới hạn.` });
   } catch (e) {
@@ -3061,22 +3066,23 @@ async function inlineGooglePhoto(url: unknown): Promise<string | undefined> {
 
 app.post('/api/user/profile', requireAuth, async (req: any, res) => {
   try {
+    const roadmapBefore = req.body.studyRoadmap !== undefined ? (await readLearningProfile(req.dbUser.uid)).studyRoadmap : undefined;
     const learning = req.body.studyRoadmap !== undefined ? await saveLearningProfile(req.dbUser.uid, req.body.studyRoadmap) : await readLearningProfile(req.dbUser.uid);
+    const roadmapDone = req.body.studyRoadmap !== undefined && learning.studyRoadmap ? newRoadmapDay(roadmapBefore, learning.studyRoadmap) : null;
     const dbUser = { ...req.dbUser, ...learning };
+    // coins từ client bị bỏ qua: Yên chỉ do máy chủ cộng (earnedYen) hoặc trừ (cửa hàng, mua VIP).
     const {
-      name, targetLevel, xp, coins, studyDays, streakFreezes,
+      name, targetLevel, xp, studyDays, streakFreezes,
       completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack 
     } = req.body;
     const avatar = (await inlineGooglePhoto(req.body.avatar)) ?? req.body.avatar;
     // Game counters come from the client: reject non-numeric/absurd values and oversized blobs.
     const badNum = (v: unknown) => v !== undefined && v !== null && (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 10_000_000);
     const tooBig = (v: unknown) => v !== undefined && JSON.stringify(v).length > 1_000_000;
-    if (badNum(xp) || badNum(coins) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || (myWords !== undefined && !Array.isArray(myWords))) {
+    if (badNum(xp) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || (myWords !== undefined && !Array.isArray(myWords))) {
       return res.status(400).json({ success: false, error: 'Invalid profile data' });
     }
     
-    // XP / coins / study days are only accepted as believable changes (see progressGuard).
-    const guarded = guardProgress(dbUser, { xp, coins, studyDays }, vnDate());
     // Usernames are used to log in, so they must be unique (registration sends the chosen one here).
     let username: string | undefined;
     if (req.body.username !== undefined) {
@@ -3087,18 +3093,25 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
       }
     }
     try {
-      const updatedUser = await updateUserProfile(dbUser.uid, {
-        ...guarded,
-        ...(guarded.studyDays && { streak: computeStreak(guarded.studyDays) }),
-        // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
-        ...(Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(dbUser.streakFreezes) || 0) && { streakFreezes }),
-        name, avatar, targetLevel, username,
-        completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack
+      const today = vnDate();
+      // Computed from the stored profile inside the save transaction, so two saves at once cannot both claim the same reward.
+      const updatedUser = await updateUserProfile(dbUser.uid, (current: any) => {
+        // XP / study days are only accepted as believable changes (see progressGuard).
+        const guarded = guardProgress(current, { xp, studyDays }, today);
+        return {
+          ...guarded,
+          ...earnedYen(current, guarded, today, roadmapDone),
+          ...(guarded.studyDays && { streak: computeStreak(guarded.studyDays) }),
+          // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
+          ...(Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(current.streakFreezes) || 0) && { streakFreezes }),
+          name, avatar, targetLevel, username,
+          completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack
+        };
       });
       // Ngày học đầu tiên hôm nay (chuỗi +1): mail chúc mừng + báo admin Telegram.
-      const today = vnDate();
-      const hadToday = (() => { try { const d = Array.isArray(dbUser.studyDays) ? dbUser.studyDays : JSON.parse(dbUser.studyDays || '[]'); return Array.isArray(d) && d.includes(today); } catch { return false; } })();
-      if (guarded.studyDays?.includes(today) && !hadToday) await onStudyDay(dbUser.uid, guarded.studyDays, (updatedUser as any)?.xp);
+      const days = (v: any): string[] => { try { const d = Array.isArray(v) ? v : JSON.parse(v || '[]'); return Array.isArray(d) ? d : []; } catch { return []; } };
+      const newDays = days((updatedUser as any)?.studyDays);
+      if (newDays.includes(today) && !days(dbUser.studyDays).includes(today)) await onStudyDay(dbUser.uid, newDays, (updatedUser as any)?.xp);
       res.json({ success: true, user: { ...(updatedUser || dbUser), ...learning } });
     } catch (dbErr) {
       return res.status(503).json({error:'Không lưu được hồ sơ lên Firebase. Hãy thử lại.'});
