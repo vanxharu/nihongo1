@@ -44,3 +44,15 @@ export function chargeForPlan(balanceYen: number, plan: VipPlan, rate: number): 
   return balanceYen >= Math.floor(price * (1 - PRICE_TOLERANCE)) ? balanceYen : null;
 }
 export const daysLeft = (untilIso: string, now = new Date()) => Math.ceil((new Date(untilIso).getTime() - now.getTime()) / DAY);
+
+/** Đợt giảm giá VIP (admin bật, lưu Firestore server_settings/vip-sale): giảm percent% cho mọi gói đến thời điểm until. */
+export type VipSale = { percent: number; until: string } | null;
+export const activeSale = (s: VipSale | undefined, now = new Date()): VipSale =>
+  s && Number.isInteger(s.percent) && s.percent > 0 && s.percent < 100 && new Date(s.until).getTime() > now.getTime() ? s : null;
+/** Gói sau giảm giá (làm tròn nghìn đồng); hết đợt thì trả nguyên giá. */
+export function salePlan(plan: VipPlan, sale: VipSale | undefined, now = new Date()): VipPlan {
+  const s = activeSale(sale, now);
+  return s ? { ...plan, priceVnd: Math.round(plan.priceVnd * (100 - s.percent) / 100 / 1000) * 1000 } : plan;
+}
+/** Hạn đợt giảm giá theo giờ Việt Nam, vd "23:59 10/12/2026". */
+export const saleUntilText = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(',', '');

@@ -17,6 +17,22 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
   const [busy, setBusy] = useState('');
   const [promo, setPromo] = useState({ subject: '', content: '' });
   const [nextOffset, setNextOffset] = useState<number | null>(null);
+  // Giảm giá VIP: mặc định 10% đến 23:59 hôm nay (giờ máy admin).
+  const endOfToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T23:59`; };
+  const [sale, setSale] = useState({ percent: 10, until: endOfToday() });
+  const [saleNow, setSaleNow] = useState<{ percent: number; until: string } | null>(null);
+  const loadSale = async () => {
+    const r = await billing('/api/admin/vip-sale');
+    if (r.success) setSaleNow(r.sale?.percent && new Date(r.sale.until).getTime() > Date.now() ? r.sale : null);
+  };
+  useEffect(() => { if (section === 'promo') void loadSale(); }, [section]);
+  const saveSale = async (off: boolean) => {
+    setBusy('sale');
+    const r = await billing('/api/admin/vip-sale', off ? { percent: 0 } : { percent: sale.percent, until: new Date(sale.until).toISOString() });
+    setBusy('');
+    toast(r.success ? (off ? 'Đã tắt giảm giá VIP' : `Đã bật giảm ${sale.percent}% VIP`) : r.error || 'Lỗi');
+    void loadSale();
+  };
 
   const load = async () => {
     const r = await billing(`/api/admin/topups?status=${status}`);
@@ -78,6 +94,16 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
 
       {section === 'promo' && (
         <div className="bg-white rounded-xl border border-slate-100 p-3 space-y-2">
+          <div className="font-bold text-sm">Giảm giá VIP</div>
+          <p className="text-[11px] text-slate-500">Bật để trang Nâng cấp hiện giá giảm và tính tiền theo giá giảm cho mọi gói, tự hết lúc kết thúc. Sau đó gửi mẫu "Giảm giá VIP" ở tab Mẫu mail (nút Gửi ngay): mail tự điền %, giờ hết hạn và bảng giá.</p>
+          <p className="text-xs font-bold" style={{ color: saleNow ? '#b45309' : '#64748b' }}>{saleNow ? `Đang giảm ${saleNow.percent}% đến ${new Date(saleNow.until).toLocaleString('vi-VN')}` : 'Không có đợt giảm giá nào đang chạy.'}</p>
+          <div className="flex flex-wrap gap-2 items-center text-sm">
+            <label>Giảm <input type="number" min={1} max={90} value={sale.percent} onChange={e => setSale({ ...sale, percent: Number(e.target.value) || 0 })} className="w-16 px-2 py-1 border border-slate-200 rounded-lg" /> %</label>
+            <label>đến <input type="datetime-local" value={sale.until} onChange={e => setSale({ ...sale, until: e.target.value })} className="px-2 py-1 border border-slate-200 rounded-lg" /></label>
+            <button type="button" disabled={!!busy || !sale.until} onClick={() => saveSale(false)} className={`${btn} bg-amber-500 text-white`}>Bật giảm giá</button>
+            {saleNow && <button type="button" disabled={!!busy} onClick={() => saveSale(true)} className={`${btn} bg-slate-100`}>Tắt</button>}
+          </div>
+          <hr className="border-slate-100" />
           <p className="text-[11px] text-slate-500">Nội dung điền vào mẫu "Khuyến mãi" (sửa khung, ngôn ngữ, nút bấm ở tab Mẫu mail) qua biến {'{subject}'} và {'{content}'}. Dùng được {'{user}'}, {'{balance}'} ngay trong nội dung mẫu. Mỗi lần bấm gửi tối đa 300 mail; còn nữa thì bấm "Gửi tiếp".</p>
           <input value={promo.subject} onChange={e => setPromo({ ...promo, subject: e.target.value })} placeholder="Tiêu đề, vd: Giảm 30% gói VIP năm" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" maxLength={150} />
           <textarea value={promo.content} onChange={e => setPromo({ ...promo, content: e.target.value })} placeholder="Nội dung (dòng trống = đoạn mới, **đậm**, - gạch đầu dòng)" rows={7} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" maxLength={5000} />

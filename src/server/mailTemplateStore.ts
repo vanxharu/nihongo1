@@ -54,6 +54,7 @@ export const SAMPLE_VARS: MailVars = {
   balance: '125.000 ₫', amount: '100.000 ₫', code: 'NH3F9A2C', due: 18, words: '勉強 · 約束 · 準備', streak: 12, days: 5, learned: 640, due_tomorrow: 22,
   plan: { vi: '1 năm', en: '1 year', ja: '1年' }, until: '09/12/2027', days_left: 3, time: '09/12/2026 19:30', device: 'Chrome · Android', ip: '113.161.0.1',
   subject: 'Giảm 30% gói VIP năm', content: 'Chỉ trong tuần này, gói VIP 1 năm còn 105.000 ₫.\n\nNâng cấp ngay để học không giới hạn!',
+  percent: '10', sale_until: '23:59 10/12/2026', prices: '- VIP 1 tháng: 20.000 ₫ → **18.000 ₫**\n- VIP 6 tháng: 100.000 ₫ → **90.000 ₫**\n- VIP 1 năm: 150.000 ₫ → **135.000 ₫**\n- VIP Trọn đời: 500.000 ₫ → **450.000 ₫**',
 };
 
 export function registerMailTemplates(app: Express) {
