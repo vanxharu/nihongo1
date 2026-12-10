@@ -5,7 +5,7 @@ import { jpyToVnd } from './exchangeRate';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { validUnsubscribe } from './mailer';
 import { sendTemplate } from './mailTemplateStore';
-import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, extendVip, yenFromVnd, chargeForPlan } from '../data/vip';
+import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, extendVip, yenFromVnd, chargeForPlan, activeSale, salePlan, saleUntilText, type VipSale } from '../data/vip';
 
 // Ví (nạp tiền bằng chuyển khoản VietQR, admin duyệt tay), mua gói VIP, admin cộng ngày VIP, mail khuyến mãi.
 const users = () => firebaseDb().collection('app_users');
@@ -31,11 +31,31 @@ export function qrUrl(amountVnd: number, code: string) {
   return `https://img.vietqr.io/image/${encodeURIComponent(b.bankId)}-${encodeURIComponent(b.account)}-compact2.png?amount=${amountVnd}&addInfo=${encodeURIComponent(code)}&accountName=${encodeURIComponent(b.accountName)}`;
 }
 
+// ---- Giảm giá VIP (admin bật trong Gửi khuyến mãi) ----
+const saleDoc = () => firebaseDb().collection('server_settings').doc('vip-sale');
+let saleCache: { at: number; value: VipSale } | null = null;
+/** Đợt giảm giá đang chạy, hoặc null. Cache 30 giây; hạn chót vẫn kiểm theo giờ thật. */
+export async function getVipSale(): Promise<VipSale> {
+  if (!saleCache || Date.now() - saleCache.at > 30_000) {
+    try { saleCache = { at: Date.now(), value: ((await saleDoc().get()).data() as VipSale) || null }; }
+    catch { return null; }
+  }
+  return activeSale(saleCache.value);
+}
+/** Biến cho mẫu mail "vip_sale": phần trăm, hạn, bảng giá sau giảm. */
+export function saleMailVars(sale: VipSale): Record<string, string | Record<string, string>> {
+  if (!sale) return {};
+  const EN: Record<string, string> = { month: '1 month', half: '6 months', year: '1 year', lifetime: 'Lifetime' };
+  const JA: Record<string, string> = { month: '1か月', half: '6か月', year: '1年', lifetime: '無期限' };
+  const rows = (name: (p: typeof VIP_PLANS[number]) => string) => VIP_PLANS.map(p => `- VIP ${name(p)}: ${vnd(p.priceVnd)} → **${vnd(salePlan(p, sale).priceVnd)}**`).join('\n');
+  return { percent: String(sale.percent), sale_until: saleUntilText(sale.until), prices: { vi: rows(p => p.label), en: rows(p => EN[p.id]), ja: rows(p => JA[p.id]) } };
+}
+
 export function registerBilling(app: Express) {
   // ---- User ----
-  app.get('/api/billing/config', (_req, res) => {
+  app.get('/api/billing/config', async (_req, res) => {
     const b = bankConfig();
-    res.json({ plans: VIP_PLANS, bank: b && { bankId: b.bankId, account: b.account, accountName: b.accountName } });
+    res.json({ plans: VIP_PLANS, sale: await getVipSale(), bank: b && { bankId: b.bankId, account: b.account, accountName: b.accountName } });
   });
 
   app.get('/api/billing/topups', requireAuth, async (req: any, res) => {
@@ -61,9 +81,10 @@ export function registerBilling(app: Express) {
   });
 
   app.post('/api/billing/buy-vip', requireAuth, async (req: any, res) => {
-    const plan = VIP_PLANS.find(p => p.id === req.body?.plan);
-    if (!plan) return fail(res, 400, 'Gói không hợp lệ.');
+    const base = VIP_PLANS.find(p => p.id === req.body?.plan);
+    if (!base) return fail(res, 400, 'Gói không hợp lệ.');
     try {
+      const plan = salePlan(base, await getVipSale());
       const { rate } = await jpyToVnd();
       const ref = users().doc(req.dbUser.uid);
       const result = await firebaseDb().runTransaction(async tx => {
@@ -76,7 +97,7 @@ export function registerBilling(app: Express) {
         const vipUntil = extendVip(u, plan.days);
         const patch = { coins: balance - charge, isVip: true, vipUntil, vipNotified: null };
         tx.update(ref, patch);
-        tx.set(ledger().doc(), { uid: u.uid, type: 'vip', plan: plan.id, amountYen: -charge, amountVnd: plan.priceVnd, rate, at: new Date().toISOString() });
+        tx.set(ledger().doc(), { uid: u.uid, type: 'vip', plan: plan.id, amountYen: -charge, amountVnd: plan.priceVnd, ...(plan.priceVnd !== base.priceVnd && { listVnd: base.priceVnd }), rate, at: new Date().toISOString() });
         return { user: { ...u, ...patch } };
       });
       if ('error' in result) return fail(res, 400, result.error!);
@@ -164,6 +185,22 @@ export function registerBilling(app: Express) {
       }
       res.json({ success: true, user: { uid: user.uid, isVip: user.isVip, vipUntil: user.vipUntil } });
     } catch { fail(res, 503, 'Không cập nhật được VIP.'); }
+  });
+
+  // Giảm giá VIP: percent 1–90 đến until (ISO); percent 0 = tắt.
+  app.get('/api/admin/vip-sale', requireAuth, requireAdmin, async (_req, res) => {
+    try { res.json({ success: true, sale: ((await saleDoc().get()).data() as VipSale) || null }); }
+    catch { fail(res, 503, 'Không tải được giảm giá.'); }
+  });
+  app.post('/api/admin/vip-sale', requireAuth, requireAdmin, async (req: any, res) => {
+    const percent = Math.round(Number(req.body?.percent) || 0), until = new Date(String(req.body?.until || ''));
+    if (percent && (percent < 1 || percent > 90 || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now())) return fail(res, 400, 'Cần % từ 1 đến 90 và giờ kết thúc ở tương lai.');
+    try {
+      const sale = percent ? { percent, until: until.toISOString(), by: req.dbUser.email || req.dbUser.uid } : { percent: 0, until: new Date(0).toISOString() };
+      await saleDoc().set(sale);
+      saleCache = null;
+      res.json({ success: true, sale });
+    } catch { fail(res, 503, 'Không lưu được giảm giá.'); }
   });
 
   // Mail khuyến mãi theo mẫu "promo": {subject} {content} admin nhập khi gửi. test: true = chỉ gửi cho admin đang bấm.

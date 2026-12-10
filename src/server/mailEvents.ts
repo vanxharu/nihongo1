@@ -5,7 +5,7 @@ import { jpyToVnd } from './exchangeRate';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { sendTemplate } from './mailTemplateStore';
 import { MAIL_DEFS, SEND_NOW_KEYS, type MailKey, type MailVars } from '../data/mailTemplates';
-import { balanceText, untilText } from './billing';
+import { balanceText, untilText, getVipSale, saleMailVars } from './billing';
 import { vnDate, addDays, computeStreak } from '../utils/streak';
 import { LIFETIME, FREE_AI_PER_DAY, daysLeft, hasVipAccess } from '../data/vip';
 
@@ -242,6 +242,8 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     if (!SEND_NOW_KEYS.includes(key)) return res.status(400).json({ success: false, error: 'Mẫu này không gửi tay được.' });
     const uids: string[] = Array.isArray(req.body?.uids) ? req.body.uids.filter((u: any) => typeof u === 'string').slice(0, 500) : [];
     const started = Date.now();
+    const sale = key === 'vip_sale' ? saleMailVars(await getVipSale()) : {};
+    if (key === 'vip_sale' && !sale.percent) return res.status(400).json({ success: false, error: 'Chưa bật giảm giá VIP (Gửi khuyến mãi → Giảm giá VIP), mail sẽ hứa sai.' });
     const { rate } = await jpyToVnd();
     const docs = uids.length ? (await Promise.all(uids.map(id => users().doc(id).get()))).filter(d => d.exists) : (await users().get()).docs;
     let sent = 0, skipped = 0, unfinished = 0;
@@ -249,7 +251,7 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
       // shortcut: dừng sau ~50 giây (giới hạn hàm Vercel); cần hàng đợi khi có hàng nghìn học viên.
       if (Date.now() - started > 50_000) { unfinished++; continue; }
       const u = doc.data()!;
-      try { (await sendTemplate(key, { ...u, uid: doc.id }, userMailVars(key, u, rate, wordLabel), MAIL_DEFS[key].path)) ? sent++ : skipped++; }
+      try { (await sendTemplate(key, { ...u, uid: doc.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path)) ? sent++ : skipped++; }
       catch (e: any) { skipped++; console.error('[send now]', doc.id, String(e?.message || e).slice(0, 120)); }
     }
     res.json({ success: true, total: docs.length, sent, skipped, unfinished });

@@ -2,7 +2,7 @@
 // Bảng chọn gói VIP: công tắc kỳ hạn (núm trượt), thẻ gói có viền chạy theo, giá kiểu đồng hồ số, danh sách quyền lợi, nút mua.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './vipPricing.css';
-import { VIP_PLANS, VIP_PERKS, type VipPlan } from '../../data/vip';
+import { VIP_PLANS, VIP_PERKS, activeSale, salePlan, saleUntilText, type VipPlan, type VipSale } from '../../data/vip';
 
 const GROUPS = [
   { id: 'short', label: 'Ngắn hạn', plans: ['month', 'half'] },
@@ -25,8 +25,8 @@ function Odometer({ value }: { value: number }) {
   );
 }
 
-export default function VipPricing({ canAfford, busy, active, owned, onBuy, onTopup }: {
-  canAfford: (p: VipPlan) => boolean; busy: boolean; active: boolean; owned: boolean;
+export default function VipPricing({ sale: rawSale = null, canAfford, busy, active, owned, onBuy, onTopup }: {
+  sale?: VipSale; canAfford: (p: VipPlan) => boolean; busy: boolean; active: boolean; owned: boolean;
   onBuy: (p: VipPlan) => void; onTopup: (p: VipPlan) => void;
 }) {
   const [group, setGroup] = useState<0 | 1>(1);
@@ -36,6 +36,7 @@ export default function VipPricing({ canAfford, busy, active, owned, onBuy, onTo
   const [knob, setKnob] = useState({ x: 0, w: 90 }), [ring, setRing] = useState({ y: 0, h: 96 });
   const plans = GROUPS[group].plans.map(id => VIP_PLANS.find(p => p.id === id)!);
   const selected = VIP_PLANS.find(p => p.id === plan)!;
+  const sale = activeSale(rawSale), price = (p: VipPlan) => salePlan(p, sale).priceVnd;
 
   const place = () => {
     const o = opts.current[group], l = cards.current[plan];
@@ -62,6 +63,7 @@ export default function VipPricing({ canAfford, busy, active, owned, onBuy, onTo
 
   return (
     <div className="u056" ref={root}>
+      {sale && <p role="status" style={{ margin: '0 0 12px', padding: '8px 12px', borderRadius: 12, background: '#fef3c7', color: '#92400e', fontWeight: 800, fontSize: 14 }}>⏰ Giảm {sale.percent}% mọi gói VIP, đến {saleUntilText(sale.until)}</p>}
       <div className="u056-sw" role="radiogroup" aria-label="Kỳ hạn gói">
         <span className="u056-knob" aria-hidden="true" style={{ ['--x' as any]: `${knob.x}px`, ['--w' as any]: `${knob.w}px` }} />
         {GROUPS.map((g, k) => (
@@ -81,7 +83,7 @@ export default function VipPricing({ canAfford, busy, active, owned, onBuy, onTo
             <input type="radio" name="vip-plan" value={p.id} checked={plan === p.id} onChange={() => setPlan(p.id)} />
             <span className="u056-dot" aria-hidden="true" />
             <span className="u056-nm"><b>VIP {p.label}{TAG[p.id] && <em>{TAG[p.id]}</em>}</b><small>{DESC[p.id]}</small></span>
-            <span className="u056-pr"><Odometer value={p.priceVnd} /><small>{NOTE[p.id]}</small></span>
+            <span className="u056-pr">{sale && <s style={{ display: 'block', fontSize: 12, opacity: .6 }}>{vnd(p.priceVnd)}</s>}<Odometer value={price(p)} /><small>{NOTE[p.id]}</small></span>
           </label>
         ))}
       </fieldset>
@@ -95,7 +97,7 @@ export default function VipPricing({ canAfford, busy, active, owned, onBuy, onTo
       {owned
         ? <button className="u056-cta" type="button" disabled>Bạn đã có VIP trọn đời 👑</button>
         : enough
-          ? <button className="u056-cta" type="button" disabled={busy} onClick={() => onBuy(selected)}>{active ? 'Gia hạn' : 'Mua'} VIP {selected.label} · {vnd(selected.priceVnd)}</button>
+          ? <button className="u056-cta" type="button" disabled={busy} onClick={() => onBuy(selected)}>{active ? 'Gia hạn' : 'Mua'} VIP {selected.label} · {vnd(price(selected))}</button>
           : <button className="u056-cta alt" type="button" onClick={() => onTopup(selected)}>Ví chưa đủ tiền · Nạp để mua VIP {selected.label}</button>}
     </div>
   );

@@ -4,7 +4,7 @@ import { Crown, Wallet, Copy } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMoney } from '../../utils/money';
 import { toast } from '../ui/Toasts';
-import { TOPUP_PRESETS, TOPUP_MIN_VND, LIFETIME, vipActive, planPriceYen, PRICE_TOLERANCE } from '../../data/vip';
+import { TOPUP_PRESETS, TOPUP_MIN_VND, LIFETIME, vipActive, planPriceYen, PRICE_TOLERANCE, salePlan, type VipSale } from '../../data/vip';
 import { findBank } from '../../data/vietqrBanks';
 
 type Topup = { id: string; amountVnd: number; code: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string; qr?: string | null };
@@ -19,6 +19,7 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
   const { dbUser, billing } = useAuth();
   const { format, rate } = useMoney();
   const [bank, setBank] = useState<Bank>(null);
+  const [sale, setSale] = useState<VipSale>(null);
   const [topups, setTopups] = useState<Topup[]>([]);
   const [amount, setAmount] = useState(50_000);
   const [busy, setBusy] = useState('');
@@ -30,7 +31,7 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
     if (r.success) { setTopups(r.topups); setCurrent(c => c && r.topups.find((t: Topup) => t.id === c.id) || r.topups.find((t: Topup) => t.status === 'pending') || null); }
   };
   useEffect(() => {
-    fetch('/api/billing/config').then(r => r.json()).then(d => setBank(d.bank || null)).catch(() => {});
+    fetch('/api/billing/config').then(r => r.json()).then(d => { setBank(d.bank || null); setSale(d.sale || null); }).catch(() => {});
     if (dbUser?.uid) void load();
   }, [dbUser?.uid]);
 
@@ -74,10 +75,10 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
       {/* Gói VIP */}
       <section className="space-y-2">
         <h2 className="text-base font-black flex items-center gap-2"><Crown className="w-5 h-5 text-amber-500" /> Gói VIP</h2>
-        <VipPricing busy={!!busy} active={active} owned={active && dbUser.vipUntil === LIFETIME}
-          canAfford={p => coins >= Math.floor(planPriceYen(p, rate) * (1 - PRICE_TOLERANCE))}
+        <VipPricing sale={sale} busy={!!busy} active={active} owned={active && dbUser.vipUntil === LIFETIME}
+          canAfford={p => coins >= Math.floor(planPriceYen(salePlan(p, sale), rate) * (1 - PRICE_TOLERANCE))}
           onBuy={p => buy(p.id, p.label)}
-          onTopup={p => { setAmount(Math.max(TOPUP_MIN_VND, Math.ceil((p.priceVnd - coins * rate) / 10_000) * 10_000)); topupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+          onTopup={p => { setAmount(Math.max(TOPUP_MIN_VND, Math.ceil((salePlan(p, sale).priceVnd - coins * rate) / 10_000) * 10_000)); topupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
       </section>
 
       {/* Nạp tiền */}

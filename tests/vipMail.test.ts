@@ -138,3 +138,14 @@ test('mẫu mail admin đã lưu từ thời Shiba được đổi sang Poko', a
   assert.equal(t.html!.subject, 'PokoNihongo x');
   assert.equal(t.html!.html, '<img src="https://a.vn/brand/poko-mail-180.png"> PokoNihongo');
 });
+
+test('giảm giá VIP: giảm theo %, làm tròn nghìn, hết hạn thì về giá gốc', async () => {
+  const { salePlan, activeSale, saleUntilText } = await import('../src/data/vip');
+  const sale = { percent: 10, until: '2026-12-10T16:59:00.000Z' }; // 23:59 giờ VN
+  assert.deepEqual(VIP_PLANS.map(p => salePlan(p, sale, now).priceVnd), [18_000, 90_000, 135_000, 450_000]);
+  assert.equal(salePlan(VIP_PLANS[0], sale, new Date('2026-12-10T17:00:00Z')).priceVnd, 20_000);
+  assert.equal(activeSale({ percent: 0, until: sale.until }, now), null);
+  assert.equal(saleUntilText(sale.until), '23:59 10/12/2026');
+  const r = renderMail(defaultTemplate('vip_sale'), MAIL_DEFS.vip_sale, { user: 'A', percent: '10', sale_until: '23:59 10/12/2026', prices: '- VIP 1 năm: 150.000 ₫ → **135.000 ₫**', balance: '0 ₫' }, { appUrl: 'https://a.vn' });
+  assert.ok(r.subject.includes('10%') && r.html.includes('<b>135.000 ₫</b>') && r.html.includes('<li>'));
+});

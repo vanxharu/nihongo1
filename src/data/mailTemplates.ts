@@ -5,7 +5,7 @@ export const LANGS: { id: Lang; label: string }[] = [{ id: 'vi', label: 'Tiếng
 export type MailText = { subject: string; title: string; body: string; cta?: string };
 export const VARIANTS = 7;
 type N = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-export type MailKey = 'welcome' | `remind_${N}` | `nag_${N}` | 'streak' | 'skipped' | 'streak_lost' | 'absent' | 'weekly' | 'winback' | 'login' | 'password' | 'promo'
+export type MailKey = 'welcome' | `remind_${N}` | `nag_${N}` | 'streak' | 'skipped' | 'streak_lost' | 'absent' | 'weekly' | 'winback' | 'login' | 'password' | 'promo' | 'vip_sale'
   | 'vip_soon' | 'vip_today' | 'vip_expired' | 'vip_activated' | 'topup' | 'topup_rejected';
 export type MailTemplate = {
   langs: Lang[];               // ngôn ngữ gửi, theo thứ tự; nhiều ngôn ngữ = một mail nhiều khối
@@ -22,6 +22,7 @@ export const MAIL_VARS: Record<string, string> = {
   code: 'Mã chuyển khoản', due: 'Số thẻ cần ôn', words: 'Vài từ cần ôn', streak: 'Chuỗi ngày học', days: 'Số ngày',
   learned: 'Tổng từ đã học', due_tomorrow: 'Thẻ cần ôn ngày mai', plan: 'Tên gói VIP', until: 'Ngày hết hạn VIP',
   days_left: 'Số ngày VIP còn lại', time: 'Thời gian', device: 'Thiết bị', ip: 'Địa chỉ IP', subject: 'Tiêu đề (mail khuyến mãi)', content: 'Nội dung (mail khuyến mãi)',
+  percent: 'Phần trăm giảm giá VIP', sale_until: 'Hạn giảm giá (giờ VN)', prices: 'Bảng giá VIP sau giảm',
 };
 
 type T = Record<Lang, MailText>;
@@ -147,6 +148,10 @@ export const MAIL_DEFS: Record<MailKey, Def> = {
     vi: { subject: '{subject}', title: '{subject}', cta: 'Xem ưu đãi', body: 'Chào {user},\n\n{content}' },
     en: { subject: '{subject}', title: '{subject}', cta: 'See the offer', body: 'Hi {user},\n\n{content}' },
     ja: { subject: '{subject}', title: '{subject}', cta: '特典を見る', body: '{user}さん\n\n{content}' } } },
+  vip_sale: { label: 'Giảm giá VIP (theo đợt đang bật)', group: 'Khuyến mãi', path: '/nang-cap', vars: [...COMMON, 'percent', 'sale_until', 'prices', 'balance'], text: {
+    vi: { subject: '⏰ Chỉ hôm nay: giảm {percent}% mọi gói VIP', title: 'Giảm {percent}% VIP, hết hạn lúc {sale_until}', cta: 'Nâng cấp VIP ngay', body: 'Chào {user},\n\nPoko vừa lén mở kho ưu đãi: **mọi gói VIP giảm {percent}%**, chỉ đến **{sale_until}** hôm nay. Qua giờ đó giá về như cũ, Poko không giữ hộ đâu nha.\n\n{prices}\n\nVIP mở khoá đề thi JLPT, Kaiwa AI, Shadowing và AI không giới hạn. Số dư ví của bạn: **{balance}**. Ví chưa đủ thì nạp thêm rồi mua trong hôm nay là được giá giảm.' },
+    en: { subject: '⏰ Today only: {percent}% off every VIP plan', title: '{percent}% off VIP, ends at {sale_until}', cta: 'Upgrade to VIP', body: 'Hi {user},\n\nPoko just unlocked a secret deal: **{percent}% off every VIP plan**, until **{sale_until}** today (Vietnam time). After that, prices go back to normal.\n\n{prices}\n\nVIP unlocks JLPT exams, Kaiwa AI, Shadowing and unlimited AI. Your wallet balance: **{balance}**. Top up and buy today to get the discount.' },
+    ja: { subject: '⏰ 本日限定：VIP全プラン{percent}%オフ', title: 'VIP {percent}%オフは{sale_until}まで', cta: '今すぐVIPに', body: '{user}さん\n\nポコがこっそり特典を用意しました：**VIP全プランが{percent}%オフ**、本日**{sale_until}**（ベトナム時間）まで。それを過ぎると通常価格に戻ります。\n\n{prices}\n\nVIPならJLPT模試・会話AI・シャドーイング・AI使い放題。残高：**{balance}**。足りない場合はチャージして本日中にご購入ください。' } } },
   vip_soon: { label: 'VIP sắp hết hạn (3 ngày)', group: 'Ví & VIP', path: '/nang-cap', vars: [...COMMON, 'until', 'days_left', 'balance'], text: {
     vi: { subject: 'VIP còn {days_left} ngày. Poko hơi lo 👑', title: 'VIP của {user} sắp hết hạn', cta: 'Gia hạn VIP', body: 'Gói VIP của bạn hết hạn ngày **{until}**, tức là còn **{days_left} ngày**.\n\nSau đó AI về lại 10 lượt/ngày, còn đề JLPT, Kaiwa AI và Shadowing sẽ khoá. Gia hạn sớm để học không bị đứt mạch. Số dư ví: **{balance}**.' },
     en: { subject: 'VIP ends in {days_left} days. Poko is a bit worried 👑', title: '{user}, your VIP ends soon', cta: 'Renew VIP', body: 'Your VIP plan ends on **{until}**, that\'s **{days_left} days** away.\n\nAfter that, AI drops back to 10 uses a day and JLPT exams, Kaiwa AI and Shadowing lock. Renew early to keep your momentum. Wallet balance: **{balance}**.' },
@@ -176,14 +181,14 @@ export const MAIL_KEYS = Object.keys(MAIL_DEFS) as MailKey[];
 // Ảnh Poko (GIF động, public/mascot/poko/gif) trên banner, hợp với nội dung từng mail.
 const POSE: Record<string, string> = {
   welcome: 'hero', remind: 'ganbaru', nag: 'ikuzo', streak: 'e', streak_lost: 'tired', skipped: 'ikuzo', absent: 'question', winback: 'back', weekly: 'reading',
-  login: 'e', password: 'question', promo: 'fish', vip_soon: 'e', vip_today: 'muri', vip_expired: 'muri', vip_activated: 'yatta', topup: 'yatta', topup_rejected: 'muri',
+  login: 'e', password: 'question', promo: 'fish', vip_sale: 'yatta', vip_soon: 'e', vip_today: 'muri', vip_expired: 'muri', vip_activated: 'yatta', topup: 'yatta', topup_rejected: 'muri',
 };
 for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split('_')[0]];
 /** Mẫu admin gửi ngay được: số liệu lấy từ hồ sơ học viên. Mail giao dịch / bảo mật cần sự kiện thật; khuyến mãi có trang riêng. */
 export const SEND_NOW_KEYS = MAIL_KEYS.filter(k => !['login', 'password', 'topup', 'topup_rejected', 'vip_activated', 'promo'].includes(k));
 export const defaultTemplate = (key: MailKey): MailTemplate => ({ langs: ['vi'], mode: 'text', text: MAIL_DEFS[key].text, enabled: true });
 /** Mail học tập / khuyến mãi tôn trọng "huỷ nhận mail"; mail tài khoản, ví, VIP luôn gửi. */
-export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'skipped', 'streak_lost', 'absent', 'weekly', 'winback', 'promo'];
+export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'skipped', 'streak_lost', 'absent', 'weekly', 'winback', 'promo', 'vip_sale'];
 
 // ---- Dựng mail (dùng chung server gửi thật và trang admin xem trước) ----
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
