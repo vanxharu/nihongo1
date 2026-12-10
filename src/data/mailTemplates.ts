@@ -5,7 +5,7 @@ export const LANGS: { id: Lang; label: string }[] = [{ id: 'vi', label: 'Tiếng
 export type MailText = { subject: string; title: string; body: string; cta?: string };
 export const VARIANTS = 7;
 type N = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-export type MailKey = 'welcome' | `remind_${N}` | `nag_${N}` | 'streak' | 'skipped' | 'streak_lost' | 'absent' | 'weekly' | 'winback' | 'login' | 'password' | 'promo' | 'vip_sale'
+export type MailKey = 'welcome' | `remind_${N}` | `nag_${N}` | 'streak' | 'streak_up' | 'daily_hello' | 'skipped' | 'streak_lost' | 'absent' | 'weekly' | 'winback' | 'login' | 'password' | 'promo' | 'vip_sale'
   | 'vip_soon' | 'vip_today' | 'vip_expired' | 'vip_activated' | 'topup' | 'topup_rejected';
 export type MailTemplate = {
   langs: Lang[];               // ngôn ngữ gửi, theo thứ tự; nhiều ngôn ngữ = một mail nhiều khối
@@ -116,6 +116,14 @@ export const MAIL_DEFS: Record<MailKey, Def> = {
     vi: { subject: '🔥 Chuỗi {streak} ngày đang thở oxy', title: '{user}, chuỗi {streak} ngày sắp tắt thở!', cta: 'Cứu chuỗi ngay', body: 'Bạn mất **{streak} ngày** để xây chuỗi này, và chỉ cần một tối lười là nó bay màu.\n\nHôm nay bạn chưa học. Ôn vài thẻ trước nửa đêm là chuỗi sống tiếp. Đang có {due} thẻ chờ bạn.' },
     en: { subject: '🔥 Your {streak}-day streak is on life support', title: '{user}, your {streak}-day streak is gasping!', cta: 'Save my streak', body: 'It took you **{streak} days** to build this streak, and one lazy evening to lose it.\n\nYou haven\'t studied today. Review a few cards before midnight and it lives on. {due} cards are waiting.' },
     ja: { subject: '🔥 {streak}日連続記録が虫の息です', title: '{user}さん、{streak}日連続が消えそうです！', cta: '記録を救う', body: 'この記録を作るのに**{streak}日**かかりましたが、失うのはサボった一晩だけで十分です。\n\n今日はまだ学習していません。0時までに数枚復習すれば記録は続きます。{due}枚が待っています。' } } },
+  streak_up: { label: 'Chuỗi +1 (học xong hôm nay)', group: 'Học tập', path: '/', vars: [...COMMON, 'streak', 'due_tomorrow'], text: {
+    vi: { subject: '🔥 Chuỗi {streak} ngày! Hôm nay xong bài rồi', title: '{user}, chuỗi lên {streak} ngày!', cta: 'Học thêm chút nữa', body: 'Hôm nay bạn đã học, chuỗi vừa lên **{streak} ngày**. Poko vỗ cánh rần rần đây!\n\n- Chuỗi hiện tại: **{streak} ngày**\n- Thẻ cần ôn ngày mai: **{due_tomorrow}**\n\nMai quay lại giữ lửa tiếp nhé.' },
+    en: { subject: '🔥 {streak}-day streak! Today is done', title: '{user}, your streak is now {streak} days!', cta: 'Study a bit more', body: 'You studied today and your streak just hit **{streak} days**. Poko is flapping with joy!\n\n- Current streak: **{streak} days**\n- Cards due tomorrow: **{due_tomorrow}**\n\nCome back tomorrow to keep the fire going.' },
+    ja: { subject: '🔥 {streak}日連続！今日の学習完了', title: '{user}さん、連続記録が{streak}日になりました！', cta: 'もう少し学習する', body: '今日も学習して、連続記録が**{streak}日**になりました。ポコは大喜びです！\n\n- 連続記録：**{streak}日**\n- 明日の復習カード：**{due_tomorrow}枚**\n\n明日も火を絶やさずに。' } } },
+  daily_hello: { label: 'Lần vào app đầu tiên trong ngày', group: 'Học tập', path: '/', vars: [...COMMON, 'streak', 'due', 'words'], text: {
+    vi: { subject: '👋 Chào {user}, hôm nay có {due} thẻ chờ bạn', title: 'Chào buổi học mới, {user}!', cta: 'Ôn ngay', body: 'Poko thấy bạn vừa mở app, chào ngày mới nha!\n\n- Thẻ cần ôn hôm nay: **{due}** ({words})\n- Chuỗi hiện tại: **{streak} ngày**\n\nHọc vài phút là chuỗi được cộng thêm một ngày.' },
+    en: { subject: '👋 Hi {user}, {due} cards are waiting today', title: 'A new study day, {user}!', cta: 'Review now', body: 'Poko saw you open the app. Good morning!\n\n- Cards due today: **{due}** ({words})\n- Current streak: **{streak} days**\n\nA few minutes of study adds one more day to your streak.' },
+    ja: { subject: '👋 {user}さん、今日は{due}枚のカードが待っています', title: '{user}さん、今日も始めましょう！', cta: '今すぐ復習', body: 'アプリを開いてくれましたね。ポコからおはようございます！\n\n- 今日の復習カード：**{due}枚**（{words}）\n- 連続記録：**{streak}日**\n\n数分学習すれば連続記録が1日伸びます。' } } },
   skipped: { label: 'Bỏ học hôm qua (6h sáng)', group: 'Học tập', path: '/', vars: [...COMMON, 'streak', 'due'], text: {
     vi: { subject: '☕ Hôm qua bạn trốn học. Poko biết hết đấy.', title: '{user}, hôm qua bạn đã ở đâu?', cta: 'Chuộc lỗi ngay sáng nay', body: 'Cả ngày hôm qua không mở app lấy một lần. Không một thẻ, không một chữ.\n\nPoko đã ngồi chờ tới nửa đêm, nhìn **{due} thẻ** chồng lên như núi bát chưa rửa. Bạn nói muốn đậu JLPT, nhưng hôm qua thì ai cũng thấy bạn chọn cái gì.\n\n- Chuỗi còn lại: **{streak} ngày**. Hôm nay mà lặn tiếp là mất sạch.\n- Ôn trước giờ đi làm, đi học: 5 phút, không hơn.\n\nĐừng để Poko phải viết mail này lần thứ hai.' },
     en: { subject: '☕ You skipped class yesterday. Poko saw everything.', title: '{user}, where were you yesterday?', cta: 'Make up for it this morning', body: 'Not a single visit yesterday. Not one card, not one word.\n\nPoko waited until midnight, watching **{due} cards** pile up like dirty dishes. You say you want to pass the JLPT, but yesterday we all saw what you chose instead.\n\n- Streak left: **{streak} days**. Skip today too and it is gone.\n- Review before work or class: 5 minutes, no more.\n\nDon\'t make Poko write this email twice.' },
@@ -180,7 +188,7 @@ export const MAIL_DEFS: Record<MailKey, Def> = {
 export const MAIL_KEYS = Object.keys(MAIL_DEFS) as MailKey[];
 // Ảnh Poko (GIF động, public/mascot/poko/gif) trên banner, hợp với nội dung từng mail.
 const POSE: Record<string, string> = {
-  welcome: 'hero', remind: 'ganbaru', nag: 'ikuzo', streak: 'e', streak_lost: 'tired', skipped: 'ikuzo', absent: 'question', winback: 'back', weekly: 'reading',
+  welcome: 'hero', streak_up: 'yatta', daily_hello: 'hero', remind: 'ganbaru', nag: 'ikuzo', streak: 'e', streak_lost: 'tired', skipped: 'ikuzo', absent: 'question', winback: 'back', weekly: 'reading',
   login: 'e', password: 'question', promo: 'fish', vip_sale: 'yatta', vip_soon: 'e', vip_today: 'muri', vip_expired: 'muri', vip_activated: 'yatta', topup: 'yatta', topup_rejected: 'muri',
 };
 for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split('_')[0]];
@@ -188,7 +196,7 @@ for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split('_')[0]];
 export const SEND_NOW_KEYS = MAIL_KEYS.filter(k => !['login', 'password', 'topup', 'topup_rejected', 'vip_activated', 'promo'].includes(k));
 export const defaultTemplate = (key: MailKey): MailTemplate => ({ langs: ['vi'], mode: 'text', text: MAIL_DEFS[key].text, enabled: true });
 /** Mail học tập / khuyến mãi tôn trọng "huỷ nhận mail"; mail tài khoản, ví, VIP luôn gửi. */
-export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'skipped', 'streak_lost', 'absent', 'weekly', 'winback', 'promo', 'vip_sale'];
+export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'streak_up', 'daily_hello', 'skipped', 'streak_lost', 'absent', 'weekly', 'winback', 'promo', 'vip_sale'];
 
 // ---- Dựng mail (dùng chung server gửi thật và trang admin xem trước) ----
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));

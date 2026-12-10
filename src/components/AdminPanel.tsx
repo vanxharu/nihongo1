@@ -715,6 +715,8 @@ const CONFIG_META: Record<string, { label: string; hint?: string; placeholder?: 
   SMTP_PORT: { label: 'Cổng', placeholder: '587' },
   SMTP_USER: { label: 'Email gửi', placeholder: 'ban@gmail.com' },
   SMTP_PASS: { label: 'Mật khẩu ứng dụng', hint: 'Gmail: tạo mật khẩu ứng dụng 16 ký tự (cần bật xác minh 2 bước), không dùng mật khẩu đăng nhập.', link: 'https://myaccount.google.com/apppasswords' },
+  TELEGRAM_BOT_TOKEN: { label: 'Bot token', hint: 'Tạo bot với @BotFather (lệnh /newbot), dán token vào đây.', link: 'https://t.me/BotFather' },
+  TELEGRAM_CHAT_ID: { label: 'Chat id nhận tin', placeholder: 'Để trống rồi bấm Gửi thử để tự lấy', hint: 'Nhắn /start cho bot (hoặc thêm bot vào nhóm), để trống ô này rồi bấm "Gửi thử Telegram": app tự lấy chat id. Nhiều nơi nhận: cách nhau dấu phẩy.' },
   MAIL_FROM: { label: 'Tên người gửi', placeholder: 'PokoNihongo <ban@gmail.com>', hint: 'Để trống thì dùng Email gửi.' },
   BANK_ID: { label: 'Ngân hàng' },
   BANK_ACCOUNT: { label: 'Số tài khoản', placeholder: '0123456789' },
@@ -747,6 +749,17 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
       setItems(j.items); setDraft({});
       if (values) { setMsg('Đã lưu, có hiệu lực ngay (máy chủ khác cập nhật trong ~1 phút).'); onSaved(); }
     } catch (e) { setMsg(e instanceof Error ? e.message : 'Không lưu được.'); }
+    finally { setBusy(false); }
+  };
+  const testTelegram = async () => {
+    if (!token) return;
+    setBusy(true); setMsg('');
+    try {
+      const r = await fetch('/api/admin/telegram/test', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      const j = await r.json().catch(() => ({}));
+      if (j.items) setItems(j.items);
+      setMsg(j.success ? `Đã gửi tin thử tới Telegram${j.chatId ? ` (tự lưu chat id ${j.chatId})` : ''}.` : j.error || `Máy chủ trả lỗi ${r.status}.`);
+    } catch { setMsg('Không gửi thử được.'); }
     finally { setBusy(false); }
   };
   useEffect(() => { void call('GET'); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -816,6 +829,9 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
             </div>
           )}
           {items.filter(i => i.group === g).map(field)}
+          {g === 'Telegram admin' && (
+            <button type="button" disabled={busy} onClick={() => void testTelegram()} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">Gửi thử Telegram</button>
+          )}
         </fieldset>
       ))}
     </form>

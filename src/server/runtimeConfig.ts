@@ -14,6 +14,8 @@ export const RUNTIME_KEYS = [
   { key: 'SMTP_USER', group: 'Gửi mail', secret: false },
   { key: 'SMTP_PASS', group: 'Gửi mail', secret: true },
   { key: 'MAIL_FROM', group: 'Gửi mail', secret: false },
+  { key: 'TELEGRAM_BOT_TOKEN', group: 'Telegram admin', secret: true },
+  { key: 'TELEGRAM_CHAT_ID', group: 'Telegram admin', secret: false },
   { key: 'BANK_ID', group: 'Ngân hàng', secret: false },
   { key: 'BANK_ACCOUNT', group: 'Ngân hàng', secret: false },
   { key: 'BANK_ACCOUNT_NAME', group: 'Ngân hàng', secret: false },
@@ -63,6 +65,7 @@ export async function saveRuntimeConfig(values: Record<string, unknown>, by: str
     if (t.length > 4000) throw new Error(`${k} quá dài.`);
     if (t) next[k] = t; else delete next[k];
   }
+  if (next.TELEGRAM_CHAT_ID && !/^-?\d+(\s*,\s*-?\d+)*$/.test(next.TELEGRAM_CHAT_ID)) throw new Error('TELEGRAM_CHAT_ID là số (nhiều chat thì cách nhau dấu phẩy).');
   if (next.SMTP_PORT && !/^\d{2,5}$/.test(next.SMTP_PORT)) throw new Error('SMTP_PORT phải là số.');
   await writeRecord('server_settings', DOC, { values: next, updatedAt: new Date().toISOString(), updatedBy: by });
   apply(next);

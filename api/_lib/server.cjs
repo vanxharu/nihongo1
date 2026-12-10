@@ -94921,6 +94921,16 @@ var MAIL_DEFS = {
     en: { subject: "\u{1F525} Your {streak}-day streak is on life support", title: "{user}, your {streak}-day streak is gasping!", cta: "Save my streak", body: "It took you **{streak} days** to build this streak, and one lazy evening to lose it.\n\nYou haven't studied today. Review a few cards before midnight and it lives on. {due} cards are waiting." },
     ja: { subject: "\u{1F525} {streak}\u65E5\u9023\u7D9A\u8A18\u9332\u304C\u866B\u306E\u606F\u3067\u3059", title: "{user}\u3055\u3093\u3001{streak}\u65E5\u9023\u7D9A\u304C\u6D88\u3048\u305D\u3046\u3067\u3059\uFF01", cta: "\u8A18\u9332\u3092\u6551\u3046", body: "\u3053\u306E\u8A18\u9332\u3092\u4F5C\u308B\u306E\u306B**{streak}\u65E5**\u304B\u304B\u308A\u307E\u3057\u305F\u304C\u3001\u5931\u3046\u306E\u306F\u30B5\u30DC\u3063\u305F\u4E00\u6669\u3060\u3051\u3067\u5341\u5206\u3067\u3059\u3002\n\n\u4ECA\u65E5\u306F\u307E\u3060\u5B66\u7FD2\u3057\u3066\u3044\u307E\u305B\u3093\u30020\u6642\u307E\u3067\u306B\u6570\u679A\u5FA9\u7FD2\u3059\u308C\u3070\u8A18\u9332\u306F\u7D9A\u304D\u307E\u3059\u3002{due}\u679A\u304C\u5F85\u3063\u3066\u3044\u307E\u3059\u3002" }
   } },
+  streak_up: { label: "Chu\u1ED7i +1 (h\u1ECDc xong h\xF4m nay)", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "streak", "due_tomorrow"], text: {
+    vi: { subject: "\u{1F525} Chu\u1ED7i {streak} ng\xE0y! H\xF4m nay xong b\xE0i r\u1ED3i", title: "{user}, chu\u1ED7i l\xEAn {streak} ng\xE0y!", cta: "H\u1ECDc th\xEAm ch\xFAt n\u1EEFa", body: "H\xF4m nay b\u1EA1n \u0111\xE3 h\u1ECDc, chu\u1ED7i v\u1EEBa l\xEAn **{streak} ng\xE0y**. Poko v\u1ED7 c\xE1nh r\u1EA7n r\u1EA7n \u0111\xE2y!\n\n- Chu\u1ED7i hi\u1EC7n t\u1EA1i: **{streak} ng\xE0y**\n- Th\u1EBB c\u1EA7n \xF4n ng\xE0y mai: **{due_tomorrow}**\n\nMai quay l\u1EA1i gi\u1EEF l\u1EEDa ti\u1EBFp nh\xE9." },
+    en: { subject: "\u{1F525} {streak}-day streak! Today is done", title: "{user}, your streak is now {streak} days!", cta: "Study a bit more", body: "You studied today and your streak just hit **{streak} days**. Poko is flapping with joy!\n\n- Current streak: **{streak} days**\n- Cards due tomorrow: **{due_tomorrow}**\n\nCome back tomorrow to keep the fire going." },
+    ja: { subject: "\u{1F525} {streak}\u65E5\u9023\u7D9A\uFF01\u4ECA\u65E5\u306E\u5B66\u7FD2\u5B8C\u4E86", title: "{user}\u3055\u3093\u3001\u9023\u7D9A\u8A18\u9332\u304C{streak}\u65E5\u306B\u306A\u308A\u307E\u3057\u305F\uFF01", cta: "\u3082\u3046\u5C11\u3057\u5B66\u7FD2\u3059\u308B", body: "\u4ECA\u65E5\u3082\u5B66\u7FD2\u3057\u3066\u3001\u9023\u7D9A\u8A18\u9332\u304C**{streak}\u65E5**\u306B\u306A\u308A\u307E\u3057\u305F\u3002\u30DD\u30B3\u306F\u5927\u559C\u3073\u3067\u3059\uFF01\n\n- \u9023\u7D9A\u8A18\u9332\uFF1A**{streak}\u65E5**\n- \u660E\u65E5\u306E\u5FA9\u7FD2\u30AB\u30FC\u30C9\uFF1A**{due_tomorrow}\u679A**\n\n\u660E\u65E5\u3082\u706B\u3092\u7D76\u3084\u3055\u305A\u306B\u3002" }
+  } },
+  daily_hello: { label: "L\u1EA7n v\xE0o app \u0111\u1EA7u ti\xEAn trong ng\xE0y", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "streak", "due", "words"], text: {
+    vi: { subject: "\u{1F44B} Ch\xE0o {user}, h\xF4m nay c\xF3 {due} th\u1EBB ch\u1EDD b\u1EA1n", title: "Ch\xE0o bu\u1ED5i h\u1ECDc m\u1EDBi, {user}!", cta: "\xD4n ngay", body: "Poko th\u1EA5y b\u1EA1n v\u1EEBa m\u1EDF app, ch\xE0o ng\xE0y m\u1EDBi nha!\n\n- Th\u1EBB c\u1EA7n \xF4n h\xF4m nay: **{due}** ({words})\n- Chu\u1ED7i hi\u1EC7n t\u1EA1i: **{streak} ng\xE0y**\n\nH\u1ECDc v\xE0i ph\xFAt l\xE0 chu\u1ED7i \u0111\u01B0\u1EE3c c\u1ED9ng th\xEAm m\u1ED9t ng\xE0y." },
+    en: { subject: "\u{1F44B} Hi {user}, {due} cards are waiting today", title: "A new study day, {user}!", cta: "Review now", body: "Poko saw you open the app. Good morning!\n\n- Cards due today: **{due}** ({words})\n- Current streak: **{streak} days**\n\nA few minutes of study adds one more day to your streak." },
+    ja: { subject: "\u{1F44B} {user}\u3055\u3093\u3001\u4ECA\u65E5\u306F{due}\u679A\u306E\u30AB\u30FC\u30C9\u304C\u5F85\u3063\u3066\u3044\u307E\u3059", title: "{user}\u3055\u3093\u3001\u4ECA\u65E5\u3082\u59CB\u3081\u307E\u3057\u3087\u3046\uFF01", cta: "\u4ECA\u3059\u3050\u5FA9\u7FD2", body: "\u30A2\u30D7\u30EA\u3092\u958B\u3044\u3066\u304F\u308C\u307E\u3057\u305F\u306D\u3002\u30DD\u30B3\u304B\u3089\u304A\u306F\u3088\u3046\u3054\u3056\u3044\u307E\u3059\uFF01\n\n- \u4ECA\u65E5\u306E\u5FA9\u7FD2\u30AB\u30FC\u30C9\uFF1A**{due}\u679A**\uFF08{words}\uFF09\n- \u9023\u7D9A\u8A18\u9332\uFF1A**{streak}\u65E5**\n\n\u6570\u5206\u5B66\u7FD2\u3059\u308C\u3070\u9023\u7D9A\u8A18\u9332\u304C1\u65E5\u4F38\u3073\u307E\u3059\u3002" }
+  } },
   skipped: { label: "B\u1ECF h\u1ECDc h\xF4m qua (6h s\xE1ng)", group: "H\u1ECDc t\u1EADp", path: "/", vars: [...COMMON, "streak", "due"], text: {
     vi: { subject: "\u2615 H\xF4m qua b\u1EA1n tr\u1ED1n h\u1ECDc. Poko bi\u1EBFt h\u1EBFt \u0111\u1EA5y.", title: "{user}, h\xF4m qua b\u1EA1n \u0111\xE3 \u1EDF \u0111\xE2u?", cta: "Chu\u1ED9c l\u1ED7i ngay s\xE1ng nay", body: "C\u1EA3 ng\xE0y h\xF4m qua kh\xF4ng m\u1EDF app l\u1EA5y m\u1ED9t l\u1EA7n. Kh\xF4ng m\u1ED9t th\u1EBB, kh\xF4ng m\u1ED9t ch\u1EEF.\n\nPoko \u0111\xE3 ng\u1ED3i ch\u1EDD t\u1EDBi n\u1EEDa \u0111\xEAm, nh\xECn **{due} th\u1EBB** ch\u1ED3ng l\xEAn nh\u01B0 n\xFAi b\xE1t ch\u01B0a r\u1EEDa. B\u1EA1n n\xF3i mu\u1ED1n \u0111\u1EADu JLPT, nh\u01B0ng h\xF4m qua th\xEC ai c\u0169ng th\u1EA5y b\u1EA1n ch\u1ECDn c\xE1i g\xEC.\n\n- Chu\u1ED7i c\xF2n l\u1EA1i: **{streak} ng\xE0y**. H\xF4m nay m\xE0 l\u1EB7n ti\u1EBFp l\xE0 m\u1EA5t s\u1EA1ch.\n- \xD4n tr\u01B0\u1EDBc gi\u1EDD \u0111i l\xE0m, \u0111i h\u1ECDc: 5 ph\xFAt, kh\xF4ng h\u01A1n.\n\n\u0110\u1EEBng \u0111\u1EC3 Poko ph\u1EA3i vi\u1EBFt mail n\xE0y l\u1EA7n th\u1EE9 hai." },
     en: { subject: "\u2615 You skipped class yesterday. Poko saw everything.", title: "{user}, where were you yesterday?", cta: "Make up for it this morning", body: "Not a single visit yesterday. Not one card, not one word.\n\nPoko waited until midnight, watching **{due} cards** pile up like dirty dishes. You say you want to pass the JLPT, but yesterday we all saw what you chose instead.\n\n- Streak left: **{streak} days**. Skip today too and it is gone.\n- Review before work or class: 5 minutes, no more.\n\nDon't make Poko write this email twice." },
@@ -95002,6 +95012,8 @@ If this was you, you're all set. If not, use "Forgot password" to recover your a
 var MAIL_KEYS = Object.keys(MAIL_DEFS);
 var POSE = {
   welcome: "hero",
+  streak_up: "yatta",
+  daily_hello: "hero",
   remind: "ganbaru",
   nag: "ikuzo",
   streak: "e",
@@ -95024,7 +95036,7 @@ var POSE = {
 for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split("_")[0]];
 var SEND_NOW_KEYS = MAIL_KEYS.filter((k) => !["login", "password", "topup", "topup_rejected", "vip_activated", "promo"].includes(k));
 var defaultTemplate = (key) => ({ langs: ["vi"], mode: "text", text: MAIL_DEFS[key].text, enabled: true });
-var OPT_OUT_KEYS = [...Object.keys(MAIL_DEFS).filter((k) => /^(remind|nag)_/.test(k)), "streak", "skipped", "streak_lost", "absent", "weekly", "winback", "promo", "vip_sale"];
+var OPT_OUT_KEYS = [...Object.keys(MAIL_DEFS).filter((k) => /^(remind|nag)_/.test(k)), "streak", "streak_up", "daily_hello", "skipped", "streak_lost", "absent", "weekly", "winback", "promo", "vip_sale"];
 var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var pick = (v, lang) => v && typeof v === "object" ? v[lang] ?? v.vi ?? "" : v ?? "";
 var fill = (s, vars, html, lang = "vi") => s.replace(/\{(\w+)\}/g, (m, k) => k in vars ? html ? esc(pick(vars[k], lang)) : String(pick(vars[k], lang)) : m);
@@ -95273,6 +95285,75 @@ function salePlan(plan, sale, now = /* @__PURE__ */ new Date()) {
 }
 var saleUntilText = (iso) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }).replace(",", "");
 
+// src/server/telegram.ts
+var esc2 = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+var vnNow = (d = /* @__PURE__ */ new Date()) => d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+var telegramConfigured = () => Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
+function formatAdminMessage(title, ...blocks) {
+  const body = blocks.map((b) => Object.entries(b).filter(([, v]) => v !== void 0 && v !== null && v !== "").map(([k, v]) => `\u2022 <b>${esc2(k)}:</b> ${esc2(v)}`).join("\n")).filter(Boolean).join("\n\n");
+  return `<b>${esc2(title)}</b>
+${body}
+
+\u{1F552} ${esc2(vnNow())}`.slice(0, 4e3);
+}
+function userLines(u) {
+  if (!u) return {};
+  const days = (() => {
+    try {
+      const d = Array.isArray(u.studyDays) ? u.studyDays : JSON.parse(u.studyDays || "[]");
+      return Array.isArray(d) ? d.length : void 0;
+    } catch {
+      return void 0;
+    }
+  })();
+  return {
+    "H\u1ECDc vi\xEAn": u.name,
+    Email: u.email,
+    "T\xEAn \u0111\u0103ng nh\u1EADp": u.username,
+    UID: u.uid || u.id,
+    "Tr\xECnh \u0111\u1ED9": u.targetLevel,
+    VIP: u.isVip ? `c\xF3, \u0111\u1EBFn ${u.vipUntil === LIFETIME || !u.vipUntil ? "tr\u1ECDn \u0111\u1EDDi" : new Date(u.vipUntil).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}` : "kh\xF4ng",
+    "V\xED (\xA5)": u.coins !== void 0 ? Number(u.coins) || 0 : void 0,
+    XP: u.xp,
+    "Chu\u1ED7i": u.streak !== void 0 ? `${u.streak} ng\xE0y` : void 0,
+    "T\u1ED5ng ng\xE0y h\u1ECDc": days,
+    "Ng\xE0y t\u1EA1o TK": u.createdAt ? vnNow(new Date(u.createdAt)) : void 0
+  };
+}
+async function tg(method, body) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return null;
+  const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(4e3)
+  });
+  return r.json().catch(() => null);
+}
+async function sendTelegram(text2) {
+  if (!telegramConfigured()) return false;
+  const chats = String(process.env.TELEGRAM_CHAT_ID).split(",").map((s) => s.trim()).filter(Boolean);
+  const results = await Promise.all(chats.map((chat_id) => tg("sendMessage", { chat_id, text: text2, parse_mode: "HTML", disable_web_page_preview: true }).then((j) => {
+    if (!j?.ok) console.warn("[telegram]", j?.description || "l\u1ED7i");
+    return !!j?.ok;
+  }).catch((e) => {
+    console.warn("[telegram]", String(e?.message || e).slice(0, 120));
+    return false;
+  })));
+  return results.some(Boolean);
+}
+var notifyAdmin = (title, ...blocks) => sendTelegram(formatAdminMessage(title, ...blocks));
+async function latestChatId() {
+  const j = await tg("getUpdates", { limit: 20 }).catch(() => null);
+  const ups = Array.isArray(j?.result) ? j.result : [];
+  for (let i = ups.length - 1; i >= 0; i--) {
+    const chat = (ups[i].message || ups[i].channel_post || ups[i].my_chat_member)?.chat;
+    if (chat?.id) return String(chat.id);
+  }
+  return null;
+}
+
 // src/server/billing.ts
 var users = () => firebaseDb().collection("app_users");
 var topups = () => firebaseDb().collection("topup_requests");
@@ -95336,6 +95417,7 @@ function registerBilling(app2) {
       const ref = topups().doc();
       const row = { id: ref.id, uid: req.dbUser.uid, email: req.dbUser.email || "", name: nameOf(req.dbUser), amountVnd, code: newCode(), status: "pending", createdAt: (/* @__PURE__ */ new Date()).toISOString() };
       await ref.set(row);
+      await notifyAdmin("\u{1F4B8} Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n m\u1EDBi (ch\u1EDD duy\u1EC7t)", { "S\u1ED1 ti\u1EC1n": vnd(amountVnd), "M\xE3 chuy\u1EC3n kho\u1EA3n": row.code, "M\xE3 y\xEAu c\u1EA7u": row.id, "Y\xEAu c\u1EA7u \u0111ang ch\u1EDD c\u1EE7a h\u1ECDc vi\xEAn": pending.size + 1 }, userLines(req.dbUser), { "Vi\u1EC7c c\u1EA7n l\xE0m": "Ki\u1EC3m tra t\xE0i kho\u1EA3n ng\xE2n h\xE0ng r\u1ED3i duy\u1EC7t trong Qu\u1EA3n tr\u1ECB \u2192 N\u1EA1p ti\u1EC1n" });
       res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
     } catch {
       fail(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
@@ -95362,7 +95444,8 @@ function registerBilling(app2) {
         return { user: { ...u, ...patch } };
       });
       if ("error" in result) return fail(res, 400, result.error);
-      await sendTemplate("vip_activated", result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
+      const mailed = await sendTemplate("vip_activated", result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
+      await notifyAdmin("\u{1F451} H\u1ECDc vi\xEAn mua VIP", { "G\xF3i": plan.label, "Gi\xE1": vnd(plan.priceVnd), ...plan.priceVnd !== base.priceVnd && { "Gi\xE1 g\u1ED1c": vnd(base.priceVnd) }, "S\u1ED1 d\u01B0 c\xF2n": balanceText(result.user.coins, rate), "Mail k\xEDch ho\u1EA1t": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" }, userLines(result.user));
       res.json({ success: true, user: result.user });
     } catch {
       fail(res, 503, "Kh\xF4ng mua \u0111\u01B0\u1EE3c g\xF3i, th\u1EED l\u1EA1i sau.");
@@ -95373,6 +95456,7 @@ function registerBilling(app2) {
     if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send("Link kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
       await users().doc(uid).update({ emailOptOut: true });
+      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", { UID: uid });
       res.type("html").send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">\u0110\xE3 hu\u1EF7 nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i. B\u1EA1n c\xF3 th\u1EC3 b\u1EADt l\u1EA1i trong C\xE0i \u0111\u1EB7t c\u1EE7a app.</p>');
     } catch {
       res.status(503).send("Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c, th\u1EED l\u1EA1i sau.");
@@ -95380,7 +95464,9 @@ function registerBilling(app2) {
   });
   app2.post("/api/user/email-prefs", requireAuth, async (req, res) => {
     try {
-      await users().doc(req.dbUser.uid).update({ emailOptOut: req.body?.optOut === true });
+      const optOut = req.body?.optOut === true;
+      await users().doc(req.dbUser.uid).update({ emailOptOut: optOut });
+      if (optOut !== !!req.dbUser.emailOptOut) await notifyAdmin(optOut ? "\u{1F4ED} H\u1ECDc vi\xEAn t\u1EAFt mail nh\u1EAFc h\u1ECDc" : "\u{1F4EC} H\u1ECDc vi\xEAn b\u1EADt l\u1EA1i mail nh\u1EAFc h\u1ECDc", userLines(req.dbUser));
       res.json({ success: true });
     } catch {
       fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail.");
@@ -95422,6 +95508,7 @@ function registerBilling(app2) {
       if ("error" in result) return fail(res, 400, result.error);
       const { t, user } = result;
       const mailed = user ? await sendTemplate("topup", user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) }) : await sendTemplate("topup_rejected", { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code });
+      await notifyAdmin(user ? "\u2705 \u0110\xE3 duy\u1EC7t n\u1EA1p ti\u1EC1n" : "\u274C \u0110\xE3 t\u1EEB ch\u1ED1i n\u1EA1p ti\u1EC1n", { "S\u1ED1 ti\u1EC1n": vnd(t.amountVnd), "M\xE3 chuy\u1EC3n kho\u1EA3n": t.code, "Ng\u01B0\u1EDDi duy\u1EC7t": req.dbUser.email || req.dbUser.uid, ...user && { "S\u1ED1 d\u01B0 m\u1EDBi": balanceText(user.coins, rate) }, "Mail cho h\u1ECDc vi\xEAn": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" }, user ? userLines(user) : { "H\u1ECDc vi\xEAn": t.name, Email: t.email, UID: t.uid });
       res.json({ success: true, mailed });
     } catch {
       fail(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
@@ -95446,6 +95533,7 @@ function registerBilling(app2) {
         return { ...u, ...patch };
       });
       if (!user) return fail(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      await notifyAdmin("\u{1F39B}\uFE0F Admin ch\u1EC9nh VIP h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": off ? "t\u1EAFt VIP" : lifetime ? "VIP tr\u1ECDn \u0111\u1EDDi" : `${days > 0 ? "+" : ""}${days} ng\xE0y` }, userLines(user));
       if (!off && user.isVip && (lifetime || days > 0)) {
         const { rate } = await jpyToVnd();
         await sendTemplate("vip_activated", user, { plan: lifetime ? { vi: "tr\u1ECDn \u0111\u1EDDi", en: "Lifetime", ja: "\u7121\u671F\u9650" } : { vi: `+${days} ng\xE0y`, en: `+${days} days`, ja: `+${days}\u65E5` }, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) });
@@ -95469,6 +95557,7 @@ function registerBilling(app2) {
       const sale = percent ? { percent, until: until.toISOString(), by: req.dbUser.email || req.dbUser.uid } : { percent: 0, until: (/* @__PURE__ */ new Date(0)).toISOString() };
       await saleDoc().set(sale);
       saleCache = null;
+      await notifyAdmin(percent ? "\u{1F3F7}\uFE0F B\u1EADt gi\u1EA3m gi\xE1 VIP" : "\u{1F3F7}\uFE0F T\u1EAFt gi\u1EA3m gi\xE1 VIP", { Admin: req.dbUser.email, ...percent && { "Gi\u1EA3m": `${percent}%`, "\u0110\u1EBFn": until.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) } });
       res.json({ success: true, sale });
     } catch {
       fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
@@ -95494,6 +95583,7 @@ function registerBilling(app2) {
         sent += r.filter(Boolean).length;
       }
       const next = offset + batch.length;
+      await notifyAdmin("\u{1F4E3} Admin g\u1EEDi mail khuy\u1EBFn m\xE3i", { Admin: req.dbUser.email, "Ti\xEAu \u0111\u1EC1": subject, "\u0110\xE3 g\u1EEDi": `${sent}/${batch.length} (t\u1EEB v\u1ECB tr\xED ${offset}, t\u1ED5ng ${targets.length})` });
       res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null });
     } catch {
       fail(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
@@ -95623,7 +95713,55 @@ async function useAiQuota(uid) {
     return { ok: true, left: FREE_AI_PER_DAY - used - 1 };
   });
 }
+var JOB_LABEL = { dawn: "B\u1ECF h\u1ECDc h\xF4m qua (s\xE1ng s\u1EDBm)", morning: "Bu\u1ED5i s\xE1ng (m\u1EA5t chu\u1ED7i, v\u1EAFng, VIP)", evening: "Nh\u1EAFc h\u1ECDc bu\u1ED5i t\u1ED1i", nag: "Nh\u1EAFc l\u1EA7n 2", weekly: "T\u1ED5ng k\u1EBFt tu\u1EA7n" };
+var labelOf = () => void 0;
+var fmtResult = (ok, u) => ok ? "\u0111\xE3 g\u1EEDi" : !u?.email ? "kh\xF4ng g\u1EEDi (kh\xF4ng c\xF3 email)" : u.emailOptOut ? "kh\xF4ng g\u1EEDi (h\u1ECDc vi\xEAn \u0111\xE3 hu\u1EF7 nh\u1EADn mail)" : "kh\xF4ng g\u1EEDi (m\u1EABu \u0111ang t\u1EAFt ho\u1EB7c SMTP l\u1ED7i)";
+async function claimToday(uid, field) {
+  const ref = users2().doc(uid), today = vnDate();
+  return firebaseDb().runTransaction(async (tx) => {
+    const u = (await tx.get(ref)).data();
+    if (!u || u.mailLog?.[field] === today) return null;
+    tx.update(ref, { [`mailLog.${field}`]: today });
+    return { ...u, uid };
+  });
+}
+async function onDailyVisit(uid, req) {
+  try {
+    const u = await claimToday(uid, "hello");
+    if (!u) return;
+    const today = vnDate(), due = dueCards(u, today);
+    const days = parse(u.studyDays, []).filter((d) => typeof d === "string").sort();
+    const streak = computeStreak(days, today);
+    const mailed = await sendTemplate("daily_hello", u, { streak, due: due.length, words: due.map(labelOf).filter(Boolean).slice(0, 4).join(" \xB7 ") || "\u2014" });
+    await notifyAdmin("\u{1F44B} H\u1ECDc vi\xEAn v\xE0o app l\u1EA7n \u0111\u1EA7u h\xF4m nay", userLines({ ...u, streak }), {
+      "L\u1EA7n h\u1ECDc g\u1EA7n nh\u1EA5t": days[days.length - 1] || "ch\u01B0a h\u1ECDc",
+      "Th\u1EBB c\u1EA7n \xF4n h\xF4m nay": due.length,
+      "Thi\u1EBFt b\u1ECB": deviceLabel(String(req.headers?.["user-agent"] || "")),
+      IP: String(req.ip || ""),
+      "Mail ch\xE0o ng\xE0y m\u1EDBi": fmtResult(mailed, u)
+    });
+  } catch (e) {
+    console.warn("[daily visit]", String(e?.message || e).slice(0, 120));
+  }
+}
+var MILESTONES = [3, 7, 14, 30, 50, 100, 200, 365, 500, 1e3];
+async function onStudyDay(uid, studyDays, xp) {
+  try {
+    const u = await claimToday(uid, "streakUp");
+    if (!u) return;
+    const today = vnDate(), streak = computeStreak(studyDays, today);
+    const mailed = await sendTemplate("streak_up", u, { streak, due_tomorrow: dueCards(u, addDays(today, 1)).length });
+    await notifyAdmin(MILESTONES.includes(streak) ? `\u{1F3C6} H\u1ECDc vi\xEAn \u0111\u1EA1t m\u1ED1c chu\u1ED7i ${streak} ng\xE0y!` : `\u{1F525} H\u1ECDc vi\xEAn ho\xE0n th\xE0nh ng\xE0y h\u1ECDc, chu\u1ED7i ${streak} ng\xE0y`, userLines({ ...u, streak, studyDays, ...xp !== void 0 && { xp } }), {
+      "Chu\u1ED7i tr\u01B0\u1EDBc \u0111\xF3": `${computeStreak(studyDays.filter((d) => d !== today), addDays(today, -1))} ng\xE0y`,
+      "M\u1ED1c chu\u1ED7i": MILESTONES.includes(streak) ? "c\xF3" : void 0,
+      "Mail ch\xFAc m\u1EEBng chu\u1ED7i": fmtResult(mailed, u)
+    });
+  } catch (e) {
+    console.warn("[study day]", String(e?.message || e).slice(0, 120));
+  }
+}
 function registerMailEvents(app2, wordLabel) {
+  labelOf = wordLabel;
   app2.post("/api/user/login-event", requireAuth, async (req, res) => {
     try {
       const ref = users2().doc(req.dbUser.uid);
@@ -95639,15 +95777,25 @@ function registerMailEvents(app2, wordLabel) {
           patch.welcomeSent = true;
           welcome = Date.now() - Date.parse(u.createdAt || 0) < 2 * 864e5;
         }
-        if (!known.includes(key)) {
+        const newDevice = !known.includes(key);
+        if (newDevice) {
           patch.knownDevices = [...known, key].slice(-10);
           alert = known.length > 0;
         }
         if (Object.keys(patch).length) tx.update(ref, patch);
-        return { u, welcome, alert };
+        return { u: { ...u, uid: req.dbUser.uid }, welcome, alert, newDevice };
       });
-      if (action?.welcome) await sendTemplate("welcome", action.u, {});
-      if (action?.alert) await sendTemplate("login", action.u, { time: vnTime(), device: label, ip: String(req.ip || "") });
+      const ip = String(req.ip || "");
+      const [welcomed, alerted] = await Promise.all([
+        action?.welcome ? sendTemplate("welcome", action.u, {}) : false,
+        action?.alert ? sendTemplate("login", action.u, { time: vnTime(), device: label, ip }) : false
+      ]);
+      if (action) await notifyAdmin(action.welcome ? "\u{1F195} H\u1ECDc vi\xEAn m\u1EDBi \u0111\u0103ng k\xFD" : "\u{1F511} H\u1ECDc vi\xEAn \u0111\u0103ng nh\u1EADp", userLines(action.u), {
+        "Thi\u1EBFt b\u1ECB": label,
+        "Thi\u1EBFt b\u1ECB m\u1EDBi": action.newDevice ? "c\xF3" : "kh\xF4ng",
+        IP: ip,
+        "Mail cho h\u1ECDc vi\xEAn": action.welcome ? welcomed ? "\u0111\xE3 g\u1EEDi mail ch\xE0o m\u1EEBng" : "mail ch\xE0o m\u1EEBng kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" : action.alert ? alerted ? "\u0111\xE3 g\u1EEDi c\u1EA3nh b\xE1o \u0111\u0103ng nh\u1EADp" : "c\u1EA3nh b\xE1o \u0111\u0103ng nh\u1EADp kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" : "kh\xF4ng c\u1EA7n"
+      });
       res.json({ success: true });
     } catch {
       res.json({ success: false });
@@ -95655,7 +95803,10 @@ function registerMailEvents(app2, wordLabel) {
   });
   app2.post("/api/user/password-changed", requireAuth, async (req, res) => {
     const fresh = Date.now() / 1e3 - Number(req.user?.auth_time || 0) < 600;
-    if (fresh) await sendTemplate("password", req.dbUser, { time: vnTime() });
+    if (fresh) {
+      const mailed = await sendTemplate("password", req.dbUser, { time: vnTime() });
+      await notifyAdmin("\u{1F512} H\u1ECDc vi\xEAn \u0111\u1ED5i m\u1EADt kh\u1EA9u", userLines(req.dbUser), { IP: String(req.ip || ""), "Thi\u1EBFt b\u1ECB": deviceLabel(String(req.headers["user-agent"] || "")), "Mail cho h\u1ECDc vi\xEAn": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" });
+    }
     res.json({ success: true });
   });
   const cronOk = async (req, job, hourUtc) => {
@@ -95765,20 +95916,26 @@ function registerMailEvents(app2, wordLabel) {
         console.error("[send now]", doc3.id, String(e?.message || e).slice(0, 120));
       }
     }
+    await notifyAdmin('\u{1F4E8} Admin b\u1EA5m "G\u1EEDi ngay" mail', { Admin: req.dbUser.email, "M\u1EABu": MAIL_DEFS[key].label, "Ng\u01B0\u1EDDi nh\u1EADn": uids.length ? `${uids.length} h\u1ECDc vi\xEAn \u0111\xE3 ch\u1ECDn` : "t\u1EA5t c\u1EA3 h\u1ECDc vi\xEAn", "\u0110\xE3 g\u1EEDi": sent, "B\u1ECF qua": skipped, "Ch\u01B0a k\u1ECBp g\u1EEDi": unfinished });
     res.json({ success: true, total: docs.length, sent, skipped, unfinished });
   });
   app2.get("/api/cron/tick", async (req, res) => {
-    const h = Number(req.query.h);
+    const h = req.query.h === void 0 ? (/* @__PURE__ */ new Date()).getUTCHours() : Number(req.query.h);
     if (!Number.isInteger(h) || h < 0 || h > 23 || !await cronOk(req, `tick-${h}`, h)) return res.status(401).json({ error: "Unauthorized" });
     const jobs = dueJobs(await getMailSchedule(), /* @__PURE__ */ new Date());
     const out = {};
     for (const job of jobs) {
+      if (!await claimCronRun(`job-${job}`, vnDate())) {
+        out[job] = "\u0111\xE3 ch\u1EA1y h\xF4m nay";
+        continue;
+      }
       try {
         out[job] = job === "nag" ? await runNag() : await runSlot(job);
       } catch (e) {
         out[job] = { error: String(e?.message || e).slice(0, 120) };
       }
     }
+    if (jobs.length) await notifyAdmin(`\u{1F4EC} L\u1ECBch g\u1EEDi mail t\u1EF1 \u0111\u1ED9ng (${(h + 7) % 24}h gi\u1EDD VN)`, Object.fromEntries(jobs.map((j) => [JOB_LABEL[j], JSON.stringify(out[j])])));
     res.json({ success: true, jobs, ...out });
   });
   app2.get("/api/admin/mail-schedule", requireAuth, requireAdmin, async (_req, res) => res.json({ success: true, schedule: await getMailSchedule() }));
@@ -100009,6 +100166,8 @@ var RUNTIME_KEYS = [
   { key: "SMTP_USER", group: "G\u1EEDi mail", secret: false },
   { key: "SMTP_PASS", group: "G\u1EEDi mail", secret: true },
   { key: "MAIL_FROM", group: "G\u1EEDi mail", secret: false },
+  { key: "TELEGRAM_BOT_TOKEN", group: "Telegram admin", secret: true },
+  { key: "TELEGRAM_CHAT_ID", group: "Telegram admin", secret: false },
   { key: "BANK_ID", group: "Ng\xE2n h\xE0ng", secret: false },
   { key: "BANK_ACCOUNT", group: "Ng\xE2n h\xE0ng", secret: false },
   { key: "BANK_ACCOUNT_NAME", group: "Ng\xE2n h\xE0ng", secret: false },
@@ -100051,6 +100210,7 @@ async function saveRuntimeConfig(values, by) {
     if (t) next[k] = t;
     else delete next[k];
   }
+  if (next.TELEGRAM_CHAT_ID && !/^-?\d+(\s*,\s*-?\d+)*$/.test(next.TELEGRAM_CHAT_ID)) throw new Error("TELEGRAM_CHAT_ID l\xE0 s\u1ED1 (nhi\u1EC1u chat th\xEC c\xE1ch nhau d\u1EA5u ph\u1EA9y).");
   if (next.SMTP_PORT && !/^\d{2,5}$/.test(next.SMTP_PORT)) throw new Error("SMTP_PORT ph\u1EA3i l\xE0 s\u1ED1.");
   await writeRecord("server_settings", DOC, { values: next, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: by });
   apply(next);
@@ -102894,6 +103054,7 @@ app.post("/api/user/sync", requireAuth, async (req, res) => {
     })();
     const updatedStreak = computeStreak(studyDays, todayStr);
     const newLastActive = todayStr;
+    if (dbUser.mailLog?.hello !== todayStr) await onDailyVisit(dbUser.uid, req);
     const picture = typeof req.user?.picture === "string" && /^https:\/\//.test(req.user.picture) ? req.user.picture : "";
     const replace = !dbUser.avatar || dbUser.avatar === "\u{1F98A}" || dbUser.avatar === "\u{1F415}" || /^https:\/\/[^/]*googleusercontent\.com\//.test(dbUser.avatar);
     const avatar = picture && replace ? await inlineGooglePhoto(picture) ?? (dbUser.avatar ? void 0 : picture) : void 0;
@@ -102988,6 +103149,16 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
           studyTrack
         };
       });
+      const days = (v) => {
+        try {
+          const d = Array.isArray(v) ? v : JSON.parse(v || "[]");
+          return Array.isArray(d) ? d : [];
+        } catch {
+          return [];
+        }
+      };
+      const newDays = days(updatedUser?.studyDays);
+      if (newDays.includes(today) && !days(dbUser.studyDays).includes(today)) await onStudyDay(dbUser.uid, newDays, updatedUser?.xp);
       res.json({ success: true, user: { ...updatedUser || dbUser, ...learning } });
     } catch (dbErr) {
       return res.status(503).json({ error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c h\u1ED3 s\u01A1 l\xEAn Firebase. H\xE3y th\u1EED l\u1EA1i." });
@@ -103016,6 +103187,7 @@ app.post("/api/user/shop/buy", requireAuth, async (req, res) => {
     const slot = typeof req.body?.equip === "string" ? req.body.equip : void 0;
     const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ""), slot);
     if ("error" in result) return res.status(400).json({ success: false, error: result.error });
+    await notifyAdmin("\u{1F6CD}\uFE0F H\u1ECDc vi\xEAn mua v\u1EADt ph\u1EA9m", userLines(result.user), { "V\u1EADt ph\u1EA9m": String(req.body?.item || ""), ...slot && { "Trang b\u1ECB v\xE0o": slot } });
     res.json({ success: true, user: result.user });
   } catch (error) {
     res.status(500).json({ error: internalError(error) });
@@ -103028,9 +103200,26 @@ app.get("/api/admin/runtime-config", requireAuth, requireAdmin, (_req, res) => {
 app.put("/api/admin/runtime-config", requireAuth, requireAdmin, async (req, res) => {
   try {
     await saveRuntimeConfig(req.body?.values, req.user?.email || req.user?.uid || "admin");
+    const keys = Object.keys(req.body?.values || {}).filter((k) => runtimeConfigView().some((i) => i.key === k));
+    if (keys.length) await notifyAdmin("\u2699\uFE0F Admin \u0111\u1ED5i c\u1EA5u h\xECnh m\xE1y ch\u1EE7", { Admin: req.user?.email || req.user?.uid, "Kho\xE1 \u0111\xE3 \u0111\u1ED5i": keys.join(", "), IP: String(req.ip || "") });
     res.json({ items: runtimeConfigView() });
   } catch (e) {
     res.status(400).json({ error: String(e?.message || e) });
+  }
+});
+app.post("/api/admin/telegram/test", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    if (!process.env.TELEGRAM_BOT_TOKEN) return res.status(400).json({ success: false, error: "Ch\u01B0a nh\u1EADp Bot token." });
+    let found = "";
+    if (!process.env.TELEGRAM_CHAT_ID) {
+      found = await latestChatId() || "";
+      if (!found) return res.status(400).json({ success: false, error: "Ch\u01B0a th\u1EA5y chat n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c th\xEAm bot v\xE0o nh\xF3m v\xE0 nh\u1EAFn m\u1ED9t tin), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i." });
+      await saveRuntimeConfig({ TELEGRAM_CHAT_ID: found }, req.user?.email || "admin");
+    }
+    const ok = telegramConfigured() && await sendTelegram(formatAdminMessage("\u2705 PokoNihongo: th\xF4ng b\xE1o admin \u0111\xE3 ho\u1EA1t \u0111\u1ED9ng", { Admin: req.user?.email, "Chat id": process.env.TELEGRAM_CHAT_ID }));
+    res.status(ok ? 200 : 502).json({ success: ok, chatId: found || void 0, items: runtimeConfigView(), ...!ok && { error: "Telegram kh\xF4ng nh\u1EADn tin: ki\u1EC3m tra Bot token v\xE0 chat id (bot ph\u1EA3i \u1EDF trong nh\xF3m/\u0111\u01B0\u1EE3c Start)." } });
+  } catch (e) {
+    res.status(502).json({ success: false, error: String(e?.message || e).slice(0, 160) });
   }
 });
 app.get("/api/admin/system-status", requireAuth, requireAdmin, async (_req, res) => {
@@ -103078,6 +103267,8 @@ app.post("/api/admin/users/update", requireAuth, requireAdmin, async (req, res) 
       return res.status(400).json({ error: "uid is required" });
     }
     const updated = await updateUserProfile(uid, { role, xp, coins, streak, name, isVip, ...avatar === "" && { avatar: "" } }, true);
+    const changes = Object.fromEntries(Object.entries({ "Quy\u1EC1n": role, XP: xp, "V\xED (\xA5)": coins, "Chu\u1ED7i": streak, "T\xEAn": name, VIP: isVip, "Xo\xE1 \u1EA3nh": avatar === "" ? "c\xF3" : void 0 }).filter(([, v]) => v !== void 0));
+    await notifyAdmin("\u{1F6E0}\uFE0F Admin s\u1EEDa h\u1ED3 s\u01A1 h\u1ECDc vi\xEAn", { Admin: req.user?.email, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [`\u0110\u1EB7t ${k}`, String(v)])) }, userLines(updated));
     res.json({ success: true, user: updated });
   } catch (error) {
     console.error("Error in /api/admin/users/update:", error);
@@ -103091,6 +103282,7 @@ app.post("/api/admin/users/delete", requireAuth, requireAdmin, async (req, res) 
       return res.status(400).json({ error: "uid is required" });
     }
     await deleteUserByUid(uid);
+    await notifyAdmin("\u{1F5D1}\uFE0F Admin xo\xE1 t\xE0i kho\u1EA3n h\u1ECDc vi\xEAn", { Admin: req.user?.email, UID: uid, IP: String(req.ip || "") });
     res.json({ success: true, message: "User deleted successfully" });
   } catch (error) {
     console.error("Error in /api/admin/users/delete:", error);
