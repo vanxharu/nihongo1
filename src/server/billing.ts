@@ -198,6 +198,28 @@ export function registerBilling(app: Express) {
     } catch { fail(res, 503, 'Không cập nhật được VIP.'); }
   });
 
+  // Admin cộng (số dương) hoặc trừ (số âm) Yên vào ví; số dư không xuống dưới 0.
+  app.post('/api/admin/users/coins', requireAuth, requireAdmin, async (req: any, res) => {
+    const uid = String(req.body?.uid || ''), amount = Math.round(Number(req.body?.amount) || 0);
+    if (!uid || !amount || Math.abs(amount) > 1_000_000) return fail(res, 400, 'Số Yên không hợp lệ.');
+    try {
+      const ref = users().doc(uid);
+      const result = await firebaseDb().runTransaction(async tx => {
+        const u = (await tx.get(ref)).data();
+        if (!u) return null;
+        const coins = (Number(u.coins) || 0) + amount;
+        if (coins < 0) return { error: 'Số dư không đủ để trừ.' };
+        tx.update(ref, { coins });
+        tx.set(ledger().doc(), { uid, type: 'admin', amountYen: amount, by: req.dbUser.email || req.dbUser.uid, at: new Date().toISOString() });
+        return { user: { ...u, coins } };
+      });
+      if (!result) return fail(res, 404, 'Không tìm thấy học viên.');
+      if ('error' in result) return fail(res, 400, result.error!);
+      await notifyAdmin('💴 Admin chỉnh ví Yên học viên', { Admin: req.dbUser.email || req.dbUser.uid, 'Thao tác': `${amount > 0 ? '+' : '-'}¥${Math.abs(amount)}`, 'Số dư mới': `¥${result.user.coins}` }, userLines(result.user));
+      res.json({ success: true, coins: result.user.coins });
+    } catch { fail(res, 503, 'Không cập nhật được ví.'); }
+  });
+
   // Giảm giá VIP: percent 1–90 đến until (ISO); percent 0 = tắt.
   app.get('/api/admin/vip-sale', requireAuth, requireAdmin, async (_req, res) => {
     try { res.json({ success: true, sale: ((await saleDoc().get()).data() as VipSale) || null }); }
