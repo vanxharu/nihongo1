@@ -32,8 +32,14 @@
 .exercise-image{max-width:100%;max-height:400px;object-fit:contain;margin:16px auto;display:block;background:white;border-radius:12px}
 .exercise-navigation{display:flex;justify-content:space-between;margin:20px 0}
 .exercise-submit{width:100%;padding:16px!important}
-.exercise-explanation{padding:20px;border:1px solid;border-radius:16px;margin:16px 0}
-.exercise-explanation p{white-space:pre-wrap}
+.exercise-feedback{position:sticky;bottom:12px;z-index:2;padding:16px 18px;border:2px solid;border-radius:16px;margin:16px 0;animation:exercise-pop .2s ease-out}
+.exercise-feedback.answer-correct{background:color-mix(in srgb,#8ce2cf 22%,var(--ui-surface));border-color:#8ce2cf}
+.exercise-feedback.answer-wrong{background:color-mix(in srgb,#ff9fa8 22%,var(--ui-surface));border-color:#ff9fa8}
+.exercise-feedback>b{display:flex;align-items:center;gap:8px;font-size:17px}
+.exercise-feedback p{white-space:pre-wrap;font-size:14px;margin:6px 0 0}
+.exercise-feedback p:empty{display:none}
+.exercise-feedback>button{width:100%;margin-top:12px;padding:14px!important}
+@keyframes exercise-pop{from{transform:translateY(12px);opacity:0}}
 .exercise-results{padding:22px;background:var(--ui-surface);border-radius:16px}
 .exercise-results>button{margin:8px 10px 0 0}
 .exercise-section-results{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
@@ -51,7 +57,8 @@
 .exercise-section-results{grid-template-columns:1fr}
 .classroom-passage,.exercise-question{padding:16px;font-size:19px}
 }
-@media(prefers-reduced-motion:reduce){.roadmap-classroom button{transition:none}
+@media(prefers-reduced-motion:reduce){.exercise-feedback{animation:none}
+.roadmap-classroom button{transition:none}
 .roadmap-classroom button:hover:not(:disabled){transform:none}
 }
 .journey-back{display:inline-flex;align-items:center;gap:6px;margin:4px 0 10px;padding:8px 14px;border:1px solid var(--ui-line);border-radius:999px;background:var(--ui-surface);color:var(--ui-ink);font-size:13px;font-weight:700;cursor:pointer}
