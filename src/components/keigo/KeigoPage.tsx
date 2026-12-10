@@ -10,6 +10,7 @@ import { R, ShowViProvider, Vi, useShowVi } from './KeigoRuby';
 import { speakable } from '../../utils/keigoSpeech';
 import { speakJapanese } from '../../utils/audio';
 import VocabularyPractice from '../VocabularyPractice';
+import { useFreeDaily, VipLimitCard } from '../upgrade/VipGate';
 import type { UserProfile, VocabularyItem } from '../../types';
 
 const card = 'rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface)]';
@@ -348,7 +349,10 @@ export default function KeigoPage({ userProfile, updateProfile, onEarnXp }: {
   const guide = (['ly-thuyet', 'tinh-huong'] as Guide[]).find(g => g === params.get('xem')) ?? null;
   const setGuide = (g: Guide | null) => setParams(prev => { const next = new URLSearchParams(prev); if (g) next.set('xem', g); else next.delete('xem'); return next; }, { replace: true });
   const [item, setItem] = useState<VocabularyItem | null>(null);
-  const onItemChange = useCallback((v: VocabularyItem | null) => setItem(v), []);
+  const free = useFreeDaily('keigo');
+  const { use } = free;
+  // Mỗi thẻ mới hiện ra tính là 1 câu.
+  const onItemChange = useCallback((v: VocabularyItem | null) => { setItem(v); if (v) use(); }, [use]);
   const card = item ? { label: item.kanji, context: `Thẻ kính ngữ: ${item.kanji}（${item.hiragana}）— ${item.meaning}\nVí dụ: ${item.exampleSentence}\n${item.notes || ''}` } : undefined;
 
   return (
@@ -360,7 +364,7 @@ export default function KeigoPage({ userProfile, updateProfile, onEarnXp }: {
         <button type="button" onClick={() => setGuide('tinh-huong')} className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full border border-[var(--ui-line)] px-2.5 py-1.5 text-xs font-bold hover:border-[var(--ui-primary)]"><MessagesSquare className="h-3.5 w-3.5" /> Tình huống</button>
         <AskKeigoAiButton draft="" label="Hỏi AI" solid />
       </div>
-      <VocabularyPractice keigoMode userProfile={userProfile} updateProfile={updateProfile} onEarnXp={onEarnXp} onItemChange={onItemChange} />
+      {free.locked ? <VipLimitCard feature="Kính ngữ" /> : <VocabularyPractice keigoMode userProfile={userProfile} updateProfile={updateProfile} onEarnXp={onEarnXp} onItemChange={onItemChange} />}
       {guide && <ShowViProvider><GuideDrawer guide={guide} onChange={setGuide} onClose={() => setGuide(null)} /></ShowViProvider>}
     </KeigoAssistantProvider>
   );
