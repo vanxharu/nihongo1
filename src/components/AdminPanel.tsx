@@ -817,6 +817,21 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
       {groups.map(g => (
         <fieldset key={g} className="space-y-2.5">
           <legend className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1.5">{g}</legend>
+          {g === 'Telegram admin' && (
+            <details className="rounded-lg bg-slate-50 border border-slate-100 p-3 text-xs text-slate-600">
+              <summary className="font-semibold text-slate-800 cursor-pointer">Hướng dẫn cài thông báo Telegram (2 phút)</summary>
+              <ol className="list-decimal pl-5 mt-2 space-y-1.5">
+                <li>Mở Telegram, tìm <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="underline">@BotFather</a> (có tích xanh), bấm <b>Start</b>.</li>
+                <li>Gõ <code>/newbot</code>, đặt tên hiển thị (vd <i>PokoNihongo Admin</i>), rồi đặt username kết thúc bằng <code>bot</code> (vd <i>poko_admin_bot</i>).</li>
+                <li>BotFather trả về một token dạng <code>123456789:AAH...</code>. Dán vào ô <b>Bot token</b> bên dưới rồi bấm <b>Lưu</b>. Không gửi token này cho ai.</li>
+                <li>Bấm vào link bot BotFather vừa gửi (t.me/ten_bot), bấm <b>Start</b> để bot được phép nhắn cho bạn.</li>
+                <li>Để trống ô <b>Chat id</b>, bấm <b>Gửi thử Telegram</b>. App tự lấy chat id, lưu lại và gửi một tin thử. Nhận được tin là xong.</li>
+              </ol>
+              <p className="mt-2"><b>Muốn nhận trong nhóm:</b> tạo nhóm, thêm bot vào nhóm, nhắn một tin bất kỳ trong nhóm, xoá chat id cũ (nút "Dùng lại biến Vercel") rồi bấm Gửi thử. Chat id nhóm là số âm, vd <code>-1001234567890</code>.</p>
+              <p className="mt-1"><b>Nhiều người nhận:</b> nhập nhiều chat id cách nhau dấu phẩy. <b>Không nhận được tin?</b> Kiểm tra lại token, đảm bảo đã bấm Start với bot (hoặc bot còn trong nhóm).</p>
+              <p className="mt-1">Bot sẽ báo: đăng ký, đăng nhập, vào app lần đầu trong ngày, học xong ngày (chuỗi +1), đổi mật khẩu, nạp tiền, duyệt nạp, mua VIP, mua vật phẩm, bật/tắt mail, thao tác của admin và kết quả các đợt mail tự động.</p>
+            </details>
+          )}
           {g === 'Gửi mail' && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className="text-slate-500">Dịch vụ:</span>
