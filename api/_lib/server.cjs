@@ -94292,10 +94292,63 @@ function computeStreak(studyDays, today = vnDate()) {
   return n;
 }
 
+// src/utils/xpSystem.ts
+function getRequiredXpForLevel(level) {
+  if (level <= 1) return 0;
+  const k = level - 1;
+  return 50 * k * k + 50 * k;
+}
+function getPlayerLevelInfo(totalXp) {
+  const safeXp = Math.max(0, totalXp || 0);
+  const k = Math.floor((Math.sqrt(1 + safeXp / 12.5) - 1) / 2);
+  const level = Math.max(1, k + 1);
+  const levelStartXp = getRequiredXpForLevel(level);
+  const nextLevelXp = getRequiredXpForLevel(level + 1);
+  const xpInLevel = safeXp - levelStartXp;
+  const xpRequiredInLevel = Math.max(1, nextLevelXp - levelStartXp);
+  const progressPercent = Math.min(100, Math.round(xpInLevel / xpRequiredInLevel * 100));
+  let title = "\u{1F331} T\u1EADp S\u1EF1 Ti\u1EBFng Nh\u1EADt";
+  let badge = "\u{1F331}";
+  if (level >= 36) {
+    title = "\u{1F30C} Huy\u1EC1n Tho\u1EA1i JLPT";
+    badge = "\u{1F30C}";
+  } else if (level >= 26) {
+    title = "\u{1F451} B\u1EADc Th\u1EA7y N1";
+    badge = "\u{1F451}";
+  } else if (level >= 19) {
+    title = "\u26A1 Chinh Ph\u1EE5c N2";
+    badge = "\u26A1";
+  } else if (level >= 13) {
+    title = "\u{1F680} B\u1EE9t Ph\xE1 N3";
+    badge = "\u{1F680}";
+  } else if (level >= 8) {
+    title = "\u{1F3AF} Cao Th\u1EE7 N5-N4";
+    badge = "\u{1F3AF}";
+  } else if (level >= 4) {
+    title = "\u{1F4D8} H\u1ECDc Vi\xEAn Chuy\xEAn C\u1EA7n";
+    badge = "\u{1F4D8}";
+  }
+  return {
+    level,
+    title,
+    badge,
+    currentXp: safeXp,
+    levelStartXp,
+    nextLevelXp,
+    xpInLevel,
+    xpRequiredInLevel,
+    progressPercent
+  };
+}
+function coinReward({ goal, levelUp, streak }) {
+  const streakBonus = streak > 0 && streak % 30 === 0 ? 2e3 : streak > 0 && streak % 7 === 0 ? 500 : 0;
+  return (goal ? 100 : 0) + (levelUp ? 300 : 0) + streakBonus;
+}
+var roadmapReward = (checkpoint) => 5 + (checkpoint ? 20 : 0);
+
 // src/server/progressGuard.ts
 var MAX_XP_PER_SAVE = 6e3;
 var MAX_XP_PER_DAY = 15e3;
-var MAX_COINS_PER_SAVE = 3e3;
 var parseDays = (v) => {
   try {
     const a = typeof v === "string" ? JSON.parse(v) : v;
@@ -94313,16 +94366,36 @@ function guardProgress(stored, incoming, today) {
     out.xp = incoming.xp < baseXp ? incoming.xp : baseXp + gain;
     if (gain) out.xpToday = { d: today, n: usedToday + gain };
   }
-  if (typeof incoming.coins === "number") {
-    const baseCoins = Number(stored.coins) || 0;
-    out.coins = Math.max(baseCoins, Math.min(incoming.coins, baseCoins + MAX_COINS_PER_SAVE));
-  }
   if (incoming.studyDays !== void 0) {
     const known = new Set(parseDays(stored.studyDays));
     for (const d of parseDays(incoming.studyDays)) if (d === today || d === addDays(today, -1)) known.add(d);
     out.studyDays = [...known].sort();
   }
   return out;
+}
+function earnedYen(stored, accepted, today, roadmap) {
+  const out = {};
+  const before = stored.xpToday?.d === today ? Number(stored.xpToday.n) || 0 : 0;
+  const goal = before < 50 && (accepted.xpToday?.n ?? before) >= 50;
+  const rewardedLevel = Math.max(Number(stored.yenLevel) || 0, getPlayerLevelInfo(Number(stored.xp) || 0).level);
+  const level = getPlayerLevelInfo(accepted.xp ?? (Number(stored.xp) || 0)).level;
+  if (rewardedLevel !== stored.yenLevel || level > rewardedLevel) out.yenLevel = Math.max(level, rewardedLevel);
+  const oldStreak = computeStreak(parseDays(stored.studyDays), today);
+  const newStreak = accepted.studyDays ? computeStreak(accepted.studyDays, today) : oldStreak;
+  let gain = coinReward({ goal, levelUp: level > rewardedLevel, streak: newStreak > oldStreak ? newStreak : 0 });
+  if (roadmap && stored.yenRoadmapDay !== today) {
+    gain += roadmapReward(roadmap.checkpoint);
+    out.yenRoadmapDay = today;
+  }
+  if (gain) out.coins = (Number(stored.coins) || 0) + gain;
+  return out;
+}
+function newRoadmapDay(before, after) {
+  const done = new Set(before?.completedDays || []);
+  const fresh = after.completedDays.filter((d) => !done.has(d));
+  if (!fresh.length) return null;
+  const ends = new Set([0, 1, 2, 3, 4, 5].map((i) => Math.floor((i + 1) * after.durationDays / 6)));
+  return { checkpoint: fresh.some((d) => ends.has(d)) };
 }
 
 // src/server/exchangeRate.ts
@@ -94507,6 +94580,8 @@ function profilePatch(fields, allowRoleChange = false) {
   }
   if (Number.isFinite(fields.dailyReviewCount)) out.dailyReviewCount = Math.min(50, Math.max(5, Math.round(fields.dailyReviewCount)));
   for (const key of ["xp", "streak", "coins", "streakFreezes"]) if (Number.isFinite(fields[key])) out[key] = Math.min(1e7, Math.max(0, fields[key]));
+  if (Number.isInteger(fields.yenLevel)) out.yenLevel = fields.yenLevel;
+  if (typeof fields.yenRoadmapDay === "string") out.yenRoadmapDay = fields.yenRoadmapDay.slice(0, 10);
   for (const key of jsonFields) if (fields[key] !== void 0) {
     const value = typeof fields[key] === "string" ? JSON.parse(fields[key]) : fields[key];
     out[key] = JSON.stringify(value);
@@ -94539,11 +94614,11 @@ async function getOrCreateUser(uid, email, emailVerified = false) {
   });
 }
 async function updateUserProfile(uid, fields, allowRoleChange = false) {
-  const patch = profilePatch(fields, allowRoleChange);
   const ref = collection().doc(uid);
   return firebaseDb().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
     if (!snapshot.exists) throw new Error("USER_NOT_FOUND");
+    const patch = profilePatch(typeof fields === "function" ? fields(snapshot.data()) : fields, allowRoleChange);
     tx.update(ref, patch);
     return { ...snapshot.data(), ...patch };
   });
@@ -94584,7 +94659,6 @@ async function getLeaderboardUsers(limit = 50) {
   return (await collection().orderBy("xp", "desc").limit(limit).select(...LEADERBOARD_FIELDS).get()).docs.map((d) => d.data());
 }
 var IMPORT_MAX_XP = 2e4;
-var IMPORT_MAX_COINS = 2e4;
 var IMPORT_MAX_DAYS = 60;
 async function importBrowserProfile(uid, fields) {
   const ref = collection().doc(uid);
@@ -94608,7 +94682,10 @@ async function importBrowserProfile(uid, fields) {
     }
   })();
   if (patch.xp !== void 0) patch.xp = Math.min(patch.xp, IMPORT_MAX_XP);
-  if (patch.coins !== void 0) patch.coins = Math.min(patch.coins, IMPORT_MAX_COINS);
+  delete patch.coins;
+  delete patch.streakFreezes;
+  delete patch.yenLevel;
+  delete patch.yenRoadmapDay;
   if (patch.streak !== void 0) patch.streak = Math.min(patch.streak, importedDays);
   delete patch.xpToday;
   return firebaseDb().runTransaction(async (tx) => {
@@ -94886,10 +94963,15 @@ If this was you, you're all set. If not, use "Forgot password" to recover your a
     en: { subject: "{subject}", title: "{subject}", cta: "See the offer", body: "Hi {user},\n\n{content}" },
     ja: { subject: "{subject}", title: "{subject}", cta: "\u7279\u5178\u3092\u898B\u308B", body: "{user}\u3055\u3093\n\n{content}" }
   } },
+  vip_sale: { label: "Gi\u1EA3m gi\xE1 VIP (theo \u0111\u1EE3t \u0111ang b\u1EADt)", group: "Khuy\u1EBFn m\xE3i", path: "/nang-cap", vars: [...COMMON, "percent", "sale_until", "prices", "balance"], text: {
+    vi: { subject: "\u23F0 Ch\u1EC9 h\xF4m nay: gi\u1EA3m {percent}% m\u1ECDi g\xF3i VIP", title: "Gi\u1EA3m {percent}% VIP, h\u1EBFt h\u1EA1n l\xFAc {sale_until}", cta: "N\xE2ng c\u1EA5p VIP ngay", body: "Ch\xE0o {user},\n\nPoko v\u1EEBa l\xE9n m\u1EDF kho \u01B0u \u0111\xE3i: **m\u1ECDi g\xF3i VIP gi\u1EA3m {percent}%**, ch\u1EC9 \u0111\u1EBFn **{sale_until}** h\xF4m nay. Qua gi\u1EDD \u0111\xF3 gi\xE1 v\u1EC1 nh\u01B0 c\u0169, Poko kh\xF4ng gi\u1EEF h\u1ED9 \u0111\xE2u nha.\n\n{prices}\n\nVIP m\u1EDF kho\xE1 \u0111\u1EC1 thi JLPT, Kaiwa AI, Shadowing v\xE0 AI kh\xF4ng gi\u1EDBi h\u1EA1n. S\u1ED1 d\u01B0 v\xED c\u1EE7a b\u1EA1n: **{balance}**. V\xED ch\u01B0a \u0111\u1EE7 th\xEC n\u1EA1p th\xEAm r\u1ED3i mua trong h\xF4m nay l\xE0 \u0111\u01B0\u1EE3c gi\xE1 gi\u1EA3m." },
+    en: { subject: "\u23F0 Today only: {percent}% off every VIP plan", title: "{percent}% off VIP, ends at {sale_until}", cta: "Upgrade to VIP", body: "Hi {user},\n\nPoko just unlocked a secret deal: **{percent}% off every VIP plan**, until **{sale_until}** today (Vietnam time). After that, prices go back to normal.\n\n{prices}\n\nVIP unlocks JLPT exams, Kaiwa AI, Shadowing and unlimited AI. Your wallet balance: **{balance}**. Top up and buy today to get the discount." },
+    ja: { subject: "\u23F0 \u672C\u65E5\u9650\u5B9A\uFF1AVIP\u5168\u30D7\u30E9\u30F3{percent}%\u30AA\u30D5", title: "VIP {percent}%\u30AA\u30D5\u306F{sale_until}\u307E\u3067", cta: "\u4ECA\u3059\u3050VIP\u306B", body: "{user}\u3055\u3093\n\n\u30DD\u30B3\u304C\u3053\u3063\u305D\u308A\u7279\u5178\u3092\u7528\u610F\u3057\u307E\u3057\u305F\uFF1A**VIP\u5168\u30D7\u30E9\u30F3\u304C{percent}%\u30AA\u30D5**\u3001\u672C\u65E5**{sale_until}**\uFF08\u30D9\u30C8\u30CA\u30E0\u6642\u9593\uFF09\u307E\u3067\u3002\u305D\u308C\u3092\u904E\u304E\u308B\u3068\u901A\u5E38\u4FA1\u683C\u306B\u623B\u308A\u307E\u3059\u3002\n\n{prices}\n\nVIP\u306A\u3089JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u30FBAI\u4F7F\u3044\u653E\u984C\u3002\u6B8B\u9AD8\uFF1A**{balance}**\u3002\u8DB3\u308A\u306A\u3044\u5834\u5408\u306F\u30C1\u30E3\u30FC\u30B8\u3057\u3066\u672C\u65E5\u4E2D\u306B\u3054\u8CFC\u5165\u304F\u3060\u3055\u3044\u3002" }
+  } },
   vip_soon: { label: "VIP s\u1EAFp h\u1EBFt h\u1EA1n (3 ng\xE0y)", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "until", "days_left", "balance"], text: {
-    vi: { subject: "VIP c\xF2n {days_left} ng\xE0y. Poko h\u01A1i lo \u{1F451}", title: "VIP c\u1EE7a {user} s\u1EAFp h\u1EBFt h\u1EA1n", cta: "Gia h\u1EA1n VIP", body: "G\xF3i VIP c\u1EE7a b\u1EA1n h\u1EBFt h\u1EA1n ng\xE0y **{until}**, t\u1EE9c l\xE0 c\xF2n **{days_left} ng\xE0y**.\n\nSau \u0111\xF3 AI v\u1EC1 l\u1EA1i 15 l\u01B0\u1EE3t/ng\xE0y, c\xF2n \u0111\u1EC1 JLPT, Kaiwa AI v\xE0 Shadowing s\u1EBD kho\xE1. Gia h\u1EA1n s\u1EDBm \u0111\u1EC3 h\u1ECDc kh\xF4ng b\u1ECB \u0111\u1EE9t m\u1EA1ch. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
-    en: { subject: "VIP ends in {days_left} days. Poko is a bit worried \u{1F451}", title: "{user}, your VIP ends soon", cta: "Renew VIP", body: "Your VIP plan ends on **{until}**, that's **{days_left} days** away.\n\nAfter that, AI drops back to 15 uses a day and JLPT exams, Kaiwa AI and Shadowing lock. Renew early to keep your momentum. Wallet balance: **{balance}**." },
-    ja: { subject: "VIP\u306E\u6B8B\u308A\u306F{days_left}\u65E5\u3002\u30DD\u30B3\u304C\u3061\u3087\u3063\u3068\u5FC3\u914D\u3057\u3066\u3044\u307E\u3059 \u{1F451}", title: "{user}\u3055\u3093\u3001VIP\u306E\u671F\u9650\u304C\u8FD1\u3065\u3044\u3066\u3044\u307E\u3059", cta: "VIP\u3092\u66F4\u65B0", body: "VIP\u30D7\u30E9\u30F3\u306F**{until}**\u306B\u7D42\u4E86\u3057\u307E\u3059\uFF08\u6B8B\u308A**{days_left}\u65E5**\uFF09\u3002\n\n\u7D42\u4E86\u5F8C\u306FAI\u304C1\u65E515\u56DE\u306B\u623B\u308A\u3001JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u306F\u30ED\u30C3\u30AF\u3055\u308C\u307E\u3059\u3002\u52C9\u5F37\u306E\u6D41\u308C\u3092\u6B62\u3081\u306A\u3044\u3088\u3046\u65E9\u3081\u306B\u66F4\u65B0\u3057\u307E\u3057\u3087\u3046\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
+    vi: { subject: "VIP c\xF2n {days_left} ng\xE0y. Poko h\u01A1i lo \u{1F451}", title: "VIP c\u1EE7a {user} s\u1EAFp h\u1EBFt h\u1EA1n", cta: "Gia h\u1EA1n VIP", body: "G\xF3i VIP c\u1EE7a b\u1EA1n h\u1EBFt h\u1EA1n ng\xE0y **{until}**, t\u1EE9c l\xE0 c\xF2n **{days_left} ng\xE0y**.\n\nSau \u0111\xF3 AI v\u1EC1 l\u1EA1i 10 l\u01B0\u1EE3t/ng\xE0y, c\xF2n \u0111\u1EC1 JLPT, Kaiwa AI v\xE0 Shadowing s\u1EBD kho\xE1. Gia h\u1EA1n s\u1EDBm \u0111\u1EC3 h\u1ECDc kh\xF4ng b\u1ECB \u0111\u1EE9t m\u1EA1ch. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
+    en: { subject: "VIP ends in {days_left} days. Poko is a bit worried \u{1F451}", title: "{user}, your VIP ends soon", cta: "Renew VIP", body: "Your VIP plan ends on **{until}**, that's **{days_left} days** away.\n\nAfter that, AI drops back to 10 uses a day and JLPT exams, Kaiwa AI and Shadowing lock. Renew early to keep your momentum. Wallet balance: **{balance}**." },
+    ja: { subject: "VIP\u306E\u6B8B\u308A\u306F{days_left}\u65E5\u3002\u30DD\u30B3\u304C\u3061\u3087\u3063\u3068\u5FC3\u914D\u3057\u3066\u3044\u307E\u3059 \u{1F451}", title: "{user}\u3055\u3093\u3001VIP\u306E\u671F\u9650\u304C\u8FD1\u3065\u3044\u3066\u3044\u307E\u3059", cta: "VIP\u3092\u66F4\u65B0", body: "VIP\u30D7\u30E9\u30F3\u306F**{until}**\u306B\u7D42\u4E86\u3057\u307E\u3059\uFF08\u6B8B\u308A**{days_left}\u65E5**\uFF09\u3002\n\n\u7D42\u4E86\u5F8C\u306FAI\u304C1\u65E510\u56DE\u306B\u623B\u308A\u3001JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u306F\u30ED\u30C3\u30AF\u3055\u308C\u307E\u3059\u3002\u52C9\u5F37\u306E\u6D41\u308C\u3092\u6B62\u3081\u306A\u3044\u3088\u3046\u65E9\u3081\u306B\u66F4\u65B0\u3057\u307E\u3057\u3087\u3046\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
   } },
   vip_today: { label: "VIP h\u1EBFt h\u1EA1n h\xF4m nay", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "until", "balance"], text: {
     vi: { subject: "H\xF4m nay l\xE0 ng\xE0y cu\u1ED1i c\u1EE7a VIP \u23F3", title: "VIP h\u1EBFt h\u1EA1n h\xF4m nay", cta: "Gia h\u1EA1n ngay", body: "Ch\xE0o {user}, g\xF3i VIP h\u1EBFt h\u1EA1n v\xE0o **{until}**.\n\nGia h\u1EA1n ngay h\xF4m nay \u0111\u1EC3 s\xE1ng mai m\u1EDF app v\u1EABn c\xF2n \u0111\u1EE7 \u0111\u1EC1 JLPT, Kaiwa AI v\xE0 Shadowing. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
@@ -94897,9 +94979,9 @@ If this was you, you're all set. If not, use "Forgot password" to recover your a
     ja: { subject: "\u4ECA\u65E5\u304CVIP\u6700\u7D42\u65E5\u3067\u3059 \u23F3", title: "VIP\u306F\u672C\u65E5\u7D42\u4E86", cta: "\u4ECA\u3059\u3050\u66F4\u65B0", body: "{user}\u3055\u3093\u3001VIP\u30D7\u30E9\u30F3\u306F**{until}**\u3067\u7D42\u4E86\u3057\u307E\u3059\u3002\n\n\u660E\u65E5\u306E\u671D\u3082JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u3092\u4F7F\u3048\u308B\u3088\u3046\u3001\u4ECA\u65E5\u4E2D\u306B\u66F4\u65B0\u3057\u307E\u3057\u3087\u3046\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
   } },
   vip_expired: { label: "VIP \u0111\xE3 h\u1EBFt h\u1EA1n", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "until", "balance"], text: {
-    vi: { subject: "VIP \u0111\xE3 h\u1EBFt h\u1EA1n. Poko c\u1EA5t v\u01B0\u01A1ng mi\u1EC7n r\u1ED3i \u{1F451}", title: "VIP c\u1EE7a {user} \u0111\xE3 h\u1EBFt h\u1EA1n", cta: "M\u1EDF l\u1EA1i VIP", body: "G\xF3i VIP \u0111\xE3 h\u1EBFt h\u1EA1n ng\xE0y **{until}**.\n\nAI v\u1EC1 l\u1EA1i 15 l\u01B0\u1EE3t/ng\xE0y, \u0111\u1EC1 JLPT, Kaiwa AI v\xE0 Shadowing t\u1EA1m kho\xE1. V\u01B0\u01A1ng mi\u1EC7n v\u1EABn \u0111\u01B0\u1EE3c Poko gi\u1EEF c\u1EA9n th\u1EADn, gia h\u1EA1n b\u1EA5t c\u1EE9 l\xFAc n\xE0o \u0111\u1EC3 \u0111\u1ED9i l\u1EA1i. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
-    en: { subject: "VIP expired. Poko put the crown away \u{1F451}", title: "{user}, your VIP has expired", cta: "Get VIP back", body: "Your VIP plan expired on **{until}**.\n\nAI is back to 15 uses a day; JLPT exams, Kaiwa AI and Shadowing are locked. Poko is keeping your crown safe, renew anytime to wear it again. Wallet balance: **{balance}**." },
-    ja: { subject: "VIP\u306E\u671F\u9650\u304C\u5207\u308C\u307E\u3057\u305F\u3002\u30DD\u30B3\u304C\u738B\u51A0\u3092\u3057\u307E\u3044\u307E\u3057\u305F \u{1F451}", title: "{user}\u3055\u3093\u3001VIP\u306E\u671F\u9650\u304C\u5207\u308C\u307E\u3057\u305F", cta: "VIP\u3092\u518D\u958B", body: "VIP\u30D7\u30E9\u30F3\u306F**{until}**\u306B\u7D42\u4E86\u3057\u307E\u3057\u305F\u3002\n\nAI\u306F1\u65E515\u56DE\u306B\u623B\u308A\u3001JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u306F\u30ED\u30C3\u30AF\u4E2D\u3067\u3059\u3002\u738B\u51A0\u306F\u30DD\u30B3\u304C\u5927\u5207\u306B\u4FDD\u7BA1\u3057\u3066\u3044\u307E\u3059\u3002\u3044\u3064\u3067\u3082\u66F4\u65B0\u3057\u3066\u53D6\u308A\u623B\u305B\u307E\u3059\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
+    vi: { subject: "VIP \u0111\xE3 h\u1EBFt h\u1EA1n. Poko c\u1EA5t v\u01B0\u01A1ng mi\u1EC7n r\u1ED3i \u{1F451}", title: "VIP c\u1EE7a {user} \u0111\xE3 h\u1EBFt h\u1EA1n", cta: "M\u1EDF l\u1EA1i VIP", body: "G\xF3i VIP \u0111\xE3 h\u1EBFt h\u1EA1n ng\xE0y **{until}**.\n\nAI v\u1EC1 l\u1EA1i 10 l\u01B0\u1EE3t/ng\xE0y, \u0111\u1EC1 JLPT, Kaiwa AI v\xE0 Shadowing t\u1EA1m kho\xE1. V\u01B0\u01A1ng mi\u1EC7n v\u1EABn \u0111\u01B0\u1EE3c Poko gi\u1EEF c\u1EA9n th\u1EADn, gia h\u1EA1n b\u1EA5t c\u1EE9 l\xFAc n\xE0o \u0111\u1EC3 \u0111\u1ED9i l\u1EA1i. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
+    en: { subject: "VIP expired. Poko put the crown away \u{1F451}", title: "{user}, your VIP has expired", cta: "Get VIP back", body: "Your VIP plan expired on **{until}**.\n\nAI is back to 10 uses a day; JLPT exams, Kaiwa AI and Shadowing are locked. Poko is keeping your crown safe, renew anytime to wear it again. Wallet balance: **{balance}**." },
+    ja: { subject: "VIP\u306E\u671F\u9650\u304C\u5207\u308C\u307E\u3057\u305F\u3002\u30DD\u30B3\u304C\u738B\u51A0\u3092\u3057\u307E\u3044\u307E\u3057\u305F \u{1F451}", title: "{user}\u3055\u3093\u3001VIP\u306E\u671F\u9650\u304C\u5207\u308C\u307E\u3057\u305F", cta: "VIP\u3092\u518D\u958B", body: "VIP\u30D7\u30E9\u30F3\u306F**{until}**\u306B\u7D42\u4E86\u3057\u307E\u3057\u305F\u3002\n\nAI\u306F1\u65E510\u56DE\u306B\u623B\u308A\u3001JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u306F\u30ED\u30C3\u30AF\u4E2D\u3067\u3059\u3002\u738B\u51A0\u306F\u30DD\u30B3\u304C\u5927\u5207\u306B\u4FDD\u7BA1\u3057\u3066\u3044\u307E\u3059\u3002\u3044\u3064\u3067\u3082\u66F4\u65B0\u3057\u3066\u53D6\u308A\u623B\u305B\u307E\u3059\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
   } },
   vip_activated: { label: "K\xEDch ho\u1EA1t VIP", group: "V\xED & VIP", path: "/", vars: [...COMMON, "plan", "until", "balance"], text: {
     vi: { subject: "Ch\xFAc m\u1EEBng {user} l\xEAn VIP {plan} \u{1F451}", title: "V\u01B0\u01A1ng mi\u1EC7n \u0111\xE3 \u0111\u1ED9i l\xEAn \u0111\u1EA7u {user}!", cta: "V\xE0o h\u1ECDc v\u1EDBi VIP", body: "G\xF3i **VIP {plan}** \u0111\xE3 k\xEDch ho\u1EA1t, hi\u1EC7u l\u1EF1c \u0111\u1EBFn **{until}**. T\u1EEB gi\u1EDD b\u1EA1n c\xF3:\n\n- AI kh\xF4ng gi\u1EDBi h\u1EA1n\n- \u0110\u1EC1 thi JLPT\n- Kaiwa AI\n- Shadowing\n\nVIP r\u1ED3i th\xEC h\u1EBFt l\xFD do \u0111\u1EC3 kh\xF4ng h\u1ECDc nh\xE9. S\u1ED1 d\u01B0 v\xED c\xF2n: **{balance}**." },
@@ -94931,6 +95013,7 @@ var POSE = {
   login: "e",
   password: "question",
   promo: "fish",
+  vip_sale: "yatta",
   vip_soon: "e",
   vip_today: "muri",
   vip_expired: "muri",
@@ -94941,7 +95024,7 @@ var POSE = {
 for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split("_")[0]];
 var SEND_NOW_KEYS = MAIL_KEYS.filter((k) => !["login", "password", "topup", "topup_rejected", "vip_activated", "promo"].includes(k));
 var defaultTemplate = (key) => ({ langs: ["vi"], mode: "text", text: MAIL_DEFS[key].text, enabled: true });
-var OPT_OUT_KEYS = [...Object.keys(MAIL_DEFS).filter((k) => /^(remind|nag)_/.test(k)), "streak", "skipped", "streak_lost", "absent", "weekly", "winback", "promo"];
+var OPT_OUT_KEYS = [...Object.keys(MAIL_DEFS).filter((k) => /^(remind|nag)_/.test(k)), "streak", "skipped", "streak_lost", "absent", "weekly", "winback", "promo", "vip_sale"];
 var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var pick = (v, lang) => v && typeof v === "object" ? v[lang] ?? v.vi ?? "" : v ?? "";
 var fill = (s, vars, html, lang = "vi") => s.replace(/\{(\w+)\}/g, (m, k) => k in vars ? html ? esc(pick(vars[k], lang)) : String(pick(vars[k], lang)) : m);
@@ -95102,7 +95185,10 @@ var SAMPLE_VARS = {
   device: "Chrome \xB7 Android",
   ip: "113.161.0.1",
   subject: "Gi\u1EA3m 30% g\xF3i VIP n\u0103m",
-  content: "Ch\u1EC9 trong tu\u1EA7n n\xE0y, g\xF3i VIP 1 n\u0103m c\xF2n 105.000 \u20AB.\n\nN\xE2ng c\u1EA5p ngay \u0111\u1EC3 h\u1ECDc kh\xF4ng gi\u1EDBi h\u1EA1n!"
+  content: "Ch\u1EC9 trong tu\u1EA7n n\xE0y, g\xF3i VIP 1 n\u0103m c\xF2n 105.000 \u20AB.\n\nN\xE2ng c\u1EA5p ngay \u0111\u1EC3 h\u1ECDc kh\xF4ng gi\u1EDBi h\u1EA1n!",
+  percent: "10",
+  sale_until: "23:59 10/12/2026",
+  prices: "- VIP 1 th\xE1ng: 20.000 \u20AB \u2192 **18.000 \u20AB**\n- VIP 6 th\xE1ng: 100.000 \u20AB \u2192 **90.000 \u20AB**\n- VIP 1 n\u0103m: 150.000 \u20AB \u2192 **135.000 \u20AB**\n- VIP Tr\u1ECDn \u0111\u1EDDi: 500.000 \u20AB \u2192 **450.000 \u20AB**"
 };
 function registerMailTemplates(app2) {
   app2.get("/api/admin/mail-templates", requireAuth, requireAdmin, async (_req, res) => {
@@ -95180,6 +95266,12 @@ function chargeForPlan(balanceYen, plan, rate) {
   return balanceYen >= Math.floor(price * (1 - PRICE_TOLERANCE)) ? balanceYen : null;
 }
 var daysLeft = (untilIso, now = /* @__PURE__ */ new Date()) => Math.ceil((new Date(untilIso).getTime() - now.getTime()) / DAY);
+var activeSale = (s, now = /* @__PURE__ */ new Date()) => s && Number.isInteger(s.percent) && s.percent > 0 && s.percent < 100 && new Date(s.until).getTime() > now.getTime() ? s : null;
+function salePlan(plan, sale, now = /* @__PURE__ */ new Date()) {
+  const s = activeSale(sale, now);
+  return s ? { ...plan, priceVnd: Math.round(plan.priceVnd * (100 - s.percent) / 100 / 1e3) * 1e3 } : plan;
+}
+var saleUntilText = (iso) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }).replace(",", "");
 
 // src/server/billing.ts
 var users = () => firebaseDb().collection("app_users");
@@ -95201,10 +95293,29 @@ function qrUrl(amountVnd, code) {
   if (!b) return null;
   return `https://img.vietqr.io/image/${encodeURIComponent(b.bankId)}-${encodeURIComponent(b.account)}-compact2.png?amount=${amountVnd}&addInfo=${encodeURIComponent(code)}&accountName=${encodeURIComponent(b.accountName)}`;
 }
+var saleDoc = () => firebaseDb().collection("server_settings").doc("vip-sale");
+var saleCache = null;
+async function getVipSale() {
+  if (!saleCache || Date.now() - saleCache.at > 3e4) {
+    try {
+      saleCache = { at: Date.now(), value: (await saleDoc().get()).data() || null };
+    } catch {
+      return null;
+    }
+  }
+  return activeSale(saleCache.value);
+}
+function saleMailVars(sale) {
+  if (!sale) return {};
+  const EN = { month: "1 month", half: "6 months", year: "1 year", lifetime: "Lifetime" };
+  const JA = { month: "1\u304B\u6708", half: "6\u304B\u6708", year: "1\u5E74", lifetime: "\u7121\u671F\u9650" };
+  const rows = (name) => VIP_PLANS.map((p) => `- VIP ${name(p)}: ${vnd(p.priceVnd)} \u2192 **${vnd(salePlan(p, sale).priceVnd)}**`).join("\n");
+  return { percent: String(sale.percent), sale_until: saleUntilText(sale.until), prices: { vi: rows((p) => p.label), en: rows((p) => EN[p.id]), ja: rows((p) => JA[p.id]) } };
+}
 function registerBilling(app2) {
-  app2.get("/api/billing/config", (_req, res) => {
+  app2.get("/api/billing/config", async (_req, res) => {
     const b = bankConfig();
-    res.json({ plans: VIP_PLANS, bank: b && { bankId: b.bankId, account: b.account, accountName: b.accountName } });
+    res.json({ plans: VIP_PLANS, sale: await getVipSale(), bank: b && { bankId: b.bankId, account: b.account, accountName: b.accountName } });
   });
   app2.get("/api/billing/topups", requireAuth, async (req, res) => {
     try {
@@ -95231,9 +95342,10 @@ function registerBilling(app2) {
     }
   });
   app2.post("/api/billing/buy-vip", requireAuth, async (req, res) => {
-    const plan = VIP_PLANS.find((p) => p.id === req.body?.plan);
-    if (!plan) return fail(res, 400, "G\xF3i kh\xF4ng h\u1EE3p l\u1EC7.");
+    const base = VIP_PLANS.find((p) => p.id === req.body?.plan);
+    if (!base) return fail(res, 400, "G\xF3i kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
+      const plan = salePlan(base, await getVipSale());
       const { rate } = await jpyToVnd();
       const ref = users().doc(req.dbUser.uid);
       const result = await firebaseDb().runTransaction(async (tx) => {
@@ -95246,7 +95358,7 @@ function registerBilling(app2) {
         const vipUntil = extendVip(u, plan.days);
         const patch = { coins: balance - charge, isVip: true, vipUntil, vipNotified: null };
         tx.update(ref, patch);
-        tx.set(ledger().doc(), { uid: u.uid, type: "vip", plan: plan.id, amountYen: -charge, amountVnd: plan.priceVnd, rate, at: (/* @__PURE__ */ new Date()).toISOString() });
+        tx.set(ledger().doc(), { uid: u.uid, type: "vip", plan: plan.id, amountYen: -charge, amountVnd: plan.priceVnd, ...plan.priceVnd !== base.priceVnd && { listVnd: base.priceVnd }, rate, at: (/* @__PURE__ */ new Date()).toISOString() });
         return { user: { ...u, ...patch } };
       });
       if ("error" in result) return fail(res, 400, result.error);
@@ -95341,6 +95453,25 @@ function registerBilling(app2) {
       res.json({ success: true, user: { uid: user.uid, isVip: user.isVip, vipUntil: user.vipUntil } });
     } catch {
       fail(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c VIP.");
+    }
+  });
+  app2.get("/api/admin/vip-sale", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      res.json({ success: true, sale: (await saleDoc().get()).data() || null });
+    } catch {
+      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
+    }
+  });
+  app2.post("/api/admin/vip-sale", requireAuth, requireAdmin, async (req, res) => {
+    const percent = Math.round(Number(req.body?.percent) || 0), until = new Date(String(req.body?.until || ""));
+    if (percent && (percent < 1 || percent > 90 || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now())) return fail(res, 400, "C\u1EA7n % t\u1EEB 1 \u0111\u1EBFn 90 v\xE0 gi\u1EDD k\u1EBFt th\xFAc \u1EDF t\u01B0\u01A1ng lai.");
+    try {
+      const sale = percent ? { percent, until: until.toISOString(), by: req.dbUser.email || req.dbUser.uid } : { percent: 0, until: (/* @__PURE__ */ new Date(0)).toISOString() };
+      await saleDoc().set(sale);
+      saleCache = null;
+      res.json({ success: true, sale });
+    } catch {
+      fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
     }
   });
   app2.post("/api/admin/email/promo", requireAuth, requireAdmin, async (req, res) => {
@@ -95616,6 +95747,8 @@ function registerMailEvents(app2, wordLabel) {
     if (!SEND_NOW_KEYS.includes(key)) return res.status(400).json({ success: false, error: "M\u1EABu n\xE0y kh\xF4ng g\u1EEDi tay \u0111\u01B0\u1EE3c." });
     const uids = Array.isArray(req.body?.uids) ? req.body.uids.filter((u) => typeof u === "string").slice(0, 500) : [];
     const started = Date.now();
+    const sale = key === "vip_sale" ? saleMailVars(await getVipSale()) : {};
+    if (key === "vip_sale" && !sale.percent) return res.status(400).json({ success: false, error: "Ch\u01B0a b\u1EADt gi\u1EA3m gi\xE1 VIP (G\u1EEDi khuy\u1EBFn m\xE3i \u2192 Gi\u1EA3m gi\xE1 VIP), mail s\u1EBD h\u1EE9a sai." });
     const { rate } = await jpyToVnd();
     const docs = uids.length ? (await Promise.all(uids.map((id) => users2().doc(id).get()))).filter((d) => d.exists) : (await users2().get()).docs;
     let sent = 0, skipped = 0, unfinished = 0;
@@ -95626,7 +95759,7 @@ function registerMailEvents(app2, wordLabel) {
       }
       const u = doc3.data();
       try {
-        await sendTemplate(key, { ...u, uid: doc3.id }, userMailVars(key, u, rate, wordLabel), MAIL_DEFS[key].path) ? sent++ : skipped++;
+        await sendTemplate(key, { ...u, uid: doc3.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path) ? sent++ : skipped++;
       } catch (e) {
         skipped++;
         console.error("[send now]", doc3.id, String(e?.message || e).slice(0, 120));
@@ -100088,20 +100221,28 @@ var COST_BEARING_PATHS = [
   "/api/kanji/ai-mnemonic",
   "/api/sentence/analyze",
   "/api/ai/analysis",
-  "/api/keigo/assist"
+  "/api/keigo/assist",
+  "/api/ai/translate-grade",
+  "/api/ai/translate-sentence"
 ];
 var RATE_WINDOW_MS = 6e4;
 var RATE_MAX_REQUESTS = 40;
 var rateBuckets = /* @__PURE__ */ new Map();
-var VIP_ONLY_PATHS = /* @__PURE__ */ new Set(["/api/kaiwa/chat", "/api/japanese-chat", "/api/chat-gpt"]);
-var AI_FREE_PATHS = /* @__PURE__ */ new Set(["/api/furigana", "/api/reading/lookup-word", "/api/ja/sense", "/api/listening/extract-frame-ocr", "/api/shadowing/transcript", "/api/shadowing/video", "/api/ai/analysis/lookup"]);
+var VIP_ONLY_PATHS = /* @__PURE__ */ new Set(["/api/kaiwa/chat", "/api/japanese-chat", "/api/chat-gpt", "/api/shadowing/analyze", "/api/shadowing/prepare", "/api/shadowing/transcript"]);
+var AI_FREE_PATHS = /* @__PURE__ */ new Set(["/api/furigana", "/api/reading/lookup-word", "/api/ja/sense", "/api/listening/extract-frame-ocr", "/api/shadowing/video", "/api/ai/analysis/lookup", "/api/ai/translate-grade", "/api/ai/translate-sentence"]);
 async function aiGate(base, fullPath, uid, res, next) {
+  if (VIP_ONLY_PATHS.has(base)) {
+    try {
+      const u = (await firebaseDb().collection("app_users").doc(uid).get()).data();
+      const feature = base.startsWith("/api/shadowing") ? "Shadowing" : "Kaiwa AI";
+      return hasVipAccess(u) ? next() : res.status(403).json({ success: false, code: "VIP_REQUIRED", error: `${feature} d\xE0nh cho t\xE0i kho\u1EA3n VIP. N\xE2ng c\u1EA5p \u1EDF m\u1EE5c N\xE2ng c\u1EA5p nh\xE9.` });
+    } catch (e) {
+      console.error("[vip gate]", e);
+      return res.status(503).json({ success: false, error: "Kh\xF4ng ki\u1EC3m tra \u0111\u01B0\u1EE3c t\xE0i kho\u1EA3n, th\u1EED l\u1EA1i sau." });
+    }
+  }
   if (AI_FREE_PATHS.has(base) || AI_FREE_PATHS.has(fullPath)) return next();
   try {
-    if (VIP_ONLY_PATHS.has(base)) {
-      const u = (await firebaseDb().collection("app_users").doc(uid).get()).data();
-      return hasVipAccess(u) ? next() : res.status(403).json({ success: false, code: "VIP_REQUIRED", error: "Kaiwa AI d\xE0nh cho t\xE0i kho\u1EA3n VIP. N\xE2ng c\u1EA5p \u1EDF m\u1EE5c N\xE2ng c\u1EA5p nh\xE9." });
-    }
     const quota = await useAiQuota(uid);
     if (!quota.ok) return res.status(429).json({ success: false, code: "AI_QUOTA", error: `B\u1EA1n \u0111\xE3 d\xF9ng h\u1EBFt ${FREE_AI_PER_DAY} l\u01B0\u1EE3t AI mi\u1EC5n ph\xED h\xF4m nay. N\xE2ng c\u1EA5p VIP \u0111\u1EC3 d\xF9ng kh\xF4ng gi\u1EDBi h\u1EA1n.` });
   } catch (e) {
@@ -102790,13 +102931,14 @@ async function inlineGooglePhoto(url) {
 }
 app.post("/api/user/profile", requireAuth, async (req, res) => {
   try {
+    const roadmapBefore = req.body.studyRoadmap !== void 0 ? (await readLearningProfile(req.dbUser.uid)).studyRoadmap : void 0;
     const learning = req.body.studyRoadmap !== void 0 ? await saveLearningProfile(req.dbUser.uid, req.body.studyRoadmap) : await readLearningProfile(req.dbUser.uid);
+    const roadmapDone = req.body.studyRoadmap !== void 0 && learning.studyRoadmap ? newRoadmapDay(roadmapBefore, learning.studyRoadmap) : null;
     const dbUser = { ...req.dbUser, ...learning };
     const {
       name,
       targetLevel,
       xp,
-      coins,
       studyDays,
       streakFreezes,
       completedLessons,
@@ -102811,10 +102953,9 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
     const avatar = await inlineGooglePhoto(req.body.avatar) ?? req.body.avatar;
     const badNum = (v) => v !== void 0 && v !== null && (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1e7);
     const tooBig = (v) => v !== void 0 && JSON.stringify(v).length > 1e6;
-    if (badNum(xp) || badNum(coins) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || myWords !== void 0 && !Array.isArray(myWords)) {
+    if (badNum(xp) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || myWords !== void 0 && !Array.isArray(myWords)) {
       return res.status(400).json({ success: false, error: "Invalid profile data" });
     }
-    const guarded = guardProgress(dbUser, { xp, coins, studyDays }, vnDate());
     let username;
     if (req.body.username !== void 0) {
       username = normalizeUsername(req.body.username);
@@ -102824,23 +102965,28 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
       }
     }
     try {
-      const updatedUser = await updateUserProfile(dbUser.uid, {
-        ...guarded,
-        ...guarded.studyDays && { streak: computeStreak(guarded.studyDays) },
-        // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
-        ...Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(dbUser.streakFreezes) || 0) && { streakFreezes },
-        name,
-        avatar,
-        targetLevel,
-        username,
-        completedLessons,
-        vocabStatus,
-        grammarStatus,
-        kanjiStatus,
-        dailyTestResults,
-        lastPosition,
-        myWords,
-        studyTrack
+      const today = vnDate();
+      const updatedUser = await updateUserProfile(dbUser.uid, (current) => {
+        const guarded = guardProgress(current, { xp, studyDays }, today);
+        return {
+          ...guarded,
+          ...earnedYen(current, guarded, today, roadmapDone),
+          ...guarded.studyDays && { streak: computeStreak(guarded.studyDays) },
+          // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
+          ...Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(current.streakFreezes) || 0) && { streakFreezes },
+          name,
+          avatar,
+          targetLevel,
+          username,
+          completedLessons,
+          vocabStatus,
+          grammarStatus,
+          kanjiStatus,
+          dailyTestResults,
+          lastPosition,
+          myWords,
+          studyTrack
+        };
       });
       res.json({ success: true, user: { ...updatedUser || dbUser, ...learning } });
     } catch (dbErr) {
