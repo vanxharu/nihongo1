@@ -115,7 +115,7 @@ export function registerBilling(app: Express) {
     if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send('Link không hợp lệ.');
     try {
       await users().doc(uid).update({ emailOptOut: true });
-      await notifyAdmin('📭 Học viên huỷ nhận mail (qua link trong mail)', { UID: uid });
+      await notifyAdmin('📭 Học viên huỷ nhận mail (qua link trong mail)', {}, userLines((await users().doc(uid).get()).data()));
       res.type('html').send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">Đã huỷ nhận mail nhắc học và khuyến mãi. Bạn có thể bật lại trong Cài đặt của app.</p>');
     } catch { res.status(503).send('Không cập nhật được, thử lại sau.'); }
   });
@@ -164,7 +164,7 @@ export function registerBilling(app: Express) {
       const mailed = user
         ? await sendTemplate('topup', user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) })
         : await sendTemplate('topup_rejected', { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code });
-      await notifyAdmin(user ? '✅ Đã duyệt nạp tiền' : '❌ Đã từ chối nạp tiền', { 'Số tiền': vnd(t.amountVnd), 'Mã chuyển khoản': t.code, 'Người duyệt': req.dbUser.email || req.dbUser.uid, ...(user && { 'Số dư mới': balanceText(user.coins, rate) }), 'Mail cho học viên': mailed ? 'đã gửi' : 'không gửi được' }, user ? userLines(user) : { 'Học viên': t.name, Email: t.email, UID: t.uid });
+      await notifyAdmin(user ? '✅ Đã duyệt nạp tiền' : '❌ Đã từ chối nạp tiền', { 'Số tiền': vnd(t.amountVnd), 'Mã chuyển khoản': t.code, 'Người duyệt': req.dbUser.email || req.dbUser.uid, ...(user && { 'Số dư mới': balanceText(user.coins, rate) }), 'Mail cho học viên': mailed ? 'đã gửi' : 'không gửi được' }, user ? userLines(user) : { 'Học viên': t.name, Email: t.email });
       res.json({ success: true, mailed });
     } catch { fail(res, 503, 'Không xử lý được yêu cầu.'); }
   });

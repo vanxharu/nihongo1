@@ -3255,8 +3255,8 @@ app.post('/api/admin/users/delete', requireAuth, requireAdmin, async (req: any, 
       return res.status(400).json({ error: "uid is required" });
     }
     
-    await deleteUserByUid(uid);
-    await notifyAdmin('🗑️ Admin xoá tài khoản học viên', { Admin: req.user?.email, UID: uid, IP: String(req.ip || '') });
+    const [deleted] = await deleteUserByUid(uid);
+    await notifyAdmin('🗑️ Admin xoá tài khoản học viên', { Admin: req.user?.email, IP: String(req.ip || '') }, userLines(deleted));
     res.json({ success: true, message: "User deleted successfully" });
   } catch (error: any) {
     console.error("Error in /api/admin/users/delete:", error);
