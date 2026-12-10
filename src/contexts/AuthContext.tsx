@@ -545,7 +545,7 @@ const parseDbUser = (dbData: any): UserProfile => {
         try {
           const c = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || 'null');
           if (c && c.uid === currentUser.uid && c.name && c.name !== 'Học viên JLPT' && isMounted) {
-            setDbUser({ ...c, avatar: accountAvatar(c.avatar, currentUser), role: 'user', roleUnverified: true }); // quyền admin chỉ tin server; AdminRoute chờ server
+            setDbUser({ ...c, avatar: accountAvatar(c.avatar, currentUser), role: c.role === 'admin' ? 'admin' : 'user', roleUnverified: true }); // vai trò lưu máy chỉ để hiện menu ngay; trang /admin (AdminRoute) vẫn chờ server xác nhận, API admin chặn ở máy chủ
             setAuthStatus('AUTHENTICATED');
             setLoading(false);
           }
