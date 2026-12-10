@@ -68,13 +68,8 @@ export default function JlptRoadmapView({
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const classroomRef = useRef<HTMLDivElement>(null);
-  const [assessmentDay, setAssessmentDay] = useState("");
   const complete = plan.completedDays.includes(selected.day);
-  const checked = complete
-    ? selected.tasks.map((t) => t.id)
-    : plan.dailyTasks?.[String(selected.day)] || [];
   const assessmentKey = `${level}-${plan.durationDays}-${selected.day}`;
-  const allChecked = assessmentDay === assessmentKey;
   const stage = roadmapDay(level, plan.durationDays, plan.currentDay);
   const progress = Math.round(
     (plan.completedDays.length / plan.durationDays) * 100,
@@ -168,7 +163,7 @@ export default function JlptRoadmapView({
     }
   };
   const finishDay = async () => {
-    if (complete || !allChecked || saving || preview) return;
+    if (complete || saving || preview) return;
     if (await persist(completeRoadmapDay(plan, selected.day), true)) {
       setCelebrate(true);
       if (user) toast(`+${money.format(roadmapReward(selected.checkpoint))} thưởng lộ trình 💴`);
@@ -232,29 +227,11 @@ export default function JlptRoadmapView({
         {practiceOpen && (<>
         <button className="journey-back" onClick={() => setPracticeOpen(false)}><ArrowLeft size={16} /> Bản đồ lộ trình</button>
         <div ref={classroomRef} style={{ scrollMarginTop: 90 }}>
-          <RoadmapClassroom key={assessmentKey} level={level} day={selected.day} storageKey={`${accountPlan}:${plan.durationDays}`} onComplete={() => {
-            setAssessmentDay(assessmentKey);
-            if (!preview && !complete && !saving && !checked.includes("review")) void persist({ ...plan, dailyTasks: { ...plan.dailyTasks, [String(selected.day)]: ["review"] } });
-          }} />
-          <div className="exercise-day-actions">
-            <button className="journey-primary" disabled={saving || complete || !allChecked || preview} onClick={finishDay}>
-              {complete ? "Đã hoàn thành ngày này" : saving ? "Đang lưu…" : "Hoàn thành ngày luyện tập"}
-            </button>
-            {celebrate && <p role="status">Tiến độ đã được lưu. <button onClick={inspectToday}>Đến ngày tiếp theo <ArrowRight size={14}/></button></p>}
-            <p>{preview ? "Chọn lộ trình này để lưu tiến độ." : "Nộp bài để xem kết quả và mở nút hoàn thành ngày."}</p>
-          </div>
+          {/* Chấm xong câu cuối thì tự hoàn thành ngày; không cần nút riêng. */}
+          <RoadmapClassroom key={assessmentKey} level={level} day={selected.day} storageKey={`${accountPlan}:${plan.durationDays}`} onComplete={() => void finishDay()} />
+          {celebrate && <p role="status" className="exercise-next-day">Đã lưu tiến độ ngày {selected.day}. <button onClick={inspectToday}>Ngày tiếp theo <ArrowRight size={14}/></button></p>}
         </div>
         </>)}
-        <footer className="journey-footer">
-          Bài tập luyện theo cấu trúc JLPT, không gắn nhãn đề thi chính thức.{" "}
-          <a
-            href="https://www.jlpt.jp/e/guideline/testsections.html"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Tham khảo các dạng bài chính thức JLPT ↗
-          </a>
-        </footer>
       </div>
 
       {settings && (

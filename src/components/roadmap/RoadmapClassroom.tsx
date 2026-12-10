@@ -4,7 +4,6 @@ import type { JLPTLevel } from '../../types';
 import { dailyExercises, EXERCISE_TYPES, exerciseText } from '../../data/roadmapExercises';
 import { speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 import { showLearningFeedback } from '../../utils/learningMotion';
-import ShibaMascot from '../mascot/ShibaMascot';
 import './classroom.css';
 const sections = { 'moji-goi': '文字・語彙 · Từ vựng', bunpou: '文法 · Ngữ pháp', dokkai: '読解 · Đọc hiểu', choukai: '聴解 · Nghe hiểu' };
 export default function RoadmapClassroom({ level, day, storageKey, onComplete }: {
@@ -42,7 +41,7 @@ export default function RoadmapClassroom({ level, day, storageKey, onComplete }:
     const headingRef = useRef<HTMLHeadingElement>(null);
     const q = questions[index];
     const count = Object.keys(checked).length;
-    const correct = questions.filter(item => answers[item.id] === item.correctIndex).length;
+    const correct = questions.filter(item => checked[item.id] && answers[item.id] === item.correctIndex).length;
     useEffect(() => { try {
         localStorage.setItem(key, JSON.stringify({ fingerprint, answers, checked, graded }));
         setSaveMessage('');
@@ -65,10 +64,8 @@ export default function RoadmapClassroom({ level, day, storageKey, onComplete }:
         return <section className="roadmap-classroom"><p>Chưa có bộ bài tập cho cấp độ này.</p></section>;
     const audioUrl = q.audioUrl || (q.audioTrack ? `/audio/${q.audioTrack.replace(/\.mp3$/, '')}.mp3` : '');
     return <section className="roadmap-classroom exercise-classroom" aria-label={`Bài tập JLPT ngày ${day}`}>
-    <header><ShibaMascot pose={graded ? 'celebration' : 'studying'} size={72} animated={false}/><div><small>LUYỆN DẠNG ĐỀ JLPT · {level}</small><h2>Bài tập ngày {day}</h2><p>{questions.length} câu · {new Set(questions.map(item => item.type)).size} dạng bài · làm và chữa lỗi ngay tại đây.</p></div></header>
-    <div className="exercise-overview"><span>{graded ? `${correct}/${questions.length} câu đúng` : `Đã chấm ${count}/${questions.length} câu · đúng ${correct}`}</span><progress aria-label="Số câu đã trả lời" value={count} max={questions.length}/><small>Đề luyện theo dạng JLPT; kết quả là số câu đúng, không quy đổi thành điểm thi chính thức.</small></div>
-    <nav className="exercise-numbers" aria-label="Chọn câu hỏi">{questions.map((item, i) => <button key={item.id} aria-label={`Câu ${i + 1}: ${EXERCISE_TYPES[item.type].name}`} aria-current={i === index ? 'step' : undefined} className={checked[item.id] ? answers[item.id] === item.correctIndex ? 'answer-correct' : 'answer-wrong' : answers[item.id] !== undefined ? 'answer-selected' : ''} onClick={() => move(i)}>{i + 1}</button>)}</nav>
-    <div className="classroom-panel"><div className="exercise-heading"><span>{sections[q.section]}</span><span>Câu {index + 1}/{questions.length}</span></div><h3 ref={headingRef} tabIndex={-1}>{EXERCISE_TYPES[q.type].name}</h3><p className="exercise-instruction">{EXERCISE_TYPES[q.type].instruction}</p>
+    <div className="exercise-progress"><progress aria-label="Số câu đã chấm" value={count} max={questions.length}/><span>{index + 1}/{questions.length}</span></div>
+    <div className="classroom-panel"><h3 ref={headingRef} tabIndex={-1}>{EXERCISE_TYPES[q.type].name}</h3><p className="exercise-instruction">{EXERCISE_TYPES[q.type].instruction}</p>
       {q.contextPassage && q.contextPassage !== q.question && <div className="classroom-passage" lang="ja">{q.contextPassage}</div>}
       {q.readingPassage && q.readingPassage !== q.contextPassage && <div className="classroom-passage" lang="ja">{exerciseText(q.readingPassage)}</div>}
       {q.section === 'choukai' && <div className="exercise-listening"><Headphones size={22}/><div><b>Nghe trước khi chọn đáp án</b>{audioUrl && !audioFailed ? <audio key={q.id} ref={audioRef} controls preload="none" src={audioUrl} onError={() => setAudioFailed(true)}/> : q.audioScript ? <><p>Giọng đọc hệ thống từ bản chép của câu hỏi.</p><button onClick={replay}><Volume2 size={18}/>{playing ? 'Phát lại' : 'Nghe câu hỏi'}</button><button onClick={() => { stopJapaneseSpeech(); setPlaying(false); }}>Dừng</button></> : <p role="alert">Chưa tải được audio cho câu này.</p>}{audioMessage && <p role="alert">{audioMessage}</p>}</div></div>}
