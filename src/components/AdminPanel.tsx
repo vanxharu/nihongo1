@@ -23,6 +23,7 @@ const countOf = (v: any) => { try { const x = typeof v === 'string' ? JSON.parse
 const vnDateTime = (iso?: string) => iso ? new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
 import { VIETQR_BANKS, findBank } from "../data/vietqrBanks";
 import { formatMoney, useMoney } from "../utils/money";
+import { installBusyButtons } from "../utils/busyButtons";
 
 type AdminTab = 'overview' | 'users' | 'topups' | 'vocab' | 'grammar' | 'kanji' | 'shadowing' | 'voice' | 'templates' | 'promo' | 'system' | 'csp';
 const ADMIN_NAV: { group: string; items: { id: AdminTab; label: string; Icon: React.ComponentType<{ className?: string }> }[] }[] = [
@@ -68,7 +69,10 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
   const [editXp, setEditXp] = useState(0);
   const [editStreak, setEditStreak] = useState(0);
   const [vipDays, setVipDays] = useState(30);
+  useEffect(() => installBusyButtons(), []);
   const [addYen, setAddYen] = useState(100);
+  // VIP trọn đời: không cộng ngày; chỉ hủy hoặc đổi sang VIP có hạn tính từ hôm nay.
+  const lifetimeVip = !!editingUser && vipActive(editingUser) && editingUser.vipUntil === LIFETIME;
   // Cộng / trừ Yên vào ví: máy chủ kiểm quyền admin, ghi lịch sử ví và báo Telegram.
   const changeCoins = async () => {
     if (!editingUser || !token || !addYen) return;
@@ -78,7 +82,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
     setEditingUser({ ...editingUser, coins: data.coins }); setSuccess(`Đã ${addYen > 0 ? 'cộng' : 'trừ'} ¥${Math.abs(addYen)}.`); void fetchUsers();
   };
   // Cộng / trừ ngày VIP, trọn đời, tắt: lưu ngay (gửi mail kích hoạt khi cộng).
-  const changeVip = async (body: { days?: number; lifetime?: boolean; off?: boolean }) => {
+  const changeVip = async (body: { days?: number; lifetime?: boolean; off?: boolean; fromToday?: boolean }) => {
     if (!editingUser || !token) return;
     const r = await fetch('/api/admin/users/vip', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ uid: editingUser.uid, ...body }) });
     const data = await r.json().catch(() => ({}));
@@ -645,11 +649,11 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                       </div>
                       <div className="flex gap-1.5">
                         <input type="number" value={vipDays} onChange={e => setVipDays(parseInt(e.target.value) || 0)} className="min-w-0 flex-1 px-2 py-1.5 border border-slate-100 rounded-lg text-sm bg-transparent" aria-label="Số ngày VIP" />
-                        <button type="button" onClick={() => changeVip({ days: vipDays })} disabled={!vipDays} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-600 hover:bg-slate-500 text-white disabled:opacity-40 cursor-pointer whitespace-nowrap">{vipDays < 0 ? 'Trừ ngày' : 'Cộng ngày'}</button>
+                        <button type="button" onClick={() => changeVip(lifetimeVip ? { days: vipDays, fromToday: true } : { days: vipDays })} disabled={lifetimeVip ? vipDays <= 0 : !vipDays} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-600 hover:bg-slate-500 text-white disabled:opacity-40 cursor-pointer whitespace-nowrap">{lifetimeVip ? 'Đổi sang số ngày' : vipDays < 0 ? 'Trừ ngày' : 'Cộng ngày'}</button>
                       </div>
                       <div className="flex gap-1.5">
-                        <button type="button" onClick={() => changeVip({ lifetime: true })} className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-100 text-slate-700 hover:bg-slate-50/50 cursor-pointer">Trọn đời</button>
-                        {vipActive(editingUser) && <button type="button" onClick={() => changeVip({ off: true })} className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-100 text-slate-700 hover:bg-slate-50/50 cursor-pointer">Tắt VIP</button>}
+                        {!lifetimeVip && <button type="button" onClick={() => changeVip({ lifetime: true })} className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-100 text-slate-700 hover:bg-slate-50/50 cursor-pointer">Trọn đời</button>}
+                        {vipActive(editingUser) && <button type="button" onClick={() => changeVip({ off: true })} className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-100 text-slate-700 hover:bg-slate-50/50 cursor-pointer">Hủy VIP</button>}
                       </div>
                     </div>
                   </div>

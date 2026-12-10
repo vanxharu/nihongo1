@@ -65,3 +65,9 @@
 .admin-workspace .admin-status[data-state=pending]{background:var(--ui-soft);color:var(--ui-muted);border-color:var(--ui-line)}
 .admin-status[data-state=error]>div{background:#f97316;animation:none}
 .admin-status[data-state=pending]>div{background:var(--ui-muted);animation:none}
+
+/* Nút đang gửi yêu cầu (utils/busyButtons): khoá + vòng xoay. */
+:is(.admin-workspace,.admin-overlay) button[aria-busy=true]{pointer-events:none;opacity:.7;cursor:progress}
+:is(.admin-workspace,.admin-overlay) button[aria-busy=true]::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.4em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-.15em;animation:admin-busy-spin .7s linear infinite}
+@keyframes admin-busy-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){:is(.admin-workspace,.admin-overlay) button[aria-busy=true]::before{animation-duration:2s}}
