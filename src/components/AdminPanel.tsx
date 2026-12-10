@@ -612,38 +612,44 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                       />
                       <Flame className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
                     </div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 mt-4">Ví Yên</label>
-                    <div className="px-3 py-2 border border-emerald-200 bg-emerald-50 rounded-xl space-y-2">
-                      <div className="text-xs font-bold text-emerald-800">Số dư ¥{Number(editingUser.coins) || 0}</div>
-                      <div className="flex gap-1.5">
-                        <input type="number" value={addYen} onChange={e => setAddYen(parseInt(e.target.value) || 0)} className="w-20 px-2 py-1 border border-emerald-200 rounded-lg text-sm" aria-label="Số Yên" />
-                        <button type="button" onClick={changeCoins} disabled={!addYen} className="px-2 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white disabled:opacity-40 cursor-pointer">{addYen < 0 ? 'Trừ ¥' : 'Cộng ¥'}</button>
-                      </div>
-                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Vai trò hệ thống</label>
                     <select
                       value={editRole}
                       onChange={(e: any) => setEditRole(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-100 rounded-xl text-sm bg-slate-50/50 cursor-pointer mb-4"
+                      className="w-full px-3 py-2 border border-slate-100 rounded-xl text-sm bg-slate-50/50 cursor-pointer"
                     >
                       <option value="user">User (Học viên)</option>
                       <option value="admin">Admin (Quản trị viên)</option>
                     </select>
-
+                  </div>
+                </div>
+                {/* Ví Yên và VIP: cùng kiểu khung/nút theo theme của hộp, lưu ngay khi bấm. */}
+                <div className="grid grid-cols-2 gap-4 items-stretch">
+                  <div className="flex flex-col">
+                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Ví Yên</label>
+                    <div className="flex flex-col gap-2 h-full px-3 py-2.5 border border-slate-100 bg-slate-50/50 rounded-xl">
+                      <div className="text-xs font-bold text-slate-700">Số dư ¥{Number(editingUser.coins) || 0}</div>
+                      <div className="flex gap-1.5">
+                        <input type="number" value={addYen} onChange={e => setAddYen(parseInt(e.target.value) || 0)} className="min-w-0 flex-1 px-2 py-1.5 border border-slate-100 rounded-lg text-sm bg-transparent" aria-label="Số Yên" />
+                        <button type="button" onClick={changeCoins} disabled={!addYen} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-600 hover:bg-slate-500 text-white disabled:opacity-40 cursor-pointer whitespace-nowrap">{addYen < 0 ? 'Trừ ¥' : 'Cộng ¥'}</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-col">
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Tài khoản VIP</label>
-                    <div className="px-3 py-2 border border-amber-200 bg-amber-50 rounded-xl space-y-2">
-                      <div className="text-xs font-bold text-amber-800">
+                    <div className="flex flex-col gap-2 h-full px-3 py-2.5 border border-slate-100 bg-slate-50/50 rounded-xl">
+                      <div className="text-xs font-bold text-slate-700">
                         {vipActive(editingUser) ? (editingUser.vipUntil === LIFETIME ? 'VIP trọn đời' : editingUser.vipUntil ? `VIP đến ${new Date(editingUser.vipUntil).toLocaleDateString('vi-VN')}` : 'VIP (không hạn)') : 'Chưa có VIP'}
                       </div>
                       <div className="flex gap-1.5">
-                        <input type="number" value={vipDays} onChange={e => setVipDays(parseInt(e.target.value) || 0)} className="w-20 px-2 py-1 border border-amber-200 rounded-lg text-sm" aria-label="Số ngày VIP" />
-                        <button type="button" onClick={() => changeVip({ days: vipDays })} disabled={!vipDays} className="px-2 py-1 rounded-lg text-xs font-bold bg-amber-500 text-white disabled:opacity-40 cursor-pointer">{vipDays < 0 ? 'Trừ ngày' : 'Cộng ngày'}</button>
+                        <input type="number" value={vipDays} onChange={e => setVipDays(parseInt(e.target.value) || 0)} className="min-w-0 flex-1 px-2 py-1.5 border border-slate-100 rounded-lg text-sm bg-transparent" aria-label="Số ngày VIP" />
+                        <button type="button" onClick={() => changeVip({ days: vipDays })} disabled={!vipDays} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-600 hover:bg-slate-500 text-white disabled:opacity-40 cursor-pointer whitespace-nowrap">{vipDays < 0 ? 'Trừ ngày' : 'Cộng ngày'}</button>
                       </div>
                       <div className="flex gap-1.5">
-                        <button type="button" onClick={() => changeVip({ lifetime: true })} className="px-2 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 cursor-pointer">Trọn đời</button>
-                        {vipActive(editingUser) && <button type="button" onClick={() => changeVip({ off: true })} className="px-2 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-700 cursor-pointer">Tắt VIP</button>}
+                        <button type="button" onClick={() => changeVip({ lifetime: true })} className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-100 text-slate-700 hover:bg-slate-50/50 cursor-pointer">Trọn đời</button>
+                        {vipActive(editingUser) && <button type="button" onClick={() => changeVip({ off: true })} className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-100 text-slate-700 hover:bg-slate-50/50 cursor-pointer">Tắt VIP</button>}
                       </div>
                     </div>
                   </div>
