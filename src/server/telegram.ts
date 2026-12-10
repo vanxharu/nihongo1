@@ -36,13 +36,17 @@ async function tg(method: string, body: object) {
   return r.json().catch(() => null) as Promise<any>;
 }
 
+let lastError = '';
+/** Lỗi Telegram gần nhất (vd "Unauthorized" = sai token, "chat not found" = sai chat id) để nút Gửi thử hiện ra. */
+export const telegramLastError = () => lastError;
+
 /** Gửi tới mọi chat id (phân cách bằng dấu phẩy). Trả true nếu ít nhất một nơi nhận được. */
 export async function sendTelegram(text: string): Promise<boolean> {
   if (!telegramConfigured()) return false;
   const chats = String(process.env.TELEGRAM_CHAT_ID).split(',').map(s => s.trim()).filter(Boolean);
   const results = await Promise.all(chats.map(chat_id => tg('sendMessage', { chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true })
-    .then(j => { if (!j?.ok) console.warn('[telegram]', j?.description || 'lỗi'); return !!j?.ok; })
-    .catch(e => { console.warn('[telegram]', String(e?.message || e).slice(0, 120)); return false; })));
+    .then(j => { if (!j?.ok) { lastError = `${chat_id}: ${j?.description || 'Telegram không trả lời'}`; console.warn('[telegram]', lastError); } return !!j?.ok; })
+    .catch(e => { lastError = `${chat_id}: ${String(e?.message || e).slice(0, 120)}`; console.warn('[telegram]', lastError); return false; })));
   return results.some(Boolean);
 }
 
@@ -51,7 +55,8 @@ export const notifyAdmin = (title: string, ...blocks: Lines[]) => sendTelegram(f
 
 /** Chat id của người vừa nhắn bot gần nhất (admin nhắn /start cho bot rồi bấm "Gửi thử"). */
 export async function latestChatId(): Promise<string | null> {
-  const j = await tg('getUpdates', { limit: 20 }).catch(() => null);
+  const j = await tg('getUpdates', { limit: 20 }).catch(e => ({ description: String(e?.message || e) }));
+  if (!j?.ok) lastError = j?.description || 'Telegram không trả lời';
   const ups: any[] = Array.isArray(j?.result) ? j.result : [];
   for (let i = ups.length - 1; i >= 0; i--) {
     const chat = (ups[i].message || ups[i].channel_post || ups[i].my_chat_member)?.chat;
