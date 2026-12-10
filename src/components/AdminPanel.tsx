@@ -24,6 +24,7 @@ const vnDateTime = (iso?: string) => iso ? new Date(iso).toLocaleString('vi-VN',
 import { VIETQR_BANKS, findBank } from "../data/vietqrBanks";
 import { formatMoney, useMoney } from "../utils/money";
 import { installBusyButtons } from "../utils/busyButtons";
+import { useSearchParams } from "react-router-dom";
 
 type AdminTab = 'overview' | 'users' | 'topups' | 'vocab' | 'grammar' | 'kanji' | 'shadowing' | 'voice' | 'templates' | 'promo' | 'system' | 'csp';
 const ADMIN_NAV: { group: string; items: { id: AdminTab; label: string; Icon: React.ComponentType<{ className?: string }> }[] }[] = [
@@ -40,7 +41,11 @@ interface AdminPanelProps {
 
 export default function AdminPanel({ userProfile }: AdminPanelProps) {
   const { token, user: firebaseUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  // Mục admin đang mở nằm trong URL (?tab=users) để tải lại trang vẫn ở đúng chỗ.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab: AdminTab = ADMIN_NAV.some(g => g.items.some(i => i.id === tabParam)) ? tabParam as AdminTab : 'overview';
+  const setActiveTab = (tab: AdminTab) => setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true });
   const [openExcelModal, setOpenExcelModal] = useState(false);
   const [usersList, setUsersList] = useState<any[]>([]);
   const { rate } = useMoney();

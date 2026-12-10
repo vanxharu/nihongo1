@@ -13,7 +13,8 @@ export const AdminRoute: React.FC<AdminRouteProps> = ({ children, onRequireLogin
   const location = useLocation();
   const hasTriggeredLogin = useRef(false);
 
-  const isAuthPending = loading || authStatus === 'AUTH_INITIALIZING' || authStatus === 'INITIALIZING' || authStatus === 'AUTHENTICATING';
+  // Hồ sơ lưu máy hiện trước với quyền 'user'; chờ server xác nhận quyền rồi mới quyết định, để tải lại /admin không bị đá về trang chủ.
+  const isAuthPending = loading || authStatus === 'AUTH_INITIALIZING' || authStatus === 'INITIALIZING' || authStatus === 'AUTHENTICATING' || !!(dbUser as any)?.roleUnverified;
 
   useEffect(() => {
     if (!isAuthPending && !user && !hasTriggeredLogin.current) {

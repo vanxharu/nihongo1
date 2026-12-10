@@ -545,7 +545,7 @@ const parseDbUser = (dbData: any): UserProfile => {
         try {
           const c = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || 'null');
           if (c && c.uid === currentUser.uid && c.name && c.name !== 'Học viên JLPT' && isMounted) {
-            setDbUser({ ...c, avatar: accountAvatar(c.avatar, currentUser), role: 'user' }); // quyền admin chỉ tin server
+            setDbUser({ ...c, avatar: accountAvatar(c.avatar, currentUser), role: 'user', roleUnverified: true }); // quyền admin chỉ tin server; AdminRoute chờ server
             setAuthStatus('AUTHENTICATED');
             setLoading(false);
           }
@@ -562,6 +562,7 @@ const parseDbUser = (dbData: any): UserProfile => {
         } catch (profileErr) {
           console.error('[AUTH] Error loading profile:', profileErr);
           if (isMounted) {
+            setDbUser(prev => prev && { ...prev, roleUnverified: undefined });
             setAuthStatus('AUTHENTICATED');
             setLoading(false);
           }
