@@ -17,6 +17,10 @@ import UserAvatar from "./UserAvatar";
 import { describeAvatar, inspectImage } from "../utils/blankImage";
 import AdminDialog from "./AdminDialog";
 import "./admin.css";
+
+// Hồ sơ trong Firestore lưu các trường tiến độ dạng chuỗi JSON.
+const countOf = (v: any) => { try { const x = typeof v === 'string' ? JSON.parse(v) : v; return Array.isArray(x) ? x.length : x && typeof x === 'object' ? Object.keys(x).length : 0; } catch { return 0; } };
+const vnDateTime = (iso?: string) => iso ? new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
 import { VIETQR_BANKS, findBank } from "../data/vietqrBanks";
 import { formatMoney, useMoney } from "../utils/money";
 
@@ -423,6 +427,8 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                     <th className="px-6 py-4 font-bold">Lĩnh vực</th>
                     <th className="px-6 py-4 font-bold text-center">Chuỗi Streak</th>
                     <th className="px-6 py-4 font-bold text-center">XP</th>
+                    <th className="px-6 py-4 font-bold">Tiến độ học</th>
+                    <th className="px-6 py-4 font-bold">Đăng nhập cuối</th>
                     <th className="px-6 py-4 font-bold text-right">Số dư</th>
                     <th className="px-6 py-4 font-bold">Vai trò</th>
                     <th className="px-6 py-4 font-bold text-center">Thao tác</th>
@@ -463,6 +469,14 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                         </div>
                       </td>
                       <td data-label="XP" className="px-6 py-4 text-center font-bold text-slate-950">{u.xp || 0}</td>
+                      <td data-label="Tiến độ học" className="px-6 py-4 text-xs text-slate-700 whitespace-nowrap">
+                        <p>Từ <b>{countOf(u.vocabStatus)}</b> · Kanji <b>{countOf(u.kanjiStatus)}</b> · NP <b>{countOf(u.grammarStatus)}</b></p>
+                        <p className="text-[10px] text-slate-400">{countOf(u.studyDays)} ngày học · {countOf(u.completedLessons)} bài xong</p>
+                      </td>
+                      <td data-label="Đăng nhập cuối" className="px-6 py-4 text-xs whitespace-nowrap">
+                        <p className="font-medium text-slate-800">{vnDateTime(u.lastLoginAt) || 'Chưa ghi nhận'}</p>
+                        <p className="text-[10px] text-slate-400">{u.lastLoginDevice ? `${u.lastLoginDevice} · ` : ''}Vào app: {u.lastActiveDate || '—'}</p>
+                      </td>
                       <td data-label="Số dư" className="px-6 py-4 text-right whitespace-nowrap">
                         <p className="font-bold text-emerald-600">{formatMoney(Number(u.coins) || 0, 'JPY', rate)}</p>
                         <p className="text-[10px] text-slate-400">≈ {formatMoney(Number(u.coins) || 0, 'VND', rate)}</p>

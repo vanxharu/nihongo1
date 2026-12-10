@@ -193,12 +193,12 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
         const u = (await tx.get(ref)).data();
         if (!u) return null;
         const known: string[] = Array.isArray(u.knownDevices) ? u.knownDevices : [];
-        const patch: any = {};
+        const patch: any = { lastLoginAt: new Date().toISOString(), lastLoginDevice: label };
         let welcome = false, alert = false;
         if (!u.welcomeSent) { patch.welcomeSent = true; welcome = Date.now() - Date.parse(u.createdAt || 0) < 2 * 86_400_000; }
         const newDevice = !known.includes(key);
         if (newDevice) { patch.knownDevices = [...known, key].slice(-10); alert = known.length > 0; }
-        if (Object.keys(patch).length) tx.update(ref, patch);
+        tx.update(ref, patch);
         return { u: { ...u, uid: req.dbUser.uid }, welcome, alert, newDevice };
       });
       const ip = String(req.ip || '');
