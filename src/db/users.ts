@@ -2,6 +2,7 @@ import { firebaseDb, clean } from '../server/firebaseStore';
 import { getBootstrapAdminEmails, isBootstrapAdmin } from '../server/bootstrapAdmin';
 import { vnDate } from '../utils/streak';
 import { applyPurchase, applyEquip } from '../data/shop';
+import { randomInt } from 'crypto';
 export { getBootstrapAdminEmails } from '../server/bootstrapAdmin';
 export const ADMIN_EMAILS=getBootstrapAdminEmails();
 const collection=()=>firebaseDb().collection('app_users');
@@ -26,17 +27,28 @@ export function profilePatch(fields:any,allowRoleChange=false) {
   if(allowRoleChange){if(fields.role==='admin'||fields.role==='user')out.role=fields.role;if(typeof fields.isVip==='boolean')out.isVip=fields.isVip;}
   return clean(out);
 }
+// Mã học viên hiển thị: 12 chữ số ngẫu nhiên (không bắt đầu bằng 0). UID Firebase vẫn là khoá thật của dữ liệu.
+export const newMemberCode=()=>String(randomInt(1,10))+String(randomInt(0,1e11)).padStart(11,'0');
+const memberCodes=()=>firebaseDb().collection('member_codes');
+// Reads inside a transaction: a code is reserved in member_codes/{code}, so two users never share one.
+async function freeMemberCode(tx:any){for(;;){const code=newMemberCode();if(!(await tx.get(memberCodes().doc(code))).exists)return code;}}
+export async function ensureMemberCode(uid:string){
+  const ref=collection().doc(uid);
+  return firebaseDb().runTransaction(async tx=>{const existing=(await tx.get(ref)).data();if(!existing||existing.memberCode)return existing?.memberCode;
+    const code=await freeMemberCode(tx);tx.set(memberCodes().doc(code),{uid});tx.update(ref,{memberCode:code});return code;});
+}
 export async function getOrCreateUser(uid:string,email:string,emailVerified=false) {
   const ref=collection().doc(uid);const normalized=(email||'').trim().toLowerCase();
   // Called by requireAuth on every signed-in request: a plain read covers the usual case (profile exists,
   // nothing to change). Only creation and admin promotion need the transaction.
   const current=(await ref.get()).data();
+  if(current&&!current.memberCode)current.memberCode=await ensureMemberCode(uid);
   if(current&&!(isBootstrapAdmin(normalized,emailVerified)&&current.role!=='admin'))return current;
   return firebaseDb().runTransaction(async tx=>{
     const snapshot=await tx.get(ref);const existing=snapshot.data();
     if(existing){if(isBootstrapAdmin(normalized,emailVerified)&&existing.role!=='admin'){tx.update(ref,{role:'admin'});return {...existing,role:'admin'};}return existing;}
-    const today=vnDate();
-    const value={id:uid,uid,email:normalized,username:normalized.split('@')[0].replace(/[^a-z0-9_]/g,''),name:normalized.split('@')[0]||'Học viên JLPT',avatar:'',targetLevel:'N4',xp:0,streak:0,coins:0,lastActiveDate:today,studyDays:JSON.stringify([today]),completedLessons:'[]',vocabStatus:'{}',grammarStatus:'{}',kanjiStatus:'{}',dailyTestResults:'[]',role:isBootstrapAdmin(normalized,emailVerified)?'admin':'user',isVip:false,createdAt:new Date().toISOString(),profileMigrationVersion:0};
+    const today=vnDate();const memberCode=await freeMemberCode(tx);tx.set(memberCodes().doc(memberCode),{uid});
+    const value={id:uid,uid,memberCode,email:normalized,username:normalized.split('@')[0].replace(/[^a-z0-9_]/g,''),name:normalized.split('@')[0]||'Học viên JLPT',avatar:'',targetLevel:'N4',xp:0,streak:0,coins:0,lastActiveDate:today,studyDays:JSON.stringify([today]),completedLessons:'[]',vocabStatus:'{}',grammarStatus:'{}',kanjiStatus:'{}',dailyTestResults:'[]',role:isBootstrapAdmin(normalized,emailVerified)?'admin':'user',isVip:false,createdAt:new Date().toISOString(),profileMigrationVersion:0};
     tx.create(ref,value);return value;
   });
 }
@@ -53,8 +65,10 @@ export async function buyShopItem(uid:string,itemId:string,equipSlot?:string){
     const result=equipSlot?applyEquip(snapshot.data()!,equipSlot,itemId):applyPurchase(snapshot.data()!,itemId);if('error' in result)return result;
     tx.update(ref,result.patch);return {user:{...snapshot.data(),...result.patch}};});
 }
-export async function getAllUsers(){return (await collection().get()).docs.map(d=>d.data());}
-export async function deleteUserByUid(uid:string){const ref=collection().doc(uid);const previous=(await ref.get()).data();await firebaseDb().recursiveDelete(ref);return previous?[previous]:[];}
+// Học viên cũ chưa có mã được cấp ngay khi admin mở danh sách.
+export async function getAllUsers(){const users=(await collection().get()).docs.map(d=>d.data());
+  for(const u of users)if(!u.memberCode&&u.uid)u.memberCode=await ensureMemberCode(u.uid).catch(()=>undefined);return users;}
+export async function deleteUserByUid(uid:string){const ref=collection().doc(uid);const previous=(await ref.get()).data();await firebaseDb().recursiveDelete(ref);if(previous?.memberCode)await memberCodes().doc(previous.memberCode).delete().catch(()=>{});return previous?[previous]:[];}
 // Login by username: only the username field is matched (never the display name, which anyone can set),
 // with an indexed query instead of reading every profile. Ambiguous legacy duplicates resolve to nobody.
 export async function findUserByUsername(identifier:string){const key=normalizeUsername(identifier);if(!key)return null;

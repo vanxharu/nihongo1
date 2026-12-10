@@ -224,7 +224,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
     return (
       (u.name && u.name.toLowerCase().includes(q)) ||
       (u.email && u.email.toLowerCase().includes(q)) ||
-      (u.uid && u.uid.toLowerCase().includes(q))
+      (u.memberCode && u.memberCode.includes(q.replace(/\s/g, '')))
     );
   });
 
@@ -461,7 +461,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                               </span>
                             )}
                           </p>
-                          <p className="text-[10px] text-slate-400 font-mono mt-0.5 truncate">UID: {u.uid?.substring(0, 8)}...</p>
+                          <p className="text-[10px] text-slate-400 font-mono mt-0.5 truncate">UID: {u.memberCode || '—'}</p>
                         </div>
                       </td>
                       <td data-label="Email" className="px-6 py-4 text-slate-800 font-medium truncate max-w-[150px]">{u.email}</td>
