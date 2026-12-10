@@ -10,7 +10,8 @@ import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
 import { registerBilling } from './src/server/billing';
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
-import { registerMailEvents, useAiQuota } from './src/server/mailEvents';
+import { registerMailEvents, useAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
+import { notifyAdmin, userLines, sendTelegram, formatAdminMessage, latestChatId, telegramConfigured } from './src/server/telegram';
 import { mailConfigured } from './src/server/mailer';
 import { hasVipAccess, FREE_AI_PER_DAY } from './src/data/vip';
 import express from "express";
@@ -3016,6 +3017,7 @@ app.post('/api/user/sync', requireAuth, async (req: any, res) => {
     const studyDays = (() => { try { return Array.isArray(dbUser.studyDays) ? dbUser.studyDays : JSON.parse(dbUser.studyDays || '[]'); } catch { return []; } })();
     const updatedStreak = computeStreak(studyDays, todayStr);
     const newLastActive = todayStr;
+    if (dbUser.mailLog?.hello !== todayStr) await onDailyVisit(dbUser.uid, req);
 
     // Chưa chọn ảnh riêng (emoji mặc định) → lưu ảnh tài khoản Google lên hồ sơ ngay khi đăng nhập.
     const picture = typeof req.user?.picture === 'string' && /^https:\/\//.test(req.user.picture) ? req.user.picture : '';
@@ -3093,6 +3095,10 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
         name, avatar, targetLevel, username,
         completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack
       });
+      // Ngày học đầu tiên hôm nay (chuỗi +1): mail chúc mừng + báo admin Telegram.
+      const today = vnDate();
+      const hadToday = (() => { try { const d = Array.isArray(dbUser.studyDays) ? dbUser.studyDays : JSON.parse(dbUser.studyDays || '[]'); return Array.isArray(d) && d.includes(today); } catch { return false; } })();
+      if (guarded.studyDays?.includes(today) && !hadToday) await onStudyDay(dbUser.uid, guarded.studyDays, (updatedUser as any)?.xp);
       res.json({ success: true, user: { ...(updatedUser || dbUser), ...learning } });
     } catch (dbErr) {
       return res.status(503).json({error:'Không lưu được hồ sơ lên Firebase. Hãy thử lại.'});
@@ -3124,6 +3130,7 @@ app.post('/api/user/shop/buy', requireAuth, async (req: any, res) => {
     const slot = typeof req.body?.equip === 'string' ? req.body.equip : undefined;
     const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ''), slot);
     if ('error' in result) return res.status(400).json({ success: false, error: result.error });
+    await notifyAdmin('🛍️ Học viên mua vật phẩm', userLines(result.user), { 'Vật phẩm': String(req.body?.item || ''), ...(slot && { 'Trang bị vào': slot }) });
     res.json({ success: true, user: result.user });
   } catch (error: any) {
     res.status(500).json({ error: internalError(error) });
@@ -3135,8 +3142,28 @@ app.post('/api/user/shop/buy', requireAuth, async (req: any, res) => {
 app.get('/api/admin/csp-reports', requireAuth, requireAdmin, adminCspReports);
 app.get('/api/admin/runtime-config', requireAuth, requireAdmin, (_req, res) => { res.set('Cache-Control', 'no-store').json({ items: runtimeConfigView() }); });
 app.put('/api/admin/runtime-config', requireAuth, requireAdmin, async (req: any, res) => {
-  try { await saveRuntimeConfig(req.body?.values, req.user?.email || req.user?.uid || 'admin'); res.json({ items: runtimeConfigView() }); }
+  try {
+    await saveRuntimeConfig(req.body?.values, req.user?.email || req.user?.uid || 'admin');
+    // Chỉ báo tên khoá đã đổi, không bao giờ gửi giá trị.
+    const keys = Object.keys(req.body?.values || {}).filter(k => runtimeConfigView().some(i => i.key === k));
+    if (keys.length) await notifyAdmin('⚙️ Admin đổi cấu hình máy chủ', { Admin: req.user?.email || req.user?.uid, 'Khoá đã đổi': keys.join(', '), IP: String(req.ip || '') });
+    res.json({ items: runtimeConfigView() });
+  }
   catch (e: any) { res.status(400).json({ error: String(e?.message || e) }); }
+});
+// Gửi thử Telegram. Chưa có chat id: lấy từ tin nhắn gần nhất gửi cho bot (admin nhắn /start cho bot trước) và lưu lại.
+app.post('/api/admin/telegram/test', requireAuth, requireAdmin, async (req: any, res) => {
+  try {
+    if (!process.env.TELEGRAM_BOT_TOKEN) return res.status(400).json({ success: false, error: 'Chưa nhập Bot token.' });
+    let found = '';
+    if (!process.env.TELEGRAM_CHAT_ID) {
+      found = (await latestChatId()) || '';
+      if (!found) return res.status(400).json({ success: false, error: 'Chưa thấy chat nào: mở bot trên Telegram, bấm Start (hoặc thêm bot vào nhóm và nhắn một tin), rồi bấm Gửi thử lại.' });
+      await saveRuntimeConfig({ TELEGRAM_CHAT_ID: found }, req.user?.email || 'admin');
+    }
+    const ok = telegramConfigured() && await sendTelegram(formatAdminMessage('✅ PokoNihongo: thông báo admin đã hoạt động', { Admin: req.user?.email, 'Chat id': process.env.TELEGRAM_CHAT_ID }));
+    res.status(ok ? 200 : 502).json({ success: ok, chatId: found || undefined, items: runtimeConfigView(), ...(!ok && { error: 'Telegram không nhận tin: kiểm tra Bot token và chat id (bot phải ở trong nhóm/được Start).' }) });
+  } catch (e: any) { res.status(502).json({ success: false, error: String(e?.message || e).slice(0, 160) }); }
 });
 app.get('/api/admin/system-status', requireAuth, requireAdmin, async (_req, res) => {
   const timed = async (fn: () => Promise<unknown>) => {
@@ -3182,6 +3209,8 @@ app.post('/api/admin/users/update', requireAuth, requireAdmin, async (req: any, 
     }
     
     const updated = await updateUserProfile(uid, { role, xp, coins, streak, name, isVip, ...(avatar === '' && { avatar: '' }) }, true);
+    const changes = Object.fromEntries(Object.entries({ 'Quyền': role, XP: xp, 'Ví (¥)': coins, 'Chuỗi': streak, 'Tên': name, VIP: isVip, 'Xoá ảnh': avatar === '' ? 'có' : undefined }).filter(([, v]) => v !== undefined));
+    await notifyAdmin('🛠️ Admin sửa hồ sơ học viên', { Admin: req.user?.email, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [`Đặt ${k}`, String(v)])) }, userLines(updated));
     res.json({ success: true, user: updated });
   } catch (error: any) {
     console.error("Error in /api/admin/users/update:", error);
@@ -3197,6 +3226,7 @@ app.post('/api/admin/users/delete', requireAuth, requireAdmin, async (req: any, 
     }
     
     await deleteUserByUid(uid);
+    await notifyAdmin('🗑️ Admin xoá tài khoản học viên', { Admin: req.user?.email, UID: uid, IP: String(req.ip || '') });
     res.json({ success: true, message: "User deleted successfully" });
   } catch (error: any) {
     console.error("Error in /api/admin/users/delete:", error);

@@ -5,6 +5,7 @@ import { jpyToVnd } from './exchangeRate';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { validUnsubscribe } from './mailer';
 import { sendTemplate } from './mailTemplateStore';
+import { notifyAdmin, userLines } from './telegram';
 import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, extendVip, yenFromVnd, chargeForPlan, activeSale, salePlan, saleUntilText, type VipSale } from '../data/vip';
 
 // Ví (nạp tiền bằng chuyển khoản VietQR, admin duyệt tay), mua gói VIP, admin cộng ngày VIP, mail khuyến mãi.
@@ -76,6 +77,7 @@ export function registerBilling(app: Express) {
       const ref = topups().doc();
       const row = { id: ref.id, uid: req.dbUser.uid, email: req.dbUser.email || '', name: nameOf(req.dbUser), amountVnd, code: newCode(), status: 'pending', createdAt: new Date().toISOString() };
       await ref.set(row);
+      await notifyAdmin('💸 Yêu cầu nạp tiền mới (chờ duyệt)', { 'Số tiền': vnd(amountVnd), 'Mã chuyển khoản': row.code, 'Mã yêu cầu': row.id, 'Yêu cầu đang chờ của học viên': pending.size + 1 }, userLines(req.dbUser), { 'Việc cần làm': 'Kiểm tra tài khoản ngân hàng rồi duyệt trong Quản trị → Nạp tiền' });
       res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
     } catch { fail(res, 503, 'Không tạo được yêu cầu nạp tiền.'); }
   });
@@ -101,7 +103,8 @@ export function registerBilling(app: Express) {
         return { user: { ...u, ...patch } };
       });
       if ('error' in result) return fail(res, 400, result.error!);
-      await sendTemplate('vip_activated', result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
+      const mailed = await sendTemplate('vip_activated', result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
+      await notifyAdmin('👑 Học viên mua VIP', { 'Gói': plan.label, 'Giá': vnd(plan.priceVnd), ...(plan.priceVnd !== base.priceVnd && { 'Giá gốc': vnd(base.priceVnd) }), 'Số dư còn': balanceText(result.user.coins, rate), 'Mail kích hoạt': mailed ? 'đã gửi' : 'không gửi được' }, userLines(result.user));
       res.json({ success: true, user: result.user });
     } catch { fail(res, 503, 'Không mua được gói, thử lại sau.'); }
   });
@@ -112,11 +115,17 @@ export function registerBilling(app: Express) {
     if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send('Link không hợp lệ.');
     try {
       await users().doc(uid).update({ emailOptOut: true });
+      await notifyAdmin('📭 Học viên huỷ nhận mail (qua link trong mail)', { UID: uid });
       res.type('html').send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">Đã huỷ nhận mail nhắc học và khuyến mãi. Bạn có thể bật lại trong Cài đặt của app.</p>');
     } catch { res.status(503).send('Không cập nhật được, thử lại sau.'); }
   });
   app.post('/api/user/email-prefs', requireAuth, async (req: any, res) => {
-    try { await users().doc(req.dbUser.uid).update({ emailOptOut: req.body?.optOut === true }); res.json({ success: true }); }
+    try {
+      const optOut = req.body?.optOut === true;
+      await users().doc(req.dbUser.uid).update({ emailOptOut: optOut });
+      if (optOut !== !!req.dbUser.emailOptOut) await notifyAdmin(optOut ? '📭 Học viên tắt mail nhắc học' : '📬 Học viên bật lại mail nhắc học', userLines(req.dbUser));
+      res.json({ success: true });
+    }
     catch { fail(res, 503, 'Không lưu được cài đặt mail.'); }
   });
 
@@ -155,6 +164,7 @@ export function registerBilling(app: Express) {
       const mailed = user
         ? await sendTemplate('topup', user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) })
         : await sendTemplate('topup_rejected', { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code });
+      await notifyAdmin(user ? '✅ Đã duyệt nạp tiền' : '❌ Đã từ chối nạp tiền', { 'Số tiền': vnd(t.amountVnd), 'Mã chuyển khoản': t.code, 'Người duyệt': req.dbUser.email || req.dbUser.uid, ...(user && { 'Số dư mới': balanceText(user.coins, rate) }), 'Mail cho học viên': mailed ? 'đã gửi' : 'không gửi được' }, user ? userLines(user) : { 'Học viên': t.name, Email: t.email, UID: t.uid });
       res.json({ success: true, mailed });
     } catch { fail(res, 503, 'Không xử lý được yêu cầu.'); }
   });
@@ -179,6 +189,7 @@ export function registerBilling(app: Express) {
         return { ...u, ...patch };
       });
       if (!user) return fail(res, 404, 'Không tìm thấy học viên.');
+      await notifyAdmin('🎛️ Admin chỉnh VIP học viên', { Admin: req.dbUser.email || req.dbUser.uid, 'Thao tác': off ? 'tắt VIP' : lifetime ? 'VIP trọn đời' : `${days > 0 ? '+' : ''}${days} ngày` }, userLines(user));
       if (!off && user.isVip && (lifetime || days > 0)) {
         const { rate } = await jpyToVnd();
         await sendTemplate('vip_activated', user, { plan: lifetime ? { vi: 'trọn đời', en: 'Lifetime', ja: '無期限' } : { vi: `+${days} ngày`, en: `+${days} days`, ja: `+${days}日` }, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) });
@@ -199,6 +210,7 @@ export function registerBilling(app: Express) {
       const sale = percent ? { percent, until: until.toISOString(), by: req.dbUser.email || req.dbUser.uid } : { percent: 0, until: new Date(0).toISOString() };
       await saleDoc().set(sale);
       saleCache = null;
+      await notifyAdmin(percent ? '🏷️ Bật giảm giá VIP' : '🏷️ Tắt giảm giá VIP', { Admin: req.dbUser.email, ...(percent && { 'Giảm': `${percent}%`, 'Đến': until.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) }) });
       res.json({ success: true, sale });
     } catch { fail(res, 503, 'Không lưu được giảm giá.'); }
   });
@@ -225,6 +237,7 @@ export function registerBilling(app: Express) {
         sent += r.filter(Boolean).length;
       }
       const next = offset + batch.length;
+      await notifyAdmin('📣 Admin gửi mail khuyến mãi', { Admin: req.dbUser.email, 'Tiêu đề': subject, 'Đã gửi': `${sent}/${batch.length} (từ vị trí ${offset}, tổng ${targets.length})` });
       res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null });
     } catch { fail(res, 503, 'Không gửi được mail khuyến mãi.'); }
   });

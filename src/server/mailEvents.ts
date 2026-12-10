@@ -8,6 +8,7 @@ import { MAIL_DEFS, SEND_NOW_KEYS, type MailKey, type MailVars } from '../data/m
 import { balanceText, untilText, getVipSale, saleMailVars } from './billing';
 import { vnDate, addDays, computeStreak } from '../utils/streak';
 import { LIFETIME, FREE_AI_PER_DAY, daysLeft, hasVipAccess } from '../data/vip';
+import { notifyAdmin, userLines } from './telegram';
 
 // Mail theo sự kiện (chào mừng, đăng nhập lạ, đổi mật khẩu), lịch gửi hằng ngày (cron Vercel) và hạn mức AI miễn phí.
 const users = () => firebaseDb().collection('app_users');
@@ -134,7 +135,54 @@ export async function useAiQuota(uid: string): Promise<{ ok: boolean; left: numb
   });
 }
 
+const JOB_LABEL: Record<MailJob, string> = { dawn: 'Bỏ học hôm qua (sáng sớm)', morning: 'Buổi sáng (mất chuỗi, vắng, VIP)', evening: 'Nhắc học buổi tối', nag: 'Nhắc lần 2', weekly: 'Tổng kết tuần' };
+let labelOf: (id: string) => string | undefined = () => undefined;
+const fmtResult = (ok: boolean, u: any) => ok ? 'đã gửi' : !u?.email ? 'không gửi (không có email)' : u.emailOptOut ? 'không gửi (học viên đã huỷ nhận mail)' : 'không gửi (mẫu đang tắt hoặc SMTP lỗi)';
+
+/** Đánh dấu mailLog[field] = hôm nay trong transaction; trả user nếu là lần đầu trong ngày (chống gửi trùng khi mở nhiều tab). */
+async function claimToday(uid: string, field: string): Promise<Record<string, any> | null> {
+  const ref = users().doc(uid), today = vnDate();
+  return firebaseDb().runTransaction(async tx => {
+    const u = (await tx.get(ref)).data();
+    if (!u || u.mailLog?.[field] === today) return null;
+    tx.update(ref, { [`mailLog.${field}`]: today });
+    return { ...u, uid };
+  });
+}
+
+/** Lần mở app đầu tiên trong ngày (giờ VN): mail chào cho học viên + báo admin. Không ném lỗi. */
+export async function onDailyVisit(uid: string, req: any) {
+  try {
+    const u = await claimToday(uid, 'hello');
+    if (!u) return;
+    const today = vnDate(), due = dueCards(u, today);
+    const days = (parse(u.studyDays, []) as any[]).filter(d => typeof d === 'string').sort();
+    const streak = computeStreak(days, today);
+    const mailed = await sendTemplate('daily_hello', u, { streak, due: due.length, words: due.map(labelOf).filter(Boolean).slice(0, 4).join(' · ') || '—' });
+    await notifyAdmin('👋 Học viên vào app lần đầu hôm nay', userLines({ ...u, streak }), {
+      'Lần học gần nhất': days[days.length - 1] || 'chưa học', 'Thẻ cần ôn hôm nay': due.length,
+      'Thiết bị': deviceLabel(String(req.headers?.['user-agent'] || '')), IP: String(req.ip || ''), 'Mail chào ngày mới': fmtResult(mailed, u),
+    });
+  } catch (e: any) { console.warn('[daily visit]', String(e?.message || e).slice(0, 120)); }
+}
+
+const MILESTONES = [3, 7, 14, 30, 50, 100, 200, 365, 500, 1000];
+/** Học viên vừa có ngày học đầu tiên hôm nay (chuỗi +1): mail chúc mừng + báo admin. Không ném lỗi. */
+export async function onStudyDay(uid: string, studyDays: string[], xp?: number) {
+  try {
+    const u = await claimToday(uid, 'streakUp');
+    if (!u) return;
+    const today = vnDate(), streak = computeStreak(studyDays, today);
+    const mailed = await sendTemplate('streak_up', u, { streak, due_tomorrow: dueCards(u, addDays(today, 1)).length });
+    await notifyAdmin(MILESTONES.includes(streak) ? `🏆 Học viên đạt mốc chuỗi ${streak} ngày!` : `🔥 Học viên hoàn thành ngày học, chuỗi ${streak} ngày`, userLines({ ...u, streak, studyDays, ...(xp !== undefined && { xp }) }), {
+      'Chuỗi trước đó': `${computeStreak(studyDays.filter(d => d !== today), addDays(today, -1))} ngày`, 'Mốc chuỗi': MILESTONES.includes(streak) ? 'có' : undefined,
+      'Mail chúc mừng chuỗi': fmtResult(mailed, u),
+    });
+  } catch (e: any) { console.warn('[study day]', String(e?.message || e).slice(0, 120)); }
+}
+
 export function registerMailEvents(app: Express, wordLabel: (id: string) => string | undefined) {
+  labelOf = wordLabel;
   // Client gọi ngay sau khi đăng nhập / đăng ký: mail chào mừng lần đầu, cảnh báo khi đăng nhập từ thiết bị mới.
   app.post('/api/user/login-event', requireAuth, async (req: any, res) => {
     try {
@@ -148,12 +196,20 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
         const patch: any = {};
         let welcome = false, alert = false;
         if (!u.welcomeSent) { patch.welcomeSent = true; welcome = Date.now() - Date.parse(u.createdAt || 0) < 2 * 86_400_000; }
-        if (!known.includes(key)) { patch.knownDevices = [...known, key].slice(-10); alert = known.length > 0; }
+        const newDevice = !known.includes(key);
+        if (newDevice) { patch.knownDevices = [...known, key].slice(-10); alert = known.length > 0; }
         if (Object.keys(patch).length) tx.update(ref, patch);
-        return { u, welcome, alert };
+        return { u: { ...u, uid: req.dbUser.uid }, welcome, alert, newDevice };
       });
-      if (action?.welcome) await sendTemplate('welcome', action.u, {});
-      if (action?.alert) await sendTemplate('login', action.u, { time: vnTime(), device: label, ip: String(req.ip || '') });
+      const ip = String(req.ip || '');
+      const [welcomed, alerted] = await Promise.all([
+        action?.welcome ? sendTemplate('welcome', action.u, {}) : false,
+        action?.alert ? sendTemplate('login', action.u, { time: vnTime(), device: label, ip }) : false,
+      ]);
+      if (action) await notifyAdmin(action.welcome ? '🆕 Học viên mới đăng ký' : '🔑 Học viên đăng nhập', userLines(action.u), {
+        'Thiết bị': label, 'Thiết bị mới': action.newDevice ? 'có' : 'không', IP: ip,
+        'Mail cho học viên': action.welcome ? (welcomed ? 'đã gửi mail chào mừng' : 'mail chào mừng không gửi được') : action.alert ? (alerted ? 'đã gửi cảnh báo đăng nhập' : 'cảnh báo đăng nhập không gửi được') : 'không cần',
+      });
       res.json({ success: true });
     } catch { res.json({ success: false }); }
   });
@@ -161,7 +217,10 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
   // Client gọi sau khi đổi mật khẩu thành công (Firebase): token phải mới cấp (đăng nhập lại để đổi) mới gửi.
   app.post('/api/user/password-changed', requireAuth, async (req: any, res) => {
     const fresh = Date.now() / 1000 - Number(req.user?.auth_time || 0) < 600;
-    if (fresh) await sendTemplate('password', req.dbUser, { time: vnTime() });
+    if (fresh) {
+      const mailed = await sendTemplate('password', req.dbUser, { time: vnTime() });
+      await notifyAdmin('🔒 Học viên đổi mật khẩu', userLines(req.dbUser), { IP: String(req.ip || ''), 'Thiết bị': deviceLabel(String(req.headers['user-agent'] || '')), 'Mail cho học viên': mailed ? 'đã gửi' : 'không gửi được' });
+    }
     res.json({ success: true });
   });
 
@@ -254,6 +313,7 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
       try { (await sendTemplate(key, { ...u, uid: doc.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path)) ? sent++ : skipped++; }
       catch (e: any) { skipped++; console.error('[send now]', doc.id, String(e?.message || e).slice(0, 120)); }
     }
+    await notifyAdmin('📨 Admin bấm "Gửi ngay" mail', { Admin: req.dbUser.email, 'Mẫu': MAIL_DEFS[key].label, 'Người nhận': uids.length ? `${uids.length} học viên đã chọn` : 'tất cả học viên', 'Đã gửi': sent, 'Bỏ qua': skipped, 'Chưa kịp gửi': unfinished });
     res.json({ success: true, total: docs.length, sent, skipped, unfinished });
   });
 
@@ -268,6 +328,7 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
       try { out[job] = job === 'nag' ? await runNag() : await runSlot(job); }
       catch (e: any) { out[job] = { error: String(e?.message || e).slice(0, 120) }; }
     }
+    if (jobs.length) await notifyAdmin(`📬 Lịch gửi mail tự động (${(h + 7) % 24}h giờ VN)`, Object.fromEntries(jobs.map(j => [JOB_LABEL[j], JSON.stringify(out[j])])));
     res.json({ success: true, jobs, ...out });
   });
   app.get('/api/admin/mail-schedule', requireAuth, requireAdmin, async (_req, res) => res.json({ success: true, schedule: await getMailSchedule() }));
