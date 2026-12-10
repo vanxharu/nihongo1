@@ -29,7 +29,7 @@ html[data-theme] #sidebar-nav :is(button,a).font-extrabold :is(span,svg){color:v
 #app-root-container :focus-visible{outline-color:var(--ui-primary)}
 #app-main-view .jlpt-journey{--journey-ink:var(--ui-ink);--journey-muted:var(--ui-muted);--journey-gold:var(--ui-primary);--journey-border:var(--ui-line);background:var(--ui-canvas)}
 #app-main-view :is(.journey-hero,.study-hero,.shadowing-banner){background:var(--ui-hero);color:var(--ui-ink);border-color:var(--ui-line)}
-#app-main-view :is(.journey-primary,.trail-start-button,.classroom-primary,.exercise-submit,.exercise-day-actions>button:first-child){background:var(--ui-primary)!important;color:var(--ui-on-primary)!important;border-color:var(--ui-primary)!important}
+#app-main-view :is(.journey-primary,.trail-start-button,.classroom-primary,.exercise-submit){background:var(--ui-primary)!important;color:var(--ui-on-primary)!important;border-color:var(--ui-primary)!important}
 #app-main-view .roadmap-classroom{background:var(--ui-surface);border-color:var(--ui-line);color:var(--ui-ink)}
 #app-main-view .answer-selected{background:var(--ui-tint);border-color:var(--ui-primary)}
 #app-main-view .answer-correct{background:var(--ui-success-soft);color:var(--ui-success);border-color:var(--ui-success)}

@@ -76,7 +76,6 @@
  #app-main-view .exercise-question,#app-main-view .classroom-passage{padding:16px;font-size:1.125rem;line-height:2}
  #app-main-view .classroom-options{grid-template-columns:minmax(0,1fr)}
  #app-main-view .classroom-options button{min-height:56px;font-size:1rem;text-align:left}
- #app-main-view .exercise-overview,#app-main-view .exercise-numbers{padding-inline:14px}
  #app-main-view .exercise-listening{flex-direction:column;padding:14px}
  #app-root-container :is(input:not([type=checkbox]):not([type=radio]),textarea,select){font-size:16px!important;min-height:44px;max-width:100%}
  #app-root-container .fixed.inset-0.flex> :is(.w-full,[class*="max-w-"]){max-height:calc(100dvh - 1rem)}

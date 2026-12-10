@@ -822,16 +822,6 @@
   color: var(--journey-muted);
   margin-top: 6px;
 }
-.journey-footer {
-  font-size: 10px;
-  color: var(--ui-muted);
-  line-height: 1.8;
-  padding-top: 10px;
-}
-.journey-footer a {
-  color: var(--ui-muted);
-  margin-left: 5px;
-}
 .journey-error {
   background: #f1717120;
   border: 1px solid #f1717140;
