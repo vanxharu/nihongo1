@@ -178,3 +178,6 @@ export function coinReward({ goal, levelUp, streak }: { goal: boolean; levelUp: 
   const streakBonus = streak > 0 && streak % 30 === 0 ? 2000 : streak > 0 && streak % 7 === 0 ? 500 : 0;
   return (goal ? 100 : 0) + (levelUp ? 300 : 0) + streakBonus;
 }
+
+/** Yên thưởng lộ trình: mỗi ngày hoàn thành ¥5, ngày cuối chặng thêm ¥20. */
+export const roadmapReward = (checkpoint: boolean) => 5 + (checkpoint ? 20 : 0);

@@ -68,8 +68,8 @@ export default function JourneyTrail({
     roadmapDay(level, plan.durationDays, first + i),
   );
   const selected = roadmapDay(level, plan.durationDays, selectedDay);
-  const height = days.length * 145 + 120;
-  const points = days.map((_, i) => [positions[i], 110 + i * 145]);
+  const height = days.length * 125 + 100;
+  const points = days.map((_, i) => [positions[i], 95 + i * 125]);
   const index = selectedDay - first;
   return (
     <section

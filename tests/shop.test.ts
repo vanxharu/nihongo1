@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyPurchase, applyEquip } from '../src/data/shop';
-import { coinReward } from '../src/utils/xpSystem';
+import { coinReward, roadmapReward } from '../src/utils/xpSystem';
 
 test('Yên thưởng theo mốc', () => {
   assert.equal(coinReward({ goal: true, levelUp: false, streak: 0 }), 100);
   assert.equal(coinReward({ goal: false, levelUp: true, streak: 14 }), 800);
   assert.equal(coinReward({ goal: true, levelUp: false, streak: 30 }), 2100);
   assert.equal(coinReward({ goal: false, levelUp: false, streak: 5 }), 0);
+  assert.equal(roadmapReward(false), 5);
+  assert.equal(roadmapReward(true), 25);
 });
 
 test('mua đóng băng: trừ xu, tối đa 2, thiếu xu thì báo lỗi', () => {

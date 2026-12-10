@@ -1,13 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import RoadmapClassroom from "./RoadmapClassroom";
-import { dailyExercises } from "../../data/roadmapExercises";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   Check,
-  Clock3,
-  Flag,
   Settings2,
   X,
 } from "lucide-react";
@@ -17,7 +13,6 @@ import {
   completeRoadmapDay,
   GUEST_ROADMAP_KEY,
   readGuestRoadmap,
-  JLPT_JOURNEYS,
   normalizedRoadmap,
   ROADMAP_LEVELS,
   roadmapDay,
@@ -25,6 +20,9 @@ import {
 import "./roadmap.css";
 import JourneyTrail from "./JourneyTrail";
 import { showLearningFeedback } from "../../utils/learningMotion";
+import { roadmapReward } from "../../utils/xpSystem";
+import { toast } from "../ui/Toasts";
+import { useMoney } from "../../utils/money";
 
 interface JlptRoadmapViewProps {
   userProfile: UserProfile;
@@ -45,6 +43,7 @@ export default function JlptRoadmapView({
   updateProfile,
 }: JlptRoadmapViewProps) {
   const { user } = useAuth();
+  const money = useMoney();
   const [guestPlan, setGuestPlan] = useState(readGuestRoadmap);
   const saved = user ? userProfile.studyRoadmap : guestPlan;
   const activeLevel = saved?.targetLevel || userProfile.targetLevel || "N5";
@@ -58,7 +57,6 @@ export default function JlptRoadmapView({
   const preview = level !== activeLevel;
   const [selectedDay, setSelectedDay] = useState(plan.currentDay);
   const selected = roadmapDay(level, plan.durationDays, selectedDay);
-  const exerciseCount = useMemo(() => dailyExercises(level, selected.day).length, [level, selected.day]);
 
   const [settings, setSettings] = useState(false);
   const [duration, setDuration] = useState<30 | 60 | 90>(plan.durationDays);
@@ -71,13 +69,13 @@ export default function JlptRoadmapView({
 
   const classroomRef = useRef<HTMLDivElement>(null);
   const [assessmentDay, setAssessmentDay] = useState("");
-  const journey = JLPT_JOURNEYS[level];
   const complete = plan.completedDays.includes(selected.day);
   const checked = complete
     ? selected.tasks.map((t) => t.id)
     : plan.dailyTasks?.[String(selected.day)] || [];
   const assessmentKey = `${level}-${plan.durationDays}-${selected.day}`;
   const allChecked = assessmentDay === assessmentKey;
+  const stage = roadmapDay(level, plan.durationDays, plan.currentDay);
   const progress = Math.round(
     (plan.completedDays.length / plan.durationDays) * 100,
   );
@@ -112,6 +110,8 @@ export default function JlptRoadmapView({
             ...new Set([...(userProfile.studyDays || []), today()]),
           ];
           fields.lastActiveDate = today();
+          // shortcut: đặt lại kế hoạch rồi làm lại ngày cũ vẫn được thưởng lại; chặn theo ngày đã thưởng nếu bị lạm dụng.
+          fields.coins = (userProfile.coins || 0) + roadmapReward(selected.checkpoint);
         }
         // Self-reported study completion is not a test score and does not award test XP.
         await updateProfile(fields);
@@ -171,6 +171,7 @@ export default function JlptRoadmapView({
     if (complete || !allChecked || saving || preview) return;
     if (await persist(completeRoadmapDay(plan, selected.day), true)) {
       setCelebrate(true);
+      if (user) toast(`+${money.format(roadmapReward(selected.checkpoint))} thưởng lộ trình 💴`);
       window.dispatchEvent(new Event('app-celebrate'));
       showLearningFeedback("milestone");
     }
@@ -189,24 +190,26 @@ export default function JlptRoadmapView({
     <div className="jlpt-journey">
       <div className="journey-shell">
         {!practiceOpen && (<>
-        {preview && <div className="journey-bar">
-          <div className="journey-bar-actions">
-            <button onClick={openSettings}>
-              <Settings2 size={16} /> Điều chỉnh
-            </button>
-            <button
-              className="journey-primary"
-              onClick={preview ? openSettings : inspectToday}
-            >
-              {preview
-                ? `Chọn lộ trình ${level}`
-                : progress === 100
-                  ? "Xem lại hành trình"
-                  : "Tiếp tục"}
-              <ArrowRight size={16} />
-            </button>
+        <header className="journey-head">
+          <div className="journey-head-title">
+            <b>{level} · Chặng {stage.index + 1}/6</b>
+            <span>{progress === 100 ? "Hành trình trọn vẹn" : stage.chapter.name}</span>
           </div>
-        </div>}
+          <div
+            role="progressbar"
+            aria-label="Tiến độ lộ trình"
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="journey-progress"
+          >
+            <i style={{ width: `${progress}%` }} />
+          </div>
+          <small>{plan.completedDays.length}/{plan.durationDays} ngày</small>
+          <button className="journey-head-settings" aria-label="Điều chỉnh kế hoạch" onClick={openSettings}>
+            <Settings2 size={18} />
+          </button>
+        </header>
         {error && (
           <p role="alert" className="journey-error">
             {error}
@@ -224,55 +227,6 @@ export default function JlptRoadmapView({
             setPracticeOpen(true);
           }}
         />
-
-        <div className="journey-metrics">
-          <div>
-            <span>HÀNH TRÌNH ĐÃ ĐI</span>
-            <strong>
-              {progress}
-              <small>%</small>
-            </strong>
-            <div
-              role="progressbar"
-              aria-label="Tiến độ lộ trình"
-              aria-valuenow={progress}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="journey-progress"
-            >
-              <i style={{ width: `${progress}%` }} />
-            </div>
-            <p>
-              {plan.completedDays.length} / {plan.durationDays} ngày hoàn thành
-            </p>
-          </div>
-          <div>
-            <span>BỘ BÀI TẬP HÔM NAY</span>
-            <strong>
-              {exerciseCount}
-              <small>câu</small>
-            </strong>
-            <p>Bài tập tổng hợp · chữa lỗi sau khi nộp</p>
-            <Clock3 className="metric-watermark" />
-          </div>
-          <div>
-            <span>ĐIỂM ĐẾN TIẾP THEO</span>
-            <strong className="journey-next-stage">
-              {progress === 100
-                ? "Hành trình trọn vẹn"
-                : JLPT_JOURNEYS[level].stages[
-                    roadmapDay(level, plan.durationDays, plan.currentDay).index
-                  ].name}
-            </strong>
-            <p>
-              {progress === 100
-                ? "Ôn lại các phần còn chưa chắc"
-                : `Ngày ${plan.currentDay} · tiếp tục từ nơi bạn đã dừng`}
-            </p>
-            <Flag className="metric-watermark" />
-          </div>
-        </div>
-
         </>)}
 
         {practiceOpen && (<>
@@ -351,6 +305,13 @@ export default function JlptRoadmapView({
               Cùng nội dung, ba nhịp học. Mỗi ngày có thể kéo dài hơn nếu bạn
               cần ôn thêm.
             </p>
+            <div className="journey-level-options" role="group" aria-label="Cấp độ">
+              {ROADMAP_LEVELS.map((value) => (
+                <button key={value} aria-pressed={level === value} disabled={saving} onClick={() => chooseLevel(value)}>
+                  {value}
+                </button>
+              ))}
+            </div>
             <div className="journey-duration-options">
               {([30, 60, 90] as const).map((value) => (
                 <button
