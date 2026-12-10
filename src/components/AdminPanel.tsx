@@ -11,7 +11,7 @@ const AivisVoicePanel = React.lazy(() => import("./admin/AivisVoicePanel"));
 const ShadowingCatalogPanel = React.lazy(() => import("./admin/ShadowingCatalogPanel"));
 const CspReportsPanel = React.lazy(() => import("./admin/CspReportsPanel"));
 const BillingAdminPanel = React.lazy(() => import("./admin/BillingAdminPanel"));
-import { LIFETIME, vipActive } from "../data/vip";
+import { LIFETIME, vipActive, daysLeft } from "../data/vip";
 import ConfirmModal from "./ConfirmModal";
 import UserAvatar from "./UserAvatar";
 import { describeAvatar, inspectImage } from "../utils/blankImage";
@@ -452,7 +452,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                             {u.name || 'Học viên JLPT'}
                             {vipActive(u) && (
                               <span className="text-[9px] bg-amber-100 text-amber-700 font-mono px-1.5 py-0.5 rounded-full border border-amber-200 font-black uppercase">
-                                VIP
+                                VIP · {u.vipUntil === LIFETIME || !u.vipUntil ? 'Trọn đời' : `còn ${daysLeft(u.vipUntil)} ngày`}
                               </span>
                             )}
                             {u.uid === firebaseUser?.uid && (
@@ -477,7 +477,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                       </td>
                       <td data-label="Đăng nhập cuối" className="px-6 py-4 text-xs whitespace-nowrap">
                         <p className="font-medium text-slate-800">{vnDateTime(u.lastLoginAt) || 'Chưa ghi nhận'}</p>
-                        <p className="text-[10px] text-slate-400">{u.lastLoginDevice ? `${u.lastLoginDevice} · ` : ''}Vào app: {vnDateTime(u.lastSeenAt) || u.lastActiveDate || '—'}</p>
+                        <p className="text-[10px] text-slate-400">{u.lastLoginDevice ? `${u.lastLoginDevice} · ` : ''}{vnDateTime(u.lastSeenAt) || u.lastActiveDate || '—'}</p>
                       </td>
                       <td data-label="Số dư" className="px-6 py-4 text-right whitespace-nowrap">
                         <p className="font-bold text-emerald-600">{formatMoney(Number(u.coins) || 0, 'JPY', rate)}</p>
@@ -641,7 +641,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Tài khoản VIP</label>
                     <div className="flex flex-col gap-2 h-full px-3 py-2.5 border border-slate-100 bg-slate-50/50 rounded-xl">
                       <div className="text-xs font-bold text-slate-700">
-                        {vipActive(editingUser) ? (editingUser.vipUntil === LIFETIME ? 'VIP trọn đời' : editingUser.vipUntil ? `VIP đến ${new Date(editingUser.vipUntil).toLocaleDateString('vi-VN')}` : 'VIP (không hạn)') : 'Chưa có VIP'}
+                        {vipActive(editingUser) ? (editingUser.vipUntil === LIFETIME ? 'VIP trọn đời' : editingUser.vipUntil ? `VIP đến ${new Date(editingUser.vipUntil).toLocaleDateString('vi-VN')} · còn ${daysLeft(editingUser.vipUntil)} ngày` : 'VIP (không hạn)') : 'Chưa có VIP'}
                       </div>
                       <div className="flex gap-1.5">
                         <input type="number" value={vipDays} onChange={e => setVipDays(parseInt(e.target.value) || 0)} className="min-w-0 flex-1 px-2 py-1.5 border border-slate-100 rounded-lg text-sm bg-transparent" aria-label="Số ngày VIP" />
