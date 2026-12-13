@@ -60,12 +60,20 @@ export const saleUntilText = (iso: string) => new Date(iso).toLocaleString('vi-V
 // ---- Nạp tiền: hai mục đích ----
 /** 'vip' = nạp để mua một gói VIP (admin duyệt xong tự kích hoạt gói); 'yen' = nạp Yên vào ví để dùng trên web. */
 export type TopupPurpose = 'vip' | 'yen';
-export const YEN_TOPUP_PRESETS = [20_000, 50_000, 100_000, 200_000, 500_000];
-/** Số tiền (₫, chẵn nghìn, tối thiểu TOPUP_MIN_VND) cần nạp thêm để mua gói giá priceVnd khi ví đang có balanceYen; 0 nếu ví đã đủ. */
-export function topupNeedVnd(priceVnd: number, balanceYen: number, rate: number): number {
-  if (balanceYen >= Math.floor(yenFromVnd(priceVnd, rate) * (1 - PRICE_TOLERANCE))) return 0;
-  return Math.max(TOPUP_MIN_VND, Math.ceil((priceVnd - balanceYen * rate) / 1000) * 1000);
-}
+/** Gói Yên bán trong tab Nạp tiền: giá ₫ theo tỉ giá lúc tạo mã; gói từ ¥600 tặng thêm 5–15%. */
+export type YenPack = { yen: number; bonus: number };
+export const YEN_PACKS: YenPack[] = [
+  { yen: 100, bonus: 0 },
+  { yen: 300, bonus: 0 },
+  { yen: 600, bonus: 30 },    // +5%
+  { yen: 1_200, bonus: 120 }, // +10%
+  { yen: 3_000, bonus: 450 }, // +15%
+];
+export const findYenPack = (yen: unknown) => YEN_PACKS.find(p => p.yen === Number(yen));
+/** Giá gói Yên bằng ₫: làm tròn lên nghìn đồng, tối thiểu TOPUP_MIN_VND. */
+export const yenPackPriceVnd = (yen: number, rate: number) => Math.max(TOPUP_MIN_VND, Math.ceil(yen * rate / 1000) * 1000);
+/** Nạp để mua VIP: số tiền hợp lệ khi chẵn nghìn, không thấp hơn giá gói và không quá TOPUP_MAX_VND; phần dư vào ví Yên. */
+export const validVipAmount = (amountVnd: number, priceVnd: number) => Number.isInteger(amountVnd) && amountVnd % 1000 === 0 && amountVnd >= priceVnd && amountVnd <= TOPUP_MAX_VND;
 /**
  * Duyệt khoản nạp mục đích VIP: cộng creditYen vào ví rồi mua gói (giá priceVnd chốt lúc tạo mã) nếu đủ tiền.
  * Trả số dư mới và, nếu mua được, số Yên đã trừ cùng ngày hết hạn VIP mới. VIP trọn đời thì chỉ cộng ví.

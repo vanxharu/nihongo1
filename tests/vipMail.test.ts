@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extendVip, vipActive, chargeForPlan, topupNeedVnd, settleVipTopup, VIP_PLANS, LIFETIME } from '../src/data/vip';
+import { extendVip, vipActive, chargeForPlan, settleVipTopup, yenPackPriceVnd, validVipAmount, findYenPack, VIP_PLANS, LIFETIME } from '../src/data/vip';
 import { renderMail, defaultTemplate, MAIL_DEFS, MAIL_KEYS, bodyHtml } from '../src/data/mailTemplates';
 import { planDaily, deviceLabel, dueCards, needsNag, weeklyVariant, userMailVars } from '../src/server/mailEvents';
 
@@ -22,14 +22,18 @@ test('VIP: trừ tiền theo tỉ giá, cho thiếu tối đa 3%', () => {
   assert.equal(chargeForPlan(100, month, 170), null);
 });
 
-test('nạp để nâng VIP: số tiền còn thiếu, tự kích hoạt khi duyệt', () => {
+test('gói Yên, số tiền nạp VIP, tự kích hoạt khi duyệt', () => {
   const year = VIP_PLANS[2]; // 150.000 ₫
-  assert.equal(topupNeedVnd(150_000, 0, 170), 150_000);
-  assert.equal(topupNeedVnd(150_000, 100, 170), 133_000); // ví 17.000 ₫ → thiếu 133.000 ₫
-  assert.equal(topupNeedVnd(20_000, 110, 170), 10_000); // thiếu 1.300 ₫ vẫn nạp tối thiểu 10.000 ₫
-  assert.equal(topupNeedVnd(20_000, 118, 170), 0);
+  assert.equal(yenPackPriceVnd(100, 170), 17_000);
+  assert.equal(yenPackPriceVnd(600, 172.4), 104_000); // làm tròn lên nghìn
+  assert.equal(yenPackPriceVnd(10, 170), 10_000); // tối thiểu 10.000 ₫
+  assert.equal(findYenPack(3000)?.bonus, 450);
+  assert.equal(findYenPack(500), undefined);
+  assert.ok(validVipAmount(150_000, 150_000) && validVipAmount(200_000, 150_000));
+  assert.ok(!validVipAmount(149_000, 150_000) && !validVipAmount(150_500, 150_000));
   const ok = settleVipTopup({ coins: 0 }, 882, year, 170, now);
   assert.deepEqual(ok, { coins: 0, charge: 882, vipUntil: '2027-12-09T13:00:00.000Z' });
+  assert.equal(settleVipTopup({ coins: 0 }, 1176, year, 170, now).coins, 294); // chuyển 200.000 ₫ cho gói 150.000 ₫: dư vào ví
   assert.deepEqual(settleVipTopup({ coins: 0 }, 500, year, 170, now), { coins: 500, charge: null }); // nạp thiếu: chỉ cộng ví
   assert.deepEqual(settleVipTopup({ coins: 10, isVip: true, vipUntil: LIFETIME }, 882, year, 170, now), { coins: 892, charge: null });
 });

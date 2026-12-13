@@ -49,7 +49,7 @@ export default function AccountSecurity() {
       </Link>
       <Link to="/nap-tien" className="profile-row">
         <span className="profile-row-icon"><Wallet size={20} /></span>
-        <span><strong>Nạp tiền</strong><small>Nạp để nâng VIP hoặc nạp Yên dùng trong cửa hàng</small></span>
+        <span><strong>Nạp Yên</strong><small>Gói Yên dùng trong cửa hàng, gói lớn tặng thêm</small></span>
         <ChevronRight size={18} />
       </Link>
       <div className="profile-row">

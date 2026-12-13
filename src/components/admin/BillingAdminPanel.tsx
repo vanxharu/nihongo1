@@ -3,7 +3,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '../ui/Toasts';
 import MailTemplatesPanel from './MailTemplatesPanel';
 
-type Topup = { id: string; uid: string; email: string; name: string; amountVnd: number; code: string; status: string; createdAt: string; decidedBy?: string; purpose?: 'vip' | 'yen'; planLabel?: string; planPriceVnd?: number; vipActivated?: boolean };
+type Topup = { id: string; uid: string; email: string; name: string; amountVnd: number; code: string; status: string; createdAt: string; decidedBy?: string; purpose?: 'vip' | 'yen'; planLabel?: string; planPriceVnd?: number; vipActivated?: boolean; yen?: number; bonusYen?: number };
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')} ₫`;
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40';
 
@@ -78,7 +78,7 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
             <div key={t.id} className="flex flex-wrap items-center gap-2 py-2 border-t border-slate-100 text-sm">
               <span className="font-mono font-bold text-indigo-700">{t.code}</span>
               <span className="font-bold">{vnd(t.amountVnd)}</span>
-              <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${t.purpose === 'vip' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>{t.purpose === 'vip' ? `VIP ${t.planLabel || ''}${t.planPriceVnd ? ` (giá ${vnd(t.planPriceVnd)})` : ''}${t.status === 'approved' ? (t.vipActivated ? ' · đã kích hoạt' : ' · chưa kích hoạt') : ''}` : 'Nạp Yên'}</span>
+              <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${t.purpose === 'vip' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>{t.purpose === 'vip' ? `VIP ${t.planLabel || ''}${t.planPriceVnd ? ` (giá ${vnd(t.planPriceVnd)})` : ''}${t.status === 'approved' ? (t.vipActivated ? ' · đã kích hoạt' : ' · chưa kích hoạt') : ''}` : t.yen ? `Gói ¥${t.yen}${t.bonusYen ? ` + tặng ¥${t.bonusYen}` : ''}` : 'Nạp Yên'}</span>
               <span className="text-slate-600 truncate max-w-[220px]">{t.name} · {t.email}</span>
               <span className="text-xs text-slate-400">{new Date(t.createdAt).toLocaleString('vi-VN')}</span>
               {t.decidedBy && <span className="text-xs text-slate-400">bởi {t.decidedBy}</span>}

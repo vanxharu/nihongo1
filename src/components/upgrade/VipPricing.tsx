@@ -25,12 +25,15 @@ function Odometer({ value }: { value: number }) {
   );
 }
 
-export default function VipPricing({ sale: rawSale = null, canAfford, busy, active, owned, onBuy, onTopup }: {
+export default function VipPricing({ sale: rawSale = null, canAfford, busy, active, owned, onBuy, onPay, initialPlan }: {
   sale?: VipSale; canAfford: (p: VipPlan) => boolean; busy: boolean; active: boolean; owned: boolean;
-  onBuy: (p: VipPlan) => void; onTopup: (p: VipPlan) => void;
+  /** Mua bằng số dư ví. */ onBuy: (p: VipPlan) => void;
+  /** Thanh toán chuyển khoản (hiện QR ngay trong tab). */ onPay: (p: VipPlan) => void;
+  initialPlan?: string | null;
 }) {
-  const [group, setGroup] = useState<0 | 1>(1);
-  const [plan, setPlan] = useState<string>('year');
+  const startPlan = VIP_PLANS.some(p => p.id === initialPlan) ? initialPlan! : 'year';
+  const [group, setGroup] = useState<0 | 1>(GROUPS[0].plans.includes(startPlan as never) ? 0 : 1);
+  const [plan, setPlan] = useState<string>(startPlan);
   const [wig, setWig] = useState(false);
   const root = useRef<HTMLDivElement>(null), opts = useRef<(HTMLButtonElement | null)[]>([]), cards = useRef<Record<string, HTMLLabelElement | null>>({});
   const [knob, setKnob] = useState({ x: 0, w: 90 }), [ring, setRing] = useState({ y: 0, h: 96 });
@@ -97,8 +100,11 @@ export default function VipPricing({ sale: rawSale = null, canAfford, busy, acti
       {owned
         ? <button className="u056-cta" type="button" disabled>Bạn đã có VIP trọn đời 👑</button>
         : enough
-          ? <button className="u056-cta" type="button" disabled={busy} onClick={() => onBuy(selected)}>{active ? 'Gia hạn' : 'Mua'} VIP {selected.label} · {vnd(price(selected))}</button>
-          : <button className="u056-cta alt" type="button" onClick={() => onTopup(selected)}>Nạp {vnd(price(selected))} để mua VIP {selected.label} →</button>}
+          ? <>
+              <button className="u056-cta" type="button" disabled={busy} onClick={() => onBuy(selected)}>{active ? 'Gia hạn' : 'Mua'} VIP {selected.label} bằng số dư ví · {vnd(price(selected))}</button>
+              <button type="button" disabled={busy} onClick={() => onPay(selected)} style={{ display: 'block', margin: '8px auto 0', background: 'none', border: 0, textDecoration: 'underline', fontSize: 13, fontWeight: 700, color: 'var(--ui-muted)', cursor: 'pointer' }}>Hoặc thanh toán bằng chuyển khoản</button>
+            </>
+          : <button className="u056-cta" type="button" disabled={busy} onClick={() => onPay(selected)}>{active ? 'Gia hạn' : 'Thanh toán'} VIP {selected.label} · {vnd(price(selected))}</button>}
     </div>
   );
 }
