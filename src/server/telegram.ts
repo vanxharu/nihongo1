@@ -46,10 +46,10 @@ let lastError = '';
 export const telegramLastError = () => lastError;
 
 /** Gửi tới mọi chat id (phân cách bằng dấu phẩy). Trả true nếu ít nhất một nơi nhận được. */
-export async function sendTelegram(text: string): Promise<boolean> {
+export async function sendTelegram(text: string, extra: Record<string, unknown> = {}): Promise<boolean> {
   if (!telegramConfigured()) return false;
   const chats = telegramChatIds();
-  const results = await Promise.all(chats.map(chat_id => tg('sendMessage', { chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true })
+  const results = await Promise.all(chats.map(chat_id => tg('sendMessage', { chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true, ...extra })
     .then(j => { if (!j?.ok) { lastError = `${chat_id}: ${j?.description || 'Telegram không trả lời'}`; console.warn('[telegram]', lastError); } return !!j?.ok; })
     .catch(e => { lastError = `${chat_id}: ${String(e?.message || e).slice(0, 120)}`; console.warn('[telegram]', lastError); return false; })));
   return results.some(Boolean);

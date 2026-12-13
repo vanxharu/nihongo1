@@ -77,3 +77,59 @@ test('remembers the chat id when none is configured yet', async () => {
   assert.deepEqual(log.remembered, ['42']);
   process.env.TELEGRAM_CHAT_ID = saved;
 });
+
+// ---- Duyệt nạp tiền bằng nút trong Telegram ----
+import { parseTopupCallback, handleTopupCallback, topupButtons, type TopupCallbackDeps } from '../src/server/topupTelegram';
+
+const topupDeps = (decideResult: any = { mailed: true, vipActivated: true }, status: any = null) => {
+  const log: any = { decided: [], answers: [], markups: [], edits: [] };
+  return { log, deps: <TopupCallbackDeps>{
+    decide: async (id, approve, by) => { log.decided.push({ id, approve, by }); return decideResult; },
+    status: async () => status,
+    answer: async (_id, text, alert) => { log.answers.push({ text, alert: !!alert }); },
+    editMarkup: async (_c, _m, markup) => { log.markups.push(markup); },
+    editText: async (_c, _m, text, entities) => { log.edits.push({ text, entities }); },
+  } };
+};
+const cq = (data: string, chat = 999) => ({ id: 'cb1', data, from: { first_name: 'Văn' }, message: { message_id: 5, chat: { id: chat }, text: '💸 Yêu cầu nạp tiền mới', entities: [{ type: 'bold', offset: 0, length: 5 }] } });
+
+test('topup callback data round-trips within 64 bytes', () => {
+  const kb = topupButtons('AbCdEfGhIjKlMnOpQrSt');
+  for (const b of kb.inline_keyboard[0]) assert.ok(Buffer.byteLength(b.callback_data) <= 64);
+  assert.deepEqual(parseTopupCallback('tp:a:AbC123'), { step: 'ask', approve: true, id: 'AbC123' });
+  assert.deepEqual(parseTopupCallback('tp:R:AbC123'), { step: 'do', approve: false, id: 'AbC123' });
+  assert.equal(parseTopupCallback('tp:x:1'), null);
+  assert.equal(parseTopupCallback('hello'), null);
+});
+
+test('first tap only asks for confirmation, nothing is credited', async () => {
+  const { log, deps: d } = topupDeps();
+  assert.equal(await handleTopupCallback(cq('tp:a:T1'), d), 'asked');
+  assert.equal(log.decided.length, 0);
+  assert.match(log.markups[0].inline_keyboard[0][0].callback_data, /^tp:A:T1$/);
+});
+
+test('confirm approves through decideTopup and edits the message, keeping formatting', async () => {
+  const { log, deps: d } = topupDeps();
+  assert.equal(await handleTopupCallback(cq('tp:A:T1'), d), 'approved');
+  assert.deepEqual(log.decided, [{ id: 'T1', approve: true, by: 'Telegram: Văn' }]);
+  assert.match(log.edits[0].text, /ĐÃ DUYỆT · Telegram: Văn .*VIP đã kích hoạt/s);
+  assert.equal(log.edits[0].entities.length, 1);
+});
+
+test('only admin chats may press, and a second press reports the existing result', async () => {
+  const a = topupDeps();
+  assert.equal(await handleTopupCallback(cq('tp:A:T1', 12345), a.deps), 'not-admin');
+  assert.equal(a.log.decided.length, 0);
+  const b = topupDeps({ error: 'Yêu cầu này đã được xử lý.' }, { status: 'approved', decidedBy: 'admin@x.vn', decidedAt: '2026-12-13T07:00:00Z' });
+  assert.equal(await handleTopupCallback(cq('tp:R:T1'), b.deps), 'error');
+  assert.match(b.log.edits[0].text, /ĐÃ DUYỆT · admin@x\.vn/);
+  assert.deepEqual(b.log.answers[0], { text: 'Yêu cầu này đã được xử lý.', alert: true });
+});
+
+test('webhook routes button presses to the callback handler', async () => {
+  const { deps: d } = deps();
+  const seen: any[] = [];
+  assert.equal(await handleTelegramUpdate({ callback_query: { id: 'x', data: 'tp:a:T1' } }, { ...d, callback: async c => { seen.push(c); return 'ok'; } }), 'ok');
+  assert.equal(seen.length, 1);
+});
