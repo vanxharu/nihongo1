@@ -39,8 +39,8 @@ export function giftLines(g: Gift): string[] {
 }
 export const giftText = (g: Gift) => giftLines(g).join(' · ');
 
-type GiftUser = { coins?: number; xpPoints?: number; isVip?: boolean | null; vipUntil?: string | null; hints?: number; streakFreezes?: number; ownedItems?: string[] };
-export type GiftPatch = { coins?: number; xpPoints?: number; isVip?: boolean; vipUntil?: string; vipNotified?: null; hints?: number; streakFreezes?: number; ownedItems?: string[] };
+type GiftUser = { coins?: number; xp?: number; isVip?: boolean | null; vipUntil?: string | null; hints?: number; streakFreezes?: number; ownedItems?: string[] };
+export type GiftPatch = { coins?: number; xp?: number; isVip?: boolean; vipUntil?: string; vipNotified?: null; hints?: number; streakFreezes?: number; ownedItems?: string[] };
 
 /**
  * Cộng quà vào hồ sơ (hàm thuần): trả patch Firestore và các món thật sự nhận được
@@ -49,8 +49,8 @@ export type GiftPatch = { coins?: number; xpPoints?: number; isVip?: boolean; vi
 export function applyGift(u: GiftUser, g: Gift, now = new Date()): { patch: GiftPatch; received: Gift } {
   const patch: GiftPatch = {}, received: Gift = {};
   if (g.yen) { patch.coins = (Number(u.coins) || 0) + g.yen; received.yen = g.yen; }
-  // EXP khả dụng (tiêu trong cửa hàng); tổng XP tính cấp không đổi.
-  if (g.exp) { patch.xpPoints = (Number(u.xpPoints) || 0) + g.exp; received.exp = g.exp; }
+  // Một số EXP duy nhất (xp): tính level, bảng xếp hạng tổng, mua Gợi ý lẻ. Không tính vào EXP tuần/tháng.
+  if (g.exp) { patch.xp = Math.min(10_000_000, (Number(u.xp) || 0) + g.exp); received.exp = g.exp; }
   const lifetimeAlready = !!u.isVip && u.vipUntil === LIFETIME;
   if ((g.vipLifetime || g.vipDays) && !lifetimeAlready) {
     patch.vipUntil = extendVip(u, g.vipLifetime ? 'lifetime' : g.vipDays!, now);

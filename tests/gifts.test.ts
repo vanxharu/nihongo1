@@ -16,11 +16,11 @@ test('gift: bỏ số rỗng / âm, kẹp giới hạn, không có gì thì lỗ
   assert.ok('error' in cleanGift({ yen: 0, items: [] }));
 });
 
-test('gift: cộng Yên, EXP khả dụng, ngày VIP nối tiếp hạn cũ', () => {
-  const u = { coins: 50, xpPoints: 10, isVip: true, vipUntil: '2026-12-20T00:00:00.000Z' };
+test('gift: cộng Yên, EXP (một số duy nhất), ngày VIP nối tiếp hạn cũ', () => {
+  const u = { coins: 50, xp: 10, isVip: true, vipUntil: '2026-12-20T00:00:00.000Z' };
   const { patch, received } = applyGift(u, { yen: 100, exp: 500, vipDays: 10 }, now);
   assert.equal(patch.coins, 150);
-  assert.equal(patch.xpPoints, 510);
+  assert.equal(patch.xp, 510);
   assert.equal(patch.vipUntil, '2026-12-30T00:00:00.000Z');
   assert.equal(patch.isVip, true);
   assert.deepEqual(received, { yen: 100, exp: 500, vipDays: 10 });
