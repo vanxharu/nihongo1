@@ -94934,7 +94934,7 @@ function registerAnnouncements(app2) {
     }
   });
 }
-var import_firestore3, anns, myReactionsDoc, settingsDoc, fail, LIST_LIMIT, COMMENT_LIMIT, toAnn, toComment, forPublic, settingsCache, listCache, dropCache, shortAvatar, displayName;
+var import_firestore3, anns, myReactionsDoc, settingsDoc, fail, LIST_LIMIT, COMMENT_LIMIT, toAnn, toComment, forPublic, settingsCache, listCache, dropCache, dropAnnouncementCache, shortAvatar, displayName;
 var init_announcements2 = __esm({
   "src/server/announcements.ts"() {
     import_firestore3 = require("firebase-admin/firestore");
@@ -94981,6 +94981,7 @@ var init_announcements2 = __esm({
     dropCache = () => {
       listCache = null;
     };
+    dropAnnouncementCache = dropCache;
     shortAvatar = (a) => {
       const s = String(a || "");
       return s.length <= 500 && /^(https:\/\/|\/avatars\/)/.test(s) ? s : "";
@@ -96383,6 +96384,7 @@ __export(billing_exports, {
   qrUrl: () => qrUrl,
   registerBilling: () => registerBilling,
   saleMailVars: () => saleMailVars,
+  setVipSale: () => setVipSale,
   topupStatus: () => topupStatus,
   untilText: () => untilText,
   vnd: () => vnd2
@@ -96406,6 +96408,10 @@ async function getVipSale() {
     }
   }
   return activeSale(saleCache.value);
+}
+async function setVipSale(sale) {
+  await saleDoc().set(sale);
+  saleCache = null;
 }
 function saleMailVars(sale) {
   if (!sale) return {};
@@ -97572,6 +97578,7 @@ async function topOf(tab, day, limit = TOP) {
   const snap = await users5().orderBy(boardField(tab, day), "desc").limit(limit + 30).select(...FIELDS).get();
   return snap.docs.map((d) => ({ ...d.data(), uid: d.data().uid || d.id })).filter((u) => !u.hideFromLeaderboard && scoreOf(u, tab, day) > 0).sort((a, b) => scoreOf(b, tab, day) - scoreOf(a, tab, day)).slice(0, limit);
 }
+var liveTop3 = async (kind, day = vnDate()) => (await topOf(kind, day, 3)).map((u) => ({ name: publicName(u), score: scoreOf(u, kind, day) }));
 var toEntry = (u, tab, day, rank, champions) => ({
   id: u.uid,
   rank,
@@ -97815,6 +97822,452 @@ async function takeOvertakeAlert(uid, day = vnDate()) {
 init_progressGuard();
 init_activityFeed();
 init_announcements2();
+
+// src/server/announcementSchedules.ts
+init_firebaseStore();
+init_auth();
+init_telegram();
+init_announcements2();
+init_billing();
+init_coupons();
+init_progressGuard();
+init_streak();
+init_vip();
+
+// src/data/changelog.ts
+var CHANGELOG = [
+  { date: "2026-12-14", kind: "better", text: "Th\u01B0\u1EDFng top b\u1EA3ng x\u1EBFp h\u1EA1ng tu\u1EA7n/th\xE1ng \u0111\u1ED5i th\xE0nh khung avatar ri\xEAng v\xE0 huy hi\u1EC7u (kh\xF4ng c\xF2n c\u1ED9ng EXP hay ng\xE0y VIP)", path: "/xep-hang" },
+  { date: "2026-12-14", kind: "new", text: "M\xE0n ch\xFAc m\u1EEBng to\xE0n m\xE0n h\xECnh m\u1ED7i khi b\u1EA1n l\xEAn level m\u1EDBi" },
+  { date: "2026-12-14", kind: "new", text: "B\u1EA3ng tin t\u1EF1 \u0111\u0103ng vinh danh top h\u1ECDc vi\xEAn tu\u1EA7n/th\xE1ng v\xE0 khuy\u1EBFn m\xE3i \u0111\u1ECBnh k\u1EF3" },
+  { date: "2026-12-13", kind: "new", text: "Trang ch\u1EE7 m\u1EDBi: b\u1EA3ng tin, nh\u1EADt k\xFD h\u1ECDc c\u1EE7a b\u1EA1n v\xE0 nh\u1EADt k\xFD c\u1EADp nh\u1EADt app" },
+  { date: "2026-12-13", kind: "better", text: 'S\u1ED5 tay t\u1EEB v\u1EF1ng g\u1ED9p ph\u1EA7n "C\u1EE7a t\xF4i" th\xE0nh m\u1ED9t trang hai tab', path: "/so-tay" },
+  { date: "2026-12-13", kind: "new", text: "\u0110\u1EBFm ng\u01B0\u1EE3c \u0111\u1EE3t gi\u1EA3m gi\xE1 VIP v\xE0 s\u1ED1 su\u1EA5t coupon c\xF2n l\u1EA1i", path: "/nang-cap" },
+  { date: "2026-12-13", kind: "better", text: "Thanh b\xEAn c\xF3 thanh ti\u1EBFn tr\xECnh l\xEAn c\u1EA5p" },
+  { date: "2026-12-13", kind: "new", text: "B\xE1o khi b\u1EA1n l\xEAn top 1\u20133 ho\u1EB7c b\u1ECB ng\u01B0\u1EDDi kh\xE1c v\u01B0\u1EE3t tr\xEAn b\u1EA3ng x\u1EBFp h\u1EA1ng", path: "/xep-hang" },
+  { date: "2026-12-13", kind: "better", text: "Furigana trong c\xE2u v\xED d\u1EE5 hi\u1EC7n m\xE0u xanh d\u1ECBu, d\u1EC5 \u0111\u1ECDc h\u01A1n" },
+  { date: "2026-12-13", kind: "new", text: "Th\xF4ng b\xE1o c\xF3 c\u1EA3m x\xFAc v\xE0 b\xECnh lu\u1EADn, giao di\u1EC7n Poko m\u1EDBi" },
+  { date: "2026-12-13", kind: "new", text: "N\xFAt G\u1EE3i \xFD khi l\xE0m b\xE0i: lo\u1EA1i 2 \u0111\xE1p \xE1n sai" },
+  { date: "2026-12-13", kind: "better", text: "G\u1ED9p XP v\xE0 EXP th\xE0nh m\u1ED9t s\u1ED1 EXP duy nh\u1EA5t" },
+  { date: "2026-12-13", kind: "fix", text: 'S\u1EEDa l\u1ED7i "Trang h\u1ECDc ch\u01B0a t\u1EA3i \u0111\u01B0\u1EE3c" sau m\u1ED7i l\u1EA7n c\u1EADp nh\u1EADt' },
+  { date: "2026-12-13", kind: "new", text: "Tab T\u1EEB v\u1EF1ng li\xEAn k\u1EBFt sang Kanji, Ng\u1EEF ph\xE1p, \u0110\u1ECDc hi\u1EC3u, Nghe ch\xE9p", path: "/tango" },
+  { date: "2026-12-13", kind: "new", text: "Gi\u1EDBi thi\u1EC7u b\u1EA1n b\xE8: nh\u1EADn hoa h\u1ED3ng 10%, b\u1EA1n \u0111\u01B0\u1EE3c gi\u1EA3m 10% VIP \u0111\u1EA7u", path: "/gioi-thieu" },
+  { date: "2026-12-13", kind: "new", text: "B\u1EA3ng x\u1EBFp h\u1EA1ng tu\u1EA7n, th\xE1ng, t\u1ED5ng v\xE0 chu\u1ED7i ng\xE0y, c\xF3 th\u01B0\u1EDFng top", path: "/xep-hang" },
+  { date: "2026-12-13", kind: "new", text: "M\xE3 gi\u1EA3m gi\xE1 VIP v\xE0 m\xE3 qu\xE0 t\u1EB7ng", path: "/nang-cap" },
+  { date: "2026-12-13", kind: "new", text: "Chat tr\u1EF1c ti\u1EBFp v\u1EDBi admin ngay tr\xEAn web (n\xFAt g\xF3c m\xE0n h\xECnh)" },
+  { date: "2026-12-13", kind: "new", text: "C\u1EEDa h\xE0ng EXP v\xE0 Y\xEAn, +EXP cho t\u1EEBng c\xE2u \u0111\xFAng" },
+  { date: "2026-12-10", kind: "better", text: "H\u1ED3 s\u01A1 h\u1ECDc t\u1EADp thi\u1EBFt k\u1EBF l\u1EA1i: th\u1EBB ti\u1EBFn \u0111\u1ED9, t\u1EF1 l\u01B0u", path: "/tai-khoan" }
+];
+
+// src/data/announcementTemplates.ts
+var ANNOUNCEMENT_TEMPLATES = [
+  {
+    id: "feature",
+    name: "T\xEDnh n\u0103ng m\u1EDBi",
+    pose: "hero",
+    kicker: "T\xCDNH N\u0102NG M\u1EDAI",
+    tone: "ink",
+    emoji: "\u2728",
+    title: "Poko v\u1EEBa m\u1EDF kho\xE1 m\u1ED9t t\xEDnh n\u0103ng m\u1EDBi!",
+    body: "M\u1EDBi nh\u1EA5t trong app: **{{feature|[t\xEAn t\xEDnh n\u0103ng]}}**.\n\n- [\u0110i\u1EC3m hay th\u1EE9 nh\u1EA5t]\n- [\u0110i\u1EC3m hay th\u1EE9 hai]\n- [\u0110i\u1EC3m hay th\u1EE9 ba]\n\nV\xE0o th\u1EED r\u1ED3i k\u1EC3 Poko nghe c\u1EA3m nh\u1EADn \u1EDF ph\u1EA7n b\xECnh lu\u1EADn nh\xE9!",
+    linkUrl: "/",
+    linkLabel: "Th\u1EED ngay"
+  },
+  {
+    id: "sale",
+    name: "Khuy\u1EBFn m\xE3i VIP",
+    pose: "fish",
+    kicker: "\u01AFU \u0110\xC3I",
+    tone: "red",
+    emoji: "\u{1F3F7}\uFE0F",
+    title: "Gi\u1EA3m {{percent|[30]}}% t\u1EA5t c\u1EA3 g\xF3i VIP, ch\u1EC9 \u0111\u1EBFn {{sale_end_day|[ng\xE0y]}}!",
+    body: "Poko v\u1EEBa c\xE2u \u0111\u01B0\u1EE3c m\u1ED9t con c\xE1 to: **gi\u1EA3m {{percent|[30]}}%** cho m\u1ECDi g\xF3i VIP.\n\n{{sale_prices|- M\u1EDF kho\xE1 \u0111\u1EC1 thi JLPT, Shadowing, Kaiwa AI}}\n- \u01AFu \u0111\xE3i k\u1EBFt th\xFAc l\xFAc **{{sale_until|[gi\u1EDD, ng\xE0y]}}**\n- Nh\u1EADp th\xEAm m\xE3 **{{coupon|}}**: {{coupon_offer|}}\n\nH\u1EBFt gi\u1EDD l\xE0 gi\xE1 v\u1EC1 nh\u01B0 c\u0169, \u0111\u1EEBng \u0111\u1EC3 Poko \u0103n m\u1EA5t con c\xE1 n\xE0y.",
+    linkUrl: "/nang-cap",
+    linkLabel: "N\xE2ng c\u1EA5p VIP",
+    pinned: true,
+    sale: true
+  },
+  {
+    id: "maintenance",
+    name: "B\u1EA3o tr\xEC h\u1EC7 th\u1ED1ng",
+    pose: "flat",
+    kicker: "B\u1EA2O TR\xCC",
+    tone: "yellow",
+    emoji: "\u{1F6E0}\uFE0F",
+    title: "App b\u1EA3o tr\xEC l\xFAc [gi\u1EDD] ng\xE0y {{tomorrow|[ng\xE0y]}}",
+    body: "Poko c\u1EA7n n\u1EB1m ngh\u1EC9 m\u1ED9t ch\xFAt \u0111\u1EC3 n\xE2ng c\u1EA5p m\xE1y ch\u1EE7.\n\n- Th\u1EDDi gian: **[gi\u1EDD b\u1EAFt \u0111\u1EA7u] \u2013 [gi\u1EDD k\u1EBFt th\xFAc]**, ng\xE0y {{tomorrow|[ng\xE0y]}}\n- Trong l\xFAc n\xE0y app c\xF3 th\u1EC3 kh\xF4ng v\xE0o \u0111\u01B0\u1EE3c ho\u1EB7c kh\xF4ng l\u01B0u ti\u1EBFn \u0111\u1ED9\n\nB\u1EA1n \xF4n b\xE0i tr\u01B0\u1EDBc gi\u1EDD b\u1EA3o tr\xEC nh\xE9. Xin l\u1ED7i v\xEC s\u1EF1 b\u1EA5t ti\u1EC7n!"
+  },
+  {
+    id: "event",
+    name: "S\u1EF1 ki\u1EC7n / th\u1EED th\xE1ch",
+    pose: "ikuzo",
+    kicker: "S\u1EF0 KI\u1EC6N",
+    tone: "red",
+    emoji: "\u{1F3C6}",
+    title: "Th\u1EED th\xE1ch [7] ng\xE0y h\u1ECDc li\xEAn t\u1EE5c b\u1EAFt \u0111\u1EA7u!",
+    body: 'T\u1EEB **{{event_start|[ng\xE0y b\u1EAFt \u0111\u1EA7u]}}** \u0111\u1EBFn **{{event_end|[ng\xE0y k\u1EBFt th\xFAc]}}**, h\u1ECDc m\u1ED7i ng\xE0y \u0111\u1EC3 gi\u1EEF chu\u1ED7i.\n\n- Ho\xE0n th\xE0nh \u0111\u1EE7 [7] ng\xE0y: nh\u1EADn **[ph\u1EA7n th\u01B0\u1EDFng]**\n- Top b\u1EA3ng x\u1EBFp h\u1EA1ng tu\u1EA7n: th\xEAm **[ph\u1EA7n th\u01B0\u1EDFng]**\n\nB\xECnh lu\u1EADn "Ikuzo!" \u0111\u1EC3 Poko bi\u1EBFt b\u1EA1n tham gia nh\xE9.',
+    linkUrl: "/",
+    linkLabel: "Tham gia ngay"
+  },
+  {
+    id: "tip",
+    name: "M\u1EB9o h\u1ECDc",
+    pose: "reading",
+    kicker: "M\u1EB8O H\u1ECCC",
+    tone: "ink",
+    emoji: "\u{1F4A1}",
+    title: "M\u1EB9o nh\u1EDB t\u1EEB v\u1EF1ng l\xE2u h\u01A1n g\u1EA5p \u0111\xF4i",
+    body: "Poko v\u1EEBa \u0111\u1ECDc \u0111\u01B0\u1EE3c m\u1ED9t m\u1EB9o hay:\n\n- **\xD4n \u0111\xFAng l\xFAc s\u1EAFp qu\xEAn**: l\xE0m th\u1EBB \u0111\u1EBFn h\u1EA1n m\u1ED7i ng\xE0y thay v\xEC h\u1ECDc d\u1ED3n\n- **\u0110\u1EB7t c\xE2u v\u1EDBi t\u1EEB m\u1EDBi**: nh\u1EDB theo ng\u1EEF c\u1EA3nh l\xE2u h\u01A1n nh\u1EDB ngh\u0129a tr\u01A1n\n- **\u0110\u1ECDc to l\xEAn**: v\u1EEBa nh\u1EDB m\u1EB7t ch\u1EEF v\u1EEBa nh\u1EDB c\xE1ch \u0111\u1ECDc\n\nB\u1EA1n c\xF3 m\u1EB9o n\xE0o hay h\u01A1n? Chia s\u1EBB \u1EDF b\xECnh lu\u1EADn nh\xE9!",
+    linkUrl: "/tango",
+    linkLabel: "\xD4n t\u1EEB v\u1EF1ng"
+  },
+  {
+    id: "holiday",
+    name: "Ch\xFAc m\u1EEBng ng\xE0y l\u1EC5",
+    pose: "yatta",
+    kicker: "CH\xDAC M\u1EEANG",
+    tone: "red",
+    emoji: "\u{1F389}",
+    title: "Ch\xFAc m\u1EEBng {{holiday|[ng\xE0y l\u1EC5]}}! \u{1F38A}",
+    body: "C\u1EA3 nh\xE0 PokoNihongo ch\xFAc b\u1EA1n m\u1ED9t d\u1ECBp {{holiday|[ng\xE0y l\u1EC5]}} th\u1EADt vui v\xE0 nhi\u1EC1u s\u1EE9c kho\u1EBB.\n\nNgh\u1EC9 l\u1EC5 v\u1EABn nh\u1EDB \xF4n v\xE0i th\u1EBB cho chu\u1ED7i kh\xF4ng \u0111\u1EE9t nh\xE9. Poko v\u1EABn \u1EDF \u0111\xE2y ch\u1EDD b\u1EA1n!\n\n**{{holiday_greet|\u660E\u3051\u307E\u3057\u3066\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01}}**"
+  },
+  {
+    id: "jlpt",
+    name: "Nh\u1EAFc l\u1ECBch thi JLPT",
+    pose: "ganbaru",
+    kicker: "JLPT",
+    tone: "ink",
+    emoji: "\u{1F4DD}",
+    title: "C\xF2n {{jlpt_days|[30]}} ng\xE0y n\u1EEFa l\xE0 thi JLPT!",
+    body: "K\u1EF3 thi JLPT ng\xE0y **{{jlpt_date|[ng\xE0y thi]}}** \u0111ang \u0111\u1EBFn g\u1EA7n.\n\n- M\u1ED7i ng\xE0y l\xE0m 1 \u0111\u1EC1 luy\u1EC7n thi \u0111\u1EC3 quen \xE1p l\u1EF1c th\u1EDDi gian\n- \xD4n l\u1EA1i ng\u1EEF ph\xE1p v\xE0 kanji hay sai\n- Ng\u1EE7 \u0111\u1EE7 gi\u1EA5c tr\u01B0\u1EDBc ng\xE0y thi\n\n\u304C\u3093\u3070\u3063\u3066\uFF01Poko tin b\u1EA1n l\xE0m \u0111\u01B0\u1EE3c.",
+    linkUrl: "/jlpt",
+    linkLabel: "Luy\u1EC7n \u0111\u1EC1 ngay"
+  },
+  {
+    id: "fixed",
+    name: "\u0110\xE3 s\u1EEDa l\u1ED7i",
+    pose: "back",
+    kicker: "\u0110\xC3 S\u1EECA L\u1ED6I",
+    tone: "soft",
+    emoji: "\u{1F527}",
+    title: "L\u1ED7i [t\xEAn l\u1ED7i] \u0111\xE3 \u0111\u01B0\u1EE3c s\u1EEDa",
+    body: "C\u1EA3m \u01A1n c\xE1c b\u1EA1n \u0111\xE3 b\xE1o l\u1ED7i cho Poko!\n\n- **L\u1ED7i:** [m\xF4 t\u1EA3 ng\u1EAFn]\n- **\u0110\xE3 s\u1EEDa l\xFAc:** {{now|[gi\u1EDD, ng\xE0y]}}\n\nN\u1EBFu b\u1EA1n v\u1EABn g\u1EB7p l\u1ED7i, t\u1EA3i l\u1EA1i trang ho\u1EB7c nh\u1EAFn admin qua n\xFAt chat g\xF3c m\xE0n h\xECnh nh\xE9."
+  },
+  {
+    id: "honor",
+    name: "Vinh danh h\u1ECDc vi\xEAn",
+    pose: "music",
+    kicker: "VINH DANH",
+    tone: "yellow",
+    emoji: "\u{1F31F}",
+    title: "Ch\xFAc m\u1EEBng top h\u1ECDc vi\xEAn {{ky|tu\u1EA7n n\xE0y}}!",
+    body: "Poko xin v\u1ED7 c\xE1nh ch\xFAc m\u1EEBng nh\u1EEFng b\u1EA1n ch\u0103m nh\u1EA5t {{ky|tu\u1EA7n n\xE0y}}:\n\n{{top_list|- \u{1F947} **[T\xEAn]** \u2013 [\u0111i\u1EC3m] EXP\n- \u{1F948} **[T\xEAn]** \u2013 [\u0111i\u1EC3m] EXP\n- \u{1F949} **[T\xEAn]** \u2013 [\u0111i\u1EC3m] EXP}}\n\n{{ky_next|Tu\u1EA7n sau}} c\xF3 t\xEAn b\u1EA1n kh\xF4ng? B\u1EAFt \u0111\u1EA7u t\u1EEB h\xF4m nay nh\xE9!",
+    linkUrl: "/xep-hang",
+    linkLabel: "Xem b\u1EA3ng x\u1EBFp h\u1EA1ng",
+    board: true
+  },
+  {
+    id: "feedback",
+    name: "Xin g\xF3p \xFD",
+    pose: "question",
+    kicker: "G\xD3P \xDD",
+    tone: "soft",
+    emoji: "\u{1F4AC}",
+    title: "B\u1EA1n mu\u1ED1n Poko l\xE0m th\xEAm g\xEC?",
+    body: "Poko \u0111ang l\xEAn k\u1EBF ho\u1EA1ch cho th\xE1ng t\u1EDBi v\xE0 mu\u1ED1n nghe \xFD b\u1EA1n.\n\n- B\u1EA1n th\xEDch nh\u1EA5t ph\u1EA7n n\xE0o c\u1EE7a app?\n- Ph\u1EA7n n\xE0o c\xF2n kh\xF3 d\xF9ng?\n- B\u1EA1n mong c\xF3 th\xEAm t\xEDnh n\u0103ng g\xEC?\n\nTr\u1EA3 l\u1EDDi ngay \u1EDF ph\u1EA7n b\xECnh lu\u1EADn, Poko \u0111\u1ECDc h\u1EBFt t\u1EEBng c\xE1i!"
+  }
+];
+
+// src/data/announcementFill.ts
+init_vip();
+var TOKEN = /\{\{(\w+)(?:\|([^}]*))?\}\}/g;
+function fillTokens(text2, vars) {
+  const DROP = "\0";
+  const out = text2.replace(TOKEN, (_m, key, fallback) => {
+    const v = vars[key];
+    if (v === void 0) return fallback ?? `[${key}]`;
+    return v === "" ? DROP : v;
+  });
+  return out.split("\n").filter((line) => !line.includes(DROP)).join("\n");
+}
+var unfilled = (text2) => [...text2.matchAll(/\[[^\]\n]{1,40}\]/g)].map((m) => m[0]);
+var DAY3 = 864e5;
+var vnClock = (now) => new Date(now.getTime() + 7 * 36e5);
+var ymd = (d) => d.toISOString().slice(0, 10);
+var dm = (day) => `${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}`;
+var dmy = (day) => `${dm(day)}/${day.slice(0, 4)}`;
+var plus = (day, n) => ymd(new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY3));
+var daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+var WEEKDAYS = ["Ch\u1EE7 nh\u1EADt", "Th\u1EE9 2", "Th\u1EE9 3", "Th\u1EE9 4", "Th\u1EE9 5", "Th\u1EE9 6", "Th\u1EE9 7"];
+function nextJlpt(today) {
+  const firstSunday = (y2, m) => {
+    const d = new Date(Date.UTC(y2, m - 1, 1));
+    d.setUTCDate(1 + (7 - d.getUTCDay()) % 7);
+    return ymd(d);
+  };
+  const y = Number(today.slice(0, 4));
+  return [firstSunday(y, 7), firstSunday(y, 12), firstSunday(y + 1, 7)].find((d) => d >= today);
+}
+var SOLAR = [
+  ["01-01", "T\u1EBFt D\u01B0\u01A1ng l\u1ECBch", "\u660E\u3051\u307E\u3057\u3066\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
+  ["02-14", "L\u1EC5 T\xECnh nh\xE2n", "\u30CF\u30C3\u30D4\u30FC\u30D0\u30EC\u30F3\u30BF\u30A4\u30F3\uFF01"],
+  ["03-08", "Qu\u1ED1c t\u1EBF Ph\u1EE5 n\u1EEF 8/3", "\u3044\u3064\u3082\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
+  ["04-30", "ng\xE0y Gi\u1EA3i ph\xF3ng mi\u1EC1n Nam 30/4", "\u3088\u3044\u9023\u4F11\u3092\uFF01"],
+  ["05-01", "Qu\u1ED1c t\u1EBF Lao \u0111\u1ED9ng 1/5", "\u304A\u75B2\u308C\u3055\u307E\u3067\u3059\uFF01"],
+  ["06-01", "Qu\u1ED1c t\u1EBF Thi\u1EBFu nhi 1/6", "\u3053\u3069\u3082\u306E\u65E5\u304A\u3081\u3067\u3068\u3046\uFF01"],
+  ["09-02", "Qu\u1ED1c kh\xE1nh 2/9", "\u3088\u3044\u9023\u4F11\u3092\uFF01"],
+  ["10-20", "Ph\u1EE5 n\u1EEF Vi\u1EC7t Nam 20/10", "\u3044\u3064\u3082\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
+  ["11-20", "Nh\xE0 gi\xE1o Vi\u1EC7t Nam 20/11", "\u5148\u751F\u3001\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
+  ["12-25", "Gi\xE1ng sinh", "\u30E1\u30EA\u30FC\u30AF\u30EA\u30B9\u30DE\u30B9\uFF01"]
+];
+var TET = ["2027-02-06", "2028-01-26", "2029-02-13", "2030-02-03", "2031-01-23"];
+function nextHoliday(today) {
+  const y = Number(today.slice(0, 4));
+  const all = [
+    ...[y, y + 1].flatMap((yy) => SOLAR.map(([md, name, greet]) => ({ day: `${yy}-${md}`, name, greet }))),
+    ...TET.map((day) => ({ day, name: `T\u1EBFt Nguy\xEAn \u0111\xE1n ${day.slice(0, 4)}`, greet: "\u660E\u3051\u307E\u3057\u3066\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01" }))
+  ].filter((h) => h.day >= today).sort((a, b) => a.day.localeCompare(b.day));
+  return all[0];
+}
+function dateVars(now) {
+  const today = ymd(vnClock(now));
+  const jlpt = nextJlpt(today), h = nextHoliday(today);
+  const time = vnClock(now).toISOString().slice(11, 16);
+  return {
+    today: dmy(today),
+    now: `${time}, ${dmy(today)}`,
+    tomorrow: dmy(plus(today, 1)),
+    jlpt_date: dmy(jlpt),
+    jlpt_days: String(Math.round((Date.parse(jlpt) - Date.parse(today)) / DAY3)),
+    holiday: h.name,
+    holiday_greet: h.greet,
+    event_start: dm(today),
+    event_end: dmy(plus(today, 6))
+  };
+}
+var monthDay = (y, m, d) => Math.min(d, daysInMonth(y, m));
+function dueNow(r, now) {
+  const vn = vnClock(now);
+  if (vn.getUTCHours() !== r.hour) return null;
+  if (r.freq === "weekly") return vn.getUTCDay() === r.at ? ymd(vn) : null;
+  return vn.getUTCDate() === monthDay(vn.getUTCFullYear(), vn.getUTCMonth() + 1, r.at) ? ymd(vn) : null;
+}
+function windowEnd(r, start) {
+  const end = r.until ?? r.at;
+  let day;
+  if (r.freq === "weekly") {
+    const dow = (/* @__PURE__ */ new Date(`${start}T00:00:00Z`)).getUTCDay();
+    day = plus(start, (end - dow + 7) % 7);
+  } else {
+    let y = Number(start.slice(0, 4)), m = Number(start.slice(5, 7));
+    const sd = Number(start.slice(8, 10));
+    if (monthDay(y, m, end) < sd) {
+      m++;
+      if (m > 12) {
+        m = 1;
+        y++;
+      }
+    }
+    day = `${y}-${String(m).padStart(2, "0")}-${String(monthDay(y, m, end)).padStart(2, "0")}`;
+  }
+  return (/* @__PURE__ */ new Date(`${day}T23:59:59+07:00`)).toISOString();
+}
+function nextRun(r, now) {
+  const base = Math.floor(now.getTime() / 36e5) * 36e5;
+  for (let i = 1; i <= 24 * 32; i++) {
+    const t = new Date(base + i * 36e5);
+    if (dueNow(r, t)) return t.toISOString();
+  }
+  return "";
+}
+function describeRule(r) {
+  const when = r.freq === "weekly" ? `${WEEKDAYS[r.at]} h\xE0ng tu\u1EA7n` : `ng\xE0y ${r.at} h\xE0ng th\xE1ng`;
+  const end = r.until === void 0 ? "" : r.freq === "weekly" ? ` \u0111\u1EBFn h\u1EBFt ${WEEKDAYS[r.until]}` : ` \u0111\u1EBFn h\u1EBFt ng\xE0y ${r.until}`;
+  return `${when[0].toUpperCase()}${when.slice(1)}, ${r.hour}h${end}`;
+}
+function cleanRule(raw, withEnd) {
+  const freq = raw?.freq === "weekly" || raw?.freq === "monthly" ? raw.freq : null;
+  if (!freq) return null;
+  const max = freq === "weekly" ? 6 : 31, min = freq === "weekly" ? 0 : 1;
+  const int = (v, lo, hi) => Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi ? Number(v) : null;
+  const at = int(raw.at, min, max), hour = int(raw.hour, 0, 23), until = withEnd ? int(raw.until, min, max) : null;
+  if (at === null || hour === null || withEnd && until === null) return null;
+  return { freq, at, hour, ...withEnd && { until } };
+}
+var vndText = (n) => `${Math.round(n).toLocaleString("vi-VN")} \u20AB`;
+function saleFillVars(sale, now = /* @__PURE__ */ new Date()) {
+  const s = activeSale(sale, now);
+  if (!s) return {};
+  return {
+    percent: String(s.percent),
+    sale_until: saleUntilText(s.until),
+    sale_end_day: dmy(ymd(vnClock(new Date(s.until)))),
+    sale_prices: VIP_PLANS.map((p) => `- VIP ${p.label}: ${vndText(p.priceVnd)} \u2192 **${vndText(salePlan(p, s, now).priceVnd)}**`).join("\n")
+  };
+}
+
+// src/server/announcementSchedules.ts
+var schedules = () => firebaseDb().collection("announcement_schedules");
+var fail6 = (res, status, error) => res.status(status).json({ success: false, error });
+var MEDALS = ["\u{1F947}", "\u{1F948}", "\u{1F949}"];
+async function boardVars(board, today) {
+  const prev = board === "week" ? previousWeekKey(today) : previousMonthKey(today);
+  const settled = (await firebaseDb().collection("leaderboard_rewards").doc(`${board}-${prev}`).get().catch(() => null))?.data();
+  const winners = settled?.winners?.length ? settled.winners : [];
+  const rows = winners.length ? winners : (await liveTop3(board, today)).map((w, i) => ({ ...w, rank: i + 1 }));
+  const dow = ((/* @__PURE__ */ new Date(`${today}T00:00:00Z`)).getUTCDay() + 6) % 7, monday = addDays(today, -dow);
+  const ky = board === "week" ? winners.length ? `tu\u1EA7n qua (${dm(addDays(monday, -7))}\u2013${dm(addDays(monday, -1))})` : `tu\u1EA7n n\xE0y (${dm(monday)}\u2013${dm(addDays(monday, 6))})` : winners.length ? `th\xE1ng ${Number(prev.slice(5))}/${prev.slice(0, 4)}` : `th\xE1ng ${Number(today.slice(5, 7))}/${today.slice(0, 4)}`;
+  const out = { ky, ky_next: board === "week" ? winners.length ? "Tu\u1EA7n n\xE0y" : "Tu\u1EA7n sau" : winners.length ? "Th\xE1ng n\xE0y" : "Th\xE1ng sau" };
+  if (rows.length) out.top_list = rows.map((w) => `- ${MEDALS[w.rank - 1]} **${w.name}** \u2013 ${Number(w.score).toLocaleString("vi-VN")} EXP${winners.length ? ` (th\u01B0\u1EDFng ${rewardText(board, w.rank)})` : ""}`).join("\n");
+  return out;
+}
+async function couponVars(now) {
+  const list = (await coupons().where("announce", "==", true).get().catch(() => null))?.docs.map((d) => d.data()) || [];
+  const c = list.filter((c2) => c2.active !== false && !c2.newUsersOnly && (!c2.expiresAt || Date.parse(c2.expiresAt) > now.getTime()) && (c2.maxUses == null || (Number(c2.used) || 0) < c2.maxUses)).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))[0];
+  return c ? { coupon: c.code, coupon_offer: describeCoupon(c) } : { coupon: "", coupon_offer: "" };
+}
+async function announcementVars(opts = {}) {
+  const now = opts.now || /* @__PURE__ */ new Date(), today = vnDate(now);
+  const sale = opts.sale !== void 0 ? activeSale(opts.sale, now) : await getVipSale();
+  const feature = CHANGELOG.find((e) => e.kind === "new")?.text;
+  const [board, coupon] = await Promise.all([boardVars(opts.board || "week", today), couponVars(now)]);
+  return { ...dateVars(now), ...feature && { feature }, ...saleFillVars(sale, now), ...coupon, ...board };
+}
+var toSchedule = (d) => ({ id: d.id, ...d.data() });
+var templateName = (id) => ANNOUNCEMENT_TEMPLATES.find((t) => t.id === id)?.name || "Th\xF4ng b\xE1o";
+async function render(s, now, sale) {
+  const vars = await announcementVars({ board: s.board, now, ...sale !== void 0 && { sale } });
+  const title = fillTokens(String(s.post.title || ""), vars), body = fillTokens(String(s.post.body || ""), vars);
+  return { title, body, missing: [.../* @__PURE__ */ new Set([...unfilled(title), ...unfilled(body)])] };
+}
+async function runAnnouncementSchedules(now = /* @__PURE__ */ new Date()) {
+  const out = {};
+  const list = (await schedules().get()).docs.map(toSchedule);
+  for (const s of list) {
+    const label = `${templateName(s.templateId)} \xB7 ${describeRule(s.rule)}`;
+    if (s.lastPostId && s.saleUntil && !s.ended && Date.parse(s.saleUntil) <= now.getTime()) {
+      try {
+        const ref2 = firebaseDb().collection("announcements").doc(s.lastPostId), doc3 = await ref2.get();
+        if (doc3.exists) await ref2.update({ pinned: false, popup: false, title: `(\u0110\xE3 k\u1EBFt th\xFAc) ${String(doc3.data()?.title || "")}`.slice(0, 120), updatedAt: Date.now() });
+        await schedules().doc(s.id).update({ ended: true });
+        dropAnnouncementCache();
+        out[s.id] = "h\u1EBFt \u0111\u1EE3t: \u0111\xE3 b\u1ECF ghim";
+        await notifyAdmin("\u{1F3C1} H\u1EBFt \u0111\u1EE3t khuy\u1EBFn m\xE3i \u0111\u1ECBnh k\u1EF3", { "L\u1ECBch": label, "B\xE0i": "\u0111\xE3 b\u1ECF ghim, t\u1EAFt c\u1EEDa s\u1ED5" }).catch(() => {
+        });
+      } catch (e) {
+        out[s.id] = `l\u1ED7i k\u1EBFt th\xFAc: ${String(e?.message || e).slice(0, 80)}`;
+      }
+    }
+    const due = s.on ? dueNow(s.rule, now) : null;
+    if (!due || s.lastRun === due) continue;
+    const ref = schedules().doc(s.id);
+    const claimed = await firebaseDb().runTransaction(async (tx) => {
+      const cur = (await tx.get(ref)).data();
+      if (!cur || cur.lastRun === due) return false;
+      tx.update(ref, { lastRun: due });
+      return true;
+    });
+    if (!claimed) continue;
+    try {
+      let sale;
+      if (s.percent) {
+        const running = await getVipSale();
+        const until = windowEnd(s.rule, due);
+        if (running && running.until !== until) {
+          out[s.id] = "b\u1ECF qua: \u0111ang c\xF3 \u0111\u1EE3t gi\u1EA3m gi\xE1 kh\xE1c";
+          await notifyAdmin("\u26A0\uFE0F L\u1ECBch khuy\u1EBFn m\xE3i kh\xF4ng ch\u1EA1y", { "L\u1ECBch": label, "L\xFD do": `\u0111ang c\xF3 \u0111\u1EE3t gi\u1EA3m ${running.percent}% \u0111\u1EBFn ${saleUntilText(running.until)}` }).catch(() => {
+          });
+          continue;
+        }
+        sale = { percent: s.percent, until };
+      }
+      const r = await render(s, now, sale);
+      if (r.missing.length) {
+        out[s.id] = `b\u1ECF qua: ch\u01B0a \u0111i\u1EC1n ${r.missing.join(", ")}`;
+        await notifyAdmin("\u26A0\uFE0F L\u1ECBch th\xF4ng b\xE1o kh\xF4ng \u0111\u0103ng", { "L\u1ECBch": label, "Thi\u1EBFu s\u1ED1 li\u1EC7u": r.missing.join(", ") }).catch(() => {
+        });
+        continue;
+      }
+      if (sale) await setVipSale({ ...sale, by: "l\u1ECBch khuy\u1EBFn m\xE3i" });
+      const id = await postAnnouncement({ ...s.post, title: r.title, body: r.body }, "l\u1ECBch t\u1EF1 \u0111\u1ED9ng");
+      await ref.update({ lastPostId: id, ...sale ? { saleUntil: sale.until, ended: false } : {} });
+      out[s.id] = `\u0111\xE3 \u0111\u0103ng ${id}`;
+      await notifyAdmin("\u{1F4E2} \u0110\xE3 t\u1EF1 \u0111\u0103ng th\xF4ng b\xE1o", { "L\u1ECBch": label, "Ti\xEAu \u0111\u1EC1": r.title, ...sale && { "Gi\u1EA3m gi\xE1": `${sale.percent}% \u0111\u1EBFn ${saleUntilText(sale.until)} (mail t\u1EF1 g\u1EEDi)` } }).catch(() => {
+      });
+    } catch (e) {
+      out[s.id] = `l\u1ED7i: ${String(e?.message || e).slice(0, 80)}`;
+      await ref.update({ lastRun: null }).catch(() => {
+      });
+    }
+  }
+  return out;
+}
+function registerAnnouncementSchedules(app2) {
+  app2.get("/api/admin/announcements/vars", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      res.json({ success: true, vars: await announcementVars({ board: req.query.board === "month" ? "month" : "week" }) });
+    } catch (e) {
+      console.error("[announcement vars]", e);
+      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c s\u1ED1 li\u1EC7u.");
+    }
+  });
+  app2.get("/api/admin/announcement-schedules", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const now = /* @__PURE__ */ new Date();
+      const list = (await schedules().orderBy("createdAt", "desc").get()).docs.map(toSchedule);
+      const out = await Promise.all(list.map(async (s) => {
+        const next = nextRun(s.rule, now);
+        const sale = s.percent && next ? { percent: s.percent, until: windowEnd(s.rule, ymd(vnClock(new Date(next)))) } : void 0;
+        const preview = await render(s, next ? new Date(next) : now, sale);
+        return { ...s, name: templateName(s.templateId), when: describeRule(s.rule), next, preview };
+      }));
+      res.json({ success: true, schedules: out });
+    } catch (e) {
+      console.error("[announcement schedules]", e);
+      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch \u0111\u0103ng.");
+    }
+  });
+  app2.post("/api/admin/announcement-schedules", requireAuth, requireAdmin, async (req, res) => {
+    const b = req.body || {};
+    const percent = b.percent === void 0 || b.percent === null || b.percent === "" ? 0 : Math.round(Number(b.percent));
+    if (percent && !(percent >= 1 && percent <= 90)) return fail6(res, 400, "Gi\u1EA3m gi\xE1 t\u1EEB 1 \u0111\u1EBFn 90%.");
+    const rule = cleanRule(b.rule, !!percent);
+    if (!rule) return fail6(res, 400, percent ? "Ch\u1ECDn ng\xE0y b\u1EAFt \u0111\u1EA7u, ng\xE0y k\u1EBFt th\xFAc v\xE0 gi\u1EDD \u0111\u0103ng." : "Ch\u1ECDn l\u1ECBch l\u1EB7p l\u1EA1i v\xE0 gi\u1EDD \u0111\u0103ng.");
+    const parsed = parseAnnouncementInput(b.post);
+    if ("error" in parsed) return fail6(res, 400, parsed.error);
+    const row = {
+      templateId: String(b.templateId || "").slice(0, 40),
+      rule,
+      board: b.board === "month" ? "month" : "week",
+      percent,
+      post: { ...parsed.value, boostTotal: Math.max(0, Math.round(Number(b.post?.boostTotal) || 0)) },
+      on: b.on !== false
+    };
+    try {
+      if (typeof b.id === "string" && b.id) await schedules().doc(b.id).set(row, { merge: true });
+      else await schedules().add({ ...row, createdAt: Date.now(), by: req.dbUser.email || req.dbUser.uid });
+      res.json({ success: true });
+    } catch (e) {
+      console.error("[announcement schedule save]", e);
+      fail6(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c l\u1ECBch.");
+    }
+  });
+  app2.post("/api/admin/announcement-schedules/:id/toggle", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      await schedules().doc(String(req.params.id)).update({ on: req.body?.on === true });
+      res.json({ success: true });
+    } catch {
+      fail6(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c.");
+    }
+  });
+  app2.post("/api/admin/announcement-schedules/:id/delete", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      await schedules().doc(String(req.params.id)).delete();
+      res.json({ success: true });
+    } catch {
+      fail6(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c l\u1ECBch.");
+    }
+  });
+}
 
 // src/server/gifts.ts
 var import_firestore7 = require("firebase-admin/firestore");
@@ -98390,6 +98843,12 @@ function registerMailEvents(app2, wordLabel) {
     } catch (e) {
       out.leaderboard = { error: String(e?.message || e).slice(0, 120) };
     }
+    try {
+      const a = await runAnnouncementSchedules();
+      if (Object.keys(a).length) out.announcements = a;
+    } catch (e) {
+      out.announcements = { error: String(e?.message || e).slice(0, 120) };
+    }
     const batch = new MailBatch(), ran = [], crashed = {};
     let left = false;
     for (const job of jobs) {
@@ -98587,7 +99046,7 @@ Qu\xE0 \u0111\xE3 v\xE0o t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n, m\u1EDF C\u1EEDa h
 var users8 = () => firebaseDb().collection("app_users");
 var gifts = () => firebaseDb().collection("gifts");
 var ledger3 = () => firebaseDb().collection("wallet_tx");
-var fail6 = (res, status, error) => res.status(status).json({ success: false, error });
+var fail7 = (res, status, error) => res.status(status).json({ success: false, error });
 var MAIL_CONCURRENCY2 = 5;
 var LEASE_MS = 7e4;
 var MAIL_LABEL = "Qu\xE0 t\u1EB7ng";
@@ -98734,7 +99193,7 @@ function registerGifts(app2) {
       const snap = await users8().select("email", "name", "username", "memberCode", "isVip").get();
       res.json({ success: true, users: snap.docs.map((d) => ({ uid: d.id, ...d.data() })) });
     } catch {
-      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c danh s\xE1ch h\u1ECDc vi\xEAn.");
+      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c danh s\xE1ch h\u1ECDc vi\xEAn.");
     }
   });
   app2.get("/api/admin/gifts", requireAuth, requireAdmin, async (_req, res) => {
@@ -98742,21 +99201,21 @@ function registerGifts(app2) {
       const snap = await gifts().orderBy("createdAt", "desc").limit(30).get();
       res.json({ success: true, gifts: snap.docs.map(jobView) });
     } catch {
-      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED t\u1EB7ng qu\xE0.");
+      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED t\u1EB7ng qu\xE0.");
     }
   });
   app2.post("/api/admin/gifts", requireAuth, requireAdmin, async (req, res) => {
     const started = Date.now();
     const target = req.body?.target === "all" ? "all" : "one";
     const parsed = cleanGift(req.body?.gift);
-    if ("error" in parsed) return fail6(res, 400, parsed.error);
+    if ("error" in parsed) return fail7(res, 400, parsed.error);
     const message = cleanText(req.body?.message, MAX_GIFT_MESSAGE);
     try {
       let recipient = "";
       const uid = target === "one" ? String(req.body?.uid || "") : "";
       if (target === "one") {
         const u = uid ? (await users8().doc(uid).get()).data() : void 0;
-        if (!u) return fail6(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+        if (!u) return fail7(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
         recipient = [u.name, u.email].filter(Boolean).join(" \xB7 ") || uid;
       }
       const job = {
@@ -98780,14 +99239,14 @@ function registerGifts(app2) {
       res.json({ success: true, ...run });
     } catch (e) {
       console.error("[admin gifts]", e);
-      fail6(res, 503, `Kh\xF4ng t\u1EB7ng \u0111\u01B0\u1EE3c qu\xE0: ${String(e?.message || e).slice(0, 120)}`);
+      fail7(res, 503, `Kh\xF4ng t\u1EB7ng \u0111\u01B0\u1EE3c qu\xE0: ${String(e?.message || e).slice(0, 120)}`);
     }
   });
   app2.post("/api/admin/gifts/:id/continue", requireAuth, requireAdmin, async (req, res) => {
     try {
       res.json({ success: true, ...await runGiftJob(String(req.params.id)) });
     } catch (e) {
-      fail6(res, 503, `Kh\xF4ng ch\u1EA1y ti\u1EBFp \u0111\u01B0\u1EE3c: ${String(e?.message || e).slice(0, 120)}`);
+      fail7(res, 503, `Kh\xF4ng ch\u1EA1y ti\u1EBFp \u0111\u01B0\u1EE3c: ${String(e?.message || e).slice(0, 120)}`);
     }
   });
   app2.post("/api/user/gifts/seen", requireAuth, async (req, res) => {
@@ -98795,7 +99254,7 @@ function registerGifts(app2) {
       await users8().doc(req.dbUser.uid).update({ giftInbox: [] });
       res.json({ success: true });
     } catch {
-      fail6(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c.");
+      fail7(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c.");
     }
   });
 }
@@ -106134,6 +106593,7 @@ app.get("/api/exchange-rate", async (_req, res) => {
 registerBilling(app);
 registerActivityFeed(app);
 registerAnnouncements(app);
+registerAnnouncementSchedules(app);
 registerGifts(app);
 registerSupportChat(app);
 registerMailTemplates(app);
@@ -106171,29 +106631,29 @@ app.put("/api/admin/runtime-config", requireAuth, requireAdmin, async (req, res)
 });
 app.post("/api/admin/telegram/test", requireAuth, requireAdmin, async (req, res) => {
   const by = req.user?.email || "admin";
-  const fail7 = (error) => res.json({ success: false, error, items: runtimeConfigView() });
+  const fail8 = (error) => res.json({ success: false, error, items: runtimeConfigView() });
   try {
     const draft = Object.fromEntries(["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"].filter((k) => typeof req.body?.[k] === "string" && req.body[k].trim()).map((k) => [k, req.body[k].trim()]));
     if (Object.keys(draft).length) await saveRuntimeConfig(draft, by);
     await refreshRuntimeConfig(true);
-    if (!process.env.TELEGRAM_BOT_TOKEN) return fail7("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
+    if (!process.env.TELEGRAM_BOT_TOKEN) return fail8("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
     let found = "";
     if (!process.env.TELEGRAM_CHAT_ID) {
       found = await latestChatId() || await lastWebhookChatId() || "";
       if (!found) {
         const err = telegramLastError();
-        return fail7(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
+        return fail8(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
       }
       await saveRuntimeConfig({ TELEGRAM_CHAT_ID: found }, by);
     }
     const ok = telegramConfigured() && await sendTelegram(formatAdminMessage("\u2705 PokoNihongo: th\xF4ng b\xE1o admin \u0111\xE3 ho\u1EA1t \u0111\u1ED9ng", { Admin: req.user?.email, "Chat id": process.env.TELEGRAM_CHAT_ID }));
     if (!ok) {
       const err = telegramLastError();
-      return fail7(/unauthorized/i.test(err) ? "Bot token sai (Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : /chat not found|blocked|kicked/i.test(err) ? `Chat id kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c tin (${err}). B\u1EA5m Start v\u1EDBi bot, ho\u1EB7c xo\xE1 Chat id r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED \u0111\u1EC3 l\u1EA5y l\u1EA1i.` : `Telegram kh\xF4ng nh\u1EADn tin: ${err || "kh\xF4ng r\xF5 l\u1ED7i"}`);
+      return fail8(/unauthorized/i.test(err) ? "Bot token sai (Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : /chat not found|blocked|kicked/i.test(err) ? `Chat id kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c tin (${err}). B\u1EA5m Start v\u1EDBi bot, ho\u1EB7c xo\xE1 Chat id r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED \u0111\u1EC3 l\u1EA5y l\u1EA1i.` : `Telegram kh\xF4ng nh\u1EADn tin: ${err || "kh\xF4ng r\xF5 l\u1ED7i"}`);
     }
     res.json({ success: true, chatId: found || void 0, items: runtimeConfigView() });
   } catch (e) {
-    fail7(String(e?.message || e).slice(0, 160));
+    fail8(String(e?.message || e).slice(0, 160));
   }
 });
 app.get("/api/admin/system-status", requireAuth, requireAdmin, async (_req, res) => {

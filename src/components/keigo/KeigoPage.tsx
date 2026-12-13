@@ -311,7 +311,7 @@ function GuideDrawer({ guide, onChange, onClose }: { guide: Guide; onChange: (g:
   return (
     <div className="fixed inset-0 z-[205] flex justify-end bg-black/30" onClick={e => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label="Lý thuyết kính ngữ"
-        className="flex h-full w-full max-w-2xl flex-col border-l border-[var(--ui-line)] bg-[var(--ui-bg,var(--ui-surface))] shadow-2xl">
+        className="flex h-full w-full max-w-2xl flex-col border-l border-[var(--ui-line)] bg-[var(--ui-surface)] shadow-2xl">
         <div className="flex items-center gap-2 border-b border-[var(--ui-line)] bg-[var(--ui-surface)] px-3 py-2.5">
           <Seg<Guide> label="Phần" value={guide} onChange={onChange}
             options={[{ id: 'ly-thuyet', label: 'Lý thuyết' }, { id: 'tinh-huong', label: `Tình huống ${KEIGO_SITUATIONS.length}` }]} />

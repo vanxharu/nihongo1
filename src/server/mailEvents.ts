@@ -12,6 +12,7 @@ import { LIFETIME, FREE_AI_PER_DAY, daysLeft, hasVipAccess } from '../data/vip';
 import { notifyAdmin, userLines, MailBatch, notifyMailBatch } from './telegram';
 import { resumeGiftJobs } from './gifts';
 import { runPromoMail } from './promoMail';
+import { runAnnouncementSchedules } from './announcementSchedules';
 
 // Mail theo sự kiện (chào mừng, đăng nhập lạ, đổi mật khẩu), lịch gửi hằng ngày (cron Vercel) và hạn mức AI miễn phí.
 const users = () => firebaseDb().collection('app_users');
@@ -383,6 +384,9 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     // Phát thưởng top tuần/tháng vừa kết thúc (chỉ chạy thật một lần mỗi kỳ).
     try { const settled = await settleLeaderboardRewards(); if (settled.length) { out.leaderboard = settled.map(p => p.id); await notifyAdmin('🏆 Đã phát thưởng bảng xếp hạng', settledLines(settled)); } }
     catch (e: any) { out.leaderboard = { error: String(e?.message || e).slice(0, 120) }; }
+    // Thông báo định kỳ (vinh danh top, khuyến mãi hàng tháng…): sau khi chốt thưởng để điền đúng top kỳ vừa xong, trước mail khuyến mãi.
+    try { const a = await runAnnouncementSchedules(); if (Object.keys(a).length) out.announcements = a; }
+    catch (e: any) { out.announcements = { error: String(e?.message || e).slice(0, 120) }; }
     const batch = new MailBatch(), ran: string[] = [], crashed: Record<string, string> = {};
     let left = false;
     for (const job of jobs) {

@@ -34,7 +34,7 @@ export default function ShadowingPractice({videoId,cue,onPlay,onPrevious,onNext}
  const stop=()=>{if(recorder.current?.state==='recording')recorder.current.stop();};
  const practice=()=>{if(!cue)return;onPlay(true);setRepeats(n=>n+1);const id=cue.id;setHistory(p=>{const next={...p,[id]:(p[id]||0)+1};try{localStorage.setItem(storageKey,JSON.stringify(next));}catch{}return next;});};
  return <section className="space-y-4" aria-label="Luyện nói Shadowing">
-  <div className="flex items-center justify-between"><div><h3 className="text-base font-bold text-[var(--ui-text)]">Luyện nói theo nhân vật</h3><p className="text-xs text-[var(--ui-muted)]">Nghe → nhắc lại → ghi âm → so sánh</p></div><span className="rounded-full bg-[var(--ui-soft)] px-3 py-1 text-xs text-[var(--ui-primary)]">{cue?history[cue.id]||0:0} lượt luyện</span></div>
+  <div className="flex items-center justify-between"><div><h3 className="text-base font-bold text-[var(--ui-ink)]">Luyện nói theo nhân vật</h3><p className="text-xs text-[var(--ui-muted)]">Nghe → nhắc lại → ghi âm → so sánh</p></div><span className="rounded-full bg-[var(--ui-soft)] px-3 py-1 text-xs text-[var(--ui-primary)]">{cue?history[cue.id]||0:0} lượt luyện</span></div>
   {!cue?<p className="text-sm text-[var(--ui-muted)]">Hãy chọn một câu có phụ đề để bắt đầu.</p>:<>
    <div className="rounded-xl border border-white/10 bg-[var(--ui-soft)] p-4">
     <p className="mb-2 text-xs text-[var(--ui-muted)]">Câu đang luyện · {cue.start===null?'Chưa có mốc thời gian':formatDuration(cue.start)}</p>
@@ -46,7 +46,7 @@ export default function ShadowingPractice({videoId,cue,onPlay,onPrevious,onNext}
     <button onClick={()=>onPlay(false)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--ui-line)] bg-[var(--ui-soft)] font-semibold"><Headphones size={17}/> Nghe mẫu</button>
     <button onClick={practice} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--ui-primary)] font-semibold text-white"><Repeat2 size={17}/> Nghe & dừng</button>
    </div>
-   <button onClick={recording?stop:start} className={`flex w-full min-h-14 items-center justify-center gap-2 rounded-xl font-bold ${recording?'bg-rose-600 text-[var(--ui-text)]':'bg-[var(--ui-soft)] text-[var(--ui-text)] border border-[var(--ui-primary)]'}`}>{recording?<><Square size={18}/> Dừng ghi âm</>:<><Mic size={18}/> Ghi âm giọng của tôi</>}</button>
+   <button onClick={recording?stop:start} className={`flex w-full min-h-14 items-center justify-center gap-2 rounded-xl font-bold ${recording?'bg-rose-600 text-[var(--ui-ink)]':'bg-[var(--ui-soft)] text-[var(--ui-ink)] border border-[var(--ui-primary)]'}`}>{recording?<><Square size={18}/> Dừng ghi âm</>:<><Mic size={18}/> Ghi âm giọng của tôi</>}</button>
    {audio&&<div className="rounded-xl bg-[var(--ui-soft)] p-3"><p className="mb-2 text-xs text-[var(--ui-muted)]">Bản ghi của bạn (chỉ lưu tạm trên thiết bị)</p><audio controls src={audio} className="w-full" /><button onClick={()=>{if(url.current)URL.revokeObjectURL(url.current);url.current=null;setAudio(null);}} className="mt-2 flex items-center gap-1 text-xs text-[var(--ui-primary)]"><RotateCcw size={13}/> Ghi lại</button></div>}
    {error&&<p role="alert" className="text-sm text-rose-300">{error}</p>}
    <div className="flex gap-2"><button onClick={onPrevious} className="flex-1 rounded-xl border border-[var(--ui-line)] p-3 text-sm">← Câu trước</button><button onClick={onNext} className="flex-1 rounded-xl border border-[var(--ui-line)] p-3 text-sm">Câu tiếp →</button></div>

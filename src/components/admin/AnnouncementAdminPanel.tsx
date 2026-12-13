@@ -9,12 +9,59 @@ import {
 import { deleteComment, fetchComments, postComment } from '../announcements/api';
 import { PokoLetter } from '../announcements/PokoCard';
 import { ANNOUNCEMENT_TEMPLATES, type AnnouncementTemplate } from '../../data/announcementTemplates';
+import { fillTokens, nextRun, saleFillVars, unfilled, windowEnd, vnClock, ymd, WEEKDAYS, type FillVars, type ScheduleFreq, type ScheduleRule } from '../../data/announcementFill';
 
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40';
 const input = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm';
 type Draft = { id?: string; title: string; body: string; emoji: string; pose: Pose; kicker: string; tone: Tone; imageUrl: string; linkUrl: string; linkLabel: string; pinned: boolean; popup: boolean; repopup?: boolean; boostTotal: number };
 const EMPTY: Draft = { title: '', body: '', emoji: '📢', pose: 'hero', kicker: 'THÔNG BÁO', tone: 'ink', imageUrl: '', linkUrl: '', linkLabel: '', pinned: false, popup: true, boostTotal: 0 };
 const toDraft = (a: Announcement): Draft => ({ id: a.id, title: a.title, body: a.body, emoji: a.emoji || '', pose: a.pose || 'hero', kicker: a.kicker || '', tone: a.tone || 'red', imageUrl: a.imageUrl || '', linkUrl: a.linkUrl || '', linkLabel: a.linkLabel || '', pinned: a.pinned, popup: a.popup, boostTotal: reactionTotal(a.boost || {}) });
+
+type Board = 'week' | 'month';
+type Sched = { freq: 'none' | ScheduleFreq; at: number; hour: number; until: number; percent: number };
+type ScheduleRow = { id: string; name: string; when: string; next: string; on: boolean; percent?: number; board?: Board; templateId: string; lastRun?: string;
+  preview: { title: string; body: string; missing: string[] } };
+const SCHED0: Sched = { freq: 'none', at: 1, hour: 9, until: 0, percent: 20 };
+const vnTime = (iso: string) => iso ? new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', weekday: 'short', day: '2-digit', month: '2-digit' }) : '—';
+
+/** Lịch đăng định kỳ của mẫu đang chọn: hàng tuần / hàng tháng, kèm đợt giảm giá VIP với mẫu khuyến mãi. */
+function ScheduleBox({ sched, setSched, sale }: { sched: Sched; setSched: (s: Sched) => void; sale: boolean }) {
+  const set = (p: Partial<Sched>) => setSched({ ...sched, ...p });
+  const dayOptions = sched.freq === 'weekly' ? WEEKDAYS.map((w, i) => [i, w] as const) : Array.from({ length: 31 }, (_, i) => [i + 1, `Ngày ${i + 1}`] as const);
+  const sel = 'px-2 py-1.5 border border-slate-200 rounded-lg text-sm bg-white';
+  return (
+    <div className="rounded-xl border border-dashed border-indigo-300 p-3 space-y-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-bold text-slate-700">Lặp lại</span>
+        {(['none', 'weekly', 'monthly'] as const).map(f => (
+          <button key={f} type="button" onClick={() => set({ freq: f, at: f === 'weekly' ? 1 : 1, until: f === 'weekly' ? 0 : 1 })}
+            className={`${btn} ${sched.freq === f ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}`}>
+            {f === 'none' ? 'Không (đăng 1 lần)' : f === 'weekly' ? 'Hàng tuần' : 'Hàng tháng'}
+          </button>
+        ))}
+      </div>
+      {sched.freq !== 'none' && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span>{sale ? 'Mở đợt' : 'Đăng vào'}</span>
+          <select aria-label="Ngày đăng" className={sel} value={sched.at} onChange={e => set({ at: Number(e.target.value) })}>{dayOptions.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          <span>lúc</span>
+          <select aria-label="Giờ đăng" className={sel} value={sched.hour} onChange={e => set({ hour: Number(e.target.value) })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{h}h</option>)}</select>
+          {sale && <>
+            <span>đến hết</span>
+            <select aria-label="Ngày kết thúc" className={sel} value={sched.until} onChange={e => set({ until: Number(e.target.value) })}>{dayOptions.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            <span className="whitespace-nowrap">, giảm <input aria-label="Phần trăm giảm" type="number" min={1} max={90} className={`${sel} w-16`} value={sched.percent} onChange={e => set({ percent: Math.max(1, Math.min(90, Math.round(Number(e.target.value) || 0))) })} /> % mọi gói VIP</span>
+          </>}
+        </div>
+      )}
+      {sched.freq !== 'none' && <p className="text-xs text-slate-500">
+        {sale
+          ? 'Tới giờ: tự bật giảm giá VIP, đăng bài này (cửa sổ + bảng tin) và gửi mail mở bán, mail đếm ngược. Hết đợt: tự bỏ ghim, tắt cửa sổ, giá về như cũ.'
+          : 'Tới giờ Poko tự điền số liệu mới nhất (top học viên, ngày, giá…) rồi đăng. Nếu còn chỗ [ngoặc vuông] chưa điền được thì không đăng và báo Telegram.'}
+        {' '}Giờ Việt Nam; tháng không có ngày đã chọn thì lấy ngày cuối tháng.
+      </p>}
+    </div>
+  );
+}
 
 function Comments({ a, onCount }: { a: Announcement; onCount: (n: number) => void }) {
   const [list, setList] = useState<AnnouncementComment[] | null>(null);
@@ -59,16 +106,71 @@ export default function AnnouncementAdminPanel() {
   const [openComments, setOpenComments] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Announcement | null>(null);
   const [templateId, setTemplateId] = useState('');
+  // Số liệu thật để điền mẫu ({{khoá}}), theo bảng xếp hạng tuần / tháng.
+  const [vars, setVars] = useState<Partial<Record<Board, FillVars>>>({});
+  const [board, setBoard] = useState<Board>('week');
+  // Chữ gốc của mẫu (còn {{khoá}}) và bản đã điền gần nhất: chưa sửa tay thì lịch định kỳ lưu chữ gốc để mỗi lần đăng điền số liệu mới.
+  const [raw, setRaw] = useState<{ title: string; body: string } | null>(null);
+  const [filled, setFilled] = useState<{ title: string; body: string } | null>(null);
+  const [sched, setSched] = useState<Sched>(SCHED0);
+  const [schedules, setSchedules] = useState<ScheduleRow[]>([]);
+  const template = ANNOUNCEMENT_TEMPLATES.find(t => t.id === templateId);
+  // Mẫu khuyến mãi đặt lịch: xem trước bằng đợt giảm giá của lần chạy tới (phần trăm, hạn, bảng giá).
+  const schedSale = (t = template, sc = sched): FillVars => {
+    if (!t?.sale || sc.freq === 'none') return {};
+    const rule: ScheduleRule = { freq: sc.freq, at: sc.at, hour: sc.hour, until: sc.until };
+    const next = nextRun(rule, new Date());
+    return next ? saleFillVars({ percent: sc.percent, until: windowEnd(rule, ymd(vnClock(new Date(next)))) }, new Date(next)) : {};
+  };
+  const fill = (r: { title: string; body: string }, b: Board, v = vars, extra: FillVars = schedSale()) => {
+    const all = { ...(v[b] || {}), ...extra };
+    return { title: fillTokens(r.title, all), body: fillTokens(r.body, all) };
+  };
   const applyTemplate = (t: AnnouncementTemplate) => {
     setTemplateId(t.id);
-    setDraft({ ...EMPTY, title: t.title, body: t.body, emoji: t.emoji, pose: t.pose, kicker: t.kicker, tone: t.tone, linkUrl: t.linkUrl || '', linkLabel: t.linkLabel || '', pinned: !!t.pinned, boostTotal: 0 });
+    const r = { title: t.title, body: t.body }, f = fill(r, board, vars, schedSale(t));
+    setRaw(r); setFilled(f);
+    setSched(s => ({ ...s, percent: Number(vars.week?.percent) || s.percent }));
+    setDraft({ ...EMPTY, ...f, emoji: t.emoji, pose: t.pose, kicker: t.kicker, tone: t.tone, linkUrl: t.linkUrl || '', linkLabel: t.linkLabel || '', pinned: !!t.pinned, boostTotal: 0 });
+  };
+  // Số liệu về sau khi đã chọn mẫu, hoặc đổi top tuần/tháng: điền lại nếu admin chưa sửa tay.
+  const refill = (b: Board, extra?: FillVars) => {
+    if (!raw || !filled) return;
+    const f = fill(raw, b, vars, extra);
+    setDraft(d => ({ ...d, title: d.title === filled.title ? f.title : d.title, body: d.body === filled.body ? f.body : d.body }));
+    setFilled(f);
+  };
+  const loadVars = async () => {
+    const [w, m] = await Promise.all([billing('/api/admin/announcements/vars?board=week'), billing('/api/admin/announcements/vars?board=month')]);
+    setVars({ ...(w.success && { week: w.vars }), ...(m.success && { month: m.vars }) });
+  };
+  const loadSchedules = async () => {
+    const r = await billing('/api/admin/announcement-schedules');
+    if (r.success) setSchedules(r.schedules);
+  };
+  const resetComposer = () => { setDraft(EMPTY); setTemplateId(''); setRaw(null); setFilled(null); setSched(SCHED0); };
+  const saveSchedule = async () => {
+    const edited = (k: 'title' | 'body') => !raw || !filled || draft[k] !== filled[k];
+    const post = { ...draft, title: edited('title') ? draft.title : raw!.title, body: edited('body') ? draft.body : raw!.body };
+    const sale = !!template?.sale;
+    setBusy(true);
+    const r = await billing('/api/admin/announcement-schedules', {
+      templateId, board, post, percent: sale ? sched.percent : 0,
+      rule: { freq: sched.freq, at: sched.at, hour: sched.hour, ...(sale && { until: sched.until }) },
+    });
+    setBusy(false);
+    if (!r.success) return toast(r.error || 'Lỗi');
+    toast('Đã lưu lịch đăng ✓');
+    resetComposer();
+    await loadSchedules();
   };
 
   const load = async () => {
     const r = await billing('/api/admin/announcements');
     if (r.success) { setList(r.announcements); setSettings(r.settings); } else toast(r.error || 'Không tải được thông báo.');
   };
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); void loadSchedules(); void loadVars(); }, []);
+  useEffect(() => { refill(board); }, [vars]);
 
   const save = async (d: Draft) => {
     setBusy(true);
@@ -99,7 +201,7 @@ export default function AnnouncementAdminPanel() {
         </div>
         {!draft.id && (
           <div>
-            <div className="text-xs font-bold text-slate-500 mb-1.5">Chọn mẫu (sửa chữ trong [ngoặc vuông] trước khi đăng)</div>
+            <div className="text-xs font-bold text-slate-500 mb-1.5">Chọn mẫu: số liệu thật (top học viên, ngày, giá, mã giảm giá…) tự điền; chữ còn trong [ngoặc vuông] thì sửa tay</div>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {ANNOUNCEMENT_TEMPLATES.map(t => (
                 <button key={t.id} type="button" onClick={() => applyTemplate(t)}
@@ -113,6 +215,14 @@ export default function AnnouncementAdminPanel() {
         )}
         <div className="grid lg:grid-cols-[1fr_340px] gap-4 items-start">
           <div className="space-y-3 min-w-0">
+            {template?.board && (
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-xs font-bold text-slate-500">Lấy top 3 từ</span>
+                {(['week', 'month'] as const).map(b => (
+                  <button key={b} type="button" onClick={() => { setBoard(b); refill(b); }} className={`${btn} ${board === b ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}>{b === 'week' ? 'Bảng tuần' : 'Bảng tháng'}</button>
+                ))}
+              </div>
+            )}
             <input className={input} placeholder="Tiêu đề" maxLength={MAX_TITLE} value={draft.title} onChange={e => set('title', e.target.value)} />
             <textarea className={`${input} min-h-40`} placeholder="Nội dung: dòng trống = đoạn mới, **chữ đậm**, dòng bắt đầu '- ' = gạch đầu dòng, link https:// tự bấm được" maxLength={MAX_BODY} value={draft.body} onChange={e => set('body', e.target.value)} />
             <div className="flex flex-wrap gap-2 items-center">
@@ -148,9 +258,15 @@ export default function AnnouncementAdminPanel() {
               {draft.id && draft.popup && <label className="flex items-center gap-2"><input type="checkbox" checked={!!draft.repopup} onChange={e => set('repopup', e.target.checked)} />Hiện lại cửa sổ cho cả người đã xem</label>}
             </div>
             <p className="text-xs text-slate-500">Cửa sổ chỉ hiện một lần cho mỗi học viên, và chỉ với thông báo trong 14 ngày gần nhất. Mọi thông báo đều nằm ở mục Bảng tin trang chủ.</p>
-            <button type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={async () => { if (await save(draft)) { setDraft(EMPTY); setTemplateId(''); } }} className={`${btn} bg-indigo-600 text-white`}>
-              {busy ? 'Đang lưu…' : draft.id ? 'Lưu thay đổi' : 'Đăng thông báo'}
-            </button>
+            {!draft.id && templateId && <ScheduleBox sched={sched} setSched={sc => { setSched(sc); refill(board, schedSale(template, sc)); }} sale={!!template?.sale} />}
+            {!draft.id && sched.freq === 'none' && unfilled(`${draft.title}\n${draft.body}`).length > 0 && (
+              <p className="text-xs font-bold text-amber-600">Còn chỗ chưa điền: {[...new Set(unfilled(`${draft.title}\n${draft.body}`))].join(', ')}</p>
+            )}
+            {sched.freq !== 'none' && !draft.id
+              ? <button type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={() => void saveSchedule()} className={`${btn} bg-indigo-600 text-white`}>{busy ? 'Đang lưu…' : 'Lưu lịch đăng tự động'}</button>
+              : <button type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={async () => { if (await save(draft)) resetComposer(); }} className={`${btn} bg-indigo-600 text-white`}>
+                  {busy ? 'Đang lưu…' : draft.id ? 'Lưu thay đổi' : 'Đăng thông báo'}
+                </button>}
           </div>
           <div className="lg:sticky lg:top-4">
             <div className="text-xs font-bold text-slate-500 mb-1.5">Xem trước</div>
@@ -160,6 +276,28 @@ export default function AnnouncementAdminPanel() {
           </div>
         </div>
       </section>
+
+      {schedules.length > 0 && (
+        <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+          <h2 className="font-black text-slate-800">Lịch đăng tự động ({schedules.length})</h2>
+          {schedules.map(s => (
+            <div key={s.id} className={`rounded-xl border p-3 ${s.on ? 'border-slate-200' : 'border-slate-100 opacity-60'}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <b className="text-slate-800">{s.name}</b>
+                <span className="text-xs text-slate-500">{s.when}{s.percent ? ` · giảm ${s.percent}% VIP` : ''}{s.board === 'month' && s.templateId === 'honor' ? ' · top tháng' : ''}</span>
+                <span className="text-xs text-indigo-600 font-bold">{s.on ? `Lần tới: ${vnTime(s.next)}` : 'Đang tắt'}</span>
+                <div className="ml-auto flex gap-1.5">
+                  <button type="button" onClick={async () => { const r = await billing(`/api/admin/announcement-schedules/${encodeURIComponent(s.id)}/toggle`, { on: !s.on }); if (r.success) await loadSchedules(); else toast(r.error || 'Lỗi'); }} className={`${btn} bg-slate-100 text-slate-700`}>{s.on ? 'Tắt' : 'Bật'}</button>
+                  <button type="button" onClick={async () => { const r = await billing(`/api/admin/announcement-schedules/${encodeURIComponent(s.id)}/delete`, {}); if (r.success) { toast('Đã xoá lịch'); await loadSchedules(); } else toast(r.error || 'Lỗi'); }} className={`${btn} bg-rose-50 text-rose-600`}>Xoá</button>
+                </div>
+              </div>
+              <div className="mt-1.5 text-xs text-slate-500"><b className="text-slate-700">Nếu đăng lúc đó:</b> {s.preview.title}</div>
+              <div className="max-h-36 overflow-hidden text-xs text-slate-500 whitespace-pre-line">{s.preview.body.replace(/\*\*/g, '')}</div>
+              {s.preview.missing.length > 0 && <div className="text-xs font-bold text-amber-600 mt-1">Chưa điền được {s.preview.missing.join(', ')}: tới giờ sẽ không đăng.</div>}
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
         <h2 className="font-black text-slate-800">Bình luận</h2>

@@ -39,7 +39,7 @@ export default function ConfirmModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
           transition={{ duration: 0.15 }}
-          className="w-full max-w-sm bg-white border border-slate-100 rounded-3xl shadow-2xl p-6 relative overflow-y-auto"
+          className="w-full max-w-sm bg-[var(--ui-surface)] text-[var(--ui-ink)] border border-[var(--ui-line)] rounded-3xl shadow-2xl p-6 relative overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Top warning line decoration */}
@@ -49,21 +49,21 @@ export default function ConfirmModal({
           <button
             onClick={onClose}
             aria-label="Đóng xác nhận"
-            className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
+            className="absolute top-4 right-4 p-1.5 rounded-full text-[var(--ui-muted)] hover:text-[var(--ui-ink)] hover:bg-[var(--ui-soft)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
 
           {/* Icon and Title */}
           <div className="flex items-start gap-3.5 mb-4">
-            <div className={`p-2.5 rounded-2xl shrink-0 ${isDanger ? 'bg-rose-50 text-rose-600' : 'bg-indigo-50 text-indigo-600'}`}>
+            <div className={`p-2.5 rounded-2xl shrink-0 ${isDanger ? 'bg-[var(--ui-error-soft)] text-[var(--ui-error)]' : 'bg-[var(--ui-tint)] text-[var(--ui-primary)]'}`}>
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-base font-extrabold text-slate-900 leading-snug">
+              <h3 className="text-base font-extrabold text-[var(--ui-ink)] leading-snug">
                 {title}
               </h3>
-              <p className="text-xs text-slate-500 leading-relaxed font-medium">
+              <p className="text-xs text-[var(--ui-muted)] leading-relaxed font-medium">
                 {message}
               </p>
             </div>
@@ -73,7 +73,7 @@ export default function ConfirmModal({
           <div className="flex gap-2.5 mt-5">
             <button
               onClick={onClose}
-              className="flex-1 py-2.5 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all border border-slate-200/80 cursor-pointer text-center"
+              className="flex-1 py-2.5 bg-[var(--ui-soft)] hover:brightness-95 text-[var(--ui-ink)] font-bold text-xs rounded-xl transition-all border border-[var(--ui-line)] cursor-pointer text-center"
             >
               {cancelText}
             </button>

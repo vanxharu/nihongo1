@@ -52,6 +52,11 @@ export async function getVipSale(): Promise<VipSale> {
   }
   return activeSale(saleCache.value);
 }
+/** Bật đợt giảm giá từ máy chủ (lịch khuyến mãi định kỳ). */
+export async function setVipSale(sale: { percent: number; until: string; by: string }) {
+  await saleDoc().set(sale);
+  saleCache = null;
+}
 /** Biến cho mẫu mail "vip_sale": phần trăm, hạn, bảng giá sau giảm. */
 export function saleMailVars(sale: VipSale): Record<string, string | Record<string, string>> {
   if (!sale) return {};
