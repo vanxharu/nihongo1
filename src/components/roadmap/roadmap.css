@@ -300,12 +300,13 @@
   min-width: 0;
 }
 .journey-head-title b {
-  font-size: 13px;
+  font-size: 16px;
+  font-weight: 800;
   color: var(--journey-gold);
 }
 .journey-head-title span {
-  font-size: 12px;
-  color: var(--journey-muted);
+  font-size: 14px;
+  color: var(--ui-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -315,8 +316,9 @@
   flex-basis: 100%;
 }
 .journey-head small {
-  font-size: 11px;
-  color: var(--journey-muted);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ui-ink);
   white-space: nowrap;
 }
 .journey-head-settings {
@@ -1157,3 +1159,8 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Thanh đầu lộ trình: chữ to hơn, thanh tiến độ dày và có rãnh nhìn thấy được */
+.journey-head { padding: 14px 18px; gap: 10px 14px; }
+.journey-head .journey-progress { height: 8px; background: var(--ui-soft); }
+.journey-head-settings { width: 40px; height: 40px; }
