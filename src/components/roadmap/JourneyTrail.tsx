@@ -68,7 +68,7 @@ export default function JourneyTrail({
     roadmapDay(level, plan.durationDays, first + i),
   );
   const selected = roadmapDay(level, plan.durationDays, selectedDay);
-  const height = days.length * 125 + 100;
+  const height = days.length * 125 + 140;
   const points = days.map((_, i) => [positions[i], 95 + i * 125]);
   const index = selectedDay - first;
   return (
@@ -154,11 +154,22 @@ export default function JourneyTrail({
               : icons[(day.day - 1) % icons.length];
             const st = dayStat(storageKey, level, day.day);
             const rate = st.total ? st.correct / st.total : 0;
-            const tone = st.graded ? (rate >= PASS_RATE ? "stop-pass" : "stop-fail") : st.answered ? "stop-progress" : "";
+            const current = day.day === plan.currentDay;
+            // Ngày đã xong luôn hiện xanh (trừ khi chấm chưa đạt); vàng chỉ dành cho ngày đang làm dở.
+            const tone = st.graded
+              ? rate >= PASS_RATE ? "stop-pass" : "stop-fail"
+              : done ? "" : st.answered ? "stop-progress" : "";
+            const status = st.graded
+              ? `Đúng ${Math.round(rate * 100)}% · ${rate >= PASS_RATE ? "Đạt" : "Chưa đạt"}`
+              : done
+                ? "Đã hoàn thành"
+                : st.answered
+                  ? `Đã làm ${st.answered}/${st.total} câu`
+                  : current ? "Bắt đầu nào" : day.checkpoint ? "Mốc kiểm tra" : "Chưa làm";
             return (
               <button
                 key={`${level}-${day.day}`}
-                className={`trail-stop ${tone} ${done ? "stop-complete" : ""} ${day.day === plan.currentDay ? "stop-current" : ""} ${day.day === selectedDay ? "stop-selected" : ""}`}
+                className={`trail-stop ${tone} ${done ? "stop-complete" : ""} ${current ? "stop-current" : ""} ${!done && !current && !st.answered ? "stop-upcoming" : ""} ${day.day === selectedDay ? "stop-selected" : ""}`}
                 style={
                   {
                     left: `${points[i][0]}%`,
@@ -170,6 +181,7 @@ export default function JourneyTrail({
                 aria-pressed={day.day === selectedDay}
                 onClick={() => onPractice(day.day)}
               >
+                {current && <span className="trail-stop-today">Hôm nay</span>}
                 <span className="trail-stop-orbit" />
                 <span className="trail-stop-medal">
                   {done ? <Check size={30} /> : <Icon size={30} />}
@@ -177,13 +189,7 @@ export default function JourneyTrail({
                 </span>
                 <span className="trail-stop-label">
                   <b>Ngày {day.day}</b>
-                  <span>
-                    {st.graded
-                      ? `Đúng ${Math.round(rate * 100)}% · ${rate >= PASS_RATE ? "Đạt" : "Chưa đạt"}`
-                      : st.answered
-                        ? `Đã làm ${st.answered}/${st.total} câu`
-                        : day.checkpoint ? "Mốc kiểm tra" : "Chưa làm"}
-                  </span>
+                  <span>{status}</span>
                 </span>
               </button>
             );
