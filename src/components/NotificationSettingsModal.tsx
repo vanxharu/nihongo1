@@ -222,18 +222,18 @@ export default function NotificationSettingsModal({ isOpen, onClose }: Notificat
   const scale = settings.fontSizeScale ?? 1.2;
   const theme = settings.cardTheme || 'obsidian';
   const chip = (on: boolean) => `h-9 min-w-[44px] px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${on ? 'bg-[color:var(--ui-accent)] border-[color:var(--ui-accent)] text-white' : 'border-[color:var(--ui-line)] text-[color:var(--ui-muted)] hover:bg-[color:var(--ui-soft)]'}`;
-  const sel = 'w-full h-10 px-3 rounded-xl border border-[color:var(--ui-line)] bg-[color:var(--ui-soft)] text-sm font-semibold text-[color:var(--ui-text)] outline-none focus:border-[color:var(--ui-accent)] cursor-pointer';
+  const sel = 'w-full h-10 px-3 rounded-xl border border-[color:var(--ui-line)] bg-[color:var(--ui-soft)] text-sm font-semibold text-[color:var(--ui-ink)] outline-none focus:border-[color:var(--ui-accent)] cursor-pointer';
   const label = 'block text-xs font-bold text-[color:var(--ui-muted)] mb-2';
   const card = 'rounded-2xl border border-[color:var(--ui-line)] p-4';
   const row = (title: string, sub: string) => (
     <div className="min-w-0">
-      <h4 className="text-sm font-black text-[color:var(--ui-text)]">{title}</h4>
+      <h4 className="text-sm font-black text-[color:var(--ui-ink)]">{title}</h4>
       <p className="text-xs text-[color:var(--ui-muted)]">{sub}</p>
     </div>
   );
   const toggleRow = (text: string, icon: React.ReactNode, key: keyof ReminderSettings, on: boolean) => (
     <div className="flex items-center justify-between gap-3 py-1.5">
-      <span className="flex items-center gap-2 text-sm text-[color:var(--ui-text)]">{icon}{text}</span>
+      <span className="flex items-center gap-2 text-sm text-[color:var(--ui-ink)]">{icon}{text}</span>
       <Switch checked={on} onChange={(v) => set({ [key]: v } as Partial<ReminderSettings>)} label={text} />
     </div>
   );
@@ -242,22 +242,22 @@ export default function NotificationSettingsModal({ isOpen, onClose }: Notificat
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
       <div
         role="dialog" aria-modal="true" aria-label="Thông báo"
-        className="bg-[color:var(--ui-card,#fff)] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden"
+        className="bg-[color:var(--ui-surface)] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 pt-5 pb-3 shrink-0">
-          <h3 className="text-lg font-black text-[color:var(--ui-text)]">Thông báo</h3>
+          <h3 className="text-lg font-black text-[color:var(--ui-ink)]">Thông báo</h3>
           <button onClick={onClose} aria-label="Đóng" className="w-9 h-9 grid place-items-center rounded-full hover:bg-[color:var(--ui-soft)] text-[color:var(--ui-muted)] cursor-pointer"><X size={18} /></button>
         </div>
 
         <div className="overflow-y-auto px-5 pb-5 space-y-4 flex-1">
           {!isNotificationSupported() ? (
-            <p className="flex items-center gap-2 text-xs rounded-xl px-3 py-2 bg-amber-500/10 text-amber-700"><ShieldAlert size={16} className="shrink-0" />Trình duyệt này không hỗ trợ thông báo.</p>
+            <p className="flex items-center gap-2 text-xs rounded-xl px-3 py-2 bg-amber-500/10 text-[var(--ui-accent)]"><ShieldAlert size={16} className="shrink-0" />Trình duyệt này không hỗ trợ thông báo.</p>
           ) : permission === 'denied' ? (
-            <p className="flex items-start gap-2 text-xs rounded-xl px-3 py-2 bg-rose-500/10 text-rose-700"><ShieldAlert size={16} className="shrink-0 mt-0.5" />Thông báo đang bị chặn. Bấm biểu tượng ổ khóa trên thanh địa chỉ và chọn Cho phép.</p>
+            <p className="flex items-start gap-2 text-xs rounded-xl px-3 py-2 bg-[var(--ui-error-soft)] text-[var(--ui-error)]"><ShieldAlert size={16} className="shrink-0 mt-0.5" />Thông báo đang bị chặn. Bấm biểu tượng ổ khóa trên thanh địa chỉ và chọn Cho phép.</p>
           ) : null}
 
-          {statusMessage && <p role="status" className="text-xs text-center rounded-xl px-3 py-2 bg-[color:var(--ui-soft)] text-[color:var(--ui-text)]">{statusMessage}</p>}
+          {statusMessage && <p role="status" className="text-xs text-center rounded-xl px-3 py-2 bg-[color:var(--ui-soft)] text-[color:var(--ui-ink)]">{statusMessage}</p>}
 
           {/* Xem trước */}
           <div className="rounded-2xl overflow-hidden bg-slate-950 min-h-[96px] grid place-items-center">
@@ -345,7 +345,7 @@ export default function NotificationSettingsModal({ isOpen, onClose }: Notificat
             <Expand open={!!settings.enabled}>
               <div className="pt-4 flex flex-wrap items-center gap-2">
                 <input type="time" aria-label="Giờ nhắc" value={settings.time} onChange={(e) => handleTimeChange(e.target.value)}
-                  className="h-9 px-3 rounded-full border border-[color:var(--ui-line)] bg-[color:var(--ui-soft)] font-mono font-bold text-sm text-[color:var(--ui-text)] outline-none focus:border-[color:var(--ui-accent)]" />
+                  className="h-9 px-3 rounded-full border border-[color:var(--ui-line)] bg-[color:var(--ui-soft)] font-mono font-bold text-sm text-[color:var(--ui-ink)] outline-none focus:border-[color:var(--ui-accent)]" />
                 {PRESET_TIMES.map(t => <button key={t} type="button" aria-pressed={settings.time === t} onClick={() => handleTimeChange(t)} className={`${chip(settings.time === t)} font-mono`}>{t}</button>)}
               </div>
             </Expand>
