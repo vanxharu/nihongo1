@@ -94738,7 +94738,22 @@ function applyReaction(counts, before, after) {
   for (const k of Object.keys(next)) if (!next[k]) delete next[k];
   return next;
 }
-var REACTIONS, isReaction, MAX_TITLE, MAX_BODY, MAX_COMMENT, POPUP_MAX_AGE_MS, POSES, isPose, TONES, isTone, DEFAULT_ANNOUNCEMENT_SETTINGS, sortAnnouncements;
+function splitBoost(total) {
+  const n = Math.max(0, Math.min(MAX_BOOST, Math.round(Number(total) || 0)));
+  if (!n) return {};
+  const out = {};
+  let used = 0;
+  for (const [id, share] of BOOST_SHARE) {
+    const k = Math.floor(n * share);
+    if (k) {
+      out[id] = k;
+      used += k;
+    }
+  }
+  out.like = n - used;
+  return out;
+}
+var REACTIONS, isReaction, MAX_TITLE, MAX_BODY, MAX_COMMENT, POPUP_MAX_AGE_MS, POSES, isPose, TONES, isTone, DEFAULT_ANNOUNCEMENT_SETTINGS, sortAnnouncements, BOOST_SHARE, MAX_BOOST, addCounts;
 var init_announcements = __esm({
   "src/data/announcements.ts"() {
     REACTIONS = [
@@ -94761,6 +94776,13 @@ var init_announcements = __esm({
     isTone = (v) => typeof v === "string" && v in TONES;
     DEFAULT_ANNOUNCEMENT_SETTINGS = { notifyComments: true, commentsEnabled: true };
     sortAnnouncements = (list) => [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
+    BOOST_SHARE = [["love", 0.25], ["haha", 0.08], ["care", 0.06], ["wow", 0.04], ["sad", 0.02]];
+    MAX_BOOST = 1e5;
+    addCounts = (a, b) => {
+      const out = { ...a };
+      for (const [k, v] of Object.entries(b || {})) out[k] = (Number(out[k]) || 0) + (Number(v) || 0);
+      return out;
+    };
   }
 });
 
@@ -94791,6 +94813,7 @@ function parseAnnouncementInput(b) {
     emoji: [...cleanText(b?.emoji, 16)].slice(0, 4).join(""),
     imageUrl,
     linkUrl,
+    boost: splitBoost(b?.boostTotal),
     pose: isPose(b?.pose) ? b.pose : "hero",
     kicker: cleanText(b?.kicker, 24).toUpperCase(),
     tone: isTone(b?.tone) ? b.tone : "red",
@@ -94813,7 +94836,7 @@ function registerAnnouncements(app2) {
       const [list, s, token] = await Promise.all([listAnnouncements(), getSettings2(), verifiedToken(req)]);
       const mine = token ? (await myReactionsDoc(token.uid).get()).data() || {} : null;
       res.set("Cache-Control", "no-store");
-      res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map((a) => ({ ...a, ...mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null } })) });
+      res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map((a) => ({ ...forPublic(a), ...mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null } })) });
     } catch (e) {
       console.error("[announcements]", e);
       fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
@@ -94832,7 +94855,7 @@ function registerAnnouncements(app2) {
         const reactions = applyReaction(toAnn(doc3).reactions, before, type);
         tx.update(ref, { reactions });
         tx.set(mineRef, { [id]: type ?? import_firestore4.FieldValue.delete() }, { merge: true });
-        return { reactions, myReaction: type };
+        return { reactions: addCounts(reactions, toAnn(doc3).boost), myReaction: type };
       });
       if (!out) return fail2(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
       dropCache();
@@ -94950,7 +94973,7 @@ function registerAnnouncements(app2) {
     }
   });
 }
-var import_firestore4, anns, myReactionsDoc, settingsDoc2, fail2, LIST_LIMIT, COMMENT_LIMIT, toAnn, toComment, settingsCache2, listCache, dropCache, shortAvatar, displayName;
+var import_firestore4, anns, myReactionsDoc, settingsDoc2, fail2, LIST_LIMIT, COMMENT_LIMIT, toAnn, toComment, forPublic, settingsCache2, listCache, dropCache, shortAvatar, displayName;
 var init_announcements2 = __esm({
   "src/server/announcements.ts"() {
     import_firestore4 = require("firebase-admin/firestore");
@@ -94983,6 +95006,7 @@ var init_announcements2 = __esm({
         popupAt: Number(v.popupAt) || Number(v.createdAt) || 0,
         ...v.updatedAt && { updatedAt: Number(v.updatedAt) },
         reactions: v.reactions && typeof v.reactions === "object" ? v.reactions : {},
+        ...v.boost && typeof v.boost === "object" && { boost: v.boost },
         commentCount: Math.max(0, Number(v.commentCount) || 0)
       };
     };
@@ -94990,6 +95014,7 @@ var init_announcements2 = __esm({
       const v = d.data() || {};
       return { id: d.id, name: String(v.name || "H\u1ECDc vi\xEAn"), ...v.avatar && { avatar: String(v.avatar) }, text: String(v.text || ""), at: Number(v.at) || 0, ...v.isAdmin && { isAdmin: true }, ...me && v.uid === me && { mine: true } };
     };
+    forPublic = ({ boost, ...a }) => ({ ...a, reactions: addCounts(a.reactions, boost) });
     settingsCache2 = null;
     listCache = null;
     dropCache = () => {

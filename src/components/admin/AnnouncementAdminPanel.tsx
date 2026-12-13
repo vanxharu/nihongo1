@@ -4,7 +4,7 @@ import { toast } from '../ui/Toasts';
 import ConfirmModal from '../ConfirmModal';
 import {
   type Announcement, type AnnouncementComment, type AnnouncementSettings,
-  DEFAULT_ANNOUNCEMENT_SETTINGS, MAX_BODY, MAX_TITLE, POSES, REACTIONS, TONES, poseUrl, reactionTotal, timeAgo, type Pose, type Tone,
+  DEFAULT_ANNOUNCEMENT_SETTINGS, MAX_BODY, MAX_BOOST, MAX_TITLE, POSES, REACTIONS, TONES, poseUrl, reactionTotal, timeAgo, type Pose, type Tone,
 } from '../../data/announcements';
 import { deleteComment, fetchComments, postComment } from '../announcements/api';
 import { PokoLetter } from '../announcements/PokoCard';
@@ -12,9 +12,9 @@ import { ANNOUNCEMENT_TEMPLATES, type AnnouncementTemplate } from '../../data/an
 
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40';
 const input = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm';
-type Draft = { id?: string; title: string; body: string; emoji: string; pose: Pose; kicker: string; tone: Tone; imageUrl: string; linkUrl: string; linkLabel: string; pinned: boolean; popup: boolean; repopup?: boolean };
-const EMPTY: Draft = { title: '', body: '', emoji: '📢', pose: 'hero', kicker: 'THÔNG BÁO', tone: 'ink', imageUrl: '', linkUrl: '', linkLabel: '', pinned: false, popup: true };
-const toDraft = (a: Announcement): Draft => ({ id: a.id, title: a.title, body: a.body, emoji: a.emoji || '', pose: a.pose || 'hero', kicker: a.kicker || '', tone: a.tone || 'red', imageUrl: a.imageUrl || '', linkUrl: a.linkUrl || '', linkLabel: a.linkLabel || '', pinned: a.pinned, popup: a.popup });
+type Draft = { id?: string; title: string; body: string; emoji: string; pose: Pose; kicker: string; tone: Tone; imageUrl: string; linkUrl: string; linkLabel: string; pinned: boolean; popup: boolean; repopup?: boolean; boostTotal: number };
+const EMPTY: Draft = { title: '', body: '', emoji: '📢', pose: 'hero', kicker: 'THÔNG BÁO', tone: 'ink', imageUrl: '', linkUrl: '', linkLabel: '', pinned: false, popup: true, boostTotal: 0 };
+const toDraft = (a: Announcement): Draft => ({ id: a.id, title: a.title, body: a.body, emoji: a.emoji || '', pose: a.pose || 'hero', kicker: a.kicker || '', tone: a.tone || 'red', imageUrl: a.imageUrl || '', linkUrl: a.linkUrl || '', linkLabel: a.linkLabel || '', pinned: a.pinned, popup: a.popup, boostTotal: reactionTotal(a.boost || {}) });
 
 function Comments({ a, onCount }: { a: Announcement; onCount: (n: number) => void }) {
   const [list, setList] = useState<AnnouncementComment[] | null>(null);
@@ -61,7 +61,7 @@ export default function AnnouncementAdminPanel() {
   const [templateId, setTemplateId] = useState('');
   const applyTemplate = (t: AnnouncementTemplate) => {
     setTemplateId(t.id);
-    setDraft({ ...EMPTY, title: t.title, body: t.body, emoji: t.emoji, pose: t.pose, kicker: t.kicker, tone: t.tone, linkUrl: t.linkUrl || '', linkLabel: t.linkLabel || '', pinned: !!t.pinned });
+    setDraft({ ...EMPTY, title: t.title, body: t.body, emoji: t.emoji, pose: t.pose, kicker: t.kicker, tone: t.tone, linkUrl: t.linkUrl || '', linkLabel: t.linkLabel || '', pinned: !!t.pinned, boostTotal: 0 });
   };
 
   const load = async () => {
@@ -138,6 +138,10 @@ export default function AnnouncementAdminPanel() {
               <input className={input} placeholder="Link nút (không bắt buộc) — /nang-cap hoặc https://…" value={draft.linkUrl} onChange={e => set('linkUrl', e.target.value)} />
               <input className={`${input} !w-40`} placeholder="Chữ trên nút" value={draft.linkLabel} onChange={e => set('linkLabel', e.target.value)} />
             </div>
+            <label className="flex flex-wrap items-center gap-2 text-sm">Cảm xúc ảo cộng thêm
+              <input type="number" min={0} max={MAX_BOOST} className={`${input} !w-28`} value={draft.boostTotal} onChange={e => set('boostTotal', Math.max(0, Math.min(MAX_BOOST, Math.round(Number(e.target.value) || 0))))} />
+              <span className="text-xs text-slate-500">tự chia ra Thích, Yêu thích, Haha… cho tự nhiên; học viên chỉ thấy tổng</span>
+            </label>
             <div className="flex flex-wrap gap-4 text-sm">
               <label className="flex items-center gap-2"><input type="checkbox" checked={draft.popup} onChange={e => set('popup', e.target.checked)} />Hiện cửa sổ khi học viên mở web</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={draft.pinned} onChange={e => set('pinned', e.target.checked)} />Ghim lên đầu bảng tin</label>
@@ -173,7 +177,7 @@ export default function AnnouncementAdminPanel() {
                 <div className="font-bold text-slate-800">{a.title} {a.pinned && <span className="text-[10px] font-bold text-amber-600">📌 Ghim</span>} {a.popup && <span className="text-[10px] font-bold text-sky-600">🪟 Cửa sổ</span>}</div>
                 <div className="text-xs text-slate-500 line-clamp-2 whitespace-pre-line">{a.body}</div>
                 <div className="text-[11px] text-slate-400 mt-1">
-                  {timeAgo(a.createdAt)} · {reactionTotal(a.reactions)} cảm xúc {REACTIONS.filter(r => a.reactions[r.id]).map(r => `${r.emoji} ${a.reactions[r.id]}`).join(' ')} · {a.commentCount} bình luận
+                  {timeAgo(a.createdAt)} · {reactionTotal(a.reactions)} cảm xúc thật{a.boost && reactionTotal(a.boost) ? ` (+${reactionTotal(a.boost)} ảo)` : ''} {REACTIONS.filter(r => a.reactions[r.id]).map(r => `${r.emoji} ${a.reactions[r.id]}`).join(' ')} · {a.commentCount} bình luận
                 </div>
               </div>
             </div>

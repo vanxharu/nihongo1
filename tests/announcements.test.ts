@@ -68,3 +68,14 @@ test('mẫu thông báo hợp lệ và đủ 10 mẫu', async () => {
     if ('value' in r) { assert.equal(r.value.pose, t.pose); assert.equal(r.value.kicker, t.kicker); assert.equal(r.value.tone, t.tone); }
   }
 });
+
+test('splitBoost chia đủ tổng, nhiều Thích nhất', async () => {
+  const { splitBoost, addCounts } = await import('../src/data/announcements');
+  const b = splitBoost(137);
+  assert.equal(reactionTotal(b), 137);
+  assert.ok((b.like || 0) > (b.love || 0));
+  assert.deepEqual(splitBoost(0), {});
+  assert.deepEqual(splitBoost('x'), {});
+  assert.equal(reactionTotal(splitBoost(1e9)), 100_000);
+  assert.deepEqual(addCounts({ like: 1 }, { like: 2, love: 1 }), { like: 3, love: 1 });
+});

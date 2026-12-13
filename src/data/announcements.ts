@@ -47,6 +47,8 @@ export type Announcement = {
   popupAt: number;
   updatedAt?: number;
   reactions: Partial<Record<ReactionId, number>>;
+  /** Cảm xúc cộng thêm do admin đặt (chỉ admin thấy riêng; học viên thấy đã cộng vào reactions). */
+  boost?: Partial<Record<ReactionId, number>>;
   commentCount: number;
   /** Chỉ có khi người hỏi đã đăng nhập. */
   myReaction?: ReactionId | null;
@@ -114,3 +116,21 @@ export function timeAgo(at: number, now = Date.now()) {
   if (d < 7) return `${d} ngày`;
   return new Date(at).toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
 }
+
+/** Chia số cảm xúc cộng thêm ra các loại cho tự nhiên (nhiều Thích, ít Buồn). */
+const BOOST_SHARE: [ReactionId, number][] = [['love', 0.25], ['haha', 0.08], ['care', 0.06], ['wow', 0.04], ['sad', 0.02]];
+export const MAX_BOOST = 100_000;
+export function splitBoost(total: unknown): Partial<Record<ReactionId, number>> {
+  const n = Math.max(0, Math.min(MAX_BOOST, Math.round(Number(total) || 0)));
+  if (!n) return {};
+  const out: Partial<Record<ReactionId, number>> = {};
+  let used = 0;
+  for (const [id, share] of BOOST_SHARE) { const k = Math.floor(n * share); if (k) { out[id] = k; used += k; } }
+  out.like = n - used;
+  return out;
+}
+export const addCounts = (a: Partial<Record<ReactionId, number>>, b?: Partial<Record<ReactionId, number>>) => {
+  const out: Partial<Record<ReactionId, number>> = { ...a };
+  for (const [k, v] of Object.entries(b || {}) as [ReactionId, number][]) out[k] = (Number(out[k]) || 0) + (Number(v) || 0);
+  return out;
+};

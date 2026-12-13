@@ -6,7 +6,7 @@ import { tooFast } from './rateLimit';
 import { notifyAdmin } from './telegram';
 import {
   type Announcement, type AnnouncementComment, type AnnouncementSettings, type ReactionId,
-  DEFAULT_ANNOUNCEMENT_SETTINGS, MAX_BODY, isPose, isTone, MAX_COMMENT, MAX_TITLE, applyReaction, cleanText, cleanUrl, isReaction, sortAnnouncements,
+  DEFAULT_ANNOUNCEMENT_SETTINGS, MAX_BODY, isPose, isTone, addCounts, splitBoost, MAX_COMMENT, MAX_TITLE, applyReaction, cleanText, cleanUrl, isReaction, sortAnnouncements,
 } from '../data/announcements';
 
 // Thông báo của admin: hiện thành cửa sổ khi học viên mở web và xếp thành bảng tin ở trang chủ (cảm xúc + bình luận).
@@ -26,13 +26,16 @@ const toAnn = (d: any): Announcement => {
     ...(v.linkUrl && { linkUrl: String(v.linkUrl), linkLabel: String(v.linkLabel || 'Xem ngay') }),
     pinned: v.pinned === true, popup: v.popup === true,
     createdAt: Number(v.createdAt) || 0, popupAt: Number(v.popupAt) || Number(v.createdAt) || 0, ...(v.updatedAt && { updatedAt: Number(v.updatedAt) }),
-    reactions: v.reactions && typeof v.reactions === 'object' ? v.reactions : {}, commentCount: Math.max(0, Number(v.commentCount) || 0),
+    reactions: v.reactions && typeof v.reactions === 'object' ? v.reactions : {}, ...(v.boost && typeof v.boost === 'object' && { boost: v.boost }), commentCount: Math.max(0, Number(v.commentCount) || 0),
   };
 };
 const toComment = (d: any, me?: string): AnnouncementComment => {
   const v = d.data() || {};
   return { id: d.id, name: String(v.name || 'Học viên'), ...(v.avatar && { avatar: String(v.avatar) }), text: String(v.text || ''), at: Number(v.at) || 0, ...(v.isAdmin && { isAdmin: true }), ...(me && v.uid === me && { mine: true }) };
 };
+
+/** Học viên thấy số cảm xúc đã cộng phần admin thêm, không thấy riêng phần thêm. */
+const forPublic = ({ boost, ...a }: Announcement): Announcement => ({ ...a, reactions: addCounts(a.reactions, boost) });
 
 let settingsCache: { at: number; value: AnnouncementSettings } | null = null;
 async function getSettings(): Promise<AnnouncementSettings> {
@@ -66,6 +69,7 @@ export function parseAnnouncementInput(b: any): { error: string } | { value: Rec
   if (b?.linkUrl && !linkUrl) return { error: 'Link nút phải là https://… hoặc /đường-dẫn trong web.' };
   return { value: {
     title, body, emoji: [...cleanText(b?.emoji, 16)].slice(0, 4).join(''), imageUrl, linkUrl,
+    boost: splitBoost(b?.boostTotal),
     pose: isPose(b?.pose) ? b.pose : 'hero', kicker: cleanText(b?.kicker, 24).toUpperCase(), tone: isTone(b?.tone) ? b.tone : 'red',
     linkLabel: linkUrl ? cleanText(b?.linkLabel, 40) || 'Xem ngay' : '', pinned: b?.pinned === true, popup: b?.popup !== false,
   } };
@@ -88,7 +92,7 @@ export function registerAnnouncements(app: Express) {
       const [list, s, token] = await Promise.all([listAnnouncements(), getSettings(), verifiedToken(req)]);
       const mine = token ? (await myReactionsDoc(token.uid).get()).data() || {} : null;
       res.set('Cache-Control', 'no-store');
-      res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map(a => ({ ...a, ...(mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null }) })) });
+      res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map(a => ({ ...forPublic(a), ...(mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null }) })) });
     } catch (e) { console.error('[announcements]', e); fail(res, 503, 'Không tải được thông báo.'); }
   });
 
@@ -105,7 +109,7 @@ export function registerAnnouncements(app: Express) {
         const reactions = applyReaction(toAnn(doc).reactions, before, type);
         tx.update(ref, { reactions });
         tx.set(mineRef, { [id]: type ?? FieldValue.delete() }, { merge: true });
-        return { reactions, myReaction: type };
+        return { reactions: addCounts(reactions, toAnn(doc).boost), myReaction: type };
       });
       if (!out) return fail(res, 404, 'Thông báo không còn nữa.');
       dropCache();
