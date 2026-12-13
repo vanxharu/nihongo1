@@ -7,6 +7,10 @@ import {
   ShieldAlert,
   Volume2,
   Pin,
+  Bell,
+  Clock,
+  Layers,
+  Lock,
   Image as ImageIcon
 } from 'lucide-react';
 import {
@@ -221,71 +225,138 @@ export default function NotificationSettingsModal({ isOpen, onClose }: Notificat
   const interval = settings.vocabInterval || 15;
   const scale = settings.fontSizeScale ?? 1.2;
   const theme = settings.cardTheme || 'obsidian';
-  const chip = (on: boolean) => `h-9 min-w-[44px] px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${on ? 'bg-[color:var(--ui-accent)] border-[color:var(--ui-accent)] text-white' : 'border-[color:var(--ui-line)] text-[color:var(--ui-muted)] hover:bg-[color:var(--ui-soft)]'}`;
-  const sel = 'w-full h-10 px-3 rounded-xl border border-[color:var(--ui-line)] bg-[color:var(--ui-soft)] text-sm font-semibold text-[color:var(--ui-ink)] outline-none focus:border-[color:var(--ui-accent)] cursor-pointer';
-  const label = 'block text-xs font-bold text-[color:var(--ui-muted)] mb-2';
-  const card = 'rounded-2xl border border-[color:var(--ui-line)] p-4';
-  const row = (title: string, sub: string) => (
-    <div className="min-w-0">
-      <h4 className="text-sm font-black text-[color:var(--ui-ink)]">{title}</h4>
-      <p className="text-xs text-[color:var(--ui-muted)]">{sub}</p>
+  // "Tùy chỉnh" chưa có trình chỉnh màu ở đây: chỉ hiện khi người dùng đã chọn sẵn.
+  const themeKeys = (Object.keys(NOTIFICATION_THEMES) as NotificationThemeKey[]).filter(k => k !== 'custom' || theme === 'custom');
+  const themeShortName = (NOTIFICATION_THEMES[theme]?.name || '').replace(/\s*\(.*\)\s*$/, '');
+
+  // Ô chọn dạng "segmented": các nút chia đều trong một rãnh.
+  const seg = (on: boolean) => `h-8 flex-1 min-w-0 rounded-lg text-xs font-bold transition-colors cursor-pointer ${on ? 'bg-[color:var(--ui-surface)] text-[color:var(--ui-ink)] shadow-sm ring-1 ring-[color:var(--ui-line)]' : 'text-[color:var(--ui-muted)] hover:text-[color:var(--ui-ink)]'}`;
+  const segTrack = 'flex gap-1 p-1 rounded-xl bg-[color:var(--ui-soft)]';
+  const pill = (on: boolean) => `h-8 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${on ? 'bg-[color:var(--ui-primary)] border-[color:var(--ui-primary)] text-[color:var(--ui-on-primary)]' : 'border-[color:var(--ui-line)] text-[color:var(--ui-muted)] hover:text-[color:var(--ui-ink)] hover:bg-[color:var(--ui-soft)]'}`;
+  const sel = 'w-full h-10 px-3 rounded-xl border border-[color:var(--ui-line)] bg-[color:var(--ui-soft)] text-sm font-semibold text-[color:var(--ui-ink)] outline-none focus:border-[color:var(--ui-primary)] cursor-pointer';
+  const fieldLabel = 'block text-[11px] font-bold uppercase tracking-wider text-[color:var(--ui-muted)] mb-2';
+  const group = 'rounded-2xl bg-[color:var(--ui-surface)] border border-[color:var(--ui-line)]';
+  const iconBox = (on: boolean) => `w-9 h-9 shrink-0 rounded-xl grid place-items-center transition-colors ${on ? 'bg-[color:var(--ui-tint)] text-[color:var(--ui-primary)]' : 'bg-[color:var(--ui-soft)] text-[color:var(--ui-muted)]'}`;
+  const sectionHead = (icon: React.ReactNode, title: string, sub: string, on: boolean, onToggle: (v: boolean) => void) => (
+    <div className="flex items-center gap-3 p-4">
+      <span className={iconBox(on)}>{icon}</span>
+      <div className="min-w-0 flex-1">
+        <h4 className="text-sm font-black text-[color:var(--ui-ink)] leading-tight">{title}</h4>
+        <p className="text-xs text-[color:var(--ui-muted)] mt-0.5">{sub}</p>
+      </div>
+      <Switch checked={on} onChange={onToggle} label={title} />
     </div>
   );
   const toggleRow = (text: string, icon: React.ReactNode, key: keyof ReminderSettings, on: boolean) => (
-    <div className="flex items-center justify-between gap-3 py-1.5">
-      <span className="flex items-center gap-2 text-sm text-[color:var(--ui-ink)]">{icon}{text}</span>
+    <div className="flex items-center justify-between gap-3 py-2.5">
+      <span className="flex items-center gap-2.5 text-sm font-semibold text-[color:var(--ui-ink)]"><span className="text-[color:var(--ui-muted)]">{icon}</span>{text}</span>
       <Switch checked={on} onChange={(v) => set({ [key]: v } as Partial<ReminderSettings>)} label={text} />
     </div>
   );
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/55 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
       <div
-        role="dialog" aria-modal="true" aria-label="Thông báo"
-        className="bg-[color:var(--ui-surface)] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden"
+        role="dialog" aria-modal="true" aria-labelledby="notif-modal-title"
+        className="bg-[color:var(--ui-canvas)] w-full rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90dvh] sm:max-h-[88vh] flex flex-col overflow-hidden border border-[color:var(--ui-line)]"
+        // responsive.css ép max-width:100% cho mọi hộp thoại; style nội tuyến giữ hộp gọn trên màn rộng.
+        style={{ maxWidth: 'min(440px, 100%)' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 pt-5 pb-3 shrink-0">
-          <h3 className="text-lg font-black text-[color:var(--ui-ink)]">Thông báo</h3>
-          <button onClick={onClose} aria-label="Đóng" className="w-9 h-9 grid place-items-center rounded-full hover:bg-[color:var(--ui-soft)] text-[color:var(--ui-muted)] cursor-pointer"><X size={18} /></button>
+        {/* Đầu hộp */}
+        <div className="shrink-0 px-5 pt-3 sm:pt-5 pb-4 bg-[color:var(--ui-surface)] border-b border-[color:var(--ui-line)]">
+          <div className="sm:hidden mx-auto mb-3 h-1 w-10 rounded-full bg-[color:var(--ui-line)]" aria-hidden="true" />
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 shrink-0 rounded-2xl grid place-items-center bg-[color:var(--ui-tint)] text-[color:var(--ui-primary)]"><Bell size={20} /></span>
+            <div className="min-w-0 flex-1">
+              <h3 id="notif-modal-title" className="text-lg font-black text-[color:var(--ui-ink)] leading-tight">Thông báo</h3>
+              <p className="text-xs text-[color:var(--ui-muted)]">{onCount === 0 ? 'Chưa bật thông báo nào' : `Đang bật ${onCount} / 2 loại thông báo`}</p>
+            </div>
+            <button onClick={onClose} aria-label="Đóng" className="w-9 h-9 grid place-items-center rounded-full hover:bg-[color:var(--ui-soft)] text-[color:var(--ui-muted)] cursor-pointer"><X size={18} /></button>
+          </div>
         </div>
 
-        <div className="overflow-y-auto px-5 pb-5 space-y-4 flex-1">
+        <div className="overflow-y-auto overscroll-contain px-4 sm:px-5 py-4 space-y-3 flex-1">
           {!isNotificationSupported() ? (
-            <p className="flex items-center gap-2 text-xs rounded-xl px-3 py-2 bg-amber-500/10 text-[var(--ui-accent)]"><ShieldAlert size={16} className="shrink-0" />Trình duyệt này không hỗ trợ thông báo.</p>
+            <div className="flex items-start gap-3 rounded-2xl p-3.5 bg-[color:var(--ui-soft)] border border-[color:var(--ui-line)]">
+              <ShieldAlert size={18} className="shrink-0 mt-0.5 text-[color:var(--ui-accent)]" />
+              <div className="text-xs leading-relaxed text-[color:var(--ui-ink)]"><b className="block text-sm">Trình duyệt không hỗ trợ thông báo</b>Hãy mở trang bằng Chrome, Edge hoặc Firefox bản mới.</div>
+            </div>
           ) : permission === 'denied' ? (
-            <p className="flex items-start gap-2 text-xs rounded-xl px-3 py-2 bg-[var(--ui-error-soft)] text-[var(--ui-error)]"><ShieldAlert size={16} className="shrink-0 mt-0.5" />Thông báo đang bị chặn. Bấm biểu tượng ổ khóa trên thanh địa chỉ và chọn Cho phép.</p>
+            <div className="flex items-start gap-3 rounded-2xl p-3.5 bg-[color:var(--ui-error-soft)] border border-[color:var(--ui-error)]/30">
+              <ShieldAlert size={18} className="shrink-0 mt-0.5 text-[color:var(--ui-error)]" />
+              <div className="text-xs leading-relaxed text-[color:var(--ui-ink)]">
+                <b className="block text-sm text-[color:var(--ui-error)]">Trình duyệt đang chặn thông báo</b>
+                Bấm biểu tượng <Lock size={12} className="inline -mt-0.5" /> cạnh thanh địa chỉ, mục <b>Thông báo</b> chọn <b>Cho phép</b>, rồi tải lại trang.
+              </div>
+            </div>
           ) : null}
 
-          {statusMessage && <p role="status" className="text-xs text-center rounded-xl px-3 py-2 bg-[color:var(--ui-soft)] text-[color:var(--ui-ink)]">{statusMessage}</p>}
-
-          {/* Xem trước */}
-          <div className="rounded-2xl overflow-hidden bg-slate-950 min-h-[96px] grid place-items-center">
-            {previewImageUrl
-              ? <img src={previewImageUrl} alt="Xem trước thẻ thông báo" className="w-full h-auto max-h-48 object-contain" referrerPolicy="no-referrer" />
-              : <span className="text-xs text-slate-500">Đang tạo xem trước…</span>}
-          </div>
+          {/* Giao diện thẻ + xem trước */}
+          <section className={`${group} overflow-hidden`}>
+            <div className="p-3 pb-0">
+              <div className="rounded-xl bg-[color:var(--ui-soft)] p-3">
+                <div className="flex items-center gap-2 mb-2 text-[11px] text-[color:var(--ui-muted)]">
+                  <span className="w-4 h-4 rounded bg-[color:var(--ui-primary)] grid place-items-center text-[9px] font-black text-[color:var(--ui-on-primary)]">日</span>
+                  <span className="font-bold text-[color:var(--ui-ink)]">Nihongo</span>
+                  <span>· bây giờ</span>
+                </div>
+                <div className="w-full aspect-[540/260] rounded-lg overflow-hidden bg-black/20 grid place-items-center shadow-md">
+                  {previewImageUrl
+                    ? <img src={previewImageUrl} alt="Xem trước thẻ thông báo" className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                    : <span className="text-xs text-[color:var(--ui-muted)]">Đang tạo xem trước…</span>}
+                </div>
+              </div>
+            </div>
+            <div className="p-4 space-y-4">
+              <div>
+                <div className="flex items-baseline justify-between mb-2">
+                  <span className={fieldLabel + ' mb-0'}>Màu thẻ</span>
+                  <span className="text-xs font-semibold text-[color:var(--ui-ink)] truncate ml-2">{themeShortName}</span>
+                </div>
+                <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Màu thẻ">
+                  {themeKeys.map(k => {
+                    const t = NOTIFICATION_THEMES[k];
+                    const on = theme === k;
+                    return (
+                      <button key={k} type="button" role="radio" aria-checked={on} title={t.name} aria-label={t.name} onClick={() => set({ cardTheme: k })}
+                        className={`w-11 h-11 sm:w-10 sm:h-10 shrink-0 rounded-full grid place-items-center cursor-pointer transition-transform hover:scale-105 ring-offset-2 ring-offset-[color:var(--ui-surface)] ${on ? 'ring-2 ring-[color:var(--ui-primary)]' : 'ring-1 ring-[color:var(--ui-line)]'}`}
+                        style={{ background: `linear-gradient(135deg, ${t.bgStart}, ${t.bgEnd})` }}>
+                        {on && <Check size={15} strokeWidth={3} style={{ color: k === 'snowLight' ? '#0f172a' : '#fff' }} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div>
+                <span className={fieldLabel}>Cỡ chữ</span>
+                <div className={segTrack} role="radiogroup" aria-label="Cỡ chữ">
+                  {FONT_SCALES.map(f => {
+                    const on = Math.abs(scale - f) < 0.05;
+                    return <button key={f} type="button" role="radio" aria-checked={on} onClick={() => set({ fontSizeScale: f })} className={seg(on)}>{Math.round(f * 100)}%</button>;
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
 
           {/* Thẻ từ vựng nổi */}
-          <section className={card}>
-            <div className="flex items-center justify-between gap-3">
-              {row('Thẻ từ vựng nổi', 'Hiện một từ ở góc màn hình theo chu kỳ')}
-              <Switch checked={!!settings.vocabEnabled} onChange={handleToggleVocabReminder} label="Thẻ từ vựng nổi" />
-            </div>
+          <section className={group}>
+            {sectionHead(<Layers size={18} />, 'Thẻ từ vựng nổi', 'Hiện một từ ở góc màn hình theo chu kỳ', !!settings.vocabEnabled, handleToggleVocabReminder)}
             <Expand open={!!settings.vocabEnabled}>
-              <div className="pt-4 space-y-4">
-                <div>
-                  <span className={label}>Chu kỳ</span>
-                  <div className="flex flex-wrap gap-2">
+              <div className="px-4 pb-4 pt-1 space-y-4 border-t border-[color:var(--ui-line)]">
+                <div className="pt-3">
+                  <span className={fieldLabel}>Hiện mỗi</span>
+                  <div className={segTrack} role="radiogroup" aria-label="Chu kỳ">
                     {(INTERVALS.includes(interval) ? INTERVALS : [...INTERVALS, interval].sort((x, y) => x - y)).map(m => (
-                      <button key={m} type="button" aria-pressed={interval === m} onClick={() => set({ vocabInterval: m })} className={chip(interval === m)}>
-                        {m < 60 ? `${m} phút` : `${m / 60} giờ`}
+                      <button key={m} type="button" role="radio" aria-checked={interval === m} onClick={() => set({ vocabInterval: m })} className={seg(interval === m)}>
+                        {m < 60 ? `${m} ph` : `${m / 60} giờ`}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div>
-                  <span className={label}>Nguồn từ</span>
+                  <span className={fieldLabel}>Lấy từ</span>
                   <select aria-label="Nguồn từ" className={sel} value={settings.vocabSourceScope || 'active'} onChange={(e) => set({ vocabSourceScope: e.target.value as any })}>
                     <option value="active">Theo bài đang học{activeCtx.lessonName ? ` · ${activeCtx.lessonName}` : ''}</option>
                     <option value="tango">Toàn bộ Tango 1500 N4</option>
@@ -300,67 +371,55 @@ export default function NotificationSettingsModal({ isOpen, onClose }: Notificat
                   )}
                 </div>
                 <div>
-                  <span className={label}>Cấp độ</span>
-                  <div className="flex gap-2">
-                    {ALL_LEVELS.map(l => <button key={l} type="button" aria-pressed={levels.includes(l)} onClick={() => handleLevelToggle(l)} className={chip(levels.includes(l))}>{l}</button>)}
+                  <span className={fieldLabel}>Cấp độ</span>
+                  <div className="flex flex-wrap gap-2">
+                    {ALL_LEVELS.map(l => <button key={l} type="button" aria-pressed={levels.includes(l)} onClick={() => handleLevelToggle(l)} className={`${pill(levels.includes(l))} min-w-[48px]`}>{l}</button>)}
                   </div>
                 </div>
-                <div className="divide-y divide-[color:var(--ui-line)]">
-                  {toggleRow('Chỉ hiện ảnh thẻ', <ImageIcon size={16} className="text-[color:var(--ui-muted)]" />, 'hideNotificationText', settings.hideNotificationText !== false)}
-                  {toggleRow('Ghim đến khi tắt', <Pin size={16} className="text-[color:var(--ui-muted)]" />, 'vocabRequireInteraction', settings.vocabRequireInteraction === true)}
-                  {toggleRow('Âm báo', <Volume2 size={16} className="text-[color:var(--ui-muted)]" />, 'vocabPlaySound', settings.vocabPlaySound !== false)}
+                <div className="divide-y divide-[color:var(--ui-line)] -mb-2">
+                  {toggleRow('Chỉ hiện ảnh thẻ', <ImageIcon size={16} />, 'hideNotificationText', settings.hideNotificationText !== false)}
+                  {toggleRow('Ghim đến khi tắt', <Pin size={16} />, 'vocabRequireInteraction', settings.vocabRequireInteraction === true)}
+                  {toggleRow('Âm báo', <Volume2 size={16} />, 'vocabPlaySound', settings.vocabPlaySound !== false)}
                 </div>
               </div>
             </Expand>
           </section>
 
-          {/* Giao diện thẻ */}
-          <section className={card}>
-            {row('Giao diện thẻ', 'Màu nền và cỡ chữ')}
-            <div className="flex flex-wrap gap-3 mt-3" role="radiogroup" aria-label="Màu thẻ">
-              {(Object.keys(NOTIFICATION_THEMES) as NotificationThemeKey[]).map(k => {
-                const t = NOTIFICATION_THEMES[k];
-                return (
-                  <button key={k} type="button" role="radio" aria-checked={theme === k} title={t.name} aria-label={t.name} onClick={() => set({ cardTheme: k })}
-                    className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer transition-shadow ${theme === k ? 'ring-2 ring-offset-2 ring-[color:var(--ui-accent)]' : 'ring-1 ring-black/10'}`}
-                    style={{ background: `linear-gradient(135deg, ${t.bgStart}, ${t.bgEnd})` }}>
-                    {theme === k && <Check size={14} className="text-white" />}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex gap-2 mt-4">
-              {FONT_SCALES.map(f => (
-                <button key={f} type="button" aria-pressed={Math.abs(scale - f) < 0.05} onClick={() => set({ fontSizeScale: f })} className={`${chip(Math.abs(scale - f) < 0.05)} flex-1 px-0`}>{Math.round(f * 100)}%</button>
-              ))}
-            </div>
-          </section>
-
           {/* Nhắc hằng ngày */}
-          <section className={card}>
-            <div className="flex items-center justify-between gap-3">
-              {row('Nhắc học mỗi ngày', 'Một thông báo vào giờ bạn chọn')}
-              <Switch checked={!!settings.enabled} onChange={handleToggleReminder} label="Nhắc học mỗi ngày" />
-            </div>
+          <section className={group}>
+            {sectionHead(<Clock size={18} />, 'Nhắc học mỗi ngày', settings.enabled ? `Nhắc lúc ${settings.time}` : 'Một thông báo vào giờ bạn chọn', !!settings.enabled, handleToggleReminder)}
             <Expand open={!!settings.enabled}>
-              <div className="pt-4 flex flex-wrap items-center gap-2">
-                <input type="time" aria-label="Giờ nhắc" value={settings.time} onChange={(e) => handleTimeChange(e.target.value)}
-                  className="h-9 px-3 rounded-full border border-[color:var(--ui-line)] bg-[color:var(--ui-soft)] font-mono font-bold text-sm text-[color:var(--ui-ink)] outline-none focus:border-[color:var(--ui-accent)]" />
-                {PRESET_TIMES.map(t => <button key={t} type="button" aria-pressed={settings.time === t} onClick={() => handleTimeChange(t)} className={`${chip(settings.time === t)} font-mono`}>{t}</button>)}
+              <div className="px-4 pb-4 pt-3 border-t border-[color:var(--ui-line)]">
+                <span className={fieldLabel}>Giờ nhắc</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input type="time" aria-label="Giờ nhắc" value={settings.time} onChange={(e) => handleTimeChange(e.target.value)}
+                    className="h-8 px-3 rounded-full border border-[color:var(--ui-line)] bg-[color:var(--ui-soft)] font-mono font-bold text-xs text-[color:var(--ui-ink)] outline-none focus:border-[color:var(--ui-primary)]" />
+                  {PRESET_TIMES.map(t => <button key={t} type="button" aria-pressed={settings.time === t} onClick={() => handleTimeChange(t)} className={`${pill(settings.time === t)} font-mono`}>{t}</button>)}
+                </div>
               </div>
             </Expand>
           </section>
 
           {onCount > 0 && (
-            <button type="button" onClick={handleTurnAllOff} className="text-xs font-bold text-[color:var(--ui-muted)] hover:text-rose-600 cursor-pointer">Tắt tất cả thông báo</button>
+            <div className="text-center pt-1">
+              <button type="button" onClick={handleTurnAllOff} className="text-xs font-bold text-[color:var(--ui-muted)] hover:text-[color:var(--ui-error)] cursor-pointer px-3 py-1.5 rounded-full hover:bg-[color:var(--ui-soft)]">Tắt tất cả thông báo</button>
+            </div>
           )}
         </div>
 
-        <div className="px-5 py-4 border-t border-[color:var(--ui-line)] shrink-0">
-          <button type="button" onClick={handleTestVocabNotification}
-            className="w-full h-11 rounded-full bg-[color:var(--ui-accent)] text-white text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer">
-            {testVocabSent ? <><Check size={16} />Đã gửi</> : <><Send size={16} />Gửi thử một thẻ</>}
-          </button>
+        {/* Chân hộp */}
+        <div className="shrink-0 px-4 sm:px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-[color:var(--ui-surface)] border-t border-[color:var(--ui-line)]">
+          <p role="status" aria-live="polite" className={`text-xs text-center text-[color:var(--ui-muted)] mb-2 min-h-[1rem] ${statusMessage ? '' : 'sr-only'}`}>{statusMessage}</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={handleTestVocabNotification}
+              className="flex-1 h-11 rounded-full border border-[color:var(--ui-line)] bg-[color:var(--ui-soft)] text-[color:var(--ui-ink)] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-[color:var(--ui-primary)]">
+              {testVocabSent ? <><Check size={16} className="text-[color:var(--ui-success)]" />Đã gửi</> : <><Send size={16} />Gửi thử một thẻ</>}
+            </button>
+            <button type="button" onClick={onClose}
+              className="h-11 px-6 rounded-full bg-[color:var(--ui-primary)] text-[color:var(--ui-on-primary)] text-sm font-black cursor-pointer hover:opacity-90">
+              Xong
+            </button>
+          </div>
         </div>
       </div>
     </div>
