@@ -1922,11 +1922,11 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
 
   // Dynamic feedback and hints from Cố vấn Cú Già
   const getCorrectXpText = () => {
-    if (selectedMode === 'flashcard') return 'Tuyệt vời! Bạn được cộng +10 XP.';
-    if (selectedMode === 'quiz') return 'Tuyệt vời! Bạn được cộng +15 XP.';
-    if (selectedMode === 'cram') return 'Tuyệt vời! Bạn được cộng +20 XP.';
-    if (selectedMode === 'dokkai') return 'Tuyệt vời! Bạn được cộng +20 XP.';
-    if (selectedMode === 'shadowing') return 'Tuyệt vời! Bạn được cộng +25 XP.';
+    if (selectedMode === 'flashcard') return 'Tuyệt vời! Bạn được cộng +10 EXP.';
+    if (selectedMode === 'quiz') return 'Tuyệt vời! Bạn được cộng +15 EXP.';
+    if (selectedMode === 'cram') return 'Tuyệt vời! Bạn được cộng +20 EXP.';
+    if (selectedMode === 'dokkai') return 'Tuyệt vời! Bạn được cộng +20 EXP.';
+    if (selectedMode === 'shadowing') return 'Tuyệt vời! Bạn được cộng +25 EXP.';
     return 'Tuyệt vời! Bạn đã trả lời đúng.';
   };
 
@@ -2143,8 +2143,8 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       setCurrentIndex(prev => prev + 1);
     } else {
       const firstCompletion = lesson?.id === 'SRS_REVIEW' || !profile.completedLessons.includes(lesson?.id as string);
-      alert(`🎉 Hoàn thành bài học: ${lesson?.name || 'Bài học'}!${firstCompletion ? ' Thêm +50 XP.' : ''}`);
-      if (firstCompletion) onEarnXp(50); // replaying a finished lesson must not farm XP
+      alert(`🎉 Hoàn thành bài học: ${lesson?.name || 'Bài học'}!${firstCompletion ? ' Thêm +50 EXP.' : ''}`);
+      if (firstCompletion) onEarnXp(50); // replaying a finished lesson must not farm EXP
       if (lesson?.id === 'SRS_REVIEW') {
         setSrsActiveSessionItems(null);
         setIsSrsReviewActive(false);
@@ -2161,7 +2161,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
   useEffect(() => () => { if (markTimerRef.current !== null) clearTimeout(markTimerRef.current); }, []);
   const handleFlashcardMark = useCallback((mastered: boolean) => {
     const { currentItem: item, userProfile: profile } = stateRef.current;
-    if (!item || markTimerRef.current !== null) return; // a mark is already pending: ignore repeats (no XP farming / double skip)
+    if (!item || markTimerRef.current !== null) return; // a mark is already pending: ignore repeats (no EXP farming / double skip)
     const status = { ...profile.vocabStatus };
     const oldStatus = typeof status[srsKey(item)] === 'object' ? (status[srsKey(item)] as any) : null;
     status[srsKey(item)] = reviewSRS(oldStatus, mastered);

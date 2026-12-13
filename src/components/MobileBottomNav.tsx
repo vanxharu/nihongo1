@@ -244,7 +244,7 @@ export default function MobileBottomNav({
                           <span>•</span>
                           <span className="text-amber-400 font-bold">🔥 {userProfile.streak || 0}d</span>
                           <span>•</span>
-                          <span>{userProfile.xp || 0} XP</span>
+                          <span>{userProfile.xp || 0} EXP</span>
                         </div>
                       </div>
                     </div>

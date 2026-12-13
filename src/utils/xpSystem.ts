@@ -118,28 +118,28 @@ export function getStreakBonusInfo(streakDays: number): StreakBonusInfo {
       multiplier: 1.5,
       bonusPercent: 50,
       badge: '👑',
-      label: 'Siêu Chuỗi 30+ Ngày (+50% XP)',
+      label: 'Siêu Chuỗi 30+ Ngày (+50% EXP)',
     };
   } else if (safeStreak >= 14) {
     return {
       multiplier: 1.4,
       bonusPercent: 40,
       badge: '⚡',
-      label: 'Chuỗi Rực Rỡ 14+ Ngày (+40% XP)',
+      label: 'Chuỗi Rực Rỡ 14+ Ngày (+40% EXP)',
     };
   } else if (safeStreak >= 7) {
     return {
       multiplier: 1.25,
       bonusPercent: 25,
       badge: '🔥',
-      label: 'Chuỗi Chuyên Cần 7+ Ngày (+25% XP)',
+      label: 'Chuỗi Chuyên Cần 7+ Ngày (+25% EXP)',
     };
   } else if (safeStreak >= 3) {
     return {
       multiplier: 1.1,
       bonusPercent: 10,
       badge: '✨',
-      label: 'Chuỗi Khởi Động 3+ Ngày (+10% XP)',
+      label: 'Chuỗi Khởi Động 3+ Ngày (+10% EXP)',
     };
   }
 
@@ -147,7 +147,7 @@ export function getStreakBonusInfo(streakDays: number): StreakBonusInfo {
     multiplier: 1.0,
     bonusPercent: 0,
     badge: '🌱',
-    label: 'Duy trì chuỗi từ 3 ngày để nhận thưởng +10% XP',
+    label: 'Duy trì chuỗi từ 3 ngày để nhận thưởng +10% EXP',
   };
 }
 
@@ -181,7 +181,7 @@ export function answerXp(level: number, inRow = 1): number {
 }
 
 /**
- * EXP khả dụng (tiêu trong cửa hàng) thưởng thêm theo mốc, ngoài số EXP vừa học được:
+ * EXP (tiêu trong cửa hàng) thưởng thêm theo mốc, ngoài số EXP vừa học được:
  * đủ 50 XP/ngày +50, mỗi cấp mới +20 × cấp đó, chuỗi tròn 7 ngày +200 / 30 ngày +1000.
  * Học bài không còn thưởng Yên: Yên chỉ có khi nạp tiền.
  */
@@ -192,5 +192,5 @@ export function pointReward({ goal, levelFrom, levelTo, streak }: { goal: boolea
   return (goal ? 50 : 0) + levels + streakBonus;
 }
 
-/** EXP khả dụng thưởng lộ trình: mỗi ngày hoàn thành +25, ngày cuối chặng thêm +100. */
+/** EXP thưởng lộ trình: mỗi ngày hoàn thành +25, ngày cuối chặng thêm +100. */
 export const roadmapReward = (checkpoint: boolean) => 25 + (checkpoint ? 100 : 0);

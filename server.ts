@@ -3080,14 +3080,14 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
     const dbUser = { ...req.dbUser, ...learning };
     // coins từ client bị bỏ qua: Yên chỉ do máy chủ cộng (earnedYen) hoặc trừ (cửa hàng, mua VIP).
     const {
-      name, targetLevel, xp, studyDays, streakFreezes,
+      name, targetLevel, xp, xpGain, studyDays, streakFreezes,
       completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack 
     } = req.body;
     const avatar = (await inlineGooglePhoto(req.body.avatar)) ?? req.body.avatar;
     // Game counters come from the client: reject non-numeric/absurd values and oversized blobs.
     const badNum = (v: unknown) => v !== undefined && v !== null && (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 10_000_000);
     const tooBig = (v: unknown) => v !== undefined && JSON.stringify(v).length > 1_000_000;
-    if (badNum(xp) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || (myWords !== undefined && !Array.isArray(myWords))) {
+    if (badNum(xp) || badNum(xpGain) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || (myWords !== undefined && !Array.isArray(myWords))) {
       return res.status(400).json({ success: false, error: 'Invalid profile data' });
     }
     
@@ -3105,7 +3105,7 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
       // Computed from the stored profile inside the save transaction, so two saves at once cannot both claim the same reward.
       const updatedUser = await updateUserProfile(dbUser.uid, (current: any) => {
         // XP / study days are only accepted as believable changes (see progressGuard).
-        const guarded = guardProgress(current, { xp, studyDays }, today);
+        const guarded = guardProgress(current, { xp, xpGain, studyDays }, today);
         return {
           ...guarded,
           ...earnedPoints(current, guarded, today, roadmapDone),
@@ -3252,7 +3252,7 @@ app.post('/api/admin/users/update', requireAuth, requireAdmin, async (req: any, 
     }
     
     const updated = await updateUserProfile(uid, { role, xp, coins, streak, name, isVip, ...(avatar === '' && { avatar: '' }) }, true);
-    const changes = Object.fromEntries(Object.entries({ 'Quyền': role, XP: xp, 'Ví (¥)': coins, 'Chuỗi': streak, 'Tên': name, VIP: isVip, 'Xoá ảnh': avatar === '' ? 'có' : undefined }).filter(([, v]) => v !== undefined));
+    const changes = Object.fromEntries(Object.entries({ 'Quyền': role, EXP: xp, 'Ví (¥)': coins, 'Chuỗi': streak, 'Tên': name, VIP: isVip, 'Xoá ảnh': avatar === '' ? 'có' : undefined }).filter(([, v]) => v !== undefined));
     await notifyAdmin('🛠️ Admin sửa hồ sơ học viên', { Admin: req.user?.email, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [`Đặt ${k}`, String(v)])) }, userLines(updated));
     res.json({ success: true, user: updated });
   } catch (error: any) {
