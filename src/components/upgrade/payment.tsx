@@ -8,7 +8,7 @@ import type { VipPlanId, TopupPurpose, VipSale } from '../../data/vip';
 // Dùng chung cho tab Nâng cấp VIP và tab Nạp tiền: tải cấu hình thanh toán, danh sách yêu cầu nạp (tự cập nhật), khung QR, lịch sử.
 export type Topup = {
   id: string; amountVnd: number; code: string; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; createdAt: string; qr?: string | null;
-  purpose?: TopupPurpose; plan?: VipPlanId; planLabel?: string; planPriceVnd?: number; vipActivated?: boolean; yen?: number; bonusYen?: number;
+  purpose?: TopupPurpose; plan?: VipPlanId; planLabel?: string; planPriceVnd?: number; vipActivated?: boolean; yen?: number; bonusYen?: number; couponCode?: string; listVnd?: number;
 };
 export type Bank = { bankId: string; account: string; accountName: string } | null;
 export type BillingConfig = { bank: Bank; sale: VipSale; rate: number; yenPacks: { yen: number; bonus: number; priceVnd: number }[] };
@@ -20,7 +20,7 @@ const soft = { background: 'var(--ui-soft)' };
 const muted = { color: 'var(--ui-muted)' };
 const POLL_MS = 5000;
 
-export const purposeText = (t: Topup) => t.purpose === 'vip' ? `VIP ${t.planLabel || ''}`.trim() : t.yen ? `${yen(t.yen)}${t.bonusYen ? ` + ${yen(t.bonusYen)}` : ''}` : 'Nạp Yên';
+export const purposeText = (t: Topup) => t.purpose === 'vip' ? `VIP ${t.planLabel || ''}${t.couponCode ? ` · mã ${t.couponCode}` : ''}`.trim() : t.yen ? `${yen(t.yen)}${t.bonusYen ? ` + ${yen(t.bonusYen)}` : ''}` : 'Nạp Yên';
 const STATUS: Record<Topup['status'], [string, string]> = { approved: ['Đã cộng', 'var(--ui-success)'], rejected: ['Từ chối', '#e11d48'], cancelled: ['Đã huỷ', 'var(--ui-muted)'], pending: ['Chờ duyệt', '#d97706'] };
 
 export function useBillingConfig() {
@@ -57,7 +57,7 @@ export function useTopups() {
     const id = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, POLL_MS);
     return () => window.clearInterval(id);
   }, [waiting]);
-  const create = async (body: { purpose: TopupPurpose; plan?: VipPlanId; amountVnd?: number; yen?: number }) => {
+  const create = async (body: { purpose: TopupPurpose; plan?: VipPlanId; amountVnd?: number; yen?: number; coupon?: string }) => {
     const r = await billing('/api/billing/topup', body);
     if (!r.success) toast(r.error || 'Không tạo được mã.');
     void load();

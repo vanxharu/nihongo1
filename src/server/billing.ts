@@ -6,6 +6,8 @@ import { requireAuth, requireAdmin } from '../middleware/auth';
 import { validUnsubscribe } from './mailer';
 import { sendTemplate, sendTemplateResult } from './mailTemplateStore';
 import { notifyAdmin, userLines, MailBatch, notifyMailBatch } from './telegram';
+import { readCoupon, recordRedemption, describeCoupon, registerCoupons } from './coupons';
+import { couponError, bestPlan, normalizeCode } from '../data/coupon';
 import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, extendVip, yenFromVnd, chargeForPlan, activeSale, salePlan, saleUntilText, settleVipTopup, YEN_PACKS, findYenPack, yenPackPriceVnd, validVipAmount, type VipSale } from '../data/vip';
 
 // Ví (nạp tiền bằng chuyển khoản VietQR, admin duyệt tay), mua gói VIP, admin cộng ngày VIP, mail khuyến mãi.
@@ -78,6 +80,8 @@ export async function decideTopup(id: string, approve: boolean, by: string): Pro
     const uref = users().doc(t.uid);
     const u = (await tx.get(uref)).data();
     if (!u) return { error: 'Tài khoản đã bị xoá.' };
+    // Mã giảm giá: tính lượt lúc duyệt (huỷ / từ chối thì không mất lượt). Tiền đã chuyển theo giá có mã nên vẫn giữ giá đó.
+    const cp = t.couponCode ? await readCoupon(t.couponCode, t.uid, tx) : null;
     // Gói Yên: cộng đúng số Yên + quà đã chốt lúc tạo mã. Còn lại: quy ₫ ra Yên theo tỉ giá hôm nay.
     const credit = t.purpose === 'yen' && Number(t.yen) > 0 ? Number(t.yen) + (Number(t.bonusYen) || 0) : yenFromVnd(t.amountVnd, rate);
     tx.set(ledger().doc(), { uid: t.uid, type: 'topup', topupId: t.id, amountYen: credit, amountVnd: t.amountVnd, rate, at: decided.decidedAt });
@@ -88,8 +92,9 @@ export async function decideTopup(id: string, approve: boolean, by: string): Pro
     const patch: Record<string, unknown> = { coins: settled.coins };
     if (plan && settled.charge !== null) {
       Object.assign(patch, { isVip: true, vipUntil: settled.vipUntil, vipNotified: null });
-      tx.set(ledger().doc(), { uid: t.uid, type: 'vip', plan: plan.id, amountYen: -settled.charge, amountVnd: plan.priceVnd, ...(plan.priceVnd !== base!.priceVnd && { listVnd: base!.priceVnd }), rate, topupId: t.id, at: decided.decidedAt });
+      tx.set(ledger().doc(), { uid: t.uid, type: 'vip', plan: plan.id, amountYen: -settled.charge, amountVnd: plan.priceVnd, ...(plan.priceVnd !== base!.priceVnd && { listVnd: base!.priceVnd }), ...(t.couponCode && { couponCode: t.couponCode }), rate, topupId: t.id, at: decided.decidedAt });
     }
+    if (cp?.coupon && !cp.redeemed) recordRedemption(tx, t.couponCode, { ...u, uid: t.uid }, { kind: 'discount', topupId: t.id, plan: t.plan || null, priceVnd: Number(t.planPriceVnd) || 0, listVnd: Number(t.listVnd || base?.priceVnd) || 0 });
     tx.update(uref, patch);
     tx.update(ref, { ...decided, creditedYen: credit, rate, ...(plan && { vipActivated: settled.charge !== null }) });
     return { t, user: { ...u, ...patch }, vipPlan: plan && settled.charge !== null ? plan : null };
@@ -101,7 +106,7 @@ export async function decideTopup(id: string, approve: boolean, by: string): Pro
     : vipPlan
       ? await sendTemplate('vip_activated', user, { plan: vipPlan.label, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) })
       : await sendTemplate('topup', user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) });
-  const purpose = t.purpose === 'vip' ? `Nâng VIP ${t.planLabel || t.plan}` : t.yen ? `Gói ¥${t.yen}${t.bonusYen ? ` + tặng ¥${t.bonusYen}` : ''}` : 'Nạp Yên vào ví';
+  const purpose = t.purpose === 'vip' ? `Nâng VIP ${t.planLabel || t.plan}${t.couponCode ? ` (mã ${t.couponCode})` : ''}` : t.yen ? `Gói ¥${t.yen}${t.bonusYen ? ` + tặng ¥${t.bonusYen}` : ''}` : 'Nạp Yên vào ví';
   await notifyAdmin(user ? '✅ Đã duyệt nạp tiền' : '❌ Đã từ chối nạp tiền', { 'Số tiền': vnd(t.amountVnd), 'Mục đích': purpose, 'Mã chuyển khoản': t.code, 'Người duyệt': by,
     ...(user && t.purpose === 'vip' && { 'Kích hoạt VIP': vipPlan ? `đã kích hoạt, hạn ${untilVi(user.vipUntil)}` : 'chưa (ví không đủ hoặc đã có VIP trọn đời), tiền đã vào ví' }),
     ...(user && { 'Số dư mới': balanceText(user.coins, rate) }), 'Mail cho học viên': mailed ? 'đã gửi' : 'không gửi được' }, user ? userLines(user) : { 'Học viên': t.name, Email: t.email });
@@ -109,6 +114,7 @@ export async function decideTopup(id: string, approve: boolean, by: string): Pro
 }
 
 export function registerBilling(app: Express) {
+  registerCoupons(app);
   // ---- User ----
   app.get('/api/billing/config', async (_req, res) => {
     const b = bankConfig();
@@ -152,23 +158,35 @@ export function registerBilling(app: Express) {
     if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail(res, 400, 'Bạn đã có VIP trọn đời.');
     if (!bankConfig()) return fail(res, 503, 'Chưa cấu hình tài khoản nhận tiền. Hãy báo admin.');
     try {
-      const plan = base && salePlan(base, await getVipSale());
+      // Mã giảm giá (không bắt buộc): không cộng dồn với đợt sale, lấy giá rẻ hơn.
+      const couponCode = base ? normalizeCode(req.body?.coupon) : '';
+      let cp: Awaited<ReturnType<typeof readCoupon>> | null = null;
+      if (couponCode) {
+        cp = await readCoupon(couponCode, req.dbUser.uid);
+        const err = couponError(cp.coupon, { user: req.dbUser, redeemed: cp.redeemed, planId: base!.id }) || (cp.coupon!.kind !== 'discount' ? 'Đây là mã quà tặng: bấm Áp dụng ở ô nhập mã để nhận quà.' : null);
+        if (err) return fail(res, 400, err);
+      }
+      const best = base && bestPlan(base, await getVipSale(), cp?.coupon);
+      const plan = best?.plan;
+      const usedCoupon = best?.source === 'coupon' ? couponCode : '';
       let amountVnd: number;
       if (plan) {
         amountVnd = Math.round(Number(req.body?.amountVnd)) || plan.priceVnd;
         if (!validVipAmount(amountVnd, plan.priceVnd)) return fail(res, 400, `Số tiền từ ${vnd(plan.priceVnd)} (giá gói) đến ${vnd(TOPUP_MAX_VND)}, chẵn nghìn.`);
       } else amountVnd = yenPackPriceVnd(pack!.yen, (await jpyToVnd()).rate);
       const pending = await topups().where('uid', '==', req.dbUser.uid).where('status', '==', 'pending').limit(5).get();
-      const same = pending.docs.map(d => d.data()).find(t => (t.purpose || 'yen') === purpose && (plan ? t.plan === plan.id && t.amountVnd === amountVnd : t.yen === pack!.yen));
+      const same = pending.docs.map(d => d.data()).find(t => (t.purpose || 'yen') === purpose && (plan ? t.plan === plan.id && t.amountVnd === amountVnd && (t.couponCode || '') === usedCoupon : t.yen === pack!.yen));
       if (same) return res.json({ success: true, topup: { ...same, qr: qrUrl(same.amountVnd, same.code) } });
+      if (usedCoupon && pending.docs.some(d => d.data().couponCode === usedCoupon)) return fail(res, 400, 'Bạn đang có một mã chuyển khoản khác dùng mã giảm giá này. Huỷ mã đó trước nhé.');
       if (pending.size >= 3) return fail(res, 429, 'Bạn đang có 3 yêu cầu chờ duyệt. Huỷ bớt hoặc đợi admin duyệt rồi nạp tiếp nhé.');
       const ref = topups().doc();
       const row = { id: ref.id, uid: req.dbUser.uid, email: req.dbUser.email || '', name: nameOf(req.dbUser), amountVnd, code: newCode(), status: 'pending', purpose,
-        ...(plan && { plan: plan.id, planLabel: plan.label, planPriceVnd: plan.priceVnd }),
+        ...(plan && { plan: plan.id, planLabel: plan.label, planPriceVnd: plan.priceVnd, listVnd: base!.priceVnd }),
+        ...(usedCoupon && { couponCode: usedCoupon }),
         ...(pack && { yen: pack.yen, bonusYen: pack.bonus }), createdAt: new Date().toISOString() };
       await ref.set(row);
       const what = plan
-        ? `Nâng VIP ${plan.label} (giá ${vnd(plan.priceVnd)}${amountVnd > plan.priceVnd ? `, dư ${vnd(amountVnd - plan.priceVnd)} vào ví` : ''}, duyệt xong tự kích hoạt)`
+        ? `Nâng VIP ${plan.label} (giá ${vnd(plan.priceVnd)}${usedCoupon ? `, mã ${usedCoupon}: ${describeCoupon(cp!.coupon!)}` : ''}${amountVnd > plan.priceVnd ? `, dư ${vnd(amountVnd - plan.priceVnd)} vào ví` : ''}, duyệt xong tự kích hoạt)`
         : `Gói ¥${pack!.yen}${pack!.bonus ? ` + tặng ¥${pack!.bonus}` : ''}`;
       await notifyAdmin('💸 Yêu cầu nạp tiền mới (chờ duyệt)', { 'Số tiền': vnd(amountVnd), 'Mục đích': what, 'Mã chuyển khoản': row.code, 'Mã yêu cầu': row.id, 'Yêu cầu đang chờ của học viên': pending.size + 1 }, userLines(req.dbUser), { 'Việc cần làm': 'Kiểm tra tài khoản ngân hàng rồi duyệt trong Quản trị → Nạp tiền' });
       res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
@@ -194,13 +212,21 @@ export function registerBilling(app: Express) {
   app.post('/api/billing/buy-vip', requireAuth, async (req: any, res) => {
     const base = VIP_PLANS.find(p => p.id === req.body?.plan);
     if (!base) return fail(res, 400, 'Gói không hợp lệ.');
+    const couponCode = normalizeCode(req.body?.coupon);
     try {
-      const plan = salePlan(base, await getVipSale());
+      const sale = await getVipSale();
       const { rate } = await jpyToVnd();
       const ref = users().doc(req.dbUser.uid);
+      let plan = salePlan(base, sale), usedCoupon = '', couponDesc = '';
       const result = await firebaseDb().runTransaction(async tx => {
-        const u = (await tx.get(ref)).data();
+        const [u, cp] = await Promise.all([tx.get(ref).then(d => d.data()), couponCode ? readCoupon(couponCode, req.dbUser.uid, tx) : null]);
         if (!u) return { error: 'Không tìm thấy tài khoản.' };
+        if (cp) {
+          const err = couponError(cp.coupon, { user: u, redeemed: cp.redeemed, planId: base.id }) || (cp.coupon!.kind !== 'discount' ? 'Đây là mã quà tặng: bấm Áp dụng ở ô nhập mã để nhận quà.' : null);
+          if (err) return { error: err };
+        }
+        const best = bestPlan(base, sale, cp?.coupon);
+        plan = best.plan; usedCoupon = best.source === 'coupon' ? couponCode : ''; couponDesc = usedCoupon ? describeCoupon(cp!.coupon!) : '';
         if (u.vipUntil === LIFETIME && u.isVip) return { error: 'Bạn đã có VIP trọn đời.' };
         const balance = Number(u.coins) || 0;
         const charge = chargeForPlan(balance, plan, rate);
@@ -208,13 +234,14 @@ export function registerBilling(app: Express) {
         const vipUntil = extendVip(u, plan.days);
         const patch = { coins: balance - charge, isVip: true, vipUntil, vipNotified: null };
         tx.update(ref, patch);
-        tx.set(ledger().doc(), { uid: u.uid, type: 'vip', plan: plan.id, amountYen: -charge, amountVnd: plan.priceVnd, ...(plan.priceVnd !== base.priceVnd && { listVnd: base.priceVnd }), rate, at: new Date().toISOString() });
+        tx.set(ledger().doc(), { uid: u.uid, type: 'vip', plan: plan.id, amountYen: -charge, amountVnd: plan.priceVnd, ...(plan.priceVnd !== base.priceVnd && { listVnd: base.priceVnd }), ...(usedCoupon && { couponCode: usedCoupon }), rate, at: new Date().toISOString() });
+        if (usedCoupon) recordRedemption(tx, usedCoupon, u, { kind: 'discount', plan: plan.id, priceVnd: plan.priceVnd, listVnd: base.priceVnd, wallet: true });
         return { user: { ...u, ...patch } };
       });
       if ('error' in result) return fail(res, 400, result.error!);
       const mailed = await sendTemplate('vip_activated', result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
-      await notifyAdmin('👑 Học viên mua VIP', { 'Gói': plan.label, 'Giá': vnd(plan.priceVnd), ...(plan.priceVnd !== base.priceVnd && { 'Giá gốc': vnd(base.priceVnd) }), 'Số dư còn': balanceText(result.user.coins, rate), 'Mail kích hoạt': mailed ? 'đã gửi' : 'không gửi được' }, userLines(result.user));
-      res.json({ success: true, user: result.user });
+      await notifyAdmin('👑 Học viên mua VIP', { 'Gói': plan.label, 'Giá': vnd(plan.priceVnd), ...(plan.priceVnd !== base.priceVnd && { 'Giá gốc': vnd(base.priceVnd) }), ...(usedCoupon && { 'Mã giảm giá': `${usedCoupon} (${couponDesc})` }), 'Số dư còn': balanceText(result.user.coins, rate), 'Mail kích hoạt': mailed ? 'đã gửi' : 'không gửi được' }, userLines(result.user));
+      res.json({ success: true, user: result.user, priceVnd: plan.priceVnd, coupon: usedCoupon || null });
     } catch { fail(res, 503, 'Không mua được gói, thử lại sau.'); }
   });
 

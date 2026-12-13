@@ -94340,11 +94340,13 @@ function getPlayerLevelInfo(totalXp) {
     progressPercent
   };
 }
-function coinReward({ goal, levelUp, streak }) {
-  const streakBonus = streak > 0 && streak % 30 === 0 ? 2e3 : streak > 0 && streak % 7 === 0 ? 500 : 0;
-  return (goal ? 100 : 0) + (levelUp ? 300 : 0) + streakBonus;
+function pointReward({ goal, levelFrom, levelTo, streak }) {
+  let levels = 0;
+  for (let l = levelFrom + 1; l <= levelTo; l++) levels += 20 * l;
+  const streakBonus = streak > 0 && streak % 30 === 0 ? 1e3 : streak > 0 && streak % 7 === 0 ? 200 : 0;
+  return (goal ? 50 : 0) + levels + streakBonus;
 }
-var roadmapReward = (checkpoint) => 5 + (checkpoint ? 20 : 0);
+var roadmapReward = (checkpoint) => 25 + (checkpoint ? 100 : 0);
 
 // src/server/progressGuard.ts
 var MAX_XP_PER_SAVE = 6e3;
@@ -94373,22 +94375,29 @@ function guardProgress(stored, incoming, today) {
   }
   return out;
 }
-function earnedYen(stored, accepted, today, roadmap) {
+function earnedPoints(stored, accepted, today, roadmap) {
   const out = {};
+  const storedXp = Number(stored.xp) || 0;
   const before = stored.xpToday?.d === today ? Number(stored.xpToday.n) || 0 : 0;
   const goal = before < 50 && (accepted.xpToday?.n ?? before) >= 50;
-  const rewardedLevel = Math.max(Number(stored.yenLevel) || 0, getPlayerLevelInfo(Number(stored.xp) || 0).level);
-  const level = getPlayerLevelInfo(accepted.xp ?? (Number(stored.xp) || 0)).level;
+  const rewardedLevel = Math.max(Number(stored.yenLevel) || 0, getPlayerLevelInfo(storedXp).level);
+  const level = getPlayerLevelInfo(accepted.xp ?? storedXp).level;
   if (rewardedLevel !== stored.yenLevel || level > rewardedLevel) out.yenLevel = Math.max(level, rewardedLevel);
   const oldStreak = computeStreak(parseDays(stored.studyDays), today);
   const newStreak = accepted.studyDays ? computeStreak(accepted.studyDays, today) : oldStreak;
-  let gain = coinReward({ goal, levelUp: level > rewardedLevel, streak: newStreak > oldStreak ? newStreak : 0 });
+  let gain = Math.max(0, (accepted.xp ?? storedXp) - storedXp) + pointReward({ goal, levelFrom: rewardedLevel, levelTo: level, streak: newStreak > oldStreak ? newStreak : 0 });
   if (roadmap && stored.yenRoadmapDay !== today) {
     gain += roadmapReward(roadmap.checkpoint);
     out.yenRoadmapDay = today;
   }
-  if (gain) out.coins = (Number(stored.coins) || 0) + gain;
+  if (gain) out.xpPoints = (Number(stored.xpPoints) || 0) + gain;
   return out;
+}
+var LEGACY_YEN_TO_POINTS = 5;
+function migrateWallet(stored, ledgerSumYen) {
+  const coins = Math.max(0, Number(stored.coins) || 0);
+  const paid = Math.min(coins, Math.max(0, Math.round(ledgerSumYen) || 0));
+  return { coins: paid, xpPoints: (Number(stored.xpPoints) || 0) + (coins - paid) * LEGACY_YEN_TO_POINTS, walletV2: true };
 }
 function newRoadmapDay(before, after) {
   const done = new Set(before?.completedDays || []);
@@ -94499,49 +94508,128 @@ function isBootstrapAdmin(email, emailVerified) {
   return emailVerified === true && getBootstrapAdminEmails().has((email || "").trim().toLowerCase());
 }
 
+// src/data/vip.ts
+var VIP_PLANS = [
+  { id: "month", label: "1 th\xE1ng", priceVnd: 2e4, days: 30 },
+  { id: "half", label: "6 th\xE1ng", priceVnd: 1e5, days: 182 },
+  { id: "year", label: "1 n\u0103m", priceVnd: 15e4, days: 365 },
+  { id: "lifetime", label: "Tr\u1ECDn \u0111\u1EDDi", priceVnd: 5e5, days: "lifetime" }
+];
+var FREE_AI_PER_DAY = 10;
+var LIFETIME = "9999-12-31T00:00:00.000Z";
+var TOPUP_MIN_VND = 1e4;
+var TOPUP_MAX_VND = 1e7;
+var PRICE_TOLERANCE = 0.03;
+var DAY = 864e5;
+function vipActive(u, now = /* @__PURE__ */ new Date()) {
+  if (!u?.isVip) return false;
+  return !u.vipUntil || new Date(u.vipUntil).getTime() > now.getTime();
+}
+var hasVipAccess = (u, now = /* @__PURE__ */ new Date()) => u?.role === "admin" || vipActive(u, now);
+function extendVip(u, days, now = /* @__PURE__ */ new Date()) {
+  if (days === "lifetime" || u.vipUntil === LIFETIME) return LIFETIME;
+  const current = u.isVip && u.vipUntil ? new Date(u.vipUntil).getTime() : NaN;
+  const base = Number.isFinite(current) && current > now.getTime() ? current : now.getTime();
+  return new Date(base + days * DAY).toISOString();
+}
+var yenFromVnd = (vnd2, rate) => Math.round(vnd2 / rate);
+var planPriceYen = (plan, rate) => yenFromVnd(plan.priceVnd, rate);
+function chargeForPlan(balanceYen, plan, rate) {
+  const price = planPriceYen(plan, rate);
+  if (balanceYen >= price) return price;
+  return balanceYen >= Math.floor(price * (1 - PRICE_TOLERANCE)) ? balanceYen : null;
+}
+var daysLeft = (untilIso, now = /* @__PURE__ */ new Date()) => Math.ceil((new Date(untilIso).getTime() - now.getTime()) / DAY);
+var activeSale = (s, now = /* @__PURE__ */ new Date()) => s && Number.isInteger(s.percent) && s.percent > 0 && s.percent < 100 && new Date(s.until).getTime() > now.getTime() ? s : null;
+function salePlan(plan, sale, now = /* @__PURE__ */ new Date()) {
+  const s = activeSale(sale, now);
+  return s ? { ...plan, priceVnd: Math.round(plan.priceVnd * (100 - s.percent) / 100 / 1e3) * 1e3 } : plan;
+}
+var saleUntilText = (iso) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }).replace(",", "");
+var YEN_PACKS = [
+  { yen: 100, bonus: 0 },
+  { yen: 300, bonus: 0 },
+  { yen: 600, bonus: 30 },
+  // +5%
+  { yen: 1200, bonus: 120 },
+  // +10%
+  { yen: 3e3, bonus: 450 }
+  // +15%
+];
+var findYenPack = (yen) => YEN_PACKS.find((p) => p.yen === Number(yen));
+var yenPackPriceVnd = (yen, rate) => Math.max(TOPUP_MIN_VND, Math.ceil(yen * rate / 1e3) * 1e3);
+var validVipAmount = (amountVnd, priceVnd) => Number.isInteger(amountVnd) && amountVnd % 1e3 === 0 && amountVnd >= priceVnd && amountVnd <= TOPUP_MAX_VND;
+function settleVipTopup(u, creditYen, plan, rate, now = /* @__PURE__ */ new Date()) {
+  const coins = (Number(u.coins) || 0) + creditYen;
+  if (u.isVip && u.vipUntil === LIFETIME) return { coins, charge: null };
+  const charge = chargeForPlan(coins, plan, rate);
+  if (charge === null) return { coins, charge: null };
+  return { coins: coins - charge, charge, vipUntil: extendVip(u, plan.days, now) };
+}
+
 // src/data/shop.ts
 var MAX_STREAK_FREEZES = 2;
-var HINT_PRICE = 50;
+var HINT_XP = 50;
+var HINT_PACK_SIZE = 5;
+var MAX_HINTS = 99;
 var SHOP_ITEMS = [
-  { id: "streak_freeze", name: "\u0110\xF3ng b\u0103ng chu\u1ED7i", price: 500, kind: "freeze", icon: "\u{1F9CA}" },
-  { id: "hint", name: "G\u1EE3i \xFD", price: HINT_PRICE, kind: "hint", icon: "\u{1F4A1}" },
+  { id: "streak_freeze", name: "\u0110\xF3ng b\u0103ng chu\u1ED7i", xp: null, vnd: 5e3, kind: "freeze", icon: "\u{1F9CA}" },
+  { id: "hint", name: "G\u1EE3i \xFD", xp: HINT_XP, vnd: null, kind: "hint", icon: "\u{1F4A1}" },
+  { id: "hint_pack", name: `G\xF3i ${HINT_PACK_SIZE} G\u1EE3i \xFD`, xp: null, vnd: 2e3, kind: "hint_pack", icon: "\u{1F4A1}" },
   // Khung avatar (vẽ bằng CSS trong brandTheme.css, theo id)
-  { id: "frame_sakura", name: "Khung Sakura", price: 1500, kind: "frame", icon: "\u{1F338}" },
-  { id: "frame_matcha", name: "Khung Matcha", price: 1500, kind: "frame", icon: "\u{1F375}" },
-  { id: "frame_night", name: "Khung \u0110\xEAm sao", price: 2e3, kind: "frame", icon: "\u{1F319}" },
-  { id: "frame_fire", name: "Khung L\u1EEDa chu\u1ED7i", price: 2e3, kind: "frame", icon: "\u{1F525}" },
-  { id: "frame_gold", name: "Khung V\xE0ng", price: 3e3, kind: "frame", icon: "\u{1F451}" },
+  { id: "frame_sakura", name: "Khung Sakura", xp: 1500, vnd: 8e3, kind: "frame", icon: "\u{1F338}" },
+  { id: "frame_matcha", name: "Khung Matcha", xp: 1500, vnd: 8e3, kind: "frame", icon: "\u{1F375}" },
+  { id: "frame_night", name: "Khung \u0110\xEAm sao", xp: 2e3, vnd: 1e4, kind: "frame", icon: "\u{1F319}" },
+  { id: "frame_fire", name: "Khung L\u1EEDa chu\u1ED7i", xp: 2e3, vnd: 1e4, kind: "frame", icon: "\u{1F525}" },
+  { id: "frame_gold", name: "Khung V\xE0ng", xp: 3e3, vnd: 15e3, kind: "frame", icon: "\u{1F451}" },
   // Màu nhấn toàn app
-  { id: "accent_matcha", name: "M\xE0u Matcha", price: 2e3, kind: "accent", icon: "\u{1F7E9}" },
-  { id: "accent_ocean", name: "M\xE0u Bi\u1EC3n", price: 2e3, kind: "accent", icon: "\u{1F7E6}" },
-  { id: "accent_fuji", name: "M\xE0u Hoa Fuji", price: 2e3, kind: "accent", icon: "\u{1F7EA}" },
-  { id: "accent_mikan", name: "M\xE0u Qu\xFDt", price: 2e3, kind: "accent", icon: "\u{1F7E7}" },
+  { id: "accent_matcha", name: "M\xE0u Matcha", xp: 2e3, vnd: 1e4, kind: "accent", icon: "\u{1F7E9}" },
+  { id: "accent_ocean", name: "M\xE0u Bi\u1EC3n", xp: 2e3, vnd: 1e4, kind: "accent", icon: "\u{1F7E6}" },
+  { id: "accent_fuji", name: "M\xE0u Hoa Fuji", xp: 2e3, vnd: 1e4, kind: "accent", icon: "\u{1F7EA}" },
+  { id: "accent_mikan", name: "M\xE0u Qu\xFDt", xp: 2e3, vnd: 1e4, kind: "accent", icon: "\u{1F7E7}" },
   // Phụ kiện cho Poko
-  { id: "shiba_ribbon", name: "N\u01A1", price: 1e3, kind: "shiba", icon: "\u{1F380}" },
-  { id: "shiba_sakura", name: "Hoa anh \u0111\xE0o", price: 1e3, kind: "shiba", icon: "\u{1F338}" },
-  { id: "shiba_glasses", name: "K\xEDnh r\xE2m", price: 1500, kind: "shiba", icon: "\u{1F576}\uFE0F" },
-  { id: "shiba_hat", name: "M\u0169 ph\u1EDBt", price: 1500, kind: "shiba", icon: "\u{1F3A9}" },
-  { id: "shiba_crown", name: "V\u01B0\u01A1ng mi\u1EC7n", price: 3e3, kind: "shiba", icon: "\u{1F451}" }
+  { id: "shiba_ribbon", name: "N\u01A1", xp: 1e3, vnd: 5e3, kind: "shiba", icon: "\u{1F380}" },
+  { id: "shiba_sakura", name: "Hoa anh \u0111\xE0o", xp: 1e3, vnd: 5e3, kind: "shiba", icon: "\u{1F338}" },
+  { id: "shiba_glasses", name: "K\xEDnh r\xE2m", xp: 1500, vnd: 6500, kind: "shiba", icon: "\u{1F576}\uFE0F" },
+  { id: "shiba_hat", name: "M\u0169 ph\u1EDBt", xp: 1500, vnd: 6500, kind: "shiba", icon: "\u{1F3A9}" },
+  { id: "shiba_crown", name: "V\u01B0\u01A1ng mi\u1EC7n", xp: 3e3, vnd: 8e3, kind: "shiba", icon: "\u{1F451}" }
 ];
 var COSMETIC_SLOTS = [
   { slot: "frame", label: "Khung avatar" },
   { slot: "accent", label: "M\xE0u giao di\u1EC7n" },
   { slot: "shiba", label: "Ph\u1EE5 ki\u1EC7n Poko" }
 ];
-function applyPurchase(user, itemId) {
+var itemYen = (item, rate) => item.vnd === null ? null : Math.max(1, yenFromVnd(item.vnd, rate));
+function applyPurchase(user, itemId, pay = "xp", rate = 170) {
+  const hints = Math.max(0, Number(user.hints) || 0);
+  if (itemId === "hint_use") return hints > 0 ? { patch: { hints: hints - 1 } } : { error: "B\u1EA1n \u0111\xE3 h\u1EBFt l\u01B0\u1EE3t G\u1EE3i \xFD." };
   const item = SHOP_ITEMS.find((i) => i.id === itemId);
   if (!item) return { error: "M\xF3n n\xE0y kh\xF4ng c\xF3 trong c\u1EEDa h\xE0ng." };
-  const coins = Number(user.coins) || 0;
   const owned = Array.isArray(user.ownedItems) ? user.ownedItems : [];
-  if (item.kind !== "freeze" && item.kind !== "hint" && owned.includes(item.id)) return { error: "B\u1EA1n \u0111\xE3 c\xF3 m\xF3n n\xE0y." };
-  if (coins < item.price) return { error: `C\u1EA7n \xA5${item.price}, b\u1EA1n \u0111ang c\xF3 \xA5${coins}.` };
+  if (["frame", "accent", "shiba"].includes(item.kind) && owned.includes(item.id)) return { error: "B\u1EA1n \u0111\xE3 c\xF3 m\xF3n n\xE0y." };
+  let pricePatch;
+  if (pay === "yen") {
+    const price = itemYen(item, rate), coins = Number(user.coins) || 0;
+    if (price === null) return { error: "M\xF3n n\xE0y ch\u1EC9 mua b\u1EB1ng EXP." };
+    if (coins < price) return { error: `C\u1EA7n \xA5${price}, v\xED \u0111ang c\xF3 \xA5${coins}. H\xE3y n\u1EA1p th\xEAm.` };
+    pricePatch = { coins: coins - price };
+  } else {
+    const points = Number(user.xpPoints) || 0;
+    if (item.xp === null) return { error: "M\xF3n n\xE0y ch\u1EC9 mua b\u1EB1ng Y\xEAn." };
+    if (points < item.xp) return { error: `C\u1EA7n ${item.xp} EXP, b\u1EA1n \u0111ang c\xF3 ${points} EXP.` };
+    pricePatch = { xpPoints: points - item.xp };
+  }
   if (item.kind === "freeze") {
     const freezes = Number(user.streakFreezes) || 0;
     if (freezes >= MAX_STREAK_FREEZES) return { error: `B\u1EA1n \u0111\xE3 gi\u1EEF t\u1ED1i \u0111a ${MAX_STREAK_FREEZES} l\u01B0\u1EE3t \u0111\xF3ng b\u0103ng.` };
-    return { patch: { coins: coins - item.price, streakFreezes: freezes + 1 } };
+    return { patch: { ...pricePatch, streakFreezes: freezes + 1 } };
   }
-  if (item.kind === "hint") return { patch: { coins: coins - item.price } };
-  return { patch: { coins: coins - item.price, ownedItems: [...owned, item.id], equipped: { ...user.equipped, [item.kind]: item.id } } };
+  if (item.kind === "hint") return { patch: pricePatch };
+  if (item.kind === "hint_pack") {
+    if (hints + HINT_PACK_SIZE > MAX_HINTS) return { error: `B\u1EA1n \u0111ang gi\u1EEF ${hints} l\u01B0\u1EE3t G\u1EE3i \xFD, d\xF9ng b\u1EDBt r\u1ED3i mua th\xEAm nh\xE9.` };
+    return { patch: { ...pricePatch, hints: hints + HINT_PACK_SIZE } };
+  }
+  return { patch: { ...pricePatch, ownedItems: [...owned, item.id], equipped: { ...user.equipped, [item.kind]: item.id } } };
 }
 function applyEquip(user, slot, itemId) {
   if (!COSMETIC_SLOTS.some((s) => s.slot === slot)) return { error: "\xD4 trang tr\xED kh\xF4ng h\u1EE3p l\u1EC7." };
@@ -94580,8 +94668,9 @@ function profilePatch(fields, allowRoleChange = false) {
     if (username) out.username = username;
   }
   if (Number.isFinite(fields.dailyReviewCount)) out.dailyReviewCount = Math.min(50, Math.max(5, Math.round(fields.dailyReviewCount)));
-  for (const key of ["xp", "streak", "coins", "streakFreezes"]) if (Number.isFinite(fields[key])) out[key] = Math.min(1e7, Math.max(0, fields[key]));
+  for (const key of ["xp", "streak", "coins", "streakFreezes", "xpPoints", "hints"]) if (Number.isFinite(fields[key])) out[key] = Math.min(1e7, Math.max(0, fields[key]));
   if (Number.isInteger(fields.yenLevel)) out.yenLevel = fields.yenLevel;
+  if (fields.walletV2 === true) out.walletV2 = true;
   if (typeof fields.yenRoadmapDay === "string") out.yenRoadmapDay = fields.yenRoadmapDay.slice(0, 10);
   for (const key of jsonFields) if (fields[key] !== void 0) {
     const value = typeof fields[key] === "string" ? JSON.parse(fields[key]) : fields[key];
@@ -94617,6 +94706,7 @@ async function getOrCreateUser(uid, email, emailVerified = false) {
   const normalized = (email || "").trim().toLowerCase();
   const current = (await ref.get()).data();
   if (current && !current.memberCode) current.memberCode = await ensureMemberCode(uid);
+  if (current && !current.walletV2) Object.assign(current, await migrateUserWallet(uid).catch(() => ({})));
   if (current && !(isBootstrapAdmin(normalized, emailVerified) && current.role !== "admin")) return current;
   return firebaseDb().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
@@ -94646,21 +94736,36 @@ async function updateUserProfile(uid, fields, allowRoleChange = false) {
     return { ...snapshot.data(), ...patch };
   });
 }
-async function buyShopItem(uid, itemId, equipSlot) {
+async function buyShopItem(uid, itemId, equipSlot, pay = "xp", rate = 170) {
   const ref = collection().doc(uid);
   return firebaseDb().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
     if (!snapshot.exists) throw new Error("USER_NOT_FOUND");
-    const result = equipSlot ? applyEquip(snapshot.data(), equipSlot, itemId) : applyPurchase(snapshot.data(), itemId);
+    const result = equipSlot !== void 0 ? applyEquip(snapshot.data(), equipSlot, itemId) : applyPurchase(snapshot.data(), itemId, pay, rate);
     if ("error" in result) return result;
     tx.update(ref, result.patch);
+    const spentYen = (Number(snapshot.data().coins) || 0) - (result.patch.coins ?? (Number(snapshot.data().coins) || 0));
+    if (spentYen > 0) tx.set(firebaseDb().collection("wallet_tx").doc(), { uid, type: "shop", item: itemId, amountYen: -spentYen, rate, at: (/* @__PURE__ */ new Date()).toISOString() });
     return { user: { ...snapshot.data(), ...result.patch } };
   });
 }
+async function migrateUserWallet(uid) {
+  const ref = collection().doc(uid);
+  return firebaseDb().runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref);
+    const u = snapshot.data();
+    if (!u || u.walletV2) return u || {};
+    const rows = await tx.get(firebaseDb().collection("wallet_tx").where("uid", "==", uid));
+    const sum = rows.docs.reduce((a, d) => a + (Number(d.data().amountYen) || 0), 0);
+    const patch = migrateWallet(u, sum);
+    tx.update(ref, patch);
+    return { ...u, ...patch };
+  });
+}
 async function getAllUsers() {
-  const users3 = (await collection().get()).docs.map((d) => d.data());
-  for (const u of users3) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
-  return users3;
+  const users4 = (await collection().get()).docs.map((d) => d.data());
+  for (const u of users4) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
+  return users4;
 }
 async function deleteUserByUid(uid) {
   const ref = collection().doc(uid);
@@ -94713,6 +94818,9 @@ async function importBrowserProfile(uid, fields) {
   delete patch.streakFreezes;
   delete patch.yenLevel;
   delete patch.yenRoadmapDay;
+  delete patch.xpPoints;
+  delete patch.hints;
+  delete patch.walletV2;
   if (patch.streak !== void 0) patch.streak = Math.min(patch.streak, importedDays);
   delete patch.xpToday;
   return firebaseDb().runTransaction(async (tx) => {
@@ -95277,52 +95385,6 @@ function registerMailTemplates(app2) {
   });
 }
 
-// src/data/vip.ts
-var VIP_PLANS = [
-  { id: "month", label: "1 th\xE1ng", priceVnd: 2e4, days: 30 },
-  { id: "half", label: "6 th\xE1ng", priceVnd: 1e5, days: 182 },
-  { id: "year", label: "1 n\u0103m", priceVnd: 15e4, days: 365 },
-  { id: "lifetime", label: "Tr\u1ECDn \u0111\u1EDDi", priceVnd: 5e5, days: "lifetime" }
-];
-var FREE_AI_PER_DAY = 10;
-var LIFETIME = "9999-12-31T00:00:00.000Z";
-var TOPUP_MIN_VND = 1e4;
-var TOPUP_MAX_VND = 1e7;
-var PRICE_TOLERANCE = 0.03;
-var DAY = 864e5;
-function vipActive(u, now = /* @__PURE__ */ new Date()) {
-  if (!u?.isVip) return false;
-  return !u.vipUntil || new Date(u.vipUntil).getTime() > now.getTime();
-}
-var hasVipAccess = (u, now = /* @__PURE__ */ new Date()) => u?.role === "admin" || vipActive(u, now);
-function extendVip(u, days, now = /* @__PURE__ */ new Date()) {
-  if (days === "lifetime" || u.vipUntil === LIFETIME) return LIFETIME;
-  const current = u.isVip && u.vipUntil ? new Date(u.vipUntil).getTime() : NaN;
-  const base = Number.isFinite(current) && current > now.getTime() ? current : now.getTime();
-  return new Date(base + days * DAY).toISOString();
-}
-var yenFromVnd = (vnd2, rate) => Math.round(vnd2 / rate);
-var planPriceYen = (plan, rate) => yenFromVnd(plan.priceVnd, rate);
-function chargeForPlan(balanceYen, plan, rate) {
-  const price = planPriceYen(plan, rate);
-  if (balanceYen >= price) return price;
-  return balanceYen >= Math.floor(price * (1 - PRICE_TOLERANCE)) ? balanceYen : null;
-}
-var daysLeft = (untilIso, now = /* @__PURE__ */ new Date()) => Math.ceil((new Date(untilIso).getTime() - now.getTime()) / DAY);
-var activeSale = (s, now = /* @__PURE__ */ new Date()) => s && Number.isInteger(s.percent) && s.percent > 0 && s.percent < 100 && new Date(s.until).getTime() > now.getTime() ? s : null;
-function salePlan(plan, sale, now = /* @__PURE__ */ new Date()) {
-  const s = activeSale(sale, now);
-  return s ? { ...plan, priceVnd: Math.round(plan.priceVnd * (100 - s.percent) / 100 / 1e3) * 1e3 } : plan;
-}
-var saleUntilText = (iso) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }).replace(",", "");
-function settleVipTopup(u, creditYen, plan, rate, now = /* @__PURE__ */ new Date()) {
-  const coins = (Number(u.coins) || 0) + creditYen;
-  if (u.isVip && u.vipUntil === LIFETIME) return { coins, charge: null };
-  const charge = chargeForPlan(coins, plan, rate);
-  if (charge === null) return { coins, charge: null };
-  return { coins: coins - charge, charge, vipUntil: extendVip(u, plan.days, now) };
-}
-
 // src/server/telegram.ts
 var esc2 = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 var vnNow = (d = /* @__PURE__ */ new Date()) => d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -95464,10 +95526,222 @@ ${n + 1}. ${line(list[n])}`, more = `
 }
 var notifyMailBatch = (title, info, batch) => sendTelegram(formatMailReport(title, info, batch));
 
-// src/server/billing.ts
+// src/server/coupons.ts
+var import_firestore3 = require("firebase-admin/firestore");
+
+// src/data/coupon.ts
+var COUPON_CODE_RE = /^[A-Z0-9_-]{3,24}$/;
+var normalizeCode = (raw) => String(raw ?? "").replace(/\s+/g, "").toUpperCase().slice(0, 32);
+var isNewUser = (u) => !u?.isVip && !u?.vipUntil;
+function couponError(c, opts = {}) {
+  const now = opts.now ?? /* @__PURE__ */ new Date();
+  if (!c || c.active === false) return "M\xE3 kh\xF4ng t\u1ED3n t\u1EA1i ho\u1EB7c \u0111\xE3 t\u1EAFt.";
+  if (c.expiresAt && new Date(c.expiresAt).getTime() <= now.getTime()) return "M\xE3 \u0111\xE3 h\u1EBFt h\u1EA1n.";
+  if (c.maxUses != null && (Number(c.used) || 0) >= c.maxUses) return "M\xE3 \u0111\xE3 h\u1EBFt l\u01B0\u1EE3t d\xF9ng.";
+  if (opts.redeemed) return "B\u1EA1n \u0111\xE3 d\xF9ng m\xE3 n\xE0y r\u1ED3i.";
+  if (c.newUsersOnly && !isNewUser(opts.user)) return "M\xE3 ch\u1EC9 d\xE0nh cho t\xE0i kho\u1EA3n ch\u01B0a t\u1EEBng c\xF3 VIP.";
+  if (c.kind === "discount" && opts.planId && c.plans?.length && !c.plans.includes(opts.planId)) return "M\xE3 kh\xF4ng \xE1p d\u1EE5ng cho g\xF3i n\xE0y.";
+  return null;
+}
+function couponPrice(plan, c) {
+  let p = plan.priceVnd;
+  if (c.percent) p = plan.priceVnd * (100 - c.percent) / 100;
+  else if (c.amountVnd) p = plan.priceVnd - c.amountVnd;
+  return Math.min(plan.priceVnd, Math.max(TOPUP_MIN_VND, Math.round(p / 1e3) * 1e3));
+}
+function bestPlan(base, sale, c, now = /* @__PURE__ */ new Date()) {
+  const s = activeSale(sale, now);
+  const salePrice = salePlan(base, s, now).priceVnd;
+  const usable = c && c.kind === "discount" && !(c.plans?.length && !c.plans.includes(base.id));
+  const cp = usable ? couponPrice(base, c) : Infinity;
+  if (cp < salePrice) return { plan: { ...base, priceVnd: cp }, source: "coupon" };
+  return { plan: { ...base, priceVnd: salePrice }, source: s && salePrice < base.priceVnd ? "sale" : null };
+}
+function couponText(c, planLabel2 = (id) => id) {
+  if (c.kind === "gift") return "T\u1EB7ng " + [c.giftYen ? `\xA5${c.giftYen.toLocaleString("ja-JP")}` : "", c.giftVipDays ? `${c.giftVipDays} ng\xE0y VIP` : ""].filter(Boolean).join(" + ");
+  const off = c.percent ? `${c.percent}%` : `${(c.amountVnd || 0).toLocaleString("vi-VN")} \u20AB`;
+  return `Gi\u1EA3m ${off} ${c.plans?.length ? "g\xF3i " + c.plans.map(planLabel2).join(", ") : "m\u1ECDi g\xF3i VIP"}`;
+}
+function parseCouponInput(b, now = /* @__PURE__ */ new Date()) {
+  const code = normalizeCode(b?.code);
+  if (!COUPON_CODE_RE.test(code)) return { error: 'M\xE3 g\u1ED3m 3\u201324 k\xFD t\u1EF1 ch\u1EEF, s\u1ED1, "-" ho\u1EB7c "_".' };
+  if (/^NH[0-9A-F]{6}$/.test(code)) return { error: "M\xE3 tr\xF9ng d\u1EA1ng m\xE3 chuy\u1EC3n kho\u1EA3n (NHxxxxxx), h\xE3y \u0111\u1EB7t t\xEAn kh\xE1c." };
+  const kind = b?.kind === "gift" ? "gift" : "discount";
+  const int = (v) => Math.round(Number(v) || 0);
+  const maxUses = b?.maxUses === null || b?.maxUses === "" || b?.maxUses === void 0 ? null : int(b.maxUses);
+  if (maxUses !== null && (maxUses < 1 || maxUses > 1e6)) return { error: "T\u1ED5ng l\u01B0\u1EE3t d\xF9ng t\u1EEB 1 tr\u1EDF l\xEAn (\u0111\u1EC3 tr\u1ED1ng = kh\xF4ng gi\u1EDBi h\u1EA1n)." };
+  let expiresAt = null;
+  if (b?.expiresAt) {
+    const d = new Date(String(b.expiresAt));
+    if (!Number.isFinite(d.getTime()) || d.getTime() <= now.getTime()) return { error: "H\u1EA1n d\xF9ng ph\u1EA3i \u1EDF t\u01B0\u01A1ng lai." };
+    expiresAt = d.toISOString();
+  }
+  const c = { code, kind, maxUses, used: 0, expiresAt, newUsersOnly: b?.newUsersOnly === true, active: true, note: String(b?.note || "").trim().slice(0, 200) };
+  if (kind === "discount") {
+    const percent = int(b?.percent), amountVnd = int(b?.amountVnd);
+    if (percent) {
+      if (percent < 1 || percent > 90) return { error: "Gi\u1EA3m t\u1EEB 1% \u0111\u1EBFn 90%." };
+      c.percent = percent;
+    } else if (amountVnd) {
+      if (amountVnd < 1e3 || amountVnd % 1e3 || amountVnd > 1e6) return { error: "S\u1ED1 ti\u1EC1n gi\u1EA3m ch\u1EB5n ngh\xECn, t\u1EEB 1.000 \u20AB." };
+      c.amountVnd = amountVnd;
+    } else return { error: "C\u1EA7n % gi\u1EA3m ho\u1EB7c s\u1ED1 ti\u1EC1n gi\u1EA3m." };
+    const plans = Array.isArray(b?.plans) ? b.plans.filter((p) => ["month", "half", "year", "lifetime"].includes(String(p))) : [];
+    if (plans.length) c.plans = plans;
+  } else {
+    const giftYen = int(b?.giftYen), giftVipDays = int(b?.giftVipDays);
+    if (giftYen < 0 || giftYen > 1e5 || giftVipDays < 0 || giftVipDays > 3650) return { error: "Qu\xE0 t\u1EB7ng kh\xF4ng h\u1EE3p l\u1EC7 (t\u1ED1i \u0111a \xA5100.000 v\xE0 3650 ng\xE0y VIP)." };
+    if (!giftYen && !giftVipDays) return { error: "C\u1EA7n s\u1ED1 Y\xEAn ho\u1EB7c s\u1ED1 ng\xE0y VIP t\u1EB7ng." };
+    if (giftYen) c.giftYen = giftYen;
+    if (giftVipDays) c.giftVipDays = giftVipDays;
+  }
+  return { coupon: c };
+}
+
+// src/server/coupons.ts
+var coupons = () => firebaseDb().collection("coupons");
+var redemptions = () => firebaseDb().collection("coupon_redemptions");
+var redemptionRef = (code, uid) => redemptions().doc(`${code}__${uid}`);
 var users = () => firebaseDb().collection("app_users");
-var topups = () => firebaseDb().collection("topup_requests");
 var ledger = () => firebaseDb().collection("wallet_tx");
+var fail = (res, status, error) => res.status(status).json({ success: false, error });
+var planLabel = (id) => VIP_PLANS.find((p) => p.id === id)?.label || id;
+var describeCoupon = (c) => couponText(c, planLabel);
+var publicCoupon = (c) => ({ code: c.code, kind: c.kind, percent: c.percent, amountVnd: c.amountVnd, plans: c.plans, giftYen: c.giftYen, giftVipDays: c.giftVipDays, expiresAt: c.expiresAt, text: describeCoupon(c) });
+async function readCoupon(code, uid, tx) {
+  if (!code) return { coupon: null, redeemed: false };
+  const cref = coupons().doc(code), rref = redemptionRef(code, uid);
+  const [c, r] = tx ? await Promise.all([tx.get(cref), tx.get(rref)]) : await Promise.all([cref.get(), rref.get()]);
+  return { coupon: c.data() || null, redeemed: r.exists };
+}
+function recordRedemption(tx, code, u, extra) {
+  tx.set(redemptionRef(code, u.uid), { code, uid: u.uid, email: u.email || "", name: u.name || "", at: (/* @__PURE__ */ new Date()).toISOString(), ...extra });
+  tx.update(coupons().doc(code), { used: import_firestore3.FieldValue.increment(1) });
+}
+function registerCoupons(app2) {
+  app2.get("/api/billing/coupon", requireAuth, async (req, res) => {
+    const code = normalizeCode(req.query.code);
+    if (!code) return fail(res, 400, "H\xE3y nh\u1EADp m\xE3.");
+    try {
+      const { coupon, redeemed } = await readCoupon(code, req.dbUser.uid);
+      const error = couponError(coupon, { user: req.dbUser, redeemed });
+      if (error) return fail(res, 400, error);
+      const sale = await getVipSale();
+      const prices = Object.fromEntries(VIP_PLANS.map((p) => {
+        const b = bestPlan(p, sale, coupon);
+        return [p.id, { priceVnd: b.plan.priceVnd, source: b.source }];
+      }));
+      res.json({ success: true, coupon: publicCoupon(coupon), ...coupon.kind === "discount" && { prices } });
+    } catch {
+      fail(res, 503, "Kh\xF4ng ki\u1EC3m tra \u0111\u01B0\u1EE3c m\xE3, th\u1EED l\u1EA1i sau.");
+    }
+  });
+  app2.post("/api/billing/coupon/redeem", requireAuth, async (req, res) => {
+    const code = normalizeCode(req.body?.code);
+    if (!code) return fail(res, 400, "H\xE3y nh\u1EADp m\xE3.");
+    try {
+      const uref = users().doc(req.dbUser.uid);
+      const result = await firebaseDb().runTransaction(async (tx) => {
+        const [{ coupon: coupon2, redeemed }, us] = await Promise.all([readCoupon(code, req.dbUser.uid, tx), tx.get(uref)]);
+        const u = us.data();
+        if (!u) return { error: "Kh\xF4ng t\xECm th\u1EA5y t\xE0i kho\u1EA3n." };
+        const error = couponError(coupon2, { user: u, redeemed });
+        if (error) return { error };
+        if (coupon2.kind !== "gift") return { error: "\u0110\xE2y l\xE0 m\xE3 gi\u1EA3m gi\xE1: ch\u1ECDn g\xF3i VIP r\u1ED3i nh\u1EADp m\xE3 khi thanh to\xE1n." };
+        const at = (/* @__PURE__ */ new Date()).toISOString();
+        const patch = {};
+        if (coupon2.giftYen) {
+          patch.coins = (Number(u.coins) || 0) + coupon2.giftYen;
+          tx.set(ledger().doc(), { uid: u.uid, type: "coupon", couponCode: code, amountYen: coupon2.giftYen, at });
+        }
+        if (coupon2.giftVipDays && !(u.isVip && u.vipUntil === LIFETIME)) Object.assign(patch, { isVip: true, vipUntil: extendVip(u, coupon2.giftVipDays), vipNotified: null });
+        if (Object.keys(patch).length) tx.update(uref, patch);
+        recordRedemption(tx, code, u, { kind: "gift", giftYen: coupon2.giftYen || 0, giftVipDays: coupon2.giftVipDays || 0 });
+        return { coupon: coupon2, user: { ...u, ...patch } };
+      });
+      if ("error" in result) return fail(res, 400, result.error);
+      const { coupon, user } = result;
+      await notifyAdmin("\u{1F39F}\uFE0F H\u1ECDc vi\xEAn d\xF9ng m\xE3 qu\xE0 t\u1EB7ng", {
+        "M\xE3": code,
+        "Qu\xE0": describeCoupon(coupon),
+        "L\u01B0\u1EE3t \u0111\xE3 d\xF9ng": `${(coupon.used || 0) + 1}${coupon.maxUses != null ? `/${coupon.maxUses}` : ""}`,
+        ...coupon.giftVipDays && { "H\u1EA1n VIP m\u1EDBi": user.vipUntil === LIFETIME ? "tr\u1ECDn \u0111\u1EDDi" : new Date(user.vipUntil).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) }
+      }, userLines(user));
+      res.json({ success: true, text: describeCoupon(coupon), user: { coins: user.coins, isVip: user.isVip, vipUntil: user.vipUntil } });
+    } catch {
+      fail(res, 503, "Kh\xF4ng d\xF9ng \u0111\u01B0\u1EE3c m\xE3, th\u1EED l\u1EA1i sau.");
+    }
+  });
+  app2.get("/api/admin/coupons", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const snap = await coupons().limit(500).get();
+      res.json({ success: true, coupons: snap.docs.map((d) => ({ ...d.data(), text: describeCoupon(d.data()) })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) });
+    } catch {
+      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c danh s\xE1ch m\xE3.");
+    }
+  });
+  app2.post("/api/admin/coupons", requireAuth, requireAdmin, async (req, res) => {
+    const parsed = parseCouponInput(req.body);
+    if ("error" in parsed) return fail(res, 400, parsed.error);
+    const c = { ...parsed.coupon, createdAt: (/* @__PURE__ */ new Date()).toISOString(), createdBy: req.dbUser.email || req.dbUser.uid };
+    try {
+      const ref = coupons().doc(c.code);
+      const created = await firebaseDb().runTransaction(async (tx) => {
+        if ((await tx.get(ref)).exists) return false;
+        tx.set(ref, JSON.parse(JSON.stringify(c)));
+        return true;
+      });
+      if (!created) return fail(res, 409, "M\xE3 n\xE0y \u0111\xE3 c\xF3, h\xE3y \u0111\u1EB7t t\xEAn kh\xE1c.");
+      await notifyAdmin("\u{1F39F}\uFE0F Admin t\u1EA1o m\xE3 coupon", {
+        Admin: c.createdBy,
+        "M\xE3": c.code,
+        "N\u1ED9i dung": describeCoupon(c),
+        "T\u1ED5ng l\u01B0\u1EE3t": c.maxUses ?? "kh\xF4ng gi\u1EDBi h\u1EA1n",
+        "H\u1EA1n": c.expiresAt ? new Date(c.expiresAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "kh\xF4ng h\u1EA1n",
+        ...c.newUsersOnly && { "\u0110\u1ED1i t\u01B0\u1EE3ng": "ch\u1EC9 t\xE0i kho\u1EA3n ch\u01B0a t\u1EEBng c\xF3 VIP" }
+      });
+      res.json({ success: true, coupon: { ...c, text: describeCoupon(c) } });
+    } catch {
+      fail(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c m\xE3.");
+    }
+  });
+  app2.post("/api/admin/coupons/:code", requireAuth, requireAdmin, async (req, res) => {
+    const ref = coupons().doc(normalizeCode(req.params.code));
+    const patch = {};
+    if (typeof req.body?.active === "boolean") patch.active = req.body.active;
+    if ("maxUses" in (req.body || {})) {
+      const m = req.body.maxUses === null || req.body.maxUses === "" ? null : Math.round(Number(req.body.maxUses));
+      if (m !== null && !(m >= 1)) return fail(res, 400, "T\u1ED5ng l\u01B0\u1EE3t t\u1EEB 1 tr\u1EDF l\xEAn.");
+      patch.maxUses = m;
+    }
+    if ("expiresAt" in (req.body || {})) {
+      const d = req.body.expiresAt ? new Date(String(req.body.expiresAt)) : null;
+      if (d && !Number.isFinite(d.getTime())) return fail(res, 400, "H\u1EA1n kh\xF4ng h\u1EE3p l\u1EC7.");
+      patch.expiresAt = d ? d.toISOString() : null;
+    }
+    if (!Object.keys(patch).length) return fail(res, 400, "Kh\xF4ng c\xF3 g\xEC \u0111\u1EC3 \u0111\u1ED5i.");
+    try {
+      if (!(await ref.get()).exists) return fail(res, 404, "Kh\xF4ng t\xECm th\u1EA5y m\xE3.");
+      await ref.update(patch);
+      res.json({ success: true });
+    } catch {
+      fail(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c m\xE3.");
+    }
+  });
+  app2.get("/api/admin/coupons/:code/redemptions", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const snap = await redemptions().where("code", "==", normalizeCode(req.params.code)).limit(500).get();
+      res.json({ success: true, redemptions: snap.docs.map((d) => d.data()).sort((a, b) => String(b.at).localeCompare(String(a.at))) });
+    } catch {
+      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u01B0\u1EE3t d\xF9ng.");
+    }
+  });
+}
+
+// src/server/billing.ts
+var users2 = () => firebaseDb().collection("app_users");
+var topups = () => firebaseDb().collection("topup_requests");
+var ledger2 = () => firebaseDb().collection("wallet_tx");
 var nameOf = (u) => u?.name || String(u?.email || "").split("@")[0] || "b\u1EA1n";
 var vnd = (n) => `${Math.round(n).toLocaleString("vi-VN")} \u20AB`;
 var untilText = (iso) => !iso || iso === LIFETIME ? { vi: "tr\u1ECDn \u0111\u1EDDi", en: "lifetime", ja: "\u7121\u671F\u9650" } : new Date(iso).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -95476,7 +95750,7 @@ var untilVi = (iso) => {
   return typeof v === "string" ? v : v.vi;
 };
 var balanceText = (yen, rate) => `${(Math.round((Number(yen) || 0) * rate / 100) * 100).toLocaleString("vi-VN")} \u20AB`;
-var fail = (res, status, error) => res.status(status).json({ success: false, error });
+var fail2 = (res, status, error) => res.status(status).json({ success: false, error });
 var newCode = () => "NH" + import_node_crypto7.default.randomBytes(4).toString("hex").toUpperCase().slice(0, 6);
 function bankConfig() {
   const id = process.env.BANK_ID, account = process.env.BANK_ACCOUNT;
@@ -95507,34 +95781,111 @@ function saleMailVars(sale) {
   const rows = (name) => VIP_PLANS.map((p) => `- VIP ${name(p)}: ${vnd(p.priceVnd)} \u2192 **${vnd(salePlan(p, sale).priceVnd)}**`).join("\n");
   return { percent: String(sale.percent), sale_until: saleUntilText(sale.until), prices: { vi: rows((p) => p.label), en: rows((p) => EN[p.id]), ja: rows((p) => JA[p.id]) } };
 }
+async function decideTopup(id, approve, by) {
+  const { rate } = await jpyToVnd();
+  const ref = topups().doc(id);
+  const result = await firebaseDb().runTransaction(async (tx) => {
+    const t2 = (await tx.get(ref)).data();
+    if (!t2) return { error: "Kh\xF4ng t\xECm th\u1EA5y y\xEAu c\u1EA7u." };
+    if (t2.status !== "pending") return { error: "Y\xEAu c\u1EA7u n\xE0y \u0111\xE3 \u0111\u01B0\u1EE3c x\u1EED l\xFD." };
+    const decided = { status: approve ? "approved" : "rejected", decidedAt: (/* @__PURE__ */ new Date()).toISOString(), decidedBy: by };
+    if (!approve) {
+      tx.update(ref, decided);
+      return { t: t2, user: null, vipPlan: null };
+    }
+    const uref = users2().doc(t2.uid);
+    const u = (await tx.get(uref)).data();
+    if (!u) return { error: "T\xE0i kho\u1EA3n \u0111\xE3 b\u1ECB xo\xE1." };
+    const cp = t2.couponCode ? await readCoupon(t2.couponCode, t2.uid, tx) : null;
+    const credit = t2.purpose === "yen" && Number(t2.yen) > 0 ? Number(t2.yen) + (Number(t2.bonusYen) || 0) : yenFromVnd(t2.amountVnd, rate);
+    tx.set(ledger2().doc(), { uid: t2.uid, type: "topup", topupId: t2.id, amountYen: credit, amountVnd: t2.amountVnd, rate, at: decided.decidedAt });
+    const base = t2.purpose === "vip" ? VIP_PLANS.find((p) => p.id === t2.plan) : void 0;
+    const plan = base && { ...base, priceVnd: Number(t2.planPriceVnd) || base.priceVnd };
+    const settled = plan ? settleVipTopup(u, credit, plan, rate) : { coins: (Number(u.coins) || 0) + credit, charge: null };
+    const patch = { coins: settled.coins };
+    if (plan && settled.charge !== null) {
+      Object.assign(patch, { isVip: true, vipUntil: settled.vipUntil, vipNotified: null });
+      tx.set(ledger2().doc(), { uid: t2.uid, type: "vip", plan: plan.id, amountYen: -settled.charge, amountVnd: plan.priceVnd, ...plan.priceVnd !== base.priceVnd && { listVnd: base.priceVnd }, ...t2.couponCode && { couponCode: t2.couponCode }, rate, topupId: t2.id, at: decided.decidedAt });
+    }
+    if (cp?.coupon && !cp.redeemed) recordRedemption(tx, t2.couponCode, { ...u, uid: t2.uid }, { kind: "discount", topupId: t2.id, plan: t2.plan || null, priceVnd: Number(t2.planPriceVnd) || 0, listVnd: Number(t2.listVnd || base?.priceVnd) || 0 });
+    tx.update(uref, patch);
+    tx.update(ref, { ...decided, creditedYen: credit, rate, ...plan && { vipActivated: settled.charge !== null } });
+    return { t: t2, user: { ...u, ...patch }, vipPlan: plan && settled.charge !== null ? plan : null };
+  });
+  if ("error" in result) return { error: result.error };
+  const { t, user, vipPlan } = result;
+  const mailed = !user ? await sendTemplate("topup_rejected", { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code }) : vipPlan ? await sendTemplate("vip_activated", user, { plan: vipPlan.label, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) }) : await sendTemplate("topup", user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) });
+  const purpose = t.purpose === "vip" ? `N\xE2ng VIP ${t.planLabel || t.plan}${t.couponCode ? ` (m\xE3 ${t.couponCode})` : ""}` : t.yen ? `G\xF3i \xA5${t.yen}${t.bonusYen ? ` + t\u1EB7ng \xA5${t.bonusYen}` : ""}` : "N\u1EA1p Y\xEAn v\xE0o v\xED";
+  await notifyAdmin(user ? "\u2705 \u0110\xE3 duy\u1EC7t n\u1EA1p ti\u1EC1n" : "\u274C \u0110\xE3 t\u1EEB ch\u1ED1i n\u1EA1p ti\u1EC1n", {
+    "S\u1ED1 ti\u1EC1n": vnd(t.amountVnd),
+    "M\u1EE5c \u0111\xEDch": purpose,
+    "M\xE3 chuy\u1EC3n kho\u1EA3n": t.code,
+    "Ng\u01B0\u1EDDi duy\u1EC7t": by,
+    ...user && t.purpose === "vip" && { "K\xEDch ho\u1EA1t VIP": vipPlan ? `\u0111\xE3 k\xEDch ho\u1EA1t, h\u1EA1n ${untilVi(user.vipUntil)}` : "ch\u01B0a (v\xED kh\xF4ng \u0111\u1EE7 ho\u1EB7c \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi), ti\u1EC1n \u0111\xE3 v\xE0o v\xED" },
+    ...user && { "S\u1ED1 d\u01B0 m\u1EDBi": balanceText(user.coins, rate) },
+    "Mail cho h\u1ECDc vi\xEAn": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c"
+  }, user ? userLines(user) : { "H\u1ECDc vi\xEAn": t.name, Email: t.email });
+  return { mailed, vipActivated: !!vipPlan };
+}
 function registerBilling(app2) {
+  registerCoupons(app2);
   app2.get("/api/billing/config", async (_req, res) => {
     const b = bankConfig();
-    res.json({ plans: VIP_PLANS, sale: await getVipSale(), bank: b && { bankId: b.bankId, account: b.account, accountName: b.accountName } });
+    const { rate } = await jpyToVnd();
+    res.json({ plans: VIP_PLANS, sale: await getVipSale(), rate, yenPacks: YEN_PACKS.map((p) => ({ ...p, priceVnd: yenPackPriceVnd(p.yen, rate) })), bank: b && { bankId: b.bankId, account: b.account, accountName: b.accountName } });
   });
   app2.get("/api/billing/topups", requireAuth, async (req, res) => {
     try {
-      const snap = await topups().where("uid", "==", req.dbUser.uid).limit(50).get();
+      const [snap, me] = await Promise.all([topups().where("uid", "==", req.dbUser.uid).limit(50).get(), users2().doc(req.dbUser.uid).get()]);
       const list = snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 10);
-      res.json({ success: true, topups: list.map((t) => ({ ...t, qr: t.status === "pending" ? qrUrl(t.amountVnd, t.code) : null })) });
+      const u = me.data();
+      res.json({ success: true, topups: list.map((t) => ({ ...t, qr: t.status === "pending" ? qrUrl(t.amountVnd, t.code) : null })), ...u && { user: { coins: u.coins, isVip: u.isVip, vipUntil: u.vipUntil } } });
     } catch {
-      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED n\u1EA1p ti\u1EC1n.");
+      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED n\u1EA1p ti\u1EC1n.");
+    }
+  });
+  app2.get("/api/billing/qr", async (req, res) => {
+    const amount = Math.round(Number(req.query.amount)), code = String(req.query.code || "");
+    const url = /^NH[0-9A-F]{6}$/.test(code) && amount >= TOPUP_MIN_VND && amount <= TOPUP_MAX_VND ? qrUrl(amount, code) : null;
+    if (!url) return res.status(400).send("M\xE3 kh\xF4ng h\u1EE3p l\u1EC7.");
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(8e3) });
+      if (!r.ok) throw new Error(String(r.status));
+      res.set({ "Content-Type": "image/png", "Content-Disposition": `attachment; filename="QR-${code}.png"`, "Cache-Control": "private, max-age=3600" });
+      res.send(Buffer.from(await r.arrayBuffer()));
+    } catch {
+      res.status(502).send("Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c \u1EA3nh QR.");
     }
   });
   app2.post("/api/billing/topup", requireAuth, async (req, res) => {
-    const amountVnd = Math.round(Number(req.body?.amountVnd));
-    if (!Number.isFinite(amountVnd) || amountVnd < TOPUP_MIN_VND || amountVnd > TOPUP_MAX_VND || amountVnd % 1e3) return fail(res, 400, `S\u1ED1 ti\u1EC1n t\u1EEB ${vnd(TOPUP_MIN_VND)} \u0111\u1EBFn ${vnd(TOPUP_MAX_VND)}, ch\u1EB5n ngh\xECn.`);
     const purpose = req.body?.purpose === "vip" ? "vip" : "yen";
     const base = purpose === "vip" ? VIP_PLANS.find((p) => p.id === req.body?.plan) : void 0;
-    if (purpose === "vip" && !base) return fail(res, 400, "G\xF3i VIP kh\xF4ng h\u1EE3p l\u1EC7.");
-    if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail(res, 400, "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi.");
-    if (!bankConfig()) return fail(res, 503, "Ch\u01B0a c\u1EA5u h\xECnh t\xE0i kho\u1EA3n nh\u1EADn ti\u1EC1n. H\xE3y b\xE1o admin.");
+    const pack = purpose === "yen" ? findYenPack(req.body?.yen) : void 0;
+    if (purpose === "vip" && !base) return fail2(res, 400, "G\xF3i VIP kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (purpose === "yen" && !pack) return fail2(res, 400, "G\xF3i Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail2(res, 400, "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi.");
+    if (!bankConfig()) return fail2(res, 503, "Ch\u01B0a c\u1EA5u h\xECnh t\xE0i kho\u1EA3n nh\u1EADn ti\u1EC1n. H\xE3y b\xE1o admin.");
     try {
+      const couponCode = base ? normalizeCode(req.body?.coupon) : "";
+      let cp = null;
+      if (couponCode) {
+        cp = await readCoupon(couponCode, req.dbUser.uid);
+        const err = couponError(cp.coupon, { user: req.dbUser, redeemed: cp.redeemed, planId: base.id }) || (cp.coupon.kind !== "discount" ? "\u0110\xE2y l\xE0 m\xE3 qu\xE0 t\u1EB7ng: b\u1EA5m \xC1p d\u1EE5ng \u1EDF \xF4 nh\u1EADp m\xE3 \u0111\u1EC3 nh\u1EADn qu\xE0." : null);
+        if (err) return fail2(res, 400, err);
+      }
+      const best = base && bestPlan(base, await getVipSale(), cp?.coupon);
+      const plan = best?.plan;
+      const usedCoupon = best?.source === "coupon" ? couponCode : "";
+      let amountVnd;
+      if (plan) {
+        amountVnd = Math.round(Number(req.body?.amountVnd)) || plan.priceVnd;
+        if (!validVipAmount(amountVnd, plan.priceVnd)) return fail2(res, 400, `S\u1ED1 ti\u1EC1n t\u1EEB ${vnd(plan.priceVnd)} (gi\xE1 g\xF3i) \u0111\u1EBFn ${vnd(TOPUP_MAX_VND)}, ch\u1EB5n ngh\xECn.`);
+      } else amountVnd = yenPackPriceVnd(pack.yen, (await jpyToVnd()).rate);
       const pending = await topups().where("uid", "==", req.dbUser.uid).where("status", "==", "pending").limit(5).get();
-      const same = pending.docs.map((d) => d.data()).find((t) => t.amountVnd === amountVnd && (t.purpose || "yen") === purpose && (t.plan || null) === (base?.id || null));
+      const same = pending.docs.map((d) => d.data()).find((t) => (t.purpose || "yen") === purpose && (plan ? t.plan === plan.id && t.amountVnd === amountVnd && (t.couponCode || "") === usedCoupon : t.yen === pack.yen));
       if (same) return res.json({ success: true, topup: { ...same, qr: qrUrl(same.amountVnd, same.code) } });
-      if (pending.size >= 3) return fail(res, 429, "B\u1EA1n \u0111ang c\xF3 3 y\xEAu c\u1EA7u ch\u1EDD duy\u1EC7t. Hu\u1EF7 b\u1EDBt ho\u1EB7c \u0111\u1EE3i admin duy\u1EC7t r\u1ED3i n\u1EA1p ti\u1EBFp nh\xE9.");
-      const plan = base && salePlan(base, await getVipSale());
+      if (usedCoupon && pending.docs.some((d) => d.data().couponCode === usedCoupon)) return fail2(res, 400, "B\u1EA1n \u0111ang c\xF3 m\u1ED9t m\xE3 chuy\u1EC3n kho\u1EA3n kh\xE1c d\xF9ng m\xE3 gi\u1EA3m gi\xE1 n\xE0y. Hu\u1EF7 m\xE3 \u0111\xF3 tr\u01B0\u1EDBc nh\xE9.");
+      if (pending.size >= 3) return fail2(res, 429, "B\u1EA1n \u0111ang c\xF3 3 y\xEAu c\u1EA7u ch\u1EDD duy\u1EC7t. Hu\u1EF7 b\u1EDBt ho\u1EB7c \u0111\u1EE3i admin duy\u1EC7t r\u1ED3i n\u1EA1p ti\u1EBFp nh\xE9.");
       const ref = topups().doc();
       const row = {
         id: ref.id,
@@ -95545,14 +95896,17 @@ function registerBilling(app2) {
         code: newCode(),
         status: "pending",
         purpose,
-        ...plan && { plan: plan.id, planLabel: plan.label, planPriceVnd: plan.priceVnd },
+        ...plan && { plan: plan.id, planLabel: plan.label, planPriceVnd: plan.priceVnd, listVnd: base.priceVnd },
+        ...usedCoupon && { couponCode: usedCoupon },
+        ...pack && { yen: pack.yen, bonusYen: pack.bonus },
         createdAt: (/* @__PURE__ */ new Date()).toISOString()
       };
       await ref.set(row);
-      await notifyAdmin("\u{1F4B8} Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n m\u1EDBi (ch\u1EDD duy\u1EC7t)", { "S\u1ED1 ti\u1EC1n": vnd(amountVnd), "M\u1EE5c \u0111\xEDch": plan ? `N\xE2ng VIP ${plan.label} (gi\xE1 ${vnd(plan.priceVnd)}, duy\u1EC7t xong t\u1EF1 k\xEDch ho\u1EA1t)` : "N\u1EA1p Y\xEAn v\xE0o v\xED", "M\xE3 chuy\u1EC3n kho\u1EA3n": row.code, "M\xE3 y\xEAu c\u1EA7u": row.id, "Y\xEAu c\u1EA7u \u0111ang ch\u1EDD c\u1EE7a h\u1ECDc vi\xEAn": pending.size + 1 }, userLines(req.dbUser), { "Vi\u1EC7c c\u1EA7n l\xE0m": "Ki\u1EC3m tra t\xE0i kho\u1EA3n ng\xE2n h\xE0ng r\u1ED3i duy\u1EC7t trong Qu\u1EA3n tr\u1ECB \u2192 N\u1EA1p ti\u1EC1n" });
+      const what = plan ? `N\xE2ng VIP ${plan.label} (gi\xE1 ${vnd(plan.priceVnd)}${usedCoupon ? `, m\xE3 ${usedCoupon}: ${describeCoupon(cp.coupon)}` : ""}${amountVnd > plan.priceVnd ? `, d\u01B0 ${vnd(amountVnd - plan.priceVnd)} v\xE0o v\xED` : ""}, duy\u1EC7t xong t\u1EF1 k\xEDch ho\u1EA1t)` : `G\xF3i \xA5${pack.yen}${pack.bonus ? ` + t\u1EB7ng \xA5${pack.bonus}` : ""}`;
+      await notifyAdmin("\u{1F4B8} Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n m\u1EDBi (ch\u1EDD duy\u1EC7t)", { "S\u1ED1 ti\u1EC1n": vnd(amountVnd), "M\u1EE5c \u0111\xEDch": what, "M\xE3 chuy\u1EC3n kho\u1EA3n": row.code, "M\xE3 y\xEAu c\u1EA7u": row.id, "Y\xEAu c\u1EA7u \u0111ang ch\u1EDD c\u1EE7a h\u1ECDc vi\xEAn": pending.size + 1 }, userLines(req.dbUser), { "Vi\u1EC7c c\u1EA7n l\xE0m": "Ki\u1EC3m tra t\xE0i kho\u1EA3n ng\xE2n h\xE0ng r\u1ED3i duy\u1EC7t trong Qu\u1EA3n tr\u1ECB \u2192 N\u1EA1p ti\u1EC1n" });
       res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
     } catch {
-      fail(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
+      fail2(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
     }
   });
   app2.post("/api/billing/topups/:id/cancel", requireAuth, async (req, res) => {
@@ -95565,22 +95919,32 @@ function registerBilling(app2) {
         tx.update(ref, { status: "cancelled", decidedAt: (/* @__PURE__ */ new Date()).toISOString(), decidedBy: "h\u1ECDc vi\xEAn" });
         return { t };
       });
-      if ("error" in result) return fail(res, 400, result.error);
+      if ("error" in result) return fail2(res, 400, result.error);
       res.json({ success: true });
     } catch {
-      fail(res, 503, "Kh\xF4ng hu\u1EF7 \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
+      fail2(res, 503, "Kh\xF4ng hu\u1EF7 \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
   });
   app2.post("/api/billing/buy-vip", requireAuth, async (req, res) => {
     const base = VIP_PLANS.find((p) => p.id === req.body?.plan);
-    if (!base) return fail(res, 400, "G\xF3i kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (!base) return fail2(res, 400, "G\xF3i kh\xF4ng h\u1EE3p l\u1EC7.");
+    const couponCode = normalizeCode(req.body?.coupon);
     try {
-      const plan = salePlan(base, await getVipSale());
+      const sale = await getVipSale();
       const { rate } = await jpyToVnd();
-      const ref = users().doc(req.dbUser.uid);
+      const ref = users2().doc(req.dbUser.uid);
+      let plan = salePlan(base, sale), usedCoupon = "", couponDesc = "";
       const result = await firebaseDb().runTransaction(async (tx) => {
-        const u = (await tx.get(ref)).data();
+        const [u, cp] = await Promise.all([tx.get(ref).then((d) => d.data()), couponCode ? readCoupon(couponCode, req.dbUser.uid, tx) : null]);
         if (!u) return { error: "Kh\xF4ng t\xECm th\u1EA5y t\xE0i kho\u1EA3n." };
+        if (cp) {
+          const err = couponError(cp.coupon, { user: u, redeemed: cp.redeemed, planId: base.id }) || (cp.coupon.kind !== "discount" ? "\u0110\xE2y l\xE0 m\xE3 qu\xE0 t\u1EB7ng: b\u1EA5m \xC1p d\u1EE5ng \u1EDF \xF4 nh\u1EADp m\xE3 \u0111\u1EC3 nh\u1EADn qu\xE0." : null);
+          if (err) return { error: err };
+        }
+        const best = bestPlan(base, sale, cp?.coupon);
+        plan = best.plan;
+        usedCoupon = best.source === "coupon" ? couponCode : "";
+        couponDesc = usedCoupon ? describeCoupon(cp.coupon) : "";
         if (u.vipUntil === LIFETIME && u.isVip) return { error: "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi." };
         const balance = Number(u.coins) || 0;
         const charge = chargeForPlan(balance, plan, rate);
@@ -95588,23 +95952,24 @@ function registerBilling(app2) {
         const vipUntil = extendVip(u, plan.days);
         const patch = { coins: balance - charge, isVip: true, vipUntil, vipNotified: null };
         tx.update(ref, patch);
-        tx.set(ledger().doc(), { uid: u.uid, type: "vip", plan: plan.id, amountYen: -charge, amountVnd: plan.priceVnd, ...plan.priceVnd !== base.priceVnd && { listVnd: base.priceVnd }, rate, at: (/* @__PURE__ */ new Date()).toISOString() });
+        tx.set(ledger2().doc(), { uid: u.uid, type: "vip", plan: plan.id, amountYen: -charge, amountVnd: plan.priceVnd, ...plan.priceVnd !== base.priceVnd && { listVnd: base.priceVnd }, ...usedCoupon && { couponCode: usedCoupon }, rate, at: (/* @__PURE__ */ new Date()).toISOString() });
+        if (usedCoupon) recordRedemption(tx, usedCoupon, u, { kind: "discount", plan: plan.id, priceVnd: plan.priceVnd, listVnd: base.priceVnd, wallet: true });
         return { user: { ...u, ...patch } };
       });
-      if ("error" in result) return fail(res, 400, result.error);
+      if ("error" in result) return fail2(res, 400, result.error);
       const mailed = await sendTemplate("vip_activated", result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
-      await notifyAdmin("\u{1F451} H\u1ECDc vi\xEAn mua VIP", { "G\xF3i": plan.label, "Gi\xE1": vnd(plan.priceVnd), ...plan.priceVnd !== base.priceVnd && { "Gi\xE1 g\u1ED1c": vnd(base.priceVnd) }, "S\u1ED1 d\u01B0 c\xF2n": balanceText(result.user.coins, rate), "Mail k\xEDch ho\u1EA1t": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" }, userLines(result.user));
-      res.json({ success: true, user: result.user });
+      await notifyAdmin("\u{1F451} H\u1ECDc vi\xEAn mua VIP", { "G\xF3i": plan.label, "Gi\xE1": vnd(plan.priceVnd), ...plan.priceVnd !== base.priceVnd && { "Gi\xE1 g\u1ED1c": vnd(base.priceVnd) }, ...usedCoupon && { "M\xE3 gi\u1EA3m gi\xE1": `${usedCoupon} (${couponDesc})` }, "S\u1ED1 d\u01B0 c\xF2n": balanceText(result.user.coins, rate), "Mail k\xEDch ho\u1EA1t": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" }, userLines(result.user));
+      res.json({ success: true, user: result.user, priceVnd: plan.priceVnd, coupon: usedCoupon || null });
     } catch {
-      fail(res, 503, "Kh\xF4ng mua \u0111\u01B0\u1EE3c g\xF3i, th\u1EED l\u1EA1i sau.");
+      fail2(res, 503, "Kh\xF4ng mua \u0111\u01B0\u1EE3c g\xF3i, th\u1EED l\u1EA1i sau.");
     }
   });
   app2.get("/api/email/unsubscribe", async (req, res) => {
     const uid = String(req.query.u || ""), token = String(req.query.t || "");
     if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send("Link kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      await users().doc(uid).update({ emailOptOut: true });
-      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", {}, userLines((await users().doc(uid).get()).data()));
+      await users2().doc(uid).update({ emailOptOut: true });
+      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", {}, userLines((await users2().doc(uid).get()).data()));
       res.type("html").send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">\u0110\xE3 hu\u1EF7 nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i. B\u1EA1n c\xF3 th\u1EC3 b\u1EADt l\u1EA1i trong C\xE0i \u0111\u1EB7t c\u1EE7a app.</p>');
     } catch {
       res.status(503).send("Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c, th\u1EED l\u1EA1i sau.");
@@ -95613,11 +95978,11 @@ function registerBilling(app2) {
   app2.post("/api/user/email-prefs", requireAuth, async (req, res) => {
     try {
       const optOut = req.body?.optOut === true;
-      await users().doc(req.dbUser.uid).update({ emailOptOut: optOut });
+      await users2().doc(req.dbUser.uid).update({ emailOptOut: optOut });
       if (optOut !== !!req.dbUser.emailOptOut) await notifyAdmin(optOut ? "\u{1F4ED} H\u1ECDc vi\xEAn t\u1EAFt mail nh\u1EAFc h\u1ECDc" : "\u{1F4EC} H\u1ECDc vi\xEAn b\u1EADt l\u1EA1i mail nh\u1EAFc h\u1ECDc", userLines(req.dbUser));
       res.json({ success: true });
     } catch {
-      fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail.");
+      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail.");
     }
   });
   app2.get("/api/admin/topups", requireAuth, requireAdmin, async (req, res) => {
@@ -95626,66 +95991,26 @@ function registerBilling(app2) {
       const snap = await topups().where("status", "==", status).limit(200).get();
       res.json({ success: true, topups: snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) });
     } catch {
-      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
+      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
     }
   });
   app2.post("/api/admin/topups/:id/decide", requireAuth, requireAdmin, async (req, res) => {
-    const approve = req.body?.approve === true;
     try {
-      const { rate } = await jpyToVnd();
-      const ref = topups().doc(String(req.params.id));
-      const result = await firebaseDb().runTransaction(async (tx) => {
-        const t2 = (await tx.get(ref)).data();
-        if (!t2) return { error: "Kh\xF4ng t\xECm th\u1EA5y y\xEAu c\u1EA7u." };
-        if (t2.status !== "pending") return { error: "Y\xEAu c\u1EA7u n\xE0y \u0111\xE3 \u0111\u01B0\u1EE3c x\u1EED l\xFD." };
-        const decided = { status: approve ? "approved" : "rejected", decidedAt: (/* @__PURE__ */ new Date()).toISOString(), decidedBy: req.dbUser.email || req.dbUser.uid };
-        if (!approve) {
-          tx.update(ref, decided);
-          return { t: t2, user: null };
-        }
-        const uref = users().doc(t2.uid);
-        const u = (await tx.get(uref)).data();
-        if (!u) return { error: "T\xE0i kho\u1EA3n \u0111\xE3 b\u1ECB xo\xE1." };
-        const credit = yenFromVnd(t2.amountVnd, rate);
-        tx.set(ledger().doc(), { uid: t2.uid, type: "topup", topupId: t2.id, amountYen: credit, amountVnd: t2.amountVnd, rate, at: decided.decidedAt });
-        const base = t2.purpose === "vip" ? VIP_PLANS.find((p) => p.id === t2.plan) : void 0;
-        const plan = base && { ...base, priceVnd: Number(t2.planPriceVnd) || base.priceVnd };
-        const settled = plan ? settleVipTopup(u, credit, plan, rate) : { coins: (Number(u.coins) || 0) + credit, charge: null };
-        const patch = { coins: settled.coins };
-        if (plan && settled.charge !== null) {
-          Object.assign(patch, { isVip: true, vipUntil: settled.vipUntil, vipNotified: null });
-          tx.set(ledger().doc(), { uid: t2.uid, type: "vip", plan: plan.id, amountYen: -settled.charge, amountVnd: plan.priceVnd, ...plan.priceVnd !== base.priceVnd && { listVnd: base.priceVnd }, rate, topupId: t2.id, at: decided.decidedAt });
-        }
-        tx.update(uref, patch);
-        tx.update(ref, { ...decided, creditedYen: credit, rate, ...plan && { vipActivated: settled.charge !== null } });
-        return { t: t2, user: { ...u, ...patch }, vipPlan: plan && settled.charge !== null ? plan : null };
-      });
-      if ("error" in result) return fail(res, 400, result.error);
-      const { t, user, vipPlan } = result;
-      const mailed = !user ? await sendTemplate("topup_rejected", { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code }) : vipPlan ? await sendTemplate("vip_activated", user, { plan: vipPlan.label, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) }) : await sendTemplate("topup", user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) });
-      const purpose = t.purpose === "vip" ? `N\xE2ng VIP ${t.planLabel || t.plan}` : "N\u1EA1p Y\xEAn v\xE0o v\xED";
-      await notifyAdmin(user ? "\u2705 \u0110\xE3 duy\u1EC7t n\u1EA1p ti\u1EC1n" : "\u274C \u0110\xE3 t\u1EEB ch\u1ED1i n\u1EA1p ti\u1EC1n", {
-        "S\u1ED1 ti\u1EC1n": vnd(t.amountVnd),
-        "M\u1EE5c \u0111\xEDch": purpose,
-        "M\xE3 chuy\u1EC3n kho\u1EA3n": t.code,
-        "Ng\u01B0\u1EDDi duy\u1EC7t": req.dbUser.email || req.dbUser.uid,
-        ...user && t.purpose === "vip" && { "K\xEDch ho\u1EA1t VIP": vipPlan ? `\u0111\xE3 k\xEDch ho\u1EA1t, h\u1EA1n ${untilVi(user.vipUntil)}` : "ch\u01B0a (v\xED kh\xF4ng \u0111\u1EE7 ho\u1EB7c \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi), ti\u1EC1n \u0111\xE3 v\xE0o v\xED" },
-        ...user && { "S\u1ED1 d\u01B0 m\u1EDBi": balanceText(user.coins, rate) },
-        "Mail cho h\u1ECDc vi\xEAn": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c"
-      }, user ? userLines(user) : { "H\u1ECDc vi\xEAn": t.name, Email: t.email });
-      res.json({ success: true, mailed, vipActivated: !!vipPlan });
+      const r = await decideTopup(String(req.params.id), req.body?.approve === true, req.dbUser.email || req.dbUser.uid);
+      if ("error" in r) return fail2(res, 400, r.error);
+      res.json({ success: true, ...r });
     } catch {
-      fail(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
+      fail2(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
   });
   app2.post("/api/admin/users/vip", requireAuth, requireAdmin, async (req, res) => {
     const uid = String(req.body?.uid || ""), days = Math.round(Number(req.body?.days) || 0);
     const lifetime = req.body?.lifetime === true, off = req.body?.off === true;
     const fromToday = req.body?.fromToday === true;
-    if (fromToday && days <= 0) return fail(res, 400, "S\u1ED1 ng\xE0y ph\u1EA3i l\u1EDBn h\u01A1n 0.");
-    if (!uid || !off && !lifetime && (!days || Math.abs(days) > 36500)) return fail(res, 400, "S\u1ED1 ng\xE0y kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (fromToday && days <= 0) return fail2(res, 400, "S\u1ED1 ng\xE0y ph\u1EA3i l\u1EDBn h\u01A1n 0.");
+    if (!uid || !off && !lifetime && (!days || Math.abs(days) > 36500)) return fail2(res, 400, "S\u1ED1 ng\xE0y kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const ref = users().doc(uid);
+      const ref = users2().doc(uid);
       const user = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(ref)).data();
         if (!u) return null;
@@ -95698,7 +96023,7 @@ function registerBilling(app2) {
         tx.update(ref, patch);
         return { ...u, ...patch };
       });
-      if (!user) return fail(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      if (!user) return fail2(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
       await notifyAdmin("\u{1F39B}\uFE0F Admin ch\u1EC9nh VIP h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": off ? "h\u1EE7y VIP" : fromToday ? `\u0111\u1ED5i sang ${days} ng\xE0y t\u1EEB h\xF4m nay` : lifetime ? "VIP tr\u1ECDn \u0111\u1EDDi" : `${days > 0 ? "+" : ""}${days} ng\xE0y` }, userLines(user));
       if (!off && user.isVip && (lifetime || days > 0)) {
         const { rate } = await jpyToVnd();
@@ -95706,41 +96031,41 @@ function registerBilling(app2) {
       }
       res.json({ success: true, user: { uid: user.uid, isVip: user.isVip, vipUntil: user.vipUntil } });
     } catch {
-      fail(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c VIP.");
+      fail2(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c VIP.");
     }
   });
   app2.post("/api/admin/users/coins", requireAuth, requireAdmin, async (req, res) => {
     const uid = String(req.body?.uid || ""), amount = Math.round(Number(req.body?.amount) || 0);
-    if (!uid || !amount || Math.abs(amount) > 1e6) return fail(res, 400, "S\u1ED1 Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (!uid || !amount || Math.abs(amount) > 1e6) return fail2(res, 400, "S\u1ED1 Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const ref = users().doc(uid);
+      const ref = users2().doc(uid);
       const result = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(ref)).data();
         if (!u) return null;
         const coins = (Number(u.coins) || 0) + amount;
         if (coins < 0) return { error: "S\u1ED1 d\u01B0 kh\xF4ng \u0111\u1EE7 \u0111\u1EC3 tr\u1EEB." };
         tx.update(ref, { coins });
-        tx.set(ledger().doc(), { uid, type: "admin", amountYen: amount, by: req.dbUser.email || req.dbUser.uid, at: (/* @__PURE__ */ new Date()).toISOString() });
+        tx.set(ledger2().doc(), { uid, type: "admin", amountYen: amount, by: req.dbUser.email || req.dbUser.uid, at: (/* @__PURE__ */ new Date()).toISOString() });
         return { user: { ...u, coins } };
       });
-      if (!result) return fail(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
-      if ("error" in result) return fail(res, 400, result.error);
+      if (!result) return fail2(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      if ("error" in result) return fail2(res, 400, result.error);
       await notifyAdmin("\u{1F4B4} Admin ch\u1EC9nh v\xED Y\xEAn h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": `${amount > 0 ? "+" : "-"}\xA5${Math.abs(amount)}`, "S\u1ED1 d\u01B0 m\u1EDBi": `\xA5${result.user.coins}` }, userLines(result.user));
       res.json({ success: true, coins: result.user.coins });
     } catch {
-      fail(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c v\xED.");
+      fail2(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c v\xED.");
     }
   });
   app2.get("/api/admin/vip-sale", requireAuth, requireAdmin, async (_req, res) => {
     try {
       res.json({ success: true, sale: (await saleDoc().get()).data() || null });
     } catch {
-      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
+      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
     }
   });
   app2.post("/api/admin/vip-sale", requireAuth, requireAdmin, async (req, res) => {
     const percent = Math.round(Number(req.body?.percent) || 0), until = new Date(String(req.body?.until || ""));
-    if (percent && (percent < 1 || percent > 90 || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now())) return fail(res, 400, "C\u1EA7n % t\u1EEB 1 \u0111\u1EBFn 90 v\xE0 gi\u1EDD k\u1EBFt th\xFAc \u1EDF t\u01B0\u01A1ng lai.");
+    if (percent && (percent < 1 || percent > 90 || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now())) return fail2(res, 400, "C\u1EA7n % t\u1EEB 1 \u0111\u1EBFn 90 v\xE0 gi\u1EDD k\u1EBFt th\xFAc \u1EDF t\u01B0\u01A1ng lai.");
     try {
       const sale = percent ? { percent, until: until.toISOString(), by: req.dbUser.email || req.dbUser.uid } : { percent: 0, until: (/* @__PURE__ */ new Date(0)).toISOString() };
       await saleDoc().set(sale);
@@ -95748,12 +96073,12 @@ function registerBilling(app2) {
       await notifyAdmin(percent ? "\u{1F3F7}\uFE0F B\u1EADt gi\u1EA3m gi\xE1 VIP" : "\u{1F3F7}\uFE0F T\u1EAFt gi\u1EA3m gi\xE1 VIP", { Admin: req.dbUser.email, ...percent && { "Gi\u1EA3m": `${percent}%`, "\u0110\u1EBFn": until.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) } });
       res.json({ success: true, sale });
     } catch {
-      fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
+      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
     }
   });
   app2.post("/api/admin/email/promo", requireAuth, requireAdmin, async (req, res) => {
     const subject = String(req.body?.subject || "").trim().slice(0, 150), content = String(req.body?.content || "").trim().slice(0, 5e3);
-    if (!subject || !content) return fail(res, 400, "C\u1EA7n ti\xEAu \u0111\u1EC1 v\xE0 n\u1ED9i dung.");
+    if (!subject || !content) return fail2(res, 400, "C\u1EA7n ti\xEAu \u0111\u1EC1 v\xE0 n\u1ED9i dung.");
     try {
       const { rate } = await jpyToVnd();
       const vars = (u) => ({ subject, content, balance: balanceText(u.coins, rate) });
@@ -95761,7 +96086,7 @@ function registerBilling(app2) {
         const ok = await sendTemplate("promo", { ...req.dbUser, emailOptOut: false }, vars(req.dbUser));
         return res.json({ success: ok, sent: ok ? 1 : 0, total: 1, ...!ok && { error: 'G\u1EEDi th\u1EED kh\xF4ng \u0111\u01B0\u1EE3c: ki\u1EC3m tra SMTP ho\u1EB7c m\u1EABu "Khuy\u1EBFn m\xE3i" \u0111ang t\u1EAFt.' } });
       }
-      const snap = await users().select("uid", "email", "name", "emailOptOut", "coins").get();
+      const snap = await users2().select("uid", "email", "name", "emailOptOut", "coins").get();
       const targets = snap.docs.map((d) => d.data()).filter((u) => u.email && !u.emailOptOut).sort((a, b) => String(a.uid).localeCompare(String(b.uid)));
       const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
       const batch = targets.slice(offset, offset + 300);
@@ -95773,7 +96098,7 @@ function registerBilling(app2) {
       await notifyMailBatch("\u{1F4E3} Admin g\u1EEDi mail khuy\u1EBFn m\xE3i", { Admin: req.dbUser.email, "Ti\xEAu \u0111\u1EC1": subject, "Ph\u1EA1m vi": `t\u1EEB v\u1ECB tr\xED ${offset}, ${batch.length}/${targets.length} h\u1ECDc vi\xEAn` }, report);
       res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null });
     } catch {
-      fail(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
+      fail2(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
     }
   });
 }
@@ -95970,7 +96295,7 @@ function registerSupportChat(app2) {
 
 // src/server/mailEvents.ts
 var import_node_crypto9 = __toESM(require("node:crypto"), 1);
-var users2 = () => firebaseDb().collection("app_users");
+var users3 = () => firebaseDb().collection("app_users");
 var vnTime = (d = /* @__PURE__ */ new Date()) => d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 var parse = (v, fallback) => {
   if (typeof v !== "string") return v ?? fallback;
@@ -96079,7 +96404,7 @@ async function claimCronRun(job, day) {
   });
 }
 async function useAiQuota(uid) {
-  const ref = users2().doc(uid), today = vnDate();
+  const ref = users3().doc(uid), today = vnDate();
   return firebaseDb().runTransaction(async (tx) => {
     const u = (await tx.get(ref)).data();
     if (!u) return { ok: false, left: 0 };
@@ -96094,7 +96419,7 @@ var JOB_LABEL = { dawn: "B\u1ECF h\u1ECDc h\xF4m qua (s\xE1ng s\u1EDBm)", mornin
 var labelOf = () => void 0;
 var fmtResult = (ok, u) => ok ? "\u0111\xE3 g\u1EEDi" : !u?.email ? "kh\xF4ng g\u1EEDi (kh\xF4ng c\xF3 email)" : u.emailOptOut ? "kh\xF4ng g\u1EEDi (h\u1ECDc vi\xEAn \u0111\xE3 hu\u1EF7 nh\u1EADn mail)" : "kh\xF4ng g\u1EEDi (m\u1EABu \u0111ang t\u1EAFt ho\u1EB7c SMTP l\u1ED7i)";
 async function claimToday(uid, field) {
-  const ref = users2().doc(uid), today = vnDate();
+  const ref = users3().doc(uid), today = vnDate();
   return firebaseDb().runTransaction(async (tx) => {
     const u = (await tx.get(ref)).data();
     if (!u || u.mailLog?.[field] === today) return null;
@@ -96141,7 +96466,7 @@ function registerMailEvents(app2, wordLabel) {
   labelOf = wordLabel;
   app2.post("/api/user/login-event", requireAuth, async (req, res) => {
     try {
-      const ref = users2().doc(req.dbUser.uid);
+      const ref = users3().doc(req.dbUser.uid);
       const label2 = deviceLabel(String(req.headers["user-agent"] || ""));
       const key = import_node_crypto9.default.createHash("sha256").update(label2).digest("hex").slice(0, 16);
       const action = await firebaseDb().runTransaction(async (tx) => {
@@ -96195,7 +96520,7 @@ function registerMailEvents(app2, wordLabel) {
   const runNag = async (batch = new MailBatch()) => {
     const started = Date.now(), today = vnDate();
     let sent = 0, skipped = 0;
-    const snap = await users2().where("mailLog.daily", "==", today).get();
+    const snap = await users3().where("mailLog.daily", "==", today).get();
     for (const doc3 of snap.docs) {
       const u = doc3.data();
       if (!needsNag(u)) continue;
@@ -96224,7 +96549,7 @@ function registerMailEvents(app2, wordLabel) {
     const add = (k) => {
       counts[k] = (counts[k] || 0) + 1;
     };
-    const snap = await users2().get();
+    const snap = await users3().get();
     for (const doc3 of snap.docs) {
       if (Date.now() - started > 5e4) {
         add("skipped_timeout");
@@ -96290,7 +96615,7 @@ function registerMailEvents(app2, wordLabel) {
     const sale = key === "vip_sale" ? saleMailVars(await getVipSale()) : {};
     if (key === "vip_sale" && !sale.percent) return res.status(400).json({ success: false, error: "Ch\u01B0a b\u1EADt gi\u1EA3m gi\xE1 VIP (G\u1EEDi khuy\u1EBFn m\xE3i \u2192 Gi\u1EA3m gi\xE1 VIP), mail s\u1EBD h\u1EE9a sai." });
     const { rate } = await jpyToVnd();
-    const docs = uids.length ? (await Promise.all(uids.map((id) => users2().doc(id).get()))).filter((d) => d.exists) : (await users2().get()).docs;
+    const docs = uids.length ? (await Promise.all(uids.map((id) => users3().doc(id).get()))).filter((d) => d.exists) : (await users3().get()).docs;
     let sent = 0, skipped = 0, unfinished = 0;
     const batch = new MailBatch();
     for (const doc3 of docs) {
@@ -103528,7 +103853,7 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
         const guarded = guardProgress(current, { xp, studyDays }, today);
         return {
           ...guarded,
-          ...earnedYen(current, guarded, today, roadmapDone),
+          ...earnedPoints(current, guarded, today, roadmapDone),
           ...guarded.studyDays && { streak: computeStreak(guarded.studyDays) },
           // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
           ...Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(current.streakFreezes) || 0) && { streakFreezes },
@@ -103583,9 +103908,11 @@ registerMailEvents(app, (id) => (wordLabels ||= new Map([...VOCABULARY_DATA, ...
 app.post("/api/user/shop/buy", requireAuth, async (req, res) => {
   try {
     const slot = typeof req.body?.equip === "string" ? req.body.equip : void 0;
-    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ""), slot);
+    const pay = req.body?.pay === "yen" ? "yen" : "xp";
+    const { rate } = await jpyToVnd();
+    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ""), slot, pay, rate);
     if ("error" in result) return res.status(400).json({ success: false, error: result.error });
-    await notifyAdmin("\u{1F6CD}\uFE0F H\u1ECDc vi\xEAn mua v\u1EADt ph\u1EA9m", userLines(result.user), { "V\u1EADt ph\u1EA9m": String(req.body?.item || ""), ...slot && { "Trang b\u1ECB v\xE0o": slot } });
+    if (!String(req.body?.item || "").startsWith("hint")) await notifyAdmin("\u{1F6CD}\uFE0F H\u1ECDc vi\xEAn mua v\u1EADt ph\u1EA9m", userLines(result.user), { "V\u1EADt ph\u1EA9m": String(req.body?.item || ""), "Tr\u1EA3 b\u1EB1ng": pay === "yen" ? "Y\xEAn" : "EXP", ...slot && { "Trang b\u1ECB v\xE0o": slot } });
     res.json({ success: true, user: result.user });
   } catch (error) {
     res.status(500).json({ error: internalError(error) });
@@ -103607,29 +103934,29 @@ app.put("/api/admin/runtime-config", requireAuth, requireAdmin, async (req, res)
 });
 app.post("/api/admin/telegram/test", requireAuth, requireAdmin, async (req, res) => {
   const by = req.user?.email || "admin";
-  const fail2 = (error) => res.json({ success: false, error, items: runtimeConfigView() });
+  const fail3 = (error) => res.json({ success: false, error, items: runtimeConfigView() });
   try {
     const draft = Object.fromEntries(["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"].filter((k) => typeof req.body?.[k] === "string" && req.body[k].trim()).map((k) => [k, req.body[k].trim()]));
     if (Object.keys(draft).length) await saveRuntimeConfig(draft, by);
     await refreshRuntimeConfig(true);
-    if (!process.env.TELEGRAM_BOT_TOKEN) return fail2("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
+    if (!process.env.TELEGRAM_BOT_TOKEN) return fail3("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
     let found = "";
     if (!process.env.TELEGRAM_CHAT_ID) {
       found = await latestChatId() || await lastWebhookChatId() || "";
       if (!found) {
         const err = telegramLastError();
-        return fail2(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
+        return fail3(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
       }
       await saveRuntimeConfig({ TELEGRAM_CHAT_ID: found }, by);
     }
     const ok = telegramConfigured() && await sendTelegram(formatAdminMessage("\u2705 PokoNihongo: th\xF4ng b\xE1o admin \u0111\xE3 ho\u1EA1t \u0111\u1ED9ng", { Admin: req.user?.email, "Chat id": process.env.TELEGRAM_CHAT_ID }));
     if (!ok) {
       const err = telegramLastError();
-      return fail2(/unauthorized/i.test(err) ? "Bot token sai (Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : /chat not found|blocked|kicked/i.test(err) ? `Chat id kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c tin (${err}). B\u1EA5m Start v\u1EDBi bot, ho\u1EB7c xo\xE1 Chat id r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED \u0111\u1EC3 l\u1EA5y l\u1EA1i.` : `Telegram kh\xF4ng nh\u1EADn tin: ${err || "kh\xF4ng r\xF5 l\u1ED7i"}`);
+      return fail3(/unauthorized/i.test(err) ? "Bot token sai (Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : /chat not found|blocked|kicked/i.test(err) ? `Chat id kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c tin (${err}). B\u1EA5m Start v\u1EDBi bot, ho\u1EB7c xo\xE1 Chat id r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED \u0111\u1EC3 l\u1EA5y l\u1EA1i.` : `Telegram kh\xF4ng nh\u1EADn tin: ${err || "kh\xF4ng r\xF5 l\u1ED7i"}`);
     }
     res.json({ success: true, chatId: found || void 0, items: runtimeConfigView() });
   } catch (e) {
-    fail2(String(e?.message || e).slice(0, 160));
+    fail3(String(e?.message || e).slice(0, 160));
   }
 });
 app.get("/api/admin/system-status", requireAuth, requireAdmin, async (_req, res) => {
