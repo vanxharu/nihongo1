@@ -94460,6 +94460,20 @@ var init_auth = __esm({
   }
 });
 
+// src/data/activity.ts
+function maskName(raw) {
+  const words = String(raw || "").trim().split(/\s+/).filter(Boolean).map((w) => [...w]);
+  if (!words.length) return "";
+  if (words.length === 1) return words[0].slice(0, Math.min(2, Math.max(1, words[0].length - 1))).join("") + "***";
+  return `${words[0].join("")} ${words[words.length - 1][0]}***`;
+}
+var DEFAULT_ACTIVITY_SETTINGS;
+var init_activity = __esm({
+  "src/data/activity.ts"() {
+    DEFAULT_ACTIVITY_SETTINGS = { vipCountOffset: 0, showVipCount: true, vipToasts: true, levelToasts: true, levelMin: 5, rankToasts: true, overtakeAlerts: true };
+  }
+});
+
 // src/server/telegram.ts
 function formatAdminMessage(title, ...blocks) {
   const body = blocks.map((b) => Object.entries(b).filter(([, v]) => v !== void 0 && v !== null && v !== "").map(([k, v]) => `\u2022 <b>${esc(k)}:</b> ${esc(v)}`).join("\n")).filter(Boolean).join("\n\n");
@@ -94607,20 +94621,6 @@ var init_telegram = __esm({
   }
 });
 
-// src/data/activity.ts
-function maskName(raw) {
-  const words = String(raw || "").trim().split(/\s+/).filter(Boolean).map((w) => [...w]);
-  if (!words.length) return "";
-  if (words.length === 1) return words[0].slice(0, Math.min(2, Math.max(1, words[0].length - 1))).join("") + "***";
-  return `${words[0].join("")} ${words[words.length - 1][0]}***`;
-}
-var DEFAULT_ACTIVITY_SETTINGS;
-var init_activity = __esm({
-  "src/data/activity.ts"() {
-    DEFAULT_ACTIVITY_SETTINGS = { vipCountOffset: 0, showVipCount: true, vipToasts: true, levelToasts: true, levelMin: 5 };
-  }
-});
-
 // src/server/activityFeed.ts
 async function getSettings() {
   if (!settingsCache || Date.now() - settingsCache.at > 3e4) {
@@ -94630,20 +94630,21 @@ async function getSettings() {
   return settingsCache.value;
 }
 async function realVipCount() {
-  return (await users2().where("isVip", "==", true).count().get()).data().count;
+  return (await users().where("isVip", "==", true).count().get()).data().count;
 }
 async function recordActivity(user, event) {
   try {
     const s = await getSettings();
     if (event.kind === "vip" && !s.vipToasts) return;
     if (event.kind === "level" && (!s.levelToasts || event.level < s.levelMin)) return;
+    if (event.kind === "rank" && !s.rankToasts) return;
     const rawName = user?.name || String(user?.email || "").split("@")[0];
     const row = {
       id: "",
       uid: String(user?.uid || ""),
       at: (/* @__PURE__ */ new Date()).toISOString(),
       name: user?.hideActivity ? "" : maskName(rawName),
-      ...event.kind === "vip" ? { kind: "vip", plan: event.plan } : { kind: "level", level: event.level }
+      ...event.kind === "vip" ? { kind: "vip", plan: event.plan } : event.kind === "rank" ? { kind: "rank", rank: event.rank } : { kind: "level", level: event.level }
     };
     const ref = feed().doc();
     await ref.set({ ...row, id: ref.id });
@@ -94676,7 +94677,7 @@ function registerActivityFeed(app2) {
   app2.post("/api/user/activity-prefs", requireAuth, async (req, res) => {
     try {
       const hide = req.body?.hide === true;
-      await users2().doc(req.dbUser.uid).update({ hideActivity: hide });
+      await users().doc(req.dbUser.uid).update({ hideActivity: hide });
       res.json({ success: true, hideActivity: hide });
     } catch {
       fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
@@ -94695,7 +94696,7 @@ function registerActivityFeed(app2) {
     const offset = Math.round(Number(b.vipCountOffset) || 0), levelMin = Math.round(Number(b.levelMin) || 1);
     if (Math.abs(offset) > 1e6 || levelMin < 1 || levelMin > 1e3) return fail(res, 400, "S\u1ED1 kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const settings = { vipCountOffset: offset, showVipCount: b.showVipCount !== false, vipToasts: b.vipToasts !== false, levelToasts: b.levelToasts !== false, levelMin };
+      const settings = { vipCountOffset: offset, showVipCount: b.showVipCount !== false, vipToasts: b.vipToasts !== false, levelToasts: b.levelToasts !== false, levelMin, rankToasts: b.rankToasts !== false, overtakeAlerts: b.overtakeAlerts !== false };
       const before = await getSettings();
       await settingsDoc().set(settings);
       settingsCache = null;
@@ -94707,14 +94708,14 @@ function registerActivityFeed(app2) {
     }
   });
 }
-var users2, feed, settingsDoc, fail, FEED_WINDOW_MS, settingsCache, feedCache;
+var users, feed, settingsDoc, fail, FEED_WINDOW_MS, settingsCache, feedCache;
 var init_activityFeed = __esm({
   "src/server/activityFeed.ts"() {
     init_firebaseStore();
     init_auth();
     init_telegram();
     init_activity();
-    users2 = () => firebaseDb().collection("app_users");
+    users = () => firebaseDb().collection("app_users");
     feed = () => firebaseDb().collection("activity_feed");
     settingsDoc = () => firebaseDb().collection("server_settings").doc("activity");
     fail = (res, status, error) => res.status(status).json({ success: false, error });
@@ -97462,6 +97463,8 @@ init_auth();
 init_streak();
 init_progressGuard();
 init_vip();
+init_activity();
+init_activityFeed();
 
 // src/data/leaderboard.ts
 var BOARD_TABS = ["week", "month", "total", "streak"];
@@ -97475,7 +97478,7 @@ function publicName(u) {
 }
 
 // src/server/leaderboard.ts
-var users = () => firebaseDb().collection("app_users");
+var users2 = () => firebaseDb().collection("app_users");
 var FIRST_WEEK = "2026-W50";
 var FIRST_MONTH = "2026-12";
 var rewardText = (kind, rank) => kind === "week" ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ng\xE0y VIP`;
@@ -97502,7 +97505,7 @@ function scoreOf(u, tab, day = vnDate()) {
 }
 var liveStreak = (u, day = vnDate()) => u.lastStudyDay && u.lastStudyDay >= addDays(day, -1) ? Number(u.streak) || 0 : 0;
 async function topOf(tab, day, limit = TOP) {
-  const snap = await users().orderBy(boardField(tab, day), "desc").limit(limit + 30).select(...FIELDS).get();
+  const snap = await users2().orderBy(boardField(tab, day), "desc").limit(limit + 30).select(...FIELDS).get();
   return snap.docs.map((d) => ({ ...d.data(), uid: d.data().uid || d.id })).filter((u) => !u.hideFromLeaderboard && scoreOf(u, tab, day) > 0).sort((a, b) => scoreOf(b, tab, day) - scoreOf(a, tab, day)).slice(0, limit);
 }
 var toEntry = (u, tab, day, rank, champions) => ({
@@ -97550,7 +97553,7 @@ async function settleLeaderboardRewards(today = vnDate()) {
     const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || "", reward: rewardText(kind, i + 1) }));
     const claimed = await firebaseDb().runTransaction(async (tx) => {
       if ((await tx.get(ref)).exists) return false;
-      const snaps = await Promise.all(winners.map((w) => tx.get(users().doc(w.uid))));
+      const snaps = await Promise.all(winners.map((w) => tx.get(users2().doc(w.uid))));
       tx.create(ref, { kind, period, winners: winners.map(({ email, ...w }) => w), at: (/* @__PURE__ */ new Date()).toISOString() });
       snaps.forEach((s, i) => {
         const u = s.data();
@@ -97612,11 +97615,11 @@ function registerLeaderboard(app2) {
       let me = null;
       const token = await verifiedToken(req).catch(() => null);
       if (token?.uid) {
-        const u = (await users().doc(token.uid).get()).data();
+        const u = (await users2().doc(token.uid).get()).data();
         if (u) {
           const score = scoreOf(u, tab, day);
           const inTop = board.find((e) => e.id === token.uid);
-          const ahead = inTop || !score || tab === "streak" ? null : (await users().where(boardField(tab, day), ">", score).count().get()).data().count;
+          const ahead = inTop || !score || tab === "streak" ? null : (await users2().where(boardField(tab, day), ">", score).count().get()).data().count;
           me = { score, rank: inTop?.rank ?? (ahead === null ? null : ahead + 1), hidden: !!u.hideFromLeaderboard, reward: u.rankReward || null };
         }
       }
@@ -97629,7 +97632,7 @@ function registerLeaderboard(app2) {
     }
   });
   app2.get("/api/leaderboard/avatar/:uid", async (req, res) => {
-    const u = (await users().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
+    const u = (await users2().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
     const m = typeof u?.avatar === "string" && !u.hideFromLeaderboard ? /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(u.avatar) : null;
     if (!m) return res.status(404).end();
     res.setHeader("Content-Type", m[1]);
@@ -97639,18 +97642,26 @@ function registerLeaderboard(app2) {
   });
   app2.post("/api/leaderboard/visibility", requireAuth, async (req, res) => {
     if (typeof req.body?.hidden !== "boolean") return res.status(400).json({ success: false });
-    await users().doc(req.dbUser.uid).update({ hideFromLeaderboard: req.body.hidden });
+    await users2().doc(req.dbUser.uid).update({ hideFromLeaderboard: req.body.hidden });
     clearLeaderboardCache();
     res.json({ success: true, hidden: req.body.hidden });
   });
+  app2.get("/api/user/alerts", requireAuth, async (req, res) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      res.json({ success: true, overtaken: await takeOvertakeAlert(req.dbUser.uid) });
+    } catch {
+      res.json({ success: true, overtaken: null });
+    }
+  });
   app2.post("/api/leaderboard/reward-seen", requireAuth, async (req, res) => {
-    await users().doc(req.dbUser.uid).update({ "rankReward.seen": true }).catch(() => {
+    await users2().doc(req.dbUser.uid).update({ "rankReward.seen": true }).catch(() => {
     });
     res.json({ success: true });
   });
   app2.get("/api/admin/leaderboard", requireAuth, requireAdmin, async (_req, res) => {
     const day = vnDate();
-    const snap = await users().select(...FIELDS).get();
+    const snap = await users2().select(...FIELDS).get();
     res.json({ success: true, week: weekKey(day), month: monthKey(day), users: snap.docs.map((d) => {
       const u = { ...d.data(), uid: d.data().uid || d.id };
       return { uid: u.uid, name: publicName(u), email: u.email || "", avatar: u.avatar || "", xp: Number(u.xp) || 0, weekXp: scoreOf(u, "week", day), monthXp: scoreOf(u, "month", day), streak: liveStreak(u, day), lastSeenAt: u.lastSeenAt || null, hidden: !!u.hideFromLeaderboard };
@@ -97662,7 +97673,7 @@ function registerLeaderboard(app2) {
     const patch = bulkPatch(req.body?.set);
     if (!patch) return res.status(400).json({ success: false, error: "Gi\xE1 tr\u1ECB kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c ch\u01B0a nh\u1EADp g\xEC \u0111\u1EC3 s\u1EEDa." });
     const batch = firebaseDb().batch();
-    const refs = await firebaseDb().getAll(...uids.map((uid) => users().doc(uid)));
+    const refs = await firebaseDb().getAll(...uids.map((uid) => users2().doc(uid)));
     let updated = 0;
     for (const ref of refs) if (ref.exists) {
       batch.update(ref.ref, patch);
@@ -97683,6 +97694,57 @@ function periodEnd(tab, day = vnDate()) {
     next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01`;
   } else return null;
   return (/* @__PURE__ */ new Date(`${next}T00:00:00+07:00`)).toISOString();
+}
+var alerts = () => firebaseDb().collection("user_alerts");
+var RANK_TOAST_COOLDOWN_MS = 6 * 36e5;
+var MAX_OVERTAKEN = 20;
+function shouldToastRank(oldRank, newRank, last, now = Date.now()) {
+  if (newRank > 3 || newRank >= oldRank) return false;
+  const recent = last?.at && now - new Date(last.at).getTime() < RANK_TOAST_COOLDOWN_MS;
+  return !(recent && Number(last.rank) <= newRank);
+}
+async function onWeekGain(user, before, after, day = vnDate()) {
+  try {
+    if (!(after > before) || user?.hideFromLeaderboard) return;
+    const field = boardField("week", day);
+    const settings = await getSettings();
+    const [aboveOld, aboveNew] = await Promise.all([
+      users2().where(field, ">", before).count().get(),
+      users2().where(field, ">", after).count().get()
+    ]);
+    const oldRank = before > 0 ? aboveOld.data().count : Infinity;
+    const newRank = aboveNew.data().count + 1;
+    if (shouldToastRank(oldRank, newRank, user.lastRankToast)) {
+      await recordActivity(user, { kind: "rank", rank: newRank });
+      await users2().doc(user.uid).update({ lastRankToast: { rank: newRank, at: (/* @__PURE__ */ new Date()).toISOString() } });
+    }
+    if (!settings.overtakeAlerts || before <= 0) return;
+    const passed = (await users2().where(field, ">=", before).where(field, "<", after).limit(MAX_OVERTAKEN + 10).select("uid", "hideFromLeaderboard").get()).docs.filter((d) => d.id !== user.uid && !d.data().hideFromLeaderboard).slice(0, MAX_OVERTAKEN);
+    if (!passed.length) return;
+    const by = user.hideActivity ? "" : maskName(user.name || String(user.email || "").split("@")[0]);
+    const at = (/* @__PURE__ */ new Date()).toISOString();
+    await firebaseDb().runTransaction(async (tx) => {
+      const refs = passed.map((d) => alerts().doc(d.id));
+      const snaps = await tx.getAll(...refs);
+      snaps.forEach((snap, i) => {
+        const prev = snap.data();
+        const count2 = prev && !prev.seen ? (Number(prev.count) || 1) + 1 : 1;
+        tx.set(refs[i], { uid: passed[i].id, at, by, count: count2, rank: null, seen: false });
+      });
+    });
+  } catch (e) {
+    console.error("[leaderboard alerts]", e);
+  }
+}
+async function takeOvertakeAlert(uid, day = vnDate()) {
+  const ref = alerts().doc(uid);
+  const a = (await ref.get()).data();
+  if (!a || a.seen) return null;
+  await ref.update({ seen: true });
+  const me = (await users2().doc(uid).get()).data();
+  const score = me ? scoreOf(me, "week", day) : 0;
+  const rank = score > 0 ? (await users2().where(boardField("week", day), ">", score).count().get()).data().count + 1 : null;
+  return { at: a.at, by: a.by || "", count: Number(a.count) || 1, rank };
 }
 
 // server.ts
@@ -105815,6 +105877,8 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
       const levelBefore = Math.max(Number(dbUser.yenLevel) || 0, getPlayerLevelInfo(Number(dbUser.xp) || 0).level);
       const levelNow = Number(updatedUser?.yenLevel) || 0;
       if (levelNow > levelBefore) await recordActivity({ ...dbUser, ...updatedUser }, { kind: "level", level: levelNow });
+      const weekBefore = scoreOf(dbUser, "week", today), weekAfter = scoreOf(updatedUser, "week", today);
+      if (weekAfter > weekBefore) await onWeekGain({ ...dbUser, ...updatedUser, uid: dbUser.uid }, weekBefore, weekAfter, today);
       res.json({ success: true, user: { ...updatedUser || dbUser, ...learning } });
     } catch (dbErr) {
       return res.status(503).json({ error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c h\u1ED3 s\u01A1 l\xEAn Firebase. H\xE3y th\u1EED l\u1EA1i." });

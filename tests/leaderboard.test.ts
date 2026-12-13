@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weekKey, monthKey, previousWeekKey, previousMonthKey, periodXp } from '../src/server/progressGuard';
-import { bulkPatch, periodEnd, scoreOf, liveStreak, settledLines, rewardText, FIRST_WEEK, FIRST_MONTH } from '../src/server/leaderboard';
+import { bulkPatch, periodEnd, scoreOf, liveStreak, settledLines, rewardText, FIRST_WEEK, FIRST_MONTH, shouldToastRank } from '../src/server/leaderboard';
+import { activityText, overtakeText } from '../src/data/activity';
 import { lastSeenText, publicName } from '../src/data/leaderboard';
 
 test('ISO week keys (Monday start) and month keys', () => {
@@ -73,4 +74,21 @@ test('Telegram notice lists each winner with rank, score and reward', () => {
   assert.equal(lines['Tháng 2026-12'], 'không có ai có điểm, không phát thưởng');
   assert.equal(rewardText('month', 3), '+3 ngày VIP');
   assert.ok(FIRST_WEEK <= '2026-W50' && FIRST_MONTH === '2026-12');
+});
+
+test('top 1-3 toast only on a real climb, not repeated within the cooldown', () => {
+  const now = Date.parse('2026-12-13T12:00:00Z');
+  assert.equal(shouldToastRank(Infinity, 3, undefined, now), true); // mới vào top 3
+  assert.equal(shouldToastRank(5, 2, undefined, now), true);
+  assert.equal(shouldToastRank(2, 2, undefined, now), false); // không đổi hạng
+  assert.equal(shouldToastRank(6, 4, undefined, now), false); // ngoài top 3
+  assert.equal(shouldToastRank(4, 3, { rank: 2, at: '2026-12-13T10:00:00Z' }, now), false); // vừa báo hạng cao hơn
+  assert.equal(shouldToastRank(2, 1, { rank: 2, at: '2026-12-13T10:00:00Z' }, now), true); // lên hạng cao hơn thì báo
+  assert.equal(shouldToastRank(4, 3, { rank: 3, at: '2026-12-13T01:00:00Z' }, now), true); // quá 6 giờ
+});
+
+test('rank and overtake texts', () => {
+  assert.equal(activityText({ id: '1', at: '', name: 'Minh T***', kind: 'rank', rank: 1 }), 'Minh T*** vừa lên top 1 bảng xếp hạng tuần');
+  assert.equal(overtakeText({ at: '', by: 'Lan***', count: 1, rank: 4 }), 'Lan*** vừa vượt mặt bạn trên bảng xếp hạng tuần, bạn đang hạng #4');
+  assert.equal(overtakeText({ at: '', by: '', count: 3, rank: null }), 'Một học viên và 2 người khác vừa vượt mặt bạn trên bảng xếp hạng tuần');
 });

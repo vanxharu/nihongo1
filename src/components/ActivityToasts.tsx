@@ -1,8 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Crown, TrendingUp, X } from 'lucide-react';
+import { Crown, TrendingUp, X, Medal, TrendingDown } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { activityText, type ActivityEvent } from '../data/activity';
+import { activityText, overtakeText, type ActivityEvent, type OvertakeAlert } from '../data/activity';
+
+/** Thông báo riêng cho người đang xem (bị vượt mặt trên bảng xếp hạng). */
+type PersonalToast = { id: string; at: string; kind: 'overtaken'; text: string };
+type Toast = ActivityEvent | PersonalToast;
+const toastText = (t: Toast) => (t.kind === 'overtaken' ? t.text : activityText(t));
+const ICON: Record<Toast['kind'], [React.ComponentType<{ className?: string }>, string, string]> = {
+  vip: [Crown, 'bg-amber-500/20 text-amber-300', '👑'],
+  level: [TrendingUp, 'bg-emerald-500/20 text-emerald-300', '🎉'],
+  rank: [Medal, 'bg-yellow-500/20 text-yellow-300', '🏆'],
+  overtaken: [TrendingDown, 'bg-rose-500/20 text-rose-300', '💪'],
+};
+
+async function fetchOvertake(): Promise<OvertakeAlert | null> {
+  try { const r = await fetch('/api/user/alerts'); const d = await r.json(); return d?.success ? d.overtaken : null; } catch { return null; }
+}
 
 const POLL_MS = 45_000, SHOW_MS = 5_000, GAP_MS = 2_500, FIRST_RECENT_MS = 30 * 60_000;
 const SEEN_KEY = 'activity_seen';
@@ -25,8 +40,8 @@ export async function fetchActivityFeed(uid?: string): Promise<{ vipCount: numbe
 export default function ActivityToasts() {
   const { dbUser } = useAuth();
   const uid = dbUser?.uid;
-  const [current, setCurrent] = useState<ActivityEvent | null>(null);
-  const queue = useRef<ActivityEvent[]>([]);
+  const [current, setCurrent] = useState<Toast | null>(null);
+  const queue = useRef<Toast[]>([]);
   const seen = useRef<Set<string>>(readSeen());
   const first = useRef(true);
   const busy = useRef(false);
@@ -45,6 +60,9 @@ export default function ActivityToasts() {
     const poll = async () => {
       if (document.hidden) return;
       const feed = await fetchActivityFeed(uid);
+      // Bị vượt mặt: ưu tiên hiện trước các tin chung.
+      const mine = uid ? await fetchOvertake() : null;
+      if (!stop && mine) { queue.current.unshift({ id: `overtaken-${mine.at}`, at: mine.at, kind: 'overtaken', text: `${overtakeText(mine)}. Học thêm để giành lại nhé!` }); showNext(); }
       if (stop || !feed) return;
       const fresh = feed.events.filter(e => !seen.current.has(e.id) && !e.mine).sort((a, b) => a.at.localeCompare(b.at));
       feed.events.forEach(e => seen.current.add(e.id));
@@ -66,11 +84,9 @@ export default function ActivityToasts() {
           <motion.div key={current.id}
             initial={{ opacity: 0, y: -16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, x: 60 }}
             className="pointer-events-auto flex items-center gap-3 px-3 py-2.5 rounded-2xl shadow-2xl bg-[#1B223C]/95 backdrop-blur border border-[#E89A3C]/50 text-amber-50">
-            <span className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center ${current.kind === 'vip' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
-              {current.kind === 'vip' ? <Crown className="w-5 h-5" /> : <TrendingUp className="w-5 h-5" />}
-            </span>
+            {(() => { const [Icon, cls] = ICON[current.kind]; return <span className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center ${cls}`}><Icon className="w-5 h-5" /></span>; })()}
             <span className="min-w-0 flex-1">
-              <span className="block text-xs font-bold leading-snug">{activityText(current)} {current.kind === 'vip' ? '👑' : '🎉'}</span>
+              <span className="block text-xs font-bold leading-snug">{toastText(current)} {ICON[current.kind][2]}</span>
               <span className="block text-[10px] text-amber-100/60">{ago(current.at)}</span>
             </span>
             <button type="button" aria-label="Đóng thông báo" onClick={() => setCurrent(null)} className="shrink-0 p-1 rounded-lg text-amber-100/60 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>

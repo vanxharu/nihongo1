@@ -13,7 +13,7 @@ const fail = (res: Response, status: number, error: string) => res.status(status
 const FEED_WINDOW_MS = 24 * 3600_000;
 
 let settingsCache: { at: number; value: ActivitySettings } | null = null;
-async function getSettings(): Promise<ActivitySettings> {
+export async function getSettings(): Promise<ActivitySettings> {
   if (!settingsCache || Date.now() - settingsCache.at > 30_000) {
     const value = { ...DEFAULT_ACTIVITY_SETTINGS, ...((await settingsDoc().get()).data() || {}) } as ActivitySettings;
     settingsCache = { at: Date.now(), value };
@@ -26,16 +26,17 @@ async function realVipCount() {
 }
 
 /** Ghi một sự kiện vào bảng tin. Không bao giờ làm hỏng việc chính (mua VIP, lưu tiến độ). */
-export async function recordActivity(user: any, event: { kind: 'vip'; plan: string } | { kind: 'level'; level: number }) {
+export async function recordActivity(user: any, event: { kind: 'vip'; plan: string } | { kind: 'level'; level: number } | { kind: 'rank'; rank: number }) {
   try {
     const s = await getSettings();
     if (event.kind === 'vip' && !s.vipToasts) return;
     if (event.kind === 'level' && (!s.levelToasts || event.level < s.levelMin)) return;
+    if (event.kind === 'rank' && !s.rankToasts) return;
     const rawName = user?.name || String(user?.email || '').split('@')[0];
     const row: ActivityEvent & { uid: string } = {
       id: '', uid: String(user?.uid || ''), at: new Date().toISOString(),
       name: user?.hideActivity ? '' : maskName(rawName),
-      ...(event.kind === 'vip' ? { kind: 'vip', plan: event.plan } : { kind: 'level', level: event.level }),
+      ...(event.kind === 'vip' ? { kind: 'vip', plan: event.plan } : event.kind === 'rank' ? { kind: 'rank', rank: event.rank } : { kind: 'level', level: event.level }),
     };
     const ref = feed().doc();
     await ref.set({ ...row, id: ref.id });
@@ -85,7 +86,7 @@ export function registerActivityFeed(app: Express) {
     const offset = Math.round(Number(b.vipCountOffset) || 0), levelMin = Math.round(Number(b.levelMin) || 1);
     if (Math.abs(offset) > 1_000_000 || levelMin < 1 || levelMin > 1000) return fail(res, 400, 'Số không hợp lệ.');
     try {
-      const settings: ActivitySettings = { vipCountOffset: offset, showVipCount: b.showVipCount !== false, vipToasts: b.vipToasts !== false, levelToasts: b.levelToasts !== false, levelMin };
+      const settings: ActivitySettings = { vipCountOffset: offset, showVipCount: b.showVipCount !== false, vipToasts: b.vipToasts !== false, levelToasts: b.levelToasts !== false, levelMin, rankToasts: b.rankToasts !== false, overtakeAlerts: b.overtakeAlerts !== false };
       const before = await getSettings();
       await settingsDoc().set(settings);
       settingsCache = null; feedCache = null;
