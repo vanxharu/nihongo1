@@ -26,7 +26,6 @@ import {
   Headphones,
   Flame,
   ChevronRight,
-  HandHeart,
   Wallet,
   Gift,
   Home,
@@ -64,7 +63,6 @@ const PRIMARY_NAV: NavItem[] = [
   { id: 'grammar',       path: '/bunpo',      label: 'Lý thuyết',          icon: BookOpen,      color: 'text-teal-400',   dot: '#2DD4BF' },
   { id: 'dictation',     path: '/nghe-chep',  label: 'Nghe chép',          icon: Headphones,    color: 'text-sky-400',    dot: '#38BDF8' },
   { id: 'translate',     path: '/luyen-dich', label: 'Dịch câu',           icon: Languages,     color: 'text-lime-400',   dot: '#A3E635' },
-  { id: 'keigo',         path: '/kinh-ngu',   label: 'Kính ngữ',           icon: HandHeart,     color: 'text-rose-300',   dot: '#FDA4AF' },
   { id: 'reading',       path: '/doc-hieu',   label: 'Đọc hiểu & Tin tức', icon: BookOpen,      color: 'text-indigo-400', dot: '#818CF8' },
   { id: 'japanese-chat', path: '/chat-ai',    label: 'Kaiwa · Hội thoại',  icon: MessagesSquare,color: 'text-orange-400', dot: '#FB923C' },
 ];
@@ -189,7 +187,7 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
               key={item.id}
               index={i}
               item={item}
-              isActive={isItemActive(item) || (item.id === 'grammar' && ['vocabulary', 'kanji', 'myvocab'].includes(currentTab))}
+              isActive={isItemActive(item) || (item.id === 'grammar' && (['vocabulary', 'kanji', 'myvocab', 'keigo'].includes(currentTab) || location.pathname.startsWith('/kinh-ngu')))}
               onClick={() => { setCurrentTab(item.id); onClose(); }}
               radial={item.id === 'grammar' ? setTheoryRect : undefined}
             />
