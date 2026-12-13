@@ -5,7 +5,9 @@ import { jpyToVnd } from './exchangeRate';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { validUnsubscribe } from './mailer';
 import { sendTemplate, sendTemplateResult } from './mailTemplateStore';
-import { notifyAdmin, userLines, MailBatch, notifyMailBatch } from './telegram';
+import { notifyAdmin, userLines, MailBatch, notifyMailBatch, sendTelegram, formatAdminMessage } from './telegram';
+import { topupButtons, ensureCallbackUpdates } from './topupTelegram';
+import { webhookSecret } from './supportChat';
 import { recordActivity } from './activityFeed';
 import { readCoupon, recordRedemption, describeCoupon, registerCoupons } from './coupons';
 import { registerAffiliate, getAffiliateSettings, readReferrer, creditCommission, notifyCommission } from './affiliate';
@@ -71,6 +73,12 @@ export async function matchTransfer(content: string, amountVnd: number) {
  * Duyệt / từ chối một yêu cầu nạp: cộng ví, gói VIP tự kích hoạt, ghi sổ, gửi mail, báo Telegram.
  * Admin gọi qua Quản trị → Nạp tiền. Khi gắn SePay/Casso: webhook kiểm chữ ký → matchTransfer(nội dung, số tiền) → decideTopup(id, true, 'SePay').
  */
+/** Trạng thái hiện tại của một yêu cầu nạp (cho tin Telegram khi đã xử lý ở nơi khác). */
+export async function topupStatus(id: string) {
+  const t = (await topups().doc(id).get()).data();
+  return t ? { status: String(t.status), decidedBy: t.decidedBy, decidedAt: t.decidedAt } : null;
+}
+
 export async function decideTopup(id: string, approve: boolean, by: string): Promise<{ error: string } | { mailed: boolean; vipActivated: boolean }> {
   const [{ rate }, aff] = await Promise.all([jpyToVnd(), getAffiliateSettings()]);
   const ref = topups().doc(id);
@@ -202,7 +210,8 @@ export function registerBilling(app: Express) {
       const what = plan
         ? `Nâng VIP ${plan.label} (giá ${vnd(plan.priceVnd)}${usedCoupon ? `, mã ${usedCoupon}: ${describeCoupon(cp!.coupon!)}` : ''}${referralPct ? `, giảm ${referralPct}% người được giới thiệu` : ''}${amountVnd > plan.priceVnd ? `, dư ${vnd(amountVnd - plan.priceVnd)} vào ví` : ''}, duyệt xong tự kích hoạt)`
         : `Gói ¥${pack!.yen}${pack!.bonus ? ` + tặng ¥${pack!.bonus}` : ''}`;
-      await notifyAdmin('💸 Yêu cầu nạp tiền mới (chờ duyệt)', { 'Số tiền': vnd(amountVnd), 'Mục đích': what, 'Mã chuyển khoản': row.code, 'Mã yêu cầu': row.id, 'Yêu cầu đang chờ của học viên': pending.size + 1 }, userLines(req.dbUser), { 'Việc cần làm': 'Kiểm tra tài khoản ngân hàng rồi duyệt trong Quản trị → Nạp tiền' });
+      await ensureCallbackUpdates(webhookSecret());
+      await sendTelegram(formatAdminMessage('💸 Yêu cầu nạp tiền mới (chờ duyệt)', { 'Số tiền': vnd(amountVnd), 'Mục đích': what, 'Mã chuyển khoản': row.code, 'Mã yêu cầu': row.id, 'Yêu cầu đang chờ của học viên': pending.size + 1 }, userLines(req.dbUser), { 'Việc cần làm': 'Kiểm tra tài khoản ngân hàng có khoản đúng số tiền và nội dung, rồi bấm Duyệt ngay dưới tin này (hoặc Quản trị → Nạp tiền)' }), { reply_markup: topupButtons(row.id) });
       res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
     } catch { fail(res, 503, 'Không tạo được yêu cầu nạp tiền.'); }
   });

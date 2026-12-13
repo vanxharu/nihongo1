@@ -80,14 +80,21 @@ export type TelegramDeps = {
   reply: (chatId: string | number, text: string, replyTo?: number) => Promise<any>;
   react: (chatId: string | number, messageId: number) => Promise<any>;
   rememberChat: (chatId: string) => Promise<unknown>;
+  /** Bấm nút trong tin bot (vd Duyệt / Từ chối nạp tiền). */
+  callback?: (cq: any) => Promise<string>;
 };
 const liveDeps: TelegramDeps = {
   saveAdminReply,
   reply: (chat_id, text, reply_to) => telegramApi('sendMessage', { chat_id, text, parse_mode: 'HTML', ...(reply_to && { reply_parameters: { message_id: reply_to, allow_sending_without_reply: true } }) }),
   react: (chat_id, message_id) => telegramApi('setMessageReaction', { chat_id, message_id, reaction: [{ type: 'emoji', emoji: '👍' }] }),
   rememberChat: chatId => lastChatDoc().set({ chatId, at: Date.now() }),
+  callback: async cq => {
+    const [{ handleTopupCallback, liveTopupDeps }, { decideTopup, topupStatus }] = await Promise.all([import('./topupTelegram'), import('./billing')]);
+    return handleTopupCallback(cq, liveTopupDeps(decideTopup, topupStatus));
+  },
 };
 export async function handleTelegramUpdate(update: any, deps: TelegramDeps = liveDeps) {
+  if (update?.callback_query) return deps.callback ? deps.callback(update.callback_query) : 'ignored';
   const m = update?.message;
   if (!m?.chat?.id) return 'ignored';
   const chatId = String(m.chat.id);
@@ -172,7 +179,7 @@ export function registerSupportChat(app: Express) {
     if (!process.env.TELEGRAM_BOT_TOKEN) return res.json({ success: false, error: 'Chưa có Bot token.' });
     const url = `${baseUrl(req)}/api/telegram/webhook`;
     if (!/^https:\/\//.test(url)) return res.json({ success: false, error: `Telegram chỉ nhận webhook https (đang là ${url}). Mở trang admin trên tên miền thật rồi bấm lại.` });
-    const j = await telegramApi('setWebhook', { url, secret_token: webhookSecret(), allowed_updates: ['message'], drop_pending_updates: false }).catch((e: any) => ({ ok: false, description: String(e?.message || e) }));
+    const j = await telegramApi('setWebhook', { url, secret_token: webhookSecret(), allowed_updates: ['message', 'callback_query'], drop_pending_updates: false }).catch((e: any) => ({ ok: false, description: String(e?.message || e) }));
     if (!j?.ok) return res.json({ success: false, error: `Telegram báo lỗi: ${j?.description || 'không trả lời'}` });
     res.json({ success: true, url });
   });
