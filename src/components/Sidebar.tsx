@@ -26,6 +26,7 @@ import {
   Flame,
   ChevronRight,
   HandHeart,
+  Wallet,
 } from 'lucide-react';
 import JpStudyLogo from './JpStudyLogo';
 import ThemeToggle from './ThemeToggle';
@@ -67,6 +68,7 @@ const PRIMARY_NAV: NavItem[] = [
 const SECONDARY_NAV = (unlockedCount: number, isAdmin: boolean): NavItem[] => [
   { id: 'notebook',     path: '/so-tay',     label: 'Sổ tay từ vựng',                             icon: Bookmark,   color: 'text-amber-400',  dot: '#FBBF24' },
   { id: 'upgrade',      path: '/nang-cap',   label: 'Nâng cấp VIP', icon: Crown,      color: 'text-amber-400',  dot: '#FBBF24' },
+  { id: 'topup',        path: '/nap-tien',   label: 'Nạp tiền',     icon: Wallet,     color: 'text-emerald-400', dot: '#34D399' },
   { id: 'achievements', path: '/thanh-tich', label: `Thành tựu · ${unlockedCount}/${TOTAL_ACHIEVEMENTS_COUNT}`, icon: Trophy,     color: 'text-amber-400',  dot: '#FBBF24' },
   ...(isAdmin ? [{ id: 'admin', path: '/admin', label: 'Quản trị', icon: ShieldCheck, color: 'text-orange-400', dot: '#FB923C' }] : []),
 ];

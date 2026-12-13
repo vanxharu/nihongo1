@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Crown, KeyRound, Mail, ChevronRight } from 'lucide-react';
+import { Crown, KeyRound, Mail, ChevronRight, Wallet } from 'lucide-react';
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -44,7 +44,12 @@ export default function AccountSecurity() {
     <>
       <Link to="/nang-cap" className="profile-row">
         <span className="profile-row-icon"><Crown size={20} /></span>
-        <span><strong>{vip ? 'Tài khoản VIP' : 'Nâng cấp VIP'}</strong><small>{vip ? (dbUser.vipUntil === LIFETIME ? 'Trọn đời' : dbUser.vipUntil ? `Đến ${new Date(dbUser.vipUntil).toLocaleDateString('vi-VN')}` : 'Đang hoạt động') : 'Nạp tiền, mua gói tháng / năm / trọn đời'}</small></span>
+        <span><strong>{vip ? 'Tài khoản VIP' : 'Nâng cấp VIP'}</strong><small>{vip ? (dbUser.vipUntil === LIFETIME ? 'Trọn đời' : dbUser.vipUntil ? `Đến ${new Date(dbUser.vipUntil).toLocaleDateString('vi-VN')}` : 'Đang hoạt động') : 'Gói tháng / năm / trọn đời'}</small></span>
+        <ChevronRight size={18} />
+      </Link>
+      <Link to="/nap-tien" className="profile-row">
+        <span className="profile-row-icon"><Wallet size={20} /></span>
+        <span><strong>Nạp tiền</strong><small>Nạp để nâng VIP hoặc nạp Yên dùng trong cửa hàng</small></span>
         <ChevronRight size={18} />
       </Link>
       <div className="profile-row">

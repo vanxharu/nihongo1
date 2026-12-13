@@ -3,7 +3,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '../ui/Toasts';
 import MailTemplatesPanel from './MailTemplatesPanel';
 
-type Topup = { id: string; uid: string; email: string; name: string; amountVnd: number; code: string; status: string; createdAt: string; decidedBy?: string };
+type Topup = { id: string; uid: string; email: string; name: string; amountVnd: number; code: string; status: string; createdAt: string; decidedBy?: string; purpose?: 'vip' | 'yen'; planLabel?: string; planPriceVnd?: number; vipActivated?: boolean };
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')} ₫`;
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40';
 
@@ -67,17 +67,18 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
       {section === 'topups' && (
         <div className="bg-white rounded-xl border border-slate-100 p-3 space-y-2">
           <div className="flex gap-2 items-center text-xs">
-            {['pending', 'approved', 'rejected'].map(s => (
-              <button key={s} type="button" onClick={() => setStatus(s)} className={`${btn} ${status === s ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{s === 'pending' ? 'Chờ duyệt' : s === 'approved' ? 'Đã duyệt' : 'Từ chối'}</button>
+            {['pending', 'approved', 'rejected', 'cancelled'].map(s => (
+              <button key={s} type="button" onClick={() => setStatus(s)} className={`${btn} ${status === s ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{s === 'pending' ? 'Chờ duyệt' : s === 'approved' ? 'Đã duyệt' : s === 'rejected' ? 'Từ chối' : 'Học viên huỷ'}</button>
             ))}
             <button type="button" onClick={load} className="ml-auto underline text-slate-500">Tải lại</button>
           </div>
-          <p className="text-[11px] text-slate-500">Mở app ngân hàng, tìm khoản chuyển có đúng <b>nội dung (mã)</b> và <b>số tiền</b>, rồi bấm Duyệt. Ví được cộng và học viên nhận mail.</p>
+          <p className="text-[11px] text-slate-500">Mở app ngân hàng, tìm khoản chuyển có đúng <b>nội dung (mã)</b> và <b>số tiền</b>, rồi bấm Duyệt. Ví được cộng và học viên nhận mail. Yêu cầu mục đích VIP: duyệt xong tự mua gói nếu ví đủ.</p>
           {!rows.length && <p className="text-sm text-slate-400 py-4 text-center">Không có yêu cầu.</p>}
           {rows.map(t => (
             <div key={t.id} className="flex flex-wrap items-center gap-2 py-2 border-t border-slate-100 text-sm">
               <span className="font-mono font-bold text-indigo-700">{t.code}</span>
               <span className="font-bold">{vnd(t.amountVnd)}</span>
+              <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${t.purpose === 'vip' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>{t.purpose === 'vip' ? `VIP ${t.planLabel || ''}${t.planPriceVnd ? ` (giá ${vnd(t.planPriceVnd)})` : ''}${t.status === 'approved' ? (t.vipActivated ? ' · đã kích hoạt' : ' · chưa kích hoạt') : ''}` : 'Nạp Yên'}</span>
               <span className="text-slate-600 truncate max-w-[220px]">{t.name} · {t.email}</span>
               <span className="text-xs text-slate-400">{new Date(t.createdAt).toLocaleString('vi-VN')}</span>
               {t.decidedBy && <span className="text-xs text-slate-400">bởi {t.decidedBy}</span>}
