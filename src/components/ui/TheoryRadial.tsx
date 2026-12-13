@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Languages, PenLine, Bookmark } from 'lucide-react';
+import { BookOpen, Languages, PenLine } from 'lucide-react';
 import './theoryRadial.css';
 
 // Theory menu (originally a radial menu from Lucian UX/UI spec 011, MIT).
@@ -9,7 +9,6 @@ export const THEORY_ITEMS = [
   { id: 'grammar', path: '/bunpo', label: 'Ngữ pháp', icon: BookOpen, c: 'linear-gradient(135deg,#2dd4bf,#0ea5e9)' },
   { id: 'vocabulary', path: '/tango', label: 'Từ vựng', icon: Languages, c: 'linear-gradient(135deg,#fbbf24,#f97316)' },
   { id: 'kanji', path: '/kanji', label: 'Kanji', icon: PenLine, c: 'linear-gradient(135deg,#f472b6,#a855f7)' },
-  { id: 'myvocab', path: '/tu-cua-toi', label: 'Của tôi', icon: Bookmark, c: 'linear-gradient(135deg,#34d399,#16a34a)' },
 ];
 
 export default function TheoryRadial({ rect, dir, onPick, onClose }: {
@@ -36,7 +35,7 @@ export default function TheoryRadial({ rect, dir, onPick, onClose }: {
   // the page: beside the item in the desktop sidebar, above the item in the mobile bottom bar.
   const width = 200;
   const pos: React.CSSProperties = dir === 'right'
-    ? { left: rect.right + 8, top: Math.min(Math.max(rect.top - 6, 8), window.innerHeight - 4 * 44 - 24) }
+    ? { left: rect.right + 8, top: Math.min(Math.max(rect.top - 6, 8), window.innerHeight - THEORY_ITEMS.length * 44 - 24) }
     : { left: Math.min(Math.max(rect.left + rect.width / 2 - width / 2, 8), window.innerWidth - width - 8), bottom: window.innerHeight - rect.top + 8, width };
   return createPortal(
     <div ref={root} data-dir={dir} className="u011-flyout" role="menu" aria-label="Lý thuyết" style={pos}>
