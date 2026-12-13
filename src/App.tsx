@@ -60,7 +60,7 @@ import { VipGate } from './components/upgrade/VipGate';
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
 const AchievementsView = lazyWithRetry(() => import('./components/achievements/AchievementsView'));
 const LeaderboardPage = lazyWithRetry(() => import('./components/leaderboard/LeaderboardPage'));
-const MobilePracticeHub = lazyWithRetry(() => import('./components/mobile/MobilePracticeHub'));
+const HomePage = lazyWithRetry(() => import('./components/home/HomePage'));
 const MobileProfileView = lazyWithRetry(() => import('./components/mobile/MobileProfileView'));
 const JlptWordDetailModal = lazyWithRetry(() => import('./components/JlptWordDetailModal')); // kéo theo Tango N4: chỉ nạp khi mở tra từ
 import ShibaMascot from './components/mascot/ShibaMascot';
@@ -678,16 +678,11 @@ export default function App() {
 
   const renderRoutes = () => (
     <Routes location={location}>
-      {/* 1. Trang chủ / Trung tâm Luyện tập */}
+      {/* 1. Trang chủ: bảng tin + nhật ký */}
       <Route 
         path="/" 
         element={
-          <MobilePracticeHub 
-            userProfile={activeProfile} 
-            updateProfile={updateProfile} 
-            onNavigate={handleTabChange} 
-            onEarnXp={handleEarnXp} 
-          />
+          <HomePage userProfile={activeProfile} />
         } 
       />
 
@@ -781,6 +776,7 @@ export default function App() {
         element={
           <AchievementsView
             userProfile={activeProfile}
+            updateProfile={updateProfile}
             onBack={() => handleTabChange('progress')}
           />
         } 

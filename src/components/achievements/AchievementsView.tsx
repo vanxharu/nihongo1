@@ -16,8 +16,9 @@ import { readGuestRoadmap } from "../../data/jlptRoadmap";
 interface Props {
   userProfile: UserProfile;
   onBack: () => void;
+  updateProfile?: (u: Partial<UserProfile>) => void;
 }
-export const AchievementsView: React.FC<Props> = ({ userProfile, onBack }) => {
+export const AchievementsView: React.FC<Props> = ({ userProfile, onBack, updateProfile }) => {
   const [category, setCategory] = useState("all");
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
@@ -81,7 +82,7 @@ export const AchievementsView: React.FC<Props> = ({ userProfile, onBack }) => {
             </div>
           </div>
         </section>
-        <StudyStats userProfile={userProfile} />
+        <StudyStats userProfile={userProfile} updateProfile={updateProfile} />
         {next && (
           <button className="collection-next" onClick={() => setSelected(next)}>
             {icon(next, 60)}

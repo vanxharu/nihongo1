@@ -36,6 +36,7 @@ import {
   FileText,
   Headphones,
   HandHeart,
+  Home,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { UserProfile } from '../types';
@@ -95,8 +96,8 @@ export default function MobileBottomNav({
     {
       id: 'practice',
       path: '/',
-      label: 'Luyện tập',
-      icon: GraduationCap,
+      label: 'Trang chủ',
+      icon: Home,
       checkActive: (tab: string, pathname: string) => pathname === '/' || tab === 'practice',
     },
     {

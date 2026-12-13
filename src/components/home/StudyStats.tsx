@@ -5,10 +5,11 @@ import type { ExamHistoryRecord, UserProfile } from '../../types';
 import ProgressDashboard from '../ProgressDashboard';
 import { ExamHistoryModal } from '../ExamHistoryModal';
 import { getExamHistory } from '../../utils/examHistoryStorage';
-import { WordOfDay } from './HomeToday';
+import { WeekStrip, WordOfDay } from './HomeToday';
+import DailyReview from './DailyReview';
 
 /** Tiến độ chi tiết (chuyển từ trang chủ sang trang Thành tựu): vòng tiến độ, nhịp học, lịch sử đề, từ vựng mỗi ngày. */
-export default function StudyStats({ userProfile }: { userProfile: UserProfile }) {
+export default function StudyStats({ userProfile, updateProfile }: { userProfile: UserProfile; updateProfile?: (u: Partial<UserProfile>) => void }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState<ExamHistoryRecord[]>([]);
@@ -21,6 +22,8 @@ export default function StudyStats({ userProfile }: { userProfile: UserProfile }
     <div className="w-full max-w-4xl mx-auto px-4 py-3 text-white space-y-2">
       <div className="lg:grid lg:grid-cols-2 lg:gap-3 lg:items-start space-y-2 lg:space-y-0">
         <div className="space-y-2 min-w-0">
+          {updateProfile && <DailyReview userProfile={userProfile} updateProfile={updateProfile} />}
+          <WeekStrip userProfile={userProfile} />
           <ProgressDashboard userProfile={userProfile} todayXp={0} embedded part="skills" />
           <div className="rounded-2xl bg-[#121927] border border-[#1b253b] px-4 py-3 space-y-1.5">
             <div className="flex items-center justify-between">
