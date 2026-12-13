@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Database, Users, Settings, Activity, Server, AlertCircle, 
   Search, Shield, Trash2, Edit3, UserCheck, Award, Flame, Calendar, X, HelpCircle,
   FileSpreadsheet, UploadCloud, Download, Volume2, Youtube, Wallet, BookOpen, Compass, Layers, Mail, Send, ShieldAlert,
-  Ticket, Medal, Megaphone,
+  Ticket, Medal, Megaphone, Bell,
 } from 'lucide-react';
 import AdminDataPanel from "./AdminDataPanel";
 const AivisVoicePanel = React.lazy(() => import("./admin/AivisVoicePanel"));
@@ -15,6 +15,7 @@ const BillingAdminPanel = React.lazy(() => import("./admin/BillingAdminPanel"));
 const CouponAdminPanel = React.lazy(() => import("./admin/CouponAdminPanel"));
 const LeaderboardAdminPanel = React.lazy(() => import("./admin/LeaderboardAdminPanel"));
 const ActivityAdminPanel = React.lazy(() => import("./admin/ActivityAdminPanel"));
+const AnnouncementAdminPanel = React.lazy(() => import("./admin/AnnouncementAdminPanel"));
 import { LIFETIME, vipActive, daysLeft } from "../data/vip";
 import ConfirmModal from "./ConfirmModal";
 import UserAvatar from "./UserAvatar";
@@ -30,10 +31,10 @@ import { formatMoney, useMoney } from "../utils/money";
 import { installBusyButtons } from "../utils/busyButtons";
 import { useSearchParams } from "react-router-dom";
 
-type AdminTab = 'overview' | 'users' | 'topups' | 'coupons' | 'activity' | 'leaderboard' | 'vocab' | 'grammar' | 'kanji' | 'shadowing' | 'voice' | 'templates' | 'promo' | 'system' | 'csp';
+type AdminTab = 'overview' | 'users' | 'topups' | 'coupons' | 'activity' | 'announcements' | 'leaderboard' | 'vocab' | 'grammar' | 'kanji' | 'shadowing' | 'voice' | 'templates' | 'promo' | 'system' | 'csp';
 const ADMIN_NAV: { group: string; items: { id: AdminTab; label: string; Icon: React.ComponentType<{ className?: string }> }[] }[] = [
   { group: '', items: [{ id: 'overview', label: 'Tổng quan', Icon: Activity }] },
-  { group: 'Người dùng', items: [{ id: 'users', label: 'Học viên', Icon: Users }, { id: 'topups', label: 'Nạp tiền & VIP', Icon: Wallet }, { id: 'coupons', label: 'Coupon', Icon: Ticket }, { id: 'activity', label: 'Số VIP & thông báo nổi', Icon: Megaphone }, { id: 'leaderboard', label: 'Bảng xếp hạng', Icon: Medal }] },
+  { group: 'Người dùng', items: [{ id: 'users', label: 'Học viên', Icon: Users }, { id: 'topups', label: 'Nạp tiền & VIP', Icon: Wallet }, { id: 'coupons', label: 'Coupon', Icon: Ticket }, { id: 'activity', label: 'Số VIP & thông báo nổi', Icon: Megaphone }, { id: 'leaderboard', label: 'Bảng xếp hạng', Icon: Medal }, { id: 'announcements', label: 'Thông báo & bảng tin', Icon: Bell }] },
   { group: 'Nội dung', items: [{ id: 'vocab', label: 'Từ vựng', Icon: BookOpen }, { id: 'grammar', label: 'Ngữ pháp', Icon: Compass }, { id: 'kanji', label: 'Kanji', Icon: Layers }, { id: 'shadowing', label: 'Video Shadowing', Icon: Youtube }, { id: 'voice', label: 'Giọng đọc', Icon: Volume2 }] },
   { group: 'Mail', items: [{ id: 'templates', label: 'Mẫu mail', Icon: Mail }, { id: 'promo', label: 'Gửi khuyến mãi', Icon: Send }] },
   { group: 'Hệ thống', items: [{ id: 'system', label: 'Cấu hình & API', Icon: Settings }, { id: 'csp', label: 'Vi phạm CSP', Icon: ShieldAlert }] },
@@ -548,6 +549,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
       {activeTab === 'coupons' && <React.Suspense fallback={null}><CouponAdminPanel /></React.Suspense>}
       {activeTab === 'leaderboard' && <React.Suspense fallback={null}><LeaderboardAdminPanel /></React.Suspense>}
       {activeTab === 'activity' && <React.Suspense fallback={null}><ActivityAdminPanel /></React.Suspense>}
+      {activeTab === 'announcements' && <React.Suspense fallback={null}><AnnouncementAdminPanel /></React.Suspense>}
       {(activeTab === 'topups' || activeTab === 'templates' || activeTab === 'promo') && <React.Suspense fallback={null}><BillingAdminPanel key={activeTab} section={activeTab} /></React.Suspense>}
       {activeTab === 'system' && <SystemStatus token={token} />}
       {activeTab === 'csp' && <React.Suspense fallback={null}><CspReportsPanel /></React.Suspense>}

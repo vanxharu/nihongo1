@@ -24,6 +24,7 @@ import { GRAMMAR_DATA, KANJI_DATA } from '../../data/coreData';
 import ProgressDashboard from '../ProgressDashboard';
 import { WeekStrip, WordOfDay } from '../home/HomeToday';
 import DailyReview from '../home/DailyReview';
+import AnnouncementFeed from '../announcements/AnnouncementFeed';
 
 interface MobilePracticeHubProps {
   userProfile: UserProfile;
@@ -173,6 +174,7 @@ export default function MobilePracticeHub({ userProfile, updateProfile, onNaviga
 
       {/* Tiến độ học tập chi tiết (gộp từ trang Tiến độ cũ): cột phải trên màn rộng */}
       <div className="min-w-0 space-y-2">
+        <AnnouncementFeed />
         <WeekStrip userProfile={userProfile} />
         <DailyReview userProfile={userProfile} updateProfile={updateProfile} />
         <WordOfDay level={userProfile.studyTrack === 'business' ? 'BIZ' : targetLevel} />

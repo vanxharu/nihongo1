@@ -29,6 +29,7 @@ const SaveToNotebookModal = lazyWithRetry(() => import('./components/SaveToNoteb
 const VocabFloatingNotifier = lazyWithRetry(() => import('./components/VocabFloatingNotifier'));
 const ActivityToasts = lazyWithRetry(() => import('./components/ActivityToasts'));
 const SupportChat = lazyWithRetry(() => import('./components/SupportChat'));
+const AnnouncementPopup = lazyWithRetry(() => import('./components/announcements/AnnouncementPopup'));
 const VocabularyPractice = lazyWithRetry(() => import('./components/VocabularyPractice'));
 import NotFoundPage from './components/NotFoundPage';
 import { BRAND_NAME } from './constants/brand';
@@ -982,6 +983,7 @@ export default function App() {
       <Suspense fallback={null}><SupportChat /></Suspense>
       <Toasts />
       <Suspense fallback={null}><ActivityToasts /></Suspense>
+      <Suspense fallback={null}><AnnouncementPopup /></Suspense>
       <ScreenRecorderResult />
       <YenShop />
       <RewardBurst />
