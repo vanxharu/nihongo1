@@ -6,6 +6,8 @@ import { aiAnalysisLookup, aiAnalysisCreate } from './src/server/aiAnalysis';
 import { senseLookup, senseCreate } from './src/server/jaSense';
 import { computeStreak, vnDate } from './src/utils/streak';
 import { guardProgress, earnedPoints, newRoadmapDay } from './src/server/progressGuard';
+import { registerActivityFeed, recordActivity } from './src/server/activityFeed';
+import { getPlayerLevelInfo } from './src/utils/xpSystem';
 import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
 import { registerBilling } from './src/server/billing';
@@ -3115,6 +3117,10 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
       const days = (v: any): string[] => { try { const d = Array.isArray(v) ? v : JSON.parse(v || '[]'); return Array.isArray(d) ? d : []; } catch { return []; } };
       const newDays = days((updatedUser as any)?.studyDays);
       if (newDays.includes(today) && !days(dbUser.studyDays).includes(today)) await onStudyDay(dbUser.uid, newDays, (updatedUser as any)?.xp);
+      // Lên cấp mới (mỗi cấp chỉ một lần, theo yenLevel): thông báo nổi cho mọi người.
+      const levelBefore = Math.max(Number(dbUser.yenLevel) || 0, getPlayerLevelInfo(Number(dbUser.xp) || 0).level);
+      const levelNow = Number((updatedUser as any)?.yenLevel) || 0;
+      if (levelNow > levelBefore) await recordActivity({ ...dbUser, ...(updatedUser as any) }, { kind: 'level', level: levelNow });
       res.json({ success: true, user: { ...(updatedUser || dbUser), ...learning } });
     } catch (dbErr) {
       return res.status(503).json({error:'Không lưu được hồ sơ lên Firebase. Hãy thử lại.'});
@@ -3132,6 +3138,7 @@ app.get('/api/exchange-rate', async (_req, res) => {
 });
 
 registerBilling(app);
+registerActivityFeed(app);
 registerSupportChat(app);
 registerMailTemplates(app);
 let wordLabels: Map<string, string> | null = null;
