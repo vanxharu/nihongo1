@@ -173,11 +173,24 @@ export function calculateEarnedXp(baseAmount: number, streakDays: number): {
   };
 }
 
-/** Yên thưởng theo mốc: đủ mục tiêu ngày ¥100, lên cấp ¥300, chuỗi tròn 30 ngày ¥2000, tròn 7 ngày ¥500. */
-export function coinReward({ goal, levelUp, streak }: { goal: boolean; levelUp: boolean; streak: number }): number {
-  const streakBonus = streak > 0 && streak % 30 === 0 ? 2000 : streak > 0 && streak % 7 === 0 ? 500 : 0;
-  return (goal ? 100 : 0) + (levelUp ? 300 : 0) + streakBonus;
+/** EXP mỗi câu trắc nghiệm đúng theo level: Lv1–4 +10, cứ thêm 5 level +2, tối đa +20. Câu thứ 5, 10, ... liên tiếp thêm +5 (combo). */
+export const ANSWER_COMBO = 5, COMBO_BONUS_XP = 5;
+export function answerXp(level: number, inRow = 1): number {
+  const base = Math.min(20, 10 + 2 * Math.floor(Math.max(0, (level || 1) - 1) / 5));
+  return base + (inRow > 0 && inRow % ANSWER_COMBO === 0 ? COMBO_BONUS_XP : 0);
 }
 
-/** Yên thưởng lộ trình: mỗi ngày hoàn thành ¥5, ngày cuối chặng thêm ¥20. */
-export const roadmapReward = (checkpoint: boolean) => 5 + (checkpoint ? 20 : 0);
+/**
+ * EXP khả dụng (tiêu trong cửa hàng) thưởng thêm theo mốc, ngoài số EXP vừa học được:
+ * đủ 50 XP/ngày +50, mỗi cấp mới +20 × cấp đó, chuỗi tròn 7 ngày +200 / 30 ngày +1000.
+ * Học bài không còn thưởng Yên: Yên chỉ có khi nạp tiền.
+ */
+export function pointReward({ goal, levelFrom, levelTo, streak }: { goal: boolean; levelFrom: number; levelTo: number; streak: number }): number {
+  let levels = 0;
+  for (let l = levelFrom + 1; l <= levelTo; l++) levels += 20 * l;
+  const streakBonus = streak > 0 && streak % 30 === 0 ? 1000 : streak > 0 && streak % 7 === 0 ? 200 : 0;
+  return (goal ? 50 : 0) + levels + streakBonus;
+}
+
+/** EXP khả dụng thưởng lộ trình: mỗi ngày hoàn thành +25, ngày cuối chặng thêm +100. */
+export const roadmapReward = (checkpoint: boolean) => 25 + (checkpoint ? 100 : 0);

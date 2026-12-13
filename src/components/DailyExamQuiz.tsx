@@ -67,6 +67,7 @@ const PdfExamBookletViewer = React.lazy(() => import('./PdfExamBookletViewer').t
 
 import { vnDate } from '../utils/streak';
 import { shuffled } from '../utils/quizShuffle';
+import { showRewardBurst } from '../utils/answerReward';
 const EXAM_PRAISES = [
   'Đỉnh nóc kịch trần! Bạn chọn chuẩn không cần chỉnh! 🎉',
   'Xuất sắc! Giám khảo JLPT nhìn thấy cũng phải gật đầu bái phục! 🌟',
@@ -945,7 +946,9 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
         const part = `${selectedExam.id}:${selectedSectionMode}`;
         if (!claimed.includes(part)) {
           localStorage.setItem(claimKey, JSON.stringify([...claimed, part]));
-          onEarnXp(Math.round((100 * correctCount) / Math.max(1, relevantQuestions.length)) + 20);
+          const examXp = Math.round((100 * correctCount) / Math.max(1, relevantQuestions.length)) + 20;
+          onEarnXp(examXp);
+          showRewardBurst({ xp: examXp, combo: false, note: `${correctCount}/${relevantQuestions.length} câu đúng` });
         }
       } catch { /* storage blocked: no XP rather than unlimited XP */ }
     }

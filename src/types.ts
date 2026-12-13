@@ -497,9 +497,11 @@ export interface UserProfile {
   selectedCurriculum?: 'minna' | 'tango';
   xp: number;
   streak: number;
-  coins: number;
+  coins: number; // Yên: chỉ có khi nạp tiền (máy chủ tính)
+  xpPoints?: number; // EXP khả dụng để tiêu trong cửa hàng (máy chủ tính; tổng xp để tính level không bị trừ)
+  hints?: number; // lượt Gợi ý còn lại trong gói đã mua
   streakFreezes?: number;
-  ownedItems?: string[]; // đồ trang trí đã mua bằng Yên
+  ownedItems?: string[]; // đồ trang trí đã mua
   equipped?: import('./data/shop').Equipped;
   lastActiveDate?: string;
   studyDays: string[]; // YYYY-MM-DD

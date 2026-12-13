@@ -154,7 +154,7 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
             {amount > 0 && amount < need && <p className="text-xs" style={{ color: '#d97706' }}>Số này chưa đủ mua gói, tiền vẫn vào ví nhưng gói chưa tự kích hoạt.</p>}
           </>
         ) : <>
-          <p className="text-xs" style={muted}>Yên trong ví dùng để mua <b>đóng băng chuỗi</b>, <b>gợi ý</b> khi làm bài và <b>đồ trang trí</b> (khung, hiệu ứng) trong cửa hàng. Ngoài nạp, bạn còn kiếm Yên miễn phí khi học đủ XP, lên cấp và giữ chuỗi.</p>
+          <p className="text-xs" style={muted}>Yên trong ví dùng để mua <b>đóng băng chuỗi</b>, <b>gợi ý</b> khi làm bài và <b>đồ trang trí</b> (khung, hiệu ứng) trong cửa hàng. Yên chỉ có khi nạp tiền. Đồ trang trí và gợi ý cũng mua được bằng EXP kiếm từ học bài.</p>
           <div className="flex flex-wrap gap-2">
             {YEN_TOPUP_PRESETS.map(v => (
               <button key={v} type="button" onClick={() => setYenAmount(v)} className="px-3 py-2 rounded-xl text-left cursor-pointer" style={{ ...soft, border: `2px solid ${yenAmount === v ? 'var(--ui-primary)' : 'transparent'}` }}>

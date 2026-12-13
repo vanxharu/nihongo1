@@ -51,6 +51,7 @@ import SlidingTabs from './ui/SlidingTabs';
 import { toast } from './ui/Toasts';
 import { useEscape } from '../hooks/useEscape';
 import { shuffled, pickDistractors } from '../utils/quizShuffle';
+import { rewardAnswer } from '../utils/answerReward';
 
 interface NotebookManagerProps {
   onStudyReward?: (activity: string, amount: number) => boolean;
@@ -96,7 +97,6 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
   // Quiz Mode State
   const [quizIndex, setQuizIndex] = useState(0);
   const [quizScore, setQuizScore] = useState(0);
-  const [quizReward, setQuizReward] = useState('');
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [isAnswerSubmitted, setIsAnswerSubmitted] = useState(false);
   const [quizFinished, setQuizFinished] = useState(false);
@@ -213,13 +213,10 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
 
   const handleAnswerSubmit = (index: number) => {
     if (isAnswerSubmitted) return;
-    setQuizReward('');
     setSelectedAnswer(index);
     setIsAnswerSubmitted(true);
-    if (index === currentQuiz.correctIndex) {
-      setQuizScore(prev => prev + 1);
-      if (onStudyReward?.(`notebook-quiz:${currentQuiz.word.id}`, 10)) setQuizReward('+10 XP · Nhớ thêm một từ rồi!');
-    }
+    if (index === currentQuiz.correctIndex) setQuizScore(prev => prev + 1);
+    rewardAnswer(`notebook-quiz:${currentQuiz.word.id}`, index === currentQuiz.correctIndex);
   };
 
   const handleNextQuiz = () => {
@@ -926,7 +923,6 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
               </div>
 
               {/* Next Question Button */}
-              {isAnswerSubmitted && quizReward && <p role="status" className="text-sm font-bold text-emerald-600 text-center">{quizReward}</p>}
               {isAnswerSubmitted && (
                 <div className="flex justify-end pt-2">
                   <button

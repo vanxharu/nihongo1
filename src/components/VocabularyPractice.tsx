@@ -1,3 +1,4 @@
+import { rewardAnswer } from '../utils/answerReward';
 import VocabularyIllustration, { preloadVocabularyIllustrations } from './VocabularyIllustration';
 /**
  * @license
@@ -2319,7 +2320,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     if (chosen === correct) {
       setReactionState('correct');
       playCorrectSound();
-      onEarnXp(15);
+      rewardAnswer(`vocab:${quizType}:${studyDirection}:${srsKey(currentItem)}`, true);
       const randomPraise = QUIZ_PRAISES[Math.floor(Math.random() * QUIZ_PRAISES.length)];
       setQuizFeedbackMessage(randomPraise);
       const status = { ...userProfile.vocabStatus };
@@ -2328,6 +2329,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       updateProfile({ vocabStatus: status });
     } else {
       setReactionState('wrong');
+      rewardAnswer('', false);
       playIncorrectSound();
       const randomRoast = QUIZ_ROASTS[Math.floor(Math.random() * QUIZ_ROASTS.length)];
       setQuizFeedbackMessage(randomRoast);
@@ -2371,7 +2373,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     if (chosen === correct) {
       setReactionState('correct');
       playCorrectSound();
-      onEarnXp(15);
+      rewardAnswer(`dokkai:${srsKey(currentItem)}`, true);
       const randomPraise = QUIZ_PRAISES[Math.floor(Math.random() * QUIZ_PRAISES.length)];
       setQuizFeedbackMessage(randomPraise);
       const status = { ...userProfile.vocabStatus };
@@ -2380,6 +2382,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       updateProfile({ vocabStatus: status });
     } else {
       setReactionState('wrong');
+      rewardAnswer('', false);
       playIncorrectSound();
       const randomRoast = QUIZ_ROASTS[Math.floor(Math.random() * QUIZ_ROASTS.length)];
       setQuizFeedbackMessage(randomRoast);

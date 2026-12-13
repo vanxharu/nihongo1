@@ -16,7 +16,8 @@ import { playMilestoneChime } from './utils/audio';
 import { motion, AnimatePresence, useReducedMotion, MotionConfig } from 'motion/react';
 import { ArrowUp, Loader2, BookOpen, Layers, Compass, Languages, Menu } from 'lucide-react';
 import MobileBottomNav from './components/MobileBottomNav';
-import { calculateEarnedXp, getPlayerLevelInfo, coinReward } from './utils/xpSystem';
+import { calculateEarnedXp, getPlayerLevelInfo, pointReward, answerXp } from './utils/xpSystem';
+import { ANSWER_EVENT, showRewardBurst, type AnswerDetail } from './utils/answerReward';
 import { lazyWithRetry, AppErrorBoundary } from './utils/lazyWithRetry';
 // Startup bundle: overlays that are not part of the first screen load in their own chunks.
 const AuthModal = lazyWithRetry(() => import('./components/AuthModal'));
@@ -60,7 +61,7 @@ const JlptWordDetailModal = lazyWithRetry(() => import('./components/JlptWordDet
 import ShibaMascot from './components/mascot/ShibaMascot';
 import Toasts, { toast } from './components/ui/Toasts';
 import YenShop from './components/shop/YenShop';
-import { useMoney } from './utils/money';
+import RewardBurst from './components/reward/RewardBurst';
 import CommandPalette from './components/ui/CommandPalette';
 import OrbitLoader from './components/ui/OrbitLoader';
 
@@ -280,7 +281,6 @@ export default function App() {
   }, [dbUser, userProfile, user]);
   // The newest profile, including XP given since the last render: rewards that arrive back to back
   // (two quick answers, XP then an exam result) must add up instead of overwriting each other.
-  const money = useMoney();
   // Đồ trang trí đang dùng → thuộc tính trên <html>, CSS trong brandTheme.css vẽ khung avatar, màu nhấn, phụ kiện Poko.
   const eq = activeProfile.equipped;
   useEffect(() => {
@@ -510,7 +510,7 @@ export default function App() {
     const key = `nihon_study_rewards_v1:${activeProfile.uid || user?.uid || 'guest'}:${day}`;
     try {
       const claimed: string[] = JSON.parse(localStorage.getItem(key) || '[]');
-      if (claimed.includes(activity) || claimed.length >= 100) return false;
+      if (claimed.includes(activity) || claimed.length >= 400) return false;
       localStorage.setItem(key, JSON.stringify([...claimed, activity]));
     } catch { return false; }
     void handleEarnXp(amount);
@@ -556,13 +556,12 @@ export default function App() {
     const newLevelInfo = getPlayerLevelInfo(newXpTotal);
     const isLevelUp = newLevelInfo.level > oldLevelInfo.level;
 
-    // Yên (¥) chỉ thưởng theo mốc: đủ 50 XP/ngày, lên cấp, chuỗi tròn 7 / 30 ngày.
-    const coinGain = coinReward({ goal: justCompleted, levelUp: isLevelUp, streak: streakUp ? updatedStreak : 0 });
+    // Học bài không thưởng Yên. EXP khả dụng (xpPoints) do máy chủ cộng; ở đây chỉ tính để báo cho người học.
+    const levelBonus = pointReward({ goal: false, levelFrom: oldLevelInfo.level, levelTo: newLevelInfo.level, streak: 0 });
     const updatedFields = {
       xp: newXpTotal,
       studyDays: updatedStudyDays,
       streak: updatedStreak,
-      ...(coinGain && { coins: (base.coins || 0) + coinGain })
     };
 
     latestProfileRef.current = { ...base, ...updatedFields };
@@ -573,7 +572,10 @@ export default function App() {
       ? `Lên cấp ${newLevelInfo.level}! Poko mở tiệc mochi 🍡`
       : justCompleted ? 'Đủ 50 XP hôm nay! Poko vỗ cánh ăn mừng 🐧'
       : bonusXp > 0 ? `Có thêm ${bonusXp} XP thưởng chuỗi ngày! 🐧` : '';
-    if (coinGain) toast(`+${money.format(coinGain)} thưởng 💴`);
+    if (isLevelUp) {
+      if (user) toast(`Lên Lv ${newLevelInfo.level}! +${levelBonus} EXP thưởng ✨`);
+      setTimeout(() => celebrationRef.current?.triggerCelebration(), 300);
+    }
     window.dispatchEvent(new CustomEvent('nihongo:xp-earned', { detail: { amount: totalXp, message } }));
     if (streakUp) window.dispatchEvent(new CustomEvent('nihongo:streak-up', { detail: { streak: updatedStreak } }));
     if (justCompleted) {
@@ -588,6 +590,22 @@ export default function App() {
       }, 500);
     }
   };
+
+  // Câu trắc nghiệm đúng: EXP theo level (+combo mỗi 5 câu liên tiếp), mỗi câu một lần mỗi ngày, rồi hiện "+EXP" bay lên.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const { key, inRow, x, y } = (e as CustomEvent<AnswerDetail>).detail;
+      const base = latestProfileRef.current;
+      const amount = answerXp(getPlayerLevelInfo(base.xp || 0).level, inRow);
+      if (handleStudyXp(`answer:${key}`, amount)) {
+        showRewardBurst({ xp: calculateEarnedXp(amount, base.streak).totalXp, combo: amount > answerXp(getPlayerLevelInfo(base.xp || 0).level), x, y });
+      } else {
+        showRewardBurst({ xp: 0, combo: false, x, y, note: 'Câu này đã tính EXP hôm nay' });
+      }
+    };
+    window.addEventListener(ANSWER_EVENT, on);
+    return () => window.removeEventListener(ANSWER_EVENT, on);
+  });
 
   const handleResetProgress = async () => {
     const todayStr = vnDate();
@@ -959,6 +977,7 @@ export default function App() {
 
       <Toasts />
       <YenShop />
+      <RewardBurst />
       <CommandPalette />
 
       {/* Universal Save to Notebook Modal */}

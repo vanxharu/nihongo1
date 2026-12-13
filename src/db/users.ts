@@ -1,7 +1,8 @@
 import { firebaseDb, clean } from '../server/firebaseStore';
 import { getBootstrapAdminEmails, isBootstrapAdmin } from '../server/bootstrapAdmin';
 import { vnDate } from '../utils/streak';
-import { applyPurchase, applyEquip } from '../data/shop';
+import { applyPurchase, applyEquip, type PayWith } from '../data/shop';
+import { migrateWallet } from '../server/progressGuard';
 import { randomInt } from 'crypto';
 export { getBootstrapAdminEmails } from '../server/bootstrapAdmin';
 export const ADMIN_EMAILS=getBootstrapAdminEmails();
@@ -20,8 +21,9 @@ export function profilePatch(fields:any,allowRoleChange=false) {
   if(fields.xpToday&&typeof fields.xpToday.d==='string'&&Number.isFinite(fields.xpToday.n))out.xpToday={d:fields.xpToday.d,n:fields.xpToday.n};
   if(typeof fields.username==='string'){const username=normalizeUsername(fields.username);if(username)out.username=username;}
   if(Number.isFinite(fields.dailyReviewCount))out.dailyReviewCount=Math.min(50,Math.max(5,Math.round(fields.dailyReviewCount)));
-  for(const key of ['xp','streak','coins','streakFreezes'])if(Number.isFinite(fields[key]))out[key]=Math.min(10000000,Math.max(0,fields[key]));
+  for(const key of ['xp','streak','coins','streakFreezes','xpPoints','hints'])if(Number.isFinite(fields[key]))out[key]=Math.min(10000000,Math.max(0,fields[key]));
   if(Number.isInteger(fields.yenLevel))out.yenLevel=fields.yenLevel;
+  if(fields.walletV2===true)out.walletV2=true;
   if(typeof fields.yenRoadmapDay==='string')out.yenRoadmapDay=fields.yenRoadmapDay.slice(0,10);
   for(const key of jsonFields)if(fields[key]!==undefined){const value=typeof fields[key]==='string'?JSON.parse(fields[key]):fields[key];out[key]=JSON.stringify(value);}
   if(allowRoleChange){if(fields.role==='admin'||fields.role==='user')out.role=fields.role;if(typeof fields.isVip==='boolean')out.isVip=fields.isVip;}
@@ -43,6 +45,7 @@ export async function getOrCreateUser(uid:string,email:string,emailVerified=fals
   // nothing to change). Only creation and admin promotion need the transaction.
   const current=(await ref.get()).data();
   if(current&&!current.memberCode)current.memberCode=await ensureMemberCode(uid);
+  if(current&&!current.walletV2)Object.assign(current,await migrateUserWallet(uid).catch(()=>({})));
   if(current&&!(isBootstrapAdmin(normalized,emailVerified)&&current.role!=='admin'))return current;
   return firebaseDb().runTransaction(async tx=>{
     const snapshot=await tx.get(ref);const existing=snapshot.data();
@@ -59,11 +62,26 @@ export async function updateUserProfile(uid:string,fields:any|((current:any)=>an
     const patch=profilePatch(typeof fields==='function'?fields(snapshot.data()):fields,allowRoleChange);tx.update(ref,patch);return {...snapshot.data(),...patch};});
 }
 /** Mua (hoặc mặc/tháo, khi có equipSlot) món trong cửa hàng Yên: kiểm tra số dư và trừ tiền trong cùng một giao dịch. */
-export async function buyShopItem(uid:string,itemId:string,equipSlot?:string){
+/** Mua bằng EXP khả dụng (pay='xp') hoặc Yên nạp (pay='yen', giá ₫ quy ra Yên theo tỉ giá rate). Mua bằng Yên được ghi vào sổ ví. */
+export async function buyShopItem(uid:string,itemId:string,equipSlot?:string,pay:PayWith='xp',rate=170){
   const ref=collection().doc(uid);
   return firebaseDb().runTransaction(async tx=>{const snapshot=await tx.get(ref);if(!snapshot.exists)throw new Error('USER_NOT_FOUND');
-    const result=equipSlot?applyEquip(snapshot.data()!,equipSlot,itemId):applyPurchase(snapshot.data()!,itemId);if('error' in result)return result;
-    tx.update(ref,result.patch);return {user:{...snapshot.data(),...result.patch}};});
+    const result=equipSlot!==undefined?applyEquip(snapshot.data()!,equipSlot,itemId):applyPurchase(snapshot.data()!,itemId,pay,rate);if('error' in result)return result;
+    tx.update(ref,result.patch);
+    const spentYen=(Number(snapshot.data()!.coins)||0)-(result.patch.coins??(Number(snapshot.data()!.coins)||0));
+    if(spentYen>0)tx.set(firebaseDb().collection('wallet_tx').doc(),{uid,type:'shop',item:itemId,amountYen:-spentYen,rate,at:new Date().toISOString()});
+    return {user:{...snapshot.data(),...result.patch}};});
+}
+/**
+ * Chuyển một lần sang ví mới: Yên chỉ giữ phần đã nạp (tổng sổ ví wallet_tx), Yên thưởng cũ đổi sang EXP khả dụng.
+ * Chạy trong transaction nên hai yêu cầu cùng lúc không đổi hai lần.
+ */
+export async function migrateUserWallet(uid:string){
+  const ref=collection().doc(uid);
+  return firebaseDb().runTransaction(async tx=>{const snapshot=await tx.get(ref);const u=snapshot.data();if(!u||u.walletV2)return u||{};
+    const rows=await tx.get(firebaseDb().collection('wallet_tx').where('uid','==',uid));
+    const sum=rows.docs.reduce((a,d)=>a+(Number(d.data().amountYen)||0),0);
+    const patch=migrateWallet(u,sum);tx.update(ref,patch);return {...u,...patch};});
 }
 // Học viên cũ chưa có mã được cấp ngay khi admin mở danh sách.
 export async function getAllUsers(){const users=(await collection().get()).docs.map(d=>d.data());
@@ -89,7 +107,7 @@ export async function importBrowserProfile(uid:string,fields:any){
   const importedDays=(()=>{try{return JSON.parse(patch.studyDays||'[]').length;}catch{return 0;}})();
   if(patch.xp!==undefined)patch.xp=Math.min(patch.xp,IMPORT_MAX_XP);
   // Yên là tiền nạp thật: hồ sơ khách trong trình duyệt không được mang Yên, lượt đóng băng hay mốc thưởng vào tài khoản.
-  delete patch.coins;delete patch.streakFreezes;delete patch.yenLevel;delete patch.yenRoadmapDay;
+  delete patch.coins;delete patch.streakFreezes;delete patch.yenLevel;delete patch.yenRoadmapDay;delete patch.xpPoints;delete patch.hints;delete patch.walletV2;
   if(patch.streak!==undefined)patch.streak=Math.min(patch.streak,importedDays);
   delete patch.xpToday;
   return firebaseDb().runTransaction(async tx=>{const snapshot=await tx.get(ref);const previous=snapshot.data();if(!previous)throw new Error('USER_NOT_FOUND');if(previous.profileMigrationVersion>=1)return previous;
