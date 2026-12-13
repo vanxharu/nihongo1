@@ -33,7 +33,7 @@ const AnnouncementPopup = lazyWithRetry(() => import('./components/announcements
 const VocabularyPractice = lazyWithRetry(() => import('./components/VocabularyPractice'));
 import NotFoundPage from './components/NotFoundPage';
 import { BRAND_NAME } from './constants/brand';
-import { getTabFromPathname, TAB_TO_ROUTE_MAP, getRoutePageTitle, NON_RESUMABLE_TABS } from './routes/routesConfig';
+import { getTabFromPathname, TAB_TO_ROUTE_MAP, getRoutePageTitle, NON_RESUMABLE_TABS, legacyTabRedirect } from './routes/routesConfig';
 import { isPublicPath, publicPageDescription, publicPageTitle } from './routes/publicRoutes';
 
 import AdminRoute from './components/AdminRoute';
@@ -164,12 +164,9 @@ export default function App() {
 
   // Support legacy query parameters (e.g. ?tab=bunpo or ?page=kanji)
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const tabParam = params.get('tab') || params.get('page');
-    if (tabParam && TAB_TO_ROUTE_MAP[tabParam]) {
-      navigate(TAB_TO_ROUTE_MAP[tabParam], { replace: true });
-    }
-  }, [location.search, navigate]);
+    const target = legacyTabRedirect(location.pathname, location.search);
+    if (target) navigate(target, { replace: true });
+  }, [location.pathname, location.search, navigate]);
 
   // Intercept native browser alert calls and redirect them to our gorgeous custom Toast
   useEffect(() => {
