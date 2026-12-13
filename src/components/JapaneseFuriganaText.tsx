@@ -218,7 +218,7 @@ function JapaneseFuriganaTextComponent({
                 {onClickKanji ? (
                   <span role="button" tabIndex={0} onKeyDown={clickOnKey} onClick={() => onClickKanji(token.text)} className="cursor-pointer hover:text-amber-300 transition-colors">{token.text}</span>
                 ) : token.text}
-                <rt className={`${furiganaTextSize} font-bold text-[#43EEF7] select-none tracking-normal ${furiganaClassName}`}>{token.reading}</rt>
+                <rt className={`${furiganaTextSize} font-bold jp-furigana select-none tracking-normal ${furiganaClassName}`}>{token.reading}</rt>
               </ruby>
             );
           });

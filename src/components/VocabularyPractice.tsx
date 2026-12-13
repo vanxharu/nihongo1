@@ -1684,7 +1684,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
                       <span key={tIdx} className="inline-flex flex-col items-center justify-end leading-none align-bottom">
                         {/* Furigana */}
                         <span
-                          className={`text-[8px] sm:text-[9px] ${forceDark ? colors?.darkText || '' : colors?.text || ''} font-bold tracking-normal select-none pb-0.5 text-center block whitespace-nowrap`}
+                          className="text-[8px] sm:text-[9px] jp-furigana font-bold tracking-normal select-none pb-0.5 text-center block whitespace-nowrap"
                           style={{ minHeight: '1.2em' }}
                         >
                           {token.reading || ''}
