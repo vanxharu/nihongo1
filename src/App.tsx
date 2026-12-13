@@ -59,6 +59,7 @@ import { VipGate } from './components/upgrade/VipGate';
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
 const JlptRoadmapView = lazyWithRetry(() => import('./components/roadmap/JlptRoadmapView'));
 const AchievementsView = lazyWithRetry(() => import('./components/achievements/AchievementsView'));
+const LeaderboardPage = lazyWithRetry(() => import('./components/leaderboard/LeaderboardPage'));
 const MobilePracticeHub = lazyWithRetry(() => import('./components/mobile/MobilePracticeHub'));
 const MobileProfileView = lazyWithRetry(() => import('./components/mobile/MobileProfileView'));
 const JlptWordDetailModal = lazyWithRetry(() => import('./components/JlptWordDetailModal')); // kéo theo Tango N4: chỉ nạp khi mở tra từ
@@ -792,8 +793,8 @@ export default function App() {
         } 
       />
 
-      {/* 14. Tiến độ đã gộp vào Luyện tập (/) */}
-      <Route path="/xep-hang" element={<Navigate to="/" replace />} />
+      {/* 14. Bảng xếp hạng */}
+      <Route path="/xep-hang" element={<LeaderboardPage userProfile={activeProfile} onOpenAuth={() => setIsAuthModalOpen(true)} />} />
 
       {/* 15. Từ điển Jisho */}
       <Route path="/tu-dien" element={<DictionaryLookup />} />

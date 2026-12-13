@@ -28,6 +28,7 @@ export const APP_ROUTES = {
   COMMUNITY: '/cong-dong',
   NOTEBOOK: '/so-tay',
   ACHIEVEMENTS: '/thanh-tich',
+  LEADERBOARD: '/xep-hang',
   PROGRESS: '/',
   DICTIONARY: '/tu-dien',
   HANDWRITING: '/luyen-viet',
@@ -57,6 +58,7 @@ export const TAB_TO_ROUTE_MAP: Record<string, string> = {
   kaiwa: APP_ROUTES.COMMUNITY,
   notebook: APP_ROUTES.NOTEBOOK,
   achievements: APP_ROUTES.ACHIEVEMENTS,
+  leaderboard: APP_ROUTES.LEADERBOARD,
   progress: APP_ROUTES.PROGRESS,
   dictionary: APP_ROUTES.DICTIONARY,
   handwriting: APP_ROUTES.HANDWRITING,
@@ -90,7 +92,7 @@ export const ROUTE_TO_TAB_MAP: Record<string, string> = {
   '/notebook': 'notebook',
   '/thanh-tich': 'achievements',
   '/achievements': 'achievements',
-  '/xep-hang': 'progress',
+  '/xep-hang': 'leaderboard',
   '/progress': 'progress',
   '/tien-do': 'progress',
   '/tu-dien': 'dictionary',
@@ -141,7 +143,8 @@ export function getTabFromPathname(pathname: string): string {
   if (cleanPath.startsWith('/cong-dong') || cleanPath.startsWith('/kaiwa')) return 'kaiwa';
   if (cleanPath.startsWith('/so-tay') || cleanPath.startsWith('/notebook')) return 'notebook';
   if (cleanPath.startsWith('/thanh-tich') || cleanPath.startsWith('/achievements')) return 'achievements';
-  if (cleanPath.startsWith('/xep-hang') || cleanPath.startsWith('/progress') || cleanPath.startsWith('/tien-do')) return 'progress';
+  if (cleanPath.startsWith('/xep-hang')) return 'leaderboard';
+  if (cleanPath.startsWith('/progress') || cleanPath.startsWith('/tien-do')) return 'progress';
   if (cleanPath.startsWith('/tu-dien') || cleanPath.startsWith('/dictionary')) return 'dictionary';
   if (cleanPath.startsWith('/luyen-viet') || cleanPath.startsWith('/handwriting')) return 'handwriting';
   if (cleanPath.startsWith('/tai-khoan') || cleanPath.startsWith('/profile')) return 'profile';
@@ -207,7 +210,7 @@ export function getRoutePageTitle(pathname: string): { title: string; subtitle?:
     return { title: 'Thành tựu', subtitle: 'Huy hiệu và cột mốc học tập đã mở khóa' };
   }
   if (cleanPath.startsWith('/xep-hang')) {
-    return { title: 'Bảng xếp hạng & Tiến độ', subtitle: 'Thống kê XP, Streak và cấp độ' };
+    return { title: 'Bảng xếp hạng', subtitle: 'Top EXP tuần, tháng, tổng và Streak' };
   }
   if (cleanPath.startsWith('/tu-dien')) {
     return { title: 'Từ điển Jisho', subtitle: 'Tra cứu từ vựng, kanji & ngữ pháp' };
