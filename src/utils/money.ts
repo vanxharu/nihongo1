@@ -5,9 +5,16 @@ import { vnDate } from './streak';
 export type Currency = 'JPY' | 'VND';
 const PREF_KEY = 'nihon_currency_v1', RATE_KEY = 'nihon_jpy_vnd_v1', EVENT = 'nihon-currency';
 
-export function formatMoney(yen: number, currency: Currency, rate: number) {
-  if (currency === 'VND') return `${(Math.round(yen * rate / 100) * 100).toLocaleString('vi-VN')} ₫`; // làm tròn 100 ₫
-  return `¥${yen.toLocaleString('ja-JP')}`;
+/** Số gọn cho ô nhỏ: dưới `from` (mặc định 10.000) giữ nguyên (1.234), từ đó rút gọn (12,3K, 4,5M) để không tràn hay xuống dòng. */
+export function compactNumber(n: number, from = 10000) {
+  const v = Math.round(n || 0);
+  if (Math.abs(v) < from) return v.toLocaleString('vi-VN');
+  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(v).replace('.', ',');
+}
+
+export function formatMoney(yen: number, currency: Currency, rate: number, compact = false) {
+  if (currency === 'VND') { const vnd = Math.round(yen * rate / 100) * 100; return `${compact ? compactNumber(vnd) : vnd.toLocaleString('vi-VN')} ₫`; } // làm tròn 100 ₫
+  return `¥${compact ? compactNumber(yen) : yen.toLocaleString('ja-JP')}`;
 }
 
 const readRate = (): { rate: number; day: string } | null => { try { return JSON.parse(localStorage.getItem(RATE_KEY) || 'null'); } catch { return null; } };
@@ -32,5 +39,5 @@ export function useMoney() {
     if (state.currency === 'VND') refreshRate();
     return () => window.removeEventListener(EVENT, on);
   }, [state.currency]);
-  return { ...state, format: (yen: number) => formatMoney(yen, state.currency, state.rate) };
+  return { ...state, format: (yen: number, compact = false) => formatMoney(yen, state.currency, state.rate, compact) };
 }

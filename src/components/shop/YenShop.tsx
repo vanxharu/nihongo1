@@ -2,18 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { SHOP_ITEMS, COSMETIC_SLOTS, MAX_STREAK_FREEZES, HINT_XP, itemYen, type CosmeticSlot, type ShopItem, type PayWith } from '../../data/shop';
-import { useMoney, setCurrency } from '../../utils/money';
+import { useMoney, setCurrency, compactNumber } from '../../utils/money';
 import { toast } from '../ui/Toasts';
 
 export const openShop = () => window.dispatchEvent(new Event('nihongo:open-shop'));
 
 /** Nút số dư gọn (Yên nạp + EXP khả dụng): bấm mở cửa hàng. */
-export function WalletChip({ yen, points, className = '' }: { yen: number; points?: number; className?: string }) {
+export function WalletChip({ yen, points, className = '', compact = false }: { yen: number; points?: number; className?: string; compact?: boolean }) {
   const { format } = useMoney();
+  const full = `${format(yen || 0)}${points !== undefined ? ` · ${(points || 0).toLocaleString('vi-VN')} EXP` : ''}`;
   return (
-    <button type="button" onClick={openShop} title="Cửa hàng" className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold cursor-pointer ${className}`}
+    <button type="button" onClick={openShop} title={`Cửa hàng: ${full}`} aria-label={`Cửa hàng: ${full}`}
+      className={`inline-flex items-center gap-1 min-w-0 max-w-full px-2 py-0.5 rounded-full text-[11px] font-bold leading-5 whitespace-nowrap cursor-pointer ${className}`}
       style={{ background: 'rgba(52,211,153,0.12)', color: '#6ee7b7' }}>
-      💴 {format(yen || 0)}{points !== undefined && <span style={{ color: '#a5b4fc' }}> · ✨ {points.toLocaleString('vi-VN')} EXP</span>}
+      <span aria-hidden="true">💴</span><span className="tabular-nums">{format(yen || 0, compact)}</span>
+      {points !== undefined && <span className="inline-flex items-center gap-1 whitespace-nowrap" style={{ color: '#a5b4fc' }}><span aria-hidden="true">·</span><span aria-hidden="true">✨</span><span className="tabular-nums">{compact ? compactNumber(points || 0) : (points || 0).toLocaleString('vi-VN')}</span> EXP</span>}
     </button>
   );
 }
