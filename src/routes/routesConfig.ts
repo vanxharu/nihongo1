@@ -119,6 +119,17 @@ export const ROUTE_TO_TAB_MAP: Record<string, string> = {
 };
 
 /**
+ * Link cũ dạng "/?tab=bunpo" hoặc "/?page=kanji" (kể cả shortcut PWA) -> route mới.
+ * Chỉ áp dụng ở trang chủ: trang khác (vd. /admin?tab=leaderboard) tự dùng ?tab cho mục con của nó.
+ */
+export function legacyTabRedirect(pathname: string, search: string): string | null {
+  if ((pathname.replace(/\/+$/, '') || '/') !== '/') return null;
+  const params = new URLSearchParams(search);
+  const tab = params.get('tab') || params.get('page');
+  return tab && TAB_TO_ROUTE_MAP[tab] ? TAB_TO_ROUTE_MAP[tab] : null;
+}
+
+/**
  * Determine the active tab id based on the current pathname
  */
 export function getTabFromPathname(pathname: string): string {

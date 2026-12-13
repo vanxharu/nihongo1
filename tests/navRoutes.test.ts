@@ -26,3 +26,15 @@ test('VIP và Nạp tiền có tab riêng, không bị khôi phục làm vị tr
   assert.equal(ROUTE_TO_TAB_MAP['/nap-tien'], 'topup');
   assert.ok(NON_RESUMABLE_TABS.has('upgrade') && NON_RESUMABLE_TABS.has('topup'));
 });
+
+test('?tab= ở trang Admin không bị chuyển sang trang công khai', async () => {
+  const { legacyTabRedirect } = await import('../src/routes/routesConfig');
+  const admin = readFileSync('src/components/AdminPanel.tsx', 'utf8');
+  const ids = [...new Set([...admin.matchAll(/\bid:\s*'([a-z-]+)'/g)].map(m => m[1]))];
+  assert.ok(ids.includes('leaderboard') && ids.includes('affiliate'));
+  for (const id of ids) assert.equal(legacyTabRedirect('/admin', `?tab=${id}`), null, `/admin?tab=${id}`);
+  // Link cũ và shortcut PWA ở trang chủ vẫn chạy.
+  assert.equal(legacyTabRedirect('/', '?tab=kanji'), '/kanji');
+  assert.equal(legacyTabRedirect('/', '?page=vocabulary'), '/tango');
+  assert.equal(legacyTabRedirect('/', '?tab=khong-co'), null);
+});
