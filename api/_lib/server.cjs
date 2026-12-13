@@ -97821,6 +97821,7 @@ init_vip();
 // src/data/changelog.ts
 var CHANGELOG = [
   { date: "2026-12-13", kind: "new", text: "B\u1EA3ng tin t\u1EF1 \u0111\u0103ng vinh danh top h\u1ECDc vi\xEAn tu\u1EA7n/th\xE1ng v\xE0 khuy\u1EBFn m\xE3i \u0111\u1ECBnh k\u1EF3" },
+  { date: "2026-12-14", kind: "new", text: "M\xE0n ch\xFAc m\u1EEBng to\xE0n m\xE0n h\xECnh m\u1ED7i khi b\u1EA1n l\xEAn level m\u1EDBi" },
   { date: "2026-12-13", kind: "new", text: "Trang ch\u1EE7 m\u1EDBi: b\u1EA3ng tin, nh\u1EADt k\xFD h\u1ECDc c\u1EE7a b\u1EA1n v\xE0 nh\u1EADt k\xFD c\u1EADp nh\u1EADt app" },
   { date: "2026-12-13", kind: "better", text: 'S\u1ED5 tay t\u1EEB v\u1EF1ng g\u1ED9p ph\u1EA7n "C\u1EE7a t\xF4i" th\xE0nh m\u1ED9t trang hai tab', path: "/so-tay" },
   { date: "2026-12-13", kind: "new", text: "\u0110\u1EBFm ng\u01B0\u1EE3c \u0111\u1EE3t gi\u1EA3m gi\xE1 VIP v\xE0 s\u1ED1 su\u1EA5t coupon c\xF2n l\u1EA1i", path: "/nang-cap" },

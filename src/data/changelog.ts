@@ -10,6 +10,7 @@ export const CHANGE_KIND: Record<ChangeKind, { label: string; color: string }> =
 
 export const CHANGELOG: ChangeEntry[] = [
   { date: '2026-12-13', kind: 'new', text: 'Bảng tin tự đăng vinh danh top học viên tuần/tháng và khuyến mãi định kỳ' },
+  { date: '2026-12-14', kind: 'new', text: 'Màn chúc mừng toàn màn hình mỗi khi bạn lên level mới' },
   { date: '2026-12-13', kind: 'new', text: 'Trang chủ mới: bảng tin, nhật ký học của bạn và nhật ký cập nhật app' },
   { date: '2026-12-13', kind: 'better', text: 'Sổ tay từ vựng gộp phần "Của tôi" thành một trang hai tab', path: '/so-tay' },
   { date: '2026-12-13', kind: 'new', text: 'Đếm ngược đợt giảm giá VIP và số suất coupon còn lại', path: '/nang-cap' },
