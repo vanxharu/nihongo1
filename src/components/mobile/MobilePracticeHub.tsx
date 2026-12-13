@@ -15,14 +15,12 @@ import {
   Languages,
 } from 'lucide-react';
 import { UserProfile, ExamHistoryRecord } from '../../types';
-import { ExamHistoryModal } from '../ExamHistoryModal';
 import { getExamHistory } from '../../utils/examHistoryStorage';
 import LottieIcon from '../LottieIcon';
 import flameAnim from '../../assets/lottie/flame.json';
 import ShibaMascot from '../mascot/ShibaMascot';
 import { GRAMMAR_DATA, KANJI_DATA } from '../../data/coreData';
-import ProgressDashboard from '../ProgressDashboard';
-import { WeekStrip, WordOfDay } from '../home/HomeToday';
+import { WeekStrip } from '../home/HomeToday';
 import DailyReview from '../home/DailyReview';
 import AnnouncementFeed from '../announcements/AnnouncementFeed';
 
@@ -38,20 +36,7 @@ type Tile = { id: string; label: string; to: string; sub: string; pct?: number; 
 const TAB_LABEL: Record<string, string> = { vocabulary: 'Từ vựng', grammar: 'Ngữ pháp', kanji: 'Kanji', reading: 'Đọc hiểu', exam: 'Luyện thi', 'japanese-chat': 'Kaiwa' };
 
 export default function MobilePracticeHub({ userProfile, updateProfile, onNavigate }: MobilePracticeHubProps) {
-  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
-  const [examHistory, setExamHistory] = useState<ExamHistoryRecord[]>([]);
-  // Màn rộng: tiến độ chuyển sang cột trái để hết khoảng trống dưới lưới kỹ năng.
-  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const on = () => setWide(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-
-  useEffect(() => {
-    setExamHistory(getExamHistory());
-  }, [isHistoryModalOpen]);
+  const [examHistory] = useState<ExamHistoryRecord[]>(() => getExamHistory());
 
   const targetLevel = userProfile.targetLevel || 'N4';
   const savedVocabCount = (userProfile.savedVocab || []).length;
@@ -79,8 +64,6 @@ export default function MobilePracticeHub({ userProfile, updateProfile, onNaviga
     { id: 'achievements', label: 'Thành tựu', to: 'achievements', sub: `${(userProfile.unlockedBadges || []).length} huy hiệu`, icon: <Trophy className="w-5 h-5" />, tone: 'text-[#c084fc] bg-[#201633] border-[#c084fc]/30', bar: 'bg-[#c084fc]' },
   ];
 
-  const last = examHistory[0];
-  const R = 30, C = 2 * Math.PI * R;
 
   // A stable daily rotation: same goals all day, new challenges on the next local date.
   // Use UTC calendar arithmetic on the local YYYY-MM-DD to avoid timezone/DST drift.
@@ -102,37 +85,9 @@ export default function MobilePracticeHub({ userProfile, updateProfile, onNaviga
   ];
   const challenge = challenges[dailyRotation];
 
-  const historyCard = (
-      <div className="rounded-2xl bg-[#121927] border border-[#1b253b] px-4 py-3 space-y-1.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-white">Lịch sử</h2>
-          <button
-            type="button"
-            id="btn-view-all-history"
-            onClick={() => setIsHistoryModalOpen(true)}
-            className="inline-flex items-center text-xs font-semibold text-[#29b6f6] cursor-pointer"
-          >
-            Xem tất cả <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-        <p className="text-xs text-slate-300">
-          Đã ôn <span className="text-cyan-400 font-bold">{savedVocabCount}</span> từ ·{' '}
-          <span className="text-emerald-400 font-bold">{savedKanjiCount}</span> kanji ·{' '}
-          <span className="text-purple-400 font-bold">{savedGrammarCount}</span> mẫu ngữ pháp
-        </p>
-        {last ? (
-          <p className="text-xs text-slate-400 truncate">
-            Đề gần nhất: <span className="text-white font-semibold">{last.examTitle || 'Đề thi JLPT'}</span>{' '}
-            <span className="text-emerald-400 font-semibold">{last.score}/{last.totalQuestions}</span>
-          </p>
-        ) : (
-          <p className="text-xs text-slate-500">Chưa có đề thi nào — làm đề đầu tiên ở mục Luyện thi.</p>
-        )}
-      </div>
-  );
-
   return (
-    <div className="w-full max-w-lg md:max-w-4xl mx-auto px-4 py-2 space-y-2 text-white pb-6 select-none">
+    <div className="w-full max-w-lg md:max-w-4xl mx-auto px-4 py-2 space-y-3 text-white pb-6 select-none">
+      <AnnouncementFeed />
 
       <div className="lg:grid lg:grid-cols-2 lg:gap-3 lg:items-start space-y-2 lg:space-y-0">
       <div className="space-y-2 min-w-0">
@@ -167,31 +122,18 @@ export default function MobilePracticeHub({ userProfile, updateProfile, onNaviga
         ))}
       </div>
 
-      {wide && <ProgressDashboard userProfile={userProfile} todayXp={0} embedded part="skills" />}
-      {wide && historyCard}
-
       </div>
 
-      {/* Tiến độ học tập chi tiết (gộp từ trang Tiến độ cũ): cột phải trên màn rộng */}
       <div className="min-w-0 space-y-2">
-        <AnnouncementFeed />
         <WeekStrip userProfile={userProfile} />
         <DailyReview userProfile={userProfile} updateProfile={updateProfile} />
-        <WordOfDay level={userProfile.studyTrack === 'business' ? 'BIZ' : targetLevel} />
-        <ProgressDashboard userProfile={userProfile} todayXp={0} embedded part={wide ? 'rhythm' : undefined} />
+        <button type="button" onClick={() => onNavigate('achievements')}
+          className="w-full flex items-center justify-between rounded-2xl bg-[#121927] border border-[#1b253b] px-4 py-3 text-left cursor-pointer">
+          <span><span className="block text-sm font-bold text-white">Tiến độ & lịch sử</span><span className="block text-[11px] text-slate-400">Vòng tiến độ, nhịp học, đề đã làm, từ vựng mỗi ngày</span></span>
+          <ChevronRight className="w-4 h-4 text-slate-400" />
+        </button>
       </div>
       </div>
-
-      {!wide && historyCard}
-
-      <ExamHistoryModal
-        isOpen={isHistoryModalOpen}
-        onClose={() => setIsHistoryModalOpen(false)}
-        onRetakeExam={() => {
-          setIsHistoryModalOpen(false);
-          onNavigate('exam');
-        }}
-      />
     </div>
   );
 }

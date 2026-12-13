@@ -16,7 +16,7 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
   const [status, setStatus] = useState('pending');
   const [rows, setRows] = useState<Topup[]>([]);
   const [busy, setBusy] = useState('');
-  const [promo, setPromo] = useState({ subject: '', content: '' });
+  const [promo, setPromo] = useState({ subject: '', content: '', announce: true });
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   // Giảm giá VIP: mặc định 10% đến 23:59 hôm nay (giờ máy admin).
   const endOfToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T23:59`; };
@@ -30,7 +30,7 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
   };
   useEffect(() => { if (section === 'promo') void loadSale(); }, [section]);
   // Đổi % hoặc hạn giảm giá: tiêu đề và nội dung mail khuyến mãi tự điền lại; admin vẫn sửa tay được sau đó.
-  useEffect(() => { const d = new Date(sale.until); if (!isNaN(d.getTime())) setPromo(salePromoText(sale.percent, d.toISOString())); }, [sale.percent, sale.until]);
+  useEffect(() => { const d = new Date(sale.until); if (!isNaN(d.getTime())) setPromo(p => ({ ...p, ...salePromoText(sale.percent, d.toISOString()) })); }, [sale.percent, sale.until]);
   const saveSale = async (off: boolean) => {
     setBusy('sale');
     const r = await billing('/api/admin/vip-sale', off ? { percent: 0 } : { percent: sale.percent, until: new Date(sale.until).toISOString() });
@@ -59,7 +59,7 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
     const r = await billing('/api/admin/email/promo', { ...promo, test, offset });
     setBusy('');
     if (!test) setNextOffset(r.success ? r.nextOffset ?? null : offset || null);
-    toast(r.success ? `Đã gửi ${r.sent} mail${test ? ' thử' : ` (đến người thứ ${r.nextOffset ?? r.total}/${r.total})`}` : r.error || 'Lỗi gửi mail');
+    toast(r.success ? `Đã gửi ${r.sent} mail${test ? ' thử' : ` (đến người thứ ${r.nextOffset ?? r.total}/${r.total})`}${r.announced ? ' · đã đăng lên thông báo' : ''}` : r.error || 'Lỗi gửi mail');
   };
 
   const tab = (id: typeof section, label: string) => (
@@ -113,6 +113,7 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
           <p className="text-[11px] text-slate-500">Tiêu đề và nội dung tự điền theo % giảm và hạn ở trên (đổi % hoặc hạn là điền lại), bạn sửa tay thoải mái trước khi gửi. Nội dung điền vào mẫu "Khuyến mãi" (sửa khung, ngôn ngữ, nút bấm ở tab Mẫu mail) qua biến {'{subject}'} và {'{content}'}. Dùng được {'{user}'}, {'{balance}'} ngay trong nội dung mẫu. Mỗi lần bấm gửi tối đa 300 mail; còn nữa thì bấm "Gửi tiếp".</p>
           <input value={promo.subject} onChange={e => setPromo({ ...promo, subject: e.target.value })} placeholder="Tiêu đề, vd: Giảm 30% gói VIP năm" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" maxLength={150} />
           <textarea value={promo.content} onChange={e => setPromo({ ...promo, content: e.target.value })} placeholder="Nội dung (dòng trống = đoạn mới, **đậm**, - gạch đầu dòng)" rows={7} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" maxLength={5000} />
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={promo.announce} onChange={e => setPromo({ ...promo, announce: e.target.checked })} />Đăng luôn lên Thông báo (cửa sổ khi mở web + bảng tin trang chủ)</label>
           <div className="flex gap-2">
             <button type="button" disabled={!!busy || !promo.subject || !promo.content} onClick={() => sendPromo(true)} className={`${btn} bg-slate-100`}>Gửi thử cho tôi</button>
             <button type="button" disabled={!!busy || !promo.subject || !promo.content} onClick={() => sendPromo(false)} className={`${btn} bg-indigo-600 text-white`}>Gửi tất cả học viên</button>

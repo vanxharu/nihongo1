@@ -93914,8 +93914,19 @@ var init_vip = __esm({
 });
 
 // src/data/shop.ts
+function hintCost(user) {
+  const hints = Math.max(0, Number(user.hints) || 0), points = Number(user.xp) || 0;
+  if (hints > 0) return { pay: "credit", label: `c\xF2n ${hints} l\u01B0\u1EE3t` };
+  if (points >= HINT_XP) return { pay: "xp", amount: HINT_XP, label: `${HINT_XP} EXP` };
+  return { pay: null, label: `${HINT_XP} EXP` };
+}
 function applyPurchase(user, itemId, pay = "xp", rate = 170) {
   const hints = Math.max(0, Number(user.hints) || 0);
+  if (itemId === "hint_auto") {
+    const cost = hintCost(user);
+    if (cost.pay === null) return { error: `C\u1EA7n ${HINT_XP} EXP \u0111\u1EC3 d\xF9ng G\u1EE3i \xFD (b\u1EA1n \u0111ang c\xF3 ${Number(user.xp) || 0} EXP). L\xE0m th\xEAm b\xE0i \u0111\u1EC3 ki\u1EBFm EXP nh\xE9.` };
+    return applyPurchase(user, cost.pay === "credit" ? "hint_use" : "hint", "xp", rate);
+  }
   if (itemId === "hint_use") return hints > 0 ? { patch: { hints: hints - 1 } } : { error: "B\u1EA1n \u0111\xE3 h\u1EBFt l\u01B0\u1EE3t G\u1EE3i \xFD." };
   const item = SHOP_ITEMS.find((i) => i.id === itemId);
   if (!item) return { error: "M\xF3n n\xE0y kh\xF4ng c\xF3 trong c\u1EEDa h\xE0ng." };
@@ -94243,14 +94254,15 @@ async function updateUserProfile(uid, fields, allowRoleChange = false) {
     return { ...snapshot.data(), ...patch };
   });
 }
-async function buyShopItem(uid, itemId, equipSlot, pay = "xp", rate = 170) {
+async function buyShopItem(uid, itemId, equipSlot, pay = "xp", rate = 170, requestId) {
   const ref = collection().doc(uid);
   return firebaseDb().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
     if (!snapshot.exists) throw new Error("USER_NOT_FOUND");
+    if (requestId && snapshot.data().lastShopRequest === requestId) return { user: snapshot.data(), repeated: true };
     const result = equipSlot !== void 0 ? applyEquip(snapshot.data(), equipSlot, itemId) : applyPurchase(snapshot.data(), itemId, pay, rate);
     if ("error" in result) return result;
-    tx.update(ref, result.patch);
+    tx.update(ref, requestId ? { ...result.patch, lastShopRequest: requestId } : result.patch);
     const spentYen = (Number(snapshot.data().coins) || 0) - (result.patch.coins ?? (Number(snapshot.data().coins) || 0));
     if (spentYen > 0) tx.set(firebaseDb().collection("wallet_tx").doc(), { uid, type: "shop", item: itemId, amountYen: -spentYen, rate, at: (/* @__PURE__ */ new Date()).toISOString() });
     return { user: { ...snapshot.data(), ...result.patch } };
@@ -94728,6 +94740,324 @@ var buckets;
 var init_rateLimit = __esm({
   "src/server/rateLimit.ts"() {
     buckets = /* @__PURE__ */ new Map();
+  }
+});
+
+// src/data/announcements.ts
+function cleanText(v, max) {
+  if (typeof v !== "string") return "";
+  return v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\n{4,}/g, "\n\n\n").trim().slice(0, max);
+}
+function cleanUrl(v, allowPath = true) {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (!s || s.length > 1e3) return "";
+  if (allowPath && /^\/(?!\/)[^\s]*$/.test(s)) return s;
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" ? u.toString() : "";
+  } catch {
+    return "";
+  }
+}
+function applyReaction(counts, before, after) {
+  const next = { ...counts };
+  if (before && before !== after) next[before] = Math.max(0, (Number(next[before]) || 0) - 1);
+  if (after && before !== after) next[after] = (Number(next[after]) || 0) + 1;
+  for (const k of Object.keys(next)) if (!next[k]) delete next[k];
+  return next;
+}
+function splitBoost(total) {
+  const n = Math.max(0, Math.min(MAX_BOOST, Math.round(Number(total) || 0)));
+  if (!n) return {};
+  const out = {};
+  let used = 0;
+  for (const [id, share] of BOOST_SHARE) {
+    const k = Math.floor(n * share);
+    if (k) {
+      out[id] = k;
+      used += k;
+    }
+  }
+  out.like = n - used;
+  return out;
+}
+var REACTIONS, isReaction, MAX_TITLE, MAX_BODY, MAX_COMMENT, POPUP_MAX_AGE_MS, POSES, isPose, TONES, isTone, DEFAULT_ANNOUNCEMENT_SETTINGS, sortAnnouncements, BOOST_SHARE, MAX_BOOST, addCounts;
+var init_announcements = __esm({
+  "src/data/announcements.ts"() {
+    REACTIONS = [
+      { id: "like", emoji: "\u{1F44D}", label: "Th\xEDch", color: "#0866FF" },
+      { id: "love", emoji: "\u2764\uFE0F", label: "Y\xEAu th\xEDch", color: "#F33E58" },
+      { id: "care", emoji: "\u{1F970}", label: "Th\u01B0\u01A1ng th\u01B0\u01A1ng", color: "#F7B125" },
+      { id: "haha", emoji: "\u{1F606}", label: "Haha", color: "#F7B125" },
+      { id: "wow", emoji: "\u{1F62E}", label: "Wow", color: "#F7B125" },
+      { id: "sad", emoji: "\u{1F622}", label: "Bu\u1ED3n", color: "#F7B125" },
+      { id: "angry", emoji: "\u{1F621}", label: "Ph\u1EABn n\u1ED9", color: "#E9710F" }
+    ];
+    isReaction = (v) => REACTIONS.some((r) => r.id === v);
+    MAX_TITLE = 120;
+    MAX_BODY = 3e3;
+    MAX_COMMENT = 500;
+    POPUP_MAX_AGE_MS = 14 * 24 * 36e5;
+    POSES = ["hero", "yatta", "music", "ganbaru", "ikuzo", "eh", "muri", "flat", "question", "back", "reading", "fish"];
+    isPose = (v) => POSES.includes(v);
+    TONES = { red: { bg: "#e5383b", fg: "#ffffff" }, ink: { bg: "#262a4f", fg: "#ffffff" }, yellow: { bg: "#ffc83d", fg: "#262a4f" }, soft: { bg: "#eef0fa", fg: "#262a4f" } };
+    isTone = (v) => typeof v === "string" && v in TONES;
+    DEFAULT_ANNOUNCEMENT_SETTINGS = { notifyComments: true, commentsEnabled: true };
+    sortAnnouncements = (list) => [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
+    BOOST_SHARE = [["love", 0.25], ["haha", 0.08], ["care", 0.06], ["wow", 0.04], ["sad", 0.02]];
+    MAX_BOOST = 1e5;
+    addCounts = (a, b) => {
+      const out = { ...a };
+      for (const [k, v] of Object.entries(b || {})) out[k] = (Number(out[k]) || 0) + (Number(v) || 0);
+      return out;
+    };
+  }
+});
+
+// src/server/announcements.ts
+async function getSettings2() {
+  if (!settingsCache2 || Date.now() - settingsCache2.at > 3e4) {
+    settingsCache2 = { at: Date.now(), value: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, ...(await settingsDoc2().get()).data() || {} } };
+  }
+  return settingsCache2.value;
+}
+async function listAnnouncements() {
+  if (!listCache || Date.now() - listCache.at > 15e3) {
+    const snap = await anns().orderBy("createdAt", "desc").limit(LIST_LIMIT).get();
+    listCache = { at: Date.now(), value: sortAnnouncements(snap.docs.map(toAnn)) };
+  }
+  return listCache.value;
+}
+function parseAnnouncementInput(b) {
+  const title = cleanText(b?.title, MAX_TITLE), body = cleanText(b?.body, MAX_BODY);
+  if (!title) return { error: "Thi\u1EBFu ti\xEAu \u0111\u1EC1." };
+  if (!body) return { error: "Thi\u1EBFu n\u1ED9i dung." };
+  const imageUrl = cleanUrl(b?.imageUrl), linkUrl = cleanUrl(b?.linkUrl);
+  if (b?.imageUrl && !imageUrl) return { error: "Link \u1EA3nh ph\u1EA3i l\xE0 https://\u2026 ho\u1EB7c /\u0111\u01B0\u1EDDng-d\u1EABn." };
+  if (b?.linkUrl && !linkUrl) return { error: "Link n\xFAt ph\u1EA3i l\xE0 https://\u2026 ho\u1EB7c /\u0111\u01B0\u1EDDng-d\u1EABn trong web." };
+  return { value: {
+    title,
+    body,
+    emoji: [...cleanText(b?.emoji, 16)].slice(0, 4).join(""),
+    imageUrl,
+    linkUrl,
+    boost: splitBoost(b?.boostTotal),
+    pose: isPose(b?.pose) ? b.pose : "hero",
+    kicker: cleanText(b?.kicker, 24).toUpperCase(),
+    tone: isTone(b?.tone) ? b.tone : "red",
+    linkLabel: linkUrl ? cleanText(b?.linkLabel, 40) || "Xem ngay" : "",
+    pinned: b?.pinned === true,
+    popup: b?.popup !== false
+  } };
+}
+async function createAnnouncement(input, author) {
+  const parsed = parseAnnouncementInput(input);
+  if ("error" in parsed) return parsed;
+  const now = Date.now();
+  const ref = await anns().add({ ...parsed.value, createdAt: now, popupAt: now, reactions: {}, commentCount: 0, author });
+  dropCache();
+  return { id: ref.id };
+}
+async function postAnnouncement(input, author) {
+  const r = await createAnnouncement(input, author);
+  if ("error" in r) throw new Error(r.error);
+  return r.id;
+}
+function registerAnnouncements(app2) {
+  app2.get("/api/announcements", async (req, res) => {
+    try {
+      const [list, s, token] = await Promise.all([listAnnouncements(), getSettings2(), verifiedToken(req)]);
+      const mine = token ? (await myReactionsDoc(token.uid).get()).data() || {} : null;
+      res.set("Cache-Control", "no-store");
+      res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map((a) => ({ ...forPublic(a), ...mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null } })) });
+    } catch (e) {
+      console.error("[announcements]", e);
+      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+    }
+  });
+  app2.post("/api/announcements/:id/react", requireAuth, async (req, res) => {
+    const uid = req.dbUser.uid, id = String(req.params.id);
+    const type = isReaction(req.body?.type) ? req.body.type : null;
+    if (tooFast(`ann-react:${uid}`, 40)) return fail2(res, 429, "B\u1EA1n thao t\xE1c qu\xE1 nhanh.");
+    try {
+      const out = await firebaseDb().runTransaction(async (tx) => {
+        const ref = anns().doc(id), mineRef = myReactionsDoc(uid);
+        const [doc3, mineDoc] = await Promise.all([tx.get(ref), tx.get(mineRef)]);
+        if (!doc3.exists) return null;
+        const before = isReaction(mineDoc.data()?.[id]) ? mineDoc.data()[id] : null;
+        const reactions = applyReaction(toAnn(doc3).reactions, before, type);
+        tx.update(ref, { reactions });
+        tx.set(mineRef, { [id]: type ?? import_firestore4.FieldValue.delete() }, { merge: true });
+        return { reactions: addCounts(reactions, toAnn(doc3).boost), myReaction: type };
+      });
+      if (!out) return fail2(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
+      dropCache();
+      res.json({ success: true, ...out });
+    } catch (e) {
+      console.error("[announcements react]", e);
+      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA3m x\xFAc.");
+    }
+  });
+  app2.get("/api/announcements/:id/comments", async (req, res) => {
+    try {
+      const token = await verifiedToken(req);
+      const snap = await anns().doc(String(req.params.id)).collection("comments").orderBy("at", "desc").limit(COMMENT_LIMIT).get();
+      res.set("Cache-Control", "no-store");
+      res.json({ success: true, comments: snap.docs.map((d) => toComment(d, token?.uid)).reverse() });
+    } catch (e) {
+      console.error("[announcements comments]", e);
+      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+    }
+  });
+  app2.post("/api/announcements/:id/comments", requireAuth, async (req, res) => {
+    const u = req.dbUser, id = String(req.params.id);
+    const text2 = cleanText(req.body?.text, MAX_COMMENT);
+    if (!text2) return fail2(res, 400, "B\xECnh lu\u1EADn \u0111ang tr\u1ED1ng.");
+    if (tooFast(`ann-comment:${u.uid}`, 6)) return fail2(res, 429, "B\u1EA1n b\xECnh lu\u1EADn nhanh qu\xE1, \u0111\u1EE3i m\u1ED9t ch\xFAt nh\xE9.");
+    try {
+      const s = await getSettings2();
+      const isAdmin = u.role === "admin";
+      if (!s.commentsEnabled && !isAdmin) return fail2(res, 403, "B\xECnh lu\u1EADn \u0111ang t\u1EA1m t\u1EAFt.");
+      const ref = anns().doc(id);
+      const doc3 = await ref.get();
+      if (!doc3.exists) return fail2(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
+      const row = { uid: u.uid, name: isAdmin ? "Poko (Admin)" : displayName(u), avatar: shortAvatar(u.avatar), text: text2, at: Date.now(), isAdmin };
+      const cRef = ref.collection("comments").doc();
+      const batch = firebaseDb().batch();
+      batch.set(cRef, row);
+      batch.update(ref, { commentCount: import_firestore4.FieldValue.increment(1) });
+      await batch.commit();
+      dropCache();
+      if (s.notifyComments && !isAdmin) {
+        void notifyAdmin("\u{1F4AC} B\xECnh lu\u1EADn m\u1EDBi \u1EDF th\xF4ng b\xE1o", { "Th\xF4ng b\xE1o": toAnn(doc3).title, "H\u1ECDc vi\xEAn": row.name, Email: u.email || "", "N\u1ED9i dung": text2.slice(0, 500) }, { "Xo\xE1 / tr\u1EA3 l\u1EDDi": "Qu\u1EA3n tr\u1ECB \u2192 Th\xF4ng b\xE1o" }).catch(() => {
+        });
+      }
+      res.json({ success: true, comment: toComment({ id: cRef.id, data: () => row }, u.uid) });
+    } catch (e) {
+      console.error("[announcements comment]", e);
+      fail2(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+    }
+  });
+  app2.post("/api/announcements/:id/comments/:cid/delete", requireAuth, async (req, res) => {
+    const u = req.dbUser;
+    try {
+      const ref = anns().doc(String(req.params.id)), cRef = ref.collection("comments").doc(String(req.params.cid));
+      const c = await cRef.get();
+      if (!c.exists) return res.json({ success: true });
+      if (c.data()?.uid !== u.uid && u.role !== "admin") return fail2(res, 403, "B\u1EA1n ch\u1EC9 xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn c\u1EE7a m\xECnh.");
+      const batch = firebaseDb().batch();
+      batch.delete(cRef);
+      batch.update(ref, { commentCount: import_firestore4.FieldValue.increment(-1) });
+      await batch.commit();
+      dropCache();
+      res.json({ success: true });
+    } catch (e) {
+      console.error("[announcements delete comment]", e);
+      fail2(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+    }
+  });
+  app2.get("/api/admin/announcements", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const [snap, settings] = await Promise.all([anns().orderBy("createdAt", "desc").limit(200).get(), getSettings2()]);
+      res.json({ success: true, settings, announcements: sortAnnouncements(snap.docs.map(toAnn)) });
+    } catch (e) {
+      console.error("[admin announcements]", e);
+      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+    }
+  });
+  app2.post("/api/admin/announcements", requireAuth, requireAdmin, async (req, res) => {
+    const parsed = parseAnnouncementInput(req.body);
+    if ("error" in parsed) return fail2(res, 400, parsed.error);
+    try {
+      const id = typeof req.body?.id === "string" && req.body.id ? req.body.id : "";
+      const now = Date.now();
+      if (id) {
+        const ref = anns().doc(id);
+        if (!(await ref.get()).exists) return fail2(res, 404, "Kh\xF4ng t\xECm th\u1EA5y th\xF4ng b\xE1o.");
+        await ref.update({ ...parsed.value, updatedAt: now, ...req.body?.repopup === true && { popupAt: now } });
+      } else {
+        await createAnnouncement(req.body, req.dbUser.email || req.dbUser.uid);
+      }
+      dropCache();
+      res.json({ success: true });
+    } catch (e) {
+      console.error("[admin announcements save]", e);
+      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+    }
+  });
+  app2.post("/api/admin/announcements/:id/delete", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      await firebaseDb().recursiveDelete(anns().doc(String(req.params.id)));
+      dropCache();
+      res.json({ success: true });
+    } catch (e) {
+      console.error("[admin announcements delete]", e);
+      fail2(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+    }
+  });
+  app2.post("/api/admin/announcements-settings", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const settings = { notifyComments: req.body?.notifyComments !== false, commentsEnabled: req.body?.commentsEnabled !== false };
+      await settingsDoc2().set(settings);
+      settingsCache2 = null;
+      res.json({ success: true, settings });
+    } catch {
+      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+    }
+  });
+}
+var import_firestore4, anns, myReactionsDoc, settingsDoc2, fail2, LIST_LIMIT, COMMENT_LIMIT, toAnn, toComment, forPublic, settingsCache2, listCache, dropCache, shortAvatar, displayName;
+var init_announcements2 = __esm({
+  "src/server/announcements.ts"() {
+    import_firestore4 = require("firebase-admin/firestore");
+    init_firebaseStore();
+    init_auth();
+    init_rateLimit();
+    init_telegram();
+    init_announcements();
+    anns = () => firebaseDb().collection("announcements");
+    myReactionsDoc = (uid) => firebaseDb().collection("announcement_reactions").doc(uid);
+    settingsDoc2 = () => firebaseDb().collection("server_settings").doc("announcements");
+    fail2 = (res, status, error) => res.status(status).json({ success: false, error });
+    LIST_LIMIT = 50;
+    COMMENT_LIMIT = 200;
+    toAnn = (d) => {
+      const v = d.data() || {};
+      return {
+        id: d.id,
+        title: String(v.title || ""),
+        body: String(v.body || ""),
+        ...v.emoji && { emoji: String(v.emoji) },
+        ...isPose(v.pose) && { pose: v.pose },
+        ...v.kicker && { kicker: String(v.kicker) },
+        ...isTone(v.tone) && { tone: v.tone },
+        ...v.imageUrl && { imageUrl: String(v.imageUrl) },
+        ...v.linkUrl && { linkUrl: String(v.linkUrl), linkLabel: String(v.linkLabel || "Xem ngay") },
+        pinned: v.pinned === true,
+        popup: v.popup === true,
+        createdAt: Number(v.createdAt) || 0,
+        popupAt: Number(v.popupAt) || Number(v.createdAt) || 0,
+        ...v.updatedAt && { updatedAt: Number(v.updatedAt) },
+        reactions: v.reactions && typeof v.reactions === "object" ? v.reactions : {},
+        ...v.boost && typeof v.boost === "object" && { boost: v.boost },
+        commentCount: Math.max(0, Number(v.commentCount) || 0)
+      };
+    };
+    toComment = (d, me) => {
+      const v = d.data() || {};
+      return { id: d.id, name: String(v.name || "H\u1ECDc vi\xEAn"), ...v.avatar && { avatar: String(v.avatar) }, text: String(v.text || ""), at: Number(v.at) || 0, ...v.isAdmin && { isAdmin: true }, ...me && v.uid === me && { mine: true } };
+    };
+    forPublic = ({ boost, ...a }) => ({ ...a, reactions: addCounts(a.reactions, boost) });
+    settingsCache2 = null;
+    listCache = null;
+    dropCache = () => {
+      listCache = null;
+    };
+    shortAvatar = (a) => {
+      const s = String(a || "");
+      return s.length <= 500 && /^(https:\/\/|\/avatars\/)/.test(s) ? s : "";
+    };
+    displayName = (u) => cleanText(u?.name || String(u?.email || "").split("@")[0] || "H\u1ECDc vi\xEAn", 60) || "H\u1ECDc vi\xEAn";
   }
 });
 
@@ -96488,8 +96818,14 @@ function registerBilling(app2) {
         await Promise.all(batch.slice(i, i + 5).map(async (u) => report.add(u, "Khuy\u1EBFn m\xE3i", await sendTemplateResult("promo", u, vars(u)))));
       }
       const sent = report.sent, next = offset + batch.length;
+      let announced = false;
+      if (offset === 0 && req.body?.announce !== false) {
+        const general = (t) => t.replace(/\{user\}/g, "b\u1EA1n").replace(/\{balance\}/g, "trong v\xED").replace(/[ \t]{2,}/g, " ");
+        const r = await createAnnouncement({ title: general(subject), body: general(content), pose: "fish", kicker: "\u01AFU \u0110\xC3I", tone: "red", linkUrl: "/nang-cap", linkLabel: "Xem \u01B0u \u0111\xE3i", popup: true }, req.dbUser.email || req.dbUser.uid).catch(() => ({ error: "l\u1ED7i" }));
+        announced = "id" in r;
+      }
       await notifyMailBatch("\u{1F4E3} Admin g\u1EEDi mail khuy\u1EBFn m\xE3i", { Admin: req.dbUser.email, "Ti\xEAu \u0111\u1EC1": subject, "Ph\u1EA1m vi": `t\u1EEB v\u1ECB tr\xED ${offset}, ${batch.length}/${targets.length} h\u1ECDc vi\xEAn` }, report);
-      res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null });
+      res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null, announced });
     } catch {
       fail5(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
     }
@@ -96502,6 +96838,7 @@ var init_billing = __esm({
     init_firebaseStore();
     init_exchangeRate();
     init_auth();
+    init_announcements2();
     init_mailer();
     init_mailTemplateStore();
     init_telegram();
@@ -97351,274 +97688,7 @@ function periodEnd(tab, day = vnDate()) {
 // server.ts
 init_progressGuard();
 init_activityFeed();
-
-// src/server/announcements.ts
-var import_firestore4 = require("firebase-admin/firestore");
-init_firebaseStore();
-init_auth();
-init_rateLimit();
-init_telegram();
-
-// src/data/announcements.ts
-var REACTIONS = [
-  { id: "like", emoji: "\u{1F44D}", label: "Th\xEDch" },
-  { id: "love", emoji: "\u2764\uFE0F", label: "Y\xEAu th\xEDch" },
-  { id: "haha", emoji: "\u{1F606}", label: "Haha" },
-  { id: "wow", emoji: "\u{1F62E}", label: "Wow" },
-  { id: "sad", emoji: "\u{1F622}", label: "Bu\u1ED3n" },
-  { id: "angry", emoji: "\u{1F621}", label: "Ph\u1EABn n\u1ED9" }
-];
-var isReaction = (v) => REACTIONS.some((r) => r.id === v);
-var MAX_TITLE = 120;
-var MAX_BODY = 3e3;
-var MAX_COMMENT = 500;
-var POPUP_MAX_AGE_MS = 14 * 24 * 36e5;
-var DEFAULT_ANNOUNCEMENT_SETTINGS = { notifyComments: true, commentsEnabled: true };
-function cleanText(v, max) {
-  if (typeof v !== "string") return "";
-  return v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\n{4,}/g, "\n\n\n").trim().slice(0, max);
-}
-function cleanUrl(v, allowPath = true) {
-  const s = typeof v === "string" ? v.trim() : "";
-  if (!s || s.length > 1e3) return "";
-  if (allowPath && /^\/(?!\/)[^\s]*$/.test(s)) return s;
-  try {
-    const u = new URL(s);
-    return u.protocol === "https:" ? u.toString() : "";
-  } catch {
-    return "";
-  }
-}
-function applyReaction(counts, before, after) {
-  const next = { ...counts };
-  if (before && before !== after) next[before] = Math.max(0, (Number(next[before]) || 0) - 1);
-  if (after && before !== after) next[after] = (Number(next[after]) || 0) + 1;
-  for (const k of Object.keys(next)) if (!next[k]) delete next[k];
-  return next;
-}
-var sortAnnouncements = (list) => [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
-
-// src/server/announcements.ts
-var anns = () => firebaseDb().collection("announcements");
-var myReactionsDoc = (uid) => firebaseDb().collection("announcement_reactions").doc(uid);
-var settingsDoc2 = () => firebaseDb().collection("server_settings").doc("announcements");
-var fail2 = (res, status, error) => res.status(status).json({ success: false, error });
-var LIST_LIMIT = 50;
-var COMMENT_LIMIT = 200;
-var toAnn = (d) => {
-  const v = d.data() || {};
-  return {
-    id: d.id,
-    title: String(v.title || ""),
-    body: String(v.body || ""),
-    ...v.emoji && { emoji: String(v.emoji) },
-    ...v.imageUrl && { imageUrl: String(v.imageUrl) },
-    ...v.linkUrl && { linkUrl: String(v.linkUrl), linkLabel: String(v.linkLabel || "Xem ngay") },
-    pinned: v.pinned === true,
-    popup: v.popup === true,
-    createdAt: Number(v.createdAt) || 0,
-    popupAt: Number(v.popupAt) || Number(v.createdAt) || 0,
-    ...v.updatedAt && { updatedAt: Number(v.updatedAt) },
-    reactions: v.reactions && typeof v.reactions === "object" ? v.reactions : {},
-    commentCount: Math.max(0, Number(v.commentCount) || 0)
-  };
-};
-var toComment = (d, me) => {
-  const v = d.data() || {};
-  return { id: d.id, name: String(v.name || "H\u1ECDc vi\xEAn"), ...v.avatar && { avatar: String(v.avatar) }, text: String(v.text || ""), at: Number(v.at) || 0, ...v.isAdmin && { isAdmin: true }, ...me && v.uid === me && { mine: true } };
-};
-var settingsCache2 = null;
-async function getSettings2() {
-  if (!settingsCache2 || Date.now() - settingsCache2.at > 3e4) {
-    settingsCache2 = { at: Date.now(), value: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, ...(await settingsDoc2().get()).data() || {} } };
-  }
-  return settingsCache2.value;
-}
-var listCache = null;
-async function listAnnouncements() {
-  if (!listCache || Date.now() - listCache.at > 15e3) {
-    const snap = await anns().orderBy("createdAt", "desc").limit(LIST_LIMIT).get();
-    listCache = { at: Date.now(), value: sortAnnouncements(snap.docs.map(toAnn)) };
-  }
-  return listCache.value;
-}
-var dropCache = () => {
-  listCache = null;
-};
-var shortAvatar = (a) => {
-  const s = String(a || "");
-  return s.length <= 500 && /^(https:\/\/|\/avatars\/)/.test(s) ? s : "";
-};
-var displayName = (u) => cleanText(u?.name || String(u?.email || "").split("@")[0] || "H\u1ECDc vi\xEAn", 60) || "H\u1ECDc vi\xEAn";
-function parseAnnouncementInput(b) {
-  const title = cleanText(b?.title, MAX_TITLE), body = cleanText(b?.body, MAX_BODY);
-  if (!title) return { error: "Thi\u1EBFu ti\xEAu \u0111\u1EC1." };
-  if (!body) return { error: "Thi\u1EBFu n\u1ED9i dung." };
-  const imageUrl = cleanUrl(b?.imageUrl), linkUrl = cleanUrl(b?.linkUrl);
-  if (b?.imageUrl && !imageUrl) return { error: "Link \u1EA3nh ph\u1EA3i l\xE0 https://\u2026 ho\u1EB7c /\u0111\u01B0\u1EDDng-d\u1EABn." };
-  if (b?.linkUrl && !linkUrl) return { error: "Link n\xFAt ph\u1EA3i l\xE0 https://\u2026 ho\u1EB7c /\u0111\u01B0\u1EDDng-d\u1EABn trong web." };
-  return { value: {
-    title,
-    body,
-    emoji: [...cleanText(b?.emoji, 16)].slice(0, 4).join(""),
-    imageUrl,
-    linkUrl,
-    linkLabel: linkUrl ? cleanText(b?.linkLabel, 40) || "Xem ngay" : "",
-    pinned: b?.pinned === true,
-    popup: b?.popup !== false
-  } };
-}
-async function postAnnouncement(input, author) {
-  const parsed = parseAnnouncementInput(input);
-  if ("error" in parsed) throw new Error(parsed.error);
-  const now = Date.now();
-  const ref = await anns().add({ ...parsed.value, createdAt: now, popupAt: now, reactions: {}, commentCount: 0, author });
-  dropCache();
-  return ref.id;
-}
-function registerAnnouncements(app2) {
-  app2.get("/api/announcements", async (req, res) => {
-    try {
-      const [list, s, token] = await Promise.all([listAnnouncements(), getSettings2(), verifiedToken(req)]);
-      const mine = token ? (await myReactionsDoc(token.uid).get()).data() || {} : null;
-      res.set("Cache-Control", "no-store");
-      res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map((a) => ({ ...a, ...mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null } })) });
-    } catch (e) {
-      console.error("[announcements]", e);
-      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
-    }
-  });
-  app2.post("/api/announcements/:id/react", requireAuth, async (req, res) => {
-    const uid = req.dbUser.uid, id = String(req.params.id);
-    const type = isReaction(req.body?.type) ? req.body.type : null;
-    if (tooFast(`ann-react:${uid}`, 40)) return fail2(res, 429, "B\u1EA1n thao t\xE1c qu\xE1 nhanh.");
-    try {
-      const out = await firebaseDb().runTransaction(async (tx) => {
-        const ref = anns().doc(id), mineRef = myReactionsDoc(uid);
-        const [doc3, mineDoc] = await Promise.all([tx.get(ref), tx.get(mineRef)]);
-        if (!doc3.exists) return null;
-        const before = isReaction(mineDoc.data()?.[id]) ? mineDoc.data()[id] : null;
-        const reactions = applyReaction(toAnn(doc3).reactions, before, type);
-        tx.update(ref, { reactions });
-        tx.set(mineRef, { [id]: type ?? import_firestore4.FieldValue.delete() }, { merge: true });
-        return { reactions, myReaction: type };
-      });
-      if (!out) return fail2(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
-      dropCache();
-      res.json({ success: true, ...out });
-    } catch (e) {
-      console.error("[announcements react]", e);
-      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA3m x\xFAc.");
-    }
-  });
-  app2.get("/api/announcements/:id/comments", async (req, res) => {
-    try {
-      const token = await verifiedToken(req);
-      const snap = await anns().doc(String(req.params.id)).collection("comments").orderBy("at", "desc").limit(COMMENT_LIMIT).get();
-      res.set("Cache-Control", "no-store");
-      res.json({ success: true, comments: snap.docs.map((d) => toComment(d, token?.uid)).reverse() });
-    } catch (e) {
-      console.error("[announcements comments]", e);
-      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
-    }
-  });
-  app2.post("/api/announcements/:id/comments", requireAuth, async (req, res) => {
-    const u = req.dbUser, id = String(req.params.id);
-    const text2 = cleanText(req.body?.text, MAX_COMMENT);
-    if (!text2) return fail2(res, 400, "B\xECnh lu\u1EADn \u0111ang tr\u1ED1ng.");
-    if (tooFast(`ann-comment:${u.uid}`, 6)) return fail2(res, 429, "B\u1EA1n b\xECnh lu\u1EADn nhanh qu\xE1, \u0111\u1EE3i m\u1ED9t ch\xFAt nh\xE9.");
-    try {
-      const s = await getSettings2();
-      const isAdmin = u.role === "admin";
-      if (!s.commentsEnabled && !isAdmin) return fail2(res, 403, "B\xECnh lu\u1EADn \u0111ang t\u1EA1m t\u1EAFt.");
-      const ref = anns().doc(id);
-      const doc3 = await ref.get();
-      if (!doc3.exists) return fail2(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
-      const row = { uid: u.uid, name: isAdmin ? "NihonGo! (Qu\u1EA3n tr\u1ECB)" : displayName(u), avatar: shortAvatar(u.avatar), text: text2, at: Date.now(), isAdmin };
-      const cRef = ref.collection("comments").doc();
-      const batch = firebaseDb().batch();
-      batch.set(cRef, row);
-      batch.update(ref, { commentCount: import_firestore4.FieldValue.increment(1) });
-      await batch.commit();
-      dropCache();
-      if (s.notifyComments && !isAdmin) {
-        void notifyAdmin("\u{1F4AC} B\xECnh lu\u1EADn m\u1EDBi \u1EDF th\xF4ng b\xE1o", { "Th\xF4ng b\xE1o": toAnn(doc3).title, "H\u1ECDc vi\xEAn": row.name, Email: u.email || "", "N\u1ED9i dung": text2.slice(0, 500) }, { "Xo\xE1 / tr\u1EA3 l\u1EDDi": "Qu\u1EA3n tr\u1ECB \u2192 Th\xF4ng b\xE1o" }).catch(() => {
-        });
-      }
-      res.json({ success: true, comment: toComment({ id: cRef.id, data: () => row }, u.uid) });
-    } catch (e) {
-      console.error("[announcements comment]", e);
-      fail2(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
-    }
-  });
-  app2.post("/api/announcements/:id/comments/:cid/delete", requireAuth, async (req, res) => {
-    const u = req.dbUser;
-    try {
-      const ref = anns().doc(String(req.params.id)), cRef = ref.collection("comments").doc(String(req.params.cid));
-      const c = await cRef.get();
-      if (!c.exists) return res.json({ success: true });
-      if (c.data()?.uid !== u.uid && u.role !== "admin") return fail2(res, 403, "B\u1EA1n ch\u1EC9 xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn c\u1EE7a m\xECnh.");
-      const batch = firebaseDb().batch();
-      batch.delete(cRef);
-      batch.update(ref, { commentCount: import_firestore4.FieldValue.increment(-1) });
-      await batch.commit();
-      dropCache();
-      res.json({ success: true });
-    } catch (e) {
-      console.error("[announcements delete comment]", e);
-      fail2(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
-    }
-  });
-  app2.get("/api/admin/announcements", requireAuth, requireAdmin, async (_req, res) => {
-    try {
-      const [snap, settings] = await Promise.all([anns().orderBy("createdAt", "desc").limit(200).get(), getSettings2()]);
-      res.json({ success: true, settings, announcements: sortAnnouncements(snap.docs.map(toAnn)) });
-    } catch (e) {
-      console.error("[admin announcements]", e);
-      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
-    }
-  });
-  app2.post("/api/admin/announcements", requireAuth, requireAdmin, async (req, res) => {
-    const parsed = parseAnnouncementInput(req.body);
-    if ("error" in parsed) return fail2(res, 400, parsed.error);
-    try {
-      const id = typeof req.body?.id === "string" && req.body.id ? req.body.id : "";
-      const now = Date.now();
-      if (id) {
-        const ref = anns().doc(id);
-        if (!(await ref.get()).exists) return fail2(res, 404, "Kh\xF4ng t\xECm th\u1EA5y th\xF4ng b\xE1o.");
-        await ref.update({ ...parsed.value, updatedAt: now, ...req.body?.repopup === true && { popupAt: now } });
-      } else {
-        await anns().add({ ...parsed.value, createdAt: now, popupAt: now, reactions: {}, commentCount: 0, author: req.dbUser.email || req.dbUser.uid });
-      }
-      dropCache();
-      res.json({ success: true });
-    } catch (e) {
-      console.error("[admin announcements save]", e);
-      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
-    }
-  });
-  app2.post("/api/admin/announcements/:id/delete", requireAuth, requireAdmin, async (req, res) => {
-    try {
-      await firebaseDb().recursiveDelete(anns().doc(String(req.params.id)));
-      dropCache();
-      res.json({ success: true });
-    } catch (e) {
-      console.error("[admin announcements delete]", e);
-      fail2(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
-    }
-  });
-  app2.post("/api/admin/announcements-settings", requireAuth, requireAdmin, async (req, res) => {
-    try {
-      const settings = { notifyComments: req.body?.notifyComments !== false, commentsEnabled: req.body?.commentsEnabled !== false };
-      await settingsDoc2().set(settings);
-      settingsCache2 = null;
-      res.json({ success: true, settings });
-    } catch {
-      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
-    }
-  });
-}
+init_announcements2();
 
 // src/server/gifts.ts
 var import_firestore7 = require("firebase-admin/firestore");
@@ -97627,6 +97697,7 @@ init_auth();
 init_mailTemplateStore();
 init_exchangeRate();
 init_billing();
+init_announcements2();
 init_telegram();
 
 // src/server/mailEvents.ts
@@ -98105,6 +98176,9 @@ function dueJobs(schedule, now) {
   });
 }
 
+// src/server/gifts.ts
+init_announcements();
+
 // src/data/gifts.ts
 init_shop();
 init_vip();
@@ -98201,6 +98275,9 @@ ${message}` : ""}
 
 Qu\xE0 \u0111\xE3 v\xE0o t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n, m\u1EDF C\u1EEDa h\xE0ng ho\u1EB7c v\xED \u0111\u1EC3 xem nh\xE9.`,
     emoji: "\u{1F381}",
+    pose: "yatta",
+    kicker: "QU\xC0 T\u1EB6NG",
+    tone: "yellow",
     popup: true,
     pinned: false
   };
@@ -105766,7 +105843,8 @@ app.post("/api/user/shop/buy", requireAuth, async (req, res) => {
     const slot = typeof req.body?.equip === "string" ? req.body.equip : void 0;
     const pay = req.body?.pay === "yen" ? "yen" : "xp";
     const { rate } = await jpyToVnd();
-    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ""), slot, pay, rate);
+    const requestId = typeof req.body?.requestId === "string" && /^[\w-]{8,64}$/.test(req.body.requestId) ? req.body.requestId : void 0;
+    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ""), slot, pay, rate, requestId);
     if ("error" in result) return res.status(400).json({ success: false, error: result.error });
     if (!String(req.body?.item || "").startsWith("hint")) await notifyAdmin("\u{1F6CD}\uFE0F H\u1ECDc vi\xEAn mua v\u1EADt ph\u1EA9m", userLines(result.user), { "V\u1EADt ph\u1EA9m": String(req.body?.item || ""), "Tr\u1EA3 b\u1EB1ng": pay === "yen" ? "Y\xEAn" : "EXP", ...slot && { "Trang b\u1ECB v\xE0o": slot } });
     res.json({ success: true, user: result.user });

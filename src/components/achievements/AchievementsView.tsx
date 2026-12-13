@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useRef } from "react";
+import StudyStats from '../home/StudyStats';
 import { ArrowLeft, Search, X, Lock, Check, ArrowRight } from "lucide-react";
 import type { UserProfile } from "../../types";
 import {
@@ -80,6 +81,7 @@ export const AchievementsView: React.FC<Props> = ({ userProfile, onBack }) => {
             </div>
           </div>
         </section>
+        <StudyStats userProfile={userProfile} />
         {next && (
           <button className="collection-next" onClick={() => setSelected(next)}>
             {icon(next, 60)}
