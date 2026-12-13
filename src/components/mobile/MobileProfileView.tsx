@@ -89,7 +89,7 @@ export default function MobileProfileView({
       <header className="profile-heading"><span>GÓC HỌC TẬP CỦA BẠN</span><h1>Cá nhân</h1><p>Nhìn lại hành trình, giữ nhịp học theo cách của bạn.</p></header>
       <section className="profile-identity">
         <UserAvatar avatar={userProfile.avatar} className="my-avatar profile-avatar" />
-        <div className="profile-identity-copy"><span className="profile-label">{user ? 'HỒ SƠ HỌC VIÊN' : 'HỒ SƠ TRÊN THIẾT BỊ'}</span><h2>{userProfile.name || user?.displayName || 'Bạn học tiếng Nhật'}</h2><p>Mục tiêu {userProfile.studyTrack === 'business' ? 'Công sở' : `JLPT ${targetLevel}`} <span>·</span> Cấp {levelInfo.level}</p>{user && <WalletChip yen={userProfile.coins} className="mt-1" />}</div>
+        <div className="profile-identity-copy"><span className="profile-label">{user ? 'HỒ SƠ HỌC VIÊN' : 'HỒ SƠ TRÊN THIẾT BỊ'}</span><h2>{userProfile.name || user?.displayName || 'Bạn học tiếng Nhật'}</h2><p>Mục tiêu {userProfile.studyTrack === 'business' ? 'Công sở' : `JLPT ${targetLevel}`} <span>·</span> Cấp {levelInfo.level}</p>{user && <WalletChip yen={userProfile.coins} points={userProfile.xpPoints} className="mt-1" />}</div>
         <AnimatedButton type="button" className="profile-edit" onClick={() => { setTempName(userProfile.name); setTempAvatar(userProfile.avatar || ''); setTempLevel(targetChoice({ ...userProfile, targetLevel })); setIsProfileModalOpen(true); }}>Sửa hồ sơ <ChevronRight size={16} /></AnimatedButton>
       </section>
       <div className="profile-grid">

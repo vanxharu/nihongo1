@@ -1,53 +1,84 @@
-// Cửa hàng Yên (¥): dùng chung cho client (hiển thị) và server (tính giá, trừ tiền).
+// Cửa hàng: dùng chung cho client (hiển thị) và server (tính giá, trừ tiền).
+// Mỗi món có 2 giá: EXP khả dụng (kiếm từ học bài) hoặc Yên nạp. Giá Yên đặt bằng ₫ rồi quy ra Yên theo tỉ giá thật
+// (giống gói VIP), nên số ₫ người học trả cố định. Mọi món đều rẻ hơn VIP 1 tháng (20.000₫).
+import { yenFromVnd } from './vip';
+
 export type CosmeticSlot = 'frame' | 'accent' | 'shiba';
-export type ShopItem = { id: string; name: string; price: number; kind: 'freeze' | 'hint' | CosmeticSlot; icon: string };
+export type PayWith = 'xp' | 'yen';
+/** xp: giá EXP (null = chỉ bán bằng Yên); vnd: giá Yên tính bằng ₫ (null = không bán bằng Yên). */
+export type ShopItem = { id: string; name: string; xp: number | null; vnd: number | null; kind: 'freeze' | 'hint' | 'hint_pack' | CosmeticSlot; icon: string };
 export type Equipped = Partial<Record<CosmeticSlot, string>>;
 
 export const MAX_STREAK_FREEZES = 2;
-export const HINT_PRICE = 50;
+export const HINT_XP = 50, HINT_PACK_SIZE = 5, MAX_HINTS = 99;
 export const SHOP_ITEMS: ShopItem[] = [
-  { id: 'streak_freeze', name: 'Đóng băng chuỗi', price: 500, kind: 'freeze', icon: '🧊' },
-  { id: 'hint', name: 'Gợi ý', price: HINT_PRICE, kind: 'hint', icon: '💡' },
+  { id: 'streak_freeze', name: 'Đóng băng chuỗi', xp: null, vnd: 5000, kind: 'freeze', icon: '🧊' },
+  { id: 'hint', name: 'Gợi ý', xp: HINT_XP, vnd: null, kind: 'hint', icon: '💡' },
+  { id: 'hint_pack', name: `Gói ${HINT_PACK_SIZE} Gợi ý`, xp: null, vnd: 2000, kind: 'hint_pack', icon: '💡' },
   // Khung avatar (vẽ bằng CSS trong brandTheme.css, theo id)
-  { id: 'frame_sakura', name: 'Khung Sakura', price: 1500, kind: 'frame', icon: '🌸' },
-  { id: 'frame_matcha', name: 'Khung Matcha', price: 1500, kind: 'frame', icon: '🍵' },
-  { id: 'frame_night', name: 'Khung Đêm sao', price: 2000, kind: 'frame', icon: '🌙' },
-  { id: 'frame_fire', name: 'Khung Lửa chuỗi', price: 2000, kind: 'frame', icon: '🔥' },
-  { id: 'frame_gold', name: 'Khung Vàng', price: 3000, kind: 'frame', icon: '👑' },
+  { id: 'frame_sakura', name: 'Khung Sakura', xp: 1500, vnd: 8000, kind: 'frame', icon: '🌸' },
+  { id: 'frame_matcha', name: 'Khung Matcha', xp: 1500, vnd: 8000, kind: 'frame', icon: '🍵' },
+  { id: 'frame_night', name: 'Khung Đêm sao', xp: 2000, vnd: 10000, kind: 'frame', icon: '🌙' },
+  { id: 'frame_fire', name: 'Khung Lửa chuỗi', xp: 2000, vnd: 10000, kind: 'frame', icon: '🔥' },
+  { id: 'frame_gold', name: 'Khung Vàng', xp: 3000, vnd: 15000, kind: 'frame', icon: '👑' },
   // Màu nhấn toàn app
-  { id: 'accent_matcha', name: 'Màu Matcha', price: 2000, kind: 'accent', icon: '🟩' },
-  { id: 'accent_ocean', name: 'Màu Biển', price: 2000, kind: 'accent', icon: '🟦' },
-  { id: 'accent_fuji', name: 'Màu Hoa Fuji', price: 2000, kind: 'accent', icon: '🟪' },
-  { id: 'accent_mikan', name: 'Màu Quýt', price: 2000, kind: 'accent', icon: '🟧' },
+  { id: 'accent_matcha', name: 'Màu Matcha', xp: 2000, vnd: 10000, kind: 'accent', icon: '🟩' },
+  { id: 'accent_ocean', name: 'Màu Biển', xp: 2000, vnd: 10000, kind: 'accent', icon: '🟦' },
+  { id: 'accent_fuji', name: 'Màu Hoa Fuji', xp: 2000, vnd: 10000, kind: 'accent', icon: '🟪' },
+  { id: 'accent_mikan', name: 'Màu Quýt', xp: 2000, vnd: 10000, kind: 'accent', icon: '🟧' },
   // Phụ kiện cho Poko
-  { id: 'shiba_ribbon', name: 'Nơ', price: 1000, kind: 'shiba', icon: '🎀' },
-  { id: 'shiba_sakura', name: 'Hoa anh đào', price: 1000, kind: 'shiba', icon: '🌸' },
-  { id: 'shiba_glasses', name: 'Kính râm', price: 1500, kind: 'shiba', icon: '🕶️' },
-  { id: 'shiba_hat', name: 'Mũ phớt', price: 1500, kind: 'shiba', icon: '🎩' },
-  { id: 'shiba_crown', name: 'Vương miện', price: 3000, kind: 'shiba', icon: '👑' },
+  { id: 'shiba_ribbon', name: 'Nơ', xp: 1000, vnd: 5000, kind: 'shiba', icon: '🎀' },
+  { id: 'shiba_sakura', name: 'Hoa anh đào', xp: 1000, vnd: 5000, kind: 'shiba', icon: '🌸' },
+  { id: 'shiba_glasses', name: 'Kính râm', xp: 1500, vnd: 6500, kind: 'shiba', icon: '🕶️' },
+  { id: 'shiba_hat', name: 'Mũ phớt', xp: 1500, vnd: 6500, kind: 'shiba', icon: '🎩' },
+  { id: 'shiba_crown', name: 'Vương miện', xp: 3000, vnd: 8000, kind: 'shiba', icon: '👑' },
 ];
 export const COSMETIC_SLOTS: { slot: CosmeticSlot; label: string }[] = [
   { slot: 'frame', label: 'Khung avatar' }, { slot: 'accent', label: 'Màu giao diện' }, { slot: 'shiba', label: 'Phụ kiện Poko' },
 ];
 
-type Wallet = { coins?: number; streakFreezes?: number; ownedItems?: string[]; equipped?: Equipped };
-type Patch = { coins?: number; streakFreezes?: number; ownedItems?: string[]; equipped?: Equipped };
+/** Số Yên trừ khi mua bằng Yên (ít nhất ¥1). */
+export const itemYen = (item: ShopItem, rate: number) => item.vnd === null ? null : Math.max(1, yenFromVnd(item.vnd, rate));
 
-/** Tính thay đổi khi mua; trả về lỗi tiếng Việt nếu không mua được. Mua đồ trang trí thì mặc luôn. */
-export function applyPurchase(user: Wallet, itemId: string): { patch: Patch } | { error: string } {
+type Wallet = { coins?: number; xpPoints?: number; hints?: number; streakFreezes?: number; ownedItems?: string[]; equipped?: Equipped };
+type Patch = { coins?: number; xpPoints?: number; hints?: number; streakFreezes?: number; ownedItems?: string[]; equipped?: Equipped };
+
+/**
+ * Tính thay đổi khi mua; trả về lỗi tiếng Việt nếu không mua được. Mua đồ trang trí thì mặc luôn.
+ * 'hint' = trả 50 EXP và dùng ngay; 'hint_use' = dùng 1 lượt Gợi ý đã mua trong gói.
+ */
+export function applyPurchase(user: Wallet, itemId: string, pay: PayWith = 'xp', rate = 170): { patch: Patch } | { error: string } {
+  const hints = Math.max(0, Number(user.hints) || 0);
+  if (itemId === 'hint_use') return hints > 0 ? { patch: { hints: hints - 1 } } : { error: 'Bạn đã hết lượt Gợi ý.' };
   const item = SHOP_ITEMS.find(i => i.id === itemId);
   if (!item) return { error: 'Món này không có trong cửa hàng.' };
-  const coins = Number(user.coins) || 0;
   const owned = Array.isArray(user.ownedItems) ? user.ownedItems : [];
-  if (item.kind !== 'freeze' && item.kind !== 'hint' && owned.includes(item.id)) return { error: 'Bạn đã có món này.' };
-  if (coins < item.price) return { error: `Cần ¥${item.price}, bạn đang có ¥${coins}.` };
+  if (['frame', 'accent', 'shiba'].includes(item.kind) && owned.includes(item.id)) return { error: 'Bạn đã có món này.' };
+
+  let pricePatch: Patch;
+  if (pay === 'yen') {
+    const price = itemYen(item, rate), coins = Number(user.coins) || 0;
+    if (price === null) return { error: 'Món này chỉ mua bằng EXP.' };
+    if (coins < price) return { error: `Cần ¥${price}, ví đang có ¥${coins}. Hãy nạp thêm.` };
+    pricePatch = { coins: coins - price };
+  } else {
+    const points = Number(user.xpPoints) || 0;
+    if (item.xp === null) return { error: 'Món này chỉ mua bằng Yên.' };
+    if (points < item.xp) return { error: `Cần ${item.xp} EXP, bạn đang có ${points} EXP.` };
+    pricePatch = { xpPoints: points - item.xp };
+  }
+
   if (item.kind === 'freeze') {
     const freezes = Number(user.streakFreezes) || 0;
     if (freezes >= MAX_STREAK_FREEZES) return { error: `Bạn đã giữ tối đa ${MAX_STREAK_FREEZES} lượt đóng băng.` };
-    return { patch: { coins: coins - item.price, streakFreezes: freezes + 1 } };
+    return { patch: { ...pricePatch, streakFreezes: freezes + 1 } };
   }
-  if (item.kind === 'hint') return { patch: { coins: coins - item.price } };
-  return { patch: { coins: coins - item.price, ownedItems: [...owned, item.id], equipped: { ...user.equipped, [item.kind]: item.id } } };
+  if (item.kind === 'hint') return { patch: pricePatch };
+  if (item.kind === 'hint_pack') {
+    if (hints + HINT_PACK_SIZE > MAX_HINTS) return { error: `Bạn đang giữ ${hints} lượt Gợi ý, dùng bớt rồi mua thêm nhé.` };
+    return { patch: { ...pricePatch, hints: hints + HINT_PACK_SIZE } };
+  }
+  return { patch: { ...pricePatch, ownedItems: [...owned, item.id], equipped: { ...user.equipped, [item.kind]: item.id } } };
 }
 
 /** Mặc / tháo đồ đã mua (itemId rỗng = tháo ô đó). */
