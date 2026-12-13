@@ -9,6 +9,7 @@ import { guardProgress, earnedYen, newRoadmapDay } from './src/server/progressGu
 import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
 import { registerBilling } from './src/server/billing';
+import { registerSupportChat, lastWebhookChatId } from './src/server/supportChat';
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
 import { registerMailEvents, useAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
 import { notifyAdmin, userLines, sendTelegram, formatAdminMessage, latestChatId, telegramConfigured, telegramLastError } from './src/server/telegram';
@@ -3131,6 +3132,7 @@ app.get('/api/exchange-rate', async (_req, res) => {
 });
 
 registerBilling(app);
+registerSupportChat(app);
 registerMailTemplates(app);
 let wordLabels: Map<string, string> | null = null;
 setWordOfDay(() => {
@@ -3178,7 +3180,8 @@ app.post('/api/admin/telegram/test', requireAuth, requireAdmin, async (req: any,
     if (!process.env.TELEGRAM_BOT_TOKEN) return fail('Chưa có Bot token: dán token rồi bấm Gửi thử.');
     let found = '';
     if (!process.env.TELEGRAM_CHAT_ID) {
-      found = (await latestChatId()) || '';
+      // Đã bật webhook (chat hỗ trợ) thì getUpdates bị Telegram chặn: dùng chat id webhook ghi lại.
+      found = (await latestChatId()) || (await lastWebhookChatId()) || '';
       if (!found) {
         const err = telegramLastError();
         return fail(/unauthorized|not found/i.test(err) ? 'Bot token sai (Telegram báo Unauthorized). Sao chép lại token từ @BotFather.'

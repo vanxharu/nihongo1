@@ -25,6 +25,7 @@ const PwaInstallPrompt = lazyWithRetry(() => import('./components/PwaInstallProm
 const SaveToNotebookModal = lazyWithRetry(() => import('./components/SaveToNotebookModal'));
 // Lazy: it pulls the furigana dictionary (~220 KB) and kanji data, not needed for the first paint.
 const VocabFloatingNotifier = lazyWithRetry(() => import('./components/VocabFloatingNotifier'));
+const SupportChat = lazyWithRetry(() => import('./components/SupportChat'));
 const VocabularyPractice = lazyWithRetry(() => import('./components/VocabularyPractice'));
 import NotFoundPage from './components/NotFoundPage';
 import { BRAND_NAME } from './constants/brand';
@@ -949,7 +950,7 @@ export default function App() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: 20 }}
             onClick={scrollToTop}
-            className="fixed bottom-20 xl:bottom-6 right-4 sm:right-6 z-50 p-3 bg-[#E89A3C] hover:bg-[#D48628] text-white rounded-full active:translate-x-[2px] active:translate-y-[2px] transition-all cursor-pointer flex items-center justify-center group shadow-xl shadow-amber-950/40"
+            className="fixed bottom-[8.5rem] xl:bottom-[5.5rem] right-4 sm:right-6 z-50 p-3 bg-[#E89A3C] hover:bg-[#D48628] text-white rounded-full active:translate-x-[2px] active:translate-y-[2px] transition-all cursor-pointer flex items-center justify-center group shadow-xl shadow-amber-950/40"
             title="Cuộn lên đầu trang"
           >
             <ArrowUp className="w-5 h-5 transition-transform duration-200 group-hover:-translate-y-0.5" />
@@ -957,6 +958,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      <Suspense fallback={null}><SupportChat /></Suspense>
       <Toasts />
       <YenShop />
       <CommandPalette />

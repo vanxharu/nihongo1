@@ -804,7 +804,25 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
     } catch { setTgMsg({ ok: false, text: 'Không kết nối được máy chủ, thử lại sau.' }); }
     finally { setBusy(false); }
   };
-  useEffect(() => { void call('GET'); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Chat hỗ trợ: Telegram gọi webhook của web khi admin trả lời học viên.
+  const [hook, setHook] = useState<{ active: boolean; url: string; lastError: string } | null>(null);
+  const [hookMsg, setHookMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const loadHook = async () => {
+    if (!token) return;
+    try { const r = await fetch('/api/admin/telegram/webhook', { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } }); if (r.ok) setHook(await r.json()); } catch { /* chỉ là trạng thái */ }
+  };
+  const registerHook = async () => {
+    if (!token) return;
+    setBusy(true); setHookMsg(null);
+    try {
+      const r = await fetch('/api/admin/telegram/webhook', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      const j = await r.json().catch(() => ({}));
+      setHookMsg(j.success ? { ok: true, text: 'Đã bật. Từ giờ bấm Trả lời (Reply) tin hỗ trợ trên Telegram là học viên nhận được.' } : { ok: false, text: j.error || `Máy chủ trả lỗi ${r.status}.` });
+      await loadHook();
+    } catch { setHookMsg({ ok: false, text: 'Không kết nối được máy chủ, thử lại sau.' }); }
+    finally { setBusy(false); }
+  };
+  useEffect(() => { void call('GET'); void loadHook(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k: string, v: string) => setDraft(d => ({ ...d, [k]: v }));
   const changed = Object.keys(draft).filter(k => draft[k].trim());
   const groups = [...new Set(items.map(i => i.group))];
@@ -890,6 +908,14 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
             <div className="space-y-1.5">
               <button type="button" disabled={busy} onClick={() => void testTelegram()} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">{busy ? 'Đang gửi…' : 'Gửi thử Telegram'}</button>
               {tgMsg && <p role="status" className={`text-xs font-semibold ${tgMsg.ok ? 'text-emerald-600' : 'text-rose-600'}`}>{tgMsg.text}</p>}
+              <div className="pt-2 border-t border-slate-100 space-y-1">
+                <p className="text-xs text-slate-600"><b>Chat với học viên:</b> học viên nhắn trong cửa sổ chat trên web, tin về Telegram; admin bấm <b>Trả lời (Reply)</b> tin đó để nhắn lại.{' '}
+                  {hook && <span className={hook.active ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>{hook.active ? 'Đang bật.' : hook.url ? 'Webhook đang trỏ tới tên miền khác.' : 'Chưa bật nhận trả lời.'}</span>}
+                  {hook?.lastError && <span className="block text-rose-600">Lỗi gần nhất từ Telegram: {hook.lastError}</span>}
+                </p>
+                <button type="button" disabled={busy} onClick={() => void registerHook()} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">{hook?.active ? 'Đăng ký lại webhook' : 'Bật nhận trả lời từ Telegram'}</button>
+                {hookMsg && <p role="status" className={`text-xs font-semibold ${hookMsg.ok ? 'text-emerald-600' : 'text-rose-600'}`}>{hookMsg.text}</p>}
+              </div>
             </div>
           )}
         </fieldset>
