@@ -9,6 +9,7 @@ import { registerLeaderboard, onWeekGain, scoreOf } from './src/server/leaderboa
 import { guardProgress, earnedPoints, newRoadmapDay, periodXp } from './src/server/progressGuard';
 import { registerActivityFeed, recordActivity } from './src/server/activityFeed';
 import { registerAnnouncements } from './src/server/announcements';
+import { registerAnnouncementSchedules } from './src/server/announcementSchedules';
 import { registerGifts } from './src/server/gifts';
 import { getPlayerLevelInfo } from './src/utils/xpSystem';
 import { jpyToVnd } from './src/server/exchangeRate';
@@ -3149,6 +3150,7 @@ app.get('/api/exchange-rate', async (_req, res) => {
 registerBilling(app);
 registerActivityFeed(app);
 registerAnnouncements(app);
+registerAnnouncementSchedules(app);
 registerGifts(app);
 registerSupportChat(app);
 registerMailTemplates(app);

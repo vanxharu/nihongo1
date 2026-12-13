@@ -54,6 +54,7 @@ async function listAnnouncements() {
   return listCache.value;
 }
 const dropCache = () => { listCache = null; };
+export const dropAnnouncementCache = dropCache;
 
 /** Chỉ giữ ảnh đại diện dạng link ngắn; ảnh base64 trong hồ sơ rất nặng, không chép vào từng bình luận. */
 const shortAvatar = (a: unknown) => { const s = String(a || ''); return s.length <= 500 && /^(https:\/\/|\/avatars\/)/.test(s) ? s : ''; };
