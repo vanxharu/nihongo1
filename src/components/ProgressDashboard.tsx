@@ -143,8 +143,6 @@ export default function ProgressDashboard({
   const calendar = studyCalendar(profile.studyDays || [], new Date(), range);
   const learnedDays = calendar.filter((d) => d.active).length;
   const earned = calculateUnlockedAchievements(profile);
-  const roadmap = profile.studyRoadmap;
-  const roadmapCount = new Set(roadmap?.completedDays || []).size;
 
   return (
     <div className={`pd-root${embedded ? " pd-embedded" : ""}`}>
@@ -219,15 +217,6 @@ export default function ProgressDashboard({
                 <span className="pd-cal-dot" />
                 Ngày có hoạt động đã lưu · giờ Việt Nam
               </div>
-              {roadmap && (
-                <div className="pd-roadmap-strip">
-                  <span>Lộ trình {roadmap.targetLevel}</span>
-                  <span className="pd-muted">{roadmapCount} / {roadmap.durationDays} buổi</span>
-                  <Link to="/lo-trinh" className="pd-accent-link">
-                    Xem <ArrowRight size={11} />
-                  </Link>
-                </div>
-              )}
             </section>}
 
           </>

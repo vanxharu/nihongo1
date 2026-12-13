@@ -29,7 +29,6 @@ import {
   Sliders,
   Settings,
   PenTool,
-  Route,
   TrendingUp,
   GraduationCap,
   Trophy,
@@ -106,13 +105,6 @@ export default function MobileBottomNav({
       label: 'Lý thuyết',
       icon: BookOpen,
       checkActive: (tab: string, pathname: string) => ['grammar', 'vocabulary', 'kanji', 'myvocab'].includes(tab) || ['/bunpo', '/tango', '/kanji', '/tu-cua-toi'].some((p) => pathname.startsWith(p)),
-    },
-    {
-      id: 'roadmap',
-      path: '/lo-trinh',
-      label: 'Lộ trình',
-      icon: Route,
-      checkActive: (tab: string, pathname: string) => tab === 'roadmap' || pathname.startsWith('/lo-trinh'),
     },
     {
       id: 'profile',

@@ -8,7 +8,6 @@ const COMMANDS: [string, string, string][] = [
   ['Từ vựng', '/tango', 'vocabulary tango'],
   ['Kanji', '/kanji', 'kanji hán tự'],
   ['Luyện thi JLPT', '/jlpt', 'jlpt exam thi đề'],
-  ['Lộ trình', '/lo-trinh', 'roadmap lo trinh'],
   ['Đọc hiểu', '/doc-hieu', 'reading doc hieu'],
   ['Shadowing', '/shadowing', 'shadowing nghe'],
   ['Nghe chép', '/nghe-chep', 'nghe chep dictation dien tu listening'],

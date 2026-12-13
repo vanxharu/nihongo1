@@ -59,7 +59,6 @@ const TopupPage = lazyWithRetry(() => import('./components/upgrade/TopupPage'));
 const AffiliatePage = lazyWithRetry(() => import('./components/upgrade/AffiliatePage'));
 import { VipGate } from './components/upgrade/VipGate';
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
-const JlptRoadmapView = lazyWithRetry(() => import('./components/roadmap/JlptRoadmapView'));
 const AchievementsView = lazyWithRetry(() => import('./components/achievements/AchievementsView'));
 const LeaderboardPage = lazyWithRetry(() => import('./components/leaderboard/LeaderboardPage'));
 const MobilePracticeHub = lazyWithRetry(() => import('./components/mobile/MobilePracticeHub'));
@@ -758,17 +757,8 @@ export default function App() {
       <Route path="/jlpt/:level/kanji" element={<RoadmapKanjiWrapper />} />
       <Route path="/jlpt/:level/reading" element={<ReadingExam />} />
 
-      {/* 7. Lộ trình học tập */}
-      <Route 
-        path="/lo-trinh" 
-        element={
-          <JlptRoadmapView
-            userProfile={activeProfile}
-            updateProfile={updateProfile}
-            onEarnXp={handleEarnXp}
-          />
-        } 
-      />
+      {/* 7. Lộ trình học tập: đã gỡ khỏi giao diện, link cũ về trang chủ. Dữ liệu tiến độ (studyRoadmap) vẫn giữ nguyên. */}
+      <Route path="/lo-trinh/*" element={<Navigate to="/" replace />} />
 
       {/* 8. Đọc hiểu & Tin tức */}
       <Route path="/doc-hieu" element={<ReadingExam />} />
@@ -873,7 +863,7 @@ export default function App() {
       <Route path="/study-books" element={<Navigate to="/" replace />} />
       <Route path="/notebook" element={<Navigate to="/so-tay" replace />} />
       <Route path="/dictionary" element={<Navigate to="/tu-dien" replace />} />
-      <Route path="/roadmap" element={<Navigate to="/lo-trinh" replace />} />
+      <Route path="/roadmap" element={<Navigate to="/" replace />} />
       <Route path="/achievements" element={<Navigate to="/thanh-tich" replace />} />
       <Route path="/progress" element={<Navigate to="/" replace />} />
       <Route path="/tien-do" element={<Navigate to="/" replace />} />
