@@ -1,67 +1,29 @@
-import React, { lazy } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { handleOptionalChunkError, hardReload, isChunkLoadError, newBuildAvailable, reloadOnce, UPDATE_EVENT } from './chunkRecovery';
 
 /**
  * Robust lazy loading with automatic retry for dynamic imports.
  * Handles network hiccups, dev server restarts, and stale deployment chunks.
  */
-// Sau mỗi lần deploy, tab đang mở vẫn trỏ tới các file JS cũ (đã bị xoá) → lỗi tải module.
-// Phát hiện bản mới bằng cách so file index trong HTML hiện tại với file trang đang chạy.
-async function newBuildAvailable(): Promise<boolean> {
-  try {
-    const current = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/index-"]')?.getAttribute('src');
-    if (!current) return false;
-    const html = await (await fetch('/', { cache: 'no-store' })).text();
-    return !html.includes(current);
-  } catch { return false; }
-}
-const RELOAD_KEY = 'chunk-reload-at';
-function reloadOnceForNewBuild(): boolean {
-  try {
-    const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
-    if (Date.now() - last < 30000) return false; // vừa tải lại mà vẫn lỗi: không lặp vô hạn
-    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
-  } catch { /* storage bị chặn: vẫn tải lại một lần */ }
-  window.location.reload();
-  return true;
-}
-
 export function lazyWithRetry<T extends React.ComponentType<any>>(
   componentImport: () => Promise<{ default: T }>,
-  retries = 4,
+  retries = 3,
   interval = 800
 ): React.LazyExoticComponent<T> {
   return lazy(async () => {
-    let lastError: any = null;
+    let lastError: unknown = null;
     for (let i = 0; i < retries; i++) {
       try {
         return await componentImport();
       } catch (error) {
         lastError = error;
-        // Lỗi do bản deploy mới (không phải mạng chập chờn): tải lại trang ngay, khỏi chờ thử lại ~5 giây.
-        // Chỉ xảy ra lúc chuyển sang mục mới, nên không làm mất bài đang làm.
-        if (i === 0 && await newBuildAvailable() && reloadOnceForNewBuild()) return new Promise<never>(() => {});
-        if (i < retries - 1) {
-          await new Promise((resolve) => setTimeout(resolve, interval * (i + 1)));
-        }
+        // Sau mỗi lần deploy, tab đang mở vẫn trỏ tới các file JS cũ (đã bị xoá). Có bản mới thì nạp lại trang ngay:
+        // chỉ xảy ra lúc chuyển sang mục mới (mục đó không hiện được nếu không nạp lại), nên không làm mất bài đang làm.
+        if (i === 0 && isChunkLoadError(error) && await newBuildAvailable() && reloadOnce()) return new Promise<never>(() => {});
+        if (i < retries - 1) await new Promise((resolve) => setTimeout(resolve, interval * (i + 1)));
       }
     }
-
-    // Check if it is a dynamic import or chunk loading failure
-    const isChunkError = 
-      lastError instanceof Error && 
-      (lastError.message.includes('Failed to fetch dynamically imported module') ||
-       lastError.message.includes('Loading chunk') ||
-       lastError.message.includes('dynamically imported module') ||
-       lastError.message.includes('Importing a module script failed') ||
-       lastError.message.includes('error loading dynamically imported module'));
-    
-    // A stale chunk or a temporary network failure must not force a full-page
-    // refresh: the user may be halfway through an exercise or an exam.
-    // Let AppErrorBoundary show a manual retry button instead.
-    if (isChunkError) {
-      console.warn('[NIHON] Dynamic module failed after retries; waiting for user action.', lastError);
-    }
-
+    if (isChunkLoadError(lastError)) console.warn('[NIHON] Dynamic module failed after retries.', lastError);
     throw lastError;
   });
 }
@@ -70,11 +32,14 @@ export interface AppErrorBoundaryProps {
   children?: React.ReactNode;
   fallbackTitle?: string;
   onReset?: () => void;
+  /** Khung ngoài cùng: lỗi tải chunk thì tự nạp lại trang một lần (ứng dụng đã dừng hẳn, không còn gì để mất). */
+  autoRecover?: boolean;
 }
 
 export interface AppErrorBoundaryState {
   hasError: boolean;
   error: Error | null;
+  reloading?: boolean;
 }
 
 export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, AppErrorBoundaryState> {
@@ -90,37 +55,40 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, App
   override componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     (window as any).nihongoAppStarted?.();
     console.error('AppErrorBoundary caught an error:', error, errorInfo);
+    if (this.props.autoRecover && isChunkLoadError(error) && reloadOnce()) this.setState({ reloading: true });
   }
 
   handleRetry = () => {
-    this.setState({ hasError: false, error: null });
-    if (this.props.onReset) {
-      this.props.onReset();
-    }
-    if (typeof window !== 'undefined') {
-      if ((window as any).nihongoRefreshPage) (window as any).nihongoRefreshPage();
-      else window.location.reload();
-    }
+    this.setState({ reloading: true });
+    this.props.onReset?.();
+    // Nạp lại thật sự: bỏ qua index.html đã lưu, lấy bản mới nhất từ máy chủ.
+    void hardReload();
   };
 
   override render() {
     if (this.state.hasError) {
+      const stale = isChunkLoadError(this.state.error);
+      const { reloading } = this.state;
       return (
-        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center min-h-[400px]">
-          <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center text-2xl mb-4 shadow-lg">
-            ⚠️
+        <div role="alert" className="flex-1 flex flex-col items-center justify-center p-8 text-center min-h-[400px]">
+          <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-2xl mb-4 shadow-lg">
+            {reloading ? '🔄' : '⚠️'}
           </div>
-          <h3 className="text-lg font-bold text-slate-100 mb-2">
-            {this.props.fallbackTitle || 'Không thể tải mô-đun bài học'}
+          <h3 className="text-xl font-bold mb-2" style={{ color: 'var(--ui-ink, #283149)' }}>
+            {reloading ? 'Đang tải phiên bản mới…' : (this.props.fallbackTitle || 'Không thể tải mô-đun bài học')}
           </h3>
-          <p className="text-xs text-slate-400 max-w-md mb-6 leading-relaxed">
-            Đã có sự gián đoạn khi nạp tài nguyên dữ liệu đề thi / bài học. Bạn có thể bấm nút thử lại bên dưới để nạp lại ngay.
+          <p className="text-sm max-w-md mb-6 leading-relaxed" style={{ color: 'var(--ui-muted, #5f5a55)' }}>
+            {stale
+              ? 'Ứng dụng vừa được cập nhật nên trang đang mở cần nạp lại để lấy bản mới. Bấm nút bên dưới để tải lại.'
+              : 'Đã có sự gián đoạn khi nạp tài nguyên dữ liệu đề thi / bài học. Bạn có thể bấm nút thử lại bên dưới để nạp lại ngay.'}
           </p>
           <button
+            type="button"
             onClick={this.handleRetry}
-            className="px-5 py-2.5 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-500/25 transition-all cursor-pointer active:scale-95"
+            disabled={reloading}
+            className="px-5 py-2.5 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 disabled:opacity-70 text-white text-sm font-bold rounded-xl shadow-lg shadow-indigo-500/25 transition-all cursor-pointer active:scale-95"
           >
-            🔄 Tải Lại Mô-đun
+            {reloading ? 'Đang tải lại…' : '🔄 Tải lại trang'}
           </button>
         </div>
       );
@@ -128,4 +96,37 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, App
 
     return this.props.children;
   }
+}
+
+/** Khung cho phần phụ (toast, cửa sổ, nút chat…): lỗi thì ẩn phần đó, không làm sập cả ứng dụng. */
+class OptionalBoundary extends React.Component<{ children?: React.ReactNode }, { failed: boolean }> {
+  public override state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  override componentDidCatch(error: Error) {
+    console.warn('[NIHON] Optional widget failed to load:', error);
+    void handleOptionalChunkError(error);
+  }
+  override render() { return this.state.failed ? null : this.props.children; }
+}
+
+export function OptionalChunk({ children }: { children?: React.ReactNode }) {
+  return <OptionalBoundary><Suspense fallback={null}>{children}</Suspense></OptionalBoundary>;
+}
+
+/** Banner nhỏ khi phát hiện bản cập nhật mới: người dùng tự bấm tải lại, không mất bài đang làm. */
+export function UpdateAvailableBanner() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const on = () => setShow(true);
+    window.addEventListener(UPDATE_EVENT, on);
+    return () => window.removeEventListener(UPDATE_EVENT, on);
+  }, []);
+  if (!show) return null;
+  return (
+    <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-[5.5rem] xl:bottom-6 z-[140] flex items-center gap-3 rounded-2xl bg-[#283149] text-white px-4 py-3 shadow-2xl text-sm max-w-[92vw]">
+      <span>Đã có phiên bản mới của ứng dụng.</span>
+      <button type="button" onClick={() => void hardReload()} className="shrink-0 rounded-lg bg-[#E89A3C] hover:bg-[#D48628] px-3 py-1.5 font-bold cursor-pointer">Tải lại</button>
+      <button type="button" aria-label="Để sau" onClick={() => setShow(false)} className="shrink-0 text-slate-300 hover:text-white cursor-pointer">✕</button>
+    </div>
+  );
 }

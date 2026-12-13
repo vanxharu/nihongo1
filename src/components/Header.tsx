@@ -5,7 +5,8 @@
 
 import { TARGET_CHOICES, targetChoice, targetLabel, targetPatch, type TargetChoice } from '../utils/studyTarget';
 import { createPortal } from 'react-dom';
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect } from 'react';
+import { lazyWithRetry, OptionalChunk } from '../utils/lazyWithRetry';
 import { Link, useLocation } from 'react-router-dom';
 import { User, LogIn, ChevronRight, ChevronDown, ChevronLeft, RefreshCw, Trophy, Settings, Menu, Volume2, VolumeX, TrendingUp, BookOpen, CheckCircle2, Bell, Monitor, Flame, Shield, LogOut, X } from 'lucide-react';
 import { UserProfile } from '../types';
@@ -14,10 +15,10 @@ import { motion } from 'motion/react';
 import { isSoundEnabled, setSoundEnabled } from '../utils/audio';
 import JpStudyLogo from './JpStudyLogo';
 // Lazy: the settings modal pulls notifications.ts and the Japanese dictionaries (~450 KB of source).
-const NotificationSettingsModal = lazy(() => import('./NotificationSettingsModal'));
+const NotificationSettingsModal = lazyWithRetry(() => import('./NotificationSettingsModal'));
 // Opened from menu buttons only: keep them out of the startup bundle.
-const AIConfigModal = lazy(() => import('./AIConfigModal'));
-const PwaInstallPrompt = lazy(() => import('./PwaInstallPrompt'));
+const AIConfigModal = lazyWithRetry(() => import('./AIConfigModal'));
+const PwaInstallPrompt = lazyWithRetry(() => import('./PwaInstallPrompt'));
 import ConfirmModal from './ConfirmModal';
 import LevelProgressBar from './LevelProgressBar';
 import UserAvatar from './UserAvatar';
@@ -464,27 +465,27 @@ export default function Header({
 
       {/* Notification Settings Modal */}
       {isNotificationModalOpen && (
-        <Suspense fallback={null}>
+        <OptionalChunk>
           <NotificationSettingsModal
             isOpen={isNotificationModalOpen}
             onClose={() => setIsNotificationModalOpen(false)}
           />
-        </Suspense>
+        </OptionalChunk>
       )}
 
       {/* AI Central Configuration Modal */}
       {isAiConfigModalOpen && (
-        <Suspense fallback={null}>
+        <OptionalChunk>
           <AIConfigModal
             isOpen={isAiConfigModalOpen}
             onClose={() => setIsAiConfigModalOpen(false)}
           />
-        </Suspense>
+        </OptionalChunk>
       )}
 
       {/* PWA Install Guide Modal */}
       {isPwaModalOpen && (
-        <Suspense fallback={null}><PwaInstallPrompt onDismiss={() => setIsPwaModalOpen(false)} /></Suspense>
+        <OptionalChunk><PwaInstallPrompt onDismiss={() => setIsPwaModalOpen(false)} /></OptionalChunk>
       )}
 
       <ConfirmModal

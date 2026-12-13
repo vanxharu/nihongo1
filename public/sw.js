@@ -801,13 +801,16 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin ||
       request.destination === 'audio' || request.destination === 'video' || /\.(?:mp3|m4a|wav|ogg|mp4)$/i.test(url.pathname) ||
       /^\/(?:api|__|@|src|node_modules|shadowing-alignments|shadowing-prepared)(?:\/|$)/.test(url.pathname)) return;
+  // Trang tự kiểm tra bản mới (fetch no-store) phải đi thẳng ra mạng, không nhận bản đã lưu.
+  if (request.cache === 'no-store' || request.cache === 'reload') return;
   const navigation = request.mode === 'navigate';
+  const htmlShell = url.pathname === '/' || url.pathname === '/index.html';
   const asset = /\.(?:js|mjs|css)$/.test(url.pathname);
   const valid = response => response && response.ok && (!asset ||
     (url.pathname.endsWith('.css') ? /text\/css/i : /(?:javascript|ecmascript)/i).test(response.headers.get('content-type') || ''));
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME).catch(() => null);
-    if (navigation) {
+    if (navigation || htmlShell) {
       try {
         const response = await fetch(request, { cache: 'no-cache' });
         if (!response.ok || !/text\/html/i.test(response.headers.get('content-type') || '')) return response;
