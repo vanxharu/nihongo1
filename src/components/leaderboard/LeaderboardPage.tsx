@@ -28,7 +28,7 @@ function countdown(endsAt: string | null) {
 }
 
 function rewardLine(tab: BoardTab, rewards: BoardResponse['rewards']) {
-  if (tab === 'week') return `Top 1-3 cuối tuần nhận ${rewards.week.join('/')} EXP khả dụng`;
+  if (tab === 'week') return `Top 1-3 cuối tuần nhận ${rewards.week.join('/')} EXP`;
   if (tab === 'month') return `Top 1-3 cuối tháng nhận ${rewards.month.join('/')} ngày VIP`;
   return 'Top 1-3 có huy hiệu vàng, bạc, đồng';
 }
@@ -82,7 +82,7 @@ export default function LeaderboardPage({ userProfile, onOpenAuth }: { userProfi
           <Gift className="w-6 h-6 text-yellow-500 shrink-0" />
           <div className="flex-1 text-sm">
             <p className="font-bold">Chúc mừng! Bạn đạt hạng {reward.rank} {reward.kind === 'week' ? 'tuần' : 'tháng'} {reward.period}.</p>
-            <p className="text-[color:var(--ui-muted)]">{reward.points ? `Đã cộng ${fmt(reward.points)} EXP khả dụng vào tài khoản.` : `Đã cộng ${reward.vipDays} ngày VIP.`}</p>
+            <p className="text-[color:var(--ui-muted)]">{reward.points ? `Đã cộng ${fmt(reward.points)} EXP vào tài khoản.` : `Đã cộng ${reward.vipDays} ngày VIP.`}</p>
           </div>
           <button type="button" onClick={dismissReward} className="text-xs font-bold px-3 py-1.5 rounded-full bg-[color:var(--ui-accent)] text-[color:var(--ui-on-primary)]">Tuyệt!</button>
         </div>

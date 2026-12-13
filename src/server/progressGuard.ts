@@ -9,11 +9,14 @@ const parseDays = (v: unknown): string[] => { try { const a = typeof v === 'stri
 
 export function guardProgress(
   stored: { xp?: number; coins?: number; studyDays?: unknown; xpToday?: { d?: string; n?: number } },
-  incoming: { xp?: number; studyDays?: unknown },
+  incoming: { xp?: number; xpGain?: number; studyDays?: unknown },
   today: string,
 ) {
   const out: { xp?: number; studyDays?: string[]; xpToday?: { d: string; n: number } } = {};
   const baseXp = Number(stored.xp) || 0;
+  // Client gửi số EXP vừa học (xpGain) thì cộng vào số trên máy chủ, nên lần mua gợi ý hay thưởng máy chủ vừa cộng
+  // không bị một lần lưu với số cũ ghi đè. Chỉ gửi xp (không có xpGain) = đặt hẳn số đó (ví dụ đặt lại tiến độ).
+  if (typeof incoming.xpGain === 'number' && Number.isFinite(incoming.xpGain)) incoming = { ...incoming, xp: baseXp + Math.max(0, incoming.xpGain) };
   const usedToday = stored.xpToday?.d === today ? Number(stored.xpToday.n) || 0 : 0;
   if (typeof incoming.xp === 'number') {
     const gain = Math.min(Math.max(0, incoming.xp - baseXp), MAX_XP_PER_SAVE, Math.max(0, MAX_XP_PER_DAY - usedToday));
@@ -30,18 +33,18 @@ export function guardProgress(
 }
 
 /**
- * EXP khả dụng (xpPoints, tiêu trong cửa hàng) chỉ do máy chủ cộng: mọi XP vừa được guardProgress chấp nhận,
- * cộng thưởng mốc (đủ 50 XP/ngày, cấp mới — mỗi cấp chỉ một lần kể cả sau khi đặt lại tiến độ, chuỗi tròn 7/30 ngày,
- * một ngày lộ trình mới hoàn thành, tối đa một lần mỗi ngày). Tổng XP (level) không bao giờ bị trừ khi mua đồ.
- * Học bài không còn thưởng Yên: Yên (coins) chỉ có khi nạp tiền.
+ * EXP là một số duy nhất (xp): học được bao nhiêu cộng bấy nhiêu (guardProgress), máy chủ cộng thêm thưởng mốc
+ * (đủ 50 EXP/ngày, cấp mới — mỗi cấp chỉ một lần kể cả sau khi tụt cấp hay đặt lại tiến độ, chuỗi tròn 7/30 ngày,
+ * một ngày lộ trình mới hoàn thành, tối đa một lần mỗi ngày). Mua gợi ý trừ thẳng vào xp nên level có thể giảm.
+ * Học bài không thưởng Yên: Yên (coins) chỉ có khi nạp tiền.
  */
 export function earnedPoints(
-  stored: { xp?: number; xpPoints?: number; studyDays?: unknown; xpToday?: { d?: string; n?: number }; yenLevel?: number; yenRoadmapDay?: string },
+  stored: { xp?: number; studyDays?: unknown; xpToday?: { d?: string; n?: number }; yenLevel?: number; yenRoadmapDay?: string },
   accepted: { xp?: number; studyDays?: string[]; xpToday?: { d: string; n: number } },
   today: string,
   roadmap?: { checkpoint: boolean } | null,
 ) {
-  const out: { xpPoints?: number; yenLevel?: number; yenRoadmapDay?: string } = {};
+  const out: { xp?: number; yenLevel?: number; yenRoadmapDay?: string } = {};
   const storedXp = Number(stored.xp) || 0;
   const before = stored.xpToday?.d === today ? Number(stored.xpToday.n) || 0 : 0;
   const goal = before < 50 && (accepted.xpToday?.n ?? before) >= 50;
@@ -50,23 +53,31 @@ export function earnedPoints(
   if (rewardedLevel !== stored.yenLevel || level > rewardedLevel) out.yenLevel = Math.max(level, rewardedLevel);
   const oldStreak = computeStreak(parseDays(stored.studyDays), today);
   const newStreak = accepted.studyDays ? computeStreak(accepted.studyDays, today) : oldStreak;
-  let gain = Math.max(0, (accepted.xp ?? storedXp) - storedXp)
-    + pointReward({ goal, levelFrom: rewardedLevel, levelTo: level, streak: newStreak > oldStreak ? newStreak : 0 });
-  if (roadmap && stored.yenRoadmapDay !== today) { gain += roadmapReward(roadmap.checkpoint); out.yenRoadmapDay = today; }
-  if (gain) out.xpPoints = (Number(stored.xpPoints) || 0) + gain;
+  let bonus = pointReward({ goal, levelFrom: rewardedLevel, levelTo: level, streak: newStreak > oldStreak ? newStreak : 0 });
+  if (roadmap && stored.yenRoadmapDay !== today) { bonus += roadmapReward(roadmap.checkpoint); out.yenRoadmapDay = today; }
+  if (bonus) out.xp = Math.min(10_000_000, (accepted.xp ?? storedXp) + bonus);
   return out;
 }
 
-/** Ví cũ: Yên thưởng (không đến từ nạp tiền) đổi sang EXP khả dụng theo tỉ lệ này khi chuyển sang ví mới. */
+/** Ví cũ: Yên thưởng (không đến từ nạp tiền) đổi sang EXP theo tỉ lệ này khi chuyển sang ví mới. */
 export const LEGACY_YEN_TO_POINTS = 5;
 /**
  * Chuyển ví một lần: paidYen = tổng các giao dịch trong sổ ví (nạp +, mua VIP −, admin ±), kẹp trong [0, coins].
- * Phần còn lại là Yên thưởng cũ, đổi sang EXP khả dụng. Không có sổ thì coi toàn bộ là Yên thưởng.
+ * Phần còn lại là Yên thưởng cũ, đổi sang EXP (cộng vào xp). Không có sổ thì coi toàn bộ là Yên thưởng.
  */
-export function migrateWallet(stored: { coins?: number; xpPoints?: number }, ledgerSumYen: number) {
+export function migrateWallet(stored: { coins?: number; xp?: number }, ledgerSumYen: number) {
   const coins = Math.max(0, Number(stored.coins) || 0);
   const paid = Math.min(coins, Math.max(0, Math.round(ledgerSumYen) || 0));
-  return { coins: paid, xpPoints: (Number(stored.xpPoints) || 0) + (coins - paid) * LEGACY_YEN_TO_POINTS, walletV2: true };
+  return { coins: paid, xp: Math.min(10_000_000, (Number(stored.xp) || 0) + (coins - paid) * LEGACY_YEN_TO_POINTS), walletV2: true };
+}
+
+/**
+ * Gộp XP và EXP (một lần): EXP khả dụng cũ (xpPoints) cộng vào xp, từ nay chỉ còn một số EXP.
+ * Đánh dấu các cấp vừa đạt nhờ gộp là đã thưởng, để không nhận thưởng lên cấp cho phần cộng dồn này.
+ */
+export function mergeExp(stored: { xp?: number; xpPoints?: number; yenLevel?: number }) {
+  const xp = Math.min(10_000_000, Math.max(0, Number(stored.xp) || 0) + Math.max(0, Number(stored.xpPoints) || 0));
+  return { xp, xpPoints: 0, yenLevel: Math.max(Number(stored.yenLevel) || 0, getPlayerLevelInfo(xp).level), expMerged: true };
 }
 
 /** Ngày lộ trình vừa hoàn thành lần đầu (so với bản đã lưu); checkpoint = ngày cuối một trong 6 chặng. */

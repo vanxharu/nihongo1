@@ -378,10 +378,10 @@ export const GrammarPointDetailView: React.FC<GrammarPointDetailViewProps> = ({
 
       {/* Bottom Next Link */}
       {onCompleteReading && <div className="pt-4 border-t border-[#21262d] text-center space-y-2">
-        <AnimatedButton type="button" disabled={readingSeconds < 30 || !!readingReward} onClick={() => setReadingReward(onCompleteReading() ? 'Đã hoàn thành đọc bài · +5 XP' : 'Bạn đã nhận XP cho mẫu này hôm nay.')} className="px-5 py-3 rounded-xl bg-amber-500/15 text-amber-400 font-bold text-sm disabled:opacity-50">
-          {readingReward || (readingSeconds < 30 ? `Đọc cấu trúc và ví dụ · ${30 - readingSeconds}s` : 'Đã đọc và hiểu · Nhận 5 XP')}
+        <AnimatedButton type="button" disabled={readingSeconds < 30 || !!readingReward} onClick={() => setReadingReward(onCompleteReading() ? 'Đã hoàn thành đọc bài · +5 EXP' : 'Bạn đã nhận EXP cho mẫu này hôm nay.')} className="px-5 py-3 rounded-xl bg-amber-500/15 text-amber-400 font-bold text-sm disabled:opacity-50">
+          {readingReward || (readingSeconds < 30 ? `Đọc cấu trúc và ví dụ · ${30 - readingSeconds}s` : 'Đã đọc và hiểu · Nhận 5 EXP')}
         </AnimatedButton>
-        <p className="text-xs text-slate-400">Mỗi mẫu nhận XP một lần mỗi ngày. Làm bài tập để luyện chắc hơn.</p>
+        <p className="text-xs text-slate-400">Mỗi mẫu nhận EXP một lần mỗi ngày. Làm bài tập để luyện chắc hơn.</p>
       </div>}
       {nextGrammar && onSelectNextGrammar && (
         <div className="flex justify-end pt-4 border-t border-[#21262d]">

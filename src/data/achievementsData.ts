@@ -110,7 +110,7 @@ const tracks: {
     category: "milestone",
     categoryName: "Kinh nghiệm",
     thresholds: [100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000],
-    unit: "XP tích lũy",
+    unit: "EXP tích lũy",
   },
 ];
 const ranks = [

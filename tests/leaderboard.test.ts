@@ -69,7 +69,7 @@ test('Telegram notice lists each winner with rank, score and reward', () => {
     ] },
     { id: 'month-2026-12', kind: 'month', period: '2026-12', winners: [] },
   ]);
-  assert.equal(lines['Tuần 2026-W50'], '\n#1 Văn (v@x.com): 1.200 EXP → +500 EXP khả dụng\n#2 Lan: 800 EXP → +300 EXP khả dụng');
+  assert.equal(lines['Tuần 2026-W50'], '\n#1 Văn (v@x.com): 1.200 EXP → +500 EXP\n#2 Lan: 800 EXP → +300 EXP');
   assert.equal(lines['Tháng 2026-12'], 'không có ai có điểm, không phát thưởng');
   assert.equal(rewardText('month', 3), '+3 ngày VIP');
   assert.ok(FIRST_WEEK <= '2026-W50' && FIRST_MONTH === '2026-12');

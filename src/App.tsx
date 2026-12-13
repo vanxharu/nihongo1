@@ -325,8 +325,9 @@ export default function App() {
       // Merge into the latest profile, not this render's copy: two updates in a row (XP, then the
       // exam result) used to overwrite each other, so guests lost their XP and study day.
       const key = user ? LOCAL_STORAGE_KEY : GUEST_STORAGE_KEY;
+      const { xpGain: _gain, ...fields } = updatedFields;
       setUserProfile(prev => {
-        const next = { ...prev, ...updatedFields };
+        const next = { ...prev, ...fields };
         try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* storage full/blocked: keep in-memory only */ }
         return next;
       });
@@ -559,22 +560,23 @@ export default function App() {
     const newLevelInfo = getPlayerLevelInfo(newXpTotal);
     const isLevelUp = newLevelInfo.level > oldLevelInfo.level;
 
-    // Học bài không thưởng Yên. EXP khả dụng (xpPoints) do máy chủ cộng; ở đây chỉ tính để báo cho người học.
+    // Học bài không thưởng Yên. Thưởng lên cấp do máy chủ cộng vào EXP; ở đây chỉ tính để báo cho người học.
     const levelBonus = pointReward({ goal: false, levelFrom: oldLevelInfo.level, levelTo: newLevelInfo.level, streak: 0 });
     const updatedFields = {
       xp: newXpTotal,
+      xpGain: totalXp, // máy chủ cộng vào số EXP đang lưu (đã trừ gợi ý, cộng thưởng)
       studyDays: updatedStudyDays,
       streak: updatedStreak,
     };
 
-    latestProfileRef.current = { ...base, ...updatedFields };
+    latestProfileRef.current = { ...base, xp: newXpTotal, studyDays: updatedStudyDays, streak: updatedStreak };
     await updateProfile(updatedFields);
 
     if (isLevelUp || justCompleted) playMilestoneChime();
     const message = isLevelUp
       ? `Lên cấp ${newLevelInfo.level}! Poko mở tiệc mochi 🍡`
-      : justCompleted ? 'Đủ 50 XP hôm nay! Poko vỗ cánh ăn mừng 🐧'
-      : bonusXp > 0 ? `Có thêm ${bonusXp} XP thưởng chuỗi ngày! 🐧` : '';
+      : justCompleted ? 'Đủ 50 EXP hôm nay! Poko vỗ cánh ăn mừng 🐧'
+      : bonusXp > 0 ? `Có thêm ${bonusXp} EXP thưởng chuỗi ngày! 🐧` : '';
     if (isLevelUp) {
       if (user) toast(`Lên Lv ${newLevelInfo.level}! +${levelBonus} EXP thưởng ✨`);
       setTimeout(() => celebrationRef.current?.triggerCelebration(), 300);

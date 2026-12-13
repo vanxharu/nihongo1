@@ -215,11 +215,11 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
           <div className="flex flex-col gap-1.5 px-3 py-2 rounded-xl"
             style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
             <div className="flex items-center justify-between gap-2 min-w-0">
-              {/* Learning XP */}
-              <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap" title={`${(userProfile?.xp || 0).toLocaleString('vi-VN')} XP`}>
+              {/* EXP: một số duy nhất (tính level, mua gợi ý trừ vào đây) */}
+              <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap" title={`${(userProfile?.xp || 0).toLocaleString('vi-VN')} EXP`}>
                 <Award size={14} className="text-amber-400 shrink-0" />
                 <span className="text-[13px] font-bold text-amber-300 tabular-nums">{compactNumber(userProfile?.xp || 0)}</span>
-                <span className="text-[11px] text-slate-500">XP</span>
+                <span className="text-[11px] text-slate-500">EXP</span>
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
@@ -240,8 +240,8 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
               </div>
             </div>
 
-            {/* Ví: Yên + EXP khả dụng, hàng riêng để không chen chúc */}
-            {userProfile?.uid && <WalletChip compact yen={userProfile.coins} points={userProfile.xpPoints} className="self-start" />}
+            {/* Ví Yên, hàng riêng để không chen chúc */}
+            {userProfile?.uid && <WalletChip compact yen={userProfile.coins} className="self-start" />}
           </div>
         </div>
       </aside>
