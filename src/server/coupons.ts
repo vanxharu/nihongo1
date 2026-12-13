@@ -113,6 +113,7 @@ export function registerCoupons(app: Express) {
     const ref = coupons().doc(normalizeCode(req.params.code));
     const patch: Record<string, unknown> = {};
     if (typeof req.body?.active === 'boolean') patch.active = req.body.active;
+    if (typeof req.body?.announce === 'boolean') patch.announce = req.body.announce;
     if ('maxUses' in (req.body || {})) {
       const m = req.body.maxUses === null || req.body.maxUses === '' ? null : Math.round(Number(req.body.maxUses));
       if (m !== null && !(m >= 1)) return fail(res, 400, 'Tổng lượt từ 1 trở lên.');

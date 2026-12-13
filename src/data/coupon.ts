@@ -20,6 +20,8 @@ export type Coupon = {
   expiresAt?: string | null;
   /** Chỉ tài khoản chưa từng có VIP. */
   newUsersOnly?: boolean;
+  /** Gửi mail tự động cho học viên khi mã sắp hết suất (cần maxUses). */
+  announce?: boolean;
   active?: boolean;
   note?: string;
   createdAt?: string;
@@ -91,7 +93,7 @@ export function parseCouponInput(b: any, now = new Date()): { coupon: Coupon } |
     if (!Number.isFinite(d.getTime()) || d.getTime() <= now.getTime()) return { error: 'Hạn dùng phải ở tương lai.' };
     expiresAt = d.toISOString();
   }
-  const c: Coupon = { code, kind, maxUses, used: 0, expiresAt, newUsersOnly: b?.newUsersOnly === true, active: true, note: String(b?.note || '').trim().slice(0, 200) };
+  const c: Coupon = { code, kind, maxUses, used: 0, expiresAt, newUsersOnly: b?.newUsersOnly === true, ...(b?.announce === true && { announce: true }), active: true, note: String(b?.note || '').trim().slice(0, 200) };
   if (kind === 'discount') {
     const percent = int(b?.percent), amountVnd = int(b?.amountVnd);
     if (percent) { if (percent < 1 || percent > 90) return { error: 'Giảm từ 1% đến 90%.' }; c.percent = percent; }

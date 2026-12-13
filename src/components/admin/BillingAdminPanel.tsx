@@ -29,6 +29,20 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
     if (now) { const d = new Date(now.until); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); setSale({ percent: now.percent, until: d.toISOString().slice(0, 16) }); }
   };
   useEffect(() => { if (section === 'promo') void loadSale(); }, [section]);
+  // Mail khuyến mãi tự động: mở đợt giảm giá, đếm ngược trước giờ kết thúc, mã coupon sắp hết suất.
+  const [auto, setAuto] = useState<{ saleStart: boolean; saleHours: string; coupon: boolean; couponLeft: number } | null>(null);
+  useEffect(() => {
+    if (section !== 'promo') return;
+    void billing('/api/admin/promo-mail').then(r => { if (r.success) setAuto({ ...r.settings, saleHours: r.settings.saleHours.join(', ') }); });
+  }, [section]);
+  const saveAuto = async () => {
+    if (!auto) return;
+    setBusy('auto');
+    const r = await billing('/api/admin/promo-mail', { ...auto, saleHours: auto.saleHours });
+    setBusy('');
+    if (r.success) setAuto({ ...r.settings, saleHours: r.settings.saleHours.join(', ') });
+    toast(r.success ? 'Đã lưu mail khuyến mãi tự động' : r.error || 'Lỗi');
+  };
   // Đổi % hoặc hạn giảm giá: tiêu đề và nội dung mail khuyến mãi tự điền lại; admin vẫn sửa tay được sau đó.
   useEffect(() => { const d = new Date(sale.until); if (!isNaN(d.getTime())) setPromo(salePromoText(sale.percent, d.toISOString())); }, [sale.percent, sale.until]);
   const saveSale = async (off: boolean) => {
@@ -101,7 +115,7 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
       {section === 'promo' && (
         <div className="bg-white rounded-xl border border-slate-100 p-3 space-y-2">
           <div className="font-bold text-sm">Giảm giá VIP</div>
-          <p className="text-[11px] text-slate-500">Bật để trang Nâng cấp hiện giá giảm và tính tiền theo giá giảm cho mọi gói, tự hết lúc kết thúc. Sau đó gửi mẫu "Giảm giá VIP" ở tab Mẫu mail (nút Gửi ngay): mail tự điền %, giờ hết hạn và bảng giá.</p>
+          <p className="text-[11px] text-slate-500">Bật để trang Nâng cấp hiện giá giảm và tính tiền theo giá giảm cho mọi gói, tự hết lúc kết thúc. Mail mở bán và đếm ngược tự gửi theo phần Mail tự động bên dưới; vẫn có thể gửi tay mẫu "Giảm giá VIP" ở tab Mẫu mail.</p>
           <p className="text-xs font-bold" style={{ color: saleNow ? '#b45309' : '#64748b' }}>{saleNow ? `Đang giảm ${saleNow.percent}% đến ${new Date(saleNow.until).toLocaleString('vi-VN')}` : 'Không có đợt giảm giá nào đang chạy.'}</p>
           <div className="flex flex-wrap gap-2 items-center text-sm">
             <label>Giảm <input type="number" min={1} max={90} value={sale.percent} onChange={e => setSale({ ...sale, percent: Number(e.target.value) || 0 })} className="w-16 px-2 py-1 border border-slate-200 rounded-lg" /> %</label>
@@ -109,6 +123,17 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
             <button type="button" disabled={!!busy || !sale.until} onClick={() => saveSale(false)} className={`${btn} bg-amber-500 text-white`}>Bật giảm giá</button>
             {saleNow && <button type="button" disabled={!!busy} onClick={() => saveSale(true)} className={`${btn} bg-slate-100`}>Tắt</button>}
           </div>
+          <hr className="border-slate-100" />
+          <div className="font-bold text-sm">Mail tự động</div>
+          <p className="text-[11px] text-slate-500">Gửi theo giờ thật của đợt giảm giá và số suất thật của mã, kiểm mỗi giờ. Mỗi học viên nhận mỗi mốc đúng một lần, bỏ qua ai đã huỷ nhận mail và VIP trọn đời. Kết quả từng đợt báo qua Telegram. Sửa nội dung ở tab Mẫu mail (nhóm Khuyến mãi).</p>
+          {auto ? (
+            <div className="space-y-1.5 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={auto.saleStart} onChange={e => setAuto({ ...auto, saleStart: e.target.checked })} /> Mail khi vừa bật đợt giảm giá</label>
+              <label className="flex flex-wrap items-center gap-2">Đếm ngược: gửi khi còn <input value={auto.saleHours} onChange={e => setAuto({ ...auto, saleHours: e.target.value })} placeholder="24, 3" className="w-24 px-2 py-1 border border-slate-200 rounded-lg" /> giờ <span className="text-[11px] text-slate-400">(cách nhau dấu phẩy, để trống = tắt)</span></label>
+              <label className="flex flex-wrap items-center gap-2"><input type="checkbox" checked={auto.coupon} onChange={e => setAuto({ ...auto, coupon: e.target.checked })} /> Mail khi mã coupon còn ≤ <input type="number" min={1} value={auto.couponLeft} onChange={e => setAuto({ ...auto, couponLeft: Number(e.target.value) || 1 })} className="w-20 px-2 py-1 border border-slate-200 rounded-lg" /> suất <span className="text-[11px] text-slate-400">(chỉ mã đã bật "Báo hết suất" ở tab Coupon)</span></label>
+              <button type="button" disabled={!!busy} onClick={saveAuto} className={`${btn} bg-indigo-600 text-white`}>{busy === 'auto' ? 'Đang lưu…' : 'Lưu mail tự động'}</button>
+            </div>
+          ) : <p className="text-xs text-slate-400">Đang tải…</p>}
           <hr className="border-slate-100" />
           <p className="text-[11px] text-slate-500">Tiêu đề và nội dung tự điền theo % giảm và hạn ở trên (đổi % hoặc hạn là điền lại), bạn sửa tay thoải mái trước khi gửi. Nội dung điền vào mẫu "Khuyến mãi" (sửa khung, ngôn ngữ, nút bấm ở tab Mẫu mail) qua biến {'{subject}'} và {'{content}'}. Dùng được {'{user}'}, {'{balance}'} ngay trong nội dung mẫu. Mỗi lần bấm gửi tối đa 300 mail; còn nữa thì bấm "Gửi tiếp".</p>
           <input value={promo.subject} onChange={e => setPromo({ ...promo, subject: e.target.value })} placeholder="Tiêu đề, vd: Giảm 30% gói VIP năm" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" maxLength={150} />
