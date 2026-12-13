@@ -180,7 +180,7 @@ export function getRoutePageTitle(pathname: string): { title: string; subtitle?:
   const cleanPath = pathname.split('?')[0].replace(/\/$/, '') || '/';
 
   if (cleanPath === '/') {
-    return { title: 'Trung tâm Luyện tập', subtitle: 'Luyện tập tổng hợp hàng ngày' };
+    return { title: 'Trang chủ', subtitle: 'Bảng tin và nhật ký học' };
   }
   if (cleanPath.startsWith('/bunpo')) {
     return { title: 'Ngữ pháp (文法)', subtitle: 'Ngữ pháp JLPT đầy đủ' };

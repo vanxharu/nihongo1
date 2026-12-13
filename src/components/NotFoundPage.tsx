@@ -50,7 +50,7 @@ export default function NotFoundPage() {
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-[#E89A3C] to-[#E64556] text-white font-extrabold text-sm shadow-lg shadow-amber-950/40 hover:brightness-110 active:scale-98 transition-all"
           >
             <Home className="w-4 h-4" />
-            <span>Về Trung tâm Luyện tập</span>
+            <span>Về Trang chủ</span>
             <ArrowRight className="w-4 h-4 ml-1" />
           </Link>
         </div>
