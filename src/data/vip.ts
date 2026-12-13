@@ -2,17 +2,17 @@
 export type VipPlanId = 'month' | 'half' | 'year' | 'lifetime';
 export type VipPlan = { id: VipPlanId; label: string; priceVnd: number; days: number | 'lifetime' };
 export const VIP_PLANS: VipPlan[] = [
-  { id: 'month', label: '1 tháng', priceVnd: 20_000, days: 30 },
-  { id: 'half', label: '6 tháng', priceVnd: 100_000, days: 182 },
-  { id: 'year', label: '1 năm', priceVnd: 150_000, days: 365 },
-  { id: 'lifetime', label: 'Trọn đời', priceVnd: 500_000, days: 'lifetime' },
+  { id: 'month', label: '1 tháng', priceVnd: 49_000, days: 30 },
+  { id: 'half', label: '6 tháng', priceVnd: 239_000, days: 182 },
+  { id: 'year', label: '1 năm', priceVnd: 399_000, days: 365 },
+  { id: 'lifetime', label: 'Trọn đời', priceVnd: 999_000, days: 'lifetime' },
 ];
 export const VIP_PERKS = ['AI không giới hạn (user thường 10 lượt/ngày)', 'Đề thi JLPT', 'Kaiwa AI', 'Shadowing', 'Luyện dịch, Nghe chép, Kính ngữ không giới hạn (user thường 10 câu/ngày)'];
 export const FREE_AI_PER_DAY = 10;
 export const FREE_QUESTIONS_PER_DAY = 10;
 export const LIFETIME = '9999-12-31T00:00:00.000Z';
 export const TOPUP_MIN_VND = 10_000, TOPUP_MAX_VND = 10_000_000;
-export const TOPUP_PRESETS = [20_000, 50_000, 100_000, 150_000, 500_000];
+export const TOPUP_PRESETS = [49_000, 100_000, 239_000, 399_000, 999_000];
 // shortcut: ví lưu bằng Yên theo tỉ giá ngày; tỉ giá lệch giữa lúc nạp và lúc mua nên cho thiếu tối đa 3% giá gói. Bỏ khi ví chuyển sang lưu VND.
 export const PRICE_TOLERANCE = 0.03;
 

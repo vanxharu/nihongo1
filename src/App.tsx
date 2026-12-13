@@ -27,6 +27,7 @@ const PwaInstallPrompt = lazyWithRetry(() => import('./components/PwaInstallProm
 const SaveToNotebookModal = lazyWithRetry(() => import('./components/SaveToNotebookModal'));
 // Lazy: it pulls the furigana dictionary (~220 KB) and kanji data, not needed for the first paint.
 const VocabFloatingNotifier = lazyWithRetry(() => import('./components/VocabFloatingNotifier'));
+const ActivityToasts = lazyWithRetry(() => import('./components/ActivityToasts'));
 const SupportChat = lazyWithRetry(() => import('./components/SupportChat'));
 const VocabularyPractice = lazyWithRetry(() => import('./components/VocabularyPractice'));
 import NotFoundPage from './components/NotFoundPage';
@@ -979,6 +980,7 @@ export default function App() {
 
       <Suspense fallback={null}><SupportChat /></Suspense>
       <Toasts />
+      <Suspense fallback={null}><ActivityToasts /></Suspense>
       <ScreenRecorderResult />
       <YenShop />
       <RewardBurst />

@@ -4,12 +4,15 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './vipPricing.css';
 import { VIP_PLANS, VIP_PERKS, activeSale, salePlan, saleUntilText, type VipPlan, type VipSale } from '../../data/vip';
 
+const vnd = (n: number) => `${n.toLocaleString('vi-VN')} ₫`;
+// % tiết kiệm và giá quy ra tháng tự tính theo VIP_PLANS (so với mua lẻ từng tháng), đổi giá không phải sửa chữ.
+const priceOf = (id: VipPlan['id']) => VIP_PLANS.find(p => p.id === id)!.priceVnd;
+const savePct = (id: VipPlan['id'], months: number) => Math.round((1 - priceOf(id) / (priceOf('month') * months)) * 100);
 const GROUPS = [
   { id: 'short', label: 'Ngắn hạn', plans: ['month', 'half'] },
-  { id: 'long', label: 'Dài hạn', plans: ['year', 'lifetime'], badge: 'Tiết kiệm 38%' }, // 1 năm 150k so với 12 × 20k
+  { id: 'long', label: 'Dài hạn', plans: ['year', 'lifetime'], badge: `Tiết kiệm ${savePct('year', 12)}%` },
 ] as const;
-const vnd = (n: number) => `${n.toLocaleString('vi-VN')} ₫`;
-const DESC: Record<string, string> = { month: 'Dùng thử VIP 30 ngày', half: '182 ngày, rẻ hơn 17%', year: '365 ngày, chỉ 12.500 ₫/tháng', lifetime: 'Trả một lần, dùng mãi mãi' };
+const DESC: Record<string, string> = { month: 'Dùng thử VIP 30 ngày', half: `182 ngày, rẻ hơn ${savePct('half', 6)}%`, year: `365 ngày, chỉ ~${vnd(Math.round(priceOf('year') / 12 / 1000) * 1000)}/tháng`, lifetime: 'Trả một lần, dùng mãi mãi' };
 const NOTE: Record<string, string> = { month: '/ 30 ngày', half: '/ 6 tháng', year: '/ năm', lifetime: 'một lần' };
 const TAG: Record<string, string> = { year: 'Phổ biến', lifetime: 'Tốt nhất' };
 

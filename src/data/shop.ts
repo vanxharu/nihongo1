@@ -1,6 +1,6 @@
 // Cửa hàng: dùng chung cho client (hiển thị) và server (tính giá, trừ tiền).
 // Mỗi món có 2 giá: EXP khả dụng (kiếm từ học bài) hoặc Yên nạp. Giá Yên đặt bằng ₫ rồi quy ra Yên theo tỉ giá thật
-// (giống gói VIP), nên số ₫ người học trả cố định. Mọi món đều rẻ hơn VIP 1 tháng (20.000₫).
+// (giống gói VIP), nên số ₫ người học trả cố định. Mọi món đều rẻ hơn VIP 1 tháng (49.000₫).
 import { yenFromVnd } from './vip';
 
 export type CosmeticSlot = 'frame' | 'accent' | 'shiba';
