@@ -113,7 +113,7 @@ export default function ShibaAssistantFloating({
         const lines = SHIBA_FEEDBACK_LINES[feedbackKind].filter(line => line !== lastFeedbackLine.current[feedbackKind]);
         const line = lines[Math.floor(Math.random() * lines.length)];
         lastFeedbackLine.current[feedbackKind] = line;
-        setBubbleText(Date.now() - latestXp.current.time < 1200 && kind !== 'incorrect' ? `+${latestXp.current.amount} XP · ${line}` : line);
+        setBubbleText(Date.now() - latestXp.current.time < 1200 && kind !== 'incorrect' ? `+${latestXp.current.amount} EXP · ${line}` : line);
         feedbackTimer.current = setTimeout(() => { setFeedback(''); setIsDismissed(true); }, 2600);
       }, 250);
     };
@@ -128,7 +128,7 @@ export default function ShibaAssistantFloating({
       const line = lines[Math.floor(Math.random() * lines.length)];
       lastFeedbackLine.current.correct = line;
       setFeedback('xp'); setIsDismissed(false); setCurrentPose('celebration');
-      setBubbleText(`+${amount} XP · ${message || line}`);
+      setBubbleText(`+${amount} EXP · ${message || line}`);
       feedbackTimer.current = setTimeout(() => { setFeedback(''); setIsDismissed(true); }, 4200);
     };
     window.addEventListener('nihongo:xp-earned', handleXp);

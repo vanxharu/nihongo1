@@ -495,10 +495,11 @@ export interface UserProfile {
   avatar: string;
   targetLevel: JLPTLevel;
   selectedCurriculum?: 'minna' | 'tango';
-  xp: number;
+  xp: number; // EXP: số duy nhất, tính level; mua gợi ý trừ vào đây
   streak: number;
   coins: number; // Yên: chỉ có khi nạp tiền (máy chủ tính)
-  xpPoints?: number; // EXP khả dụng để tiêu trong cửa hàng (máy chủ tính; tổng xp để tính level không bị trừ)
+  /** Chỉ gửi lên máy chủ: số EXP vừa học được, máy chủ cộng vào xp đang lưu (không lưu vào hồ sơ). */
+  xpGain?: number;
   hints?: number; // lượt Gợi ý còn lại trong gói đã mua
   streakFreezes?: number;
   ownedItems?: string[]; // đồ trang trí đã mua

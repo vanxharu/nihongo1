@@ -362,7 +362,7 @@ export default function Header({
                 <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
                   <div className="h-full rounded-full bg-[#E89A3C]" style={{ width: `${levelInfo.progressPercent}%` }} />
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400 text-right">{levelInfo.xpInLevel}/{levelInfo.xpRequiredInLevel} XP tới Lv {levelInfo.level + 1}</div>
+                <div className="mt-1 text-[11px] text-slate-400 text-right">{levelInfo.xpInLevel}/{levelInfo.xpRequiredInLevel} EXP tới Lv {levelInfo.level + 1}</div>
               </div>
             </div>
             {!user && (

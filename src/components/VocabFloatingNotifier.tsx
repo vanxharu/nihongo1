@@ -241,7 +241,7 @@ export default function VocabFloatingNotifier({ onEarnXp }: VocabFloatingNotifie
                 borderRight: '1px solid #f1f5f9',
               }}
             >
-              {onEarnXp ? 'Đã nhớ ✓  +5 XP' : 'Đã nhớ ✓'}
+              {onEarnXp ? 'Đã nhớ ✓  +5 EXP' : 'Đã nhớ ✓'}
             </button>
             <button
               onClick={() => setActiveWord(null)}

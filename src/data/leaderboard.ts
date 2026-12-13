@@ -2,7 +2,7 @@
 export const BOARD_TABS = ['week', 'month', 'total', 'streak'] as const;
 export type BoardTab = typeof BOARD_TABS[number];
 export const BOARD_TAB_LABEL: Record<BoardTab, string> = { week: 'Tuần', month: 'Tháng', total: 'Tổng EXP', streak: 'Streak' };
-/** Thưởng cuối tuần cho top 1/2/3: EXP khả dụng (tiêu ở cửa hàng). */
+/** Thưởng cuối tuần cho top 1/2/3: EXP (tiêu ở cửa hàng). */
 export const WEEK_REWARD_POINTS = [500, 300, 200];
 /** Thưởng cuối tháng cho top 1/2/3: số ngày VIP được cộng thêm. */
 export const MONTH_REWARD_VIP_DAYS = [7, 5, 3];

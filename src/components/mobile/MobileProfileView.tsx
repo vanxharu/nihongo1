@@ -89,11 +89,11 @@ export default function MobileProfileView({
       <header className="profile-heading"><span>GÓC HỌC TẬP CỦA BẠN</span><h1>Cá nhân</h1><p>Nhìn lại hành trình, giữ nhịp học theo cách của bạn.</p></header>
       <section className="profile-identity">
         <UserAvatar avatar={userProfile.avatar} className="my-avatar profile-avatar" />
-        <div className="profile-identity-copy"><span className="profile-label">{user ? 'HỒ SƠ HỌC VIÊN' : 'HỒ SƠ TRÊN THIẾT BỊ'}</span><h2>{userProfile.name || user?.displayName || 'Bạn học tiếng Nhật'}</h2><p>Mục tiêu {userProfile.studyTrack === 'business' ? 'Công sở' : `JLPT ${targetLevel}`} <span>·</span> Cấp {levelInfo.level}</p>{user && <WalletChip compact yen={userProfile.coins} points={userProfile.xpPoints} className="mt-1" />}</div>
+        <div className="profile-identity-copy"><span className="profile-label">{user ? 'HỒ SƠ HỌC VIÊN' : 'HỒ SƠ TRÊN THIẾT BỊ'}</span><h2>{userProfile.name || user?.displayName || 'Bạn học tiếng Nhật'}</h2><p>Mục tiêu {userProfile.studyTrack === 'business' ? 'Công sở' : `JLPT ${targetLevel}`} <span>·</span> Cấp {levelInfo.level}</p>{user && <WalletChip compact yen={userProfile.coins} className="mt-1" />}</div>
         <AnimatedButton type="button" className="profile-edit" onClick={() => { setTempName(userProfile.name); setTempAvatar(userProfile.avatar || ''); setTempLevel(targetChoice({ ...userProfile, targetLevel })); setIsProfileModalOpen(true); }}>Sửa hồ sơ <ChevronRight size={16} /></AnimatedButton>
       </section>
       <div className="profile-grid">
-        <section className="profile-xp"><div className="profile-section-heading"><h2>Hành trình XP</h2><Award size={20} /></div><strong><SlidingNumber number={userProfile.xp || 0} initiallyStable thousandSeparator="." className="tabular-nums" /><small>XP</small></strong><p>{levelInfo.title}</p><div className="profile-meter" role="progressbar" aria-label="Tiến độ lên cấp" aria-valuenow={levelInfo.progressPercent} aria-valuemin={0} aria-valuemax={100}><span style={{width:`${levelInfo.progressPercent}%`}} /></div><div className="profile-xp-caption"><span>Cấp {levelInfo.level}</span><span>Còn {Math.max(0,levelInfo.nextLevelXp - userProfile.xp).toLocaleString()} XP đến cấp {levelInfo.level + 1}</span></div><AnimatedButton type="button" className="profile-text-action" onClick={() => onNavigate('progress')}>Xem tiến độ học <ChevronRight size={16} /></AnimatedButton></section>
+        <section className="profile-xp"><div className="profile-section-heading"><h2>Hành trình EXP</h2><Award size={20} /></div><strong><SlidingNumber number={userProfile.xp || 0} initiallyStable thousandSeparator="." className="tabular-nums" /><small>EXP</small></strong><p>{levelInfo.title}</p><div className="profile-meter" role="progressbar" aria-label="Tiến độ lên cấp" aria-valuenow={levelInfo.progressPercent} aria-valuemin={0} aria-valuemax={100}><span style={{width:`${levelInfo.progressPercent}%`}} /></div><div className="profile-xp-caption"><span>Cấp {levelInfo.level}</span><span>Còn {Math.max(0,levelInfo.nextLevelXp - userProfile.xp).toLocaleString()} EXP đến cấp {levelInfo.level + 1}</span></div><AnimatedButton type="button" className="profile-text-action" onClick={() => onNavigate('progress')}>Xem tiến độ học <ChevronRight size={16} /></AnimatedButton></section>
         <ExpressiveReveal index={1}><section className="profile-rhythm"><span className="profile-rhythm-icon"><Flame size={28} /></span><strong>{userProfile.streak || 0}<small>ngày liên tiếp</small></strong><p>{userProfile.streak ? 'Một chút mỗi ngày, kiến thức ở lại lâu hơn.' : 'Bắt đầu một bài học để tạo chuỗi ngày của bạn.'}</p><div className="profile-study-days"><CheckCircle2 size={16} /><span>{new Set(userProfile.studyDays || []).size} ngày đã học</span></div></section></ExpressiveReveal>
       </div>
       <section className="profile-achievements"><div className="profile-section-heading"><div><h2>Thành tích của bạn</h2><p>{unlockedCount} / {ACHIEVEMENTS_LIST.length} huy hiệu đã mở khóa</p></div><AnimatedButton type="button" className="profile-text-action" onClick={() => onNavigate('achievements')}>Xem tất cả <ChevronRight size={16} /></AnimatedButton></div><div className="profile-badges">{previewAchievements.map(item => <AnimatedButton type="button" key={item.id} onClick={() => onNavigate('achievements')} className="profile-badge"><AchievementMascotIcon type={item.character} isUnlocked={unlockedSet.has(item.id)} size={70} poseIndex={item.poseIndex} badgeNumber={item.number} tier={item.tier} metric={item.metric} rank={item.rank} threshold={item.threshold} /><strong>{item.title}</strong><span>{unlockedSet.has(item.id) ? 'Đã mở khóa' : 'Đang chờ bạn'}</span></AnimatedButton>)}</div></section>
@@ -292,7 +292,7 @@ export default function MobileProfileView({
                   <div className="text-sm font-black text-amber-400 mt-0.5">🔥 {userProfile.streak || 0} ngày</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#12172A] border border-slate-800 text-center">
-                  <div className="text-[10px] text-slate-400 font-bold">Điểm XP</div>
+                  <div className="text-[10px] text-slate-400 font-bold">Điểm EXP</div>
                   <div className="text-sm font-black text-emerald-400 mt-0.5">⚡ {userProfile.xp || 0}</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#12172A] border border-slate-800 text-center">
@@ -368,7 +368,7 @@ export default function MobileProfileView({
       <ConfirmModal
         isOpen={isResetConfirmOpen}
         title="Đặt lại toàn bộ tiến độ?"
-        message="XP, trạng thái từ vựng, ngữ pháp, kanji và lịch sử bài thi sẽ bị xóa. Nếu bạn đã đăng nhập, những ngày đã học (chuỗi ngày) vẫn được giữ trên tài khoản. Bạn có chắc chắn muốn tiếp tục?"
+        message="EXP, trạng thái từ vựng, ngữ pháp, kanji và lịch sử bài thi sẽ bị xóa. Nếu bạn đã đăng nhập, những ngày đã học (chuỗi ngày) vẫn được giữ trên tài khoản. Bạn có chắc chắn muốn tiếp tục?"
         confirmText="Xác nhận đặt lại"
         cancelText="Hủy bỏ"
         onConfirm={() => {

@@ -418,7 +418,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
         ) : finished ? (
           <div className="mt-4 rounded-xl bg-[var(--ui-success-soft)] p-4 text-center">
             <p className="text-2xl font-bold text-[var(--ui-success)]">{finished.pct}%</p>
-            <p className="mt-1 text-sm">số ô đúng ngay lần đầu, không cần gợi ý{finished.reward ? ` · +${ratio >= 1 ? 30 : ratio >= 0.8 ? 25 : 20} XP` : ''}</p>
+            <p className="mt-1 text-sm">số ô đúng ngay lần đầu, không cần gợi ý{finished.reward ? ` · +${ratio >= 1 ? 30 : ratio >= 0.8 ? 25 : 20} EXP` : ''}</p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               <button type="button" onClick={restart} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ui-line)] bg-[var(--ui-surface)] px-3 py-2 text-sm font-bold"><RotateCcw className="h-4 w-4" /> Làm lại</button>
               {ratio < 1 && <button type="button" onClick={() => changeRatio(ratio < 0.8 ? 0.8 : 1)} className="rounded-lg border border-[var(--ui-line)] bg-[var(--ui-surface)] px-3 py-2 text-sm font-bold">Thử mức {ratio < 0.8 ? '80' : '100'}%</button>}
