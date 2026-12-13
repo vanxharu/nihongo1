@@ -33,7 +33,7 @@ const AnnouncementPopup = lazyWithRetry(() => import('./components/announcements
 const VocabularyPractice = lazyWithRetry(() => import('./components/VocabularyPractice'));
 import NotFoundPage from './components/NotFoundPage';
 import { BRAND_NAME } from './constants/brand';
-import { getTabFromPathname, TAB_TO_ROUTE_MAP, getRoutePageTitle } from './routes/routesConfig';
+import { getTabFromPathname, TAB_TO_ROUTE_MAP, getRoutePageTitle, NON_RESUMABLE_TABS } from './routes/routesConfig';
 import { isPublicPath, publicPageDescription, publicPageTitle } from './routes/publicRoutes';
 
 import AdminRoute from './components/AdminRoute';
@@ -55,6 +55,7 @@ const TranslatePractice = lazyWithRetry(() => import('./components/translate/Tra
 const KeigoPage = lazyWithRetry(() => import('./components/keigo/KeigoPage'));
 const UpgradePage = lazyWithRetry(() => import('./components/upgrade/UpgradePage'));
 const TopupPage = lazyWithRetry(() => import('./components/upgrade/TopupPage'));
+const AffiliatePage = lazyWithRetry(() => import('./components/upgrade/AffiliatePage'));
 import { VipGate } from './components/upgrade/VipGate';
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
 const JlptRoadmapView = lazyWithRetry(() => import('./components/roadmap/JlptRoadmapView'));
@@ -374,7 +375,7 @@ export default function App() {
     const targetRoute = TAB_TO_ROUTE_MAP[newTab] || '/';
     navigate(targetRoute);
 
-    if (user) {
+    if (user && !NON_RESUMABLE_TABS.has(newTab)) {
       const updatedPos = {
         ...(activeProfile.lastPosition || {}),
         tab: newTab,
@@ -401,7 +402,7 @@ export default function App() {
     }
 
     const pos = activeProfile.lastPosition;
-    if (pos.tab && TAB_TO_ROUTE_MAP[pos.tab]) {
+    if (pos.tab && TAB_TO_ROUTE_MAP[pos.tab] && !NON_RESUMABLE_TABS.has(pos.tab)) {
       const targetPath = TAB_TO_ROUTE_MAP[pos.tab];
       if (targetPath !== '/') {
         navigate(targetPath, { replace: true });
@@ -801,6 +802,7 @@ export default function App() {
       <Route path="/shadowing" element={<VipGate feature="Shadowing"><ShadowingHub onStudyReward={handleStudyXp} /></VipGate>} />
       <Route path="/nang-cap" element={<UpgradePage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
       <Route path="/nap-tien" element={<TopupPage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
+      <Route path="/gioi-thieu" element={<AffiliatePage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
       <Route path="/nghe-chep" element={<DictationPage onStudyReward={handleStudyXp} />} />
       <Route path="/luyen-dich" element={<TranslatePractice userProfile={activeProfile} updateProfile={updateProfile} />} />
       <Route path="/kinh-ngu" element={<KeigoPage userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} />} />

@@ -35,8 +35,13 @@ export const APP_ROUTES = {
   BOOKS: '/sach',
   PROFILE: '/tai-khoan',
   SETTINGS: '/cai-dat',
+  UPGRADE: '/nang-cap',
+  TOPUP: '/nap-tien',
   ADMIN: '/admin'
 } as const;
+
+/** Tab không phải chỗ học: không lưu làm "vị trí học gần nhất" và không tự mở lại khi vào app. */
+export const NON_RESUMABLE_TABS = new Set(['upgrade', 'topup', 'affiliate']);
 
 export const TAB_TO_ROUTE_MAP: Record<string, string> = {
   practice: APP_ROUTES.HOME,
@@ -65,6 +70,9 @@ export const TAB_TO_ROUTE_MAP: Record<string, string> = {
   books: APP_ROUTES.BOOKS,
   profile: APP_ROUTES.PROFILE,
   settings: APP_ROUTES.SETTINGS,
+  upgrade: APP_ROUTES.UPGRADE,
+  topup: APP_ROUTES.TOPUP,
+  affiliate: '/gioi-thieu',
   admin: APP_ROUTES.ADMIN,
 };
 
@@ -104,6 +112,9 @@ export const ROUTE_TO_TAB_MAP: Record<string, string> = {
   '/profile': 'profile',
   '/cai-dat': 'settings',
   '/settings': 'settings',
+  '/nang-cap': 'upgrade',
+  '/nap-tien': 'topup',
+  '/gioi-thieu': 'affiliate',
   '/admin': 'admin',
 };
 
@@ -220,6 +231,12 @@ export function getRoutePageTitle(pathname: string): { title: string; subtitle?:
   }
   if (cleanPath.startsWith('/tai-khoan') || cleanPath.startsWith('/cai-dat')) {
     return { title: 'Tài khoản & Cài đặt', subtitle: 'Thông tin cá nhân & cài đặt ứng dụng' };
+  }
+  if (cleanPath.startsWith('/nang-cap')) {
+    return { title: 'Nâng cấp VIP', subtitle: 'Gói VIP, mã giảm giá & thanh toán' };
+  }
+  if (cleanPath.startsWith('/nap-tien')) {
+    return { title: 'Nạp Yên', subtitle: 'Gói Yên dùng trong cửa hàng' };
   }
   if (cleanPath.startsWith('/admin')) {
     return { title: 'Quản trị hệ thống', subtitle: 'Bảng điều khiển quản trị viên' };
