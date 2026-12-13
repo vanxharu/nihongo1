@@ -279,3 +279,37 @@ html[data-theme=dark] #app-root-container .kmn4-light p{color:#334155!important}
 
 /* Keyboard shortcut hints mean nothing on touch screens. */
 @media (hover:none) and (pointer:coarse){.vocab-flashcard-shortcuts,.vocab-quiz-footer>div:has(kbd){display:none!important}}
+/* Ghép câu: animated equalizer next to the example sentence player */
+.vocab-shadow-wave{display:flex;align-items:center;gap:4px;height:28px}
+.vocab-shadow-wave>span{
+  width:4px;height:100%;border-radius:999px;
+  background:var(--ui-muted, #64748b);
+  transform-origin:center;transform:scaleY(.3);
+  animation:vocab-wave-idle 2.4s ease-in-out infinite;
+  transition:background-color .2s;
+}
+.vocab-shadow-wave>span:nth-child(1){animation-delay:0s;--h:.45}
+.vocab-shadow-wave>span:nth-child(2){animation-delay:.15s;--h:.75}
+.vocab-shadow-wave>span:nth-child(3){animation-delay:.3s;--h:.55}
+.vocab-shadow-wave>span:nth-child(4){animation-delay:.45s;--h:1}
+.vocab-shadow-wave>span:nth-child(5){animation-delay:.6s;--h:.6}
+.vocab-shadow-wave>span:nth-child(6){animation-delay:.75s;--h:.8}
+.vocab-shadow-wave>span:nth-child(7){animation-delay:.9s;--h:.4}
+.vocab-shadow-wave.is-playing>span{
+  background:var(--ui-accent, #E89A3C);
+  animation:vocab-wave-play .8s ease-in-out infinite alternate;
+}
+.vocab-shadow-wave.is-playing>span:nth-child(odd){animation-duration:.62s}
+.vocab-shadow-wave.is-playing>span:nth-child(3n){animation-duration:.95s}
+@keyframes vocab-wave-idle{
+  0%,100%{transform:scaleY(calc(var(--h) * .6))}
+  50%{transform:scaleY(calc(var(--h) * .8))}
+}
+@keyframes vocab-wave-play{
+  0%{transform:scaleY(.18)}
+  50%{transform:scaleY(var(--h))}
+  100%{transform:scaleY(.35)}
+}
+@media(prefers-reduced-motion:reduce){
+  .vocab-shadow-wave>span{animation:none;transform:scaleY(calc(var(--h) * .6))}
+}

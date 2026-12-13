@@ -3819,10 +3819,12 @@ if (loading) {
               <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-2xl flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <button 
+                    type="button"
                     onClick={() => handleSpeak(currentItem.exampleSentence)}
-                    className={`w-10 h-10 bg-slate-600 hover:bg-slate-500 text-white rounded-full flex items-center justify-center shadow-sm${speakCls}`}
+                    aria-label="Phát câu ví dụ"
+                    className={`w-10 h-10 bg-slate-600 hover:bg-slate-500 text-white rounded-full flex items-center justify-center shadow-sm${speakClassFor(currentItem.exampleSentence)}`}
                   >
-                    🔊
+                    <Volume2 className="w-5 h-5" />
                   </button>
                   <div>
                     <span className="text-xs font-bold text-slate-900 block">Ví dụ Nhật ngữ chuẩn mẫu</span>
@@ -3830,13 +3832,12 @@ if (loading) {
                   </div>
                 </div>
 
-                {/* Simulated equalizer animation wave bar */}
-                <div className="flex items-center gap-1 h-6">
-                  <span className={`w-1 h-3 bg-slate-500 rounded-full ${isPlayingWave ? 'animate-pulse' : ''}`} />
-                  <span className={`w-1 h-5 bg-slate-500 rounded-full ${isPlayingWave ? 'animate-pulse delay-75' : ''}`} />
-                  <span className={`w-1 h-4 bg-slate-500 rounded-full ${isPlayingWave ? 'animate-pulse delay-150' : ''}`} />
-                  <span className={`w-1 h-6 bg-slate-500 rounded-full ${isPlayingWave ? 'animate-pulse delay-300' : ''}`} />
-                  <span className={`w-1 h-2 bg-slate-500 rounded-full ${isPlayingWave ? 'animate-pulse' : ''}`} />
+                {/* Equalizer: idle breathing, bouncing while the sentence plays */}
+                <div
+                  className={`vocab-shadow-wave${isPlayingWave || speakingText === currentItem.exampleSentence ? ' is-playing' : ''}`}
+                  aria-hidden="true"
+                >
+                  {[0, 1, 2, 3, 4, 5, 6].map(i => <span key={i} />)}
                 </div>
               </div>
 
