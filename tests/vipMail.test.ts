@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extendVip, vipActive, chargeForPlan, settleVipTopup, yenPackPriceVnd, validVipAmount, findYenPack, VIP_PLANS, LIFETIME } from '../src/data/vip';
 import { renderMail, defaultTemplate, MAIL_DEFS, MAIL_KEYS, bodyHtml } from '../src/data/mailTemplates';
-import { planDaily, deviceLabel, dueCards, needsNag, weeklyVariant, userMailVars } from '../src/server/mailEvents';
+import { planDaily, deviceLabel, dueCards, needsNag, weeklyVariant, userMailVars, runPool } from '../src/server/mailEvents';
 
 const now = new Date('2026-12-09T13:00:00Z'); // 20:00 giờ VN, thứ Tư
 
@@ -63,6 +63,11 @@ test('lịch mail hằng ngày: chuỗi, ôn bài, gọi quay lại, tổng kế
   assert.equal(planDaily({ ...base, emailOptOut: true, studyDays: '["2026-12-08"]' }, now).learning, undefined);
   assert.equal(planDaily({ ...base, studyDays: '["2026-12-08"]', mailLog: { daily: '2026-12-09' } }, now).learning, undefined);
   assert.equal(planDaily({ ...base, studyDays: '["2026-12-12"]' }, new Date('2026-12-13T13:00:00Z')).weekly, true); // Chủ nhật
+  // Tổng kết tuần: cả người tuần này chưa học ngày nào / chưa từng học cũng nhận; đã nhận hôm nay thì thôi.
+  assert.equal(planDaily({ ...base, studyDays: '["2026-11-01"]' }, new Date('2026-12-13T12:00:00Z'), 'weekly').weekly, true);
+  assert.equal(planDaily({ ...base }, new Date('2026-12-13T12:00:00Z'), 'weekly').weekly, true);
+  assert.equal(planDaily({ ...base, mailLog: { weekly: '2026-12-13' } }, new Date('2026-12-13T12:00:00Z'), 'weekly').weekly, undefined);
+  assert.equal(planDaily({ ...base, emailOptOut: true }, new Date('2026-12-13T12:00:00Z'), 'weekly').weekly, undefined);
   assert.equal(planDaily({ ...base, isVip: true, vipUntil: '2026-12-11T00:00:00.000Z' }, now).vip, 'soon');
   assert.equal(planDaily({ ...base, isVip: true, vipUntil: '2026-12-10T05:00:00.000Z' }, now).vip, 'today');
   assert.equal(planDaily({ ...base, isVip: true, vipUntil: '2026-12-09T00:00:00.000Z' }, now).vip, 'expired');
@@ -164,4 +169,18 @@ test('giảm giá VIP: giảm theo %, làm tròn nghìn, hết hạn thì về g
   assert.equal(saleUntilText(sale.until), '23:59 10/12/2026');
   const r = renderMail(defaultTemplate('vip_sale'), MAIL_DEFS.vip_sale, { user: 'A', percent: '10', sale_until: '23:59 10/12/2026', prices: '- VIP 1 năm: 399.000 ₫ → **359.000 ₫**', balance: '0 ₫' }, { appUrl: 'https://a.vn' });
   assert.ok(r.subject.includes('10%') && r.html.includes('<b>359.000 ₫</b>') && r.html.includes('<li>'));
+});
+
+test('runPool: chạy song song, hết giờ thì đếm phần chưa làm', async () => {
+  const done: number[] = [];
+  let active = 0, peak = 0;
+  const left = await runPool([1, 2, 3, 4, 5, 6, 7, 8], 3, Date.now() + 10_000, async n => {
+    active++; peak = Math.max(peak, active);
+    await new Promise(r => setTimeout(r, 5));
+    done.push(n); active--;
+  });
+  assert.equal(left, 0); assert.equal(done.length, 8); assert.equal(peak, 3);
+  let t = 0;
+  const left2 = await runPool([1, 2, 3, 4, 5], 1, 2, async () => { t++; }, () => t);
+  assert.equal(left2, 2);
 });
