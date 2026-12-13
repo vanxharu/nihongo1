@@ -57,6 +57,20 @@ export function salePlan(plan: VipPlan, sale: VipSale | undefined, now = new Dat
 /** Hạn đợt giảm giá theo giờ Việt Nam, vd "23:59 10/12/2026". */
 export const saleUntilText = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(',', '');
 
+/** Tiêu đề + nội dung mail khuyến mãi tự điền theo đợt giảm giá (admin vẫn sửa lại được). */
+export function salePromoText(percent: number, untilIso: string, now = new Date()): { subject: string; content: string } {
+  const until = new Date(untilIso);
+  if (!(percent > 0 && percent < 100) || isNaN(until.getTime())) return { subject: '', content: '' };
+  const sale = { percent: Math.round(percent), until: until.toISOString() };
+  const vnd = (n: number) => `${n.toLocaleString('vi-VN')} ₫`;
+  const when = saleUntilText(sale.until);
+  const rows = VIP_PLANS.map(p => `- VIP ${p.label}: ${vnd(p.priceVnd)} → **${vnd(salePlan(p, sale, now).priceVnd)}**`).join('\n');
+  return {
+    subject: `🎉 Giảm ${sale.percent}% gói VIP, chỉ đến ${when}`,
+    content: `Poko vừa mở đợt **giảm ${sale.percent}%** cho tất cả gói VIP. Ưu đãi kết thúc lúc **${when}** (giờ Việt Nam).\n\n${rows}\n\nVIP mở khoá AI không giới hạn, đề thi JLPT, Kaiwa AI, Shadowing và luyện dịch không giới hạn.\n\nSố dư ví hiện tại của bạn: **{balance}**. Nâng cấp ngay trước khi hết hạn nhé!`,
+  };
+}
+
 // ---- Nạp tiền: hai mục đích ----
 /** 'vip' = nạp để mua một gói VIP (admin duyệt xong tự kích hoạt gói); 'yen' = nạp Yên vào ví để dùng trên web. */
 export type TopupPurpose = 'vip' | 'yen';

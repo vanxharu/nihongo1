@@ -95918,24 +95918,24 @@ var MAIL_KEYS = Object.keys(MAIL_DEFS);
 var POSE = {
   welcome: "hero",
   streak_up: "yatta",
-  daily_hello: "hero",
+  daily_hello: "music",
   remind: "ganbaru",
   nag: "ikuzo",
-  streak: "e",
-  streak_lost: "tired",
-  skipped: "ikuzo",
+  streak: "eh",
+  streak_lost: "muri",
+  skipped: "flat",
   absent: "question",
   winback: "back",
   weekly: "reading",
-  login: "e",
+  login: "eh",
   password: "question",
   promo: "fish",
   vip_sale: "yatta",
-  vip_soon: "e",
+  vip_soon: "eh",
   vip_today: "muri",
-  vip_expired: "muri",
+  vip_expired: "flat",
   vip_activated: "yatta",
-  topup: "yatta",
+  topup: "fish",
   topup_rejected: "muri"
 };
 for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split("_")[0]];
@@ -95953,7 +95953,13 @@ function bodyHtml(body, vars, lang = "vi") {
     return `<p style="margin:0 0 14px;line-height:1.65">${inline(lines.join("<br>"))}</p>`;
   }).join("");
 }
-var TEAL = "#0f766e";
+var INK = "#262a4f";
+var RED = "#e5383b";
+var YELLOW = "#ffc83d";
+var CREAM = "#fff8ec";
+var SOFT = "#eef0fa";
+var KICK_BG = { "Nh\u1EAFc h\u1ECDc 20h": RED, "Nh\u1EAFc h\u1ECDc 22h": RED, "H\u1ECDc t\u1EADp": INK, "T\xE0i kho\u1EA3n": SOFT, "V\xED & VIP": YELLOW, "Khuy\u1EBFn m\xE3i": RED };
+var KICK_FG = { "Nh\u1EAFc h\u1ECDc 20h": "#ffffff", "Nh\u1EAFc h\u1ECDc 22h": "#ffffff", "H\u1ECDc t\u1EADp": "#ffffff", "T\xE0i kho\u1EA3n": INK, "V\xED & VIP": INK, "Khuy\u1EBFn m\xE3i": "#ffffff" };
 var L = (vi, en, ja) => ({ vi, en, ja });
 var KICKER = {
   "Nh\u1EAFc h\u1ECDc 20h": L("NH\u1EAEC H\u1ECCC", "STUDY REMINDER", "\u5B66\u7FD2\u30EA\u30DE\u30A4\u30F3\u30C0\u30FC"),
@@ -95987,7 +95993,7 @@ var UI = {
   quick: L("Ch\u1EC9 m\u1EA5t kho\u1EA3ng 5 ph\xFAt", "Takes about 5 minutes", "\u7D045\u5206\u3067\u7D42\u308F\u308A\u307E\u3059"),
   tasks: L(["\xD4n {due} th\u1EBB \u0111\u1EBFn h\u1EA1n", "H\u1ECDc 5 t\u1EEB m\u1EDBi", "Luy\u1EC7n 1 c\xE2u d\u1ECBch v\u1EDBi AI"], ["Review {due} due cards", "Learn 5 new words", "Translate 1 sentence with AI"], ["\u671F\u9650\u306E{due}\u679A\u3092\u5FA9\u7FD2", "\u65B0\u3057\u3044\u5358\u8A9E\u30925\u3064", "AI\u7FFB\u8A33\u7DF4\u7FD2\u30921\u554F"])
 };
-var SAMPLE_WORD = { jp: "\u7D04\u675F", kana: "\u3084\u304F\u305D\u304F", meaning: "l\u1EDDi h\u1EE9a", ex: "\u6BCE\u65E5\u52C9\u5F37\u3059\u308B\u3068\u7D04\u675F\u3057\u307E\u3057\u305F\u3002", exMeaning: "T\xF4i \u0111\xE3 h\u1EE9a s\u1EBD h\u1ECDc m\u1ED7i ng\xE0y." };
+var SAMPLE_WORD = { jp: "\u7D04\u675F", kana: "\u3084\u304F\u305D\u304F", meaning: "l\u1EDDi h\u1EE9a", ex: "\u300C\u6BCE\u65E5\u52C9\u5F37\u3059\u308B\u300D\u3068\u3044\u3046\u7D04\u675F\u3001\u4E09\u65E5\u76EE\u3067\u3082\u3046\u7834\u308A\u307E\u3057\u305F\u306D\u3002", exMeaning: 'L\u1EDDi h\u1EE9a "h\u1ECDc m\u1ED7i ng\xE0y" \u1EA5y, m\u1EDBi ng\xE0y th\u1EE9 ba b\u1EA1n \u0111\xE3 ph\xE1 r\u1ED3i nh\u1EC9.' };
 var isStudy = (g) => g === "Nh\u1EAFc h\u1ECDc 20h" || g === "Nh\u1EAFc h\u1ECDc 22h" || g === "H\u1ECDc t\u1EADp";
 function renderMail(tpl, def, vars, ctx) {
   const all = { ...vars, app_url: ctx.appUrl, unsubscribe_url: ctx.unsubscribeUrl || "" };
@@ -96004,28 +96010,37 @@ function renderMail(tpl, def, vars, ctx) {
   const stats = (def.vars || []).filter((k) => STAT[k] && all[k] !== void 0 && all[k] !== "");
   const cta = (l) => {
     const t = tpl.text[l];
-    return t.cta && hasButton ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:22px auto 0"><tr><td bgcolor="${TEAL}" style="border-radius:999px;background:${TEAL}"><a href="${esc2(href)}" style="display:inline-block;padding:14px 34px;color:#ffffff;font-weight:bold;text-decoration:none;font-size:15px">${esc2(fill(t.cta, all, false, l))} &rarr;</a></td></tr></table>${study ? `<div style="font-size:12px;color:#94a3b8;margin-top:8px;text-align:center">${UI.quick[l]}</div>` : ""}` : "";
+    return t.cta && hasButton ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:26px auto 0"><tr><td bgcolor="${INK}" style="border-radius:16px;background:${INK};border-bottom:4px solid ${RED}"><a href="${esc2(href)}" style="display:inline-block;padding:15px 36px;color:#ffffff;font-weight:bold;text-decoration:none;font-size:16px">${esc2(fill(t.cta, all, false, l))} &rarr;</a></td></tr></table>${study ? `<div style="font-size:12px;color:#8a8fa8;margin-top:10px;text-align:center">\u23F1\uFE0F ${UI.quick[l]}</div>` : ""}` : "";
   };
-  const box = (bg, color, head, rows) => `<div style="background:${bg};border-radius:12px;padding:14px 16px"><div style="font-weight:bold;color:${color};font-size:13px;margin-bottom:6px">${head}</div>${rows}</div>`;
-  const statBox = stats.length ? box("#f0fdfa", TEAL, `\u{1F4CA} ${UI.stats[l0]}`, stats.map((k) => `<div style="font-size:13px;line-height:1.9">${STAT[k][0]} ${STAT[k][1][l0]}: <b>${v(k, l0)}</b></div>`).join("")) : "";
-  const todoBox = study && "due" in all ? box("#fff7ed", "#c2410c", `\u2705 ${UI.todo[l0]}`, UI.tasks[l0].map((t) => `<div style="font-size:13px;line-height:1.9">&bull; ${esc2(fill(t, all, false, l0))}</div>`).join("")) : "";
-  const grid = statBox && todoBox ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px"><tr><td width="50%" valign="top" style="padding-right:6px">${statBox}</td><td width="50%" valign="top" style="padding-left:6px">${todoBox}</td></tr></table>` : (statBox || todoBox) && `<div style="margin-top:6px">${statBox || todoBox}</div>`;
+  const head = (icon, text3, color) => `<div style="font-size:12px;letter-spacing:1px;font-weight:bold;color:${color};margin:22px 0 10px">${icon} ${text3.toUpperCase()}</div>`;
+  const fit = (k) => {
+    const n = fill(`{${k}}`, all, false, l0).length;
+    return n <= 6 ? 20 : n <= 10 ? 15 : 13;
+  };
+  const tile = (k, i, r) => `<td valign="top" style="padding:0 ${i < Math.min(3, stats.length) - 1 ? 8 : 0}px 8px 0"><div style="background:${SOFT};border-radius:14px;padding:12px 8px;text-align:center"><div style="font-size:20px;line-height:1">${STAT[k][0]}</div><div style="font-size:${fit(k)}px;line-height:1.25;font-weight:bold;color:${INK};margin-top:6px;${fit(k) > 13 ? "white-space:nowrap" : "word-break:break-word"}">${v(k, l0)}</div><div style="font-size:11px;color:#6b7090;margin-top:2px">${STAT[k][1][l0]}</div></div></td>`;
+  const rows = [];
+  stats.forEach((k, i) => (i % 3 ? rows[rows.length - 1] : rows[rows.push([]) - 1]).push(k));
+  const statBox = stats.length ? `${head("\u{1F4CA}", UI.stats[l0], INK)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed">${rows.map((r) => `<tr>${r.map(tile).join("")}${"<td></td>".repeat(Math.min(3, stats.length) - r.length)}</tr>`).join("")}</table>` : "";
+  const todoBox = study && "due" in all ? `${head("\u2705", UI.todo[l0], RED)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff6dc;border-radius:14px">${UI.tasks[l0].map((t, i) => `<tr><td width="34" valign="top" style="padding:${i ? 4 : 12}px 0 ${i === 2 ? 12 : 4}px 14px"><div style="width:22px;height:22px;line-height:22px;border-radius:50%;background:${YELLOW};color:${INK};font-size:12px;font-weight:bold;text-align:center">${i + 1}</div></td><td style="padding:${i ? 4 : 12}px 14px ${i === 2 ? 12 : 4}px 8px;font-size:14px;line-height:22px;color:${INK}">${esc2(fill(t, all, false, l0))}</td></tr>`).join("")}</table>` : "";
+  const grid = statBox + todoBox;
   const w = study && ctx.word;
-  const wordBox = w ? `<div style="border:1px dashed #99f6e4;border-radius:12px;padding:14px 16px;margin-top:14px"><div style="font-size:12px;color:${TEAL};font-weight:bold">\u{1F338} ${UI.word[l0]}</div><div style="font-size:22px;margin:4px 0"><b>${esc2(w.jp)}</b> <span style="font-size:14px;color:#64748b">${w.kana && w.kana !== w.jp ? `(${esc2(w.kana)}) ` : ""}${esc2(w.meaning)}</span></div>${w.ex ? `<div style="font-size:13px;color:#475569;line-height:1.6">${esc2(w.ex)}${w.exMeaning ? `<br>${esc2(w.exMeaning)}` : ""}</div>` : ""}</div>` : "";
-  const label = (l) => langs.length > 1 ? `<div style="font-size:11px;letter-spacing:1px;color:${TEAL};font-weight:bold;margin-bottom:8px">${LANGS.find((x) => x.id === l).label.toUpperCase()}</div>` : "";
-  const blocks = langs.map((l, i) => i === 0 ? `${label(l)}${bodyHtml(tpl.text[l].body, all, l)}${grid}${wordBox}${cta(l)}` : `<hr style="border:none;border-top:1px dashed #cbd5e1;margin:28px 0">${label(l)}<h2 style="margin:0 0 14px;font-size:19px;line-height:1.35;color:#0f172a">${esc2(fill(tpl.text[l].title, all, false, l))}</h2>${bodyHtml(tpl.text[l].body, all, l)}${cta(l)}`).join("");
-  const foot = (l) => ctx.unsubscribeUrl ? { vi: "B\u1EA1n nh\u1EADn mail n\xE0y v\xEC \u0111\xE3 \u0111\u0103ng k\xFD h\u1ECDc \u1EDF PokoNihongo. Kh\xF4ng mu\u1ED1n nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i?", en: "You get this email because you study with PokoNihongo. Don't want study reminders and offers?", ja: "PokoNihongo\u3067\u5B66\u7FD2\u4E2D\u306E\u305F\u3081\u9001\u4FE1\u3057\u3066\u3044\u307E\u3059\u3002\u5B66\u7FD2\u30EA\u30DE\u30A4\u30F3\u30C0\u30FC\u3084\u304A\u77E5\u3089\u305B\u304C\u4E0D\u8981\u306A\u5834\u5408\u306F" }[l] + ` <a href="${esc2(ctx.unsubscribeUrl)}" style="color:#64748b">${{ vi: "Hu\u1EF7 nh\u1EADn", en: "Unsubscribe", ja: "\u914D\u4FE1\u505C\u6B62" }[l]}</a>` : { vi: "\u0110\xE2y l\xE0 mail t\u1EF1 \u0111\u1ED9ng v\u1EC1 t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n.", en: "This is an automated email about your account.", ja: "\u3053\u306E\u30E1\u30FC\u30EB\u306F\u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u95A2\u3059\u308B\u81EA\u52D5\u9001\u4FE1\u30E1\u30FC\u30EB\u3067\u3059\u3002" }[l];
-  const logo = esc2(ctx.logoUrl ?? `${ctx.appUrl}/brand/poko-mail-180.png`);
-  const poko2 = esc2(`${ctx.appUrl}/mascot/poko/gif/${def.pose || "hero"}.gif`);
-  const kicker = def.group ? `<div style="font-size:12px;letter-spacing:1px;color:#99f6e4;font-weight:bold">${KICKER[def.group][l0]}</div>` : "";
+  const wordBox = w ? `${head("\u{1F338}", UI.word[l0], RED)}<div style="border:2px dashed #f3b4b5;border-radius:16px;padding:16px 18px;text-align:center"><div style="font-size:30px;font-weight:bold;color:${INK};line-height:1.3">${esc2(w.jp)}</div>${w.kana && w.kana !== w.jp ? `<div style="font-size:14px;color:${RED};margin-top:2px">${esc2(w.kana)}</div>` : ""}<div style="font-size:15px;color:#3b3f5c;margin-top:6px">${esc2(w.meaning)}</div>${w.ex ? `<div style="font-size:13px;color:#6b7090;line-height:1.6;margin-top:10px;border-top:1px solid #f1e3d0;padding-top:10px">${esc2(w.ex)}${w.exMeaning ? `<br>${esc2(w.exMeaning)}` : ""}</div>` : ""}</div>` : "";
+  const label = (l) => langs.length > 1 ? `<div style="font-size:11px;letter-spacing:1px;color:${RED};font-weight:bold;margin-bottom:8px">${LANGS.find((x) => x.id === l).label.toUpperCase()}</div>` : "";
+  const blocks = langs.map((l, i) => i === 0 ? `${label(l)}${bodyHtml(tpl.text[l].body, all, l)}${grid}${wordBox}${cta(l)}` : `<hr style="border:none;border-top:2px dashed #f1e3d0;margin:30px 0">${label(l)}<h2 style="margin:0 0 14px;font-size:19px;line-height:1.35;color:${INK}">${esc2(fill(tpl.text[l].title, all, false, l))}</h2>${bodyHtml(tpl.text[l].body, all, l)}${cta(l)}`).join("");
+  const foot = (l) => ctx.unsubscribeUrl ? { vi: "B\u1EA1n nh\u1EADn mail n\xE0y v\xEC \u0111\xE3 \u0111\u0103ng k\xFD h\u1ECDc \u1EDF PokoNihongo. Kh\xF4ng mu\u1ED1n nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i?", en: "You get this email because you study with PokoNihongo. Don't want study reminders and offers?", ja: "PokoNihongo\u3067\u5B66\u7FD2\u4E2D\u306E\u305F\u3081\u9001\u4FE1\u3057\u3066\u3044\u307E\u3059\u3002\u5B66\u7FD2\u30EA\u30DE\u30A4\u30F3\u30C0\u30FC\u3084\u304A\u77E5\u3089\u305B\u304C\u4E0D\u8981\u306A\u5834\u5408\u306F" }[l] + ` <a href="${esc2(ctx.unsubscribeUrl)}" style="color:#8a8fa8">${{ vi: "Hu\u1EF7 nh\u1EADn", en: "Unsubscribe", ja: "\u914D\u4FE1\u505C\u6B62" }[l]}</a>` : { vi: "\u0110\xE2y l\xE0 mail t\u1EF1 \u0111\u1ED9ng v\u1EC1 t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n.", en: "This is an automated email about your account.", ja: "\u3053\u306E\u30E1\u30FC\u30EB\u306F\u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u95A2\u3059\u308B\u81EA\u52D5\u9001\u4FE1\u30E1\u30FC\u30EB\u3067\u3059\u3002" }[l];
+  const logo = esc2(ctx.logoUrl ?? `${ctx.appUrl}/mail/poko/logo.png`);
+  const poko2 = esc2(`${ctx.appUrl}/mail/poko/${def.pose || "hero"}.png`);
+  const kick = def.group ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 12px"><tr><td style="background:${KICK_BG[def.group]};color:${KICK_FG[def.group]};border-radius:999px;padding:5px 14px;font-size:11px;letter-spacing:1.5px;font-weight:bold">${KICKER[def.group][l0]}</td></tr></table>` : "";
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#eef6f3;font-family:'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;color:#1e293b">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef6f3"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px">
-<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:18px 18px 0 0;padding:14px 24px;border-bottom:1px solid #e5efe9"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><a href="${esc2(ctx.appUrl)}" style="text-decoration:none;color:${TEAL};font-size:18px;font-weight:bold"><img src="${logo}" width="30" height="30" alt="" style="vertical-align:middle;border:0;margin-right:8px">PokoNihongo</a></td><td align="right" style="font-size:12px;color:#94a3b8">${UI.tagline[l0]}</td></tr></table></td></tr>
-<tr><td bgcolor="${TEAL}" style="background:${TEAL};padding:24px;color:#ffffff"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="middle">${kicker}<h1 style="margin:6px 0 0;font-size:22px;line-height:1.3;color:#ffffff">${esc2(fill(tpl.text[l0].title, all, false, l0))}</h1></td><td width="92" align="right" valign="middle"><img src="${poko2}" width="88" height="88" alt="Poko" style="border:0;background:#ffffff;border-radius:50%;padding:4px"></td></tr></table></td></tr>
-<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 18px 18px;padding:24px 24px 28px;font-size:15px">${blocks}</td></tr>
-<tr><td style="padding:18px 8px;font-size:12px;line-height:1.7;color:#64748b;text-align:center">${langs.map(foot).join("<br>")}<br>\xA9 PokoNihongo \xB7 <a href="${esc2(ctx.appUrl)}" style="color:#64748b">${esc2(ctx.appUrl.replace(/^https?:\/\//, ""))}</a></td></tr>
+<body style="margin:0;padding:0;background:${CREAM};font-family:'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;color:#3b3f5c">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREAM}"><tr><td align="center" style="padding:24px 12px 8px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border:2px solid ${INK};border-radius:26px;padding:20px 26px 30px;font-size:15px;line-height:1.65">
+<div style="text-align:center;padding-bottom:14px;margin-bottom:18px;border-bottom:2px dashed #f1e3d0"><a href="${esc2(ctx.appUrl)}" style="text-decoration:none"><img src="${logo}" width="150" alt="PokoNihongo" style="display:block;border:0;width:150px;height:auto;margin:0 auto"></a></div>
+<div style="text-align:center"><img src="${poko2}" width="180" height="180" alt="Poko" style="display:block;border:0;width:180px;height:180px;margin:0 auto 10px"></div>
+${kick}<h1 style="margin:0 0 20px;font-size:24px;line-height:1.3;color:${INK};text-align:center">${esc2(fill(tpl.text[l0].title, all, false, l0))}</h1>
+${blocks}</td></tr>
+<tr><td align="center" style="padding:20px 10px 26px;font-size:12px;line-height:1.7;color:#8a8fa8">${UI.tagline[l0]} \u{1F427}<br>${langs.map(foot).join("<br>")}<br>\xA9 PokoNihongo \xB7 <a href="${esc2(ctx.appUrl)}" style="color:#8a8fa8">${esc2(ctx.appUrl.replace(/^https?:\/\//, ""))}</a></td></tr>
 </table></td></tr></table></body></html>`;
   const statText = stats.map((k) => `${STAT[k][1][l0]}: ${fill(`{${k}}`, all, false, l0)}`).join("\n");
   const text2 = langs.map((l) => {
@@ -97023,7 +97038,11 @@ function registerBilling(app2) {
     if (!subject || !content) return fail5(res, 400, "C\u1EA7n ti\xEAu \u0111\u1EC1 v\xE0 n\u1ED9i dung.");
     try {
       const { rate } = await jpyToVnd();
-      const vars = (u) => ({ subject, content, balance: balanceText(u.coins, rate) });
+      const vars = (u) => {
+        const own = { user: u.name || String(u.email || "").split("@")[0], balance: balanceText(u.coins, rate) };
+        const put = (t) => t.replace(/\{(user|balance)\}/g, (_m, k) => own[k]);
+        return { subject: put(subject), content: put(content), balance: own.balance };
+      };
       if (req.body?.test === true) {
         const ok = await sendTemplate("promo", { ...req.dbUser, emailOptOut: false }, vars(req.dbUser));
         return res.json({ success: ok, sent: ok ? 1 : 0, total: 1, ...!ok && { error: 'G\u1EEDi th\u1EED kh\xF4ng \u0111\u01B0\u1EE3c: ki\u1EC3m tra SMTP ho\u1EB7c m\u1EABu "Khuy\u1EBFn m\xE3i" \u0111ang t\u1EAFt.' } });
@@ -97219,6 +97238,72 @@ function registerSupportChat(app2) {
   });
 }
 
+// src/data/mailWords.ts
+var W = (jp, kana, meaning, ex, exMeaning) => ({ jp, kana, meaning, ex, exMeaning });
+var TEASE_WORDS = [
+  W("\u7D04\u675F", "\u3084\u304F\u305D\u304F", "l\u1EDDi h\u1EE9a", "\u300C\u6BCE\u65E5\u52C9\u5F37\u3059\u308B\u300D\u3068\u3044\u3046\u7D04\u675F\u3001\u4E09\u65E5\u76EE\u3067\u3082\u3046\u7834\u308A\u307E\u3057\u305F\u306D\u3002", 'L\u1EDDi h\u1EE9a "h\u1ECDc m\u1ED7i ng\xE0y" \u1EA5y, m\u1EDBi ng\xE0y th\u1EE9 ba b\u1EA1n \u0111\xE3 ph\xE1 r\u1ED3i nh\u1EC9.'),
+  W("\u52C9\u5F37", "\u3079\u3093\u304D\u3087\u3046", "h\u1ECDc", "\u52C9\u5F37\u3059\u308B\u3088\u308A\u3001\u52C9\u5F37\u306E\u8A08\u753B\u3092\u7ACB\u3066\u308B\u307B\u3046\u304C\u597D\u304D\u3067\u3057\u3087\u3046\uFF1F", "B\u1EA1n th\xEDch l\u1EADp k\u1EBF ho\u1EA1ch h\u1ECDc h\u01A1n l\xE0 h\u1ECDc th\u1EADt, \u0111\xFAng kh\xF4ng?"),
+  W("\u660E\u65E5", "\u3042\u3057\u305F", "ng\xE0y mai", "\u300C\u660E\u65E5\u304B\u3089\u3084\u308B\u300D\u3068\u8A00\u3063\u3066\u3001\u3082\u3046\u4E00\u5E74\u304C\u7D4C\u3061\u307E\u3057\u305F\u3002", 'N\xF3i "mai b\u1EAFt \u0111\u1EA7u" m\xE0 \u0111\xE3 m\u1ED9t n\u0103m tr\xF4i qua r\u1ED3i.'),
+  W("\u6F22\u5B57", "\u304B\u3093\u3058", "ch\u1EEF H\xE1n", "\u6F22\u5B57\u3092\u898B\u308B\u3068\u6025\u306B\u7720\u304F\u306A\u308B\u306E\u306F\u3001\u306A\u305C\u3067\u3057\u3087\u3046\u306D\u3002", "Sao c\u1EE9 nh\xECn th\u1EA5y kanji l\xE0 b\u1EA1n bu\u1ED3n ng\u1EE7 ngay v\u1EADy nh\u1EC9?"),
+  W("\u5FD8\u308C\u308B", "\u308F\u3059\u308C\u308B", "qu\xEAn", "\u6628\u65E5\u899A\u3048\u305F\u5358\u8A9E\u3001\u3082\u3046\u5168\u90E8\u5FD8\u308C\u305F\u3067\u3057\u3087\u3046\uFF1F", "T\u1EEB h\xF4m qua m\u1EDBi h\u1ECDc, gi\u1EDD qu\xEAn s\u1EA1ch r\u1ED3i \u0111\xFAng kh\xF4ng?"),
+  W("\u8A66\u9A13", "\u3057\u3051\u3093", "k\u1EF3 thi", "\u8A66\u9A13\u306F\u6765\u6708\u306A\u306E\u306B\u3001\u6559\u79D1\u66F8\u306F\u307E\u3060\u65B0\u54C1\u306E\u307E\u307E\u3067\u3059\u3002", "Th\xE1ng sau thi r\u1ED3i m\xE0 s\xE1ch v\u1EABn c\xF2n m\u1EDBi tinh."),
+  W("\u5BBF\u984C", "\u3057\u3085\u304F\u3060\u3044", "b\xE0i t\u1EADp v\u1EC1 nh\xE0", "\u5BBF\u984C\u306F\u300C\u3042\u3068\u3067\u300D\u3084\u308B\u3082\u306E\u3060\u3068\u601D\u3063\u3066\u3044\u307E\u305B\u3093\u304B\u3002", 'B\u1EA1n ngh\u0129 b\xE0i t\u1EADp l\xE0 th\u1EE9 \u0111\u1EC3 "l\xE1t n\u1EEFa" l\xE0m \xE0?'),
+  W("\u5BDD\u308B", "\u306D\u308B", "ng\u1EE7", "\u5358\u8A9E\u3092\u4E00\u3064\u899A\u3048\u305F\u3089\u3001\u3059\u3050\u5BDD\u308B\u306E\u306F\u3084\u3081\u3066\u304F\u3060\u3055\u3044\u3002", "L\xE0m \u01A1n \u0111\u1EEBng h\u1ECDc xong m\u1ED9t t\u1EEB l\xE0 \u0111i ng\u1EE7 ngay."),
+  W("\u6BCE\u65E5", "\u307E\u3044\u306B\u3061", "m\u1ED7i ng\xE0y", "\u300C\u6BCE\u65E5\u300D\u306E\u610F\u5473\u3001\u77E5\u3063\u3066\u3044\u307E\u3059\u304B\uFF1F\u6628\u65E5\u3082\u30B5\u30DC\u308A\u307E\u3057\u305F\u3088\u3002", 'B\u1EA1n bi\u1EBFt ngh\u0129a c\u1EE7a "m\u1ED7i ng\xE0y" kh\xF4ng? H\xF4m qua b\u1EA1n l\u1EA1i tr\u1ED1n h\u1ECDc \u0111\u1EA5y.'),
+  W("\u643A\u5E2F", "\u3051\u3044\u305F\u3044", "\u0111i\u1EC7n tho\u1EA1i", "\u643A\u5E2F\u306F\u4E00\u65E5\u4E94\u6642\u9593\u3001\u65E5\u672C\u8A9E\u306F\u4E94\u5206\u3002\u304A\u304B\u3057\u304F\u306A\u3044\u3067\u3059\u304B\u3002", "\u0110i\u1EC7n tho\u1EA1i 5 ti\u1EBFng m\u1ED9t ng\xE0y, ti\u1EBFng Nh\u1EADt 5 ph\xFAt. Kh\xF4ng th\u1EA5y l\u1EA1 \xE0?"),
+  W("\u4E0A\u624B", "\u3058\u3087\u3046\u305A", "gi\u1ECFi", "\u300C\u65E5\u672C\u8A9E\u3001\u4E0A\u624B\u3067\u3059\u306D\u300D\u3068\u8A00\u308F\u308C\u305F\u306E\u306F\u3001\u300C\u3042\u308A\u304C\u3068\u3046\u300D\u3057\u304B\u8A00\u3063\u3066\u3044\u306A\u3044\u304B\u3089\u3067\u3059\u3002", 'Ng\u01B0\u1EDDi ta khen b\u1EA1n gi\u1ECFi ti\u1EBFng Nh\u1EADt l\xE0 v\xEC b\u1EA1n m\u1EDBi n\xF3i m\u1ED7i c\xE2u "c\u1EA3m \u01A1n".'),
+  W("\u7C21\u5358", "\u304B\u3093\u305F\u3093", "\u0111\u01A1n gi\u1EA3n", "\u300C\u3072\u3089\u304C\u306A\u306F\u7C21\u5358\u300D\u3068\u8A00\u3063\u305F\u4EBA\u304C\u3001\u307E\u3060\u300C\u306C\u300D\u3068\u300C\u3081\u300D\u3092\u9593\u9055\u3048\u3066\u3044\u307E\u3059\u3002", 'Ng\u01B0\u1EDDi b\u1EA3o hiragana d\u1EC5 v\u1EABn c\xF2n nh\u1EA7m "nu" v\u1EDBi "me".'),
+  W("\u6642\u9593", "\u3058\u304B\u3093", "th\u1EDDi gian", "\u300C\u6642\u9593\u304C\u306A\u3044\u300D\u3068\u8A00\u3044\u306A\u304C\u3089\u3001\u30A2\u30CB\u30E1\u3092\u5341\u8A71\u3082\u898B\u307E\u3057\u305F\u306D\u3002", "K\xEAu kh\xF4ng c\xF3 th\u1EDDi gian m\xE0 xem li\u1EC1n 10 t\u1EADp anime."),
+  W("\u9811\u5F35\u308B", "\u304C\u3093\u3070\u308B", "c\u1ED1 g\u1EAFng", "\u300C\u9811\u5F35\u308A\u307E\u3059\u300D\u306F\u3001\u3042\u306A\u305F\u304C\u4E00\u756A\u5F97\u610F\u306A\u65E5\u672C\u8A9E\u3067\u3059\u306D\u3002", '"Em s\u1EBD c\u1ED1 g\u1EAFng" l\xE0 c\xE2u ti\u1EBFng Nh\u1EADt b\u1EA1n n\xF3i gi\u1ECFi nh\u1EA5t nh\u1EC9.'),
+  W("\u96E3\u3057\u3044", "\u3080\u305A\u304B\u3057\u3044", "kh\xF3", "\u65E5\u672C\u8A9E\u304C\u96E3\u3057\u3044\u306E\u3067\u306F\u306A\u304F\u3001\u6559\u79D1\u66F8\u3092\u958B\u304B\u306A\u3044\u306E\u304C\u554F\u984C\u3067\u3059\u3002", "Kh\xF4ng ph\u1EA3i ti\u1EBFng Nh\u1EADt kh\xF3, v\u1EA5n \u0111\u1EC1 l\xE0 b\u1EA1n kh\xF4ng ch\u1ECBu m\u1EDF s\xE1ch."),
+  W("\u899A\u3048\u308B", "\u304A\u307C\u3048\u308B", "nh\u1EDB, thu\u1ED9c", "\u6B4C\u8A5E\u306F\u5168\u90E8\u899A\u3048\u3089\u308C\u308B\u306E\u306B\u3001\u5358\u8A9E\u306F\u5341\u500B\u3082\u899A\u3048\u3089\u308C\u307E\u305B\u3093\u306D\u3002", "L\u1EDDi b\xE0i h\xE1t thu\u1ED9c h\u1EBFt m\xE0 m\u01B0\u1EDDi t\u1EEB v\u1EF1ng c\u0169ng kh\xF4ng nh\u1EDB n\u1ED5i."),
+  W("\u7DF4\u7FD2", "\u308C\u3093\u3057\u3085\u3046", "luy\u1EC7n t\u1EADp", "\u7DF4\u7FD2\u3057\u306A\u3044\u3067\u4E0A\u624B\u306B\u306A\u308B\u65B9\u6CD5\u306F\u3001\u307E\u3060\u898B\u3064\u304B\u3063\u3066\u3044\u307E\u305B\u3093\u3002", "C\xE1ch gi\u1ECFi l\xEAn m\xE0 kh\xF4ng c\u1EA7n luy\u1EC7n t\u1EADp th\xEC v\u1EABn ch\u01B0a ai t\xECm ra."),
+  W("\u5148\u751F", "\u305B\u3093\u305B\u3044", "gi\xE1o vi\xEAn", "\u5148\u751F\u306F\u3001\u3042\u306A\u305F\u306E\u300C\u5FD8\u308C\u307E\u3057\u305F\u300D\u3092\u3082\u3046\u767E\u56DE\u805E\u304D\u307E\u3057\u305F\u3002", 'Th\u1EA7y c\xF4 \u0111\xE3 nghe c\xE2u "em qu\xEAn r\u1ED3i" c\u1EE7a b\u1EA1n c\u1EA3 tr\u0103m l\u1EA7n.'),
+  W("\u8F9E\u66F8", "\u3058\u3057\u3087", "t\u1EEB \u0111i\u1EC3n", "\u8F9E\u66F8\u3092\u5F15\u304F\u3088\u308A\u3001\u30DD\u30B3\u306B\u805E\u304F\u307B\u3046\u304C\u65E9\u3044\u3068\u601D\u3063\u3066\u3044\u307E\u3059\u306D\u3002", "B\u1EA1n ngh\u0129 h\u1ECFi Poko nhanh h\u01A1n tra t\u1EEB \u0111i\u1EC3n ch\u1EE9 g\xEC."),
+  W("\u6587\u6CD5", "\u3076\u3093\u307D\u3046", "ng\u1EEF ph\xE1p", "\u6587\u6CD5\u306E\u672C\u3092\u8CB7\u3063\u305F\u3060\u3051\u3067\u3001\u3082\u3046\u5206\u304B\u3063\u305F\u6C17\u306B\u306A\u3063\u3066\u3044\u307E\u305B\u3093\u304B\u3002", "M\u1EDBi mua s\xE1ch ng\u1EEF ph\xE1p m\xE0 \u0111\xE3 th\u1EA5y nh\u01B0 hi\u1EC3u h\u1EBFt r\u1ED3i \xE0?"),
+  W("\u5358\u8A9E", "\u305F\u3093\u3054", "t\u1EEB v\u1EF1ng", "\u5358\u8A9E\u30AB\u30FC\u30C9\u306F\u3001\u3042\u306A\u305F\u304C\u6765\u308B\u306E\u3092\u4E09\u65E5\u3082\u5F85\u3063\u3066\u3044\u307E\u3059\u3002", "Th\u1EBB t\u1EEB v\u1EF1ng \u0111\xE3 ch\u1EDD b\u1EA1n gh\xE9 su\u1ED1t ba ng\xE0y r\u1ED3i."),
+  W("\u6BCE\u671D", "\u307E\u3044\u3042\u3055", "m\u1ED7i s\xE1ng", "\u6BCE\u671D\u300C\u4ECA\u65E5\u3053\u305D\u300D\u3068\u8A00\u3063\u3066\u3001\u6BCE\u6669\u300C\u660E\u65E5\u3053\u305D\u300D\u3068\u8A00\u3044\u307E\u3059\u306D\u3002", 'S\xE1ng n\xE0o c\u0169ng "h\xF4m nay nh\u1EA5t \u0111\u1ECBnh", t\u1ED1i n\xE0o c\u0169ng "mai nh\u1EA5t \u0111\u1ECBnh".'),
+  W("\u9045\u3044", "\u304A\u305D\u3044", "mu\u1ED9n, ch\u1EADm", "\u4ECA\u304B\u3089\u59CB\u3081\u3066\u3082\u9045\u304F\u306A\u3044\u3067\u3059\u304C\u3001\u660E\u65E5\u304B\u3089\u3060\u3068\u9045\u3044\u3067\u3059\u3088\u3002", "B\u1EAFt \u0111\u1EA7u t\u1EEB b\xE2y gi\u1EDD ch\u01B0a mu\u1ED9n \u0111\xE2u, nh\u01B0ng \u0111\u1EC3 mai th\xEC mu\u1ED9n \u0111\u1EA5y."),
+  W("\u5408\u683C", "\u3054\u3046\u304B\u304F", "\u0111\u1ED7 (k\u1EF3 thi)", "\u5408\u683C\u3057\u305F\u3044\u306A\u3089\u3001\u307E\u305A\u30A2\u30D7\u30EA\u3092\u958B\u3044\u3066\u304F\u3060\u3055\u3044\u3002", "Mu\u1ED1n \u0111\u1ED7 th\xEC tr\u01B0\u1EDBc ti\xEAn m\u1EDF app ra \u0111\xE3."),
+  W("\u5FA9\u7FD2", "\u3075\u304F\u3057\u3085\u3046", "\xF4n t\u1EADp", "\u5FA9\u7FD2\u3057\u306A\u3044\u5358\u8A9E\u306F\u4E09\u65E5\u3067\u6D88\u3048\u307E\u3059\u3002\u3042\u306A\u305F\u306E\u3084\u308B\u6C17\u3068\u540C\u3058\u3067\u3059\u3002", "T\u1EEB kh\xF4ng \xF4n s\u1EBD bay m\xE0u sau 3 ng\xE0y. Y nh\u01B0 \u0111\u1ED9ng l\u1EF1c c\u1EE7a b\u1EA1n."),
+  W("\u7720\u3044", "\u306D\u3080\u3044", "bu\u1ED3n ng\u1EE7", "\u52C9\u5F37\u3092\u59CB\u3081\u305F\u77AC\u9593\u3060\u3051\u7720\u304F\u306A\u308B\u306E\u306F\u3001\u4E0D\u601D\u8B70\u3067\u3059\u306D\u3002", "L\u1EA1 th\u1EADt, c\u1EE9 b\u1EAFt \u0111\u1EA7u h\u1ECDc l\xE0 th\u1EA5y bu\u1ED3n ng\u1EE7."),
+  W("\u9762\u767D\u3044", "\u304A\u3082\u3057\u308D\u3044", "th\xFA v\u1ECB", "\u65E5\u672C\u8A9E\u306F\u9762\u767D\u3044\u3067\u3059\u3088\u3002\u672C\u3092\u958B\u3051\u3070\u5206\u304B\u308A\u307E\u3059\u3002", "Ti\u1EBFng Nh\u1EADt th\xFA v\u1ECB l\u1EAFm. M\u1EDF s\xE1ch ra l\xE0 bi\u1EBFt."),
+  W("\u672C", "\u307B\u3093", "s\xE1ch", "\u305D\u306E\u672C\u3001\u8CB7\u3063\u3066\u304B\u3089\u4E00\u5EA6\u3082\u958B\u3044\u3066\u3044\u307E\u305B\u3093\u306D\u3002", "Cu\u1ED1n s\xE1ch \u0111\xF3 mua v\u1EC1 ch\u01B0a m\u1EDF l\u1EA7n n\xE0o nh\u1EC9."),
+  W("\u8AAD\u3080", "\u3088\u3080", "\u0111\u1ECDc", "\u6F2B\u753B\u3092\u65E5\u672C\u8A9E\u3067\u8AAD\u307F\u305F\u3044\u306E\u306B\u3001\u3072\u3089\u304C\u306A\u306F\u307E\u3060\u8AAD\u3081\u307E\u305B\u3093\u304B\u3002", "Mu\u1ED1n \u0111\u1ECDc manga b\u1EB1ng ti\u1EBFng Nh\u1EADt m\xE0 hiragana c\xF2n ch\u01B0a \u0111\u1ECDc tr\xF4i \xE0?"),
+  W("\u8A71\u3059", "\u306F\u306A\u3059", "n\xF3i", "\u65E5\u672C\u4EBA\u3068\u8A71\u3057\u305F\u3044\u306A\u3089\u3001\u307E\u305A\u93E1\u306E\u524D\u3067\u8A71\u3057\u3066\u307F\u307E\u3057\u3087\u3046\u3002", "Mu\u1ED1n n\xF3i chuy\u1EC7n v\u1EDBi ng\u01B0\u1EDDi Nh\u1EADt th\xEC tr\u01B0\u1EDBc ti\xEAn th\u1EED n\xF3i tr\u01B0\u1EDBc g\u01B0\u01A1ng \u0111i."),
+  W("\u805E\u304F", "\u304D\u304F", "nghe", "\u65E5\u672C\u306E\u6B4C\u306F\u6BCE\u65E5\u805E\u304F\u306E\u306B\u3001\u8074\u89E3\u306E\u554F\u984C\u306F\u805E\u304D\u307E\u305B\u3093\u306D\u3002", "Ng\xE0y n\xE0o c\u0169ng nghe nh\u1EA1c Nh\u1EADt m\xE0 b\xE0i nghe hi\u1EC3u th\xEC kh\xF4ng nghe."),
+  W("\u66F8\u304F", "\u304B\u304F", "vi\u1EBFt", "\u6F22\u5B57\u3092\u66F8\u304F\u3068\u3001\u306A\u305C\u304B\u5168\u90E8\u3061\u304C\u3046\u5B57\u306B\u306A\u308A\u307E\u3059\u306D\u3002", "Vi\u1EBFt kanji m\xE0 ch\u1EB3ng hi\u1EC3u sao to\xE0n ra ch\u1EEF kh\xE1c."),
+  W("\u5206\u304B\u308B", "\u308F\u304B\u308B", "hi\u1EC3u", "\u300C\u5206\u304B\u308A\u307E\u3057\u305F\u300D\u3068\u8A00\u3044\u307E\u3057\u305F\u304C\u3001\u672C\u5F53\u306F\u5206\u304B\u3063\u3066\u3044\u307E\u305B\u3093\u306D\u3002", 'B\u1EA1n n\xF3i "hi\u1EC3u r\u1ED3i", nh\u01B0ng th\u1EADt ra l\xE0 ch\u01B0a hi\u1EC3u \u0111\xFAng kh\xF4ng.'),
+  W("\u59CB\u3081\u308B", "\u306F\u3058\u3081\u308B", "b\u1EAFt \u0111\u1EA7u", "\u65E5\u672C\u8A9E\u306E\u52C9\u5F37\u3092\u59CB\u3081\u308B\u306E\u306F\u3001\u4ECA\u5E74\u3067\u3082\u3046\u4E94\u56DE\u76EE\u3067\u3059\u306D\u3002", 'N\u0103m nay l\xE0 l\u1EA7n th\u1EE9 n\u0103m b\u1EA1n "b\u1EAFt \u0111\u1EA7u" h\u1ECDc ti\u1EBFng Nh\u1EADt r\u1ED3i nh\u1EC9.'),
+  W("\u7D9A\u3051\u308B", "\u3064\u3065\u3051\u308B", "ti\u1EBFp t\u1EE5c", "\u59CB\u3081\u308B\u306E\u306F\u5F97\u610F\u3067\u3059\u304C\u3001\u7D9A\u3051\u308B\u306E\u306F\u82E6\u624B\u3067\u3059\u306D\u3002", "B\u1EAFt \u0111\u1EA7u th\xEC gi\u1ECFi, c\xF2n duy tr\xEC th\xEC d\u1EDF."),
+  W("\u4F11\u3080", "\u3084\u3059\u3080", "ngh\u1EC9", "\u4E00\u65E5\u4F11\u3093\u3060\u3089\u3001\u4E09\u65E5\u4F11\u307F\u305F\u304F\u306A\u308A\u307E\u3059\u3088\u3002", "Ngh\u1EC9 m\u1ED9t ng\xE0y l\xE0 s\u1EBD mu\u1ED1n ngh\u1EC9 ba ng\xE0y \u0111\u1EA5y."),
+  W("\u75B2\u308C\u308B", "\u3064\u304B\u308C\u308B", "m\u1EC7t", "\u4E94\u5206\u52C9\u5F37\u3057\u305F\u3060\u3051\u3067\u300C\u75B2\u308C\u305F\u300D\u306F\u65E9\u3059\u304E\u307E\u3059\u3002", "M\u1EDBi h\u1ECDc 5 ph\xFAt \u0111\xE3 k\xEAu m\u1EC7t th\xEC s\u1EDBm qu\xE1."),
+  W("\u5922", "\u3086\u3081", "gi\u1EA5c m\u01A1", "\u65E5\u672C\u3067\u50CD\u304F\u306E\u304C\u5922\u306A\u3089\u3001\u5BDD\u3066\u3070\u304B\u308A\u3067\u306F\u3044\u3051\u307E\u305B\u3093\u3002", "M\u01A1 l\xE0m vi\u1EC7c \u1EDF Nh\u1EADt th\xEC \u0111\xE2u th\u1EC3 c\u1EE9 ng\u1EE7 m\xE3i."),
+  W("\u5C06\u6765", "\u3057\u3087\u3046\u3089\u3044", "t\u01B0\u01A1ng lai", "\u5C06\u6765\u306E\u3042\u306A\u305F\u306F\u3001\u4ECA\u65E5\u30B5\u30DC\u3063\u305F\u3042\u306A\u305F\u3092\u6012\u3063\u3066\u3044\u307E\u3059\u3002", "B\u1EA1n c\u1EE7a t\u01B0\u01A1ng lai \u0111ang gi\u1EADn b\u1EA1n h\xF4m nay v\xEC tr\u1ED1n h\u1ECDc \u0111\u1EA5y."),
+  W("\u6BCE\u6669", "\u307E\u3044\u3070\u3093", "m\u1ED7i t\u1ED1i", "\u6BCE\u6669\u300C\u3042\u3068\u4E94\u5206\u300D\u3068\u8A00\u3063\u3066\u3001\u30B9\u30DE\u30DB\u3092\u4E8C\u6642\u9593\u898B\u3066\u3044\u307E\u3059\u306D\u3002", 'T\u1ED1i n\xE0o c\u0169ng "th\xEAm 5 ph\xFAt n\u1EEFa" r\u1ED3i l\u01B0\u1EDBt \u0111i\u1EC7n tho\u1EA1i hai ti\u1EBFng.'),
+  W("\u9593\u9055\u3048\u308B", "\u307E\u3061\u304C\u3048\u308B", "nh\u1EA7m", "\u300C\u304A\u3070\u3055\u3093\u300D\u3068\u300C\u304A\u3070\u3042\u3055\u3093\u300D\u3092\u9593\u9055\u3048\u3066\u3001\u6012\u3089\u308C\u306A\u3044\u3088\u3046\u306B\u306D\u3002", 'C\u1EA9n th\u1EADn nh\u1EA7m "c\xF4" v\u1EDBi "b\xE0" k\u1EBBo b\u1ECB m\u1EAFng nh\xE9.'),
+  W("\u767A\u97F3", "\u306F\u3064\u304A\u3093", "ph\xE1t \xE2m", "\u767A\u97F3\u3092\u7DF4\u7FD2\u3057\u306A\u3044\u3068\u3001\u300C\u304B\u308F\u3044\u3044\u300D\u304C\u300C\u3053\u308F\u3044\u300D\u306B\u306A\u308A\u307E\u3059\u3088\u3002", 'Kh\xF4ng luy\u1EC7n ph\xE1t \xE2m th\xEC "d\u1EC5 th\u01B0\u01A1ng" s\u1EBD th\xE0nh "\u0111\xE1ng s\u1EE3" \u0111\u1EA5y.'),
+  W("\u610F\u5473", "\u3044\u307F", "\xFD ngh\u0129a", "\u610F\u5473\u304C\u5206\u304B\u3089\u306A\u3044\u5358\u8A9E\u3092\u3001\u5206\u304B\u3063\u305F\u3075\u308A\u3092\u3057\u3066\u3044\u307E\u3059\u306D\u3002", "T\u1EEB kh\xF4ng hi\u1EC3u ngh\u0129a m\xE0 c\u1EE9 gi\u1EA3 v\u1EDD nh\u01B0 hi\u1EC3u nh\u1EC9."),
+  W("\u7B54\u3048", "\u3053\u305F\u3048", "c\xE2u tr\u1EA3 l\u1EDDi", "\u7B54\u3048\u3092\u898B\u3066\u304B\u3089\u300C\u77E5\u3063\u3066\u305F\u300D\u3068\u8A00\u3046\u306E\u306F\u3084\u3081\u307E\u3057\u3087\u3046\u3002", '\u0110\u1EEBng xem \u0111\xE1p \xE1n xong m\u1EDBi n\xF3i "bi\u1EBFt r\u1ED3i".'),
+  W("\u554F\u984C", "\u3082\u3093\u3060\u3044", "v\u1EA5n \u0111\u1EC1, c\xE2u h\u1ECFi", "\u554F\u984C\u306F\u65E5\u672C\u8A9E\u3067\u306F\u306A\u304F\u3001\u3042\u306A\u305F\u306E\u30B9\u30DE\u30DB\u3067\u3059\u3002", "V\u1EA5n \u0111\u1EC1 kh\xF4ng n\u1EB1m \u1EDF ti\u1EBFng Nh\u1EADt m\xE0 \u1EDF c\xE1i \u0111i\u1EC7n tho\u1EA1i c\u1EE7a b\u1EA1n."),
+  W("\u70B9\u6570", "\u3066\u3093\u3059\u3046", "\u0111i\u1EC3m s\u1ED1", "\u70B9\u6570\u304C\u4F4E\u3044\u306E\u306F\u3001\u554F\u984C\u304C\u60AA\u3044\u304B\u3089\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3088\u3002", "\u0110i\u1EC3m th\u1EA5p kh\xF4ng ph\u1EA3i do \u0111\u1EC1 t\u1EC7 \u0111\xE2u."),
+  W("\u81EA\u4FE1", "\u3058\u3057\u3093", "t\u1EF1 tin", "\u81EA\u4FE1\u306F\u6E80\u70B9\u3067\u3059\u304C\u3001\u30C6\u30B9\u30C8\u306F\u4E09\u5341\u70B9\u3067\u3057\u305F\u306D\u3002", "T\u1EF1 tin th\xEC 100 \u0111i\u1EC3m, c\xF2n b\xE0i ki\u1EC3m tra \u0111\u01B0\u1EE3c 30."),
+  W("\u6E96\u5099", "\u3058\u3085\u3093\u3073", "chu\u1EA9n b\u1ECB", "\u8A66\u9A13\u306E\u6E96\u5099\u306F\u3001\u524D\u306E\u6669\u306B\u3059\u308B\u3082\u306E\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002", "Chu\u1EA9n b\u1ECB cho k\u1EF3 thi kh\xF4ng ph\u1EA3i vi\u1EC7c l\xE0m v\xE0o t\u1ED1i h\xF4m tr\u01B0\u1EDBc."),
+  W("\u8A08\u753B", "\u3051\u3044\u304B\u304F", "k\u1EBF ho\u1EA1ch", "\u8A08\u753B\u306F\u3068\u3066\u3082\u7ACB\u6D3E\u3067\u3057\u305F\u304C\u3001\u4E00\u65E5\u76EE\u3067\u7D42\u308F\u308A\u307E\u3057\u305F\u306D\u3002", "K\u1EBF ho\u1EA1ch r\u1EA5t ho\xE0nh tr\xE1ng, nh\u01B0ng k\u1EBFt th\xFAc ngay ng\xE0y \u0111\u1EA7u."),
+  W("\u624D\u80FD", "\u3055\u3044\u306E\u3046", "t\xE0i n\u0103ng", "\u624D\u80FD\u304C\u306A\u3044\u306E\u3067\u306F\u306A\u304F\u3001\u7DF4\u7FD2\u304C\u8DB3\u308A\u306A\u3044\u3060\u3051\u3067\u3059\u3002", "Kh\xF4ng ph\u1EA3i b\u1EA1n thi\u1EBFu t\xE0i n\u0103ng, ch\u1EC9 l\xE0 luy\u1EC7n ch\u01B0a \u0111\u1EE7 th\xF4i."),
+  W("\u672C\u6C17", "\u307B\u3093\u304D", "nghi\xEAm t\xFAc", "\u672C\u6C17\u3092\u51FA\u3059\u306E\u306F\u3044\u3064\u3067\u3059\u304B\u3002\u8A66\u9A13\u306E\u5F8C\u3067\u3059\u304B\u3002", "Bao gi\u1EDD b\u1EA1n m\u1EDBi nghi\xEAm t\xFAc? Sau k\u1EF3 thi \xE0?"),
+  W("\u6BCE\u9031", "\u307E\u3044\u3057\u3085\u3046", "m\u1ED7i tu\u1EA7n", "\u6BCE\u9031\u6708\u66DC\u65E5\u306B\u300C\u4ECA\u9031\u3053\u305D\u300D\u3068\u6C7A\u3081\u3066\u3044\u307E\u3059\u306D\u3002", 'Th\u1EE9 Hai n\xE0o b\u1EA1n c\u0169ng quy\u1EBFt "tu\u1EA7n n\xE0y nh\u1EA5t \u0111\u1ECBnh".'),
+  W("\u8A00\u3044\u8A33", "\u3044\u3044\u308F\u3051", "l\u1EDDi b\xE0o ch\u1EEFa", "\u8A00\u3044\u8A33\u306E\u65E5\u672C\u8A9E\u3060\u3051\u306F\u3001\u3069\u3093\u3069\u3093\u4E0A\u624B\u306B\u306A\u3063\u3066\u3044\u307E\u3059\u306D\u3002", "M\u1ED7i ti\u1EBFng Nh\u1EADt \u0111\u1EC3 b\xE0o ch\u1EEFa l\xE0 b\u1EA1n gi\u1ECFi l\xEAn tr\xF4ng th\u1EA5y."),
+  W("\u3084\u308B\u6C17", "\u3084\u308B\u304D", "\u0111\u1ED9ng l\u1EF1c", "\u3084\u308B\u6C17\u306F\u6708\u66DC\u65E5\u306B\u6765\u3066\u3001\u706B\u66DC\u65E5\u306B\u5E30\u308A\u307E\u3057\u305F\u3002", "\u0110\u1ED9ng l\u1EF1c \u0111\u1EBFn h\xF4m th\u1EE9 Hai v\xE0 v\u1EC1 lu\xF4n t\u1EEB th\u1EE9 Ba."),
+  W("\u5C11\u3057", "\u3059\u3053\u3057", "m\u1ED9t ch\xFAt", "\u5C11\u3057\u305A\u3064\u3067\u3044\u3044\u3093\u3067\u3059\u3002\u30BC\u30ED\u3058\u3083\u306A\u3051\u308C\u3070\u3002", "T\u1EEBng ch\xFAt m\u1ED9t c\u0169ng \u0111\u01B0\u1EE3c. Mi\u1EC5n kh\xF4ng ph\u1EA3i con s\u1ED1 0."),
+  W("\u6025\u3050", "\u3044\u305D\u3050", "v\u1ED9i", "\u8A66\u9A13\u306E\u4E00\u9031\u9593\u524D\u306B\u6025\u3044\u3067\u3082\u3001\u3082\u3046\u9045\u3044\u3067\u3059\u3088\u3002", "M\u1ED9t tu\u1EA7n tr\u01B0\u1EDBc thi m\u1EDBi cu\u1ED1ng l\xEAn th\xEC mu\u1ED9n r\u1ED3i."),
+  W("\u5927\u4E08\u592B", "\u3060\u3044\u3058\u3087\u3046\u3076", "kh\xF4ng sao", "\u300C\u5927\u4E08\u592B\u3001\u307E\u3060\u6642\u9593\u304C\u3042\u308B\u300D\u304C\u4E00\u756A\u5371\u306A\u3044\u3067\u3059\u3002", '"Kh\xF4ng sao, v\u1EABn c\xF2n th\u1EDDi gian" l\xE0 c\xE2u nguy hi\u1EC3m nh\u1EA5t.'),
+  W("\u30A2\u30CB\u30E1", "\u30A2\u30CB\u30E1", "anime", "\u30A2\u30CB\u30E1\u3067\u899A\u3048\u305F\u65E5\u672C\u8A9E\u306F\u3001\u300C\u3070\u304B\u300D\u3068\u300C\u3084\u3081\u308D\u300D\u3060\u3051\u3067\u3059\u304B\u3002", 'Ti\u1EBFng Nh\u1EADt h\u1ECDc qua anime ch\u1EC9 c\xF3 "\u0111\u1ED3 ng\u1ED1c" v\u1EDBi "d\u1EEBng l\u1EA1i" th\xF4i \xE0?'),
+  W("\u3072\u3089\u304C\u306A", "\u3072\u3089\u304C\u306A", "ch\u1EEF hiragana", "\u3072\u3089\u304C\u306A\u3092\u7FD2\u3063\u3066\u4E09\u304B\u6708\u3001\u307E\u3060\u8868\u3092\u898B\u3066\u3044\u307E\u3059\u306D\u3002", "H\u1ECDc hiragana ba th\xE1ng r\u1ED3i m\xE0 v\u1EABn ph\u1EA3i nh\xECn b\u1EA3ng."),
+  W("\u656C\u8A9E", "\u3051\u3044\u3054", "k\xEDnh ng\u1EEF", "\u656C\u8A9E\u3092\u4F7F\u3063\u305F\u3064\u3082\u308A\u304C\u3001\u305F\u3060\u306E\u5931\u793C\u306A\u65E5\u672C\u8A9E\u306B\u306A\u3063\u3066\u3044\u307E\u3059\u3088\u3002", "\u0110\u1ECBnh d\xF9ng k\xEDnh ng\u1EEF m\xE0 th\xE0nh ti\u1EBFng Nh\u1EADt b\u1EA5t l\u1ECBch s\u1EF1 m\u1EA5t r\u1ED3i.")
+];
+var teaseWordOfDay = (now = /* @__PURE__ */ new Date()) => TEASE_WORDS[Math.floor((now.getTime() + 7 * 36e5) / 864e5) % TEASE_WORDS.length];
+
 // src/server/mailEvents.ts
 var import_node_crypto10 = __toESM(require("node:crypto"), 1);
 var users6 = () => firebaseDb().collection("app_users");
@@ -97298,8 +97383,7 @@ function planDaily(user, now = /* @__PURE__ */ new Date(), slot) {
     if (streak >= 2) plan.learning = "streak";
     else if (due.length) plan.learning = "review";
   }
-  const weekDays = days.filter((d) => d > addDays(today, -7)).length;
-  if ((slot === "weekly" || !slot && (/* @__PURE__ */ new Date(`${today}T12:00:00+07:00`)).getUTCDay() === 0) && log.weekly !== today && weekDays > 0) plan.weekly = true;
+  if ((slot === "weekly" || !slot && (/* @__PURE__ */ new Date(`${today}T12:00:00+07:00`)).getUTCDay() === 0) && log.weekly !== today) plan.weekly = true;
   return plan;
 }
 function needsNag(user, now = /* @__PURE__ */ new Date()) {
@@ -97329,6 +97413,38 @@ async function claimCronRun(job, day) {
     return true;
   });
 }
+async function runPool(items, limit, deadline, fn, now = () => Date.now()) {
+  let next = 0, unfinished = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      if (now() > deadline) {
+        unfinished++;
+        continue;
+      }
+      await fn(item);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return unfinished;
+}
+async function claimJob(job, day) {
+  const ref = firebaseDb().collection("server_settings").doc("cron-runs");
+  return firebaseDb().runTransaction(async (tx) => {
+    const runs = (await tx.get(ref)).data() || {};
+    if (Date.now() - (Number(runs[`lease-${job}`]) || 0) < 7e4) return null;
+    const mode = runs[`job-${job}`] !== day ? "fresh" : runs[`pending-${job}`] === day ? "resume" : null;
+    if (mode) tx.set(ref, { [`job-${job}`]: day, [`pending-${job}`]: day, [`lease-${job}`]: Date.now() }, { merge: true });
+    return mode;
+  });
+}
+async function finishJob(job, day, done) {
+  await firebaseDb().collection("server_settings").doc("cron-runs").set({ [`pending-${job}`]: done ? "" : day, [`lease-${job}`]: 0 }, { merge: true });
+}
+async function pendingJobs(day) {
+  const runs = (await firebaseDb().collection("server_settings").doc("cron-runs").get()).data() || {};
+  return JOBS.filter((j) => runs[`pending-${j}`] === day);
+}
 async function useAiQuota(uid) {
   const ref = users6().doc(uid), today = vnDate();
   return firebaseDb().runTransaction(async (tx) => {
@@ -97341,6 +97457,7 @@ async function useAiQuota(uid) {
     return { ok: true, left: FREE_AI_PER_DAY - used - 1 };
   });
 }
+var MAIL_CONCURRENCY = 5;
 var JOB_LABEL = { dawn: "B\u1ECF h\u1ECDc h\xF4m qua (s\xE1ng s\u1EDBm)", morning: "Bu\u1ED5i s\xE1ng (m\u1EA5t chu\u1ED7i, v\u1EAFng, VIP)", evening: "Nh\u1EAFc h\u1ECDc bu\u1ED5i t\u1ED1i", nag: "Nh\u1EAFc l\u1EA7n 2", weekly: "T\u1ED5ng k\u1EBFt tu\u1EA7n" };
 var labelOf = () => void 0;
 var fmtResult = (ok, u) => ok ? "\u0111\xE3 g\u1EEDi" : !u?.email ? "kh\xF4ng g\u1EEDi (kh\xF4ng c\xF3 email)" : u.emailOptOut ? "kh\xF4ng g\u1EEDi (h\u1ECDc vi\xEAn \u0111\xE3 hu\u1EF7 nh\u1EADn mail)" : "kh\xF4ng g\u1EEDi (m\u1EABu \u0111ang t\u1EAFt ho\u1EB7c SMTP l\u1ED7i)";
@@ -97443,18 +97560,13 @@ function registerMailEvents(app2, wordLabel) {
     return cronFallbackAllowed(String(req.headers["user-agent"] || ""), hourUtc) && claimCronRun(job, vnDate());
   };
   const label = (key) => MAIL_DEFS[key]?.label || key;
-  const runNag = async (batch = new MailBatch()) => {
-    const started = Date.now(), today = vnDate();
-    let sent = 0, skipped = 0;
+  const runNag = async (batch = new MailBatch(), deadline = Date.now() + 5e4) => {
+    const today = vnDate();
+    let sent = 0;
     const snap = await users6().where("mailLog.daily", "==", today).get();
-    for (const doc3 of snap.docs) {
+    const todo = snap.docs.filter((d) => needsNag(d.data()));
+    const skipped = await runPool(todo, MAIL_CONCURRENCY, deadline, async (doc3) => {
       const u = doc3.data();
-      if (!needsNag(u)) continue;
-      if (Date.now() - started > 5e4) {
-        skipped++;
-        batch.unfinished++;
-        continue;
-      }
       const key = `nag_${weeklyVariant(doc3.id, today)}`;
       try {
         if (batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc3.id }, {}))) {
@@ -97465,42 +97577,44 @@ function registerMailEvents(app2, wordLabel) {
         batch.add(u, label(key), { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
         console.error("[cron nag]", doc3.id, String(e?.message || e).slice(0, 120));
       }
-    }
-    return { candidates: snap.size, sent, skipped };
+    });
+    batch.unfinished += skipped;
+    return { candidates: todo.length, sent, skipped };
   };
-  const runSlot = async (slot, batch = new MailBatch()) => {
-    const started = Date.now(), today = vnDate();
+  const runSlot = async (slot, batch = new MailBatch(), deadline = Date.now() + 5e4) => {
+    const today = vnDate();
     const { rate } = await jpyToVnd();
     const counts = {};
     const add = (k) => {
       counts[k] = (counts[k] || 0) + 1;
     };
     const snap = await users6().get();
-    for (const doc3 of snap.docs) {
-      if (Date.now() - started > 5e4) {
-        add("skipped_timeout");
-        batch.unfinished++;
-        continue;
-      }
+    const unfinished = await runPool(snap.docs, MAIL_CONCURRENCY, deadline, async (doc3) => {
       const u = doc3.data();
       const plan = planDaily(u, /* @__PURE__ */ new Date(), slot);
       const patch = {};
       const balance = balanceText(u.coins, rate);
-      let current = "";
+      let current = "", recorded = false;
+      const record = (r) => {
+        recorded = true;
+        return batch.add(u, current, r);
+      };
       try {
         if (plan.vip) {
           if (plan.vip === "expired") patch.isVip = false;
           patch.vipNotified = `${plan.vip}:${u.vipUntil}`;
           const vipKey = `vip_${plan.vip}`;
           current = label(vipKey);
-          if (batch.add(u, current, await sendTemplateResult(vipKey, u, { until: untilText(u.vipUntil), days_left: daysLeft(u.vipUntil), balance }))) add(vipKey);
+          recorded = false;
+          if (record(await sendTemplateResult(vipKey, u, { until: untilText(u.vipUntil), days_left: daysLeft(u.vipUntil), balance }))) add(vipKey);
         }
         if (plan.learning) {
           const kind = plan.learning;
           const vars = kind === "winback" || kind === "absent" ? { days: plan.inactiveDays } : kind === "streak_lost" ? { streak: plan.lostStreak } : kind === "streak" || kind === "skipped" ? { streak: plan.streak, due: plan.due.length } : { due: plan.due.length, words: plan.due.map(wordLabel).filter(Boolean).slice(0, 4).join(" \xB7 ") || "\u2014" };
           const key = kind === "review" ? `remind_${weeklyVariant(doc3.id, today)}` : kind;
           current = label(key);
-          if (batch.add(u, current, await sendTemplateResult(key, { ...u, uid: doc3.id }, vars))) {
+          recorded = false;
+          if (record(await sendTemplateResult(key, { ...u, uid: doc3.id }, vars))) {
             add(key);
             const last = parse(u.studyDays, []).sort().pop();
             patch.mailLog = {
@@ -97518,7 +97632,8 @@ function registerMailEvents(app2, wordLabel) {
           const days = parse(u.studyDays, []).filter((d) => d > addDays(today, -7)).length;
           const learned = Object.keys(parse(u.vocabStatus, {}) || {}).length;
           current = label("weekly");
-          if (batch.add(u, current, await sendTemplateResult("weekly", { ...u, uid: doc3.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance }))) {
+          recorded = false;
+          if (record(await sendTemplateResult("weekly", { ...u, uid: doc3.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance }))) {
             add("weekly");
             patch.mailLog = { ...u.mailLog || {}, ...patch.mailLog, weekly: today };
           }
@@ -97526,10 +97641,13 @@ function registerMailEvents(app2, wordLabel) {
         if (Object.keys(patch).length) await doc3.ref.update(patch);
       } catch (e) {
         add("errors");
-        const last = batch.items[batch.items.length - 1];
-        if (current && !(last && last.email === u.email && last.mail === current)) batch.add(u, current, { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
+        if (current && !recorded) record({ ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
         console.error("[cron mail]", doc3.id, String(e?.message || e).slice(0, 120));
       }
+    });
+    if (unfinished) {
+      counts.skipped_timeout = unfinished;
+      batch.unfinished += unfinished;
     }
     return { users: snap.size, ...counts };
   };
@@ -97542,14 +97660,9 @@ function registerMailEvents(app2, wordLabel) {
     if (key === "vip_sale" && !sale.percent) return res.status(400).json({ success: false, error: "Ch\u01B0a b\u1EADt gi\u1EA3m gi\xE1 VIP (G\u1EEDi khuy\u1EBFn m\xE3i \u2192 Gi\u1EA3m gi\xE1 VIP), mail s\u1EBD h\u1EE9a sai." });
     const { rate } = await jpyToVnd();
     const docs = uids.length ? (await Promise.all(uids.map((id) => users6().doc(id).get()))).filter((d) => d.exists) : (await users6().get()).docs;
-    let sent = 0, skipped = 0, unfinished = 0;
+    let sent = 0, skipped = 0;
     const batch = new MailBatch();
-    for (const doc3 of docs) {
-      if (Date.now() - started > 5e4) {
-        unfinished++;
-        batch.unfinished++;
-        continue;
-      }
+    const unfinished = await runPool(docs, MAIL_CONCURRENCY, started + 5e4, async (doc3) => {
       const u = doc3.data();
       try {
         batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc3.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path)) ? sent++ : skipped++;
@@ -97558,14 +97671,16 @@ function registerMailEvents(app2, wordLabel) {
         batch.add(u, label(key), { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
         console.error("[send now]", doc3.id, String(e?.message || e).slice(0, 120));
       }
-    }
+    });
+    batch.unfinished = unfinished;
     await notifyMailBatch('\u{1F4E8} Admin b\u1EA5m "G\u1EEDi ngay" mail', { Admin: req.dbUser.email, "M\u1EABu": MAIL_DEFS[key].label, "Ng\u01B0\u1EDDi nh\u1EADn": uids.length ? `${uids.length} h\u1ECDc vi\xEAn \u0111\xE3 ch\u1ECDn` : "t\u1EA5t c\u1EA3 h\u1ECDc vi\xEAn" }, batch);
     res.json({ success: true, total: docs.length, sent, skipped, unfinished });
   });
   app2.get("/api/cron/tick", async (req, res) => {
     const h = req.query.h === void 0 ? (/* @__PURE__ */ new Date()).getUTCHours() : Number(req.query.h);
     if (!Number.isInteger(h) || h < 0 || h > 23 || !await cronOk(req, `tick-${h}`, h)) return res.status(401).json({ error: "Unauthorized" });
-    const jobs = dueJobs(await getMailSchedule(), /* @__PURE__ */ new Date());
+    const day = vnDate(), deadline = Date.now() + 5e4;
+    const jobs = [.../* @__PURE__ */ new Set([...dueJobs(await getMailSchedule(), /* @__PURE__ */ new Date()), ...await pendingJobs(day)])];
     const out = {};
     try {
       const settled = await settleLeaderboardRewards();
@@ -97577,20 +97692,28 @@ function registerMailEvents(app2, wordLabel) {
       out.leaderboard = { error: String(e?.message || e).slice(0, 120) };
     }
     const batch = new MailBatch(), ran = [], crashed = {};
+    let left = false;
     for (const job of jobs) {
-      if (!await claimCronRun(`job-${job}`, vnDate())) {
-        out[job] = "\u0111\xE3 ch\u1EA1y h\xF4m nay";
+      const mode = await claimJob(job, day);
+      if (!mode) {
+        out[job] = "\u0111\xE3 ch\u1EA1y h\xF4m nay ho\u1EB7c \u0111ang ch\u1EA1y";
         continue;
       }
-      ran.push(job);
+      ran.push(mode === "resume" ? `${JOB_LABEL[job]} (ch\u1EA1y ti\u1EBFp)` : JOB_LABEL[job]);
+      const before = batch.unfinished;
+      let done = true;
       try {
-        out[job] = job === "nag" ? await runNag(batch) : await runSlot(job, batch);
+        out[job] = job === "nag" ? await runNag(batch, deadline) : await runSlot(job, batch, deadline);
+        done = batch.unfinished === before;
       } catch (e) {
+        done = false;
         out[job] = { error: String(e?.message || e).slice(0, 120) };
         crashed[`L\u1ED7i \u0111\u1EE3t ${JOB_LABEL[job]}`] = String(e?.message || e).slice(0, 120);
       }
+      if (!done) left = true;
+      await finishJob(job, day, done).catch((e) => console.error("[cron finish]", job, e?.message || e));
     }
-    if (ran.length) await notifyMailBatch(`\u{1F4EC} Mail t\u1EF1 \u0111\u1ED9ng khung ${(h + 7) % 24}h (gi\u1EDD VN)`, { "\u0110\u1EE3t": ran.map((j) => JOB_LABEL[j]).join(", "), ...crashed }, batch);
+    if (ran.length) await notifyMailBatch(`\u{1F4EC} Mail t\u1EF1 \u0111\u1ED9ng khung ${(h + 7) % 24}h (gi\u1EDD VN)`, { "\u0110\u1EE3t": ran.join(", "), ...crashed, ...left && { "C\xF2n l\u1EA1i": "s\u1EBD g\u1EEDi ti\u1EBFp \u1EDF l\u01B0\u1EE3t cron k\u1EBF ti\u1EBFp" } }, batch);
     res.json({ success: true, jobs, ...out });
   });
   app2.get("/api/admin/mail-schedule", requireAuth, requireAdmin, async (_req, res) => res.json({ success: true, schedule: await getMailSchedule() }));
@@ -104840,11 +104963,7 @@ registerAnnouncements(app);
 registerSupportChat(app);
 registerMailTemplates(app);
 var wordLabels = null;
-setWordOfDay(() => {
-  const pool = TANGO_N4_VOCABULARY.filter((w2) => w2.kanji && w2.meaning);
-  const w = pool[Math.floor((Date.now() + 7 * 36e5) / 864e5) % pool.length];
-  return w && { jp: w.kanji, kana: w.hiragana, meaning: w.meaning, ex: w.exampleSentence, exMeaning: w.exampleTranslation };
-});
+setWordOfDay(() => teaseWordOfDay());
 registerMailEvents(app, (id) => (wordLabels ||= new Map([...VOCABULARY_DATA, ...TANGO_N4_VOCABULARY].map((w) => [String(w.id), w.kanji || w.hiragana]))).get(id));
 app.post("/api/user/shop/buy", requireAuth, async (req, res) => {
   try {

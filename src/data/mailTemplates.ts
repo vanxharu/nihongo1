@@ -186,10 +186,10 @@ export const MAIL_DEFS: Record<MailKey, Def> = {
     ja: { subject: '{amount}のお振込みが確認できませんでした', title: 'チャージ申請が承認されませんでした', cta: 'チャージ方法を確認', body: '{user}さん、**{amount}**（コード **{code}**）のチャージ申請は、該当するお振込みを確認できなかったため承認されませんでした。\n\n振込メモにコード**{code}**が入っているかご確認ください。お振込み済みの場合は、明細の画像を添えてこのメールにご返信ください。すぐに対応します。' } } },
 };
 export const MAIL_KEYS = Object.keys(MAIL_DEFS) as MailKey[];
-// Ảnh Poko (GIF động, public/mascot/poko/gif) trên banner, hợp với nội dung từng mail.
+// Sticker Poko (PNG cắt từ bộ sticker, public/mail/poko) hợp với tâm trạng từng mail.
 const POSE: Record<string, string> = {
-  welcome: 'hero', streak_up: 'yatta', daily_hello: 'hero', remind: 'ganbaru', nag: 'ikuzo', streak: 'e', streak_lost: 'tired', skipped: 'ikuzo', absent: 'question', winback: 'back', weekly: 'reading',
-  login: 'e', password: 'question', promo: 'fish', vip_sale: 'yatta', vip_soon: 'e', vip_today: 'muri', vip_expired: 'muri', vip_activated: 'yatta', topup: 'yatta', topup_rejected: 'muri',
+  welcome: 'hero', streak_up: 'yatta', daily_hello: 'music', remind: 'ganbaru', nag: 'ikuzo', streak: 'eh', streak_lost: 'muri', skipped: 'flat', absent: 'question', winback: 'back', weekly: 'reading',
+  login: 'eh', password: 'question', promo: 'fish', vip_sale: 'yatta', vip_soon: 'eh', vip_today: 'muri', vip_expired: 'flat', vip_activated: 'yatta', topup: 'fish', topup_rejected: 'muri',
 };
 for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split('_')[0]];
 /** Mẫu admin gửi ngay được: số liệu lấy từ hồ sơ học viên. Mail giao dịch / bảo mật cần sự kiện thật; khuyến mãi có trang riêng. */
@@ -219,8 +219,10 @@ export type Rendered = { subject: string; html: string; text: string };
 export type WordOfDay = { jp: string; kana?: string; meaning: string; ex?: string; exMeaning?: string };
 export type RenderCtx = { appUrl: string; path?: string; unsubscribeUrl?: string; logoUrl?: string; word?: WordOfDay };
 
-// Khung "Bản tin xanh ngọc": banner tiêu đề, ô số liệu của học viên, việc hôm nay, từ của ngày.
-const TEAL = '#0f766e';
+// Khung "Thư của Poko": sticker Poko (cắt từ bộ sticker, public/mail/poko), thẻ số liệu, việc hôm nay, từ của ngày.
+const INK = '#262a4f', RED = '#e5383b', YELLOW = '#ffc83d', CREAM = '#fff8ec', SOFT = '#eef0fa';
+const KICK_BG: Record<Def['group'], string> = { 'Nhắc học 20h': RED, 'Nhắc học 22h': RED, 'Học tập': INK, 'Tài khoản': SOFT, 'Ví & VIP': YELLOW, 'Khuyến mãi': RED };
+const KICK_FG: Record<Def['group'], string> = { 'Nhắc học 20h': '#ffffff', 'Nhắc học 22h': '#ffffff', 'Học tập': '#ffffff', 'Tài khoản': INK, 'Ví & VIP': INK, 'Khuyến mãi': '#ffffff' };
 const L = <V,>(vi: V, en: V, ja: V): Record<Lang, V> => ({ vi, en, ja });
 const KICKER: Record<Def['group'], Record<Lang, string>> = {
   'Nhắc học 20h': L('NHẮC HỌC', 'STUDY REMINDER', '学習リマインダー'), 'Nhắc học 22h': L('NHẮC LẦN 2', 'SECOND REMINDER', '2回目のお知らせ'),
@@ -241,7 +243,7 @@ const UI = {
   word: L('TỪ CỦA NGÀY', 'WORD OF THE DAY', '今日の言葉'), quick: L('Chỉ mất khoảng 5 phút', 'Takes about 5 minutes', '約5分で終わります'),
   tasks: L(['Ôn {due} thẻ đến hạn', 'Học 5 từ mới', 'Luyện 1 câu dịch với AI'], ['Review {due} due cards', 'Learn 5 new words', 'Translate 1 sentence with AI'], ['期限の{due}枚を復習', '新しい単語を5つ', 'AI翻訳練習を1問']),
 };
-export const SAMPLE_WORD: WordOfDay = { jp: '約束', kana: 'やくそく', meaning: 'lời hứa', ex: '毎日勉強すると約束しました。', exMeaning: 'Tôi đã hứa sẽ học mỗi ngày.' };
+export const SAMPLE_WORD: WordOfDay = { jp: '約束', kana: 'やくそく', meaning: 'lời hứa', ex: '「毎日勉強する」という約束、三日目でもう破りましたね。', exMeaning: 'Lời hứa "học mỗi ngày" ấy, mới ngày thứ ba bạn đã phá rồi nhỉ.' };
 const isStudy = (g?: Def['group']) => g === 'Nhắc học 20h' || g === 'Nhắc học 22h' || g === 'Học tập';
 
 export function renderMail(tpl: MailTemplate, def: Pick<Def, 'path'> & Partial<Pick<Def, 'group' | 'vars' | 'pose'>>, vars: MailVars, ctx: RenderCtx): Rendered {
@@ -259,34 +261,39 @@ export function renderMail(tpl: MailTemplate, def: Pick<Def, 'path'> & Partial<P
   const stats = (def.vars || []).filter(k => STAT[k] && all[k] !== undefined && all[k] !== '');
   const cta = (l: Lang) => {
     const t = tpl.text[l];
-    return t.cta && hasButton ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:22px auto 0"><tr><td bgcolor="${TEAL}" style="border-radius:999px;background:${TEAL}"><a href="${esc(href)}" style="display:inline-block;padding:14px 34px;color:#ffffff;font-weight:bold;text-decoration:none;font-size:15px">${esc(fill(t.cta, all, false, l))} &rarr;</a></td></tr></table>${study ? `<div style="font-size:12px;color:#94a3b8;margin-top:8px;text-align:center">${UI.quick[l]}</div>` : ''}` : '';
+    return t.cta && hasButton ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:26px auto 0"><tr><td bgcolor="${INK}" style="border-radius:16px;background:${INK};border-bottom:4px solid ${RED}"><a href="${esc(href)}" style="display:inline-block;padding:15px 36px;color:#ffffff;font-weight:bold;text-decoration:none;font-size:16px">${esc(fill(t.cta, all, false, l))} &rarr;</a></td></tr></table>${study ? `<div style="font-size:12px;color:#8a8fa8;margin-top:10px;text-align:center">⏱️ ${UI.quick[l]}</div>` : ''}` : '';
   };
-  const box = (bg: string, color: string, head: string, rows: string) => `<div style="background:${bg};border-radius:12px;padding:14px 16px"><div style="font-weight:bold;color:${color};font-size:13px;margin-bottom:6px">${head}</div>${rows}</div>`;
-  const statBox = stats.length ? box('#f0fdfa', TEAL, `📊 ${UI.stats[l0]}`, stats.map(k => `<div style="font-size:13px;line-height:1.9">${STAT[k][0]} ${STAT[k][1][l0]}: <b>${v(k, l0)}</b></div>`).join('')) : '';
-  const todoBox = study && 'due' in all ? box('#fff7ed', '#c2410c', `✅ ${UI.todo[l0]}`, UI.tasks[l0].map(t => `<div style="font-size:13px;line-height:1.9">&bull; ${esc(fill(t, all, false, l0))}</div>`).join('')) : '';
-  const grid = statBox && todoBox
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:6px"><tr><td width="50%" valign="top" style="padding-right:6px">${statBox}</td><td width="50%" valign="top" style="padding-left:6px">${todoBox}</td></tr></table>`
-    : (statBox || todoBox) && `<div style="margin-top:6px">${statBox || todoBox}</div>`;
+  const head = (icon: string, text: string, color: string) => `<div style="font-size:12px;letter-spacing:1px;font-weight:bold;color:${color};margin:22px 0 10px">${icon} ${text.toUpperCase()}</div>`;
+  // Ô số liệu dạng thẻ: tối đa 3 ô một hàng; giá trị dài (ngày giờ, thiết bị, IP) thì chữ nhỏ lại.
+  const fit = (k: string) => { const n = fill(`{${k}}`, all, false, l0).length; return n <= 6 ? 20 : n <= 10 ? 15 : 13; };
+  const tile = (k: string, i: number, r: string[]) => `<td valign="top" style="padding:0 ${i < Math.min(3, stats.length) - 1 ? 8 : 0}px 8px 0"><div style="background:${SOFT};border-radius:14px;padding:12px 8px;text-align:center"><div style="font-size:20px;line-height:1">${STAT[k][0]}</div><div style="font-size:${fit(k)}px;line-height:1.25;font-weight:bold;color:${INK};margin-top:6px;${fit(k) > 13 ? 'white-space:nowrap' : 'word-break:break-word'}">${v(k, l0)}</div><div style="font-size:11px;color:#6b7090;margin-top:2px">${STAT[k][1][l0]}</div></div></td>`;
+  const rows: string[][] = [];
+  stats.forEach((k, i) => (i % 3 ? rows[rows.length - 1] : rows[rows.push([]) - 1]).push(k));
+  const statBox = stats.length ? `${head('📊', UI.stats[l0], INK)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed">${rows.map(r => `<tr>${r.map(tile).join('')}${'<td></td>'.repeat(Math.min(3, stats.length) - r.length)}</tr>`).join('')}</table>` : '';
+  const todoBox = study && 'due' in all ? `${head('✅', UI.todo[l0], RED)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff6dc;border-radius:14px">${UI.tasks[l0].map((t, i) => `<tr><td width="34" valign="top" style="padding:${i ? 4 : 12}px 0 ${i === 2 ? 12 : 4}px 14px"><div style="width:22px;height:22px;line-height:22px;border-radius:50%;background:${YELLOW};color:${INK};font-size:12px;font-weight:bold;text-align:center">${i + 1}</div></td><td style="padding:${i ? 4 : 12}px 14px ${i === 2 ? 12 : 4}px 8px;font-size:14px;line-height:22px;color:${INK}">${esc(fill(t, all, false, l0))}</td></tr>`).join('')}</table>` : '';
+  const grid = statBox + todoBox;
   const w = study && ctx.word;
-  const wordBox = w ? `<div style="border:1px dashed #99f6e4;border-radius:12px;padding:14px 16px;margin-top:14px"><div style="font-size:12px;color:${TEAL};font-weight:bold">🌸 ${UI.word[l0]}</div><div style="font-size:22px;margin:4px 0"><b>${esc(w.jp)}</b> <span style="font-size:14px;color:#64748b">${w.kana && w.kana !== w.jp ? `(${esc(w.kana)}) ` : ''}${esc(w.meaning)}</span></div>${w.ex ? `<div style="font-size:13px;color:#475569;line-height:1.6">${esc(w.ex)}${w.exMeaning ? `<br>${esc(w.exMeaning)}` : ''}</div>` : ''}</div>` : '';
-  const label = (l: Lang) => langs.length > 1 ? `<div style="font-size:11px;letter-spacing:1px;color:${TEAL};font-weight:bold;margin-bottom:8px">${LANGS.find(x => x.id === l)!.label.toUpperCase()}</div>` : '';
+  const wordBox = w ? `${head('🌸', UI.word[l0], RED)}<div style="border:2px dashed #f3b4b5;border-radius:16px;padding:16px 18px;text-align:center"><div style="font-size:30px;font-weight:bold;color:${INK};line-height:1.3">${esc(w.jp)}</div>${w.kana && w.kana !== w.jp ? `<div style="font-size:14px;color:${RED};margin-top:2px">${esc(w.kana)}</div>` : ''}<div style="font-size:15px;color:#3b3f5c;margin-top:6px">${esc(w.meaning)}</div>${w.ex ? `<div style="font-size:13px;color:#6b7090;line-height:1.6;margin-top:10px;border-top:1px solid #f1e3d0;padding-top:10px">${esc(w.ex)}${w.exMeaning ? `<br>${esc(w.exMeaning)}` : ''}</div>` : ''}</div>` : '';
+  const label = (l: Lang) => langs.length > 1 ? `<div style="font-size:11px;letter-spacing:1px;color:${RED};font-weight:bold;margin-bottom:8px">${LANGS.find(x => x.id === l)!.label.toUpperCase()}</div>` : '';
   const blocks = langs.map((l, i) => i === 0
     ? `${label(l)}${bodyHtml(tpl.text[l].body, all, l)}${grid}${wordBox}${cta(l)}`
-    : `<hr style="border:none;border-top:1px dashed #cbd5e1;margin:28px 0">${label(l)}<h2 style="margin:0 0 14px;font-size:19px;line-height:1.35;color:#0f172a">${esc(fill(tpl.text[l].title, all, false, l))}</h2>${bodyHtml(tpl.text[l].body, all, l)}${cta(l)}`).join('');
+    : `<hr style="border:none;border-top:2px dashed #f1e3d0;margin:30px 0">${label(l)}<h2 style="margin:0 0 14px;font-size:19px;line-height:1.35;color:${INK}">${esc(fill(tpl.text[l].title, all, false, l))}</h2>${bodyHtml(tpl.text[l].body, all, l)}${cta(l)}`).join('');
   const foot = (l: Lang) => ctx.unsubscribeUrl
-    ? ({ vi: 'Bạn nhận mail này vì đã đăng ký học ở PokoNihongo. Không muốn nhận mail nhắc học và khuyến mãi?', en: 'You get this email because you study with PokoNihongo. Don\'t want study reminders and offers?', ja: 'PokoNihongoで学習中のため送信しています。学習リマインダーやお知らせが不要な場合は' }[l] + ` <a href="${esc(ctx.unsubscribeUrl)}" style="color:#64748b">${{ vi: 'Huỷ nhận', en: 'Unsubscribe', ja: '配信停止' }[l]}</a>`)
+    ? ({ vi: 'Bạn nhận mail này vì đã đăng ký học ở PokoNihongo. Không muốn nhận mail nhắc học và khuyến mãi?', en: 'You get this email because you study with PokoNihongo. Don\'t want study reminders and offers?', ja: 'PokoNihongoで学習中のため送信しています。学習リマインダーやお知らせが不要な場合は' }[l] + ` <a href="${esc(ctx.unsubscribeUrl)}" style="color:#8a8fa8">${{ vi: 'Huỷ nhận', en: 'Unsubscribe', ja: '配信停止' }[l]}</a>`)
     : { vi: 'Đây là mail tự động về tài khoản của bạn.', en: 'This is an automated email about your account.', ja: 'このメールはアカウントに関する自動送信メールです。' }[l];
-  const logo = esc(ctx.logoUrl ?? `${ctx.appUrl}/brand/poko-mail-180.png`); // PNG: Gmail không hiện SVG
-  const poko = esc(`${ctx.appUrl}/mascot/poko/gif/${def.pose || 'hero'}.gif`);
-  const kicker = def.group ? `<div style="font-size:12px;letter-spacing:1px;color:#99f6e4;font-weight:bold">${KICKER[def.group][l0]}</div>` : '';
+  const logo = esc(ctx.logoUrl ?? `${ctx.appUrl}/mail/poko/logo.png`);
+  const poko = esc(`${ctx.appUrl}/mail/poko/${def.pose || 'hero'}.png`);
+  const kick = def.group ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 12px"><tr><td style="background:${KICK_BG[def.group]};color:${KICK_FG[def.group]};border-radius:999px;padding:5px 14px;font-size:11px;letter-spacing:1.5px;font-weight:bold">${KICKER[def.group][l0]}</td></tr></table>` : '';
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#eef6f3;font-family:'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;color:#1e293b">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef6f3"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px">
-<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:18px 18px 0 0;padding:14px 24px;border-bottom:1px solid #e5efe9"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><a href="${esc(ctx.appUrl)}" style="text-decoration:none;color:${TEAL};font-size:18px;font-weight:bold"><img src="${logo}" width="30" height="30" alt="" style="vertical-align:middle;border:0;margin-right:8px">PokoNihongo</a></td><td align="right" style="font-size:12px;color:#94a3b8">${UI.tagline[l0]}</td></tr></table></td></tr>
-<tr><td bgcolor="${TEAL}" style="background:${TEAL};padding:24px;color:#ffffff"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td valign="middle">${kicker}<h1 style="margin:6px 0 0;font-size:22px;line-height:1.3;color:#ffffff">${esc(fill(tpl.text[l0].title, all, false, l0))}</h1></td><td width="92" align="right" valign="middle"><img src="${poko}" width="88" height="88" alt="Poko" style="border:0;background:#ffffff;border-radius:50%;padding:4px"></td></tr></table></td></tr>
-<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 18px 18px;padding:24px 24px 28px;font-size:15px">${blocks}</td></tr>
-<tr><td style="padding:18px 8px;font-size:12px;line-height:1.7;color:#64748b;text-align:center">${langs.map(foot).join('<br>')}<br>© PokoNihongo · <a href="${esc(ctx.appUrl)}" style="color:#64748b">${esc(ctx.appUrl.replace(/^https?:\/\//, ''))}</a></td></tr>
+<body style="margin:0;padding:0;background:${CREAM};font-family:'Helvetica Neue',Arial,'Hiragino Sans','Noto Sans JP',sans-serif;color:#3b3f5c">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREAM}"><tr><td align="center" style="padding:24px 12px 8px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border:2px solid ${INK};border-radius:26px;padding:20px 26px 30px;font-size:15px;line-height:1.65">
+<div style="text-align:center;padding-bottom:14px;margin-bottom:18px;border-bottom:2px dashed #f1e3d0"><a href="${esc(ctx.appUrl)}" style="text-decoration:none"><img src="${logo}" width="150" alt="PokoNihongo" style="display:block;border:0;width:150px;height:auto;margin:0 auto"></a></div>
+<div style="text-align:center"><img src="${poko}" width="180" height="180" alt="Poko" style="display:block;border:0;width:180px;height:180px;margin:0 auto 10px"></div>
+${kick}<h1 style="margin:0 0 20px;font-size:24px;line-height:1.3;color:${INK};text-align:center">${esc(fill(tpl.text[l0].title, all, false, l0))}</h1>
+${blocks}</td></tr>
+<tr><td align="center" style="padding:20px 10px 26px;font-size:12px;line-height:1.7;color:#8a8fa8">${UI.tagline[l0]} 🐧<br>${langs.map(foot).join('<br>')}<br>© PokoNihongo · <a href="${esc(ctx.appUrl)}" style="color:#8a8fa8">${esc(ctx.appUrl.replace(/^https?:\/\//, ''))}</a></td></tr>
 </table></td></tr></table></body></html>`;
   const statText = stats.map(k => `${STAT[k][1][l0]}: ${fill(`{${k}}`, all, false, l0)}`).join('\n');
   const text = langs.map(l => { const t = tpl.text[l]; return `${fill(t.title, all, false, l)}\n\n${fill(t.body, all, false, l).replace(/\*\*/g, '')}${t.cta ? `\n\n${fill(t.cta, all, false, l)}: ${href}` : ''}`; }).join('\n\n— — —\n\n')
