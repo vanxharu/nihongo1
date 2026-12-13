@@ -85,6 +85,13 @@ export async function createAnnouncement(input: unknown, author: string): Promis
   return { id: ref.id };
 }
 
+/** Đăng thông báo từ máy chủ (vd tặng quà cho mọi học viên). Trả id bài mới. */
+export async function postAnnouncement(input: Record<string, unknown>, author: string): Promise<string> {
+  const r = await createAnnouncement(input, author);
+  if ('error' in r) throw new Error(r.error);
+  return r.id;
+}
+
 export function registerAnnouncements(app: Express) {
   // Công khai: danh sách thông báo. Có token thì kèm cảm xúc của chính người hỏi.
   app.get('/api/announcements', async (req, res) => {

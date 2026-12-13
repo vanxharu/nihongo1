@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { SHOP_ITEMS, COSMETIC_SLOTS, MAX_STREAK_FREEZES, HINT_XP, itemYen, type CosmeticSlot, type ShopItem, type PayWith } from '../../data/shop';
+import { SHOP_ITEMS, COSMETIC_SLOTS, MAX_STREAK_FREEZES, HINT_XP, itemYen, hintCost, type CosmeticSlot, type ShopItem, type PayWith } from '../../data/shop';
 import { useMoney, setCurrency, compactNumber } from '../../utils/money';
 import { toast } from '../ui/Toasts';
 
@@ -21,23 +21,41 @@ export function WalletChip({ yen, points, className = '', compact = false }: { y
   );
 }
 
+const HINT_CONFIRM_KEY = 'nihongo_hint_paid_ok_v1';
+const newRequestId = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^\w-]/g, '').slice(0, 64);
+
 /**
- * Nút gợi ý: dùng lượt trong gói đã mua, nếu hết thì trừ 50 EXP (có thể tụt level); không đủ thì mở cửa hàng để mua gói bằng Yên.
- * Máy chủ trừ trước rồi mới gọi onUse. Khách chưa đăng nhập không thấy nút.
+ * Nút Gợi ý khi làm bài: dùng lượt trong gói; hết lượt thì tự trừ 50 EXP (Gợi ý không trừ Yên).
+ * Lần đầu phải trả EXP sẽ hỏi xác nhận một lần (bấm thêm lần nữa), sau đó trừ luôn. Máy chủ trừ trước rồi mới gọi onUse,
+ * mỗi lần bấm có mã riêng nên gửi lại khi rớt mạng không bị trừ hai lần. Khách chưa đăng nhập không thấy nút.
  */
 export function HintButton({ onUse, disabled, label = 'Gợi ý', className = 'inline-flex items-center gap-1 text-slate-400 hover:text-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed' }: { onUse: () => void; disabled?: boolean; label?: string; className?: string }) {
   const { dbUser, shop } = useAuth();
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => { if (!confirming) return; const t = setTimeout(() => setConfirming(false), 5000); return () => clearTimeout(t); }, [confirming]);
   if (!dbUser) return null;
-  const hints = dbUser.hints || 0, points = dbUser.xp || 0;
-  const item = hints > 0 ? 'hint_use' : points >= HINT_XP ? 'hint' : '';
+  const cost = hintCost(dbUser);
+  const text = confirming ? `Bấm lần nữa để trừ ${cost.label}` : `${label} · ${cost.label}`;
   return (
-    <button type="button" disabled={disabled || busy} title={item ? undefined : `Cần ${HINT_XP} EXP hoặc mua gói Gợi ý`} className={className}
+    <button type="button" disabled={disabled || busy} aria-live="polite"
+      title={cost.pay === 'credit' ? 'Dùng 1 lượt Gợi ý trong gói' : cost.pay ? `Hết lượt trong gói: trừ ${cost.label} cho 1 lần Gợi ý` : `Cần ${cost.label}: làm thêm bài để kiếm EXP, hoặc mua gói Gợi ý`}
+      className={className} style={confirming ? { outline: '2px solid #f59e0b', outlineOffset: 2 } : undefined}
       onClick={async () => {
-        if (!item) { toast(`Cần ${HINT_XP} EXP hoặc gói Gợi ý: mở cửa hàng`); openShop(); return; }
-        setBusy(true); const err = await shop(item); setBusy(false); if (err) toast(err); else onUse();
+        if (cost.pay === null) { toast(`Cần ${cost.label} cho 1 lần Gợi ý (đang có ${(dbUser.xp || 0).toLocaleString('vi-VN')} EXP). Làm thêm bài để kiếm EXP, hoặc mua gói Gợi ý.`); openShop(); return; }
+        let asked = false; try { asked = localStorage.getItem(HINT_CONFIRM_KEY) === '1'; } catch { /* trình duyệt chặn bộ nhớ */ }
+        if (cost.pay !== 'credit' && !asked && !confirming) { setConfirming(true); return; }
+        if (confirming) { try { localStorage.setItem(HINT_CONFIRM_KEY, '1'); } catch { /* bỏ qua */ } }
+        setConfirming(false); setBusy(true);
+        const id = newRequestId();
+        let err = await shop('hint_auto', undefined, 'xp', id);
+        if (err === 'Mất kết nối, thử lại sau.') err = await shop('hint_auto', undefined, 'xp', id); // cùng mã: không trừ hai lần
+        setBusy(false);
+        if (err) { toast(err); return; }
+        if (cost.pay !== 'credit') toast(`💡 Đã trừ ${cost.label}`);
+        onUse();
       }}>
-      💡 {label} · {hints > 0 ? `còn ${hints} lượt` : `${HINT_XP} EXP`}
+      💡 {busy ? 'Đang mở gợi ý…' : text}
     </button>
   );
 }
@@ -107,7 +125,7 @@ export default function YenShop() {
         <p className="text-[11px]" style={{ color: 'var(--ui-muted)' }}>Kiếm EXP: mỗi câu trắc nghiệm đúng +10 (level càng cao càng nhiều, tối đa +20) · combo 5 câu +5 · lên cấp +20 × cấp mới. Gợi ý lẻ trừ thẳng vào EXP nên level có thể giảm. Đồ trong cửa hàng mua bằng Yên, Yên chỉ có khi nạp tiền.</p>
 
         {[{ item: freeze, sub: `Tự giữ chuỗi khi bạn lỡ 1 ngày. Đang có ${freezes}/${MAX_STREAK_FREEZES}.`, blocked: freezes >= MAX_STREAK_FREEZES },
-          { item: pack, sub: `Dùng cho nút 💡 trong bài tập. Đang có ${hints} lượt (hết lượt thì trừ ${HINT_XP} EXP mỗi lần).` }].map(({ item, sub, blocked }) => (
+          { item: pack, sub: `Dùng cho nút 💡 trong bài tập. Đang có ${hints} lượt (hết lượt thì nút 💡 tự trừ ${HINT_XP} EXP mỗi lần).` }].map(({ item, sub, blocked }) => (
           <div key={item.id} className="flex items-center gap-3 p-3 rounded-xl" style={{ background: 'var(--ui-soft)' }}>
             <span className="text-2xl">{item.icon}</span>
             <div className="flex-1 min-w-0">

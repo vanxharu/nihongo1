@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyPurchase, applyEquip } from '../src/data/shop';
+import * as shopModule from '../src/data/shop';
+import * as hintModule from '../src/utils/hint';
 import { pointReward, roadmapReward, answerXp } from '../src/utils/xpSystem';
 
 test('EXP mỗi câu đúng theo level, combo mỗi 5 câu', () => {
@@ -52,6 +54,28 @@ test('gợi ý: 50 EXP trừ thẳng vào xp, gói 5 lượt bằng Yên, dùng 
   assert.deepEqual(applyPurchase({ coins: 20, hints: 1 }, 'hint_pack', 'yen', 170), { patch: { coins: 8, hints: 6 } });
   assert.deepEqual(applyPurchase({ hints: 2 }, 'hint_use'), { patch: { hints: 1 } });
   assert.ok('error' in applyPurchase({ hints: 0 }, 'hint_use'));
+});
+
+test('nút Gợi ý tự trả: lượt trong gói, rồi EXP; không bao giờ trừ Yên, không âm', () => {
+  const { hintCost } = shopModule;
+  assert.deepEqual(applyPurchase({ hints: 3, xp: 500, coins: 50 }, 'hint_auto', 'xp', 170), { patch: { hints: 2 } });
+  assert.deepEqual(applyPurchase({ hints: 0, xp: 70, coins: 50 }, 'hint_auto', 'yen', 170), { patch: { xp: 20 } });
+  assert.ok('error' in applyPurchase({ xp: 49, coins: 999 }, 'hint_auto', 'yen', 170));
+  assert.equal(hintCost({ hints: 1 }).pay, 'credit');
+  assert.deepEqual(hintCost({ xp: 50 }), { pay: 'xp', amount: 50, label: '50 EXP' });
+  assert.equal(hintCost({ xp: 10, coins: 999 }).pay, null);
+});
+
+test('Gợi ý loại đáp án sai: còn lại đáp án đúng và 1 đáp án sai', () => {
+  const { hintEliminate } = hintModule;
+  for (let r = 0; r < 1; r += 0.1) {
+    const gone = hintEliminate(4, 2, [], () => r);
+    assert.equal(gone.length, 2);
+    assert.ok(!gone.includes(2));
+  }
+  assert.deepEqual(hintEliminate(3, 0, [], () => 0), [1]);
+  assert.deepEqual(hintEliminate(2, 0, []), []);
+  assert.deepEqual(hintEliminate(4, 0, [1], () => 0), [1, 2]);
 });
 
 test('hiển thị tiền theo Yên hoặc VND', async () => {

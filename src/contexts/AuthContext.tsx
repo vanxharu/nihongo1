@@ -56,7 +56,7 @@ interface AuthContextType {
   syncProfile: () => Promise<void>;
   updateDbProfile: (updatedFields: Partial<UserProfile>) => Promise<UserProfile | null>;
   /** Mua món trong cửa hàng Yên (hoặc mặc/tháo khi có equip); trả về lỗi, null nếu xong. */
-  shop: (item: string, equip?: string, pay?: 'xp' | 'yen') => Promise<string | null>;
+  shop: (item: string, equip?: string, pay?: 'xp' | 'yen', requestId?: string) => Promise<string | null>;
   /** Gọi API ví / VIP (có token); trả về dữ liệu, cập nhật số dư và VIP khi server gửi user. */
   billing: (path: string, body?: unknown) => Promise<any>;
 }
@@ -160,6 +160,7 @@ const parseDbUser = (dbData: any): UserProfile => {
       hints: Number(dbData.hints) || 0,
       streakFreezes: Number(dbData.streakFreezes) || 0,
       ownedItems: Array.isArray(dbData.ownedItems) ? dbData.ownedItems : [],
+      giftInbox: Array.isArray(dbData.giftInbox) ? dbData.giftInbox : [],
       equipped: dbData.equipped && typeof dbData.equipped === 'object' ? dbData.equipped : {},
       lastActiveDate: dbData.lastActiveDate || dbData.last_active_date || undefined,
       studyDays: safeJson(dbData.studyDays, []),
@@ -197,11 +198,11 @@ const parseDbUser = (dbData: any): UserProfile => {
     return parsed;
   };
 
-  const shop = async (item: string, equip?: string, pay: 'xp' | 'yen' = 'xp'): Promise<string | null> => {
+  const shop = async (item: string, equip?: string, pay: 'xp' | 'yen' = 'xp', requestId?: string): Promise<string | null> => {
     if (!auth.currentUser) return 'Đăng nhập để dùng cửa hàng.';
     try {
       const idToken = await auth.currentUser.getIdToken();
-      const r = await fetch('/api/user/shop/buy', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ item, equip, pay }) });
+      const r = await fetch('/api/user/shop/buy', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ item, equip, pay, requestId }) });
       const data = await r.json().catch(() => ({}));
       if (!r.ok || !data.user) return data.error || 'Không mua được, thử lại sau.';
       const { coins, xp, hints, streakFreezes, ownedItems, equipped } = parseDbUser(data.user);

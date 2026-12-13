@@ -93914,8 +93914,19 @@ var init_vip = __esm({
 });
 
 // src/data/shop.ts
+function hintCost(user) {
+  const hints = Math.max(0, Number(user.hints) || 0), points = Number(user.xp) || 0;
+  if (hints > 0) return { pay: "credit", label: `c\xF2n ${hints} l\u01B0\u1EE3t` };
+  if (points >= HINT_XP) return { pay: "xp", amount: HINT_XP, label: `${HINT_XP} EXP` };
+  return { pay: null, label: `${HINT_XP} EXP` };
+}
 function applyPurchase(user, itemId, pay = "xp", rate = 170) {
   const hints = Math.max(0, Number(user.hints) || 0);
+  if (itemId === "hint_auto") {
+    const cost = hintCost(user);
+    if (cost.pay === null) return { error: `C\u1EA7n ${HINT_XP} EXP \u0111\u1EC3 d\xF9ng G\u1EE3i \xFD (b\u1EA1n \u0111ang c\xF3 ${Number(user.xp) || 0} EXP). L\xE0m th\xEAm b\xE0i \u0111\u1EC3 ki\u1EBFm EXP nh\xE9.` };
+    return applyPurchase(user, cost.pay === "credit" ? "hint_use" : "hint", "xp", rate);
+  }
   if (itemId === "hint_use") return hints > 0 ? { patch: { hints: hints - 1 } } : { error: "B\u1EA1n \u0111\xE3 h\u1EBFt l\u01B0\u1EE3t G\u1EE3i \xFD." };
   const item = SHOP_ITEMS.find((i) => i.id === itemId);
   if (!item) return { error: "M\xF3n n\xE0y kh\xF4ng c\xF3 trong c\u1EEDa h\xE0ng." };
@@ -94243,14 +94254,15 @@ async function updateUserProfile(uid, fields, allowRoleChange = false) {
     return { ...snapshot.data(), ...patch };
   });
 }
-async function buyShopItem(uid, itemId, equipSlot, pay = "xp", rate = 170) {
+async function buyShopItem(uid, itemId, equipSlot, pay = "xp", rate = 170, requestId) {
   const ref = collection().doc(uid);
   return firebaseDb().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
     if (!snapshot.exists) throw new Error("USER_NOT_FOUND");
+    if (requestId && snapshot.data().lastShopRequest === requestId) return { user: snapshot.data(), repeated: true };
     const result = equipSlot !== void 0 ? applyEquip(snapshot.data(), equipSlot, itemId) : applyPurchase(snapshot.data(), itemId, pay, rate);
     if ("error" in result) return result;
-    tx.update(ref, result.patch);
+    tx.update(ref, requestId ? { ...result.patch, lastShopRequest: requestId } : result.patch);
     const spentYen = (Number(snapshot.data().coins) || 0) - (result.patch.coins ?? (Number(snapshot.data().coins) || 0));
     if (spentYen > 0) tx.set(firebaseDb().collection("wallet_tx").doc(), { uid, type: "shop", item: itemId, amountYen: -spentYen, rate, at: (/* @__PURE__ */ new Date()).toISOString() });
     return { user: { ...snapshot.data(), ...result.patch } };
@@ -94280,9 +94292,9 @@ async function mergeUserExp(uid) {
   });
 }
 async function getAllUsers() {
-  const users7 = (await collection().get()).docs.map((d) => d.data());
-  for (const u of users7) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
-  return users7;
+  const users8 = (await collection().get()).docs.map((d) => d.data());
+  for (const u of users8) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
+  return users8;
 }
 async function deleteUserByUid(uid) {
   const ref = collection().doc(uid);
@@ -94643,8 +94655,8 @@ async function recordActivity(user, event) {
 async function readFeed() {
   if (!feedCache || Date.now() - feedCache.at > 2e4) {
     const since = new Date(Date.now() - FEED_WINDOW_MS).toISOString();
-    const [snap, count, s] = await Promise.all([feed().where("at", ">=", since).orderBy("at", "desc").limit(20).get(), realVipCount(), getSettings()]);
-    feedCache = { at: Date.now(), value: { vipCount: Math.max(0, count + (Number(s.vipCountOffset) || 0)), events: snap.docs.map((d) => d.data()) } };
+    const [snap, count2, s] = await Promise.all([feed().where("at", ">=", since).orderBy("at", "desc").limit(20).get(), realVipCount(), getSettings()]);
+    feedCache = { at: Date.now(), value: { vipCount: Math.max(0, count2 + (Number(s.vipCountOffset) || 0)), events: snap.docs.map((d) => d.data()) } };
   }
   return feedCache.value;
 }
@@ -94846,6 +94858,11 @@ async function createAnnouncement(input, author) {
   dropCache();
   return { id: ref.id };
 }
+async function postAnnouncement(input, author) {
+  const r = await createAnnouncement(input, author);
+  if ("error" in r) throw new Error(r.error);
+  return r.id;
+}
 function registerAnnouncements(app2) {
   app2.get("/api/announcements", async (req, res) => {
     try {
@@ -95044,29 +95061,6 @@ var init_announcements2 = __esm({
   }
 });
 
-// src/server/exchangeRate.ts
-async function jpyToVnd() {
-  if (cache2 && Date.now() - cache2.at < 6 * 36e5) return { ...cache2, live: true };
-  try {
-    const r = await fetch(SOURCE, { signal: AbortSignal.timeout(6e3) });
-    const data = await r.json();
-    const rate = Number(data?.rates?.VND);
-    if (data?.result !== "success" || !Number.isFinite(rate) || rate <= 0) throw new Error("bad rate");
-    cache2 = { rate, updated: new Date((Number(data.time_last_update_unix) || Date.now() / 1e3) * 1e3).toISOString(), at: Date.now() };
-    return { ...cache2, live: true };
-  } catch {
-    return cache2 ? { ...cache2, live: true } : { rate: FALLBACK_VND_PER_JPY, updated: "", live: false };
-  }
-}
-var SOURCE, FALLBACK_VND_PER_JPY, cache2;
-var init_exchangeRate = __esm({
-  "src/server/exchangeRate.ts"() {
-    SOURCE = "https://open.er-api.com/v6/latest/JPY";
-    FALLBACK_VND_PER_JPY = 170;
-    cache2 = null;
-  }
-});
-
 // src/server/mailer.ts
 function transporter() {
   const key = [process.env.SMTP_HOST, process.env.SMTP_PORT, process.env.SMTP_USER, process.env.SMTP_PASS].join("\n");
@@ -95133,7 +95127,7 @@ var init_mailer = __esm({
 
 // src/data/mailTemplates.ts
 function bodyHtml(body, vars, lang = "vi") {
-  return fill(esc2(body), vars, true, lang).split(/\n{2,}/).map((block) => {
+  return fill(esc2(body), vars, true, lang).split(/\n{2,}/).filter((block) => block.trim()).map((block) => {
     const lines = block.split("\n");
     if (lines.every((l) => /^- /.test(l))) return `<ul style="margin:0 0 14px;padding-left:20px;line-height:1.7">${lines.map((l) => `<li>${inline(l.slice(2))}</li>`).join("")}</ul>`;
     return `<p style="margin:0 0 14px;line-height:1.65">${inline(lines.join("<br>"))}</p>`;
@@ -95384,6 +95378,11 @@ If this was you, you're all set. If not, use "Forgot password" to recover your a
         vi: { subject: "Ch\u01B0a t\xECm th\u1EA5y kho\u1EA3n chuy\u1EC3n {amount} c\u1EE7a b\u1EA1n", title: "Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n ch\u01B0a \u0111\u01B0\u1EE3c duy\u1EC7t", cta: "Xem l\u1EA1i h\u01B0\u1EDBng d\u1EABn n\u1EA1p", body: "Ch\xE0o {user}, y\xEAu c\u1EA7u n\u1EA1p **{amount}** (m\xE3 **{code}**) ch\u01B0a \u0111\u01B0\u1EE3c duy\u1EC7t v\xEC ch\xFAng t\xF4i ch\u01B0a th\u1EA5y kho\u1EA3n chuy\u1EC3n t\u01B0\u01A1ng \u1EE9ng.\n\nH\xE3y ki\u1EC3m tra n\u1ED9i dung chuy\u1EC3n kho\u1EA3n c\xF3 \u0111\xFAng m\xE3 **{code}** kh\xF4ng. N\u1EBFu b\u1EA1n \u0111\xE3 chuy\u1EC3n, tr\u1EA3 l\u1EDDi mail n\xE0y k\xE8m \u1EA3nh bi\xEAn lai, ch\xFAng t\xF4i s\u1EBD x\u1EED l\xFD ngay." },
         en: { subject: "We couldn't find your {amount} transfer", title: "Top-up not approved", cta: "Review top-up steps", body: "Hi {user}, your top-up of **{amount}** (code **{code}**) wasn't approved because we couldn't find the matching transfer.\n\nPlease check that the transfer note contains the code **{code}**. If you did transfer, reply to this email with a photo of the receipt and we'll sort it out." },
         ja: { subject: "{amount}\u306E\u304A\u632F\u8FBC\u307F\u304C\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F", title: "\u30C1\u30E3\u30FC\u30B8\u7533\u8ACB\u304C\u627F\u8A8D\u3055\u308C\u307E\u305B\u3093\u3067\u3057\u305F", cta: "\u30C1\u30E3\u30FC\u30B8\u65B9\u6CD5\u3092\u78BA\u8A8D", body: "{user}\u3055\u3093\u3001**{amount}**\uFF08\u30B3\u30FC\u30C9 **{code}**\uFF09\u306E\u30C1\u30E3\u30FC\u30B8\u7533\u8ACB\u306F\u3001\u8A72\u5F53\u3059\u308B\u304A\u632F\u8FBC\u307F\u3092\u78BA\u8A8D\u3067\u304D\u306A\u304B\u3063\u305F\u305F\u3081\u627F\u8A8D\u3055\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002\n\n\u632F\u8FBC\u30E1\u30E2\u306B\u30B3\u30FC\u30C9**{code}**\u304C\u5165\u3063\u3066\u3044\u308B\u304B\u3054\u78BA\u8A8D\u304F\u3060\u3055\u3044\u3002\u304A\u632F\u8FBC\u307F\u6E08\u307F\u306E\u5834\u5408\u306F\u3001\u660E\u7D30\u306E\u753B\u50CF\u3092\u6DFB\u3048\u3066\u3053\u306E\u30E1\u30FC\u30EB\u306B\u3054\u8FD4\u4FE1\u304F\u3060\u3055\u3044\u3002\u3059\u3050\u306B\u5BFE\u5FDC\u3057\u307E\u3059\u3002" }
+      } },
+      gift: { label: "Nh\u1EADn qu\xE0 t\u1EEB admin", group: "V\xED & VIP", path: "/", vars: [...COMMON, "gifts", "message", "balance"], text: {
+        vi: { subject: "\u{1F381} {user} \u01A1i, Poko g\u1EEDi qu\xE0 cho b\u1EA1n n\xE8", title: "B\u1EA1n v\u1EEBa nh\u1EADn qu\xE0 t\u1EEB Poko!", cta: "M\u1EDF app xem qu\xE0", body: "Ch\xE0o {user}, Poko v\u1EEBa b\u1ECF v\xE0o t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n:\n\n{gifts}\n\n{message}\n\nQu\xE0 \u0111\xE3 \u0111\u01B0\u1EE3c c\u1ED9ng s\u1EB5n, kh\xF4ng c\u1EA7n l\xE0m g\xEC th\xEAm. S\u1ED1 d\u01B0 v\xED hi\u1EC7n t\u1EA1i: **{balance}**. H\u1ECDc vui nha!" },
+        en: { subject: "\u{1F381} {user}, Poko sent you a gift", title: "You just got a gift from Poko!", cta: "Open the app", body: "Hi {user}, Poko just added to your account:\n\n{gifts}\n\n{message}\n\nEverything is already credited, nothing else to do. Wallet balance: **{balance}**. Enjoy!" },
+        ja: { subject: "\u{1F381} {user}\u3055\u3093\u3001\u30DD\u30B3\u304B\u3089\u30D7\u30EC\u30BC\u30F3\u30C8\u3067\u3059", title: "\u30DD\u30B3\u304B\u3089\u30D7\u30EC\u30BC\u30F3\u30C8\u304C\u5C4A\u304D\u307E\u3057\u305F\uFF01", cta: "\u30A2\u30D7\u30EA\u3067\u78BA\u8A8D", body: "{user}\u3055\u3093\u3001\u30DD\u30B3\u304C\u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u8FFD\u52A0\u3057\u307E\u3057\u305F\uFF1A\n\n{gifts}\n\n{message}\n\n\u3059\u3067\u306B\u53CD\u6620\u6E08\u307F\u306A\u306E\u3067\u3001\u4F55\u3082\u3059\u308B\u5FC5\u8981\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u6B8B\u9AD8\uFF1A**{balance}**\u3002\u697D\u3057\u304F\u5B66\u3073\u307E\u3057\u3087\u3046\uFF01" }
       } }
     };
     MAIL_KEYS = Object.keys(MAIL_DEFS);
@@ -95408,10 +95407,11 @@ If this was you, you're all set. If not, use "Forgot password" to recover your a
       vip_expired: "flat",
       vip_activated: "yatta",
       topup: "fish",
-      topup_rejected: "muri"
+      topup_rejected: "muri",
+      gift: "yatta"
     };
     for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split("_")[0]];
-    SEND_NOW_KEYS = MAIL_KEYS.filter((k) => !["login", "password", "topup", "topup_rejected", "vip_activated", "promo"].includes(k));
+    SEND_NOW_KEYS = MAIL_KEYS.filter((k) => !["login", "password", "topup", "topup_rejected", "vip_activated", "promo", "gift"].includes(k));
     defaultTemplate = (key) => ({ langs: ["vi"], mode: "text", text: MAIL_DEFS[key].text, enabled: true });
     OPT_OUT_KEYS = [...Object.keys(MAIL_DEFS).filter((k) => /^(remind|nag)_/.test(k)), "streak", "streak_up", "daily_hello", "skipped", "streak_lost", "absent", "weekly", "winback", "promo", "vip_sale"];
     esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -95477,8 +95477,8 @@ function mergeTemplate(key, saved2) {
   return { langs: [...new Set(langs)].length ? [...new Set(langs)] : base.langs, mode: saved2.mode === "html" && html?.html ? "html" : "text", text: text2, html, enabled: saved2.enabled !== false };
 }
 async function savedMap() {
-  if (!cache3 || Date.now() - cache3.at > 6e4) cache3 = { at: Date.now(), map: new Map((await col().get()).docs.map((d) => [d.id, d.data()])) };
-  return cache3.map;
+  if (!cache2 || Date.now() - cache2.at > 6e4) cache2 = { at: Date.now(), map: new Map((await col().get()).docs.map((d) => [d.id, d.data()])) };
+  return cache2.map;
 }
 async function getTemplate(key) {
   try {
@@ -95500,7 +95500,7 @@ async function sendTemplateResult(key, user, vars, path5) {
 function registerMailTemplates(app2) {
   app2.get("/api/admin/mail-templates", requireAuth, requireAdmin, async (_req, res) => {
     try {
-      cache3 = null;
+      cache2 = null;
       const map = await savedMap();
       res.json({ success: true, templates: Object.fromEntries(MAIL_KEYS.map((k) => [k, mergeTemplate(k, map.get(k))])), customized: MAIL_KEYS.filter((k) => map.has(k)), sample: SAMPLE_VARS });
     } catch {
@@ -95513,7 +95513,7 @@ function registerMailTemplates(app2) {
     try {
       const tpl = mergeTemplate(key, req.body);
       await col().doc(key).set(JSON.parse(JSON.stringify({ ...tpl, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: req.dbUser.email || "" })));
-      cache3 = null;
+      cache2 = null;
       res.json({ success: true, template: tpl });
     } catch (e) {
       console.error("[mail-templates save]", key, e);
@@ -95525,7 +95525,7 @@ function registerMailTemplates(app2) {
     if (!MAIL_KEYS.includes(key)) return res.status(404).json({ success: false, error: "Kh\xF4ng c\xF3 m\u1EABu n\xE0y." });
     try {
       await col().doc(key).delete();
-      cache3 = null;
+      cache2 = null;
       res.json({ success: true, template: defaultTemplate(key) });
     } catch {
       res.status(503).json({ success: false, error: "Kh\xF4ng kh\xF4i ph\u1EE5c \u0111\u01B0\u1EE3c m\u1EABu." });
@@ -95540,7 +95540,7 @@ function registerMailTemplates(app2) {
     res.status(ok ? 200 : 503).json({ success: ok, ...!ok && { error: "G\u1EEDi th\u1EED kh\xF4ng \u0111\u01B0\u1EE3c: ki\u1EC3m tra SMTP trong C\xE0i \u0111\u1EB7t & API." } });
   });
 }
-var col, cache3, poko, wordOfDay, setWordOfDay, sendTemplate, SAMPLE_VARS;
+var col, cache2, poko, wordOfDay, setWordOfDay, sendTemplate, SAMPLE_VARS;
 var init_mailTemplateStore = __esm({
   "src/server/mailTemplateStore.ts"() {
     init_firebaseStore();
@@ -95548,7 +95548,7 @@ var init_mailTemplateStore = __esm({
     init_mailer();
     init_mailTemplates();
     col = () => firebaseDb().collection("mail_templates");
-    cache3 = null;
+    cache2 = null;
     poko = (t) => t.replace(/Nihon Shiba/g, "Poko").replace(/(?<![A-Za-z])Shiba(?![A-Za-z])/g, "Poko").replace(/柴犬/g, "\u30DD\u30B3").replace(/vẫy đuôi/g, "v\u1ED7 c\xE1nh").replace(/🐕|🐾/gu, "\u{1F427}").replace(/(?<![A-Za-z])(NihonGo!|Nihongo)(?![A-Za-z])/g, "PokoNihongo").replace(/\/brand\/nihon-shiba-[\w-]+\.(png|svg|webp)/g, "/brand/poko-mail-180.png");
     wordOfDay = () => void 0;
     setWordOfDay = (fn) => {
@@ -95573,10 +95573,35 @@ var init_mailTemplateStore = __esm({
       ip: "113.161.0.1",
       subject: "Gi\u1EA3m 30% g\xF3i VIP n\u0103m",
       content: "Ch\u1EC9 trong tu\u1EA7n n\xE0y, g\xF3i VIP 1 n\u0103m c\xF2n 105.000 \u20AB.\n\nN\xE2ng c\u1EA5p ngay \u0111\u1EC3 h\u1ECDc kh\xF4ng gi\u1EDBi h\u1EA1n!",
+      gifts: "- \xA5200 v\xE0o v\xED\n- 7 ng\xE0y VIP\n- \u{1F338} Khung Sakura",
+      message: "\u{1F48C} L\u1EDDi nh\u1EAFn: Ch\xFAc c\u1EA3 l\u1EDBp n\u0103m m\u1EDBi h\u1ECDc vui!",
       percent: "10",
       sale_until: "23:59 10/12/2026",
       prices: "- VIP 1 th\xE1ng: 49.000 \u20AB \u2192 **44.000 \u20AB**\n- VIP 6 th\xE1ng: 239.000 \u20AB \u2192 **215.000 \u20AB**\n- VIP 1 n\u0103m: 399.000 \u20AB \u2192 **359.000 \u20AB**\n- VIP Tr\u1ECDn \u0111\u1EDDi: 999.000 \u20AB \u2192 **899.000 \u20AB**"
     };
+  }
+});
+
+// src/server/exchangeRate.ts
+async function jpyToVnd() {
+  if (cache3 && Date.now() - cache3.at < 6 * 36e5) return { ...cache3, live: true };
+  try {
+    const r = await fetch(SOURCE, { signal: AbortSignal.timeout(6e3) });
+    const data = await r.json();
+    const rate = Number(data?.rates?.VND);
+    if (data?.result !== "success" || !Number.isFinite(rate) || rate <= 0) throw new Error("bad rate");
+    cache3 = { rate, updated: new Date((Number(data.time_last_update_unix) || Date.now() / 1e3) * 1e3).toISOString(), at: Date.now() };
+    return { ...cache3, live: true };
+  } catch {
+    return cache3 ? { ...cache3, live: true } : { rate: FALLBACK_VND_PER_JPY, updated: "", live: false };
+  }
+}
+var SOURCE, FALLBACK_VND_PER_JPY, cache3;
+var init_exchangeRate = __esm({
+  "src/server/exchangeRate.ts"() {
+    SOURCE = "https://open.er-api.com/v6/latest/JPY";
+    FALLBACK_VND_PER_JPY = 170;
+    cache3 = null;
   }
 });
 
@@ -96909,7 +96934,7 @@ init_firebaseStore();
 var files = (uid) => firebaseDb().collection("app_users").doc(uid).collection("files");
 var valid = (v) => typeof v === "string" && /^[\w-]{1,160}$/.test(v);
 async function listUserFiles(uid) {
-  return (await files(uid).get()).docs.map((d) => d.data()).filter((v) => v.ready || v.deleted).map(({ generation, count, totalLength, ...v }) => v);
+  return (await files(uid).get()).docs.map((d) => d.data()).filter((v) => v.ready || v.deleted).map(({ generation, count: count2, totalLength, ...v }) => v);
 }
 async function userFilePart(uid, id, index) {
   if (!valid(id) || !Number.isInteger(index) || index < 0) throw new Error("INVALID_FILE");
@@ -96975,9 +97000,9 @@ async function saveLearningState(uid, entries) {
       const previous = (await tx.get(ref)).data();
       if (previous?.updatedAt > timestamp) return;
       const value = entry.value;
-      const count = value === null ? 0 : Math.ceil(value.length / 2e5);
-      for (let i = 0; i < count; i++) tx.set(ref.collection("parts").doc(String(i)), { text: value.slice(i * 2e5, (i + 1) * 2e5) });
-      tx.set(ref, { key: entry.key, count, updatedAt: timestamp, deleted: value === null });
+      const count2 = value === null ? 0 : Math.ceil(value.length / 2e5);
+      for (let i = 0; i < count2; i++) tx.set(ref.collection("parts").doc(String(i)), { text: value.slice(i * 2e5, (i + 1) * 2e5) });
+      tx.set(ref, { key: entry.key, count: count2, updatedAt: timestamp, deleted: value === null });
     });
   }
 }
@@ -97079,9 +97104,9 @@ async function readWithin(tx, ref) {
 function writeWithin(tx, ref, value) {
   const text2 = JSON.stringify(value);
   if (Buffer.byteLength(text2) > 8e6) throw new Error("DATA_TOO_LARGE");
-  const count = Math.ceil(text2.length / 2e5);
-  for (let i = 0; i < count; i++) tx.set(ref.collection("parts").doc(String(i)), { text: text2.slice(i * 2e5, (i + 1) * 2e5) });
-  tx.set(ref, { count, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+  const count2 = Math.ceil(text2.length / 2e5);
+  for (let i = 0; i < count2; i++) tx.set(ref.collection("parts").doc(String(i)), { text: text2.slice(i * 2e5, (i + 1) * 2e5) });
+  tx.set(ref, { count: count2, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
 }
 async function writePersistentJson(file, value) {
   const ref = refFor2(file);
@@ -97664,111 +97689,16 @@ function periodEnd(tab, day = vnDate()) {
 init_progressGuard();
 init_activityFeed();
 init_announcements2();
-init_xpSystem();
-init_exchangeRate();
 
-// src/server/grammarProgress.ts
+// src/server/gifts.ts
+var import_firestore7 = require("firebase-admin/firestore");
 init_firebaseStore();
-function nextGrammarProgress(current, input, now = /* @__PURE__ */ new Date()) {
-  const attempts = (Number(current?.attempts) || 0) + 1;
-  const correctCount = (Number(current?.correctCount) || 0) + (input.isCorrect === true ? 1 : 0);
-  const incorrectCount = (Number(current?.incorrectCount) || 0) + (input.isCorrect === true ? 0 : 1);
-  const gain = Number.isFinite(input.score) ? Math.round(Math.max(0, Math.min(100, input.score)) * 0.2) : 15;
-  const masteryScore = input.isCorrect === true ? Math.min(100, (Number(current?.masteryScore) || 0) + gain) : Math.max(0, (Number(current?.masteryScore) || 0) - 20);
-  const status = masteryScore >= 90 && attempts >= 3 ? "mastered" : masteryScore >= 70 ? "practicing" : input.isCorrect !== true || masteryScore < 40 ? "review" : "learning";
-  const days = status === "mastered" ? 14 : status === "practicing" ? 5 : status === "review" ? 1 : 2;
-  const mistakes = Array.isArray(current?.recentMistakes) ? [...current.recentMistakes] : [];
-  if (input.isCorrect !== true && typeof input.mistakeText === "string") mistakes.unshift(input.mistakeText.slice(0, 1e3));
-  return { grammarId: input.grammarId, status, masteryScore, attempts, correctCount, incorrectCount, accuracyRate: Math.round(correctCount / attempts * 100), lastStudiedAt: now.toISOString(), nextReviewAt: new Date(now.getTime() + days * 864e5).toISOString(), recentMistakes: mistakes.slice(0, 5), needsReview: status === "review" || masteryScore < 70 };
-}
-async function recordGrammarAttempt(uid, input) {
-  if (typeof input.grammarId !== "string" || !input.grammarId || input.grammarId.length > 150 || typeof input.isCorrect !== "boolean") throw new Error("INVALID_PROGRESS");
-  const ref = firebaseDb().collection("app_users").doc(uid).collection("grammar_progress").doc(documentKey(input.grammarId));
-  return firebaseDb().runTransaction(async (tx) => {
-    const current = (await tx.get(ref)).data();
-    const next = nextGrammarProgress(current, input);
-    tx.set(ref, clean(next));
-    return next;
-  });
-}
-async function userGrammarProgress(uid) {
-  const snapshot = await firebaseDb().collection("app_users").doc(uid).collection("grammar_progress").get();
-  return Object.fromEntries(snapshot.docs.map((d) => {
-    const v = d.data();
-    return [v.grammarId, { ...v, needsReview: v.needsReview || new Date(v.nextReviewAt) <= /* @__PURE__ */ new Date() }];
-  }));
-}
-
-// server.ts
-init_billing();
-init_supportChat();
+init_auth();
 init_mailTemplateStore();
-
-// src/data/mailWords.ts
-var W = (jp, kana, meaning, ex, exMeaning) => ({ jp, kana, meaning, ex, exMeaning });
-var TEASE_WORDS = [
-  W("\u7D04\u675F", "\u3084\u304F\u305D\u304F", "l\u1EDDi h\u1EE9a", "\u300C\u6BCE\u65E5\u52C9\u5F37\u3059\u308B\u300D\u3068\u3044\u3046\u7D04\u675F\u3001\u4E09\u65E5\u76EE\u3067\u3082\u3046\u7834\u308A\u307E\u3057\u305F\u306D\u3002", 'L\u1EDDi h\u1EE9a "h\u1ECDc m\u1ED7i ng\xE0y" \u1EA5y, m\u1EDBi ng\xE0y th\u1EE9 ba b\u1EA1n \u0111\xE3 ph\xE1 r\u1ED3i nh\u1EC9.'),
-  W("\u52C9\u5F37", "\u3079\u3093\u304D\u3087\u3046", "h\u1ECDc", "\u52C9\u5F37\u3059\u308B\u3088\u308A\u3001\u52C9\u5F37\u306E\u8A08\u753B\u3092\u7ACB\u3066\u308B\u307B\u3046\u304C\u597D\u304D\u3067\u3057\u3087\u3046\uFF1F", "B\u1EA1n th\xEDch l\u1EADp k\u1EBF ho\u1EA1ch h\u1ECDc h\u01A1n l\xE0 h\u1ECDc th\u1EADt, \u0111\xFAng kh\xF4ng?"),
-  W("\u660E\u65E5", "\u3042\u3057\u305F", "ng\xE0y mai", "\u300C\u660E\u65E5\u304B\u3089\u3084\u308B\u300D\u3068\u8A00\u3063\u3066\u3001\u3082\u3046\u4E00\u5E74\u304C\u7D4C\u3061\u307E\u3057\u305F\u3002", 'N\xF3i "mai b\u1EAFt \u0111\u1EA7u" m\xE0 \u0111\xE3 m\u1ED9t n\u0103m tr\xF4i qua r\u1ED3i.'),
-  W("\u6F22\u5B57", "\u304B\u3093\u3058", "ch\u1EEF H\xE1n", "\u6F22\u5B57\u3092\u898B\u308B\u3068\u6025\u306B\u7720\u304F\u306A\u308B\u306E\u306F\u3001\u306A\u305C\u3067\u3057\u3087\u3046\u306D\u3002", "Sao c\u1EE9 nh\xECn th\u1EA5y kanji l\xE0 b\u1EA1n bu\u1ED3n ng\u1EE7 ngay v\u1EADy nh\u1EC9?"),
-  W("\u5FD8\u308C\u308B", "\u308F\u3059\u308C\u308B", "qu\xEAn", "\u6628\u65E5\u899A\u3048\u305F\u5358\u8A9E\u3001\u3082\u3046\u5168\u90E8\u5FD8\u308C\u305F\u3067\u3057\u3087\u3046\uFF1F", "T\u1EEB h\xF4m qua m\u1EDBi h\u1ECDc, gi\u1EDD qu\xEAn s\u1EA1ch r\u1ED3i \u0111\xFAng kh\xF4ng?"),
-  W("\u8A66\u9A13", "\u3057\u3051\u3093", "k\u1EF3 thi", "\u8A66\u9A13\u306F\u6765\u6708\u306A\u306E\u306B\u3001\u6559\u79D1\u66F8\u306F\u307E\u3060\u65B0\u54C1\u306E\u307E\u307E\u3067\u3059\u3002", "Th\xE1ng sau thi r\u1ED3i m\xE0 s\xE1ch v\u1EABn c\xF2n m\u1EDBi tinh."),
-  W("\u5BBF\u984C", "\u3057\u3085\u304F\u3060\u3044", "b\xE0i t\u1EADp v\u1EC1 nh\xE0", "\u5BBF\u984C\u306F\u300C\u3042\u3068\u3067\u300D\u3084\u308B\u3082\u306E\u3060\u3068\u601D\u3063\u3066\u3044\u307E\u305B\u3093\u304B\u3002", 'B\u1EA1n ngh\u0129 b\xE0i t\u1EADp l\xE0 th\u1EE9 \u0111\u1EC3 "l\xE1t n\u1EEFa" l\xE0m \xE0?'),
-  W("\u5BDD\u308B", "\u306D\u308B", "ng\u1EE7", "\u5358\u8A9E\u3092\u4E00\u3064\u899A\u3048\u305F\u3089\u3001\u3059\u3050\u5BDD\u308B\u306E\u306F\u3084\u3081\u3066\u304F\u3060\u3055\u3044\u3002", "L\xE0m \u01A1n \u0111\u1EEBng h\u1ECDc xong m\u1ED9t t\u1EEB l\xE0 \u0111i ng\u1EE7 ngay."),
-  W("\u6BCE\u65E5", "\u307E\u3044\u306B\u3061", "m\u1ED7i ng\xE0y", "\u300C\u6BCE\u65E5\u300D\u306E\u610F\u5473\u3001\u77E5\u3063\u3066\u3044\u307E\u3059\u304B\uFF1F\u6628\u65E5\u3082\u30B5\u30DC\u308A\u307E\u3057\u305F\u3088\u3002", 'B\u1EA1n bi\u1EBFt ngh\u0129a c\u1EE7a "m\u1ED7i ng\xE0y" kh\xF4ng? H\xF4m qua b\u1EA1n l\u1EA1i tr\u1ED1n h\u1ECDc \u0111\u1EA5y.'),
-  W("\u643A\u5E2F", "\u3051\u3044\u305F\u3044", "\u0111i\u1EC7n tho\u1EA1i", "\u643A\u5E2F\u306F\u4E00\u65E5\u4E94\u6642\u9593\u3001\u65E5\u672C\u8A9E\u306F\u4E94\u5206\u3002\u304A\u304B\u3057\u304F\u306A\u3044\u3067\u3059\u304B\u3002", "\u0110i\u1EC7n tho\u1EA1i 5 ti\u1EBFng m\u1ED9t ng\xE0y, ti\u1EBFng Nh\u1EADt 5 ph\xFAt. Kh\xF4ng th\u1EA5y l\u1EA1 \xE0?"),
-  W("\u4E0A\u624B", "\u3058\u3087\u3046\u305A", "gi\u1ECFi", "\u300C\u65E5\u672C\u8A9E\u3001\u4E0A\u624B\u3067\u3059\u306D\u300D\u3068\u8A00\u308F\u308C\u305F\u306E\u306F\u3001\u300C\u3042\u308A\u304C\u3068\u3046\u300D\u3057\u304B\u8A00\u3063\u3066\u3044\u306A\u3044\u304B\u3089\u3067\u3059\u3002", 'Ng\u01B0\u1EDDi ta khen b\u1EA1n gi\u1ECFi ti\u1EBFng Nh\u1EADt l\xE0 v\xEC b\u1EA1n m\u1EDBi n\xF3i m\u1ED7i c\xE2u "c\u1EA3m \u01A1n".'),
-  W("\u7C21\u5358", "\u304B\u3093\u305F\u3093", "\u0111\u01A1n gi\u1EA3n", "\u300C\u3072\u3089\u304C\u306A\u306F\u7C21\u5358\u300D\u3068\u8A00\u3063\u305F\u4EBA\u304C\u3001\u307E\u3060\u300C\u306C\u300D\u3068\u300C\u3081\u300D\u3092\u9593\u9055\u3048\u3066\u3044\u307E\u3059\u3002", 'Ng\u01B0\u1EDDi b\u1EA3o hiragana d\u1EC5 v\u1EABn c\xF2n nh\u1EA7m "nu" v\u1EDBi "me".'),
-  W("\u6642\u9593", "\u3058\u304B\u3093", "th\u1EDDi gian", "\u300C\u6642\u9593\u304C\u306A\u3044\u300D\u3068\u8A00\u3044\u306A\u304C\u3089\u3001\u30A2\u30CB\u30E1\u3092\u5341\u8A71\u3082\u898B\u307E\u3057\u305F\u306D\u3002", "K\xEAu kh\xF4ng c\xF3 th\u1EDDi gian m\xE0 xem li\u1EC1n 10 t\u1EADp anime."),
-  W("\u9811\u5F35\u308B", "\u304C\u3093\u3070\u308B", "c\u1ED1 g\u1EAFng", "\u300C\u9811\u5F35\u308A\u307E\u3059\u300D\u306F\u3001\u3042\u306A\u305F\u304C\u4E00\u756A\u5F97\u610F\u306A\u65E5\u672C\u8A9E\u3067\u3059\u306D\u3002", '"Em s\u1EBD c\u1ED1 g\u1EAFng" l\xE0 c\xE2u ti\u1EBFng Nh\u1EADt b\u1EA1n n\xF3i gi\u1ECFi nh\u1EA5t nh\u1EC9.'),
-  W("\u96E3\u3057\u3044", "\u3080\u305A\u304B\u3057\u3044", "kh\xF3", "\u65E5\u672C\u8A9E\u304C\u96E3\u3057\u3044\u306E\u3067\u306F\u306A\u304F\u3001\u6559\u79D1\u66F8\u3092\u958B\u304B\u306A\u3044\u306E\u304C\u554F\u984C\u3067\u3059\u3002", "Kh\xF4ng ph\u1EA3i ti\u1EBFng Nh\u1EADt kh\xF3, v\u1EA5n \u0111\u1EC1 l\xE0 b\u1EA1n kh\xF4ng ch\u1ECBu m\u1EDF s\xE1ch."),
-  W("\u899A\u3048\u308B", "\u304A\u307C\u3048\u308B", "nh\u1EDB, thu\u1ED9c", "\u6B4C\u8A5E\u306F\u5168\u90E8\u899A\u3048\u3089\u308C\u308B\u306E\u306B\u3001\u5358\u8A9E\u306F\u5341\u500B\u3082\u899A\u3048\u3089\u308C\u307E\u305B\u3093\u306D\u3002", "L\u1EDDi b\xE0i h\xE1t thu\u1ED9c h\u1EBFt m\xE0 m\u01B0\u1EDDi t\u1EEB v\u1EF1ng c\u0169ng kh\xF4ng nh\u1EDB n\u1ED5i."),
-  W("\u7DF4\u7FD2", "\u308C\u3093\u3057\u3085\u3046", "luy\u1EC7n t\u1EADp", "\u7DF4\u7FD2\u3057\u306A\u3044\u3067\u4E0A\u624B\u306B\u306A\u308B\u65B9\u6CD5\u306F\u3001\u307E\u3060\u898B\u3064\u304B\u3063\u3066\u3044\u307E\u305B\u3093\u3002", "C\xE1ch gi\u1ECFi l\xEAn m\xE0 kh\xF4ng c\u1EA7n luy\u1EC7n t\u1EADp th\xEC v\u1EABn ch\u01B0a ai t\xECm ra."),
-  W("\u5148\u751F", "\u305B\u3093\u305B\u3044", "gi\xE1o vi\xEAn", "\u5148\u751F\u306F\u3001\u3042\u306A\u305F\u306E\u300C\u5FD8\u308C\u307E\u3057\u305F\u300D\u3092\u3082\u3046\u767E\u56DE\u805E\u304D\u307E\u3057\u305F\u3002", 'Th\u1EA7y c\xF4 \u0111\xE3 nghe c\xE2u "em qu\xEAn r\u1ED3i" c\u1EE7a b\u1EA1n c\u1EA3 tr\u0103m l\u1EA7n.'),
-  W("\u8F9E\u66F8", "\u3058\u3057\u3087", "t\u1EEB \u0111i\u1EC3n", "\u8F9E\u66F8\u3092\u5F15\u304F\u3088\u308A\u3001\u30DD\u30B3\u306B\u805E\u304F\u307B\u3046\u304C\u65E9\u3044\u3068\u601D\u3063\u3066\u3044\u307E\u3059\u306D\u3002", "B\u1EA1n ngh\u0129 h\u1ECFi Poko nhanh h\u01A1n tra t\u1EEB \u0111i\u1EC3n ch\u1EE9 g\xEC."),
-  W("\u6587\u6CD5", "\u3076\u3093\u307D\u3046", "ng\u1EEF ph\xE1p", "\u6587\u6CD5\u306E\u672C\u3092\u8CB7\u3063\u305F\u3060\u3051\u3067\u3001\u3082\u3046\u5206\u304B\u3063\u305F\u6C17\u306B\u306A\u3063\u3066\u3044\u307E\u305B\u3093\u304B\u3002", "M\u1EDBi mua s\xE1ch ng\u1EEF ph\xE1p m\xE0 \u0111\xE3 th\u1EA5y nh\u01B0 hi\u1EC3u h\u1EBFt r\u1ED3i \xE0?"),
-  W("\u5358\u8A9E", "\u305F\u3093\u3054", "t\u1EEB v\u1EF1ng", "\u5358\u8A9E\u30AB\u30FC\u30C9\u306F\u3001\u3042\u306A\u305F\u304C\u6765\u308B\u306E\u3092\u4E09\u65E5\u3082\u5F85\u3063\u3066\u3044\u307E\u3059\u3002", "Th\u1EBB t\u1EEB v\u1EF1ng \u0111\xE3 ch\u1EDD b\u1EA1n gh\xE9 su\u1ED1t ba ng\xE0y r\u1ED3i."),
-  W("\u6BCE\u671D", "\u307E\u3044\u3042\u3055", "m\u1ED7i s\xE1ng", "\u6BCE\u671D\u300C\u4ECA\u65E5\u3053\u305D\u300D\u3068\u8A00\u3063\u3066\u3001\u6BCE\u6669\u300C\u660E\u65E5\u3053\u305D\u300D\u3068\u8A00\u3044\u307E\u3059\u306D\u3002", 'S\xE1ng n\xE0o c\u0169ng "h\xF4m nay nh\u1EA5t \u0111\u1ECBnh", t\u1ED1i n\xE0o c\u0169ng "mai nh\u1EA5t \u0111\u1ECBnh".'),
-  W("\u9045\u3044", "\u304A\u305D\u3044", "mu\u1ED9n, ch\u1EADm", "\u4ECA\u304B\u3089\u59CB\u3081\u3066\u3082\u9045\u304F\u306A\u3044\u3067\u3059\u304C\u3001\u660E\u65E5\u304B\u3089\u3060\u3068\u9045\u3044\u3067\u3059\u3088\u3002", "B\u1EAFt \u0111\u1EA7u t\u1EEB b\xE2y gi\u1EDD ch\u01B0a mu\u1ED9n \u0111\xE2u, nh\u01B0ng \u0111\u1EC3 mai th\xEC mu\u1ED9n \u0111\u1EA5y."),
-  W("\u5408\u683C", "\u3054\u3046\u304B\u304F", "\u0111\u1ED7 (k\u1EF3 thi)", "\u5408\u683C\u3057\u305F\u3044\u306A\u3089\u3001\u307E\u305A\u30A2\u30D7\u30EA\u3092\u958B\u3044\u3066\u304F\u3060\u3055\u3044\u3002", "Mu\u1ED1n \u0111\u1ED7 th\xEC tr\u01B0\u1EDBc ti\xEAn m\u1EDF app ra \u0111\xE3."),
-  W("\u5FA9\u7FD2", "\u3075\u304F\u3057\u3085\u3046", "\xF4n t\u1EADp", "\u5FA9\u7FD2\u3057\u306A\u3044\u5358\u8A9E\u306F\u4E09\u65E5\u3067\u6D88\u3048\u307E\u3059\u3002\u3042\u306A\u305F\u306E\u3084\u308B\u6C17\u3068\u540C\u3058\u3067\u3059\u3002", "T\u1EEB kh\xF4ng \xF4n s\u1EBD bay m\xE0u sau 3 ng\xE0y. Y nh\u01B0 \u0111\u1ED9ng l\u1EF1c c\u1EE7a b\u1EA1n."),
-  W("\u7720\u3044", "\u306D\u3080\u3044", "bu\u1ED3n ng\u1EE7", "\u52C9\u5F37\u3092\u59CB\u3081\u305F\u77AC\u9593\u3060\u3051\u7720\u304F\u306A\u308B\u306E\u306F\u3001\u4E0D\u601D\u8B70\u3067\u3059\u306D\u3002", "L\u1EA1 th\u1EADt, c\u1EE9 b\u1EAFt \u0111\u1EA7u h\u1ECDc l\xE0 th\u1EA5y bu\u1ED3n ng\u1EE7."),
-  W("\u9762\u767D\u3044", "\u304A\u3082\u3057\u308D\u3044", "th\xFA v\u1ECB", "\u65E5\u672C\u8A9E\u306F\u9762\u767D\u3044\u3067\u3059\u3088\u3002\u672C\u3092\u958B\u3051\u3070\u5206\u304B\u308A\u307E\u3059\u3002", "Ti\u1EBFng Nh\u1EADt th\xFA v\u1ECB l\u1EAFm. M\u1EDF s\xE1ch ra l\xE0 bi\u1EBFt."),
-  W("\u672C", "\u307B\u3093", "s\xE1ch", "\u305D\u306E\u672C\u3001\u8CB7\u3063\u3066\u304B\u3089\u4E00\u5EA6\u3082\u958B\u3044\u3066\u3044\u307E\u305B\u3093\u306D\u3002", "Cu\u1ED1n s\xE1ch \u0111\xF3 mua v\u1EC1 ch\u01B0a m\u1EDF l\u1EA7n n\xE0o nh\u1EC9."),
-  W("\u8AAD\u3080", "\u3088\u3080", "\u0111\u1ECDc", "\u6F2B\u753B\u3092\u65E5\u672C\u8A9E\u3067\u8AAD\u307F\u305F\u3044\u306E\u306B\u3001\u3072\u3089\u304C\u306A\u306F\u307E\u3060\u8AAD\u3081\u307E\u305B\u3093\u304B\u3002", "Mu\u1ED1n \u0111\u1ECDc manga b\u1EB1ng ti\u1EBFng Nh\u1EADt m\xE0 hiragana c\xF2n ch\u01B0a \u0111\u1ECDc tr\xF4i \xE0?"),
-  W("\u8A71\u3059", "\u306F\u306A\u3059", "n\xF3i", "\u65E5\u672C\u4EBA\u3068\u8A71\u3057\u305F\u3044\u306A\u3089\u3001\u307E\u305A\u93E1\u306E\u524D\u3067\u8A71\u3057\u3066\u307F\u307E\u3057\u3087\u3046\u3002", "Mu\u1ED1n n\xF3i chuy\u1EC7n v\u1EDBi ng\u01B0\u1EDDi Nh\u1EADt th\xEC tr\u01B0\u1EDBc ti\xEAn th\u1EED n\xF3i tr\u01B0\u1EDBc g\u01B0\u01A1ng \u0111i."),
-  W("\u805E\u304F", "\u304D\u304F", "nghe", "\u65E5\u672C\u306E\u6B4C\u306F\u6BCE\u65E5\u805E\u304F\u306E\u306B\u3001\u8074\u89E3\u306E\u554F\u984C\u306F\u805E\u304D\u307E\u305B\u3093\u306D\u3002", "Ng\xE0y n\xE0o c\u0169ng nghe nh\u1EA1c Nh\u1EADt m\xE0 b\xE0i nghe hi\u1EC3u th\xEC kh\xF4ng nghe."),
-  W("\u66F8\u304F", "\u304B\u304F", "vi\u1EBFt", "\u6F22\u5B57\u3092\u66F8\u304F\u3068\u3001\u306A\u305C\u304B\u5168\u90E8\u3061\u304C\u3046\u5B57\u306B\u306A\u308A\u307E\u3059\u306D\u3002", "Vi\u1EBFt kanji m\xE0 ch\u1EB3ng hi\u1EC3u sao to\xE0n ra ch\u1EEF kh\xE1c."),
-  W("\u5206\u304B\u308B", "\u308F\u304B\u308B", "hi\u1EC3u", "\u300C\u5206\u304B\u308A\u307E\u3057\u305F\u300D\u3068\u8A00\u3044\u307E\u3057\u305F\u304C\u3001\u672C\u5F53\u306F\u5206\u304B\u3063\u3066\u3044\u307E\u305B\u3093\u306D\u3002", 'B\u1EA1n n\xF3i "hi\u1EC3u r\u1ED3i", nh\u01B0ng th\u1EADt ra l\xE0 ch\u01B0a hi\u1EC3u \u0111\xFAng kh\xF4ng.'),
-  W("\u59CB\u3081\u308B", "\u306F\u3058\u3081\u308B", "b\u1EAFt \u0111\u1EA7u", "\u65E5\u672C\u8A9E\u306E\u52C9\u5F37\u3092\u59CB\u3081\u308B\u306E\u306F\u3001\u4ECA\u5E74\u3067\u3082\u3046\u4E94\u56DE\u76EE\u3067\u3059\u306D\u3002", 'N\u0103m nay l\xE0 l\u1EA7n th\u1EE9 n\u0103m b\u1EA1n "b\u1EAFt \u0111\u1EA7u" h\u1ECDc ti\u1EBFng Nh\u1EADt r\u1ED3i nh\u1EC9.'),
-  W("\u7D9A\u3051\u308B", "\u3064\u3065\u3051\u308B", "ti\u1EBFp t\u1EE5c", "\u59CB\u3081\u308B\u306E\u306F\u5F97\u610F\u3067\u3059\u304C\u3001\u7D9A\u3051\u308B\u306E\u306F\u82E6\u624B\u3067\u3059\u306D\u3002", "B\u1EAFt \u0111\u1EA7u th\xEC gi\u1ECFi, c\xF2n duy tr\xEC th\xEC d\u1EDF."),
-  W("\u4F11\u3080", "\u3084\u3059\u3080", "ngh\u1EC9", "\u4E00\u65E5\u4F11\u3093\u3060\u3089\u3001\u4E09\u65E5\u4F11\u307F\u305F\u304F\u306A\u308A\u307E\u3059\u3088\u3002", "Ngh\u1EC9 m\u1ED9t ng\xE0y l\xE0 s\u1EBD mu\u1ED1n ngh\u1EC9 ba ng\xE0y \u0111\u1EA5y."),
-  W("\u75B2\u308C\u308B", "\u3064\u304B\u308C\u308B", "m\u1EC7t", "\u4E94\u5206\u52C9\u5F37\u3057\u305F\u3060\u3051\u3067\u300C\u75B2\u308C\u305F\u300D\u306F\u65E9\u3059\u304E\u307E\u3059\u3002", "M\u1EDBi h\u1ECDc 5 ph\xFAt \u0111\xE3 k\xEAu m\u1EC7t th\xEC s\u1EDBm qu\xE1."),
-  W("\u5922", "\u3086\u3081", "gi\u1EA5c m\u01A1", "\u65E5\u672C\u3067\u50CD\u304F\u306E\u304C\u5922\u306A\u3089\u3001\u5BDD\u3066\u3070\u304B\u308A\u3067\u306F\u3044\u3051\u307E\u305B\u3093\u3002", "M\u01A1 l\xE0m vi\u1EC7c \u1EDF Nh\u1EADt th\xEC \u0111\xE2u th\u1EC3 c\u1EE9 ng\u1EE7 m\xE3i."),
-  W("\u5C06\u6765", "\u3057\u3087\u3046\u3089\u3044", "t\u01B0\u01A1ng lai", "\u5C06\u6765\u306E\u3042\u306A\u305F\u306F\u3001\u4ECA\u65E5\u30B5\u30DC\u3063\u305F\u3042\u306A\u305F\u3092\u6012\u3063\u3066\u3044\u307E\u3059\u3002", "B\u1EA1n c\u1EE7a t\u01B0\u01A1ng lai \u0111ang gi\u1EADn b\u1EA1n h\xF4m nay v\xEC tr\u1ED1n h\u1ECDc \u0111\u1EA5y."),
-  W("\u6BCE\u6669", "\u307E\u3044\u3070\u3093", "m\u1ED7i t\u1ED1i", "\u6BCE\u6669\u300C\u3042\u3068\u4E94\u5206\u300D\u3068\u8A00\u3063\u3066\u3001\u30B9\u30DE\u30DB\u3092\u4E8C\u6642\u9593\u898B\u3066\u3044\u307E\u3059\u306D\u3002", 'T\u1ED1i n\xE0o c\u0169ng "th\xEAm 5 ph\xFAt n\u1EEFa" r\u1ED3i l\u01B0\u1EDBt \u0111i\u1EC7n tho\u1EA1i hai ti\u1EBFng.'),
-  W("\u9593\u9055\u3048\u308B", "\u307E\u3061\u304C\u3048\u308B", "nh\u1EA7m", "\u300C\u304A\u3070\u3055\u3093\u300D\u3068\u300C\u304A\u3070\u3042\u3055\u3093\u300D\u3092\u9593\u9055\u3048\u3066\u3001\u6012\u3089\u308C\u306A\u3044\u3088\u3046\u306B\u306D\u3002", 'C\u1EA9n th\u1EADn nh\u1EA7m "c\xF4" v\u1EDBi "b\xE0" k\u1EBBo b\u1ECB m\u1EAFng nh\xE9.'),
-  W("\u767A\u97F3", "\u306F\u3064\u304A\u3093", "ph\xE1t \xE2m", "\u767A\u97F3\u3092\u7DF4\u7FD2\u3057\u306A\u3044\u3068\u3001\u300C\u304B\u308F\u3044\u3044\u300D\u304C\u300C\u3053\u308F\u3044\u300D\u306B\u306A\u308A\u307E\u3059\u3088\u3002", 'Kh\xF4ng luy\u1EC7n ph\xE1t \xE2m th\xEC "d\u1EC5 th\u01B0\u01A1ng" s\u1EBD th\xE0nh "\u0111\xE1ng s\u1EE3" \u0111\u1EA5y.'),
-  W("\u610F\u5473", "\u3044\u307F", "\xFD ngh\u0129a", "\u610F\u5473\u304C\u5206\u304B\u3089\u306A\u3044\u5358\u8A9E\u3092\u3001\u5206\u304B\u3063\u305F\u3075\u308A\u3092\u3057\u3066\u3044\u307E\u3059\u306D\u3002", "T\u1EEB kh\xF4ng hi\u1EC3u ngh\u0129a m\xE0 c\u1EE9 gi\u1EA3 v\u1EDD nh\u01B0 hi\u1EC3u nh\u1EC9."),
-  W("\u7B54\u3048", "\u3053\u305F\u3048", "c\xE2u tr\u1EA3 l\u1EDDi", "\u7B54\u3048\u3092\u898B\u3066\u304B\u3089\u300C\u77E5\u3063\u3066\u305F\u300D\u3068\u8A00\u3046\u306E\u306F\u3084\u3081\u307E\u3057\u3087\u3046\u3002", '\u0110\u1EEBng xem \u0111\xE1p \xE1n xong m\u1EDBi n\xF3i "bi\u1EBFt r\u1ED3i".'),
-  W("\u554F\u984C", "\u3082\u3093\u3060\u3044", "v\u1EA5n \u0111\u1EC1, c\xE2u h\u1ECFi", "\u554F\u984C\u306F\u65E5\u672C\u8A9E\u3067\u306F\u306A\u304F\u3001\u3042\u306A\u305F\u306E\u30B9\u30DE\u30DB\u3067\u3059\u3002", "V\u1EA5n \u0111\u1EC1 kh\xF4ng n\u1EB1m \u1EDF ti\u1EBFng Nh\u1EADt m\xE0 \u1EDF c\xE1i \u0111i\u1EC7n tho\u1EA1i c\u1EE7a b\u1EA1n."),
-  W("\u70B9\u6570", "\u3066\u3093\u3059\u3046", "\u0111i\u1EC3m s\u1ED1", "\u70B9\u6570\u304C\u4F4E\u3044\u306E\u306F\u3001\u554F\u984C\u304C\u60AA\u3044\u304B\u3089\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3088\u3002", "\u0110i\u1EC3m th\u1EA5p kh\xF4ng ph\u1EA3i do \u0111\u1EC1 t\u1EC7 \u0111\xE2u."),
-  W("\u81EA\u4FE1", "\u3058\u3057\u3093", "t\u1EF1 tin", "\u81EA\u4FE1\u306F\u6E80\u70B9\u3067\u3059\u304C\u3001\u30C6\u30B9\u30C8\u306F\u4E09\u5341\u70B9\u3067\u3057\u305F\u306D\u3002", "T\u1EF1 tin th\xEC 100 \u0111i\u1EC3m, c\xF2n b\xE0i ki\u1EC3m tra \u0111\u01B0\u1EE3c 30."),
-  W("\u6E96\u5099", "\u3058\u3085\u3093\u3073", "chu\u1EA9n b\u1ECB", "\u8A66\u9A13\u306E\u6E96\u5099\u306F\u3001\u524D\u306E\u6669\u306B\u3059\u308B\u3082\u306E\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002", "Chu\u1EA9n b\u1ECB cho k\u1EF3 thi kh\xF4ng ph\u1EA3i vi\u1EC7c l\xE0m v\xE0o t\u1ED1i h\xF4m tr\u01B0\u1EDBc."),
-  W("\u8A08\u753B", "\u3051\u3044\u304B\u304F", "k\u1EBF ho\u1EA1ch", "\u8A08\u753B\u306F\u3068\u3066\u3082\u7ACB\u6D3E\u3067\u3057\u305F\u304C\u3001\u4E00\u65E5\u76EE\u3067\u7D42\u308F\u308A\u307E\u3057\u305F\u306D\u3002", "K\u1EBF ho\u1EA1ch r\u1EA5t ho\xE0nh tr\xE1ng, nh\u01B0ng k\u1EBFt th\xFAc ngay ng\xE0y \u0111\u1EA7u."),
-  W("\u624D\u80FD", "\u3055\u3044\u306E\u3046", "t\xE0i n\u0103ng", "\u624D\u80FD\u304C\u306A\u3044\u306E\u3067\u306F\u306A\u304F\u3001\u7DF4\u7FD2\u304C\u8DB3\u308A\u306A\u3044\u3060\u3051\u3067\u3059\u3002", "Kh\xF4ng ph\u1EA3i b\u1EA1n thi\u1EBFu t\xE0i n\u0103ng, ch\u1EC9 l\xE0 luy\u1EC7n ch\u01B0a \u0111\u1EE7 th\xF4i."),
-  W("\u672C\u6C17", "\u307B\u3093\u304D", "nghi\xEAm t\xFAc", "\u672C\u6C17\u3092\u51FA\u3059\u306E\u306F\u3044\u3064\u3067\u3059\u304B\u3002\u8A66\u9A13\u306E\u5F8C\u3067\u3059\u304B\u3002", "Bao gi\u1EDD b\u1EA1n m\u1EDBi nghi\xEAm t\xFAc? Sau k\u1EF3 thi \xE0?"),
-  W("\u6BCE\u9031", "\u307E\u3044\u3057\u3085\u3046", "m\u1ED7i tu\u1EA7n", "\u6BCE\u9031\u6708\u66DC\u65E5\u306B\u300C\u4ECA\u9031\u3053\u305D\u300D\u3068\u6C7A\u3081\u3066\u3044\u307E\u3059\u306D\u3002", 'Th\u1EE9 Hai n\xE0o b\u1EA1n c\u0169ng quy\u1EBFt "tu\u1EA7n n\xE0y nh\u1EA5t \u0111\u1ECBnh".'),
-  W("\u8A00\u3044\u8A33", "\u3044\u3044\u308F\u3051", "l\u1EDDi b\xE0o ch\u1EEFa", "\u8A00\u3044\u8A33\u306E\u65E5\u672C\u8A9E\u3060\u3051\u306F\u3001\u3069\u3093\u3069\u3093\u4E0A\u624B\u306B\u306A\u3063\u3066\u3044\u307E\u3059\u306D\u3002", "M\u1ED7i ti\u1EBFng Nh\u1EADt \u0111\u1EC3 b\xE0o ch\u1EEFa l\xE0 b\u1EA1n gi\u1ECFi l\xEAn tr\xF4ng th\u1EA5y."),
-  W("\u3084\u308B\u6C17", "\u3084\u308B\u304D", "\u0111\u1ED9ng l\u1EF1c", "\u3084\u308B\u6C17\u306F\u6708\u66DC\u65E5\u306B\u6765\u3066\u3001\u706B\u66DC\u65E5\u306B\u5E30\u308A\u307E\u3057\u305F\u3002", "\u0110\u1ED9ng l\u1EF1c \u0111\u1EBFn h\xF4m th\u1EE9 Hai v\xE0 v\u1EC1 lu\xF4n t\u1EEB th\u1EE9 Ba."),
-  W("\u5C11\u3057", "\u3059\u3053\u3057", "m\u1ED9t ch\xFAt", "\u5C11\u3057\u305A\u3064\u3067\u3044\u3044\u3093\u3067\u3059\u3002\u30BC\u30ED\u3058\u3083\u306A\u3051\u308C\u3070\u3002", "T\u1EEBng ch\xFAt m\u1ED9t c\u0169ng \u0111\u01B0\u1EE3c. Mi\u1EC5n kh\xF4ng ph\u1EA3i con s\u1ED1 0."),
-  W("\u6025\u3050", "\u3044\u305D\u3050", "v\u1ED9i", "\u8A66\u9A13\u306E\u4E00\u9031\u9593\u524D\u306B\u6025\u3044\u3067\u3082\u3001\u3082\u3046\u9045\u3044\u3067\u3059\u3088\u3002", "M\u1ED9t tu\u1EA7n tr\u01B0\u1EDBc thi m\u1EDBi cu\u1ED1ng l\xEAn th\xEC mu\u1ED9n r\u1ED3i."),
-  W("\u5927\u4E08\u592B", "\u3060\u3044\u3058\u3087\u3046\u3076", "kh\xF4ng sao", "\u300C\u5927\u4E08\u592B\u3001\u307E\u3060\u6642\u9593\u304C\u3042\u308B\u300D\u304C\u4E00\u756A\u5371\u306A\u3044\u3067\u3059\u3002", '"Kh\xF4ng sao, v\u1EABn c\xF2n th\u1EDDi gian" l\xE0 c\xE2u nguy hi\u1EC3m nh\u1EA5t.'),
-  W("\u30A2\u30CB\u30E1", "\u30A2\u30CB\u30E1", "anime", "\u30A2\u30CB\u30E1\u3067\u899A\u3048\u305F\u65E5\u672C\u8A9E\u306F\u3001\u300C\u3070\u304B\u300D\u3068\u300C\u3084\u3081\u308D\u300D\u3060\u3051\u3067\u3059\u304B\u3002", 'Ti\u1EBFng Nh\u1EADt h\u1ECDc qua anime ch\u1EC9 c\xF3 "\u0111\u1ED3 ng\u1ED1c" v\u1EDBi "d\u1EEBng l\u1EA1i" th\xF4i \xE0?'),
-  W("\u3072\u3089\u304C\u306A", "\u3072\u3089\u304C\u306A", "ch\u1EEF hiragana", "\u3072\u3089\u304C\u306A\u3092\u7FD2\u3063\u3066\u4E09\u304B\u6708\u3001\u307E\u3060\u8868\u3092\u898B\u3066\u3044\u307E\u3059\u306D\u3002", "H\u1ECDc hiragana ba th\xE1ng r\u1ED3i m\xE0 v\u1EABn ph\u1EA3i nh\xECn b\u1EA3ng."),
-  W("\u656C\u8A9E", "\u3051\u3044\u3054", "k\xEDnh ng\u1EEF", "\u656C\u8A9E\u3092\u4F7F\u3063\u305F\u3064\u3082\u308A\u304C\u3001\u305F\u3060\u306E\u5931\u793C\u306A\u65E5\u672C\u8A9E\u306B\u306A\u3063\u3066\u3044\u307E\u3059\u3088\u3002", "\u0110\u1ECBnh d\xF9ng k\xEDnh ng\u1EEF m\xE0 th\xE0nh ti\u1EBFng Nh\u1EADt b\u1EA5t l\u1ECBch s\u1EF1 m\u1EA5t r\u1ED3i.")
-];
-var teaseWordOfDay = (now = /* @__PURE__ */ new Date()) => TEASE_WORDS[Math.floor((now.getTime() + 7 * 36e5) / 864e5) % TEASE_WORDS.length];
+init_exchangeRate();
+init_billing();
+init_announcements2();
+init_telegram();
 
 // src/server/mailEvents.ts
 var import_node_crypto10 = __toESM(require("node:crypto"), 1);
@@ -98188,6 +98118,12 @@ function registerMailEvents(app2, wordLabel) {
       if (!done) left = true;
       await finishJob(job, day, done).catch((e) => console.error("[cron finish]", job, e?.message || e));
     }
+    try {
+      const g = await resumeGiftJobs(deadline);
+      if (g.length) out.gifts = g.map((r) => `${r.id}: ${r.status}`);
+    } catch (e) {
+      out.gifts = { error: String(e?.message || e).slice(0, 120) };
+    }
     if (ran.length) await notifyMailBatch(`\u{1F4EC} Mail t\u1EF1 \u0111\u1ED9ng khung ${(h + 7) % 24}h (gi\u1EDD VN)`, { "\u0110\u1EE3t": ran.join(", "), ...crashed, ...left && { "C\xF2n l\u1EA1i": "s\u1EBD g\u1EEDi ti\u1EBFp \u1EDF l\u01B0\u1EE3t cron k\u1EBF ti\u1EBFp" } }, batch);
     res.json({ success: true, jobs, ...out });
   });
@@ -98239,6 +98175,437 @@ function dueJobs(schedule, now) {
     return true;
   });
 }
+
+// src/server/gifts.ts
+init_announcements();
+
+// src/data/gifts.ts
+init_shop();
+init_vip();
+var GIFT_LIMITS = { yen: 1e5, exp: 1e6, vipDays: 3650, hints: MAX_HINTS, freezes: 10 };
+var MAX_GIFT_FREEZES = 10;
+var MAX_GIFT_MESSAGE = 500;
+var GIFTABLE_ITEMS = SHOP_ITEMS.filter((i) => i.kind === "frame" || i.kind === "accent" || i.kind === "shiba");
+var count = (v, max) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0;
+};
+function cleanGift(raw) {
+  const gift = {};
+  for (const k of ["yen", "exp", "vipDays", "hints", "freezes"]) {
+    const n = count(raw?.[k], GIFT_LIMITS[k]);
+    if (n) gift[k] = n;
+  }
+  if (raw?.vipLifetime === true) {
+    gift.vipLifetime = true;
+    delete gift.vipDays;
+  }
+  const items = Array.isArray(raw?.items) ? [...new Set(raw.items.filter((id) => GIFTABLE_ITEMS.some((i) => i.id === id)))] : [];
+  if (items.length) gift.items = items;
+  if (!Object.keys(gift).length) return { error: "Ch\u1ECDn \xEDt nh\u1EA5t m\u1ED9t m\xF3n qu\xE0." };
+  return { gift };
+}
+function giftLines(g) {
+  const n = (x) => x.toLocaleString("vi-VN");
+  return [
+    g.yen && `\xA5${n(g.yen)} v\xE0o v\xED`,
+    g.exp && `${n(g.exp)} EXP`,
+    g.vipLifetime ? "VIP tr\u1ECDn \u0111\u1EDDi" : g.vipDays && `${n(g.vipDays)} ng\xE0y VIP`,
+    g.hints && `${n(g.hints)} l\u01B0\u1EE3t G\u1EE3i \xFD`,
+    g.freezes && `${n(g.freezes)} l\u01B0\u1EE3t \u0110\xF3ng b\u0103ng chu\u1ED7i`,
+    ...(g.items || []).map((id) => {
+      const it = SHOP_ITEMS.find((i) => i.id === id);
+      return it ? `${it.icon} ${it.name}` : "";
+    })
+  ].filter(Boolean);
+}
+var giftText = (g) => giftLines(g).join(" \xB7 ");
+function applyGift(u, g, now = /* @__PURE__ */ new Date()) {
+  const patch = {}, received = {};
+  if (g.yen) {
+    patch.coins = (Number(u.coins) || 0) + g.yen;
+    received.yen = g.yen;
+  }
+  if (g.exp) {
+    patch.xp = Math.min(1e7, (Number(u.xp) || 0) + g.exp);
+    received.exp = g.exp;
+  }
+  const lifetimeAlready = !!u.isVip && u.vipUntil === LIFETIME;
+  if ((g.vipLifetime || g.vipDays) && !lifetimeAlready) {
+    patch.vipUntil = extendVip(u, g.vipLifetime ? "lifetime" : g.vipDays, now);
+    patch.isVip = true;
+    patch.vipNotified = null;
+    if (g.vipLifetime) received.vipLifetime = true;
+    else received.vipDays = g.vipDays;
+  }
+  if (g.hints) {
+    const have = Math.max(0, Number(u.hints) || 0), add = Math.max(0, Math.min(g.hints, MAX_HINTS - have));
+    if (add) {
+      patch.hints = have + add;
+      received.hints = add;
+    }
+  }
+  if (g.freezes) {
+    const have = Math.max(0, Number(u.streakFreezes) || 0), add = Math.max(0, Math.min(g.freezes, MAX_GIFT_FREEZES - have));
+    if (add) {
+      patch.streakFreezes = have + add;
+      received.freezes = add;
+    }
+  }
+  if (g.items?.length) {
+    const owned = Array.isArray(u.ownedItems) ? u.ownedItems : [];
+    const fresh = g.items.filter((id) => !owned.includes(id));
+    if (fresh.length) {
+      patch.ownedItems = [...owned, ...fresh];
+      received.items = fresh;
+    }
+  }
+  return { patch, received };
+}
+var MAX_INBOX = 10;
+function giftAnnouncement(g, message) {
+  const list = giftLines(g).map((l) => `- ${l}`).join("\n");
+  return {
+    title: "\u{1F381} Poko t\u1EB7ng qu\xE0 cho c\u1EA3 l\u1EDBp!",
+    body: `M\u1ECDi h\u1ECDc vi\xEAn \u0111\u1EC1u nh\u1EADn \u0111\u01B0\u1EE3c:
+
+${list}${message ? `
+
+${message}` : ""}
+
+Qu\xE0 \u0111\xE3 v\xE0o t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n, m\u1EDF C\u1EEDa h\xE0ng ho\u1EB7c v\xED \u0111\u1EC3 xem nh\xE9.`,
+    emoji: "\u{1F381}",
+    pose: "yatta",
+    kicker: "QU\xC0 T\u1EB6NG",
+    tone: "yellow",
+    popup: true,
+    pinned: false
+  };
+}
+
+// src/server/gifts.ts
+var users7 = () => firebaseDb().collection("app_users");
+var gifts = () => firebaseDb().collection("gifts");
+var ledger3 = () => firebaseDb().collection("wallet_tx");
+var fail6 = (res, status, error) => res.status(status).json({ success: false, error });
+var MAIL_CONCURRENCY2 = 5;
+var LEASE_MS = 7e4;
+var MAIL_LABEL = "Qu\xE0 t\u1EB7ng";
+var messageVar = (m) => m ? { vi: `\u{1F48C} L\u1EDDi nh\u1EAFn: ${m}`, en: `\u{1F48C} Note: ${m}`, ja: `\u{1F48C} \u30E1\u30C3\u30BB\u30FC\u30B8\uFF1A${m}` } : "";
+async function giveOne(job, uid) {
+  const ref = users7().doc(uid), recRef = gifts().doc(job.id).collection("recipients").doc(uid);
+  return firebaseDb().runTransaction(async (tx) => {
+    const [snap, recSnap] = await Promise.all([tx.get(ref), tx.get(recRef)]);
+    const u = snap.data();
+    if (!u) return null;
+    if (recSnap.exists) return { user: { ...u, uid }, rec: recSnap.data(), fresh: false };
+    const { patch, received } = applyGift(u, job.gift);
+    const at = (/* @__PURE__ */ new Date()).toISOString();
+    const update = { ...patch };
+    if (job.target === "one" && giftLines(received).length) {
+      const entry = { id: job.id, text: giftText(received), lines: giftLines(received), ...job.message && { message: job.message }, at };
+      update.giftInbox = [...Array.isArray(u.giftInbox) ? u.giftInbox : [], entry].slice(-MAX_INBOX);
+    }
+    if (Object.keys(update).length) tx.update(ref, update);
+    if (received.yen) tx.set(ledger3().doc(), { uid, type: "gift", giftId: job.id, amountYen: received.yen, by: job.by, at });
+    const rec = { at, received, mail: job.email ? null : "off" };
+    tx.create(recRef, rec);
+    return { user: { ...u, ...patch, uid }, rec, fresh: true };
+  });
+}
+async function mailOne(job, user, rec, rate, batch) {
+  const lines = giftLines(rec.received);
+  const recRef = gifts().doc(job.id).collection("recipients").doc(user.uid);
+  if (!lines.length) {
+    await recRef.update({ mail: "off", reason: "kh\xF4ng c\xF3 qu\xE0 m\u1EDBi" });
+    return;
+  }
+  const r = await sendTemplateResult("gift", user, { gifts: lines.map((l) => `- ${l}`).join("\n"), message: messageVar(job.message), balance: balanceText(user.coins, rate) });
+  batch.add(user, MAIL_LABEL, r);
+  await recRef.update({ mail: r.ok ? "sent" : "failed", ...r.reason && { reason: r.reason } });
+}
+async function claim(id) {
+  const ref = gifts().doc(id);
+  return firebaseDb().runTransaction(async (tx) => {
+    const d = await tx.get(ref);
+    const job = d.data();
+    if (!job || job.status === "done" || Date.now() - (Number(job.lease) || 0) < LEASE_MS) return null;
+    tx.update(ref, { lease: Date.now(), runs: import_firestore7.FieldValue.increment(1) });
+    return { ...job, id: d.id };
+  });
+}
+async function runGiftJob(id, deadline = Date.now() + 5e4) {
+  const job = await claim(id);
+  if (!job) {
+    const cur = (await gifts().doc(id).get()).data();
+    return { id, status: cur?.status === "done" ? "done" : "busy", total: cur?.total || 0, given: cur?.given || 0, mailed: cur?.mailed || 0, mailFailed: cur?.mailFailed || 0, unfinished: 0 };
+  }
+  const ref = gifts().doc(id);
+  try {
+    if (job.target === "all" && job.announce && !job.announcementId) {
+      try {
+        const annId = await postAnnouncement(giftAnnouncement(job.gift, job.message), job.by);
+        await ref.update({ announcementId: annId });
+        job.announcementId = annId;
+      } catch (e) {
+        console.error("[gift announce]", String(e?.message || e).slice(0, 120));
+      }
+    }
+    let uids;
+    if (job.target === "one") uids = job.uid ? [job.uid] : [];
+    else {
+      const snap = await users7().select("createdAt").get();
+      uids = snap.docs.filter((d) => {
+        const c = d.get("createdAt");
+        return !c || String(c) <= job.createdAt;
+      }).map((d) => d.id);
+    }
+    const recs = await ref.collection("recipients").get();
+    const settled = new Set(recs.docs.filter((d) => d.data().mail !== null).map((d) => d.id));
+    const todo = uids.filter((u) => !settled.has(u));
+    const { rate } = await jpyToVnd();
+    const batch = new MailBatch();
+    let given = 0, missing = 0;
+    const unfinished = await runPool(todo, MAIL_CONCURRENCY2, deadline, async (uid) => {
+      try {
+        const r = await giveOne(job, uid);
+        if (!r) {
+          missing++;
+          return;
+        }
+        if (r.fresh && giftLines(r.rec.received).length) given++;
+        if (r.rec.mail === null) await mailOne(job, r.user, r.rec, rate, batch);
+      } catch (e) {
+        batch.add({ name: uid }, MAIL_LABEL, { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
+        console.error("[gift]", id, uid, String(e?.message || e).slice(0, 120));
+      }
+    });
+    batch.unfinished = unfinished;
+    const errored = batch.items.filter((i) => !i.ok && i.reason?.startsWith("l\u1ED7i m\xE1y ch\u1EE7")).length;
+    const done = !unfinished && !errored;
+    const total = uids.length - missing;
+    const patch = {
+      total,
+      given: import_firestore7.FieldValue.increment(given),
+      mailed: import_firestore7.FieldValue.increment(batch.sent),
+      mailFailed: import_firestore7.FieldValue.increment(batch.failed - errored),
+      lease: 0,
+      status: done ? "done" : "running",
+      ...done && { doneAt: (/* @__PURE__ */ new Date()).toISOString() }
+    };
+    await ref.update(patch);
+    const after = (await ref.get()).data();
+    const info = {
+      Admin: job.by,
+      "Ng\u01B0\u1EDDi nh\u1EADn": job.target === "one" ? job.recipient || job.uid : `t\u1EA5t c\u1EA3 h\u1ECDc vi\xEAn (${total})`,
+      "Qu\xE0": giftText(job.gift),
+      "L\u1EDDi nh\u1EAFn": job.message || void 0,
+      "B\xE0i b\u1EA3ng tin": job.target === "all" ? job.announce ? job.announcementId ? "\u0111\xE3 \u0111\u0103ng" : "\u0111\u0103ng kh\xF4ng \u0111\u01B0\u1EE3c" : "kh\xF4ng \u0111\u0103ng" : void 0,
+      "\u0110\xE3 c\u1ED9ng qu\xE0 (l\u01B0\u1EE3t n\xE0y)": given,
+      "Mail": job.email ? void 0 : "kh\xF4ng g\u1EEDi (admin t\u1EAFt)",
+      "Ti\u1EBFn \u0111\u1ED9": done ? `ho\xE0n t\u1EA5t, ${after.given || 0} ng\u01B0\u1EDDi nh\u1EADn qu\xE0` : `c\xF2n l\u1EA1i ${unfinished + errored}, s\u1EBD ch\u1EA1y ti\u1EBFp`
+    };
+    if (job.email) await notifyMailBatch(`\u{1F381} Admin t\u1EB7ng qu\xE0${(job.runs || 0) > 0 ? " (ch\u1EA1y ti\u1EBFp)" : ""}`, info, batch);
+    else await notifyAdmin(`\u{1F381} Admin t\u1EB7ng qu\xE0${(job.runs || 0) > 0 ? " (ch\u1EA1y ti\u1EBFp)" : ""}`, info);
+    return { id, status: done ? "done" : "running", total, given: after.given || 0, mailed: after.mailed || 0, mailFailed: after.mailFailed || 0, unfinished: unfinished + errored };
+  } catch (e) {
+    await ref.update({ lease: 0 }).catch(() => {
+    });
+    throw e;
+  }
+}
+async function resumeGiftJobs(deadline) {
+  const snap = await gifts().where("status", "==", "running").limit(5).get();
+  const out = [];
+  for (const d of snap.docs) {
+    if (Date.now() > deadline - 5e3) break;
+    out.push(await runGiftJob(d.id, deadline));
+  }
+  return out;
+}
+var jobView = (d) => {
+  const j = d.data() || {};
+  const { lease, ...rest } = j;
+  return { ...rest, id: d.id, text: giftText(j.gift || {}), running: Date.now() - (Number(lease) || 0) < LEASE_MS };
+};
+function registerGifts(app2) {
+  app2.get("/api/admin/gifts/users", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const snap = await users7().select("email", "name", "username", "memberCode", "isVip").get();
+      res.json({ success: true, users: snap.docs.map((d) => ({ uid: d.id, ...d.data() })) });
+    } catch {
+      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c danh s\xE1ch h\u1ECDc vi\xEAn.");
+    }
+  });
+  app2.get("/api/admin/gifts", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const snap = await gifts().orderBy("createdAt", "desc").limit(30).get();
+      res.json({ success: true, gifts: snap.docs.map(jobView) });
+    } catch {
+      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED t\u1EB7ng qu\xE0.");
+    }
+  });
+  app2.post("/api/admin/gifts", requireAuth, requireAdmin, async (req, res) => {
+    const started = Date.now();
+    const target = req.body?.target === "all" ? "all" : "one";
+    const parsed = cleanGift(req.body?.gift);
+    if ("error" in parsed) return fail6(res, 400, parsed.error);
+    const message = cleanText(req.body?.message, MAX_GIFT_MESSAGE);
+    try {
+      let recipient = "";
+      const uid = target === "one" ? String(req.body?.uid || "") : "";
+      if (target === "one") {
+        const u = uid ? (await users7().doc(uid).get()).data() : void 0;
+        if (!u) return fail6(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+        recipient = [u.name, u.email].filter(Boolean).join(" \xB7 ") || uid;
+      }
+      const job = {
+        target,
+        ...uid && { uid, recipient },
+        gift: parsed.gift,
+        message,
+        announce: target === "all" && req.body?.announce !== false,
+        email: req.body?.email !== false,
+        by: req.dbUser.email || req.dbUser.uid,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+        status: "running",
+        given: 0,
+        mailed: 0,
+        mailFailed: 0,
+        runs: 0,
+        lease: 0
+      };
+      const ref = await gifts().add(JSON.parse(JSON.stringify(job)));
+      const run = await runGiftJob(ref.id, started + 5e4);
+      res.json({ success: true, ...run });
+    } catch (e) {
+      console.error("[admin gifts]", e);
+      fail6(res, 503, `Kh\xF4ng t\u1EB7ng \u0111\u01B0\u1EE3c qu\xE0: ${String(e?.message || e).slice(0, 120)}`);
+    }
+  });
+  app2.post("/api/admin/gifts/:id/continue", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      res.json({ success: true, ...await runGiftJob(String(req.params.id)) });
+    } catch (e) {
+      fail6(res, 503, `Kh\xF4ng ch\u1EA1y ti\u1EBFp \u0111\u01B0\u1EE3c: ${String(e?.message || e).slice(0, 120)}`);
+    }
+  });
+  app2.post("/api/user/gifts/seen", requireAuth, async (req, res) => {
+    try {
+      await users7().doc(req.dbUser.uid).update({ giftInbox: [] });
+      res.json({ success: true });
+    } catch {
+      fail6(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c.");
+    }
+  });
+}
+
+// server.ts
+init_xpSystem();
+init_exchangeRate();
+
+// src/server/grammarProgress.ts
+init_firebaseStore();
+function nextGrammarProgress(current, input, now = /* @__PURE__ */ new Date()) {
+  const attempts = (Number(current?.attempts) || 0) + 1;
+  const correctCount = (Number(current?.correctCount) || 0) + (input.isCorrect === true ? 1 : 0);
+  const incorrectCount = (Number(current?.incorrectCount) || 0) + (input.isCorrect === true ? 0 : 1);
+  const gain = Number.isFinite(input.score) ? Math.round(Math.max(0, Math.min(100, input.score)) * 0.2) : 15;
+  const masteryScore = input.isCorrect === true ? Math.min(100, (Number(current?.masteryScore) || 0) + gain) : Math.max(0, (Number(current?.masteryScore) || 0) - 20);
+  const status = masteryScore >= 90 && attempts >= 3 ? "mastered" : masteryScore >= 70 ? "practicing" : input.isCorrect !== true || masteryScore < 40 ? "review" : "learning";
+  const days = status === "mastered" ? 14 : status === "practicing" ? 5 : status === "review" ? 1 : 2;
+  const mistakes = Array.isArray(current?.recentMistakes) ? [...current.recentMistakes] : [];
+  if (input.isCorrect !== true && typeof input.mistakeText === "string") mistakes.unshift(input.mistakeText.slice(0, 1e3));
+  return { grammarId: input.grammarId, status, masteryScore, attempts, correctCount, incorrectCount, accuracyRate: Math.round(correctCount / attempts * 100), lastStudiedAt: now.toISOString(), nextReviewAt: new Date(now.getTime() + days * 864e5).toISOString(), recentMistakes: mistakes.slice(0, 5), needsReview: status === "review" || masteryScore < 70 };
+}
+async function recordGrammarAttempt(uid, input) {
+  if (typeof input.grammarId !== "string" || !input.grammarId || input.grammarId.length > 150 || typeof input.isCorrect !== "boolean") throw new Error("INVALID_PROGRESS");
+  const ref = firebaseDb().collection("app_users").doc(uid).collection("grammar_progress").doc(documentKey(input.grammarId));
+  return firebaseDb().runTransaction(async (tx) => {
+    const current = (await tx.get(ref)).data();
+    const next = nextGrammarProgress(current, input);
+    tx.set(ref, clean(next));
+    return next;
+  });
+}
+async function userGrammarProgress(uid) {
+  const snapshot = await firebaseDb().collection("app_users").doc(uid).collection("grammar_progress").get();
+  return Object.fromEntries(snapshot.docs.map((d) => {
+    const v = d.data();
+    return [v.grammarId, { ...v, needsReview: v.needsReview || new Date(v.nextReviewAt) <= /* @__PURE__ */ new Date() }];
+  }));
+}
+
+// server.ts
+init_billing();
+init_supportChat();
+init_mailTemplateStore();
+
+// src/data/mailWords.ts
+var W = (jp, kana, meaning, ex, exMeaning) => ({ jp, kana, meaning, ex, exMeaning });
+var TEASE_WORDS = [
+  W("\u7D04\u675F", "\u3084\u304F\u305D\u304F", "l\u1EDDi h\u1EE9a", "\u300C\u6BCE\u65E5\u52C9\u5F37\u3059\u308B\u300D\u3068\u3044\u3046\u7D04\u675F\u3001\u4E09\u65E5\u76EE\u3067\u3082\u3046\u7834\u308A\u307E\u3057\u305F\u306D\u3002", 'L\u1EDDi h\u1EE9a "h\u1ECDc m\u1ED7i ng\xE0y" \u1EA5y, m\u1EDBi ng\xE0y th\u1EE9 ba b\u1EA1n \u0111\xE3 ph\xE1 r\u1ED3i nh\u1EC9.'),
+  W("\u52C9\u5F37", "\u3079\u3093\u304D\u3087\u3046", "h\u1ECDc", "\u52C9\u5F37\u3059\u308B\u3088\u308A\u3001\u52C9\u5F37\u306E\u8A08\u753B\u3092\u7ACB\u3066\u308B\u307B\u3046\u304C\u597D\u304D\u3067\u3057\u3087\u3046\uFF1F", "B\u1EA1n th\xEDch l\u1EADp k\u1EBF ho\u1EA1ch h\u1ECDc h\u01A1n l\xE0 h\u1ECDc th\u1EADt, \u0111\xFAng kh\xF4ng?"),
+  W("\u660E\u65E5", "\u3042\u3057\u305F", "ng\xE0y mai", "\u300C\u660E\u65E5\u304B\u3089\u3084\u308B\u300D\u3068\u8A00\u3063\u3066\u3001\u3082\u3046\u4E00\u5E74\u304C\u7D4C\u3061\u307E\u3057\u305F\u3002", 'N\xF3i "mai b\u1EAFt \u0111\u1EA7u" m\xE0 \u0111\xE3 m\u1ED9t n\u0103m tr\xF4i qua r\u1ED3i.'),
+  W("\u6F22\u5B57", "\u304B\u3093\u3058", "ch\u1EEF H\xE1n", "\u6F22\u5B57\u3092\u898B\u308B\u3068\u6025\u306B\u7720\u304F\u306A\u308B\u306E\u306F\u3001\u306A\u305C\u3067\u3057\u3087\u3046\u306D\u3002", "Sao c\u1EE9 nh\xECn th\u1EA5y kanji l\xE0 b\u1EA1n bu\u1ED3n ng\u1EE7 ngay v\u1EADy nh\u1EC9?"),
+  W("\u5FD8\u308C\u308B", "\u308F\u3059\u308C\u308B", "qu\xEAn", "\u6628\u65E5\u899A\u3048\u305F\u5358\u8A9E\u3001\u3082\u3046\u5168\u90E8\u5FD8\u308C\u305F\u3067\u3057\u3087\u3046\uFF1F", "T\u1EEB h\xF4m qua m\u1EDBi h\u1ECDc, gi\u1EDD qu\xEAn s\u1EA1ch r\u1ED3i \u0111\xFAng kh\xF4ng?"),
+  W("\u8A66\u9A13", "\u3057\u3051\u3093", "k\u1EF3 thi", "\u8A66\u9A13\u306F\u6765\u6708\u306A\u306E\u306B\u3001\u6559\u79D1\u66F8\u306F\u307E\u3060\u65B0\u54C1\u306E\u307E\u307E\u3067\u3059\u3002", "Th\xE1ng sau thi r\u1ED3i m\xE0 s\xE1ch v\u1EABn c\xF2n m\u1EDBi tinh."),
+  W("\u5BBF\u984C", "\u3057\u3085\u304F\u3060\u3044", "b\xE0i t\u1EADp v\u1EC1 nh\xE0", "\u5BBF\u984C\u306F\u300C\u3042\u3068\u3067\u300D\u3084\u308B\u3082\u306E\u3060\u3068\u601D\u3063\u3066\u3044\u307E\u305B\u3093\u304B\u3002", 'B\u1EA1n ngh\u0129 b\xE0i t\u1EADp l\xE0 th\u1EE9 \u0111\u1EC3 "l\xE1t n\u1EEFa" l\xE0m \xE0?'),
+  W("\u5BDD\u308B", "\u306D\u308B", "ng\u1EE7", "\u5358\u8A9E\u3092\u4E00\u3064\u899A\u3048\u305F\u3089\u3001\u3059\u3050\u5BDD\u308B\u306E\u306F\u3084\u3081\u3066\u304F\u3060\u3055\u3044\u3002", "L\xE0m \u01A1n \u0111\u1EEBng h\u1ECDc xong m\u1ED9t t\u1EEB l\xE0 \u0111i ng\u1EE7 ngay."),
+  W("\u6BCE\u65E5", "\u307E\u3044\u306B\u3061", "m\u1ED7i ng\xE0y", "\u300C\u6BCE\u65E5\u300D\u306E\u610F\u5473\u3001\u77E5\u3063\u3066\u3044\u307E\u3059\u304B\uFF1F\u6628\u65E5\u3082\u30B5\u30DC\u308A\u307E\u3057\u305F\u3088\u3002", 'B\u1EA1n bi\u1EBFt ngh\u0129a c\u1EE7a "m\u1ED7i ng\xE0y" kh\xF4ng? H\xF4m qua b\u1EA1n l\u1EA1i tr\u1ED1n h\u1ECDc \u0111\u1EA5y.'),
+  W("\u643A\u5E2F", "\u3051\u3044\u305F\u3044", "\u0111i\u1EC7n tho\u1EA1i", "\u643A\u5E2F\u306F\u4E00\u65E5\u4E94\u6642\u9593\u3001\u65E5\u672C\u8A9E\u306F\u4E94\u5206\u3002\u304A\u304B\u3057\u304F\u306A\u3044\u3067\u3059\u304B\u3002", "\u0110i\u1EC7n tho\u1EA1i 5 ti\u1EBFng m\u1ED9t ng\xE0y, ti\u1EBFng Nh\u1EADt 5 ph\xFAt. Kh\xF4ng th\u1EA5y l\u1EA1 \xE0?"),
+  W("\u4E0A\u624B", "\u3058\u3087\u3046\u305A", "gi\u1ECFi", "\u300C\u65E5\u672C\u8A9E\u3001\u4E0A\u624B\u3067\u3059\u306D\u300D\u3068\u8A00\u308F\u308C\u305F\u306E\u306F\u3001\u300C\u3042\u308A\u304C\u3068\u3046\u300D\u3057\u304B\u8A00\u3063\u3066\u3044\u306A\u3044\u304B\u3089\u3067\u3059\u3002", 'Ng\u01B0\u1EDDi ta khen b\u1EA1n gi\u1ECFi ti\u1EBFng Nh\u1EADt l\xE0 v\xEC b\u1EA1n m\u1EDBi n\xF3i m\u1ED7i c\xE2u "c\u1EA3m \u01A1n".'),
+  W("\u7C21\u5358", "\u304B\u3093\u305F\u3093", "\u0111\u01A1n gi\u1EA3n", "\u300C\u3072\u3089\u304C\u306A\u306F\u7C21\u5358\u300D\u3068\u8A00\u3063\u305F\u4EBA\u304C\u3001\u307E\u3060\u300C\u306C\u300D\u3068\u300C\u3081\u300D\u3092\u9593\u9055\u3048\u3066\u3044\u307E\u3059\u3002", 'Ng\u01B0\u1EDDi b\u1EA3o hiragana d\u1EC5 v\u1EABn c\xF2n nh\u1EA7m "nu" v\u1EDBi "me".'),
+  W("\u6642\u9593", "\u3058\u304B\u3093", "th\u1EDDi gian", "\u300C\u6642\u9593\u304C\u306A\u3044\u300D\u3068\u8A00\u3044\u306A\u304C\u3089\u3001\u30A2\u30CB\u30E1\u3092\u5341\u8A71\u3082\u898B\u307E\u3057\u305F\u306D\u3002", "K\xEAu kh\xF4ng c\xF3 th\u1EDDi gian m\xE0 xem li\u1EC1n 10 t\u1EADp anime."),
+  W("\u9811\u5F35\u308B", "\u304C\u3093\u3070\u308B", "c\u1ED1 g\u1EAFng", "\u300C\u9811\u5F35\u308A\u307E\u3059\u300D\u306F\u3001\u3042\u306A\u305F\u304C\u4E00\u756A\u5F97\u610F\u306A\u65E5\u672C\u8A9E\u3067\u3059\u306D\u3002", '"Em s\u1EBD c\u1ED1 g\u1EAFng" l\xE0 c\xE2u ti\u1EBFng Nh\u1EADt b\u1EA1n n\xF3i gi\u1ECFi nh\u1EA5t nh\u1EC9.'),
+  W("\u96E3\u3057\u3044", "\u3080\u305A\u304B\u3057\u3044", "kh\xF3", "\u65E5\u672C\u8A9E\u304C\u96E3\u3057\u3044\u306E\u3067\u306F\u306A\u304F\u3001\u6559\u79D1\u66F8\u3092\u958B\u304B\u306A\u3044\u306E\u304C\u554F\u984C\u3067\u3059\u3002", "Kh\xF4ng ph\u1EA3i ti\u1EBFng Nh\u1EADt kh\xF3, v\u1EA5n \u0111\u1EC1 l\xE0 b\u1EA1n kh\xF4ng ch\u1ECBu m\u1EDF s\xE1ch."),
+  W("\u899A\u3048\u308B", "\u304A\u307C\u3048\u308B", "nh\u1EDB, thu\u1ED9c", "\u6B4C\u8A5E\u306F\u5168\u90E8\u899A\u3048\u3089\u308C\u308B\u306E\u306B\u3001\u5358\u8A9E\u306F\u5341\u500B\u3082\u899A\u3048\u3089\u308C\u307E\u305B\u3093\u306D\u3002", "L\u1EDDi b\xE0i h\xE1t thu\u1ED9c h\u1EBFt m\xE0 m\u01B0\u1EDDi t\u1EEB v\u1EF1ng c\u0169ng kh\xF4ng nh\u1EDB n\u1ED5i."),
+  W("\u7DF4\u7FD2", "\u308C\u3093\u3057\u3085\u3046", "luy\u1EC7n t\u1EADp", "\u7DF4\u7FD2\u3057\u306A\u3044\u3067\u4E0A\u624B\u306B\u306A\u308B\u65B9\u6CD5\u306F\u3001\u307E\u3060\u898B\u3064\u304B\u3063\u3066\u3044\u307E\u305B\u3093\u3002", "C\xE1ch gi\u1ECFi l\xEAn m\xE0 kh\xF4ng c\u1EA7n luy\u1EC7n t\u1EADp th\xEC v\u1EABn ch\u01B0a ai t\xECm ra."),
+  W("\u5148\u751F", "\u305B\u3093\u305B\u3044", "gi\xE1o vi\xEAn", "\u5148\u751F\u306F\u3001\u3042\u306A\u305F\u306E\u300C\u5FD8\u308C\u307E\u3057\u305F\u300D\u3092\u3082\u3046\u767E\u56DE\u805E\u304D\u307E\u3057\u305F\u3002", 'Th\u1EA7y c\xF4 \u0111\xE3 nghe c\xE2u "em qu\xEAn r\u1ED3i" c\u1EE7a b\u1EA1n c\u1EA3 tr\u0103m l\u1EA7n.'),
+  W("\u8F9E\u66F8", "\u3058\u3057\u3087", "t\u1EEB \u0111i\u1EC3n", "\u8F9E\u66F8\u3092\u5F15\u304F\u3088\u308A\u3001\u30DD\u30B3\u306B\u805E\u304F\u307B\u3046\u304C\u65E9\u3044\u3068\u601D\u3063\u3066\u3044\u307E\u3059\u306D\u3002", "B\u1EA1n ngh\u0129 h\u1ECFi Poko nhanh h\u01A1n tra t\u1EEB \u0111i\u1EC3n ch\u1EE9 g\xEC."),
+  W("\u6587\u6CD5", "\u3076\u3093\u307D\u3046", "ng\u1EEF ph\xE1p", "\u6587\u6CD5\u306E\u672C\u3092\u8CB7\u3063\u305F\u3060\u3051\u3067\u3001\u3082\u3046\u5206\u304B\u3063\u305F\u6C17\u306B\u306A\u3063\u3066\u3044\u307E\u305B\u3093\u304B\u3002", "M\u1EDBi mua s\xE1ch ng\u1EEF ph\xE1p m\xE0 \u0111\xE3 th\u1EA5y nh\u01B0 hi\u1EC3u h\u1EBFt r\u1ED3i \xE0?"),
+  W("\u5358\u8A9E", "\u305F\u3093\u3054", "t\u1EEB v\u1EF1ng", "\u5358\u8A9E\u30AB\u30FC\u30C9\u306F\u3001\u3042\u306A\u305F\u304C\u6765\u308B\u306E\u3092\u4E09\u65E5\u3082\u5F85\u3063\u3066\u3044\u307E\u3059\u3002", "Th\u1EBB t\u1EEB v\u1EF1ng \u0111\xE3 ch\u1EDD b\u1EA1n gh\xE9 su\u1ED1t ba ng\xE0y r\u1ED3i."),
+  W("\u6BCE\u671D", "\u307E\u3044\u3042\u3055", "m\u1ED7i s\xE1ng", "\u6BCE\u671D\u300C\u4ECA\u65E5\u3053\u305D\u300D\u3068\u8A00\u3063\u3066\u3001\u6BCE\u6669\u300C\u660E\u65E5\u3053\u305D\u300D\u3068\u8A00\u3044\u307E\u3059\u306D\u3002", 'S\xE1ng n\xE0o c\u0169ng "h\xF4m nay nh\u1EA5t \u0111\u1ECBnh", t\u1ED1i n\xE0o c\u0169ng "mai nh\u1EA5t \u0111\u1ECBnh".'),
+  W("\u9045\u3044", "\u304A\u305D\u3044", "mu\u1ED9n, ch\u1EADm", "\u4ECA\u304B\u3089\u59CB\u3081\u3066\u3082\u9045\u304F\u306A\u3044\u3067\u3059\u304C\u3001\u660E\u65E5\u304B\u3089\u3060\u3068\u9045\u3044\u3067\u3059\u3088\u3002", "B\u1EAFt \u0111\u1EA7u t\u1EEB b\xE2y gi\u1EDD ch\u01B0a mu\u1ED9n \u0111\xE2u, nh\u01B0ng \u0111\u1EC3 mai th\xEC mu\u1ED9n \u0111\u1EA5y."),
+  W("\u5408\u683C", "\u3054\u3046\u304B\u304F", "\u0111\u1ED7 (k\u1EF3 thi)", "\u5408\u683C\u3057\u305F\u3044\u306A\u3089\u3001\u307E\u305A\u30A2\u30D7\u30EA\u3092\u958B\u3044\u3066\u304F\u3060\u3055\u3044\u3002", "Mu\u1ED1n \u0111\u1ED7 th\xEC tr\u01B0\u1EDBc ti\xEAn m\u1EDF app ra \u0111\xE3."),
+  W("\u5FA9\u7FD2", "\u3075\u304F\u3057\u3085\u3046", "\xF4n t\u1EADp", "\u5FA9\u7FD2\u3057\u306A\u3044\u5358\u8A9E\u306F\u4E09\u65E5\u3067\u6D88\u3048\u307E\u3059\u3002\u3042\u306A\u305F\u306E\u3084\u308B\u6C17\u3068\u540C\u3058\u3067\u3059\u3002", "T\u1EEB kh\xF4ng \xF4n s\u1EBD bay m\xE0u sau 3 ng\xE0y. Y nh\u01B0 \u0111\u1ED9ng l\u1EF1c c\u1EE7a b\u1EA1n."),
+  W("\u7720\u3044", "\u306D\u3080\u3044", "bu\u1ED3n ng\u1EE7", "\u52C9\u5F37\u3092\u59CB\u3081\u305F\u77AC\u9593\u3060\u3051\u7720\u304F\u306A\u308B\u306E\u306F\u3001\u4E0D\u601D\u8B70\u3067\u3059\u306D\u3002", "L\u1EA1 th\u1EADt, c\u1EE9 b\u1EAFt \u0111\u1EA7u h\u1ECDc l\xE0 th\u1EA5y bu\u1ED3n ng\u1EE7."),
+  W("\u9762\u767D\u3044", "\u304A\u3082\u3057\u308D\u3044", "th\xFA v\u1ECB", "\u65E5\u672C\u8A9E\u306F\u9762\u767D\u3044\u3067\u3059\u3088\u3002\u672C\u3092\u958B\u3051\u3070\u5206\u304B\u308A\u307E\u3059\u3002", "Ti\u1EBFng Nh\u1EADt th\xFA v\u1ECB l\u1EAFm. M\u1EDF s\xE1ch ra l\xE0 bi\u1EBFt."),
+  W("\u672C", "\u307B\u3093", "s\xE1ch", "\u305D\u306E\u672C\u3001\u8CB7\u3063\u3066\u304B\u3089\u4E00\u5EA6\u3082\u958B\u3044\u3066\u3044\u307E\u305B\u3093\u306D\u3002", "Cu\u1ED1n s\xE1ch \u0111\xF3 mua v\u1EC1 ch\u01B0a m\u1EDF l\u1EA7n n\xE0o nh\u1EC9."),
+  W("\u8AAD\u3080", "\u3088\u3080", "\u0111\u1ECDc", "\u6F2B\u753B\u3092\u65E5\u672C\u8A9E\u3067\u8AAD\u307F\u305F\u3044\u306E\u306B\u3001\u3072\u3089\u304C\u306A\u306F\u307E\u3060\u8AAD\u3081\u307E\u305B\u3093\u304B\u3002", "Mu\u1ED1n \u0111\u1ECDc manga b\u1EB1ng ti\u1EBFng Nh\u1EADt m\xE0 hiragana c\xF2n ch\u01B0a \u0111\u1ECDc tr\xF4i \xE0?"),
+  W("\u8A71\u3059", "\u306F\u306A\u3059", "n\xF3i", "\u65E5\u672C\u4EBA\u3068\u8A71\u3057\u305F\u3044\u306A\u3089\u3001\u307E\u305A\u93E1\u306E\u524D\u3067\u8A71\u3057\u3066\u307F\u307E\u3057\u3087\u3046\u3002", "Mu\u1ED1n n\xF3i chuy\u1EC7n v\u1EDBi ng\u01B0\u1EDDi Nh\u1EADt th\xEC tr\u01B0\u1EDBc ti\xEAn th\u1EED n\xF3i tr\u01B0\u1EDBc g\u01B0\u01A1ng \u0111i."),
+  W("\u805E\u304F", "\u304D\u304F", "nghe", "\u65E5\u672C\u306E\u6B4C\u306F\u6BCE\u65E5\u805E\u304F\u306E\u306B\u3001\u8074\u89E3\u306E\u554F\u984C\u306F\u805E\u304D\u307E\u305B\u3093\u306D\u3002", "Ng\xE0y n\xE0o c\u0169ng nghe nh\u1EA1c Nh\u1EADt m\xE0 b\xE0i nghe hi\u1EC3u th\xEC kh\xF4ng nghe."),
+  W("\u66F8\u304F", "\u304B\u304F", "vi\u1EBFt", "\u6F22\u5B57\u3092\u66F8\u304F\u3068\u3001\u306A\u305C\u304B\u5168\u90E8\u3061\u304C\u3046\u5B57\u306B\u306A\u308A\u307E\u3059\u306D\u3002", "Vi\u1EBFt kanji m\xE0 ch\u1EB3ng hi\u1EC3u sao to\xE0n ra ch\u1EEF kh\xE1c."),
+  W("\u5206\u304B\u308B", "\u308F\u304B\u308B", "hi\u1EC3u", "\u300C\u5206\u304B\u308A\u307E\u3057\u305F\u300D\u3068\u8A00\u3044\u307E\u3057\u305F\u304C\u3001\u672C\u5F53\u306F\u5206\u304B\u3063\u3066\u3044\u307E\u305B\u3093\u306D\u3002", 'B\u1EA1n n\xF3i "hi\u1EC3u r\u1ED3i", nh\u01B0ng th\u1EADt ra l\xE0 ch\u01B0a hi\u1EC3u \u0111\xFAng kh\xF4ng.'),
+  W("\u59CB\u3081\u308B", "\u306F\u3058\u3081\u308B", "b\u1EAFt \u0111\u1EA7u", "\u65E5\u672C\u8A9E\u306E\u52C9\u5F37\u3092\u59CB\u3081\u308B\u306E\u306F\u3001\u4ECA\u5E74\u3067\u3082\u3046\u4E94\u56DE\u76EE\u3067\u3059\u306D\u3002", 'N\u0103m nay l\xE0 l\u1EA7n th\u1EE9 n\u0103m b\u1EA1n "b\u1EAFt \u0111\u1EA7u" h\u1ECDc ti\u1EBFng Nh\u1EADt r\u1ED3i nh\u1EC9.'),
+  W("\u7D9A\u3051\u308B", "\u3064\u3065\u3051\u308B", "ti\u1EBFp t\u1EE5c", "\u59CB\u3081\u308B\u306E\u306F\u5F97\u610F\u3067\u3059\u304C\u3001\u7D9A\u3051\u308B\u306E\u306F\u82E6\u624B\u3067\u3059\u306D\u3002", "B\u1EAFt \u0111\u1EA7u th\xEC gi\u1ECFi, c\xF2n duy tr\xEC th\xEC d\u1EDF."),
+  W("\u4F11\u3080", "\u3084\u3059\u3080", "ngh\u1EC9", "\u4E00\u65E5\u4F11\u3093\u3060\u3089\u3001\u4E09\u65E5\u4F11\u307F\u305F\u304F\u306A\u308A\u307E\u3059\u3088\u3002", "Ngh\u1EC9 m\u1ED9t ng\xE0y l\xE0 s\u1EBD mu\u1ED1n ngh\u1EC9 ba ng\xE0y \u0111\u1EA5y."),
+  W("\u75B2\u308C\u308B", "\u3064\u304B\u308C\u308B", "m\u1EC7t", "\u4E94\u5206\u52C9\u5F37\u3057\u305F\u3060\u3051\u3067\u300C\u75B2\u308C\u305F\u300D\u306F\u65E9\u3059\u304E\u307E\u3059\u3002", "M\u1EDBi h\u1ECDc 5 ph\xFAt \u0111\xE3 k\xEAu m\u1EC7t th\xEC s\u1EDBm qu\xE1."),
+  W("\u5922", "\u3086\u3081", "gi\u1EA5c m\u01A1", "\u65E5\u672C\u3067\u50CD\u304F\u306E\u304C\u5922\u306A\u3089\u3001\u5BDD\u3066\u3070\u304B\u308A\u3067\u306F\u3044\u3051\u307E\u305B\u3093\u3002", "M\u01A1 l\xE0m vi\u1EC7c \u1EDF Nh\u1EADt th\xEC \u0111\xE2u th\u1EC3 c\u1EE9 ng\u1EE7 m\xE3i."),
+  W("\u5C06\u6765", "\u3057\u3087\u3046\u3089\u3044", "t\u01B0\u01A1ng lai", "\u5C06\u6765\u306E\u3042\u306A\u305F\u306F\u3001\u4ECA\u65E5\u30B5\u30DC\u3063\u305F\u3042\u306A\u305F\u3092\u6012\u3063\u3066\u3044\u307E\u3059\u3002", "B\u1EA1n c\u1EE7a t\u01B0\u01A1ng lai \u0111ang gi\u1EADn b\u1EA1n h\xF4m nay v\xEC tr\u1ED1n h\u1ECDc \u0111\u1EA5y."),
+  W("\u6BCE\u6669", "\u307E\u3044\u3070\u3093", "m\u1ED7i t\u1ED1i", "\u6BCE\u6669\u300C\u3042\u3068\u4E94\u5206\u300D\u3068\u8A00\u3063\u3066\u3001\u30B9\u30DE\u30DB\u3092\u4E8C\u6642\u9593\u898B\u3066\u3044\u307E\u3059\u306D\u3002", 'T\u1ED1i n\xE0o c\u0169ng "th\xEAm 5 ph\xFAt n\u1EEFa" r\u1ED3i l\u01B0\u1EDBt \u0111i\u1EC7n tho\u1EA1i hai ti\u1EBFng.'),
+  W("\u9593\u9055\u3048\u308B", "\u307E\u3061\u304C\u3048\u308B", "nh\u1EA7m", "\u300C\u304A\u3070\u3055\u3093\u300D\u3068\u300C\u304A\u3070\u3042\u3055\u3093\u300D\u3092\u9593\u9055\u3048\u3066\u3001\u6012\u3089\u308C\u306A\u3044\u3088\u3046\u306B\u306D\u3002", 'C\u1EA9n th\u1EADn nh\u1EA7m "c\xF4" v\u1EDBi "b\xE0" k\u1EBBo b\u1ECB m\u1EAFng nh\xE9.'),
+  W("\u767A\u97F3", "\u306F\u3064\u304A\u3093", "ph\xE1t \xE2m", "\u767A\u97F3\u3092\u7DF4\u7FD2\u3057\u306A\u3044\u3068\u3001\u300C\u304B\u308F\u3044\u3044\u300D\u304C\u300C\u3053\u308F\u3044\u300D\u306B\u306A\u308A\u307E\u3059\u3088\u3002", 'Kh\xF4ng luy\u1EC7n ph\xE1t \xE2m th\xEC "d\u1EC5 th\u01B0\u01A1ng" s\u1EBD th\xE0nh "\u0111\xE1ng s\u1EE3" \u0111\u1EA5y.'),
+  W("\u610F\u5473", "\u3044\u307F", "\xFD ngh\u0129a", "\u610F\u5473\u304C\u5206\u304B\u3089\u306A\u3044\u5358\u8A9E\u3092\u3001\u5206\u304B\u3063\u305F\u3075\u308A\u3092\u3057\u3066\u3044\u307E\u3059\u306D\u3002", "T\u1EEB kh\xF4ng hi\u1EC3u ngh\u0129a m\xE0 c\u1EE9 gi\u1EA3 v\u1EDD nh\u01B0 hi\u1EC3u nh\u1EC9."),
+  W("\u7B54\u3048", "\u3053\u305F\u3048", "c\xE2u tr\u1EA3 l\u1EDDi", "\u7B54\u3048\u3092\u898B\u3066\u304B\u3089\u300C\u77E5\u3063\u3066\u305F\u300D\u3068\u8A00\u3046\u306E\u306F\u3084\u3081\u307E\u3057\u3087\u3046\u3002", '\u0110\u1EEBng xem \u0111\xE1p \xE1n xong m\u1EDBi n\xF3i "bi\u1EBFt r\u1ED3i".'),
+  W("\u554F\u984C", "\u3082\u3093\u3060\u3044", "v\u1EA5n \u0111\u1EC1, c\xE2u h\u1ECFi", "\u554F\u984C\u306F\u65E5\u672C\u8A9E\u3067\u306F\u306A\u304F\u3001\u3042\u306A\u305F\u306E\u30B9\u30DE\u30DB\u3067\u3059\u3002", "V\u1EA5n \u0111\u1EC1 kh\xF4ng n\u1EB1m \u1EDF ti\u1EBFng Nh\u1EADt m\xE0 \u1EDF c\xE1i \u0111i\u1EC7n tho\u1EA1i c\u1EE7a b\u1EA1n."),
+  W("\u70B9\u6570", "\u3066\u3093\u3059\u3046", "\u0111i\u1EC3m s\u1ED1", "\u70B9\u6570\u304C\u4F4E\u3044\u306E\u306F\u3001\u554F\u984C\u304C\u60AA\u3044\u304B\u3089\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3088\u3002", "\u0110i\u1EC3m th\u1EA5p kh\xF4ng ph\u1EA3i do \u0111\u1EC1 t\u1EC7 \u0111\xE2u."),
+  W("\u81EA\u4FE1", "\u3058\u3057\u3093", "t\u1EF1 tin", "\u81EA\u4FE1\u306F\u6E80\u70B9\u3067\u3059\u304C\u3001\u30C6\u30B9\u30C8\u306F\u4E09\u5341\u70B9\u3067\u3057\u305F\u306D\u3002", "T\u1EF1 tin th\xEC 100 \u0111i\u1EC3m, c\xF2n b\xE0i ki\u1EC3m tra \u0111\u01B0\u1EE3c 30."),
+  W("\u6E96\u5099", "\u3058\u3085\u3093\u3073", "chu\u1EA9n b\u1ECB", "\u8A66\u9A13\u306E\u6E96\u5099\u306F\u3001\u524D\u306E\u6669\u306B\u3059\u308B\u3082\u306E\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002", "Chu\u1EA9n b\u1ECB cho k\u1EF3 thi kh\xF4ng ph\u1EA3i vi\u1EC7c l\xE0m v\xE0o t\u1ED1i h\xF4m tr\u01B0\u1EDBc."),
+  W("\u8A08\u753B", "\u3051\u3044\u304B\u304F", "k\u1EBF ho\u1EA1ch", "\u8A08\u753B\u306F\u3068\u3066\u3082\u7ACB\u6D3E\u3067\u3057\u305F\u304C\u3001\u4E00\u65E5\u76EE\u3067\u7D42\u308F\u308A\u307E\u3057\u305F\u306D\u3002", "K\u1EBF ho\u1EA1ch r\u1EA5t ho\xE0nh tr\xE1ng, nh\u01B0ng k\u1EBFt th\xFAc ngay ng\xE0y \u0111\u1EA7u."),
+  W("\u624D\u80FD", "\u3055\u3044\u306E\u3046", "t\xE0i n\u0103ng", "\u624D\u80FD\u304C\u306A\u3044\u306E\u3067\u306F\u306A\u304F\u3001\u7DF4\u7FD2\u304C\u8DB3\u308A\u306A\u3044\u3060\u3051\u3067\u3059\u3002", "Kh\xF4ng ph\u1EA3i b\u1EA1n thi\u1EBFu t\xE0i n\u0103ng, ch\u1EC9 l\xE0 luy\u1EC7n ch\u01B0a \u0111\u1EE7 th\xF4i."),
+  W("\u672C\u6C17", "\u307B\u3093\u304D", "nghi\xEAm t\xFAc", "\u672C\u6C17\u3092\u51FA\u3059\u306E\u306F\u3044\u3064\u3067\u3059\u304B\u3002\u8A66\u9A13\u306E\u5F8C\u3067\u3059\u304B\u3002", "Bao gi\u1EDD b\u1EA1n m\u1EDBi nghi\xEAm t\xFAc? Sau k\u1EF3 thi \xE0?"),
+  W("\u6BCE\u9031", "\u307E\u3044\u3057\u3085\u3046", "m\u1ED7i tu\u1EA7n", "\u6BCE\u9031\u6708\u66DC\u65E5\u306B\u300C\u4ECA\u9031\u3053\u305D\u300D\u3068\u6C7A\u3081\u3066\u3044\u307E\u3059\u306D\u3002", 'Th\u1EE9 Hai n\xE0o b\u1EA1n c\u0169ng quy\u1EBFt "tu\u1EA7n n\xE0y nh\u1EA5t \u0111\u1ECBnh".'),
+  W("\u8A00\u3044\u8A33", "\u3044\u3044\u308F\u3051", "l\u1EDDi b\xE0o ch\u1EEFa", "\u8A00\u3044\u8A33\u306E\u65E5\u672C\u8A9E\u3060\u3051\u306F\u3001\u3069\u3093\u3069\u3093\u4E0A\u624B\u306B\u306A\u3063\u3066\u3044\u307E\u3059\u306D\u3002", "M\u1ED7i ti\u1EBFng Nh\u1EADt \u0111\u1EC3 b\xE0o ch\u1EEFa l\xE0 b\u1EA1n gi\u1ECFi l\xEAn tr\xF4ng th\u1EA5y."),
+  W("\u3084\u308B\u6C17", "\u3084\u308B\u304D", "\u0111\u1ED9ng l\u1EF1c", "\u3084\u308B\u6C17\u306F\u6708\u66DC\u65E5\u306B\u6765\u3066\u3001\u706B\u66DC\u65E5\u306B\u5E30\u308A\u307E\u3057\u305F\u3002", "\u0110\u1ED9ng l\u1EF1c \u0111\u1EBFn h\xF4m th\u1EE9 Hai v\xE0 v\u1EC1 lu\xF4n t\u1EEB th\u1EE9 Ba."),
+  W("\u5C11\u3057", "\u3059\u3053\u3057", "m\u1ED9t ch\xFAt", "\u5C11\u3057\u305A\u3064\u3067\u3044\u3044\u3093\u3067\u3059\u3002\u30BC\u30ED\u3058\u3083\u306A\u3051\u308C\u3070\u3002", "T\u1EEBng ch\xFAt m\u1ED9t c\u0169ng \u0111\u01B0\u1EE3c. Mi\u1EC5n kh\xF4ng ph\u1EA3i con s\u1ED1 0."),
+  W("\u6025\u3050", "\u3044\u305D\u3050", "v\u1ED9i", "\u8A66\u9A13\u306E\u4E00\u9031\u9593\u524D\u306B\u6025\u3044\u3067\u3082\u3001\u3082\u3046\u9045\u3044\u3067\u3059\u3088\u3002", "M\u1ED9t tu\u1EA7n tr\u01B0\u1EDBc thi m\u1EDBi cu\u1ED1ng l\xEAn th\xEC mu\u1ED9n r\u1ED3i."),
+  W("\u5927\u4E08\u592B", "\u3060\u3044\u3058\u3087\u3046\u3076", "kh\xF4ng sao", "\u300C\u5927\u4E08\u592B\u3001\u307E\u3060\u6642\u9593\u304C\u3042\u308B\u300D\u304C\u4E00\u756A\u5371\u306A\u3044\u3067\u3059\u3002", '"Kh\xF4ng sao, v\u1EABn c\xF2n th\u1EDDi gian" l\xE0 c\xE2u nguy hi\u1EC3m nh\u1EA5t.'),
+  W("\u30A2\u30CB\u30E1", "\u30A2\u30CB\u30E1", "anime", "\u30A2\u30CB\u30E1\u3067\u899A\u3048\u305F\u65E5\u672C\u8A9E\u306F\u3001\u300C\u3070\u304B\u300D\u3068\u300C\u3084\u3081\u308D\u300D\u3060\u3051\u3067\u3059\u304B\u3002", 'Ti\u1EBFng Nh\u1EADt h\u1ECDc qua anime ch\u1EC9 c\xF3 "\u0111\u1ED3 ng\u1ED1c" v\u1EDBi "d\u1EEBng l\u1EA1i" th\xF4i \xE0?'),
+  W("\u3072\u3089\u304C\u306A", "\u3072\u3089\u304C\u306A", "ch\u1EEF hiragana", "\u3072\u3089\u304C\u306A\u3092\u7FD2\u3063\u3066\u4E09\u304B\u6708\u3001\u307E\u3060\u8868\u3092\u898B\u3066\u3044\u307E\u3059\u306D\u3002", "H\u1ECDc hiragana ba th\xE1ng r\u1ED3i m\xE0 v\u1EABn ph\u1EA3i nh\xECn b\u1EA3ng."),
+  W("\u656C\u8A9E", "\u3051\u3044\u3054", "k\xEDnh ng\u1EEF", "\u656C\u8A9E\u3092\u4F7F\u3063\u305F\u3064\u3082\u308A\u304C\u3001\u305F\u3060\u306E\u5931\u793C\u306A\u65E5\u672C\u8A9E\u306B\u306A\u3063\u3066\u3044\u307E\u3059\u3088\u3002", "\u0110\u1ECBnh d\xF9ng k\xEDnh ng\u1EEF m\xE0 th\xE0nh ti\u1EBFng Nh\u1EADt b\u1EA5t l\u1ECBch s\u1EF1 m\u1EA5t r\u1ED3i.")
+];
+var teaseWordOfDay = (now = /* @__PURE__ */ new Date()) => TEASE_WORDS[Math.floor((now.getTime() + 7 * 36e5) / 864e5) % TEASE_WORDS.length];
 
 // server.ts
 init_telegram();
@@ -105465,6 +105832,7 @@ app.get("/api/exchange-rate", async (_req, res) => {
 registerBilling(app);
 registerActivityFeed(app);
 registerAnnouncements(app);
+registerGifts(app);
 registerSupportChat(app);
 registerMailTemplates(app);
 var wordLabels = null;
@@ -105475,7 +105843,8 @@ app.post("/api/user/shop/buy", requireAuth, async (req, res) => {
     const slot = typeof req.body?.equip === "string" ? req.body.equip : void 0;
     const pay = req.body?.pay === "yen" ? "yen" : "xp";
     const { rate } = await jpyToVnd();
-    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ""), slot, pay, rate);
+    const requestId = typeof req.body?.requestId === "string" && /^[\w-]{8,64}$/.test(req.body.requestId) ? req.body.requestId : void 0;
+    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ""), slot, pay, rate, requestId);
     if ("error" in result) return res.status(400).json({ success: false, error: result.error });
     if (!String(req.body?.item || "").startsWith("hint")) await notifyAdmin("\u{1F6CD}\uFE0F H\u1ECDc vi\xEAn mua v\u1EADt ph\u1EA9m", userLines(result.user), { "V\u1EADt ph\u1EA9m": String(req.body?.item || ""), "Tr\u1EA3 b\u1EB1ng": pay === "yen" ? "Y\xEAn" : "EXP", ...slot && { "Trang b\u1ECB v\xE0o": slot } });
     res.json({ success: true, user: result.user });
@@ -105499,29 +105868,29 @@ app.put("/api/admin/runtime-config", requireAuth, requireAdmin, async (req, res)
 });
 app.post("/api/admin/telegram/test", requireAuth, requireAdmin, async (req, res) => {
   const by = req.user?.email || "admin";
-  const fail6 = (error) => res.json({ success: false, error, items: runtimeConfigView() });
+  const fail7 = (error) => res.json({ success: false, error, items: runtimeConfigView() });
   try {
     const draft = Object.fromEntries(["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"].filter((k) => typeof req.body?.[k] === "string" && req.body[k].trim()).map((k) => [k, req.body[k].trim()]));
     if (Object.keys(draft).length) await saveRuntimeConfig(draft, by);
     await refreshRuntimeConfig(true);
-    if (!process.env.TELEGRAM_BOT_TOKEN) return fail6("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
+    if (!process.env.TELEGRAM_BOT_TOKEN) return fail7("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
     let found = "";
     if (!process.env.TELEGRAM_CHAT_ID) {
       found = await latestChatId() || await lastWebhookChatId() || "";
       if (!found) {
         const err = telegramLastError();
-        return fail6(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
+        return fail7(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
       }
       await saveRuntimeConfig({ TELEGRAM_CHAT_ID: found }, by);
     }
     const ok = telegramConfigured() && await sendTelegram(formatAdminMessage("\u2705 PokoNihongo: th\xF4ng b\xE1o admin \u0111\xE3 ho\u1EA1t \u0111\u1ED9ng", { Admin: req.user?.email, "Chat id": process.env.TELEGRAM_CHAT_ID }));
     if (!ok) {
       const err = telegramLastError();
-      return fail6(/unauthorized/i.test(err) ? "Bot token sai (Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : /chat not found|blocked|kicked/i.test(err) ? `Chat id kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c tin (${err}). B\u1EA5m Start v\u1EDBi bot, ho\u1EB7c xo\xE1 Chat id r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED \u0111\u1EC3 l\u1EA5y l\u1EA1i.` : `Telegram kh\xF4ng nh\u1EADn tin: ${err || "kh\xF4ng r\xF5 l\u1ED7i"}`);
+      return fail7(/unauthorized/i.test(err) ? "Bot token sai (Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : /chat not found|blocked|kicked/i.test(err) ? `Chat id kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c tin (${err}). B\u1EA5m Start v\u1EDBi bot, ho\u1EB7c xo\xE1 Chat id r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED \u0111\u1EC3 l\u1EA5y l\u1EA1i.` : `Telegram kh\xF4ng nh\u1EADn tin: ${err || "kh\xF4ng r\xF5 l\u1ED7i"}`);
     }
     res.json({ success: true, chatId: found || void 0, items: runtimeConfigView() });
   } catch (e) {
-    fail6(String(e?.message || e).slice(0, 160));
+    fail7(String(e?.message || e).slice(0, 160));
   }
 });
 app.get("/api/admin/system-status", requireAuth, requireAdmin, async (_req, res) => {
@@ -105698,14 +106067,14 @@ app.post("/api/admin/custom-exams/delete", requireAuth, requireAdmin, async (req
 app.post("/api/admin/exam-media", requireAuth, requireAdmin, async (req, res) => {
   try {
     const { exam, name, mime, base64 } = req.body;
-    const index = Number(req.body.index), count = Number(req.body.count), size = Number(req.body.size);
+    const index = Number(req.body.index), count2 = Number(req.body.count), size = Number(req.body.size);
     const data = typeof base64 === "string" && /^[A-Za-z0-9+/]*={0,2}$/.test(base64) ? Buffer.from(base64, "base64") : null;
-    const expected = index === count - 1 ? size - index * EXAM_MEDIA_CHUNK : EXAM_MEDIA_CHUNK;
-    if (!validExamId(exam) || !validMediaName(name) || !EXAM_MEDIA_MIME.test(String(mime)) || !Number.isInteger(index) || index < 0 || index >= count || count !== Math.ceil(size / EXAM_MEDIA_CHUNK) || size <= 0 || size > 60 * 1024 * 1024 || !data || data.length !== expected || String(mime).startsWith("image/") && count !== 1)
+    const expected = index === count2 - 1 ? size - index * EXAM_MEDIA_CHUNK : EXAM_MEDIA_CHUNK;
+    if (!validExamId(exam) || !validMediaName(name) || !EXAM_MEDIA_MIME.test(String(mime)) || !Number.isInteger(index) || index < 0 || index >= count2 || count2 !== Math.ceil(size / EXAM_MEDIA_CHUNK) || size <= 0 || size > 60 * 1024 * 1024 || !data || data.length !== expected || String(mime).startsWith("image/") && count2 !== 1)
       return res.status(400).json({ error: "File kh\xF4ng h\u1EE3p l\u1EC7 (\u1EA3nh t\u1ED1i \u0111a 512KB, audio t\u1ED1i \u0111a 60MB)." });
     const key = `${exam}/${name}`;
     await writeRecord("exam_media", `${key}#${index}`, { exam, base64 });
-    if (index === count - 1) await writeRecord("exam_media", key, { exam, mime, size, count });
+    if (index === count2 - 1) await writeRecord("exam_media", key, { exam, mime, size, count: count2 });
     res.json({ success: true });
   } catch {
     res.status(503).json({ error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c file. B\u1EA1n c\xF3 th\u1EC3 th\u1EED l\u1EA1i." });

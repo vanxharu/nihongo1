@@ -6,7 +6,7 @@ export type MailText = { subject: string; title: string; body: string; cta?: str
 export const VARIANTS = 7;
 type N = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type MailKey = 'welcome' | `remind_${N}` | `nag_${N}` | 'streak' | 'streak_up' | 'daily_hello' | 'skipped' | 'streak_lost' | 'absent' | 'weekly' | 'winback' | 'login' | 'password' | 'promo' | 'vip_sale'
-  | 'vip_soon' | 'vip_today' | 'vip_expired' | 'vip_activated' | 'topup' | 'topup_rejected';
+  | 'vip_soon' | 'vip_today' | 'vip_expired' | 'vip_activated' | 'topup' | 'topup_rejected' | 'gift';
 export type MailTemplate = {
   langs: Lang[];               // ngôn ngữ gửi, theo thứ tự; nhiều ngôn ngữ = một mail nhiều khối
   mode: 'text' | 'html';       // text = khung cố định; html = admin tự viết toàn bộ HTML
@@ -23,6 +23,7 @@ export const MAIL_VARS: Record<string, string> = {
   learned: 'Tổng từ đã học', due_tomorrow: 'Thẻ cần ôn ngày mai', plan: 'Tên gói VIP', until: 'Ngày hết hạn VIP',
   days_left: 'Số ngày VIP còn lại', time: 'Thời gian', device: 'Thiết bị', ip: 'Địa chỉ IP', subject: 'Tiêu đề (mail khuyến mãi)', content: 'Nội dung (mail khuyến mãi)',
   percent: 'Phần trăm giảm giá VIP', sale_until: 'Hạn giảm giá (giờ VN)', prices: 'Bảng giá VIP sau giảm',
+  gifts: 'Danh sách quà (mỗi món một dòng)', message: 'Lời nhắn của admin khi tặng quà',
 };
 
 type T = Record<Lang, MailText>;
@@ -184,16 +185,20 @@ export const MAIL_DEFS: Record<MailKey, Def> = {
     vi: { subject: 'Chưa tìm thấy khoản chuyển {amount} của bạn', title: 'Yêu cầu nạp tiền chưa được duyệt', cta: 'Xem lại hướng dẫn nạp', body: 'Chào {user}, yêu cầu nạp **{amount}** (mã **{code}**) chưa được duyệt vì chúng tôi chưa thấy khoản chuyển tương ứng.\n\nHãy kiểm tra nội dung chuyển khoản có đúng mã **{code}** không. Nếu bạn đã chuyển, trả lời mail này kèm ảnh biên lai, chúng tôi sẽ xử lý ngay.' },
     en: { subject: 'We couldn\'t find your {amount} transfer', title: 'Top-up not approved', cta: 'Review top-up steps', body: 'Hi {user}, your top-up of **{amount}** (code **{code}**) wasn\'t approved because we couldn\'t find the matching transfer.\n\nPlease check that the transfer note contains the code **{code}**. If you did transfer, reply to this email with a photo of the receipt and we\'ll sort it out.' },
     ja: { subject: '{amount}のお振込みが確認できませんでした', title: 'チャージ申請が承認されませんでした', cta: 'チャージ方法を確認', body: '{user}さん、**{amount}**（コード **{code}**）のチャージ申請は、該当するお振込みを確認できなかったため承認されませんでした。\n\n振込メモにコード**{code}**が入っているかご確認ください。お振込み済みの場合は、明細の画像を添えてこのメールにご返信ください。すぐに対応します。' } } },
+  gift: { label: 'Nhận quà từ admin', group: 'Ví & VIP', path: '/', vars: [...COMMON, 'gifts', 'message', 'balance'], text: {
+    vi: { subject: '🎁 {user} ơi, Poko gửi quà cho bạn nè', title: 'Bạn vừa nhận quà từ Poko!', cta: 'Mở app xem quà', body: 'Chào {user}, Poko vừa bỏ vào tài khoản của bạn:\n\n{gifts}\n\n{message}\n\nQuà đã được cộng sẵn, không cần làm gì thêm. Số dư ví hiện tại: **{balance}**. Học vui nha!' },
+    en: { subject: '🎁 {user}, Poko sent you a gift', title: 'You just got a gift from Poko!', cta: 'Open the app', body: 'Hi {user}, Poko just added to your account:\n\n{gifts}\n\n{message}\n\nEverything is already credited, nothing else to do. Wallet balance: **{balance}**. Enjoy!' },
+    ja: { subject: '🎁 {user}さん、ポコからプレゼントです', title: 'ポコからプレゼントが届きました！', cta: 'アプリで確認', body: '{user}さん、ポコがアカウントに追加しました：\n\n{gifts}\n\n{message}\n\nすでに反映済みなので、何もする必要はありません。残高：**{balance}**。楽しく学びましょう！' } } },
 };
 export const MAIL_KEYS = Object.keys(MAIL_DEFS) as MailKey[];
 // Sticker Poko (PNG cắt từ bộ sticker, public/mail/poko) hợp với tâm trạng từng mail.
 const POSE: Record<string, string> = {
   welcome: 'hero', streak_up: 'yatta', daily_hello: 'music', remind: 'ganbaru', nag: 'ikuzo', streak: 'eh', streak_lost: 'muri', skipped: 'flat', absent: 'question', winback: 'back', weekly: 'reading',
-  login: 'eh', password: 'question', promo: 'fish', vip_sale: 'yatta', vip_soon: 'eh', vip_today: 'muri', vip_expired: 'flat', vip_activated: 'yatta', topup: 'fish', topup_rejected: 'muri',
+  login: 'eh', password: 'question', promo: 'fish', vip_sale: 'yatta', vip_soon: 'eh', vip_today: 'muri', vip_expired: 'flat', vip_activated: 'yatta', topup: 'fish', topup_rejected: 'muri', gift: 'yatta',
 };
 for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split('_')[0]];
 /** Mẫu admin gửi ngay được: số liệu lấy từ hồ sơ học viên. Mail giao dịch / bảo mật cần sự kiện thật; khuyến mãi có trang riêng. */
-export const SEND_NOW_KEYS = MAIL_KEYS.filter(k => !['login', 'password', 'topup', 'topup_rejected', 'vip_activated', 'promo'].includes(k));
+export const SEND_NOW_KEYS = MAIL_KEYS.filter(k => !['login', 'password', 'topup', 'topup_rejected', 'vip_activated', 'promo', 'gift'].includes(k));
 export const defaultTemplate = (key: MailKey): MailTemplate => ({ langs: ['vi'], mode: 'text', text: MAIL_DEFS[key].text, enabled: true });
 /** Mail học tập / khuyến mãi tôn trọng "huỷ nhận mail"; mail tài khoản, ví, VIP luôn gửi. */
 export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'streak_up', 'daily_hello', 'skipped', 'streak_lost', 'absent', 'weekly', 'winback', 'promo', 'vip_sale'];
@@ -208,7 +213,7 @@ const inline = (s: string) => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
 /** Nội dung chữ → HTML an toàn: biến được escape trước, rồi mới áp **đậm**, gạch đầu dòng, đoạn. */
 export function bodyHtml(body: string, vars: MailVars, lang: Lang = 'vi') {
-  return fill(esc(body), vars, true, lang).split(/\n{2,}/).map(block => {
+  return fill(esc(body), vars, true, lang).split(/\n{2,}/).filter(block => block.trim()).map(block => {
     const lines = block.split('\n');
     if (lines.every(l => /^- /.test(l))) return `<ul style="margin:0 0 14px;padding-left:20px;line-height:1.7">${lines.map(l => `<li>${inline(l.slice(2))}</li>`).join('')}</ul>`;
     return `<p style="margin:0 0 14px;line-height:1.65">${inline(lines.join('<br>'))}</p>`;
