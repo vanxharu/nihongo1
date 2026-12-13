@@ -374,7 +374,12 @@ export function registerBilling(app: Express) {
     if (!subject || !content) return fail(res, 400, 'Cần tiêu đề và nội dung.');
     try {
       const { rate } = await jpyToVnd();
-      const vars = (u: any) => ({ subject, content, balance: balanceText(u.coins, rate) });
+      // {user}, {balance} trong tiêu đề / nội dung admin nhập được điền theo từng học viên.
+      const vars = (u: any) => {
+        const own: Record<string, string> = { user: u.name || String(u.email || '').split('@')[0], balance: balanceText(u.coins, rate) };
+        const put = (t: string) => t.replace(/\{(user|balance)\}/g, (_m, k) => own[k]);
+        return { subject: put(subject), content: put(content), balance: own.balance };
+      };
       if (req.body?.test === true) {
         const ok = await sendTemplate('promo', { ...req.dbUser, emailOptOut: false }, vars(req.dbUser));
         return res.json({ success: ok, sent: ok ? 1 : 0, total: 1, ...(!ok && { error: 'Gửi thử không được: kiểm tra SMTP hoặc mẫu "Khuyến mãi" đang tắt.' }) });

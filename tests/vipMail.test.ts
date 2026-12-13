@@ -137,12 +137,12 @@ test('giờ gửi mail do admin chỉnh: dueJobs theo giờ VN, cleanSchedule ch
 
 test('PokoNihongo: mỗi mail có ảnh Poko hợp ngữ cảnh, tên người gửi đổi sang PokoNihongo', async () => {
   const { existsSync } = await import('node:fs');
-  for (const k of MAIL_KEYS) assert.ok(existsSync(`public/mascot/poko/gif/${MAIL_DEFS[k].pose}.gif`), k);
-  assert.equal(MAIL_DEFS.topup.pose, 'yatta');
-  assert.equal(MAIL_DEFS.streak_lost.pose, 'tired');
+  for (const k of MAIL_KEYS) assert.ok(existsSync(`public/mail/poko/${MAIL_DEFS[k].pose}.png`), k);
+  assert.equal(MAIL_DEFS.topup.pose, 'fish');
+  assert.equal(MAIL_DEFS.streak_lost.pose, 'muri');
   assert.equal(MAIL_DEFS.remind_3.pose, 'ganbaru');
   const r = renderMail(defaultTemplate('vip_expired'), MAIL_DEFS.vip_expired, { until: 'x', balance: 'y' }, { appUrl: 'https://a.vn' });
-  assert.match(r.html, /https:\/\/a\.vn\/mascot\/poko\/gif\/muri\.gif/);
+  assert.match(r.html, /https:\/\/a\.vn\/mail\/poko\/flat\.png/);
   assert.doesNotMatch(r.html + r.subject, /Shiba|柴犬/);
   const { senderName } = await import('../src/server/mailer');
   assert.equal(senderName('Nihongo <a@b.vn>'), 'PokoNihongo <a@b.vn>');
@@ -183,4 +183,12 @@ test('runPool: chạy song song, hết giờ thì đếm phần chưa làm', asy
   let t = 0;
   const left2 = await runPool([1, 2, 3, 4, 5], 1, 2, async () => { t++; }, () => t);
   assert.equal(left2, 2);
+});
+
+test('mail khuyến mãi tự điền theo % giảm và hạn', async () => {
+  const { salePromoText } = await import('../src/data/vip');
+  const t = salePromoText(10, '2026-12-13T16:59:00.000Z', new Date('2026-12-13T10:00:00Z'));
+  assert.equal(t.subject, '🎉 Giảm 10% gói VIP, chỉ đến 23:59 13/12/2026');
+  assert.ok(t.content.includes('- VIP 1 năm: 399.000 ₫ → **359.000 ₫**') && t.content.includes('{balance}'));
+  assert.deepEqual(salePromoText(0, '2026-12-13T16:59:00.000Z'), { subject: '', content: '' });
 });

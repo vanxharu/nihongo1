@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '../ui/Toasts';
 import MailTemplatesPanel from './MailTemplatesPanel';
+import { salePromoText } from '../../data/vip';
 
 type Topup = { id: string; uid: string; email: string; name: string; amountVnd: number; code: string; status: string; createdAt: string; decidedBy?: string; purpose?: 'vip' | 'yen'; planLabel?: string; planPriceVnd?: number; vipActivated?: boolean; yen?: number; bonusYen?: number; couponCode?: string };
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')} ₫`;
@@ -23,9 +24,13 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
   const [saleNow, setSaleNow] = useState<{ percent: number; until: string } | null>(null);
   const loadSale = async () => {
     const r = await billing('/api/admin/vip-sale');
-    if (r.success) setSaleNow(r.sale?.percent && new Date(r.sale.until).getTime() > Date.now() ? r.sale : null);
+    const now = r.success && r.sale?.percent && new Date(r.sale.until).getTime() > Date.now() ? r.sale : null;
+    if (r.success) setSaleNow(now);
+    if (now) { const d = new Date(now.until); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); setSale({ percent: now.percent, until: d.toISOString().slice(0, 16) }); }
   };
   useEffect(() => { if (section === 'promo') void loadSale(); }, [section]);
+  // Đổi % hoặc hạn giảm giá: tiêu đề và nội dung mail khuyến mãi tự điền lại; admin vẫn sửa tay được sau đó.
+  useEffect(() => { const d = new Date(sale.until); if (!isNaN(d.getTime())) setPromo(salePromoText(sale.percent, d.toISOString())); }, [sale.percent, sale.until]);
   const saveSale = async (off: boolean) => {
     setBusy('sale');
     const r = await billing('/api/admin/vip-sale', off ? { percent: 0 } : { percent: sale.percent, until: new Date(sale.until).toISOString() });
@@ -105,7 +110,7 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
             {saleNow && <button type="button" disabled={!!busy} onClick={() => saveSale(true)} className={`${btn} bg-slate-100`}>Tắt</button>}
           </div>
           <hr className="border-slate-100" />
-          <p className="text-[11px] text-slate-500">Nội dung điền vào mẫu "Khuyến mãi" (sửa khung, ngôn ngữ, nút bấm ở tab Mẫu mail) qua biến {'{subject}'} và {'{content}'}. Dùng được {'{user}'}, {'{balance}'} ngay trong nội dung mẫu. Mỗi lần bấm gửi tối đa 300 mail; còn nữa thì bấm "Gửi tiếp".</p>
+          <p className="text-[11px] text-slate-500">Tiêu đề và nội dung tự điền theo % giảm và hạn ở trên (đổi % hoặc hạn là điền lại), bạn sửa tay thoải mái trước khi gửi. Nội dung điền vào mẫu "Khuyến mãi" (sửa khung, ngôn ngữ, nút bấm ở tab Mẫu mail) qua biến {'{subject}'} và {'{content}'}. Dùng được {'{user}'}, {'{balance}'} ngay trong nội dung mẫu. Mỗi lần bấm gửi tối đa 300 mail; còn nữa thì bấm "Gửi tiếp".</p>
           <input value={promo.subject} onChange={e => setPromo({ ...promo, subject: e.target.value })} placeholder="Tiêu đề, vd: Giảm 30% gói VIP năm" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" maxLength={150} />
           <textarea value={promo.content} onChange={e => setPromo({ ...promo, content: e.target.value })} placeholder="Nội dung (dòng trống = đoạn mới, **đậm**, - gạch đầu dòng)" rows={7} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" maxLength={5000} />
           <div className="flex gap-2">
