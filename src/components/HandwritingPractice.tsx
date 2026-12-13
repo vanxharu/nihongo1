@@ -633,7 +633,7 @@ export default function HandwritingPractice({
         isCorrect: false,
         strokeRating: 'needs_practice',
         strokeFeedback: '',
-        overallComment: 'Chưa chấm được bài này (lỗi kết nối). Hãy thử gửi lại — bạn chưa được tính điểm hay XP.',
+        overallComment: 'Chưa chấm được bài này (lỗi kết nối). Hãy thử gửi lại — bạn chưa được tính điểm hay EXP.',
         correctionTip: '',
         standardAnswer: currentExercise.expectedAnswer,
         standardFurigana: currentExercise.furigana,
@@ -1308,7 +1308,7 @@ export default function HandwritingPractice({
                           </h3>
                         </div>
                         <p className="text-xs text-slate-400">
-                          +{gradingResult.xpEarned} XP kinh nghiệm luyện viết
+                          +{gradingResult.xpEarned} EXP kinh nghiệm luyện viết
                         </p>
                       </div>
                     </div>

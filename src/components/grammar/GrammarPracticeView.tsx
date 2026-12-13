@@ -486,7 +486,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
                       {checkInfo.isCorrect ? (
                         <div className="inline-flex items-center gap-1 text-emerald-400 text-xs font-bold">
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>Chính xác! (+15 XP)</span>
+                          <span>Chính xác! (+15 EXP)</span>
                         </div>
                       ) : (
                         <div className="inline-flex items-center gap-1 text-amber-400 text-xs font-bold">
@@ -666,7 +666,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
                       {checkInfo.isCorrect ? (
                         <div className="inline-flex items-center gap-1 text-emerald-400 text-xs font-bold">
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>Chính xác! (+15 XP)</span>
+                          <span>Chính xác! (+15 EXP)</span>
                         </div>
                       ) : (
                         <div className="inline-flex items-center gap-1 text-amber-400 text-xs font-bold">
@@ -855,7 +855,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
                       {checkInfo.isCorrect ? (
                         <div className="inline-flex items-center gap-1 text-emerald-400 text-xs font-bold">
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>Chính xác! (+20 XP)</span>
+                          <span>Chính xác! (+20 EXP)</span>
                         </div>
                       ) : (
                         <div className="inline-flex items-center gap-1 text-rose-400 text-xs font-bold">

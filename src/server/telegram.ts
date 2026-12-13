@@ -22,7 +22,7 @@ export function userLines(u: any): Lines {
   return {
     'Học viên': u.name, Email: u.email, 'Tên đăng nhập': u.username, UID: u.memberCode,
     'Trình độ': u.targetLevel, VIP: u.isVip ? `có, đến ${u.vipUntil === LIFETIME || !u.vipUntil ? 'trọn đời' : new Date(u.vipUntil).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : 'không',
-    'Ví (¥)': u.coins !== undefined ? Number(u.coins) || 0 : undefined, XP: u.xp, 'Chuỗi': u.streak !== undefined ? `${u.streak} ngày` : undefined,
+    'Ví (¥)': u.coins !== undefined ? Number(u.coins) || 0 : undefined, EXP: u.xp, 'Chuỗi': u.streak !== undefined ? `${u.streak} ngày` : undefined,
     'Tổng ngày học': days, 'Ngày tạo TK': u.createdAt ? vnNow(new Date(u.createdAt)) : undefined,
   };
 }

@@ -12,7 +12,7 @@ import {
 const users = () => firebaseDb().collection('app_users');
 /** Kỳ đầu tiên có dữ liệu EXP tuần/tháng (bảng xếp hạng ra mắt 13/12/2026). */
 export const FIRST_WEEK = '2026-W50', FIRST_MONTH = '2026-12';
-export const rewardText = (kind: 'week' | 'month', rank: number) => kind === 'week' ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP khả dụng` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ngày VIP`;
+export const rewardText = (kind: 'week' | 'month', rank: number) => kind === 'week' ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ngày VIP`;
 /** Nội dung tin Telegram: từng kỳ, từng người nhận, hạng, điểm và phần thưởng. */
 export function settledLines(settled: SettledPeriod[]): Record<string, string> {
   const out: Record<string, string> = {};
@@ -85,7 +85,7 @@ export const clearLeaderboardCache = () => cache.clear();
 
 /**
  * Phát thưởng kỳ vừa kết thúc, đúng một lần (sổ leaderboard_rewards/{kỳ} được tạo trong transaction).
- * Tuần: top 1-3 nhận EXP khả dụng. Tháng: top 1-3 được cộng ngày VIP.
+ * Tuần: top 1-3 nhận EXP. Tháng: top 1-3 được cộng ngày VIP.
  */
 export type SettledPeriod = { id: string; kind: 'week' | 'month'; period: string; winners: { uid: string; rank: number; score: number; name: string; email?: string; reward: string }[] };
 export async function settleLeaderboardRewards(today = vnDate()): Promise<SettledPeriod[]> {
@@ -110,7 +110,7 @@ export async function settleLeaderboardRewards(today = vnDate()): Promise<Settle
           ? { points: WEEK_REWARD_POINTS[w.rank - 1] }
           : { vipDays: MONTH_REWARD_VIP_DAYS[w.rank - 1] };
         const patch: any = { rankReward: { kind, period, rank: w.rank, ...reward, at: new Date().toISOString(), seen: false } };
-        if ('points' in reward) patch.xpPoints = (Number(u.xpPoints) || 0) + reward.points;
+        if ('points' in reward) patch.xp = Math.min(10_000_000, (Number(u.xp) || 0) + reward.points);
         else if (u.vipUntil !== LIFETIME || !u.isVip) { patch.vipUntil = extendVip(u as any, reward.vipDays); patch.isVip = true; patch.vipNotified = null; }
         tx.update(s.ref, patch);
       });

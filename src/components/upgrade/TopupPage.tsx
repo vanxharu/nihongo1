@@ -59,7 +59,7 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
 
       <section className="rounded-2xl p-4 space-y-3" style={card}>
         <h2 className="text-base font-black">Nạp Yên</h2>
-        <p className="text-xs" style={muted}>Yên trong ví dùng để mua <b>đóng băng chuỗi</b>, <b>gợi ý</b> khi làm bài và <b>đồ trang trí</b> (khung, hiệu ứng) trong cửa hàng. Yên chỉ có khi nạp tiền. Đồ trang trí và gợi ý cũng mua được bằng EXP kiếm từ học bài.</p>
+        <p className="text-xs" style={muted}>Yên trong ví dùng để mua <b>đóng băng chuỗi</b>, <b>gợi ý</b> khi làm bài và <b>đồ trang trí</b> (khung, hiệu ứng) trong cửa hàng. Yên chỉ có khi nạp tiền. Gợi ý lẻ cũng có thể trả bằng EXP kiếm từ học bài.</p>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2" role="radiogroup" aria-label="Gói Yên">
           {(config?.yenPacks || []).map(p => {
             const on = current?.status === 'pending' && current.yen === p.yen;
