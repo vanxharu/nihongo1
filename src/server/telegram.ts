@@ -27,6 +27,11 @@ export function userLines(u: any): Lines {
   };
 }
 
+/** Gọi thẳng Bot API (dùng cho chat hỗ trợ: webhook, phản hồi). null khi chưa có token. */
+export const telegramApi = (method: string, body: object) => tg(method, body);
+/** Các chat admin (TELEGRAM_CHAT_ID, cách nhau dấu phẩy). */
+export const telegramChatIds = () => String(process.env.TELEGRAM_CHAT_ID || '').split(',').map(s => s.trim()).filter(Boolean);
+
 async function tg(method: string, body: object) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) return null;
@@ -43,7 +48,7 @@ export const telegramLastError = () => lastError;
 /** Gửi tới mọi chat id (phân cách bằng dấu phẩy). Trả true nếu ít nhất một nơi nhận được. */
 export async function sendTelegram(text: string): Promise<boolean> {
   if (!telegramConfigured()) return false;
-  const chats = String(process.env.TELEGRAM_CHAT_ID).split(',').map(s => s.trim()).filter(Boolean);
+  const chats = telegramChatIds();
   const results = await Promise.all(chats.map(chat_id => tg('sendMessage', { chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true })
     .then(j => { if (!j?.ok) { lastError = `${chat_id}: ${j?.description || 'Telegram không trả lời'}`; console.warn('[telegram]', lastError); } return !!j?.ok; })
     .catch(e => { lastError = `${chat_id}: ${String(e?.message || e).slice(0, 120)}`; console.warn('[telegram]', lastError); return false; })));

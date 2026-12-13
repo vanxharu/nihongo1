@@ -33,6 +33,8 @@ export default async function middleware(request: Request) {
   const url = new URL(request.url);
   if (!password) return url.pathname === LOGIN ? new Response('SITE_PASSWORD chưa được đặt: trang đang mở công khai.', { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } }) : pass();
 
+  // Telegram gọi webhook chat hỗ trợ không có cookie; route tự kiểm secret riêng.
+  if (url.pathname === '/api/telegram/webhook') return pass();
   const expected = await token(password);
   const cookie = (request.headers.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1) || '';
   const authed = same(cookie, expected);

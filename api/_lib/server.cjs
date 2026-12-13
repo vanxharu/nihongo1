@@ -94556,6 +94556,7 @@ function applyEquip(user, slot, itemId) {
 }
 
 // src/db/users.ts
+var import_crypto = require("crypto");
 var ADMIN_EMAILS = getBootstrapAdminEmails();
 var collection = () => firebaseDb().collection("app_users");
 var MAX_NAME_LENGTH = 40;
@@ -94592,10 +94593,30 @@ function profilePatch(fields, allowRoleChange = false) {
   }
   return clean(out);
 }
+var newMemberCode = () => String((0, import_crypto.randomInt)(1, 10)) + String((0, import_crypto.randomInt)(0, 1e11)).padStart(11, "0");
+var memberCodes = () => firebaseDb().collection("member_codes");
+async function freeMemberCode(tx) {
+  for (; ; ) {
+    const code = newMemberCode();
+    if (!(await tx.get(memberCodes().doc(code))).exists) return code;
+  }
+}
+async function ensureMemberCode(uid) {
+  const ref = collection().doc(uid);
+  return firebaseDb().runTransaction(async (tx) => {
+    const existing = (await tx.get(ref)).data();
+    if (!existing || existing.memberCode) return existing?.memberCode;
+    const code = await freeMemberCode(tx);
+    tx.set(memberCodes().doc(code), { uid });
+    tx.update(ref, { memberCode: code });
+    return code;
+  });
+}
 async function getOrCreateUser(uid, email, emailVerified = false) {
   const ref = collection().doc(uid);
   const normalized = (email || "").trim().toLowerCase();
   const current = (await ref.get()).data();
+  if (current && !current.memberCode) current.memberCode = await ensureMemberCode(uid);
   if (current && !(isBootstrapAdmin(normalized, emailVerified) && current.role !== "admin")) return current;
   return firebaseDb().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
@@ -94608,7 +94629,9 @@ async function getOrCreateUser(uid, email, emailVerified = false) {
       return existing;
     }
     const today = vnDate();
-    const value = { id: uid, uid, email: normalized, username: normalized.split("@")[0].replace(/[^a-z0-9_]/g, ""), name: normalized.split("@")[0] || "H\u1ECDc vi\xEAn JLPT", avatar: "", targetLevel: "N4", xp: 0, streak: 0, coins: 0, lastActiveDate: today, studyDays: JSON.stringify([today]), completedLessons: "[]", vocabStatus: "{}", grammarStatus: "{}", kanjiStatus: "{}", dailyTestResults: "[]", role: isBootstrapAdmin(normalized, emailVerified) ? "admin" : "user", isVip: false, createdAt: (/* @__PURE__ */ new Date()).toISOString(), profileMigrationVersion: 0 };
+    const memberCode = await freeMemberCode(tx);
+    tx.set(memberCodes().doc(memberCode), { uid });
+    const value = { id: uid, uid, memberCode, email: normalized, username: normalized.split("@")[0].replace(/[^a-z0-9_]/g, ""), name: normalized.split("@")[0] || "H\u1ECDc vi\xEAn JLPT", avatar: "", targetLevel: "N4", xp: 0, streak: 0, coins: 0, lastActiveDate: today, studyDays: JSON.stringify([today]), completedLessons: "[]", vocabStatus: "{}", grammarStatus: "{}", kanjiStatus: "{}", dailyTestResults: "[]", role: isBootstrapAdmin(normalized, emailVerified) ? "admin" : "user", isVip: false, createdAt: (/* @__PURE__ */ new Date()).toISOString(), profileMigrationVersion: 0 };
     tx.create(ref, value);
     return value;
   });
@@ -94635,12 +94658,16 @@ async function buyShopItem(uid, itemId, equipSlot) {
   });
 }
 async function getAllUsers() {
-  return (await collection().get()).docs.map((d) => d.data());
+  const users3 = (await collection().get()).docs.map((d) => d.data());
+  for (const u of users3) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
+  return users3;
 }
 async function deleteUserByUid(uid) {
   const ref = collection().doc(uid);
   const previous = (await ref.get()).data();
   await firebaseDb().recursiveDelete(ref);
+  if (previous?.memberCode) await memberCodes().doc(previous.memberCode).delete().catch(() => {
+  });
   return previous ? [previous] : [];
 }
 async function findUserByUsername(identifier) {
@@ -94800,11 +94827,11 @@ var senderName = (from) => {
   const addr = from.match(/<([^>]+)>/)?.[1] ?? from.trim();
   return /^\s*"?(Nihongo|NihonGo!?)?"?\s*(<|$)/.test(from) || !from.includes("<") ? `PokoNihongo <${addr}>` : from;
 };
-async function sendMail(to, mail, unsubscribeUid) {
-  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
+async function sendMailResult(to, mail, unsubscribeUid) {
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, reason: "email kh\xF4ng h\u1EE3p l\u1EC7" };
   if (!mailConfigured()) {
     console.warn("[mail] SMTP ch\u01B0a c\u1EA5u h\xECnh, b\u1ECF qua:", mail.subject);
-    return false;
+    return { ok: false, reason: "SMTP ch\u01B0a c\u1EA5u h\xECnh" };
   }
   try {
     await transporter().sendMail({
@@ -94815,12 +94842,14 @@ async function sendMail(to, mail, unsubscribeUid) {
       text: mail.text,
       ...unsubscribeUid && { headers: { "List-Unsubscribe": `<${unsubscribeUrl(unsubscribeUid)}>` } }
     });
-    return true;
+    return { ok: true };
   } catch (e) {
-    console.error("[mail] g\u1EEDi l\u1ED7i:", String(e?.message || e).slice(0, 200));
-    return false;
+    const err = String(e?.message || e).slice(0, 200);
+    console.error("[mail] g\u1EEDi l\u1ED7i:", err);
+    return { ok: false, reason: `SMTP l\u1ED7i: ${err.slice(0, 80)}` };
   }
 }
+var sendMail = async (to, mail, unsubscribeUid) => (await sendMailResult(to, mail, unsubscribeUid)).ok;
 var unsubscribeToken = (uid) => import_node_crypto6.default.createHmac("sha256", secret() || "nihongo-mail").update(`unsub:${uid}`).digest("hex").slice(0, 32);
 var unsubscribeUrl = (uid) => `${APP_URL}/api/email/unsubscribe?u=${encodeURIComponent(uid)}&t=${unsubscribeToken(uid)}`;
 function validUnsubscribe(uid, token) {
@@ -94998,12 +95027,12 @@ If this was you, you're all set. If not, use "Forgot password" to recover your a
     en: { subject: "Congrats {user}, you're VIP {plan} now \u{1F451}", title: "The crown is yours, {user}!", cta: "Study as VIP", body: "Your **VIP {plan}** plan is active until **{until}**. You now have:\n\n- Unlimited AI\n- JLPT exams\n- Kaiwa AI\n- Shadowing\n\nNow that you're VIP, there's no excuse not to study. Remaining wallet balance: **{balance}**." },
     ja: { subject: "{user}\u3055\u3093\u3001VIP {plan}\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059 \u{1F451}", title: "{user}\u3055\u3093\u3001\u738B\u51A0\u306F\u3042\u306A\u305F\u306E\u3082\u306E\u3067\u3059\uFF01", cta: "VIP\u3067\u5B66\u7FD2\u3059\u308B", body: "**VIP {plan}**\u304C\u6709\u52B9\u306B\u306A\u308A\u307E\u3057\u305F\uFF08\u6709\u52B9\u671F\u9650\uFF1A**{until}**\uFF09\u3002\u3053\u308C\u3067\u4F7F\u3048\u308B\u306E\u306F\uFF1A\n\n- AI\u4F7F\u3044\u653E\u984C\n- JLPT\u6A21\u8A66\n- \u4F1A\u8A71AI\n- \u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\n\nVIP\u306B\u306A\u3063\u305F\u304B\u3089\u306B\u306F\u3001\u3082\u3046\u52C9\u5F37\u3057\u306A\u3044\u8A00\u3044\u8A33\u306F\u3042\u308A\u307E\u305B\u3093\u306D\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
   } },
-  topup: { label: "N\u1EA1p ti\u1EC1n th\xE0nh c\xF4ng", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "amount", "code", "balance"], text: {
+  topup: { label: "N\u1EA1p ti\u1EC1n th\xE0nh c\xF4ng", group: "V\xED & VIP", path: "/nap-tien", vars: [...COMMON, "amount", "code", "balance"], text: {
     vi: { subject: "\u0110\xE3 c\u1ED9ng {amount} v\xE0o v\xED c\u1EE7a b\u1EA1n \u{1F4B0}", title: "N\u1EA1p ti\u1EC1n th\xE0nh c\xF4ng", cta: "N\xE2ng c\u1EA5p VIP", body: "Ch\xE0o {user}, ch\xFAng t\xF4i \u0111\xE3 nh\u1EADn kho\u1EA3n chuy\u1EC3n **{amount}** (m\xE3 **{code}**).\n\nS\u1ED1 d\u01B0 v\xED hi\u1EC7n t\u1EA1i: **{balance}**. D\xF9ng \u0111\u1EC3 m\u1EDF VIP ho\u1EB7c mua v\u1EADt ph\u1EA9m trong app.\n\nC\u1EA3m \u01A1n b\u1EA1n \u0111\xE3 \u1EE7ng h\u1ED9 PokoNihongo!" },
     en: { subject: "{amount} added to your wallet \u{1F4B0}", title: "Top-up successful", cta: "Upgrade to VIP", body: "Hi {user}, we received your transfer of **{amount}** (code **{code}**).\n\nCurrent wallet balance: **{balance}**. Use it for VIP or in-app items.\n\nThank you for supporting PokoNihongo!" },
     ja: { subject: "\u30A6\u30A9\u30EC\u30C3\u30C8\u306B{amount}\u3092\u8FFD\u52A0\u3057\u307E\u3057\u305F \u{1F4B0}", title: "\u30C1\u30E3\u30FC\u30B8\u5B8C\u4E86", cta: "VIP\u306B\u30A2\u30C3\u30D7\u30B0\u30EC\u30FC\u30C9", body: "{user}\u3055\u3093\u3001**{amount}**\uFF08\u30B3\u30FC\u30C9 **{code}**\uFF09\u306E\u304A\u632F\u8FBC\u307F\u3092\u78BA\u8A8D\u3057\u307E\u3057\u305F\u3002\n\n\u73FE\u5728\u306E\u6B8B\u9AD8\uFF1A**{balance}**\u3002VIP\u3084\u30A2\u30D7\u30EA\u5185\u30A2\u30A4\u30C6\u30E0\u306B\u3054\u5229\u7528\u3044\u305F\u3060\u3051\u307E\u3059\u3002\n\nNihongo\u3092\u3054\u652F\u63F4\u3044\u305F\u3060\u304D\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01" }
   } },
-  topup_rejected: { label: "N\u1EA1p ti\u1EC1n b\u1ECB t\u1EEB ch\u1ED1i", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "amount", "code"], text: {
+  topup_rejected: { label: "N\u1EA1p ti\u1EC1n b\u1ECB t\u1EEB ch\u1ED1i", group: "V\xED & VIP", path: "/nap-tien", vars: [...COMMON, "amount", "code"], text: {
     vi: { subject: "Ch\u01B0a t\xECm th\u1EA5y kho\u1EA3n chuy\u1EC3n {amount} c\u1EE7a b\u1EA1n", title: "Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n ch\u01B0a \u0111\u01B0\u1EE3c duy\u1EC7t", cta: "Xem l\u1EA1i h\u01B0\u1EDBng d\u1EABn n\u1EA1p", body: "Ch\xE0o {user}, y\xEAu c\u1EA7u n\u1EA1p **{amount}** (m\xE3 **{code}**) ch\u01B0a \u0111\u01B0\u1EE3c duy\u1EC7t v\xEC ch\xFAng t\xF4i ch\u01B0a th\u1EA5y kho\u1EA3n chuy\u1EC3n t\u01B0\u01A1ng \u1EE9ng.\n\nH\xE3y ki\u1EC3m tra n\u1ED9i dung chuy\u1EC3n kho\u1EA3n c\xF3 \u0111\xFAng m\xE3 **{code}** kh\xF4ng. N\u1EBFu b\u1EA1n \u0111\xE3 chuy\u1EC3n, tr\u1EA3 l\u1EDDi mail n\xE0y k\xE8m \u1EA3nh bi\xEAn lai, ch\xFAng t\xF4i s\u1EBD x\u1EED l\xFD ngay." },
     en: { subject: "We couldn't find your {amount} transfer", title: "Top-up not approved", cta: "Review top-up steps", body: "Hi {user}, your top-up of **{amount}** (code **{code}**) wasn't approved because we couldn't find the matching transfer.\n\nPlease check that the transfer note contains the code **{code}**. If you did transfer, reply to this email with a photo of the receipt and we'll sort it out." },
     ja: { subject: "{amount}\u306E\u304A\u632F\u8FBC\u307F\u304C\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F", title: "\u30C1\u30E3\u30FC\u30B8\u7533\u8ACB\u304C\u627F\u8A8D\u3055\u308C\u307E\u305B\u3093\u3067\u3057\u305F", cta: "\u30C1\u30E3\u30FC\u30B8\u65B9\u6CD5\u3092\u78BA\u8A8D", body: "{user}\u3055\u3093\u3001**{amount}**\uFF08\u30B3\u30FC\u30C9 **{code}**\uFF09\u306E\u30C1\u30E3\u30FC\u30B8\u7533\u8ACB\u306F\u3001\u8A72\u5F53\u3059\u308B\u304A\u632F\u8FBC\u307F\u3092\u78BA\u8A8D\u3067\u304D\u306A\u304B\u3063\u305F\u305F\u3081\u627F\u8A8D\u3055\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002\n\n\u632F\u8FBC\u30E1\u30E2\u306B\u30B3\u30FC\u30C9**{code}**\u304C\u5165\u3063\u3066\u3044\u308B\u304B\u3054\u78BA\u8A8D\u304F\u3060\u3055\u3044\u3002\u304A\u632F\u8FBC\u307F\u6E08\u307F\u306E\u5834\u5408\u306F\u3001\u660E\u7D30\u306E\u753B\u50CF\u3092\u6DFB\u3048\u3066\u3053\u306E\u30E1\u30FC\u30EB\u306B\u3054\u8FD4\u4FE1\u304F\u3060\u3055\u3044\u3002\u3059\u3050\u306B\u5BFE\u5FDC\u3057\u307E\u3059\u3002" }
@@ -95171,15 +95200,17 @@ var wordOfDay = () => void 0;
 var setWordOfDay = (fn) => {
   wordOfDay = fn;
 };
-async function sendTemplate(key, user, vars, path5) {
+async function sendTemplateResult(key, user, vars, path5) {
   const optional = OPT_OUT_KEYS.includes(key);
-  if (!user?.email || optional && user.emailOptOut) return false;
+  if (!user?.email) return { ok: false, reason: "kh\xF4ng c\xF3 email" };
+  if (optional && user.emailOptOut) return { ok: false, reason: "h\u1ECDc vi\xEAn \u0111\xE3 hu\u1EF7 nh\u1EADn mail" };
   const tpl = await getTemplate(key);
-  if (tpl.enabled === false) return false;
+  if (tpl.enabled === false) return { ok: false, reason: "m\u1EABu mail \u0111ang t\u1EAFt" };
   const unsub = optional && user.uid ? unsubscribeUrl(user.uid) : void 0;
   const mail = renderMail(tpl, MAIL_DEFS[key], { user: user.name || user.email.split("@")[0], email: user.email, ...vars }, { appUrl: APP_URL, path: path5, unsubscribeUrl: unsub, word: wordOfDay() });
-  return sendMail(user.email, mail, unsub ? user.uid : void 0);
+  return sendMailResult(user.email, mail, unsub ? user.uid : void 0);
 }
+var sendTemplate = async (key, user, vars, path5) => (await sendTemplateResult(key, user, vars, path5)).ok;
 var SAMPLE_VARS = {
   balance: "125.000 \u20AB",
   amount: "100.000 \u20AB",
@@ -95284,6 +95315,13 @@ function salePlan(plan, sale, now = /* @__PURE__ */ new Date()) {
   return s ? { ...plan, priceVnd: Math.round(plan.priceVnd * (100 - s.percent) / 100 / 1e3) * 1e3 } : plan;
 }
 var saleUntilText = (iso) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }).replace(",", "");
+function settleVipTopup(u, creditYen, plan, rate, now = /* @__PURE__ */ new Date()) {
+  const coins = (Number(u.coins) || 0) + creditYen;
+  if (u.isVip && u.vipUntil === LIFETIME) return { coins, charge: null };
+  const charge = chargeForPlan(coins, plan, rate);
+  if (charge === null) return { coins, charge: null };
+  return { coins: coins - charge, charge, vipUntil: extendVip(u, plan.days, now) };
+}
 
 // src/server/telegram.ts
 var esc2 = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
@@ -95310,7 +95348,7 @@ function userLines(u) {
     "H\u1ECDc vi\xEAn": u.name,
     Email: u.email,
     "T\xEAn \u0111\u0103ng nh\u1EADp": u.username,
-    UID: u.uid || u.id,
+    UID: u.memberCode,
     "Tr\xECnh \u0111\u1ED9": u.targetLevel,
     VIP: u.isVip ? `c\xF3, \u0111\u1EBFn ${u.vipUntil === LIFETIME || !u.vipUntil ? "tr\u1ECDn \u0111\u1EDDi" : new Date(u.vipUntil).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}` : "kh\xF4ng",
     "V\xED (\xA5)": u.coins !== void 0 ? Number(u.coins) || 0 : void 0,
@@ -95320,6 +95358,8 @@ function userLines(u) {
     "Ng\xE0y t\u1EA1o TK": u.createdAt ? vnNow(new Date(u.createdAt)) : void 0
   };
 }
+var telegramApi = (method, body) => tg(method, body);
+var telegramChatIds = () => String(process.env.TELEGRAM_CHAT_ID || "").split(",").map((s) => s.trim()).filter(Boolean);
 async function tg(method, body) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) return null;
@@ -95335,8 +95375,8 @@ var lastError = "";
 var telegramLastError = () => lastError;
 async function sendTelegram(text2) {
   if (!telegramConfigured()) return false;
-  const chats = String(process.env.TELEGRAM_CHAT_ID).split(",").map((s) => s.trim()).filter(Boolean);
-  const results = await Promise.all(chats.map((chat_id) => tg("sendMessage", { chat_id, text: text2, parse_mode: "HTML", disable_web_page_preview: true }).then((j) => {
+  const chats2 = telegramChatIds();
+  const results = await Promise.all(chats2.map((chat_id) => tg("sendMessage", { chat_id, text: text2, parse_mode: "HTML", disable_web_page_preview: true }).then((j) => {
     if (!j?.ok) {
       lastError = `${chat_id}: ${j?.description || "Telegram kh\xF4ng tr\u1EA3 l\u1EDDi"}`;
       console.warn("[telegram]", lastError);
@@ -95360,6 +95400,69 @@ async function latestChatId() {
   }
   return null;
 }
+var MailBatch = class {
+  constructor() {
+    this.items = [];
+    this.unfinished = 0;
+  }
+  add(u, mail, r) {
+    this.items.push({ ok: r.ok, name: u?.name || u?.username, email: u?.email, mail, ...r.reason && { reason: r.reason } });
+    return r.ok;
+  }
+  get sent() {
+    return this.items.filter((i) => i.ok).length;
+  }
+  get failed() {
+    return this.items.length - this.sent;
+  }
+};
+var who = (i) => `${esc2(i.name || i.email || "kh\xF4ng t\xEAn")}${i.name && i.email ? ` (${esc2(i.email)})` : ""}`;
+function formatMailReport(title, info, batch, limit = 3900) {
+  const failed = batch.items.filter((i) => !i.ok), sent = batch.items.filter((i) => i.ok);
+  const infoLines = Object.entries(info).filter(([, v]) => v !== void 0 && v !== null && v !== "").map(([k, v]) => `\u2022 <b>${esc2(k)}:</b> ${esc2(v)}`);
+  const head = [
+    `<b>${esc2(title)}</b>`,
+    ...infoLines,
+    "",
+    `\u2705 <b>Th\xE0nh c\xF4ng:</b> ${sent.length}`,
+    `\u274C <b>Th\u1EA5t b\u1EA1i:</b> ${failed.length}`,
+    ...batch.unfinished ? [`\u23F3 <b>Ch\u01B0a k\u1ECBp x\u1EED l\xFD (h\u1EBFt th\u1EDDi gian):</b> ${batch.unfinished}`] : []
+  ].join("\n");
+  const foot = `
+
+\u{1F552} ${esc2(vnNow())}`;
+  if (!batch.items.length) return `${head}
+
+Kh\xF4ng c\xF3 mail n\xE0o c\u1EA7n g\u1EEDi.${foot}`;
+  let budget = limit - head.length - foot.length;
+  const section = (label, list, line) => {
+    if (!list.length) return "";
+    const header = `
+
+<b>${label} (${list.length}):</b>`;
+    const out = [];
+    let used = header.length;
+    for (let n = 0; n < list.length; n++) {
+      const l = `
+${n + 1}. ${line(list[n])}`, more = `
+\u2026 v\xE0 ${list.length - n} ng\u01B0\u1EDDi kh\xE1c`;
+      if (used + l.length + (n < list.length - 1 ? more.length : 0) > budget) {
+        out.push(more);
+        used += more.length;
+        break;
+      }
+      out.push(l);
+      used += l.length;
+    }
+    if (used > budget) return "";
+    budget -= used;
+    return header + out.join("");
+  };
+  const failText = section("\u274C Th\u1EA5t b\u1EA1i", failed, (i) => `${who(i)} \xB7 ${esc2(i.mail)}${i.reason ? ` \xB7 <i>${esc2(i.reason)}</i>` : ""}`);
+  const okText = section("\u2705 \u0110\xE3 g\u1EEDi", sent, (i) => `${who(i)} \xB7 ${esc2(i.mail)}`);
+  return `${head}${failText}${okText}${foot}`;
+}
+var notifyMailBatch = (title, info, batch) => sendTelegram(formatMailReport(title, info, batch));
 
 // src/server/billing.ts
 var users = () => firebaseDb().collection("app_users");
@@ -95368,6 +95471,10 @@ var ledger = () => firebaseDb().collection("wallet_tx");
 var nameOf = (u) => u?.name || String(u?.email || "").split("@")[0] || "b\u1EA1n";
 var vnd = (n) => `${Math.round(n).toLocaleString("vi-VN")} \u20AB`;
 var untilText = (iso) => !iso || iso === LIFETIME ? { vi: "tr\u1ECDn \u0111\u1EDDi", en: "lifetime", ja: "\u7121\u671F\u9650" } : new Date(iso).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+var untilVi = (iso) => {
+  const v = untilText(iso);
+  return typeof v === "string" ? v : v.vi;
+};
 var balanceText = (yen, rate) => `${(Math.round((Number(yen) || 0) * rate / 100) * 100).toLocaleString("vi-VN")} \u20AB`;
 var fail = (res, status, error) => res.status(status).json({ success: false, error });
 var newCode = () => "NH" + import_node_crypto7.default.randomBytes(4).toString("hex").toUpperCase().slice(0, 6);
@@ -95417,17 +95524,51 @@ function registerBilling(app2) {
   app2.post("/api/billing/topup", requireAuth, async (req, res) => {
     const amountVnd = Math.round(Number(req.body?.amountVnd));
     if (!Number.isFinite(amountVnd) || amountVnd < TOPUP_MIN_VND || amountVnd > TOPUP_MAX_VND || amountVnd % 1e3) return fail(res, 400, `S\u1ED1 ti\u1EC1n t\u1EEB ${vnd(TOPUP_MIN_VND)} \u0111\u1EBFn ${vnd(TOPUP_MAX_VND)}, ch\u1EB5n ngh\xECn.`);
+    const purpose = req.body?.purpose === "vip" ? "vip" : "yen";
+    const base = purpose === "vip" ? VIP_PLANS.find((p) => p.id === req.body?.plan) : void 0;
+    if (purpose === "vip" && !base) return fail(res, 400, "G\xF3i VIP kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail(res, 400, "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi.");
     if (!bankConfig()) return fail(res, 503, "Ch\u01B0a c\u1EA5u h\xECnh t\xE0i kho\u1EA3n nh\u1EADn ti\u1EC1n. H\xE3y b\xE1o admin.");
     try {
       const pending = await topups().where("uid", "==", req.dbUser.uid).where("status", "==", "pending").limit(5).get();
-      if (pending.size >= 3) return fail(res, 429, "B\u1EA1n \u0111ang c\xF3 3 y\xEAu c\u1EA7u ch\u1EDD duy\u1EC7t. \u0110\u1EE3i admin duy\u1EC7t r\u1ED3i n\u1EA1p ti\u1EBFp nh\xE9.");
+      const same = pending.docs.map((d) => d.data()).find((t) => t.amountVnd === amountVnd && (t.purpose || "yen") === purpose && (t.plan || null) === (base?.id || null));
+      if (same) return res.json({ success: true, topup: { ...same, qr: qrUrl(same.amountVnd, same.code) } });
+      if (pending.size >= 3) return fail(res, 429, "B\u1EA1n \u0111ang c\xF3 3 y\xEAu c\u1EA7u ch\u1EDD duy\u1EC7t. Hu\u1EF7 b\u1EDBt ho\u1EB7c \u0111\u1EE3i admin duy\u1EC7t r\u1ED3i n\u1EA1p ti\u1EBFp nh\xE9.");
+      const plan = base && salePlan(base, await getVipSale());
       const ref = topups().doc();
-      const row = { id: ref.id, uid: req.dbUser.uid, email: req.dbUser.email || "", name: nameOf(req.dbUser), amountVnd, code: newCode(), status: "pending", createdAt: (/* @__PURE__ */ new Date()).toISOString() };
+      const row = {
+        id: ref.id,
+        uid: req.dbUser.uid,
+        email: req.dbUser.email || "",
+        name: nameOf(req.dbUser),
+        amountVnd,
+        code: newCode(),
+        status: "pending",
+        purpose,
+        ...plan && { plan: plan.id, planLabel: plan.label, planPriceVnd: plan.priceVnd },
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
       await ref.set(row);
-      await notifyAdmin("\u{1F4B8} Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n m\u1EDBi (ch\u1EDD duy\u1EC7t)", { "S\u1ED1 ti\u1EC1n": vnd(amountVnd), "M\xE3 chuy\u1EC3n kho\u1EA3n": row.code, "M\xE3 y\xEAu c\u1EA7u": row.id, "Y\xEAu c\u1EA7u \u0111ang ch\u1EDD c\u1EE7a h\u1ECDc vi\xEAn": pending.size + 1 }, userLines(req.dbUser), { "Vi\u1EC7c c\u1EA7n l\xE0m": "Ki\u1EC3m tra t\xE0i kho\u1EA3n ng\xE2n h\xE0ng r\u1ED3i duy\u1EC7t trong Qu\u1EA3n tr\u1ECB \u2192 N\u1EA1p ti\u1EC1n" });
+      await notifyAdmin("\u{1F4B8} Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n m\u1EDBi (ch\u1EDD duy\u1EC7t)", { "S\u1ED1 ti\u1EC1n": vnd(amountVnd), "M\u1EE5c \u0111\xEDch": plan ? `N\xE2ng VIP ${plan.label} (gi\xE1 ${vnd(plan.priceVnd)}, duy\u1EC7t xong t\u1EF1 k\xEDch ho\u1EA1t)` : "N\u1EA1p Y\xEAn v\xE0o v\xED", "M\xE3 chuy\u1EC3n kho\u1EA3n": row.code, "M\xE3 y\xEAu c\u1EA7u": row.id, "Y\xEAu c\u1EA7u \u0111ang ch\u1EDD c\u1EE7a h\u1ECDc vi\xEAn": pending.size + 1 }, userLines(req.dbUser), { "Vi\u1EC7c c\u1EA7n l\xE0m": "Ki\u1EC3m tra t\xE0i kho\u1EA3n ng\xE2n h\xE0ng r\u1ED3i duy\u1EC7t trong Qu\u1EA3n tr\u1ECB \u2192 N\u1EA1p ti\u1EC1n" });
       res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
     } catch {
       fail(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
+    }
+  });
+  app2.post("/api/billing/topups/:id/cancel", requireAuth, async (req, res) => {
+    try {
+      const ref = topups().doc(String(req.params.id));
+      const result = await firebaseDb().runTransaction(async (tx) => {
+        const t = (await tx.get(ref)).data();
+        if (!t || t.uid !== req.dbUser.uid) return { error: "Kh\xF4ng t\xECm th\u1EA5y y\xEAu c\u1EA7u." };
+        if (t.status !== "pending") return { error: "Y\xEAu c\u1EA7u n\xE0y \u0111\xE3 \u0111\u01B0\u1EE3c x\u1EED l\xFD." };
+        tx.update(ref, { status: "cancelled", decidedAt: (/* @__PURE__ */ new Date()).toISOString(), decidedBy: "h\u1ECDc vi\xEAn" });
+        return { t };
+      });
+      if ("error" in result) return fail(res, 400, result.error);
+      res.json({ success: true });
+    } catch {
+      fail(res, 503, "Kh\xF4ng hu\u1EF7 \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
   });
   app2.post("/api/billing/buy-vip", requireAuth, async (req, res) => {
@@ -95463,7 +95604,7 @@ function registerBilling(app2) {
     if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send("Link kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
       await users().doc(uid).update({ emailOptOut: true });
-      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", { UID: uid });
+      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", {}, userLines((await users().doc(uid).get()).data()));
       res.type("html").send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">\u0110\xE3 hu\u1EF7 nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i. B\u1EA1n c\xF3 th\u1EC3 b\u1EADt l\u1EA1i trong C\xE0i \u0111\u1EB7t c\u1EE7a app.</p>');
     } catch {
       res.status(503).send("Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c, th\u1EED l\u1EA1i sau.");
@@ -95481,7 +95622,7 @@ function registerBilling(app2) {
   });
   app2.get("/api/admin/topups", requireAuth, requireAdmin, async (req, res) => {
     try {
-      const status = ["pending", "approved", "rejected"].includes(String(req.query.status)) ? String(req.query.status) : "pending";
+      const status = ["pending", "approved", "rejected", "cancelled"].includes(String(req.query.status)) ? String(req.query.status) : "pending";
       const snap = await topups().where("status", "==", status).limit(200).get();
       res.json({ success: true, topups: snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) });
     } catch {
@@ -95506,17 +95647,33 @@ function registerBilling(app2) {
         const u = (await tx.get(uref)).data();
         if (!u) return { error: "T\xE0i kho\u1EA3n \u0111\xE3 b\u1ECB xo\xE1." };
         const credit = yenFromVnd(t2.amountVnd, rate);
-        const coins = (Number(u.coins) || 0) + credit;
-        tx.update(uref, { coins });
-        tx.update(ref, { ...decided, creditedYen: credit, rate });
         tx.set(ledger().doc(), { uid: t2.uid, type: "topup", topupId: t2.id, amountYen: credit, amountVnd: t2.amountVnd, rate, at: decided.decidedAt });
-        return { t: t2, user: { ...u, coins } };
+        const base = t2.purpose === "vip" ? VIP_PLANS.find((p) => p.id === t2.plan) : void 0;
+        const plan = base && { ...base, priceVnd: Number(t2.planPriceVnd) || base.priceVnd };
+        const settled = plan ? settleVipTopup(u, credit, plan, rate) : { coins: (Number(u.coins) || 0) + credit, charge: null };
+        const patch = { coins: settled.coins };
+        if (plan && settled.charge !== null) {
+          Object.assign(patch, { isVip: true, vipUntil: settled.vipUntil, vipNotified: null });
+          tx.set(ledger().doc(), { uid: t2.uid, type: "vip", plan: plan.id, amountYen: -settled.charge, amountVnd: plan.priceVnd, ...plan.priceVnd !== base.priceVnd && { listVnd: base.priceVnd }, rate, topupId: t2.id, at: decided.decidedAt });
+        }
+        tx.update(uref, patch);
+        tx.update(ref, { ...decided, creditedYen: credit, rate, ...plan && { vipActivated: settled.charge !== null } });
+        return { t: t2, user: { ...u, ...patch }, vipPlan: plan && settled.charge !== null ? plan : null };
       });
       if ("error" in result) return fail(res, 400, result.error);
-      const { t, user } = result;
-      const mailed = user ? await sendTemplate("topup", user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) }) : await sendTemplate("topup_rejected", { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code });
-      await notifyAdmin(user ? "\u2705 \u0110\xE3 duy\u1EC7t n\u1EA1p ti\u1EC1n" : "\u274C \u0110\xE3 t\u1EEB ch\u1ED1i n\u1EA1p ti\u1EC1n", { "S\u1ED1 ti\u1EC1n": vnd(t.amountVnd), "M\xE3 chuy\u1EC3n kho\u1EA3n": t.code, "Ng\u01B0\u1EDDi duy\u1EC7t": req.dbUser.email || req.dbUser.uid, ...user && { "S\u1ED1 d\u01B0 m\u1EDBi": balanceText(user.coins, rate) }, "Mail cho h\u1ECDc vi\xEAn": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" }, user ? userLines(user) : { "H\u1ECDc vi\xEAn": t.name, Email: t.email, UID: t.uid });
-      res.json({ success: true, mailed });
+      const { t, user, vipPlan } = result;
+      const mailed = !user ? await sendTemplate("topup_rejected", { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code }) : vipPlan ? await sendTemplate("vip_activated", user, { plan: vipPlan.label, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) }) : await sendTemplate("topup", user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) });
+      const purpose = t.purpose === "vip" ? `N\xE2ng VIP ${t.planLabel || t.plan}` : "N\u1EA1p Y\xEAn v\xE0o v\xED";
+      await notifyAdmin(user ? "\u2705 \u0110\xE3 duy\u1EC7t n\u1EA1p ti\u1EC1n" : "\u274C \u0110\xE3 t\u1EEB ch\u1ED1i n\u1EA1p ti\u1EC1n", {
+        "S\u1ED1 ti\u1EC1n": vnd(t.amountVnd),
+        "M\u1EE5c \u0111\xEDch": purpose,
+        "M\xE3 chuy\u1EC3n kho\u1EA3n": t.code,
+        "Ng\u01B0\u1EDDi duy\u1EC7t": req.dbUser.email || req.dbUser.uid,
+        ...user && t.purpose === "vip" && { "K\xEDch ho\u1EA1t VIP": vipPlan ? `\u0111\xE3 k\xEDch ho\u1EA1t, h\u1EA1n ${untilVi(user.vipUntil)}` : "ch\u01B0a (v\xED kh\xF4ng \u0111\u1EE7 ho\u1EB7c \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi), ti\u1EC1n \u0111\xE3 v\xE0o v\xED" },
+        ...user && { "S\u1ED1 d\u01B0 m\u1EDBi": balanceText(user.coins, rate) },
+        "Mail cho h\u1ECDc vi\xEAn": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c"
+      }, user ? userLines(user) : { "H\u1ECDc vi\xEAn": t.name, Email: t.email });
+      res.json({ success: true, mailed, vipActivated: !!vipPlan });
     } catch {
       fail(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
@@ -95524,6 +95681,8 @@ function registerBilling(app2) {
   app2.post("/api/admin/users/vip", requireAuth, requireAdmin, async (req, res) => {
     const uid = String(req.body?.uid || ""), days = Math.round(Number(req.body?.days) || 0);
     const lifetime = req.body?.lifetime === true, off = req.body?.off === true;
+    const fromToday = req.body?.fromToday === true;
+    if (fromToday && days <= 0) return fail(res, 400, "S\u1ED1 ng\xE0y ph\u1EA3i l\u1EDBn h\u01A1n 0.");
     if (!uid || !off && !lifetime && (!days || Math.abs(days) > 36500)) return fail(res, 400, "S\u1ED1 ng\xE0y kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
       const ref = users().doc(uid);
@@ -95533,14 +95692,14 @@ function registerBilling(app2) {
         let patch;
         if (off) patch = { isVip: false, vipUntil: null };
         else {
-          const vipUntil = extendVip(u, lifetime ? "lifetime" : days);
+          const vipUntil = fromToday ? new Date(Date.now() + days * 864e5).toISOString() : extendVip(u, lifetime ? "lifetime" : days);
           patch = { vipUntil, isVip: new Date(vipUntil).getTime() > Date.now(), vipNotified: null };
         }
         tx.update(ref, patch);
         return { ...u, ...patch };
       });
       if (!user) return fail(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
-      await notifyAdmin("\u{1F39B}\uFE0F Admin ch\u1EC9nh VIP h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": off ? "t\u1EAFt VIP" : lifetime ? "VIP tr\u1ECDn \u0111\u1EDDi" : `${days > 0 ? "+" : ""}${days} ng\xE0y` }, userLines(user));
+      await notifyAdmin("\u{1F39B}\uFE0F Admin ch\u1EC9nh VIP h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": off ? "h\u1EE7y VIP" : fromToday ? `\u0111\u1ED5i sang ${days} ng\xE0y t\u1EEB h\xF4m nay` : lifetime ? "VIP tr\u1ECDn \u0111\u1EDDi" : `${days > 0 ? "+" : ""}${days} ng\xE0y` }, userLines(user));
       if (!off && user.isVip && (lifetime || days > 0)) {
         const { rate } = await jpyToVnd();
         await sendTemplate("vip_activated", user, { plan: lifetime ? { vi: "tr\u1ECDn \u0111\u1EDDi", en: "Lifetime", ja: "\u7121\u671F\u9650" } : { vi: `+${days} ng\xE0y`, en: `+${days} days`, ja: `+${days}\u65E5` }, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) });
@@ -95548,6 +95707,28 @@ function registerBilling(app2) {
       res.json({ success: true, user: { uid: user.uid, isVip: user.isVip, vipUntil: user.vipUntil } });
     } catch {
       fail(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c VIP.");
+    }
+  });
+  app2.post("/api/admin/users/coins", requireAuth, requireAdmin, async (req, res) => {
+    const uid = String(req.body?.uid || ""), amount = Math.round(Number(req.body?.amount) || 0);
+    if (!uid || !amount || Math.abs(amount) > 1e6) return fail(res, 400, "S\u1ED1 Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
+    try {
+      const ref = users().doc(uid);
+      const result = await firebaseDb().runTransaction(async (tx) => {
+        const u = (await tx.get(ref)).data();
+        if (!u) return null;
+        const coins = (Number(u.coins) || 0) + amount;
+        if (coins < 0) return { error: "S\u1ED1 d\u01B0 kh\xF4ng \u0111\u1EE7 \u0111\u1EC3 tr\u1EEB." };
+        tx.update(ref, { coins });
+        tx.set(ledger().doc(), { uid, type: "admin", amountYen: amount, by: req.dbUser.email || req.dbUser.uid, at: (/* @__PURE__ */ new Date()).toISOString() });
+        return { user: { ...u, coins } };
+      });
+      if (!result) return fail(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      if ("error" in result) return fail(res, 400, result.error);
+      await notifyAdmin("\u{1F4B4} Admin ch\u1EC9nh v\xED Y\xEAn h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": `${amount > 0 ? "+" : "-"}\xA5${Math.abs(amount)}`, "S\u1ED1 d\u01B0 m\u1EDBi": `\xA5${result.user.coins}` }, userLines(result.user));
+      res.json({ success: true, coins: result.user.coins });
+    } catch {
+      fail(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c v\xED.");
     }
   });
   app2.get("/api/admin/vip-sale", requireAuth, requireAdmin, async (_req, res) => {
@@ -95584,13 +95765,12 @@ function registerBilling(app2) {
       const targets = snap.docs.map((d) => d.data()).filter((u) => u.email && !u.emailOptOut).sort((a, b) => String(a.uid).localeCompare(String(b.uid)));
       const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
       const batch = targets.slice(offset, offset + 300);
-      let sent = 0;
+      const report = new MailBatch();
       for (let i = 0; i < batch.length; i += 5) {
-        const r = await Promise.all(batch.slice(i, i + 5).map((u) => sendTemplate("promo", u, vars(u))));
-        sent += r.filter(Boolean).length;
+        await Promise.all(batch.slice(i, i + 5).map(async (u) => report.add(u, "Khuy\u1EBFn m\xE3i", await sendTemplateResult("promo", u, vars(u)))));
       }
-      const next = offset + batch.length;
-      await notifyAdmin("\u{1F4E3} Admin g\u1EEDi mail khuy\u1EBFn m\xE3i", { Admin: req.dbUser.email, "Ti\xEAu \u0111\u1EC1": subject, "\u0110\xE3 g\u1EEDi": `${sent}/${batch.length} (t\u1EEB v\u1ECB tr\xED ${offset}, t\u1ED5ng ${targets.length})` });
+      const sent = report.sent, next = offset + batch.length;
+      await notifyMailBatch("\u{1F4E3} Admin g\u1EEDi mail khuy\u1EBFn m\xE3i", { Admin: req.dbUser.email, "Ti\xEAu \u0111\u1EC1": subject, "Ph\u1EA1m vi": `t\u1EEB v\u1ECB tr\xED ${offset}, ${batch.length}/${targets.length} h\u1ECDc vi\xEAn` }, report);
       res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null });
     } catch {
       fail(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
@@ -95598,8 +95778,198 @@ function registerBilling(app2) {
   });
 }
 
-// src/server/mailEvents.ts
+// src/server/supportChat.ts
 var import_node_crypto8 = __toESM(require("node:crypto"), 1);
+
+// src/server/rateLimit.ts
+var buckets = /* @__PURE__ */ new Map();
+function tooFast(key, max, now = Date.now(), windowMs = 6e4) {
+  if (buckets.size > 5e3) {
+    for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
+  }
+  const b = buckets.get(key);
+  if (!b || b.resetAt <= now) {
+    buckets.set(key, { count: 1, resetAt: now + windowMs });
+    return false;
+  }
+  return ++b.count > max;
+}
+
+// src/server/supportChat.ts
+var MAX_SUPPORT_TEXT = 1e3;
+var chats = () => firebaseDb().collection("support_chats");
+var lastChatDoc = () => firebaseDb().collection("server_settings").doc("telegram-last-chat");
+var esc3 = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+var supportTag = (uid) => `#hv_${uid}`;
+function uidFromTag(text2) {
+  const m = String(text2 || "").match(/#hv_([A-Za-z0-9]{6,128})\b/);
+  return m ? m[1] : null;
+}
+function webhookSecret(token = process.env.TELEGRAM_BOT_TOKEN || "") {
+  return token ? import_node_crypto8.default.createHmac("sha256", token).update("nihongo-support-webhook-v1").digest("hex").slice(0, 48) : "";
+}
+var sameSecret = (given, expected) => {
+  const a = Buffer.from(String(given || "")), b = Buffer.from(expected);
+  return expected.length > 0 && a.length === b.length && import_node_crypto8.default.timingSafeEqual(a, b);
+};
+var botId = () => String(process.env.TELEGRAM_BOT_TOKEN || "").split(":")[0];
+function cleanSupportText(v) {
+  if (typeof v !== "string") return null;
+  const t = v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\n{4,}/g, "\n\n\n").trim();
+  return t ? t.slice(0, MAX_SUPPORT_TEXT) : null;
+}
+function formatSupportForAdmin(u, text2, page) {
+  const info = userLines(u);
+  const keep = ["H\u1ECDc vi\xEAn", "Email", "T\xEAn \u0111\u0103ng nh\u1EADp", "UID", "Tr\xECnh \u0111\u1ED9", "VIP"];
+  const lines = keep.filter((k) => info[k] !== void 0 && info[k] !== null && info[k] !== "").map((k) => `\u2022 <b>${esc3(k)}:</b> ${esc3(info[k])}`);
+  if (page) lines.push(`\u2022 <b>Trang:</b> ${esc3(page)}`);
+  return `\u{1F4AC} <b>Tin nh\u1EAFn h\u1ED7 tr\u1EE3 t\u1EEB h\u1ECDc vi\xEAn</b>
+${lines.join("\n")}
+
+<blockquote>${esc3(text2)}</blockquote>
+
+${supportTag(u.uid)} \xB7 \u21A9\uFE0F <i>B\u1EA5m Tr\u1EA3 l\u1EDDi (Reply) tin n\xE0y \u0111\u1EC3 nh\u1EAFn l\u1EA1i h\u1ECDc vi\xEAn</i>
+\u{1F552} ${esc3(vnNow())}`.slice(0, 4e3);
+}
+var toMsg = (d) => {
+  const v = d.data();
+  return { id: d.id, from: v.from === "admin" ? "admin" : "user", text: String(v.text || ""), at: Number(v.at) || 0 };
+};
+async function listMessages(uid, after) {
+  const col2 = chats().doc(uid).collection("messages");
+  const snap = after > 0 ? await col2.where("at", ">", after).orderBy("at").limit(100).get() : await col2.orderBy("at", "desc").limit(60).get();
+  const out = snap.docs.map(toMsg);
+  return after > 0 ? out : out.reverse();
+}
+async function saveAdminReply(uid, text2, by) {
+  const ref = chats().doc(uid);
+  const doc3 = await ref.get();
+  if (!doc3.exists) return null;
+  const at = Date.now();
+  await ref.collection("messages").add({ from: "admin", text: text2.slice(0, 4e3), at, by });
+  await ref.set({ updatedAt: at, lastFrom: "admin", lastText: text2.slice(0, 200), userUnread: (Number(doc3.data()?.userUnread) || 0) + 1 }, { merge: true });
+  return String(doc3.data()?.name || doc3.data()?.email || uid);
+}
+async function lastWebhookChatId() {
+  try {
+    return (await lastChatDoc().get()).data()?.chatId || null;
+  } catch {
+    return null;
+  }
+}
+var liveDeps = {
+  saveAdminReply,
+  reply: (chat_id, text2, reply_to) => telegramApi("sendMessage", { chat_id, text: text2, parse_mode: "HTML", ...reply_to && { reply_parameters: { message_id: reply_to, allow_sending_without_reply: true } } }),
+  react: (chat_id, message_id) => telegramApi("setMessageReaction", { chat_id, message_id, reaction: [{ type: "emoji", emoji: "\u{1F44D}" }] }),
+  rememberChat: (chatId) => lastChatDoc().set({ chatId, at: Date.now() })
+};
+async function handleTelegramUpdate(update, deps = liveDeps) {
+  const m = update?.message;
+  if (!m?.chat?.id) return "ignored";
+  const chatId = String(m.chat.id);
+  const allowed = telegramChatIds();
+  if (!allowed.includes(chatId)) {
+    if (!allowed.length) await deps.rememberChat(chatId).catch(() => {
+    });
+    return "not-admin";
+  }
+  const replied = m.reply_to_message;
+  const uid = replied && String(replied.from?.id || "") === botId() ? uidFromTag(replied.text || replied.caption) : null;
+  if (!uid) {
+    if (m.chat.type === "private" && typeof m.text === "string" && !m.text.startsWith("/")) await deps.reply(chatId, "\u21A9\uFE0F Mu\u1ED1n nh\u1EAFn h\u1ECDc vi\xEAn: b\u1EA5m <b>Tr\u1EA3 l\u1EDDi (Reply)</b> v\xE0o tin nh\u1EAFn h\u1ED7 tr\u1EE3 c\u1EE7a h\u1ECD r\u1ED3i g\xF5 c\xE2u tr\u1EA3 l\u1EDDi.", m.message_id).catch(() => {
+    });
+    return "no-target";
+  }
+  const text2 = typeof m.text === "string" ? m.text.trim() : "";
+  if (!text2) {
+    await deps.reply(chatId, "\u26A0\uFE0F Hi\u1EC7n ch\u1EC9 g\u1EEDi \u0111\u01B0\u1EE3c tin ch\u1EEF cho h\u1ECDc vi\xEAn.", m.message_id).catch(() => {
+    });
+    return "not-text";
+  }
+  const by = [m.from?.first_name, m.from?.last_name].filter(Boolean).join(" ") || m.from?.username || "admin";
+  const name = await deps.saveAdminReply(uid, text2, by);
+  if (!name) {
+    await deps.reply(chatId, "\u26A0\uFE0F Kh\xF4ng t\xECm th\u1EA5y cu\u1ED9c tr\xF2 chuy\u1EC7n c\u1EE7a h\u1ECDc vi\xEAn n\xE0y.", m.message_id).catch(() => {
+    });
+    return "missing";
+  }
+  const r = await deps.react(chatId, m.message_id).catch(() => null);
+  if (!r?.ok) await deps.reply(chatId, `\u2705 \u0110\xE3 g\u1EEDi cho ${esc3(name)} ${supportTag(uid)}`, m.message_id).catch(() => {
+  });
+  return "delivered";
+}
+var baseUrl = (req) => {
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+  const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim();
+  return host ? `${proto}://${host}` : "";
+};
+function registerSupportChat(app2) {
+  app2.get("/api/support/messages", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const enabled = telegramConfigured();
+    const tok = await verifiedToken(req);
+    if (!tok) return res.json({ enabled, guest: true, messages: [], unread: 0 });
+    try {
+      const ref = chats().doc(tok.uid);
+      if (req.query.peek) return res.json({ enabled, unread: Number((await ref.get()).data()?.userUnread) || 0 });
+      const messages = await listMessages(tok.uid, Number(req.query.after) || 0);
+      if (req.query.read) {
+        const d = await ref.get();
+        if (d.exists && d.data()?.userUnread) await ref.set({ userUnread: 0 }, { merge: true });
+      }
+      res.json({ enabled, messages, unread: 0 });
+    } catch (e) {
+      console.error("[support]", e);
+      res.status(500).json({ error: "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c tin nh\u1EAFn. Vui l\xF2ng th\u1EED l\u1EA1i." });
+    }
+  });
+  app2.post("/api/support/messages", requireAuth, async (req, res) => {
+    const u = req.dbUser;
+    const text2 = cleanSupportText(req.body?.text);
+    if (!text2) return res.status(400).json({ error: "Tin nh\u1EAFn tr\u1ED1ng." });
+    if (!telegramConfigured()) return res.status(503).json({ error: "Chat v\u1EDBi admin \u0111ang t\u1EA1m t\u1EAFt. Vui l\xF2ng th\u1EED l\u1EA1i sau." });
+    if (tooFast(`support:${u.uid}`, 8)) return res.status(429).json({ error: "B\u1EA1n g\u1EEDi h\u01A1i nhanh, \u0111\u1EE3i m\u1ED9t ch\xFAt r\u1ED3i g\u1EEDi ti\u1EBFp nh\xE9." });
+    const page = typeof req.body?.page === "string" ? req.body.page.slice(0, 200) : void 0;
+    try {
+      const ref = chats().doc(u.uid);
+      const at = Date.now();
+      const doc3 = await ref.collection("messages").add({ from: "user", text: text2, at });
+      await ref.set({ uid: u.uid, name: u.name || u.username || "", email: u.email || "", updatedAt: at, lastFrom: "user", lastText: text2.slice(0, 200) }, { merge: true });
+      const sent = await sendTelegram(formatSupportForAdmin(u, text2, page));
+      if (!sent) console.warn("[support] Telegram kh\xF4ng nh\u1EADn tin c\u1EE7a", u.uid);
+      res.json({ message: { id: doc3.id, from: "user", text: text2, at }, delivered: sent });
+    } catch (e) {
+      console.error("[support]", e);
+      res.status(500).json({ error: "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c tin nh\u1EAFn. Vui l\xF2ng th\u1EED l\u1EA1i." });
+    }
+  });
+  app2.post("/api/telegram/webhook", async (req, res) => {
+    if (!sameSecret(req.headers["x-telegram-bot-api-secret-token"], webhookSecret())) return res.status(401).json({ ok: false });
+    try {
+      await handleTelegramUpdate(req.body);
+    } catch (e) {
+      console.error("[telegram-webhook]", e);
+    }
+    res.json({ ok: true });
+  });
+  app2.get("/api/admin/telegram/webhook", requireAuth, requireAdmin, async (req, res) => {
+    const j = await telegramApi("getWebhookInfo", {}).catch(() => null);
+    const expected = `${baseUrl(req)}/api/telegram/webhook`;
+    const info = j?.result || {};
+    res.set("Cache-Control", "no-store").json({ ok: !!j?.ok, url: info.url || "", expected, active: !!info.url && info.url === expected, pending: info.pending_update_count || 0, lastError: info.last_error_message || "" });
+  });
+  app2.post("/api/admin/telegram/webhook", requireAuth, requireAdmin, async (req, res) => {
+    if (!process.env.TELEGRAM_BOT_TOKEN) return res.json({ success: false, error: "Ch\u01B0a c\xF3 Bot token." });
+    const url = `${baseUrl(req)}/api/telegram/webhook`;
+    if (!/^https:\/\//.test(url)) return res.json({ success: false, error: `Telegram ch\u1EC9 nh\u1EADn webhook https (\u0111ang l\xE0 ${url}). M\u1EDF trang admin tr\xEAn t\xEAn mi\u1EC1n th\u1EADt r\u1ED3i b\u1EA5m l\u1EA1i.` });
+    const j = await telegramApi("setWebhook", { url, secret_token: webhookSecret(), allowed_updates: ["message"], drop_pending_updates: false }).catch((e) => ({ ok: false, description: String(e?.message || e) }));
+    if (!j?.ok) return res.json({ success: false, error: `Telegram b\xE1o l\u1ED7i: ${j?.description || "kh\xF4ng tr\u1EA3 l\u1EDDi"}` });
+    res.json({ success: true, url });
+  });
+}
+
+// src/server/mailEvents.ts
+var import_node_crypto9 = __toESM(require("node:crypto"), 1);
 var users2 = () => firebaseDb().collection("app_users");
 var vnTime = (d = /* @__PURE__ */ new Date()) => d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 var parse = (v, fallback) => {
@@ -95688,7 +96058,7 @@ function needsNag(user, now = /* @__PURE__ */ new Date()) {
 }
 function weeklyVariant(uid, today) {
   const dow = ((/* @__PURE__ */ new Date(`${today}T12:00:00Z`)).getUTCDay() + 6) % 7;
-  const seed2 = import_node_crypto8.default.createHash("sha256").update(`${uid}:${addDays(today, -dow)}`).digest();
+  const seed2 = import_node_crypto9.default.createHash("sha256").update(`${uid}:${addDays(today, -dow)}`).digest();
   const order = [1, 2, 3, 4, 5, 6, 7];
   for (let i = order.length - 1; i > 0; i--) {
     const j = seed2[i] % (i + 1);
@@ -95772,13 +96142,13 @@ function registerMailEvents(app2, wordLabel) {
   app2.post("/api/user/login-event", requireAuth, async (req, res) => {
     try {
       const ref = users2().doc(req.dbUser.uid);
-      const label = deviceLabel(String(req.headers["user-agent"] || ""));
-      const key = import_node_crypto8.default.createHash("sha256").update(label).digest("hex").slice(0, 16);
+      const label2 = deviceLabel(String(req.headers["user-agent"] || ""));
+      const key = import_node_crypto9.default.createHash("sha256").update(label2).digest("hex").slice(0, 16);
       const action = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(ref)).data();
         if (!u) return null;
         const known = Array.isArray(u.knownDevices) ? u.knownDevices : [];
-        const patch = {};
+        const patch = { lastLoginAt: (/* @__PURE__ */ new Date()).toISOString(), lastLoginDevice: label2 };
         let welcome = false, alert = false;
         if (!u.welcomeSent) {
           patch.welcomeSent = true;
@@ -95789,16 +96159,16 @@ function registerMailEvents(app2, wordLabel) {
           patch.knownDevices = [...known, key].slice(-10);
           alert = known.length > 0;
         }
-        if (Object.keys(patch).length) tx.update(ref, patch);
+        tx.update(ref, patch);
         return { u: { ...u, uid: req.dbUser.uid }, welcome, alert, newDevice };
       });
       const ip = String(req.ip || "");
       const [welcomed, alerted] = await Promise.all([
         action?.welcome ? sendTemplate("welcome", action.u, {}) : false,
-        action?.alert ? sendTemplate("login", action.u, { time: vnTime(), device: label, ip }) : false
+        action?.alert ? sendTemplate("login", action.u, { time: vnTime(), device: label2, ip }) : false
       ]);
       if (action) await notifyAdmin(action.welcome ? "\u{1F195} H\u1ECDc vi\xEAn m\u1EDBi \u0111\u0103ng k\xFD" : "\u{1F511} H\u1ECDc vi\xEAn \u0111\u0103ng nh\u1EADp", userLines(action.u), {
-        "Thi\u1EBFt b\u1ECB": label,
+        "Thi\u1EBFt b\u1ECB": label2,
         "Thi\u1EBFt b\u1ECB m\u1EDBi": action.newDevice ? "c\xF3" : "kh\xF4ng",
         IP: ip,
         "Mail cho h\u1ECDc vi\xEAn": action.welcome ? welcomed ? "\u0111\xE3 g\u1EEDi mail ch\xE0o m\u1EEBng" : "mail ch\xE0o m\u1EEBng kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" : action.alert ? alerted ? "\u0111\xE3 g\u1EEDi c\u1EA3nh b\xE1o \u0111\u0103ng nh\u1EADp" : "c\u1EA3nh b\xE1o \u0111\u0103ng nh\u1EADp kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" : "kh\xF4ng c\u1EA7n"
@@ -95821,29 +96191,33 @@ function registerMailEvents(app2, wordLabel) {
     if (secret2) return req.headers.authorization === `Bearer ${secret2}`;
     return cronFallbackAllowed(String(req.headers["user-agent"] || ""), hourUtc) && claimCronRun(job, vnDate());
   };
-  const runNag = async () => {
+  const label = (key) => MAIL_DEFS[key]?.label || key;
+  const runNag = async (batch = new MailBatch()) => {
     const started = Date.now(), today = vnDate();
     let sent = 0, skipped = 0;
     const snap = await users2().where("mailLog.daily", "==", today).get();
     for (const doc3 of snap.docs) {
-      if (Date.now() - started > 5e4) {
-        skipped++;
-        continue;
-      }
       const u = doc3.data();
       if (!needsNag(u)) continue;
+      if (Date.now() - started > 5e4) {
+        skipped++;
+        batch.unfinished++;
+        continue;
+      }
+      const key = `nag_${weeklyVariant(doc3.id, today)}`;
       try {
-        if (await sendTemplate(`nag_${weeklyVariant(doc3.id, today)}`, { ...u, uid: doc3.id }, {})) {
+        if (batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc3.id }, {}))) {
           sent++;
           await doc3.ref.update({ "mailLog.nag": today });
         }
       } catch (e) {
+        batch.add(u, label(key), { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
         console.error("[cron nag]", doc3.id, String(e?.message || e).slice(0, 120));
       }
     }
     return { candidates: snap.size, sent, skipped };
   };
-  const runSlot = async (slot) => {
+  const runSlot = async (slot, batch = new MailBatch()) => {
     const started = Date.now(), today = vnDate();
     const { rate } = await jpyToVnd();
     const counts = {};
@@ -95854,23 +96228,28 @@ function registerMailEvents(app2, wordLabel) {
     for (const doc3 of snap.docs) {
       if (Date.now() - started > 5e4) {
         add("skipped_timeout");
+        batch.unfinished++;
         continue;
       }
       const u = doc3.data();
       const plan = planDaily(u, /* @__PURE__ */ new Date(), slot);
       const patch = {};
       const balance = balanceText(u.coins, rate);
+      let current = "";
       try {
         if (plan.vip) {
           if (plan.vip === "expired") patch.isVip = false;
           patch.vipNotified = `${plan.vip}:${u.vipUntil}`;
-          if (await sendTemplate(`vip_${plan.vip}`, u, { until: untilText(u.vipUntil), days_left: daysLeft(u.vipUntil), balance })) add(`vip_${plan.vip}`);
+          const vipKey = `vip_${plan.vip}`;
+          current = label(vipKey);
+          if (batch.add(u, current, await sendTemplateResult(vipKey, u, { until: untilText(u.vipUntil), days_left: daysLeft(u.vipUntil), balance }))) add(vipKey);
         }
         if (plan.learning) {
           const kind = plan.learning;
           const vars = kind === "winback" || kind === "absent" ? { days: plan.inactiveDays } : kind === "streak_lost" ? { streak: plan.lostStreak } : kind === "streak" || kind === "skipped" ? { streak: plan.streak, due: plan.due.length } : { due: plan.due.length, words: plan.due.map(wordLabel).filter(Boolean).slice(0, 4).join(" \xB7 ") || "\u2014" };
           const key = kind === "review" ? `remind_${weeklyVariant(doc3.id, today)}` : kind;
-          if (await sendTemplate(key, { ...u, uid: doc3.id }, vars)) {
+          current = label(key);
+          if (batch.add(u, current, await sendTemplateResult(key, { ...u, uid: doc3.id }, vars))) {
             add(key);
             const last = parse(u.studyDays, []).sort().pop();
             patch.mailLog = {
@@ -95887,7 +96266,8 @@ function registerMailEvents(app2, wordLabel) {
         if (plan.weekly) {
           const days = parse(u.studyDays, []).filter((d) => d > addDays(today, -7)).length;
           const learned = Object.keys(parse(u.vocabStatus, {}) || {}).length;
-          if (await sendTemplate("weekly", { ...u, uid: doc3.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance })) {
+          current = label("weekly");
+          if (batch.add(u, current, await sendTemplateResult("weekly", { ...u, uid: doc3.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance }))) {
             add("weekly");
             patch.mailLog = { ...u.mailLog || {}, ...patch.mailLog, weekly: today };
           }
@@ -95895,6 +96275,8 @@ function registerMailEvents(app2, wordLabel) {
         if (Object.keys(patch).length) await doc3.ref.update(patch);
       } catch (e) {
         add("errors");
+        const last = batch.items[batch.items.length - 1];
+        if (current && !(last && last.email === u.email && last.mail === current)) batch.add(u, current, { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
         console.error("[cron mail]", doc3.id, String(e?.message || e).slice(0, 120));
       }
     }
@@ -95910,20 +96292,23 @@ function registerMailEvents(app2, wordLabel) {
     const { rate } = await jpyToVnd();
     const docs = uids.length ? (await Promise.all(uids.map((id) => users2().doc(id).get()))).filter((d) => d.exists) : (await users2().get()).docs;
     let sent = 0, skipped = 0, unfinished = 0;
+    const batch = new MailBatch();
     for (const doc3 of docs) {
       if (Date.now() - started > 5e4) {
         unfinished++;
+        batch.unfinished++;
         continue;
       }
       const u = doc3.data();
       try {
-        await sendTemplate(key, { ...u, uid: doc3.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path) ? sent++ : skipped++;
+        batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc3.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path)) ? sent++ : skipped++;
       } catch (e) {
         skipped++;
+        batch.add(u, label(key), { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
         console.error("[send now]", doc3.id, String(e?.message || e).slice(0, 120));
       }
     }
-    await notifyAdmin('\u{1F4E8} Admin b\u1EA5m "G\u1EEDi ngay" mail', { Admin: req.dbUser.email, "M\u1EABu": MAIL_DEFS[key].label, "Ng\u01B0\u1EDDi nh\u1EADn": uids.length ? `${uids.length} h\u1ECDc vi\xEAn \u0111\xE3 ch\u1ECDn` : "t\u1EA5t c\u1EA3 h\u1ECDc vi\xEAn", "\u0110\xE3 g\u1EEDi": sent, "B\u1ECF qua": skipped, "Ch\u01B0a k\u1ECBp g\u1EEDi": unfinished });
+    await notifyMailBatch('\u{1F4E8} Admin b\u1EA5m "G\u1EEDi ngay" mail', { Admin: req.dbUser.email, "M\u1EABu": MAIL_DEFS[key].label, "Ng\u01B0\u1EDDi nh\u1EADn": uids.length ? `${uids.length} h\u1ECDc vi\xEAn \u0111\xE3 ch\u1ECDn` : "t\u1EA5t c\u1EA3 h\u1ECDc vi\xEAn" }, batch);
     res.json({ success: true, total: docs.length, sent, skipped, unfinished });
   });
   app2.get("/api/cron/tick", async (req, res) => {
@@ -95931,18 +96316,21 @@ function registerMailEvents(app2, wordLabel) {
     if (!Number.isInteger(h) || h < 0 || h > 23 || !await cronOk(req, `tick-${h}`, h)) return res.status(401).json({ error: "Unauthorized" });
     const jobs = dueJobs(await getMailSchedule(), /* @__PURE__ */ new Date());
     const out = {};
+    const batch = new MailBatch(), ran = [], crashed = {};
     for (const job of jobs) {
       if (!await claimCronRun(`job-${job}`, vnDate())) {
         out[job] = "\u0111\xE3 ch\u1EA1y h\xF4m nay";
         continue;
       }
+      ran.push(job);
       try {
-        out[job] = job === "nag" ? await runNag() : await runSlot(job);
+        out[job] = job === "nag" ? await runNag(batch) : await runSlot(job, batch);
       } catch (e) {
         out[job] = { error: String(e?.message || e).slice(0, 120) };
+        crashed[`L\u1ED7i \u0111\u1EE3t ${JOB_LABEL[job]}`] = String(e?.message || e).slice(0, 120);
       }
     }
-    if (jobs.length) await notifyAdmin(`\u{1F4EC} L\u1ECBch g\u1EEDi mail t\u1EF1 \u0111\u1ED9ng (${(h + 7) % 24}h gi\u1EDD VN)`, Object.fromEntries(jobs.map((j) => [JOB_LABEL[j], JSON.stringify(out[j])])));
+    if (ran.length) await notifyMailBatch(`\u{1F4EC} Mail t\u1EF1 \u0111\u1ED9ng khung ${(h + 7) % 24}h (gi\u1EDD VN)`, { "\u0110\u1EE3t": ran.map((j) => JOB_LABEL[j]).join(", "), ...crashed }, batch);
     res.json({ success: true, jobs, ...out });
   });
   app2.get("/api/admin/mail-schedule", requireAuth, requireAdmin, async (_req, res) => res.json({ success: true, schedule: await getMailSchedule() }));
@@ -96350,14 +96738,14 @@ function ttsParams(text2, voice, rate, pitch) {
 }
 
 // src/server/voiceStore.ts
-var import_node_crypto9 = require("node:crypto");
+var import_node_crypto10 = require("node:crypto");
 var AUDIO = "voice_audio";
 var QUEUE = "voice_queue";
 var MAX_TEXT = 600;
 var MAX_BASE64 = 9e5;
 var memo = /* @__PURE__ */ new Map();
 var MEMO_MAX = 800;
-var voiceKey = (text2, g) => (0, import_node_crypto9.createHash)("sha1").update(`${g}|${text2}`).digest("hex").slice(0, 24);
+var voiceKey = (text2, g) => (0, import_node_crypto10.createHash)("sha1").update(`${g}|${text2}`).digest("hex").slice(0, 24);
 var gender = (v) => v === "m" ? "m" : "f";
 var text = (v) => typeof v === "string" ? v.trim() : "";
 async function voiceGet(req, res) {
@@ -103062,6 +103450,8 @@ app.post("/api/user/sync", requireAuth, async (req, res) => {
     const updatedStreak = computeStreak(studyDays, todayStr);
     const newLastActive = todayStr;
     if (dbUser.mailLog?.hello !== todayStr) await onDailyVisit(dbUser.uid, req);
+    firebaseDb().collection("app_users").doc(dbUser.uid).update({ lastSeenAt: (/* @__PURE__ */ new Date()).toISOString() }).catch(() => {
+    });
     const picture = typeof req.user?.picture === "string" && /^https:\/\//.test(req.user.picture) ? req.user.picture : "";
     const replace = !dbUser.avatar || dbUser.avatar === "\u{1F98A}" || dbUser.avatar === "\u{1F415}" || /^https:\/\/[^/]*googleusercontent\.com\//.test(dbUser.avatar);
     const avatar = picture && replace ? await inlineGooglePhoto(picture) ?? (dbUser.avatar ? void 0 : picture) : void 0;
@@ -103181,6 +103571,7 @@ app.get("/api/exchange-rate", async (_req, res) => {
   res.json(rate);
 });
 registerBilling(app);
+registerSupportChat(app);
 registerMailTemplates(app);
 var wordLabels = null;
 setWordOfDay(() => {
@@ -103224,7 +103615,7 @@ app.post("/api/admin/telegram/test", requireAuth, requireAdmin, async (req, res)
     if (!process.env.TELEGRAM_BOT_TOKEN) return fail2("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
     let found = "";
     if (!process.env.TELEGRAM_CHAT_ID) {
-      found = await latestChatId() || "";
+      found = await latestChatId() || await lastWebhookChatId() || "";
       if (!found) {
         const err = telegramLastError();
         return fail2(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
@@ -103300,8 +103691,8 @@ app.post("/api/admin/users/delete", requireAuth, requireAdmin, async (req, res) 
     if (!uid) {
       return res.status(400).json({ error: "uid is required" });
     }
-    await deleteUserByUid(uid);
-    await notifyAdmin("\u{1F5D1}\uFE0F Admin xo\xE1 t\xE0i kho\u1EA3n h\u1ECDc vi\xEAn", { Admin: req.user?.email, UID: uid, IP: String(req.ip || "") });
+    const [deleted] = await deleteUserByUid(uid);
+    await notifyAdmin("\u{1F5D1}\uFE0F Admin xo\xE1 t\xE0i kho\u1EA3n h\u1ECDc vi\xEAn", { Admin: req.user?.email, IP: String(req.ip || "") }, userLines(deleted));
     res.json({ success: true, message: "User deleted successfully" });
   } catch (error) {
     console.error("Error in /api/admin/users/delete:", error);
