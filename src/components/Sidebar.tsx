@@ -4,7 +4,7 @@
  */
 
 import { WalletChip } from './shop/YenShop';
-import VoiceCredit from './VoiceCredit';
+import { compactNumber } from '../utils/money';
 import TheoryRadial from './ui/TheoryRadial';
 import React, { useState } from 'react';
 import './ui/sidebarRail.css';
@@ -212,36 +212,38 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
         {/* ── Footer ── */}
         <div className="u040-fade px-2.5 pb-3 pt-2 shrink-0"
           style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-          <div className="flex items-center justify-between px-3 py-2 rounded-xl"
+          <div className="flex flex-col gap-1.5 px-3 py-2 rounded-xl"
             style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              {/* Learning XP */}
+              <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap" title={`${(userProfile?.xp || 0).toLocaleString('vi-VN')} XP`}>
+                <Award size={14} className="text-amber-400 shrink-0" />
+                <span className="text-[13px] font-bold text-amber-300 tabular-nums">{compactNumber(userProfile?.xp || 0)}</span>
+                <span className="text-[11px] text-slate-500">XP</span>
+              </div>
 
-            {/* Learning XP */}
-            <div className="flex items-center gap-1.5">
-              <Award size={14} className="text-amber-400" />
-              <span className="text-[13px] font-bold text-amber-300">{(userProfile?.xp || 0).toLocaleString()}</span>
-              <span className="text-[11px] text-slate-500">XP</span>
-            </div>
+              <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                {/* Streak */}
+                {streak > 0 && (
+                  <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-amber-300 tabular-nums"
+                    style={{ background: 'rgba(251,191,36,0.12)' }} title={`Chuỗi ${streak} ngày`}>
+                    <Flame size={11} className="text-amber-400 shrink-0" />
+                    {compactNumber(streak, 1000)}
+                  </div>
+                )}
 
-            <div className="flex items-center gap-2">
-              {userProfile?.uid && <WalletChip yen={userProfile.coins} points={userProfile.xpPoints} />}
-              {/* Streak */}
-              {streak > 0 && (
-                <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-amber-300"
-                  style={{ background: 'rgba(251,191,36,0.12)' }}>
-                  <Flame size={11} className="text-amber-400" />
-                  {streak}
+                {/* Level */}
+                <div className="px-2 py-0.5 rounded-full text-[11px] font-bold text-violet-300"
+                  style={{ background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.25)' }}>
+                  {userProfile?.studyTrack === 'business' ? 'Công sở' : userProfile?.targetLevel || 'N4'}
                 </div>
-              )}
-
-              {/* Level */}
-              <div className="px-2 py-0.5 rounded-full text-[11px] font-bold text-violet-300"
-                style={{ background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.25)' }}>
-                {userProfile?.studyTrack === 'business' ? 'Công sở' : userProfile?.targetLevel || 'N4'}
               </div>
             </div>
+
+            {/* Ví: Yên + EXP khả dụng, hàng riêng để không chen chúc */}
+            {userProfile?.uid && <WalletChip compact yen={userProfile.coins} points={userProfile.xpPoints} className="self-start" />}
           </div>
         </div>
-        <VoiceCredit className="px-4 pb-3 text-[10px] text-slate-500 leading-snug" />
       </aside>
     </>
   );
