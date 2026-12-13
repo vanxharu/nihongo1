@@ -5,7 +5,8 @@ import { persistentJsonExists, readPersistentJson, writePersistentJson, persiste
 import { aiAnalysisLookup, aiAnalysisCreate } from './src/server/aiAnalysis';
 import { senseLookup, senseCreate } from './src/server/jaSense';
 import { computeStreak, vnDate } from './src/utils/streak';
-import { guardProgress, earnedPoints, newRoadmapDay } from './src/server/progressGuard';
+import { registerLeaderboard } from './src/server/leaderboard';
+import { guardProgress, earnedPoints, newRoadmapDay, periodXp } from './src/server/progressGuard';
 import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
 import { registerBilling } from './src/server/billing';
@@ -52,7 +53,7 @@ import { KANJI_DICTIONARY } from './src/data/kanjiDictionary';
 import { requireAuth, requireAdmin, verifiedToken } from './src/middleware/auth';
 import { refreshRuntimeConfig, runtimeConfigView, saveRuntimeConfig } from './src/server/runtimeConfig';
 import { adminAuth } from './src/lib/firebase-admin';
-import { getOrCreateUser, updateUserProfile, getAllUsers, deleteUserByUid, findUserByUsername, isUsernameTaken, normalizeUsername, getLeaderboardUsers, importBrowserProfile, buyShopItem } from './src/db/users';
+import { getOrCreateUser, updateUserProfile, getAllUsers, deleteUserByUid, findUserByUsername, isUsernameTaken, normalizeUsername, importBrowserProfile, buyShopItem } from './src/db/users';
 import { verifyFirebasePassword } from './src/server/firebasePassword';
 import { readLearningProfile, saveLearningProfile } from './src/server/learningProfile';
 
@@ -3104,6 +3105,7 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
         return {
           ...guarded,
           ...earnedPoints(current, guarded, today, roadmapDone),
+          ...periodXp(current, guarded, today),
           ...(guarded.studyDays && { streak: computeStreak(guarded.studyDays) }),
           // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
           ...(Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(current.streakFreezes) || 0) && { streakFreezes }),
@@ -3677,64 +3679,7 @@ app.get('/api/vocab/auto-fix-report', (req, res) => {
   res.json({ success: true, reports: AUTO_FIX_REPORTS });
 });
 
-// Community and Real Users Leaderboard API
-// Public and unauthenticated: read only the top entries (cached), never email-derived names.
-let leaderboardCache: { at: number; users: any[] } | null = null;
-const LEADERBOARD_TTL_MS = 60_000;
-const publicName = (u: any) => {
-  const name = typeof u.name === 'string' ? u.name.trim() : '';
-  const local = typeof u.email === 'string' ? u.email.split('@')[0] : '';
-  // Accounts that never chose a name still carry their email prefix as the name: mask it.
-  if (!name || (local && name.toLowerCase() === local.toLowerCase())) return local ? `Học viên ${local.slice(0, 2)}***` : 'Học viên JLPT';
-  return name.slice(0, 40);
-};
-app.get('/api/leaderboard', async (req, res) => {
-  const BASE_CHAMPIONS = [
-    { id: 'u_1', name: 'Minh Tuấn N2', avatar: '🦊', level: 'N2', xp: 5820, weeklyXp: 840, monthlyXp: 2950, streak: 45, league: 'master', badge: 'Quán quân tuần' },
-    { id: 'u_2', name: 'Sakura Chan', avatar: '🌸', level: 'N3', xp: 4610, weeklyXp: 720, monthlyXp: 2410, streak: 28, league: 'diamond', badge: 'Thánh Shadowing' },
-    { id: 'u_3', name: 'Anh Thư JLPT', avatar: '🐱', level: 'N4', xp: 3950, weeklyXp: 680, monthlyXp: 2150, streak: 19, league: 'diamond', badge: 'Chiến binh từ vựng' },
-    { id: 'u_4', name: 'Ryu Tanaka', avatar: '🐼', level: 'N1', xp: 3880, weeklyXp: 590, monthlyXp: 1980, streak: 55, league: 'gold', badge: 'Cao thủ Hán tự' },
-    { id: 'u_5', name: 'Thanh Bình N5', avatar: '🐸', level: 'N5', xp: 2750, weeklyXp: 490, monthlyXp: 1650, streak: 14, league: 'gold', badge: 'Tân binh xuất sắc' },
-    { id: 'u_6', name: 'Kaito Kun', avatar: '🐨', level: 'N3', xp: 2180, weeklyXp: 380, monthlyXp: 1280, streak: 9, league: 'silver', badge: 'Chuyên cần' },
-    { id: 'u_7', name: 'Hồng Ngọc', avatar: '🦄', level: 'N4', xp: 1950, weeklyXp: 310, monthlyXp: 1100, streak: 12, league: 'silver', badge: 'Ngữ pháp thần tốc' },
-    { id: 'u_8', name: 'Kenji Yamada', avatar: '🦁', level: 'N2', xp: 1620, weeklyXp: 280, monthlyXp: 950, streak: 6, league: 'bronze', badge: 'Học viên tích cực' },
-  ];
-
-  try {
-    let dbUsers: any[] = [];
-    if (leaderboardCache && Date.now() - leaderboardCache.at < LEADERBOARD_TTL_MS) {
-      dbUsers = leaderboardCache.users;
-    } else {
-      try {
-        dbUsers = await getLeaderboardUsers(50);
-        leaderboardCache = { at: Date.now(), users: dbUsers };
-      } catch (_dbErr) {
-        // safe fallback if DB is not reachable
-      }
-    }
-
-    const mappedDbUsers = dbUsers.map(u => ({
-      id: `db_${u.uid || u.id}`,
-      name: publicName(u),
-      avatar: u.avatar || '🎓',
-      level: (u.targetLevel || 'N5') as any,
-      xp: u.xp || 0,
-      weeklyXp: Math.min(u.xp || 0, Math.round((u.xp || 0) * 0.35 + 50)),
-      monthlyXp: Math.min(u.xp || 0, Math.round((u.xp || 0) * 0.75 + 100)),
-      streak: u.streak || 1,
-      league: (u.xp || 0) > 4000 ? 'master' : (u.xp || 0) > 2500 ? 'diamond' : (u.xp || 0) > 1500 ? 'gold' : (u.xp || 0) > 800 ? 'silver' : 'bronze',
-      badge: u.isVip ? 'VIP Member' : 'Học viên',
-      isCurrentUser: false
-    }));
-
-    // Sample entries are only shown while there are few real learners, and are flagged as demo data.
-    const demo = BASE_CHAMPIONS.map(c => ({ ...c, isDemo: true }));
-    const combined = mappedDbUsers.length >= 10 ? mappedDbUsers : [...mappedDbUsers, ...demo];
-    res.json({ success: true, leaderboard: combined });
-  } catch (error: any) {
-    res.json({ success: true, leaderboard: BASE_CHAMPIONS.map(c => ({ ...c, isDemo: true })) });
-  }
-});
+registerLeaderboard(app);
 
 
 app.get('/api/vocab/kanji-breakdown', async (req, res) => {

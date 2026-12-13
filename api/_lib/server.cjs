@@ -94292,172 +94292,8 @@ function computeStreak(studyDays, today = vnDate()) {
   return n;
 }
 
-// src/utils/xpSystem.ts
-function getRequiredXpForLevel(level) {
-  if (level <= 1) return 0;
-  const k = level - 1;
-  return 50 * k * k + 50 * k;
-}
-function getPlayerLevelInfo(totalXp) {
-  const safeXp = Math.max(0, totalXp || 0);
-  const k = Math.floor((Math.sqrt(1 + safeXp / 12.5) - 1) / 2);
-  const level = Math.max(1, k + 1);
-  const levelStartXp = getRequiredXpForLevel(level);
-  const nextLevelXp = getRequiredXpForLevel(level + 1);
-  const xpInLevel = safeXp - levelStartXp;
-  const xpRequiredInLevel = Math.max(1, nextLevelXp - levelStartXp);
-  const progressPercent = Math.min(100, Math.round(xpInLevel / xpRequiredInLevel * 100));
-  let title = "\u{1F331} T\u1EADp S\u1EF1 Ti\u1EBFng Nh\u1EADt";
-  let badge = "\u{1F331}";
-  if (level >= 36) {
-    title = "\u{1F30C} Huy\u1EC1n Tho\u1EA1i JLPT";
-    badge = "\u{1F30C}";
-  } else if (level >= 26) {
-    title = "\u{1F451} B\u1EADc Th\u1EA7y N1";
-    badge = "\u{1F451}";
-  } else if (level >= 19) {
-    title = "\u26A1 Chinh Ph\u1EE5c N2";
-    badge = "\u26A1";
-  } else if (level >= 13) {
-    title = "\u{1F680} B\u1EE9t Ph\xE1 N3";
-    badge = "\u{1F680}";
-  } else if (level >= 8) {
-    title = "\u{1F3AF} Cao Th\u1EE7 N5-N4";
-    badge = "\u{1F3AF}";
-  } else if (level >= 4) {
-    title = "\u{1F4D8} H\u1ECDc Vi\xEAn Chuy\xEAn C\u1EA7n";
-    badge = "\u{1F4D8}";
-  }
-  return {
-    level,
-    title,
-    badge,
-    currentXp: safeXp,
-    levelStartXp,
-    nextLevelXp,
-    xpInLevel,
-    xpRequiredInLevel,
-    progressPercent
-  };
-}
-function pointReward({ goal, levelFrom, levelTo, streak }) {
-  let levels = 0;
-  for (let l = levelFrom + 1; l <= levelTo; l++) levels += 20 * l;
-  const streakBonus = streak > 0 && streak % 30 === 0 ? 1e3 : streak > 0 && streak % 7 === 0 ? 200 : 0;
-  return (goal ? 50 : 0) + levels + streakBonus;
-}
-var roadmapReward = (checkpoint) => 25 + (checkpoint ? 100 : 0);
-
-// src/server/progressGuard.ts
-var MAX_XP_PER_SAVE = 6e3;
-var MAX_XP_PER_DAY = 15e3;
-var parseDays = (v) => {
-  try {
-    const a = typeof v === "string" ? JSON.parse(v) : v;
-    return Array.isArray(a) ? a.filter((d) => typeof d === "string") : [];
-  } catch {
-    return [];
-  }
-};
-function guardProgress(stored, incoming, today) {
-  const out = {};
-  const baseXp = Number(stored.xp) || 0;
-  const usedToday = stored.xpToday?.d === today ? Number(stored.xpToday.n) || 0 : 0;
-  if (typeof incoming.xp === "number") {
-    const gain = Math.min(Math.max(0, incoming.xp - baseXp), MAX_XP_PER_SAVE, Math.max(0, MAX_XP_PER_DAY - usedToday));
-    out.xp = incoming.xp < baseXp ? incoming.xp : baseXp + gain;
-    if (gain) out.xpToday = { d: today, n: usedToday + gain };
-  }
-  if (incoming.studyDays !== void 0) {
-    const known = new Set(parseDays(stored.studyDays));
-    for (const d of parseDays(incoming.studyDays)) if (d === today || d === addDays(today, -1)) known.add(d);
-    out.studyDays = [...known].sort();
-  }
-  return out;
-}
-function earnedPoints(stored, accepted, today, roadmap) {
-  const out = {};
-  const storedXp = Number(stored.xp) || 0;
-  const before = stored.xpToday?.d === today ? Number(stored.xpToday.n) || 0 : 0;
-  const goal = before < 50 && (accepted.xpToday?.n ?? before) >= 50;
-  const rewardedLevel = Math.max(Number(stored.yenLevel) || 0, getPlayerLevelInfo(storedXp).level);
-  const level = getPlayerLevelInfo(accepted.xp ?? storedXp).level;
-  if (rewardedLevel !== stored.yenLevel || level > rewardedLevel) out.yenLevel = Math.max(level, rewardedLevel);
-  const oldStreak = computeStreak(parseDays(stored.studyDays), today);
-  const newStreak = accepted.studyDays ? computeStreak(accepted.studyDays, today) : oldStreak;
-  let gain = Math.max(0, (accepted.xp ?? storedXp) - storedXp) + pointReward({ goal, levelFrom: rewardedLevel, levelTo: level, streak: newStreak > oldStreak ? newStreak : 0 });
-  if (roadmap && stored.yenRoadmapDay !== today) {
-    gain += roadmapReward(roadmap.checkpoint);
-    out.yenRoadmapDay = today;
-  }
-  if (gain) out.xpPoints = (Number(stored.xpPoints) || 0) + gain;
-  return out;
-}
-var LEGACY_YEN_TO_POINTS = 5;
-function migrateWallet(stored, ledgerSumYen) {
-  const coins = Math.max(0, Number(stored.coins) || 0);
-  const paid = Math.min(coins, Math.max(0, Math.round(ledgerSumYen) || 0));
-  return { coins: paid, xpPoints: (Number(stored.xpPoints) || 0) + (coins - paid) * LEGACY_YEN_TO_POINTS, walletV2: true };
-}
-function newRoadmapDay(before, after) {
-  const done = new Set(before?.completedDays || []);
-  const fresh = after.completedDays.filter((d) => !done.has(d));
-  if (!fresh.length) return null;
-  const ends = new Set([0, 1, 2, 3, 4, 5].map((i) => Math.floor((i + 1) * after.durationDays / 6)));
-  return { checkpoint: fresh.some((d) => ends.has(d)) };
-}
-
-// src/server/exchangeRate.ts
-var SOURCE = "https://open.er-api.com/v6/latest/JPY";
-var FALLBACK_VND_PER_JPY = 170;
-var cache = null;
-async function jpyToVnd() {
-  if (cache && Date.now() - cache.at < 6 * 36e5) return { ...cache, live: true };
-  try {
-    const r = await fetch(SOURCE, { signal: AbortSignal.timeout(6e3) });
-    const data = await r.json();
-    const rate = Number(data?.rates?.VND);
-    if (data?.result !== "success" || !Number.isFinite(rate) || rate <= 0) throw new Error("bad rate");
-    cache = { rate, updated: new Date((Number(data.time_last_update_unix) || Date.now() / 1e3) * 1e3).toISOString(), at: Date.now() };
-    return { ...cache, live: true };
-  } catch {
-    return cache ? { ...cache, live: true } : { rate: FALLBACK_VND_PER_JPY, updated: "", live: false };
-  }
-}
-
-// src/server/grammarProgress.ts
-function nextGrammarProgress(current, input, now = /* @__PURE__ */ new Date()) {
-  const attempts = (Number(current?.attempts) || 0) + 1;
-  const correctCount = (Number(current?.correctCount) || 0) + (input.isCorrect === true ? 1 : 0);
-  const incorrectCount = (Number(current?.incorrectCount) || 0) + (input.isCorrect === true ? 0 : 1);
-  const gain = Number.isFinite(input.score) ? Math.round(Math.max(0, Math.min(100, input.score)) * 0.2) : 15;
-  const masteryScore = input.isCorrect === true ? Math.min(100, (Number(current?.masteryScore) || 0) + gain) : Math.max(0, (Number(current?.masteryScore) || 0) - 20);
-  const status = masteryScore >= 90 && attempts >= 3 ? "mastered" : masteryScore >= 70 ? "practicing" : input.isCorrect !== true || masteryScore < 40 ? "review" : "learning";
-  const days = status === "mastered" ? 14 : status === "practicing" ? 5 : status === "review" ? 1 : 2;
-  const mistakes = Array.isArray(current?.recentMistakes) ? [...current.recentMistakes] : [];
-  if (input.isCorrect !== true && typeof input.mistakeText === "string") mistakes.unshift(input.mistakeText.slice(0, 1e3));
-  return { grammarId: input.grammarId, status, masteryScore, attempts, correctCount, incorrectCount, accuracyRate: Math.round(correctCount / attempts * 100), lastStudiedAt: now.toISOString(), nextReviewAt: new Date(now.getTime() + days * 864e5).toISOString(), recentMistakes: mistakes.slice(0, 5), needsReview: status === "review" || masteryScore < 70 };
-}
-async function recordGrammarAttempt(uid, input) {
-  if (typeof input.grammarId !== "string" || !input.grammarId || input.grammarId.length > 150 || typeof input.isCorrect !== "boolean") throw new Error("INVALID_PROGRESS");
-  const ref = firebaseDb().collection("app_users").doc(uid).collection("grammar_progress").doc(documentKey(input.grammarId));
-  return firebaseDb().runTransaction(async (tx) => {
-    const current = (await tx.get(ref)).data();
-    const next = nextGrammarProgress(current, input);
-    tx.set(ref, clean(next));
-    return next;
-  });
-}
-async function userGrammarProgress(uid) {
-  const snapshot = await firebaseDb().collection("app_users").doc(uid).collection("grammar_progress").get();
-  return Object.fromEntries(snapshot.docs.map((d) => {
-    const v = d.data();
-    return [v.grammarId, { ...v, needsReview: v.needsReview || new Date(v.nextReviewAt) <= /* @__PURE__ */ new Date() }];
-  }));
-}
-
-// src/server/billing.ts
-var import_node_crypto7 = __toESM(require("node:crypto"), 1);
+// src/server/leaderboard.ts
+var import_firestore3 = require("firebase-admin/firestore");
 
 // src/lib/firebase-admin.ts
 var import_app2 = require("firebase-admin/app");
@@ -94643,6 +94479,144 @@ function applyEquip(user, slot, itemId) {
   return { patch: { equipped: { ...equipped, [slot]: itemId } } };
 }
 
+// src/utils/xpSystem.ts
+function getRequiredXpForLevel(level) {
+  if (level <= 1) return 0;
+  const k = level - 1;
+  return 50 * k * k + 50 * k;
+}
+function getPlayerLevelInfo(totalXp) {
+  const safeXp = Math.max(0, totalXp || 0);
+  const k = Math.floor((Math.sqrt(1 + safeXp / 12.5) - 1) / 2);
+  const level = Math.max(1, k + 1);
+  const levelStartXp = getRequiredXpForLevel(level);
+  const nextLevelXp = getRequiredXpForLevel(level + 1);
+  const xpInLevel = safeXp - levelStartXp;
+  const xpRequiredInLevel = Math.max(1, nextLevelXp - levelStartXp);
+  const progressPercent = Math.min(100, Math.round(xpInLevel / xpRequiredInLevel * 100));
+  let title = "\u{1F331} T\u1EADp S\u1EF1 Ti\u1EBFng Nh\u1EADt";
+  let badge = "\u{1F331}";
+  if (level >= 36) {
+    title = "\u{1F30C} Huy\u1EC1n Tho\u1EA1i JLPT";
+    badge = "\u{1F30C}";
+  } else if (level >= 26) {
+    title = "\u{1F451} B\u1EADc Th\u1EA7y N1";
+    badge = "\u{1F451}";
+  } else if (level >= 19) {
+    title = "\u26A1 Chinh Ph\u1EE5c N2";
+    badge = "\u26A1";
+  } else if (level >= 13) {
+    title = "\u{1F680} B\u1EE9t Ph\xE1 N3";
+    badge = "\u{1F680}";
+  } else if (level >= 8) {
+    title = "\u{1F3AF} Cao Th\u1EE7 N5-N4";
+    badge = "\u{1F3AF}";
+  } else if (level >= 4) {
+    title = "\u{1F4D8} H\u1ECDc Vi\xEAn Chuy\xEAn C\u1EA7n";
+    badge = "\u{1F4D8}";
+  }
+  return {
+    level,
+    title,
+    badge,
+    currentXp: safeXp,
+    levelStartXp,
+    nextLevelXp,
+    xpInLevel,
+    xpRequiredInLevel,
+    progressPercent
+  };
+}
+function pointReward({ goal, levelFrom, levelTo, streak }) {
+  let levels = 0;
+  for (let l = levelFrom + 1; l <= levelTo; l++) levels += 20 * l;
+  const streakBonus = streak > 0 && streak % 30 === 0 ? 1e3 : streak > 0 && streak % 7 === 0 ? 200 : 0;
+  return (goal ? 50 : 0) + levels + streakBonus;
+}
+var roadmapReward = (checkpoint) => 25 + (checkpoint ? 100 : 0);
+
+// src/server/progressGuard.ts
+var MAX_XP_PER_SAVE = 6e3;
+var MAX_XP_PER_DAY = 15e3;
+var parseDays = (v) => {
+  try {
+    const a = typeof v === "string" ? JSON.parse(v) : v;
+    return Array.isArray(a) ? a.filter((d) => typeof d === "string") : [];
+  } catch {
+    return [];
+  }
+};
+function guardProgress(stored, incoming, today) {
+  const out = {};
+  const baseXp = Number(stored.xp) || 0;
+  const usedToday = stored.xpToday?.d === today ? Number(stored.xpToday.n) || 0 : 0;
+  if (typeof incoming.xp === "number") {
+    const gain = Math.min(Math.max(0, incoming.xp - baseXp), MAX_XP_PER_SAVE, Math.max(0, MAX_XP_PER_DAY - usedToday));
+    out.xp = incoming.xp < baseXp ? incoming.xp : baseXp + gain;
+    if (gain) out.xpToday = { d: today, n: usedToday + gain };
+  }
+  if (incoming.studyDays !== void 0) {
+    const known = new Set(parseDays(stored.studyDays));
+    for (const d of parseDays(incoming.studyDays)) if (d === today || d === addDays(today, -1)) known.add(d);
+    out.studyDays = [...known].sort();
+  }
+  return out;
+}
+function earnedPoints(stored, accepted, today, roadmap) {
+  const out = {};
+  const storedXp = Number(stored.xp) || 0;
+  const before = stored.xpToday?.d === today ? Number(stored.xpToday.n) || 0 : 0;
+  const goal = before < 50 && (accepted.xpToday?.n ?? before) >= 50;
+  const rewardedLevel = Math.max(Number(stored.yenLevel) || 0, getPlayerLevelInfo(storedXp).level);
+  const level = getPlayerLevelInfo(accepted.xp ?? storedXp).level;
+  if (rewardedLevel !== stored.yenLevel || level > rewardedLevel) out.yenLevel = Math.max(level, rewardedLevel);
+  const oldStreak = computeStreak(parseDays(stored.studyDays), today);
+  const newStreak = accepted.studyDays ? computeStreak(accepted.studyDays, today) : oldStreak;
+  let gain = Math.max(0, (accepted.xp ?? storedXp) - storedXp) + pointReward({ goal, levelFrom: rewardedLevel, levelTo: level, streak: newStreak > oldStreak ? newStreak : 0 });
+  if (roadmap && stored.yenRoadmapDay !== today) {
+    gain += roadmapReward(roadmap.checkpoint);
+    out.yenRoadmapDay = today;
+  }
+  if (gain) out.xpPoints = (Number(stored.xpPoints) || 0) + gain;
+  return out;
+}
+var LEGACY_YEN_TO_POINTS = 5;
+function migrateWallet(stored, ledgerSumYen) {
+  const coins = Math.max(0, Number(stored.coins) || 0);
+  const paid = Math.min(coins, Math.max(0, Math.round(ledgerSumYen) || 0));
+  return { coins: paid, xpPoints: (Number(stored.xpPoints) || 0) + (coins - paid) * LEGACY_YEN_TO_POINTS, walletV2: true };
+}
+function newRoadmapDay(before, after) {
+  const done = new Set(before?.completedDays || []);
+  const fresh = after.completedDays.filter((d) => !done.has(d));
+  if (!fresh.length) return null;
+  const ends = new Set([0, 1, 2, 3, 4, 5].map((i) => Math.floor((i + 1) * after.durationDays / 6)));
+  return { checkpoint: fresh.some((d) => ends.has(d)) };
+}
+function weekKey(day) {
+  const t = /* @__PURE__ */ new Date(`${day}T00:00:00Z`);
+  const dow = (t.getUTCDay() + 6) % 7;
+  t.setUTCDate(t.getUTCDate() - dow + 3);
+  const year = t.getUTCFullYear();
+  const week = 1 + Math.floor((t.getTime() - Date.UTC(year, 0, 1)) / (7 * 864e5));
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
+var monthKey = (day) => day.slice(0, 7);
+var previousWeekKey = (day) => weekKey(addDays(day, -7));
+var previousMonthKey = (day) => monthKey(addDays(`${monthKey(day)}-01`, -1));
+function periodXp(stored, accepted, today) {
+  const gain = Math.max(0, (accepted.xp ?? (Number(stored.xp) || 0)) - (Number(stored.xp) || 0));
+  const out = {};
+  if (gain) {
+    const w = weekKey(today), pw = previousWeekKey(today), m = monthKey(today), pm = previousMonthKey(today);
+    const keep = (map, cur, prev) => ({ ...Number(map?.[prev]) && { [prev]: Number(map[prev]) }, [cur]: (Number(map?.[cur]) || 0) + gain });
+    out.wxp = keep(stored.wxp, w, pw);
+    out.mxp = keep(stored.mxp, m, pm);
+  }
+  if (accepted.studyDays?.length) out.lastStudyDay = accepted.studyDays[accepted.studyDays.length - 1];
+  return out;
+}
+
 // src/db/users.ts
 var import_crypto = require("crypto");
 var ADMIN_EMAILS = getBootstrapAdminEmails();
@@ -94671,6 +94645,13 @@ function profilePatch(fields, allowRoleChange = false) {
   for (const key of ["xp", "streak", "coins", "streakFreezes", "xpPoints", "hints"]) if (Number.isFinite(fields[key])) out[key] = Math.min(1e7, Math.max(0, fields[key]));
   if (Number.isInteger(fields.yenLevel)) out.yenLevel = fields.yenLevel;
   if (fields.walletV2 === true) out.walletV2 = true;
+  for (const key of ["wxp", "mxp"]) if (fields[key] && typeof fields[key] === "object") {
+    const m = {};
+    for (const [k, v] of Object.entries(fields[key])) if (/^\d{4}-(W\d{2}|\d{2})$/.test(k) && Number.isFinite(v)) m[k] = Math.max(0, Number(v));
+    out[key] = m;
+  }
+  if (typeof fields.lastStudyDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fields.lastStudyDay)) out.lastStudyDay = fields.lastStudyDay;
+  if (typeof fields.hideFromLeaderboard === "boolean") out.hideFromLeaderboard = fields.hideFromLeaderboard;
   if (typeof fields.yenRoadmapDay === "string") out.yenRoadmapDay = fields.yenRoadmapDay.slice(0, 10);
   for (const key of jsonFields) if (fields[key] !== void 0) {
     const value = typeof fields[key] === "string" ? JSON.parse(fields[key]) : fields[key];
@@ -94763,9 +94744,9 @@ async function migrateUserWallet(uid) {
   });
 }
 async function getAllUsers() {
-  const users4 = (await collection().get()).docs.map((d) => d.data());
-  for (const u of users4) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
-  return users4;
+  const users5 = (await collection().get()).docs.map((d) => d.data());
+  for (const u of users5) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
+  return users5;
 }
 async function deleteUserByUid(uid) {
   const ref = collection().doc(uid);
@@ -94785,10 +94766,6 @@ async function isUsernameTaken(username, uid) {
   const key = normalizeUsername(username);
   if (!key) return false;
   return (await collection().where("username", "==", key).limit(2).get()).docs.some((d) => d.id !== uid);
-}
-var LEADERBOARD_FIELDS = ["uid", "email", "name", "avatar", "targetLevel", "xp", "streak", "isVip"];
-async function getLeaderboardUsers(limit = 50) {
-  return (await collection().orderBy("xp", "desc").limit(limit).select(...LEADERBOARD_FIELDS).get()).docs.map((d) => d.data());
 }
 var IMPORT_MAX_XP = 2e4;
 var IMPORT_MAX_DAYS = 60;
@@ -94821,6 +94798,9 @@ async function importBrowserProfile(uid, fields) {
   delete patch.xpPoints;
   delete patch.hints;
   delete patch.walletV2;
+  delete patch.wxp;
+  delete patch.mxp;
+  delete patch.lastStudyDay;
   if (patch.streak !== void 0) patch.streak = Math.min(patch.streak, importedDays);
   delete patch.xpToday;
   return firebaseDb().runTransaction(async (tx) => {
@@ -94905,6 +94885,268 @@ var requireAdmin = async (req, res, next) => {
   }
   next();
 };
+
+// src/data/leaderboard.ts
+var BOARD_TABS = ["week", "month", "total", "streak"];
+var WEEK_REWARD_POINTS = [500, 300, 200];
+var MONTH_REWARD_VIP_DAYS = [7, 5, 3];
+function publicName(u) {
+  const name = typeof u.name === "string" ? u.name.trim() : "";
+  const local = typeof u.email === "string" ? u.email.split("@")[0] : "";
+  if (!name || local && name.toLowerCase() === local.toLowerCase()) return local ? `H\u1ECDc vi\xEAn ${local.slice(0, 2)}***` : "H\u1ECDc vi\xEAn JLPT";
+  return name.slice(0, 40);
+}
+
+// src/server/leaderboard.ts
+var users = () => firebaseDb().collection("app_users");
+var TOP = 50;
+var FIELDS = ["uid", "email", "name", "avatar", "targetLevel", "xp", "streak", "isVip", "wxp", "mxp", "lastStudyDay", "lastSeenAt", "hideFromLeaderboard"];
+function boardField(tab, day = vnDate()) {
+  if (tab === "week") return new import_firestore3.FieldPath("wxp", weekKey(day));
+  if (tab === "month") return new import_firestore3.FieldPath("mxp", monthKey(day));
+  return tab === "streak" ? "streak" : "xp";
+}
+function scoreOf(u, tab, day = vnDate()) {
+  if (tab === "week") return Number(u.wxp?.[weekKey(day)]) || 0;
+  if (tab === "month") return Number(u.mxp?.[monthKey(day)]) || 0;
+  if (tab === "streak") return liveStreak(u, day);
+  return Number(u.xp) || 0;
+}
+var liveStreak = (u, day = vnDate()) => u.lastStudyDay && u.lastStudyDay >= addDays(day, -1) ? Number(u.streak) || 0 : 0;
+async function topOf(tab, day, limit = TOP) {
+  const snap = await users().orderBy(boardField(tab, day), "desc").limit(limit + 30).select(...FIELDS).get();
+  return snap.docs.map((d) => ({ ...d.data(), uid: d.data().uid || d.id })).filter((u) => !u.hideFromLeaderboard && scoreOf(u, tab, day) > 0).sort((a, b) => scoreOf(b, tab, day) - scoreOf(a, tab, day)).slice(0, limit);
+}
+var toEntry = (u, tab, day, rank, champions) => ({
+  id: u.uid,
+  rank,
+  name: publicName(u),
+  avatar: listAvatar(u),
+  level: u.targetLevel || "N5",
+  score: scoreOf(u, tab, day),
+  xp: Number(u.xp) || 0,
+  streak: liveStreak(u, day),
+  isVip: !!u.isVip,
+  lastSeenAt: u.lastSeenAt || null,
+  ...champions[u.uid] && { badge: champions[u.uid] }
+});
+var listAvatar = (u) => typeof u.avatar === "string" && u.avatar.startsWith("data:image/") ? `/api/leaderboard/avatar/${encodeURIComponent(u.uid)}` : u.avatar || "\u{1F393}";
+async function lastChampions(day) {
+  const out = {};
+  const docs = await firebaseDb().getAll(
+    firebaseDb().collection("leaderboard_rewards").doc(`month-${previousMonthKey(day)}`),
+    firebaseDb().collection("leaderboard_rewards").doc(`week-${previousWeekKey(day)}`)
+  ).catch(() => []);
+  const label = ["Qu\xE1n qu\xE2n", "\xC1 qu\xE2n", "H\u1EA1ng 3"];
+  for (const doc3 of docs) for (const w of doc3.data()?.winners || []) out[w.uid] = `${label[w.rank - 1]} ${doc3.id.startsWith("week") ? "tu\u1EA7n tr\u01B0\u1EDBc" : "th\xE1ng tr\u01B0\u1EDBc"}`;
+  return out;
+}
+var cache = /* @__PURE__ */ new Map();
+var TTL = 6e4;
+async function cached(key, load) {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < TTL) return hit.value;
+  const value = await load();
+  cache.set(key, { at: Date.now(), value });
+  return value;
+}
+var clearLeaderboardCache = () => cache.clear();
+async function settleLeaderboardRewards(today = vnDate()) {
+  const done = [];
+  for (const kind of ["week", "month"]) {
+    const period = kind === "week" ? previousWeekKey(today) : previousMonthKey(today);
+    const ref = firebaseDb().collection("leaderboard_rewards").doc(`${kind}-${period}`);
+    if ((await ref.get()).exists) continue;
+    const dayInPeriod = kind === "week" ? addDays(today, -7) : addDays(`${monthKey(today)}-01`, -1);
+    const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u) }));
+    const claimed = await firebaseDb().runTransaction(async (tx) => {
+      if ((await tx.get(ref)).exists) return false;
+      const snaps = await Promise.all(winners.map((w) => tx.get(users().doc(w.uid))));
+      tx.create(ref, { kind, period, winners, at: (/* @__PURE__ */ new Date()).toISOString() });
+      snaps.forEach((s, i) => {
+        const u = s.data();
+        if (!u) return;
+        const w = winners[i];
+        const reward = kind === "week" ? { points: WEEK_REWARD_POINTS[w.rank - 1] } : { vipDays: MONTH_REWARD_VIP_DAYS[w.rank - 1] };
+        const patch = { rankReward: { kind, period, rank: w.rank, ...reward, at: (/* @__PURE__ */ new Date()).toISOString(), seen: false } };
+        if ("points" in reward) patch.xpPoints = (Number(u.xpPoints) || 0) + reward.points;
+        else if (u.vipUntil !== LIFETIME || !u.isVip) {
+          patch.vipUntil = extendVip(u, reward.vipDays);
+          patch.isVip = true;
+          patch.vipNotified = null;
+        }
+        tx.update(s.ref, patch);
+      });
+      return true;
+    });
+    if (claimed) done.push(`${kind}-${period}`);
+  }
+  if (done.length) clearLeaderboardCache();
+  return done;
+}
+var BULK_FIELDS = ["weekXp", "monthXp", "xp", "lastSeenAt", "hideFromLeaderboard"];
+function bulkPatch(set, now = /* @__PURE__ */ new Date()) {
+  const day = vnDate(now);
+  const out = {};
+  const num = (v) => v === "" || v === null || v === void 0 ? void 0 : Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 1e7 ? Math.round(Number(v)) : NaN;
+  for (const key of BULK_FIELDS) {
+    const v = set?.[key];
+    if (v === void 0 || v === "" || v === null) continue;
+    if (key === "hideFromLeaderboard") {
+      if (typeof v === "boolean") out.hideFromLeaderboard = v;
+      else return null;
+      continue;
+    }
+    if (key === "lastSeenAt") {
+      const t = new Date(v);
+      if (Number.isNaN(t.getTime()) || t.getTime() > now.getTime() + 6e4) return null;
+      out.lastSeenAt = t.toISOString();
+      continue;
+    }
+    const n = num(v);
+    if (Number.isNaN(n)) return null;
+    if (key === "weekXp") out[`wxp.${weekKey(day)}`] = n;
+    else if (key === "monthXp") out[`mxp.${monthKey(day)}`] = n;
+    else out.xp = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
+function registerLeaderboard(app2) {
+  app2.get("/api/leaderboard", async (req, res) => {
+    const tab = BOARD_TABS.includes(req.query.tab) ? req.query.tab : "week";
+    const day = vnDate();
+    try {
+      const board = await cached(`${tab}:${day}`, async () => {
+        const [top, champions] = await Promise.all([topOf(tab, day), lastChampions(day)]);
+        return top.map((u, i) => toEntry(u, tab, day, i + 1, champions));
+      });
+      let me = null;
+      const token = await verifiedToken(req).catch(() => null);
+      if (token?.uid) {
+        const u = (await users().doc(token.uid).get()).data();
+        if (u) {
+          const score = scoreOf(u, tab, day);
+          const inTop = board.find((e) => e.id === token.uid);
+          const ahead = inTop || !score || tab === "streak" ? null : (await users().where(boardField(tab, day), ">", score).count().get()).data().count;
+          me = { score, rank: inTop?.rank ?? (ahead === null ? null : ahead + 1), hidden: !!u.hideFromLeaderboard, reward: u.rankReward || null };
+        }
+      }
+      const period = tab === "week" ? weekKey(day) : tab === "month" ? monthKey(day) : null;
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ success: true, tab, period, endsAt: periodEnd(tab, day), rewards: { week: WEEK_REWARD_POINTS, month: MONTH_REWARD_VIP_DAYS }, leaderboard: board, me });
+    } catch (e) {
+      console.error("[leaderboard]", String(e?.message || e).slice(0, 200));
+      res.status(503).json({ success: false, error: "Ch\u01B0a t\u1EA3i \u0111\u01B0\u1EE3c b\u1EA3ng x\u1EBFp h\u1EA1ng, h\xE3y th\u1EED l\u1EA1i." });
+    }
+  });
+  app2.get("/api/leaderboard/avatar/:uid", async (req, res) => {
+    const u = (await users().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
+    const m = typeof u?.avatar === "string" && !u.hideFromLeaderboard ? /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(u.avatar) : null;
+    if (!m) return res.status(404).end();
+    res.setHeader("Content-Type", m[1]);
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.end(Buffer.from(m[2], "base64"));
+  });
+  app2.post("/api/leaderboard/visibility", requireAuth, async (req, res) => {
+    if (typeof req.body?.hidden !== "boolean") return res.status(400).json({ success: false });
+    await users().doc(req.dbUser.uid).update({ hideFromLeaderboard: req.body.hidden });
+    clearLeaderboardCache();
+    res.json({ success: true, hidden: req.body.hidden });
+  });
+  app2.post("/api/leaderboard/reward-seen", requireAuth, async (req, res) => {
+    await users().doc(req.dbUser.uid).update({ "rankReward.seen": true }).catch(() => {
+    });
+    res.json({ success: true });
+  });
+  app2.get("/api/admin/leaderboard", requireAuth, requireAdmin, async (_req, res) => {
+    const day = vnDate();
+    const snap = await users().select(...FIELDS).get();
+    res.json({ success: true, week: weekKey(day), month: monthKey(day), users: snap.docs.map((d) => {
+      const u = { ...d.data(), uid: d.data().uid || d.id };
+      return { uid: u.uid, name: publicName(u), email: u.email || "", avatar: u.avatar || "", xp: Number(u.xp) || 0, weekXp: scoreOf(u, "week", day), monthXp: scoreOf(u, "month", day), streak: liveStreak(u, day), lastSeenAt: u.lastSeenAt || null, hidden: !!u.hideFromLeaderboard };
+    }) });
+  });
+  app2.post("/api/admin/leaderboard/bulk", requireAuth, requireAdmin, async (req, res) => {
+    const uids = Array.isArray(req.body?.uids) ? [...new Set(req.body.uids.filter((x) => typeof x === "string" && x.length <= 128))] : [];
+    if (!uids.length || uids.length > 500) return res.status(400).json({ success: false, error: "Ch\u1ECDn t\u1EEB 1 \u0111\u1EBFn 500 h\u1ECDc vi\xEAn." });
+    const patch = bulkPatch(req.body?.set);
+    if (!patch) return res.status(400).json({ success: false, error: "Gi\xE1 tr\u1ECB kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c ch\u01B0a nh\u1EADp g\xEC \u0111\u1EC3 s\u1EEDa." });
+    const batch = firebaseDb().batch();
+    const refs = await firebaseDb().getAll(...uids.map((uid) => users().doc(uid)));
+    let updated = 0;
+    for (const ref of refs) if (ref.exists) {
+      batch.update(ref.ref, patch);
+      updated++;
+    }
+    await batch.commit();
+    clearLeaderboardCache();
+    res.json({ success: true, updated });
+  });
+}
+function periodEnd(tab, day = vnDate()) {
+  let next;
+  if (tab === "week") {
+    const dow = ((/* @__PURE__ */ new Date(`${day}T00:00:00Z`)).getUTCDay() + 6) % 7;
+    next = addDays(day, 7 - dow);
+  } else if (tab === "month") {
+    const [y, m] = day.split("-").map(Number);
+    next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01`;
+  } else return null;
+  return (/* @__PURE__ */ new Date(`${next}T00:00:00+07:00`)).toISOString();
+}
+
+// src/server/exchangeRate.ts
+var SOURCE = "https://open.er-api.com/v6/latest/JPY";
+var FALLBACK_VND_PER_JPY = 170;
+var cache2 = null;
+async function jpyToVnd() {
+  if (cache2 && Date.now() - cache2.at < 6 * 36e5) return { ...cache2, live: true };
+  try {
+    const r = await fetch(SOURCE, { signal: AbortSignal.timeout(6e3) });
+    const data = await r.json();
+    const rate = Number(data?.rates?.VND);
+    if (data?.result !== "success" || !Number.isFinite(rate) || rate <= 0) throw new Error("bad rate");
+    cache2 = { rate, updated: new Date((Number(data.time_last_update_unix) || Date.now() / 1e3) * 1e3).toISOString(), at: Date.now() };
+    return { ...cache2, live: true };
+  } catch {
+    return cache2 ? { ...cache2, live: true } : { rate: FALLBACK_VND_PER_JPY, updated: "", live: false };
+  }
+}
+
+// src/server/grammarProgress.ts
+function nextGrammarProgress(current, input, now = /* @__PURE__ */ new Date()) {
+  const attempts = (Number(current?.attempts) || 0) + 1;
+  const correctCount = (Number(current?.correctCount) || 0) + (input.isCorrect === true ? 1 : 0);
+  const incorrectCount = (Number(current?.incorrectCount) || 0) + (input.isCorrect === true ? 0 : 1);
+  const gain = Number.isFinite(input.score) ? Math.round(Math.max(0, Math.min(100, input.score)) * 0.2) : 15;
+  const masteryScore = input.isCorrect === true ? Math.min(100, (Number(current?.masteryScore) || 0) + gain) : Math.max(0, (Number(current?.masteryScore) || 0) - 20);
+  const status = masteryScore >= 90 && attempts >= 3 ? "mastered" : masteryScore >= 70 ? "practicing" : input.isCorrect !== true || masteryScore < 40 ? "review" : "learning";
+  const days = status === "mastered" ? 14 : status === "practicing" ? 5 : status === "review" ? 1 : 2;
+  const mistakes = Array.isArray(current?.recentMistakes) ? [...current.recentMistakes] : [];
+  if (input.isCorrect !== true && typeof input.mistakeText === "string") mistakes.unshift(input.mistakeText.slice(0, 1e3));
+  return { grammarId: input.grammarId, status, masteryScore, attempts, correctCount, incorrectCount, accuracyRate: Math.round(correctCount / attempts * 100), lastStudiedAt: now.toISOString(), nextReviewAt: new Date(now.getTime() + days * 864e5).toISOString(), recentMistakes: mistakes.slice(0, 5), needsReview: status === "review" || masteryScore < 70 };
+}
+async function recordGrammarAttempt(uid, input) {
+  if (typeof input.grammarId !== "string" || !input.grammarId || input.grammarId.length > 150 || typeof input.isCorrect !== "boolean") throw new Error("INVALID_PROGRESS");
+  const ref = firebaseDb().collection("app_users").doc(uid).collection("grammar_progress").doc(documentKey(input.grammarId));
+  return firebaseDb().runTransaction(async (tx) => {
+    const current = (await tx.get(ref)).data();
+    const next = nextGrammarProgress(current, input);
+    tx.set(ref, clean(next));
+    return next;
+  });
+}
+async function userGrammarProgress(uid) {
+  const snapshot = await firebaseDb().collection("app_users").doc(uid).collection("grammar_progress").get();
+  return Object.fromEntries(snapshot.docs.map((d) => {
+    const v = d.data();
+    return [v.grammarId, { ...v, needsReview: v.needsReview || new Date(v.nextReviewAt) <= /* @__PURE__ */ new Date() }];
+  }));
+}
+
+// src/server/billing.ts
+var import_node_crypto7 = __toESM(require("node:crypto"), 1);
 
 // src/server/mailer.ts
 var import_node_crypto6 = __toESM(require("node:crypto"), 1);
@@ -95279,7 +95521,7 @@ Unsubscribe: ${ctx.unsubscribeUrl}` : "");
 
 // src/server/mailTemplateStore.ts
 var col = () => firebaseDb().collection("mail_templates");
-var cache2 = null;
+var cache3 = null;
 var poko = (t) => t.replace(/Nihon Shiba/g, "Poko").replace(/(?<![A-Za-z])Shiba(?![A-Za-z])/g, "Poko").replace(/柴犬/g, "\u30DD\u30B3").replace(/vẫy đuôi/g, "v\u1ED7 c\xE1nh").replace(/🐕|🐾/gu, "\u{1F427}").replace(/(?<![A-Za-z])(NihonGo!|Nihongo)(?![A-Za-z])/g, "PokoNihongo").replace(/\/brand\/nihon-shiba-[\w-]+\.(png|svg|webp)/g, "/brand/poko-mail-180.png");
 function mergeTemplate(key, saved2) {
   const base = defaultTemplate(key);
@@ -95294,8 +95536,8 @@ function mergeTemplate(key, saved2) {
   return { langs: [...new Set(langs)].length ? [...new Set(langs)] : base.langs, mode: saved2.mode === "html" && html?.html ? "html" : "text", text: text2, html, enabled: saved2.enabled !== false };
 }
 async function savedMap() {
-  if (!cache2 || Date.now() - cache2.at > 6e4) cache2 = { at: Date.now(), map: new Map((await col().get()).docs.map((d) => [d.id, d.data()])) };
-  return cache2.map;
+  if (!cache3 || Date.now() - cache3.at > 6e4) cache3 = { at: Date.now(), map: new Map((await col().get()).docs.map((d) => [d.id, d.data()])) };
+  return cache3.map;
 }
 async function getTemplate(key) {
   try {
@@ -95344,7 +95586,7 @@ var SAMPLE_VARS = {
 function registerMailTemplates(app2) {
   app2.get("/api/admin/mail-templates", requireAuth, requireAdmin, async (_req, res) => {
     try {
-      cache2 = null;
+      cache3 = null;
       const map = await savedMap();
       res.json({ success: true, templates: Object.fromEntries(MAIL_KEYS.map((k) => [k, mergeTemplate(k, map.get(k))])), customized: MAIL_KEYS.filter((k) => map.has(k)), sample: SAMPLE_VARS });
     } catch {
@@ -95357,7 +95599,7 @@ function registerMailTemplates(app2) {
     try {
       const tpl = mergeTemplate(key, req.body);
       await col().doc(key).set(JSON.parse(JSON.stringify({ ...tpl, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: req.dbUser.email || "" })));
-      cache2 = null;
+      cache3 = null;
       res.json({ success: true, template: tpl });
     } catch (e) {
       console.error("[mail-templates save]", key, e);
@@ -95369,7 +95611,7 @@ function registerMailTemplates(app2) {
     if (!MAIL_KEYS.includes(key)) return res.status(404).json({ success: false, error: "Kh\xF4ng c\xF3 m\u1EABu n\xE0y." });
     try {
       await col().doc(key).delete();
-      cache2 = null;
+      cache3 = null;
       res.json({ success: true, template: defaultTemplate(key) });
     } catch {
       res.status(503).json({ success: false, error: "Kh\xF4ng kh\xF4i ph\u1EE5c \u0111\u01B0\u1EE3c m\u1EABu." });
@@ -95527,7 +95769,7 @@ ${n + 1}. ${line(list[n])}`, more = `
 var notifyMailBatch = (title, info, batch) => sendTelegram(formatMailReport(title, info, batch));
 
 // src/server/coupons.ts
-var import_firestore3 = require("firebase-admin/firestore");
+var import_firestore4 = require("firebase-admin/firestore");
 
 // src/data/coupon.ts
 var COUPON_CODE_RE = /^[A-Z0-9_-]{3,24}$/;
@@ -95602,7 +95844,7 @@ function parseCouponInput(b, now = /* @__PURE__ */ new Date()) {
 var coupons = () => firebaseDb().collection("coupons");
 var redemptions = () => firebaseDb().collection("coupon_redemptions");
 var redemptionRef = (code, uid) => redemptions().doc(`${code}__${uid}`);
-var users = () => firebaseDb().collection("app_users");
+var users2 = () => firebaseDb().collection("app_users");
 var ledger = () => firebaseDb().collection("wallet_tx");
 var fail = (res, status, error) => res.status(status).json({ success: false, error });
 var planLabel = (id) => VIP_PLANS.find((p) => p.id === id)?.label || id;
@@ -95616,7 +95858,7 @@ async function readCoupon(code, uid, tx) {
 }
 function recordRedemption(tx, code, u, extra) {
   tx.set(redemptionRef(code, u.uid), { code, uid: u.uid, email: u.email || "", name: u.name || "", at: (/* @__PURE__ */ new Date()).toISOString(), ...extra });
-  tx.update(coupons().doc(code), { used: import_firestore3.FieldValue.increment(1) });
+  tx.update(coupons().doc(code), { used: import_firestore4.FieldValue.increment(1) });
 }
 function registerCoupons(app2) {
   app2.get("/api/billing/coupon", requireAuth, async (req, res) => {
@@ -95640,7 +95882,7 @@ function registerCoupons(app2) {
     const code = normalizeCode(req.body?.code);
     if (!code) return fail(res, 400, "H\xE3y nh\u1EADp m\xE3.");
     try {
-      const uref = users().doc(req.dbUser.uid);
+      const uref = users2().doc(req.dbUser.uid);
       const result = await firebaseDb().runTransaction(async (tx) => {
         const [{ coupon: coupon2, redeemed }, us] = await Promise.all([readCoupon(code, req.dbUser.uid, tx), tx.get(uref)]);
         const u = us.data();
@@ -95739,7 +95981,7 @@ function registerCoupons(app2) {
 }
 
 // src/server/billing.ts
-var users2 = () => firebaseDb().collection("app_users");
+var users3 = () => firebaseDb().collection("app_users");
 var topups = () => firebaseDb().collection("topup_requests");
 var ledger2 = () => firebaseDb().collection("wallet_tx");
 var nameOf = (u) => u?.name || String(u?.email || "").split("@")[0] || "b\u1EA1n";
@@ -95793,7 +96035,7 @@ async function decideTopup(id, approve, by) {
       tx.update(ref, decided);
       return { t: t2, user: null, vipPlan: null };
     }
-    const uref = users2().doc(t2.uid);
+    const uref = users3().doc(t2.uid);
     const u = (await tx.get(uref)).data();
     if (!u) return { error: "T\xE0i kho\u1EA3n \u0111\xE3 b\u1ECB xo\xE1." };
     const cp = t2.couponCode ? await readCoupon(t2.couponCode, t2.uid, tx) : null;
@@ -95836,7 +96078,7 @@ function registerBilling(app2) {
   });
   app2.get("/api/billing/topups", requireAuth, async (req, res) => {
     try {
-      const [snap, me] = await Promise.all([topups().where("uid", "==", req.dbUser.uid).limit(50).get(), users2().doc(req.dbUser.uid).get()]);
+      const [snap, me] = await Promise.all([topups().where("uid", "==", req.dbUser.uid).limit(50).get(), users3().doc(req.dbUser.uid).get()]);
       const list = snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 10);
       const u = me.data();
       res.json({ success: true, topups: list.map((t) => ({ ...t, qr: t.status === "pending" ? qrUrl(t.amountVnd, t.code) : null })), ...u && { user: { coins: u.coins, isVip: u.isVip, vipUntil: u.vipUntil } } });
@@ -95932,7 +96174,7 @@ function registerBilling(app2) {
     try {
       const sale = await getVipSale();
       const { rate } = await jpyToVnd();
-      const ref = users2().doc(req.dbUser.uid);
+      const ref = users3().doc(req.dbUser.uid);
       let plan = salePlan(base, sale), usedCoupon = "", couponDesc = "";
       const result = await firebaseDb().runTransaction(async (tx) => {
         const [u, cp] = await Promise.all([tx.get(ref).then((d) => d.data()), couponCode ? readCoupon(couponCode, req.dbUser.uid, tx) : null]);
@@ -95968,8 +96210,8 @@ function registerBilling(app2) {
     const uid = String(req.query.u || ""), token = String(req.query.t || "");
     if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send("Link kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      await users2().doc(uid).update({ emailOptOut: true });
-      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", {}, userLines((await users2().doc(uid).get()).data()));
+      await users3().doc(uid).update({ emailOptOut: true });
+      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", {}, userLines((await users3().doc(uid).get()).data()));
       res.type("html").send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">\u0110\xE3 hu\u1EF7 nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i. B\u1EA1n c\xF3 th\u1EC3 b\u1EADt l\u1EA1i trong C\xE0i \u0111\u1EB7t c\u1EE7a app.</p>');
     } catch {
       res.status(503).send("Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c, th\u1EED l\u1EA1i sau.");
@@ -95978,7 +96220,7 @@ function registerBilling(app2) {
   app2.post("/api/user/email-prefs", requireAuth, async (req, res) => {
     try {
       const optOut = req.body?.optOut === true;
-      await users2().doc(req.dbUser.uid).update({ emailOptOut: optOut });
+      await users3().doc(req.dbUser.uid).update({ emailOptOut: optOut });
       if (optOut !== !!req.dbUser.emailOptOut) await notifyAdmin(optOut ? "\u{1F4ED} H\u1ECDc vi\xEAn t\u1EAFt mail nh\u1EAFc h\u1ECDc" : "\u{1F4EC} H\u1ECDc vi\xEAn b\u1EADt l\u1EA1i mail nh\u1EAFc h\u1ECDc", userLines(req.dbUser));
       res.json({ success: true });
     } catch {
@@ -96010,7 +96252,7 @@ function registerBilling(app2) {
     if (fromToday && days <= 0) return fail2(res, 400, "S\u1ED1 ng\xE0y ph\u1EA3i l\u1EDBn h\u01A1n 0.");
     if (!uid || !off && !lifetime && (!days || Math.abs(days) > 36500)) return fail2(res, 400, "S\u1ED1 ng\xE0y kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const ref = users2().doc(uid);
+      const ref = users3().doc(uid);
       const user = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(ref)).data();
         if (!u) return null;
@@ -96038,7 +96280,7 @@ function registerBilling(app2) {
     const uid = String(req.body?.uid || ""), amount = Math.round(Number(req.body?.amount) || 0);
     if (!uid || !amount || Math.abs(amount) > 1e6) return fail2(res, 400, "S\u1ED1 Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const ref = users2().doc(uid);
+      const ref = users3().doc(uid);
       const result = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(ref)).data();
         if (!u) return null;
@@ -96086,7 +96328,7 @@ function registerBilling(app2) {
         const ok = await sendTemplate("promo", { ...req.dbUser, emailOptOut: false }, vars(req.dbUser));
         return res.json({ success: ok, sent: ok ? 1 : 0, total: 1, ...!ok && { error: 'G\u1EEDi th\u1EED kh\xF4ng \u0111\u01B0\u1EE3c: ki\u1EC3m tra SMTP ho\u1EB7c m\u1EABu "Khuy\u1EBFn m\xE3i" \u0111ang t\u1EAFt.' } });
       }
-      const snap = await users2().select("uid", "email", "name", "emailOptOut", "coins").get();
+      const snap = await users3().select("uid", "email", "name", "emailOptOut", "coins").get();
       const targets = snap.docs.map((d) => d.data()).filter((u) => u.email && !u.emailOptOut).sort((a, b) => String(a.uid).localeCompare(String(b.uid)));
       const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
       const batch = targets.slice(offset, offset + 300);
@@ -96295,7 +96537,7 @@ function registerSupportChat(app2) {
 
 // src/server/mailEvents.ts
 var import_node_crypto9 = __toESM(require("node:crypto"), 1);
-var users3 = () => firebaseDb().collection("app_users");
+var users4 = () => firebaseDb().collection("app_users");
 var vnTime = (d = /* @__PURE__ */ new Date()) => d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 var parse = (v, fallback) => {
   if (typeof v !== "string") return v ?? fallback;
@@ -96404,7 +96646,7 @@ async function claimCronRun(job, day) {
   });
 }
 async function useAiQuota(uid) {
-  const ref = users3().doc(uid), today = vnDate();
+  const ref = users4().doc(uid), today = vnDate();
   return firebaseDb().runTransaction(async (tx) => {
     const u = (await tx.get(ref)).data();
     if (!u) return { ok: false, left: 0 };
@@ -96419,7 +96661,7 @@ var JOB_LABEL = { dawn: "B\u1ECF h\u1ECDc h\xF4m qua (s\xE1ng s\u1EDBm)", mornin
 var labelOf = () => void 0;
 var fmtResult = (ok, u) => ok ? "\u0111\xE3 g\u1EEDi" : !u?.email ? "kh\xF4ng g\u1EEDi (kh\xF4ng c\xF3 email)" : u.emailOptOut ? "kh\xF4ng g\u1EEDi (h\u1ECDc vi\xEAn \u0111\xE3 hu\u1EF7 nh\u1EADn mail)" : "kh\xF4ng g\u1EEDi (m\u1EABu \u0111ang t\u1EAFt ho\u1EB7c SMTP l\u1ED7i)";
 async function claimToday(uid, field) {
-  const ref = users3().doc(uid), today = vnDate();
+  const ref = users4().doc(uid), today = vnDate();
   return firebaseDb().runTransaction(async (tx) => {
     const u = (await tx.get(ref)).data();
     if (!u || u.mailLog?.[field] === today) return null;
@@ -96466,7 +96708,7 @@ function registerMailEvents(app2, wordLabel) {
   labelOf = wordLabel;
   app2.post("/api/user/login-event", requireAuth, async (req, res) => {
     try {
-      const ref = users3().doc(req.dbUser.uid);
+      const ref = users4().doc(req.dbUser.uid);
       const label2 = deviceLabel(String(req.headers["user-agent"] || ""));
       const key = import_node_crypto9.default.createHash("sha256").update(label2).digest("hex").slice(0, 16);
       const action = await firebaseDb().runTransaction(async (tx) => {
@@ -96520,7 +96762,7 @@ function registerMailEvents(app2, wordLabel) {
   const runNag = async (batch = new MailBatch()) => {
     const started = Date.now(), today = vnDate();
     let sent = 0, skipped = 0;
-    const snap = await users3().where("mailLog.daily", "==", today).get();
+    const snap = await users4().where("mailLog.daily", "==", today).get();
     for (const doc3 of snap.docs) {
       const u = doc3.data();
       if (!needsNag(u)) continue;
@@ -96549,7 +96791,7 @@ function registerMailEvents(app2, wordLabel) {
     const add = (k) => {
       counts[k] = (counts[k] || 0) + 1;
     };
-    const snap = await users3().get();
+    const snap = await users4().get();
     for (const doc3 of snap.docs) {
       if (Date.now() - started > 5e4) {
         add("skipped_timeout");
@@ -96615,7 +96857,7 @@ function registerMailEvents(app2, wordLabel) {
     const sale = key === "vip_sale" ? saleMailVars(await getVipSale()) : {};
     if (key === "vip_sale" && !sale.percent) return res.status(400).json({ success: false, error: "Ch\u01B0a b\u1EADt gi\u1EA3m gi\xE1 VIP (G\u1EEDi khuy\u1EBFn m\xE3i \u2192 Gi\u1EA3m gi\xE1 VIP), mail s\u1EBD h\u1EE9a sai." });
     const { rate } = await jpyToVnd();
-    const docs = uids.length ? (await Promise.all(uids.map((id) => users3().doc(id).get()))).filter((d) => d.exists) : (await users3().get()).docs;
+    const docs = uids.length ? (await Promise.all(uids.map((id) => users4().doc(id).get()))).filter((d) => d.exists) : (await users4().get()).docs;
     let sent = 0, skipped = 0, unfinished = 0;
     const batch = new MailBatch();
     for (const doc3 of docs) {
@@ -96641,6 +96883,15 @@ function registerMailEvents(app2, wordLabel) {
     if (!Number.isInteger(h) || h < 0 || h > 23 || !await cronOk(req, `tick-${h}`, h)) return res.status(401).json({ error: "Unauthorized" });
     const jobs = dueJobs(await getMailSchedule(), /* @__PURE__ */ new Date());
     const out = {};
+    try {
+      const settled = await settleLeaderboardRewards();
+      if (settled.length) {
+        out.leaderboard = settled;
+        await notifyAdmin("\u{1F3C6} \u0110\xE3 ph\xE1t th\u01B0\u1EDFng b\u1EA3ng x\u1EBFp h\u1EA1ng", { "K\u1EF3": settled.join(", ") });
+      }
+    } catch (e) {
+      out.leaderboard = { error: String(e?.message || e).slice(0, 120) };
+    }
     const batch = new MailBatch(), ran = [], crashed = {};
     for (const job of jobs) {
       if (!await claimCronRun(`job-${job}`, vnDate())) {
@@ -97852,16 +98103,16 @@ var COLLECTION = "shadowing_catalog";
 var MAX_INSPECT = 20;
 var catalog = () => shadowingDatabase().collection(COLLECTION);
 var builtinIds = () => new Set(SHADOWING_VIDEOS.map((v) => v.youtube_video_id));
-var cache3 = null;
+var cache4 = null;
 async function allEntries(fresh = false) {
-  if (!fresh && cache3 && Date.now() - cache3.at < 6e4) return cache3.entries;
+  if (!fresh && cache4 && Date.now() - cache4.at < 6e4) return cache4.entries;
   const snap = await catalog().limit(1e3).get();
   const entries = snap.docs.map((d) => d.data());
-  cache3 = { at: Date.now(), entries };
+  cache4 = { at: Date.now(), entries };
   return entries;
 }
 var invalidate = () => {
-  cache3 = null;
+  cache4 = null;
 };
 async function shadowingCatalogList(_req, res) {
   try {
@@ -103854,6 +104105,7 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
         return {
           ...guarded,
           ...earnedPoints(current, guarded, today, roadmapDone),
+          ...periodXp(current, guarded, today),
           ...guarded.studyDays && { streak: computeStreak(guarded.studyDays) },
           // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
           ...Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(current.streakFreezes) || 0) && { streakFreezes },
@@ -104456,56 +104708,7 @@ var AUTO_FIX_REPORTS = [
 app.get("/api/vocab/auto-fix-report", (req, res) => {
   res.json({ success: true, reports: AUTO_FIX_REPORTS });
 });
-var leaderboardCache = null;
-var LEADERBOARD_TTL_MS = 6e4;
-var publicName = (u) => {
-  const name = typeof u.name === "string" ? u.name.trim() : "";
-  const local = typeof u.email === "string" ? u.email.split("@")[0] : "";
-  if (!name || local && name.toLowerCase() === local.toLowerCase()) return local ? `H\u1ECDc vi\xEAn ${local.slice(0, 2)}***` : "H\u1ECDc vi\xEAn JLPT";
-  return name.slice(0, 40);
-};
-app.get("/api/leaderboard", async (req, res) => {
-  const BASE_CHAMPIONS = [
-    { id: "u_1", name: "Minh Tu\u1EA5n N2", avatar: "\u{1F98A}", level: "N2", xp: 5820, weeklyXp: 840, monthlyXp: 2950, streak: 45, league: "master", badge: "Qu\xE1n qu\xE2n tu\u1EA7n" },
-    { id: "u_2", name: "Sakura Chan", avatar: "\u{1F338}", level: "N3", xp: 4610, weeklyXp: 720, monthlyXp: 2410, streak: 28, league: "diamond", badge: "Th\xE1nh Shadowing" },
-    { id: "u_3", name: "Anh Th\u01B0 JLPT", avatar: "\u{1F431}", level: "N4", xp: 3950, weeklyXp: 680, monthlyXp: 2150, streak: 19, league: "diamond", badge: "Chi\u1EBFn binh t\u1EEB v\u1EF1ng" },
-    { id: "u_4", name: "Ryu Tanaka", avatar: "\u{1F43C}", level: "N1", xp: 3880, weeklyXp: 590, monthlyXp: 1980, streak: 55, league: "gold", badge: "Cao th\u1EE7 H\xE1n t\u1EF1" },
-    { id: "u_5", name: "Thanh B\xECnh N5", avatar: "\u{1F438}", level: "N5", xp: 2750, weeklyXp: 490, monthlyXp: 1650, streak: 14, league: "gold", badge: "T\xE2n binh xu\u1EA5t s\u1EAFc" },
-    { id: "u_6", name: "Kaito Kun", avatar: "\u{1F428}", level: "N3", xp: 2180, weeklyXp: 380, monthlyXp: 1280, streak: 9, league: "silver", badge: "Chuy\xEAn c\u1EA7n" },
-    { id: "u_7", name: "H\u1ED3ng Ng\u1ECDc", avatar: "\u{1F984}", level: "N4", xp: 1950, weeklyXp: 310, monthlyXp: 1100, streak: 12, league: "silver", badge: "Ng\u1EEF ph\xE1p th\u1EA7n t\u1ED1c" },
-    { id: "u_8", name: "Kenji Yamada", avatar: "\u{1F981}", level: "N2", xp: 1620, weeklyXp: 280, monthlyXp: 950, streak: 6, league: "bronze", badge: "H\u1ECDc vi\xEAn t\xEDch c\u1EF1c" }
-  ];
-  try {
-    let dbUsers = [];
-    if (leaderboardCache && Date.now() - leaderboardCache.at < LEADERBOARD_TTL_MS) {
-      dbUsers = leaderboardCache.users;
-    } else {
-      try {
-        dbUsers = await getLeaderboardUsers(50);
-        leaderboardCache = { at: Date.now(), users: dbUsers };
-      } catch (_dbErr) {
-      }
-    }
-    const mappedDbUsers = dbUsers.map((u) => ({
-      id: `db_${u.uid || u.id}`,
-      name: publicName(u),
-      avatar: u.avatar || "\u{1F393}",
-      level: u.targetLevel || "N5",
-      xp: u.xp || 0,
-      weeklyXp: Math.min(u.xp || 0, Math.round((u.xp || 0) * 0.35 + 50)),
-      monthlyXp: Math.min(u.xp || 0, Math.round((u.xp || 0) * 0.75 + 100)),
-      streak: u.streak || 1,
-      league: (u.xp || 0) > 4e3 ? "master" : (u.xp || 0) > 2500 ? "diamond" : (u.xp || 0) > 1500 ? "gold" : (u.xp || 0) > 800 ? "silver" : "bronze",
-      badge: u.isVip ? "VIP Member" : "H\u1ECDc vi\xEAn",
-      isCurrentUser: false
-    }));
-    const demo = BASE_CHAMPIONS.map((c) => ({ ...c, isDemo: true }));
-    const combined = mappedDbUsers.length >= 10 ? mappedDbUsers : [...mappedDbUsers, ...demo];
-    res.json({ success: true, leaderboard: combined });
-  } catch (error) {
-    res.json({ success: true, leaderboard: BASE_CHAMPIONS.map((c) => ({ ...c, isDemo: true })) });
-  }
-});
+registerLeaderboard(app);
 app.get("/api/vocab/kanji-breakdown", async (req, res) => {
   try {
     const word = req.query.word || "";

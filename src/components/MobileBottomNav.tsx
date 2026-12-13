@@ -33,6 +33,7 @@ import {
   TrendingUp,
   GraduationCap,
   Trophy,
+  Medal,
   FileText,
   Headphones,
   HandHeart,
@@ -294,6 +295,7 @@ export default function MobileBottomNav({
                   { id: 'reading', path: '/doc-hieu', label: 'Đọc hiểu & Tin tức', icon: BookOpen, color: 'text-indigo-400', desc: 'Báo chí & Hội thoại' },
                   { id: 'japanese-chat', path: '/chat-ai', label: 'Luyện Kaiwa', icon: MessagesSquare, color: 'text-amber-400', desc: 'Hội thoại giao tiếp' },
                   { id: 'notebook', path: '/so-tay', label: 'Sổ tay từ vựng', icon: Bookmark, color: 'text-amber-400', desc: 'Flashcard & Quiz' },
+                  { id: 'leaderboard', path: '/xep-hang', label: 'Bảng xếp hạng', icon: Medal, color: 'text-yellow-400', desc: 'Top tuần · tháng · streak' },
                   { id: 'achievements', path: '/thanh-tich', label: 'Thành tựu', icon: Trophy, color: 'text-amber-400', desc: `Mở khóa ${unlockedCount}/${TOTAL_ACHIEVEMENTS_COUNT}` },
                   ...(userProfile?.role === 'admin' ? [
                     { id: 'admin', path: '/admin', label: 'Quản trị Admin', icon: ShieldCheck, color: 'text-amber-400', desc: 'Cài đặt hệ thống' }

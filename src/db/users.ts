@@ -24,6 +24,10 @@ export function profilePatch(fields:any,allowRoleChange=false) {
   for(const key of ['xp','streak','coins','streakFreezes','xpPoints','hints'])if(Number.isFinite(fields[key]))out[key]=Math.min(10000000,Math.max(0,fields[key]));
   if(Number.isInteger(fields.yenLevel))out.yenLevel=fields.yenLevel;
   if(fields.walletV2===true)out.walletV2=true;
+  // EXP tuần/tháng của bảng xếp hạng (chỉ máy chủ tính, xem periodXp) và tuỳ chọn ẩn khỏi bảng.
+  for(const key of ['wxp','mxp'])if(fields[key]&&typeof fields[key]==='object'){const m:any={};for(const [k,v] of Object.entries(fields[key]))if(/^\d{4}-(W\d{2}|\d{2})$/.test(k)&&Number.isFinite(v))m[k]=Math.max(0,Number(v));out[key]=m;}
+  if(typeof fields.lastStudyDay==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(fields.lastStudyDay))out.lastStudyDay=fields.lastStudyDay;
+  if(typeof fields.hideFromLeaderboard==='boolean')out.hideFromLeaderboard=fields.hideFromLeaderboard;
   if(typeof fields.yenRoadmapDay==='string')out.yenRoadmapDay=fields.yenRoadmapDay.slice(0,10);
   for(const key of jsonFields)if(fields[key]!==undefined){const value=typeof fields[key]==='string'?JSON.parse(fields[key]):fields[key];out[key]=JSON.stringify(value);}
   if(allowRoleChange){if(fields.role==='admin'||fields.role==='user')out.role=fields.role;if(typeof fields.isVip==='boolean')out.isVip=fields.isVip;}
@@ -93,9 +97,6 @@ export async function findUserByUsername(identifier:string){const key=normalizeU
   const docs=(await collection().where('username','==',key).limit(2).get()).docs;return docs.length===1?docs[0].data():null;}
 export async function isUsernameTaken(username:string,uid:string){const key=normalizeUsername(username);if(!key)return false;
   return (await collection().where('username','==',key).limit(2).get()).docs.some(d=>d.id!==uid);}
-// Public leaderboard: only the top entries and only the fields it shows (no progress blobs, no email).
-const LEADERBOARD_FIELDS=['uid','email','name','avatar','targetLevel','xp','streak','isVip'];
-export async function getLeaderboardUsers(limit=50){return (await collection().orderBy('xp','desc').limit(limit).select(...LEADERBOARD_FIELDS).get()).docs.map(d=>d.data());}
 export const IMPORT_MAX_XP=20_000,IMPORT_MAX_DAYS=60;
 export async function importBrowserProfile(uid:string,fields:any){
   const ref=collection().doc(uid);const patch=profilePatch(fields);delete patch.username;
@@ -107,7 +108,7 @@ export async function importBrowserProfile(uid:string,fields:any){
   const importedDays=(()=>{try{return JSON.parse(patch.studyDays||'[]').length;}catch{return 0;}})();
   if(patch.xp!==undefined)patch.xp=Math.min(patch.xp,IMPORT_MAX_XP);
   // Yên là tiền nạp thật: hồ sơ khách trong trình duyệt không được mang Yên, lượt đóng băng hay mốc thưởng vào tài khoản.
-  delete patch.coins;delete patch.streakFreezes;delete patch.yenLevel;delete patch.yenRoadmapDay;delete patch.xpPoints;delete patch.hints;delete patch.walletV2;
+  delete patch.coins;delete patch.streakFreezes;delete patch.yenLevel;delete patch.yenRoadmapDay;delete patch.xpPoints;delete patch.hints;delete patch.walletV2;delete patch.wxp;delete patch.mxp;delete patch.lastStudyDay;
   if(patch.streak!==undefined)patch.streak=Math.min(patch.streak,importedDays);
   delete patch.xpToday;
   return firebaseDb().runTransaction(async tx=>{const snapshot=await tx.get(ref);const previous=snapshot.data();if(!previous)throw new Error('USER_NOT_FOUND');if(previous.profileMigrationVersion>=1)return previous;
