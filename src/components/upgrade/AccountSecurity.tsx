@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Crown, KeyRound, Mail, ChevronRight, Wallet } from 'lucide-react';
+import { Crown, KeyRound, Mail, ChevronRight, Wallet, Gift } from 'lucide-react';
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -50,6 +50,11 @@ export default function AccountSecurity() {
       <Link to="/nap-tien" className="profile-row">
         <span className="profile-row-icon"><Wallet size={20} /></span>
         <span><strong>Nạp Yên</strong><small>Gói Yên dùng trong cửa hàng, gói lớn tặng thêm</small></span>
+        <ChevronRight size={18} />
+      </Link>
+      <Link to="/gioi-thieu" className="profile-row">
+        <span className="profile-row-icon"><Gift size={20} /></span>
+        <span><strong>Giới thiệu bạn bè</strong><small>Nhận hoa hồng khi bạn bè thanh toán, rút về ngân hàng</small></span>
         <ChevronRight size={18} />
       </Link>
       <div className="profile-row">

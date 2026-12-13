@@ -84,6 +84,8 @@ export const accountAvatar = (a: string | null | undefined, u?: User | null) => 
   return isDefaultAvatar(a) || (isGoogleHosted(a) && fresh && fresh !== a) ? fresh || '' : a!;
 };
 
+const REF_STORAGE_KEY = 'nihongo_ref_code';
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -590,6 +592,24 @@ const parseDbUser = (dbData: any): UserProfile => {
       unsubscribe();
     };
   }, []);
+
+  // Link giới thiệu (?ref=MÃ trên bất kỳ trang nào): nhớ mã 30 ngày đến khi đăng nhập, rồi gắn người giới thiệu.
+  // Server chỉ nhận với tài khoản mới (tạo trong 7 ngày, chưa từng có VIP / thanh toán); lỗi thì bỏ mã, mất mạng thì thử lại lần sau.
+  useEffect(() => {
+    const ref = new URLSearchParams(location.search).get('ref');
+    if (ref && /^[A-Za-z0-9]{4,12}$/.test(ref)) { try { localStorage.setItem(REF_STORAGE_KEY, JSON.stringify({ code: ref.toUpperCase(), at: Date.now() })); } catch { /* ignore */ } }
+  }, [location.search]);
+  useEffect(() => {
+    if (!user || !dbUser?.uid) return;
+    let saved: { code?: string; at?: number } | null = null;
+    try { saved = JSON.parse(localStorage.getItem(REF_STORAGE_KEY) || 'null'); } catch { /* ignore */ }
+    if (!saved?.code) return;
+    const drop = () => { try { localStorage.removeItem(REF_STORAGE_KEY); } catch { /* ignore */ } };
+    if (!saved.at || Date.now() - saved.at > 30 * 86_400_000) return drop();
+    void billing('/api/affiliate/attach', { code: saved.code }).then(r => {
+      if (r.success || !/^Không (kết nối|gắn)/.test(String(r.error || ''))) drop();
+    });
+  }, [user?.uid, dbUser?.uid, location.search]);
 
   // Proactively check ID token every 15 minutes if there is an active user
   useEffect(() => {
