@@ -16,6 +16,7 @@ import { playMilestoneChime } from './utils/audio';
 import { motion, AnimatePresence, useReducedMotion, MotionConfig } from 'motion/react';
 import { ArrowUp, Loader2, BookOpen, Layers, Compass, Languages, Menu } from 'lucide-react';
 import MobileBottomNav from './components/MobileBottomNav';
+import { ScreenRecorderResult } from './components/ScreenRecorder';
 import { calculateEarnedXp, getPlayerLevelInfo, pointReward, answerXp } from './utils/xpSystem';
 import { ANSWER_EVENT, showRewardBurst, type AnswerDetail } from './utils/answerReward';
 import { lazyWithRetry, AppErrorBoundary } from './utils/lazyWithRetry';
@@ -980,6 +981,7 @@ export default function App() {
       <Suspense fallback={null}><SupportChat /></Suspense>
       <Toasts />
       <Suspense fallback={null}><ActivityToasts /></Suspense>
+      <ScreenRecorderResult />
       <YenShop />
       <RewardBurst />
       <CommandPalette />

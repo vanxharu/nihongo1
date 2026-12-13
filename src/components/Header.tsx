@@ -24,6 +24,7 @@ import UserAvatar from './UserAvatar';
 import { getPlayerLevelInfo } from '../utils/xpSystem';
 import { BRAND_NAME } from '../constants/brand';
 import ThemeToggle from './ThemeToggle';
+import { ScreenRecorderButton } from './ScreenRecorder';
 
 import { useEscape } from '../hooks/useEscape';
 interface HeaderProps {
@@ -226,6 +227,7 @@ export default function Header({
 
           {/* Right: Quick Streak, Level & Sound Toggle */}
           <div className="flex items-center gap-1.5 shrink-0">
+            <ScreenRecorderButton />
             <ThemeToggle />
           </div>
         </header>
@@ -245,6 +247,7 @@ export default function Header({
 
       {/* Right side: Clean Stats, Audio Toggle, and User Profile Menu */}
       <div id="header-actions" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <ScreenRecorderButton />
         <ThemeToggle />
         {/* User profile button / Login button */}
         {(authStatus === 'AUTH_INITIALIZING' || loading) ? (
