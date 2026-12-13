@@ -93928,10 +93928,10 @@ function applyPurchase(user, itemId, pay = "xp", rate = 170) {
     if (coins < price) return { error: `C\u1EA7n \xA5${price}, v\xED \u0111ang c\xF3 \xA5${coins}. H\xE3y n\u1EA1p th\xEAm.` };
     pricePatch = { coins: coins - price };
   } else {
-    const points = Number(user.xpPoints) || 0;
+    const points = Number(user.xp) || 0;
     if (item.xp === null) return { error: "M\xF3n n\xE0y ch\u1EC9 mua b\u1EB1ng Y\xEAn." };
     if (points < item.xp) return { error: `C\u1EA7n ${item.xp} EXP, b\u1EA1n \u0111ang c\xF3 ${points} EXP.` };
-    pricePatch = { xpPoints: points - item.xp };
+    pricePatch = { xp: points - item.xp };
   }
   if (item.kind === "freeze") {
     const freezes = Number(user.streakFreezes) || 0;
@@ -93969,22 +93969,22 @@ var init_shop = __esm({
       { id: "hint", name: "G\u1EE3i \xFD", xp: HINT_XP, vnd: null, kind: "hint", icon: "\u{1F4A1}" },
       { id: "hint_pack", name: `G\xF3i ${HINT_PACK_SIZE} G\u1EE3i \xFD`, xp: null, vnd: 2e3, kind: "hint_pack", icon: "\u{1F4A1}" },
       // Khung avatar (vẽ bằng CSS trong brandTheme.css, theo id)
-      { id: "frame_sakura", name: "Khung Sakura", xp: 1500, vnd: 8e3, kind: "frame", icon: "\u{1F338}" },
-      { id: "frame_matcha", name: "Khung Matcha", xp: 1500, vnd: 8e3, kind: "frame", icon: "\u{1F375}" },
-      { id: "frame_night", name: "Khung \u0110\xEAm sao", xp: 2e3, vnd: 1e4, kind: "frame", icon: "\u{1F319}" },
-      { id: "frame_fire", name: "Khung L\u1EEDa chu\u1ED7i", xp: 2e3, vnd: 1e4, kind: "frame", icon: "\u{1F525}" },
-      { id: "frame_gold", name: "Khung V\xE0ng", xp: 3e3, vnd: 15e3, kind: "frame", icon: "\u{1F451}" },
+      { id: "frame_sakura", name: "Khung Sakura", xp: null, vnd: 8e3, kind: "frame", icon: "\u{1F338}" },
+      { id: "frame_matcha", name: "Khung Matcha", xp: null, vnd: 8e3, kind: "frame", icon: "\u{1F375}" },
+      { id: "frame_night", name: "Khung \u0110\xEAm sao", xp: null, vnd: 1e4, kind: "frame", icon: "\u{1F319}" },
+      { id: "frame_fire", name: "Khung L\u1EEDa chu\u1ED7i", xp: null, vnd: 1e4, kind: "frame", icon: "\u{1F525}" },
+      { id: "frame_gold", name: "Khung V\xE0ng", xp: null, vnd: 15e3, kind: "frame", icon: "\u{1F451}" },
       // Màu nhấn toàn app
-      { id: "accent_matcha", name: "M\xE0u Matcha", xp: 2e3, vnd: 1e4, kind: "accent", icon: "\u{1F7E9}" },
-      { id: "accent_ocean", name: "M\xE0u Bi\u1EC3n", xp: 2e3, vnd: 1e4, kind: "accent", icon: "\u{1F7E6}" },
-      { id: "accent_fuji", name: "M\xE0u Hoa Fuji", xp: 2e3, vnd: 1e4, kind: "accent", icon: "\u{1F7EA}" },
-      { id: "accent_mikan", name: "M\xE0u Qu\xFDt", xp: 2e3, vnd: 1e4, kind: "accent", icon: "\u{1F7E7}" },
+      { id: "accent_matcha", name: "M\xE0u Matcha", xp: null, vnd: 1e4, kind: "accent", icon: "\u{1F7E9}" },
+      { id: "accent_ocean", name: "M\xE0u Bi\u1EC3n", xp: null, vnd: 1e4, kind: "accent", icon: "\u{1F7E6}" },
+      { id: "accent_fuji", name: "M\xE0u Hoa Fuji", xp: null, vnd: 1e4, kind: "accent", icon: "\u{1F7EA}" },
+      { id: "accent_mikan", name: "M\xE0u Qu\xFDt", xp: null, vnd: 1e4, kind: "accent", icon: "\u{1F7E7}" },
       // Phụ kiện cho Poko
-      { id: "shiba_ribbon", name: "N\u01A1", xp: 1e3, vnd: 5e3, kind: "shiba", icon: "\u{1F380}" },
-      { id: "shiba_sakura", name: "Hoa anh \u0111\xE0o", xp: 1e3, vnd: 5e3, kind: "shiba", icon: "\u{1F338}" },
-      { id: "shiba_glasses", name: "K\xEDnh r\xE2m", xp: 1500, vnd: 6500, kind: "shiba", icon: "\u{1F576}\uFE0F" },
-      { id: "shiba_hat", name: "M\u0169 ph\u1EDBt", xp: 1500, vnd: 6500, kind: "shiba", icon: "\u{1F3A9}" },
-      { id: "shiba_crown", name: "V\u01B0\u01A1ng mi\u1EC7n", xp: 3e3, vnd: 8e3, kind: "shiba", icon: "\u{1F451}" }
+      { id: "shiba_ribbon", name: "N\u01A1", xp: null, vnd: 5e3, kind: "shiba", icon: "\u{1F380}" },
+      { id: "shiba_sakura", name: "Hoa anh \u0111\xE0o", xp: null, vnd: 5e3, kind: "shiba", icon: "\u{1F338}" },
+      { id: "shiba_glasses", name: "K\xEDnh r\xE2m", xp: null, vnd: 6500, kind: "shiba", icon: "\u{1F576}\uFE0F" },
+      { id: "shiba_hat", name: "M\u0169 ph\u1EDBt", xp: null, vnd: 6500, kind: "shiba", icon: "\u{1F3A9}" },
+      { id: "shiba_crown", name: "V\u01B0\u01A1ng mi\u1EC7n", xp: null, vnd: 8e3, kind: "shiba", icon: "\u{1F451}" }
     ];
     COSMETIC_SLOTS = [
       { slot: "frame", label: "Khung avatar" },
@@ -94060,6 +94060,7 @@ var init_xpSystem = __esm({
 function guardProgress(stored, incoming, today) {
   const out = {};
   const baseXp = Number(stored.xp) || 0;
+  if (typeof incoming.xpGain === "number" && Number.isFinite(incoming.xpGain)) incoming = { ...incoming, xp: baseXp + Math.max(0, incoming.xpGain) };
   const usedToday = stored.xpToday?.d === today ? Number(stored.xpToday.n) || 0 : 0;
   if (typeof incoming.xp === "number") {
     const gain = Math.min(Math.max(0, incoming.xp - baseXp), MAX_XP_PER_SAVE, Math.max(0, MAX_XP_PER_DAY - usedToday));
@@ -94083,18 +94084,22 @@ function earnedPoints(stored, accepted, today, roadmap) {
   if (rewardedLevel !== stored.yenLevel || level > rewardedLevel) out.yenLevel = Math.max(level, rewardedLevel);
   const oldStreak = computeStreak(parseDays(stored.studyDays), today);
   const newStreak = accepted.studyDays ? computeStreak(accepted.studyDays, today) : oldStreak;
-  let gain = Math.max(0, (accepted.xp ?? storedXp) - storedXp) + pointReward({ goal, levelFrom: rewardedLevel, levelTo: level, streak: newStreak > oldStreak ? newStreak : 0 });
+  let bonus = pointReward({ goal, levelFrom: rewardedLevel, levelTo: level, streak: newStreak > oldStreak ? newStreak : 0 });
   if (roadmap && stored.yenRoadmapDay !== today) {
-    gain += roadmapReward(roadmap.checkpoint);
+    bonus += roadmapReward(roadmap.checkpoint);
     out.yenRoadmapDay = today;
   }
-  if (gain) out.xpPoints = (Number(stored.xpPoints) || 0) + gain;
+  if (bonus) out.xp = Math.min(1e7, (accepted.xp ?? storedXp) + bonus);
   return out;
 }
 function migrateWallet(stored, ledgerSumYen) {
   const coins = Math.max(0, Number(stored.coins) || 0);
   const paid = Math.min(coins, Math.max(0, Math.round(ledgerSumYen) || 0));
-  return { coins: paid, xpPoints: (Number(stored.xpPoints) || 0) + (coins - paid) * LEGACY_YEN_TO_POINTS, walletV2: true };
+  return { coins: paid, xp: Math.min(1e7, (Number(stored.xp) || 0) + (coins - paid) * LEGACY_YEN_TO_POINTS), walletV2: true };
+}
+function mergeExp(stored) {
+  const xp = Math.min(1e7, Math.max(0, Number(stored.xp) || 0) + Math.max(0, Number(stored.xpPoints) || 0));
+  return { xp, xpPoints: 0, yenLevel: Math.max(Number(stored.yenLevel) || 0, getPlayerLevelInfo(xp).level), expMerged: true };
 }
 function newRoadmapDay(before, after) {
   const done = new Set(before?.completedDays || []);
@@ -94208,6 +94213,7 @@ async function getOrCreateUser(uid, email, emailVerified = false) {
   const current = (await ref.get()).data();
   if (current && !current.memberCode) current.memberCode = await ensureMemberCode(uid);
   if (current && !current.walletV2) Object.assign(current, await migrateUserWallet(uid).catch(() => ({})));
+  if (current && !current.expMerged) Object.assign(current, await mergeUserExp(uid).catch(() => ({})));
   if (current && !(isBootstrapAdmin(normalized, emailVerified) && current.role !== "admin")) return current;
   return firebaseDb().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
@@ -94222,7 +94228,7 @@ async function getOrCreateUser(uid, email, emailVerified = false) {
     const today = vnDate();
     const memberCode = await freeMemberCode(tx);
     tx.set(memberCodes().doc(memberCode), { uid });
-    const value = { id: uid, uid, memberCode, email: normalized, username: normalized.split("@")[0].replace(/[^a-z0-9_]/g, ""), name: normalized.split("@")[0] || "H\u1ECDc vi\xEAn JLPT", avatar: "", targetLevel: "N4", xp: 0, streak: 0, coins: 0, lastActiveDate: today, studyDays: JSON.stringify([today]), completedLessons: "[]", vocabStatus: "{}", grammarStatus: "{}", kanjiStatus: "{}", dailyTestResults: "[]", role: isBootstrapAdmin(normalized, emailVerified) ? "admin" : "user", isVip: false, createdAt: (/* @__PURE__ */ new Date()).toISOString(), profileMigrationVersion: 0 };
+    const value = { id: uid, uid, memberCode, email: normalized, username: normalized.split("@")[0].replace(/[^a-z0-9_]/g, ""), name: normalized.split("@")[0] || "H\u1ECDc vi\xEAn JLPT", avatar: "", targetLevel: "N4", xp: 0, streak: 0, coins: 0, walletV2: true, expMerged: true, lastActiveDate: today, studyDays: JSON.stringify([today]), completedLessons: "[]", vocabStatus: "{}", grammarStatus: "{}", kanjiStatus: "{}", dailyTestResults: "[]", role: isBootstrapAdmin(normalized, emailVerified) ? "admin" : "user", isVip: false, createdAt: (/* @__PURE__ */ new Date()).toISOString(), profileMigrationVersion: 0 };
     tx.create(ref, value);
     return value;
   });
@@ -94259,6 +94265,16 @@ async function migrateUserWallet(uid) {
     const rows = await tx.get(firebaseDb().collection("wallet_tx").where("uid", "==", uid));
     const sum = rows.docs.reduce((a, d) => a + (Number(d.data().amountYen) || 0), 0);
     const patch = migrateWallet(u, sum);
+    tx.update(ref, patch);
+    return { ...u, ...patch };
+  });
+}
+async function mergeUserExp(uid) {
+  const ref = collection().doc(uid);
+  return firebaseDb().runTransaction(async (tx) => {
+    const u = (await tx.get(ref)).data();
+    if (!u || u.expMerged) return u || {};
+    const patch = mergeExp(u);
     tx.update(ref, patch);
     return { ...u, ...patch };
   });
@@ -94458,7 +94474,7 @@ function userLines(u) {
     "Tr\xECnh \u0111\u1ED9": u.targetLevel,
     VIP: u.isVip ? `c\xF3, \u0111\u1EBFn ${u.vipUntil === LIFETIME || !u.vipUntil ? "tr\u1ECDn \u0111\u1EDDi" : new Date(u.vipUntil).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}` : "kh\xF4ng",
     "V\xED (\xA5)": u.coins !== void 0 ? Number(u.coins) || 0 : void 0,
-    XP: u.xp,
+    EXP: u.xp,
     "Chu\u1ED7i": u.streak !== void 0 ? `${u.streak} ng\xE0y` : void 0,
     "T\u1ED5ng ng\xE0y h\u1ECDc": days,
     "Ng\xE0y t\u1EA1o TK": u.createdAt ? vnNow(new Date(u.createdAt)) : void 0
@@ -97437,7 +97453,7 @@ function publicName(u) {
 var users = () => firebaseDb().collection("app_users");
 var FIRST_WEEK = "2026-W50";
 var FIRST_MONTH = "2026-12";
-var rewardText = (kind, rank) => kind === "week" ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP kh\u1EA3 d\u1EE5ng` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ng\xE0y VIP`;
+var rewardText = (kind, rank) => kind === "week" ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ng\xE0y VIP`;
 function settledLines(settled) {
   const out = {};
   for (const p of settled) {
@@ -97517,7 +97533,7 @@ async function settleLeaderboardRewards(today = vnDate()) {
         const w = winners[i];
         const reward = kind === "week" ? { points: WEEK_REWARD_POINTS[w.rank - 1] } : { vipDays: MONTH_REWARD_VIP_DAYS[w.rank - 1] };
         const patch = { rankReward: { kind, period, rank: w.rank, ...reward, at: (/* @__PURE__ */ new Date()).toISOString(), seen: false } };
-        if ("points" in reward) patch.xpPoints = (Number(u.xpPoints) || 0) + reward.points;
+        if ("points" in reward) patch.xp = Math.min(1e7, (Number(u.xp) || 0) + reward.points);
         else if (u.vipUntil !== LIFETIME || !u.isVip) {
           patch.vipUntil = extendVip(u, reward.vipDays);
           patch.isVip = true;
@@ -105368,6 +105384,7 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
       name,
       targetLevel,
       xp,
+      xpGain,
       studyDays,
       streakFreezes,
       completedLessons,
@@ -105382,7 +105399,7 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
     const avatar = await inlineGooglePhoto(req.body.avatar) ?? req.body.avatar;
     const badNum = (v) => v !== void 0 && v !== null && (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1e7);
     const tooBig = (v) => v !== void 0 && JSON.stringify(v).length > 1e6;
-    if (badNum(xp) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || myWords !== void 0 && !Array.isArray(myWords)) {
+    if (badNum(xp) || badNum(xpGain) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || myWords !== void 0 && !Array.isArray(myWords)) {
       return res.status(400).json({ success: false, error: "Invalid profile data" });
     }
     let username;
@@ -105396,7 +105413,7 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
     try {
       const today = vnDate();
       const updatedUser = await updateUserProfile(dbUser.uid, (current) => {
-        const guarded = guardProgress(current, { xp, studyDays }, today);
+        const guarded = guardProgress(current, { xp, xpGain, studyDays }, today);
         return {
           ...guarded,
           ...earnedPoints(current, guarded, today, roadmapDone),
@@ -105552,7 +105569,7 @@ app.post("/api/admin/users/update", requireAuth, requireAdmin, async (req, res) 
       return res.status(400).json({ error: "uid is required" });
     }
     const updated = await updateUserProfile(uid, { role, xp, coins, streak, name, isVip, ...avatar === "" && { avatar: "" } }, true);
-    const changes = Object.fromEntries(Object.entries({ "Quy\u1EC1n": role, XP: xp, "V\xED (\xA5)": coins, "Chu\u1ED7i": streak, "T\xEAn": name, VIP: isVip, "Xo\xE1 \u1EA3nh": avatar === "" ? "c\xF3" : void 0 }).filter(([, v]) => v !== void 0));
+    const changes = Object.fromEntries(Object.entries({ "Quy\u1EC1n": role, EXP: xp, "V\xED (\xA5)": coins, "Chu\u1ED7i": streak, "T\xEAn": name, VIP: isVip, "Xo\xE1 \u1EA3nh": avatar === "" ? "c\xF3" : void 0 }).filter(([, v]) => v !== void 0));
     await notifyAdmin("\u{1F6E0}\uFE0F Admin s\u1EEDa h\u1ED3 s\u01A1 h\u1ECDc vi\xEAn", { Admin: req.user?.email, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [`\u0110\u1EB7t ${k}`, String(v)])) }, userLines(updated));
     res.json({ success: true, user: updated });
   } catch (error) {
