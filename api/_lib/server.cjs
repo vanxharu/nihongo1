@@ -94899,6 +94899,17 @@ function publicName(u) {
 
 // src/server/leaderboard.ts
 var users = () => firebaseDb().collection("app_users");
+var FIRST_WEEK = "2026-W50";
+var FIRST_MONTH = "2026-12";
+var rewardText = (kind, rank) => kind === "week" ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP kh\u1EA3 d\u1EE5ng` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ng\xE0y VIP`;
+function settledLines(settled) {
+  const out = {};
+  for (const p of settled) {
+    const title = `${p.kind === "week" ? "Tu\u1EA7n" : "Th\xE1ng"} ${p.period}`;
+    out[title] = p.winners.length ? "\n" + p.winners.map((w) => `#${w.rank} ${w.name}${w.email ? ` (${w.email})` : ""}: ${w.score.toLocaleString("vi-VN")} EXP \u2192 ${w.reward}`).join("\n") : "kh\xF4ng c\xF3 ai c\xF3 \u0111i\u1EC3m, kh\xF4ng ph\xE1t th\u01B0\u1EDFng";
+  }
+  return out;
+}
 var TOP = 50;
 var FIELDS = ["uid", "email", "name", "avatar", "targetLevel", "xp", "streak", "isVip", "wxp", "mxp", "lastStudyDay", "lastSeenAt", "hideFromLeaderboard"];
 function boardField(tab, day = vnDate()) {
@@ -94955,14 +94966,15 @@ async function settleLeaderboardRewards(today = vnDate()) {
   const done = [];
   for (const kind of ["week", "month"]) {
     const period = kind === "week" ? previousWeekKey(today) : previousMonthKey(today);
+    if (period < (kind === "week" ? FIRST_WEEK : FIRST_MONTH)) continue;
     const ref = firebaseDb().collection("leaderboard_rewards").doc(`${kind}-${period}`);
     if ((await ref.get()).exists) continue;
     const dayInPeriod = kind === "week" ? addDays(today, -7) : addDays(`${monthKey(today)}-01`, -1);
-    const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u) }));
+    const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || "", reward: rewardText(kind, i + 1) }));
     const claimed = await firebaseDb().runTransaction(async (tx) => {
       if ((await tx.get(ref)).exists) return false;
       const snaps = await Promise.all(winners.map((w) => tx.get(users().doc(w.uid))));
-      tx.create(ref, { kind, period, winners, at: (/* @__PURE__ */ new Date()).toISOString() });
+      tx.create(ref, { kind, period, winners: winners.map(({ email, ...w }) => w), at: (/* @__PURE__ */ new Date()).toISOString() });
       snaps.forEach((s, i) => {
         const u = s.data();
         if (!u) return;
@@ -94979,7 +94991,7 @@ async function settleLeaderboardRewards(today = vnDate()) {
       });
       return true;
     });
-    if (claimed) done.push(`${kind}-${period}`);
+    if (claimed) done.push({ id: `${kind}-${period}`, kind, period, winners });
   }
   if (done.length) clearLeaderboardCache();
   return done;
@@ -97558,8 +97570,8 @@ function registerMailEvents(app2, wordLabel) {
     try {
       const settled = await settleLeaderboardRewards();
       if (settled.length) {
-        out.leaderboard = settled;
-        await notifyAdmin("\u{1F3C6} \u0110\xE3 ph\xE1t th\u01B0\u1EDFng b\u1EA3ng x\u1EBFp h\u1EA1ng", { "K\u1EF3": settled.join(", ") });
+        out.leaderboard = settled.map((p) => p.id);
+        await notifyAdmin("\u{1F3C6} \u0110\xE3 ph\xE1t th\u01B0\u1EDFng b\u1EA3ng x\u1EBFp h\u1EA1ng", settledLines(settled));
       }
     } catch (e) {
       out.leaderboard = { error: String(e?.message || e).slice(0, 120) };
