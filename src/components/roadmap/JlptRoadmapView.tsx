@@ -22,7 +22,6 @@ import JourneyTrail from "./JourneyTrail";
 import { showLearningFeedback } from "../../utils/learningMotion";
 import { roadmapReward } from "../../utils/xpSystem";
 import { toast } from "../ui/Toasts";
-import { useMoney } from "../../utils/money";
 
 interface JlptRoadmapViewProps {
   userProfile: UserProfile;
@@ -43,7 +42,6 @@ export default function JlptRoadmapView({
   updateProfile,
 }: JlptRoadmapViewProps) {
   const { user } = useAuth();
-  const money = useMoney();
   const [guestPlan, setGuestPlan] = useState(readGuestRoadmap);
   const saved = user ? userProfile.studyRoadmap : guestPlan;
   const activeLevel = saved?.targetLevel || userProfile.targetLevel || "N5";
@@ -105,8 +103,6 @@ export default function JlptRoadmapView({
             ...new Set([...(userProfile.studyDays || []), today()]),
           ];
           fields.lastActiveDate = today();
-          // shortcut: đặt lại kế hoạch rồi làm lại ngày cũ vẫn được thưởng lại; chặn theo ngày đã thưởng nếu bị lạm dụng.
-          fields.coins = (userProfile.coins || 0) + roadmapReward(selected.checkpoint);
         }
         // Self-reported study completion is not a test score and does not award test XP.
         await updateProfile(fields);
@@ -166,7 +162,7 @@ export default function JlptRoadmapView({
     if (complete || saving || preview) return;
     if (await persist(completeRoadmapDay(plan, selected.day), true)) {
       setCelebrate(true);
-      if (user) toast(`+${money.format(roadmapReward(selected.checkpoint))} thưởng lộ trình 💴`);
+      if (user) toast(`+${roadmapReward(selected.checkpoint)} EXP thưởng lộ trình ✨`);
       window.dispatchEvent(new Event('app-celebrate'));
       showLearningFeedback("milestone");
     }

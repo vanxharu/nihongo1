@@ -56,7 +56,7 @@ interface AuthContextType {
   syncProfile: () => Promise<void>;
   updateDbProfile: (updatedFields: Partial<UserProfile>) => Promise<UserProfile | null>;
   /** Mua món trong cửa hàng Yên (hoặc mặc/tháo khi có equip); trả về lỗi, null nếu xong. */
-  shop: (item: string, equip?: string) => Promise<string | null>;
+  shop: (item: string, equip?: string, pay?: 'xp' | 'yen') => Promise<string | null>;
   /** Gọi API ví / VIP (có token); trả về dữ liệu, cập nhật số dư và VIP khi server gửi user. */
   billing: (path: string, body?: unknown) => Promise<any>;
 }
@@ -155,6 +155,8 @@ const parseDbUser = (dbData: any): UserProfile => {
       xp: dbData.xp !== null && dbData.xp !== undefined ? dbData.xp : 0,
       streak: dbData.streak !== null && dbData.streak !== undefined ? dbData.streak : 0,
       coins: dbData.coins !== null && dbData.coins !== undefined ? dbData.coins : 0,
+      xpPoints: Number(dbData.xpPoints) || 0,
+      hints: Number(dbData.hints) || 0,
       streakFreezes: Number(dbData.streakFreezes) || 0,
       ownedItems: Array.isArray(dbData.ownedItems) ? dbData.ownedItems : [],
       equipped: dbData.equipped && typeof dbData.equipped === 'object' ? dbData.equipped : {},
@@ -193,16 +195,16 @@ const parseDbUser = (dbData: any): UserProfile => {
     return parsed;
   };
 
-  const shop = async (item: string, equip?: string): Promise<string | null> => {
+  const shop = async (item: string, equip?: string, pay: 'xp' | 'yen' = 'xp'): Promise<string | null> => {
     if (!auth.currentUser) return 'Đăng nhập để dùng cửa hàng.';
     try {
       const idToken = await auth.currentUser.getIdToken();
-      const r = await fetch('/api/user/shop/buy', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ item, equip }) });
+      const r = await fetch('/api/user/shop/buy', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ item, equip, pay }) });
       const data = await r.json().catch(() => ({}));
       if (!r.ok || !data.user) return data.error || 'Không mua được, thử lại sau.';
-      const { coins, streakFreezes, ownedItems, equipped } = parseDbUser(data.user);
+      const { coins, xpPoints, hints, streakFreezes, ownedItems, equipped } = parseDbUser(data.user);
       ++profileSeqRef.current; // một lần lưu hồ sơ cũ hơn không được ghi đè số dư mới
-      setDbUser(prev => { if (!prev) return prev; const next = { ...prev, coins, streakFreezes, ownedItems, equipped }; localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next)); return next; });
+      setDbUser(prev => { if (!prev) return prev; const next = { ...prev, coins, xpPoints, hints, streakFreezes, ownedItems, equipped }; localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next)); return next; });
       return null;
     } catch { return 'Mất kết nối, thử lại sau.'; }
   };
@@ -250,8 +252,8 @@ const parseDbUser = (dbData: any): UserProfile => {
         const data = await response.json();
         if (data.success && data.user) {
           const server = parseDbUser(data.user);
-          // Số dư Yên luôn lấy theo máy chủ (máy chủ tự tính thưởng, bỏ qua coins gửi lên).
-          const parsed = { ...server, ...(chosenTargetRef.current && { targetLevel: chosenTargetRef.current as any }), ...updatedFields, coins: server.coins };
+          // Số dư Yên, EXP khả dụng và lượt Gợi ý luôn lấy theo máy chủ (client không gửi được).
+          const parsed = { ...server, ...(chosenTargetRef.current && { targetLevel: chosenTargetRef.current as any }), ...updatedFields, coins: server.coins, xpPoints: server.xpPoints, hints: server.hints };
           if (seq !== profileSeqRef.current) return parsed;
           setDbUser(parsed);
           localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(parsed));

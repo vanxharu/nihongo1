@@ -1,42 +1,48 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { SHOP_ITEMS, COSMETIC_SLOTS, MAX_STREAK_FREEZES, HINT_PRICE, CosmeticSlot } from '../../data/shop';
+import { SHOP_ITEMS, COSMETIC_SLOTS, MAX_STREAK_FREEZES, HINT_XP, itemYen, type CosmeticSlot, type ShopItem, type PayWith } from '../../data/shop';
 import { useMoney, setCurrency } from '../../utils/money';
 import { toast } from '../ui/Toasts';
 
 export const openShop = () => window.dispatchEvent(new Event('nihongo:open-shop'));
 
-/** Nút số dư gọn: bấm mở cửa hàng. */
-export function WalletChip({ yen, className = '' }: { yen: number; className?: string }) {
+/** Nút số dư gọn (Yên nạp + EXP khả dụng): bấm mở cửa hàng. */
+export function WalletChip({ yen, points, className = '' }: { yen: number; points?: number; className?: string }) {
   const { format } = useMoney();
   return (
     <button type="button" onClick={openShop} title="Cửa hàng" className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold cursor-pointer ${className}`}
       style={{ background: 'rgba(52,211,153,0.12)', color: '#6ee7b7' }}>
-      💴 {format(yen || 0)}
+      💴 {format(yen || 0)}{points !== undefined && <span style={{ color: '#a5b4fc' }}> · ✨ {points.toLocaleString('vi-VN')} EXP</span>}
     </button>
   );
 }
 
-/** Nút gợi ý tốn Yên: trừ tiền trên server rồi mới gọi onUse. Khách chưa đăng nhập không thấy nút. */
+/**
+ * Nút gợi ý: dùng lượt trong gói đã mua, nếu hết thì trả 50 EXP khả dụng; không đủ thì mở cửa hàng để mua gói bằng Yên.
+ * Máy chủ trừ trước rồi mới gọi onUse. Khách chưa đăng nhập không thấy nút.
+ */
 export function HintButton({ onUse, disabled, label = 'Gợi ý', className = 'inline-flex items-center gap-1 text-slate-400 hover:text-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed' }: { onUse: () => void; disabled?: boolean; label?: string; className?: string }) {
   const { dbUser, shop } = useAuth();
-  const { format } = useMoney();
   const [busy, setBusy] = useState(false);
   if (!dbUser) return null;
-  const poor = (dbUser.coins || 0) < HINT_PRICE;
+  const hints = dbUser.hints || 0, points = dbUser.xpPoints || 0;
+  const item = hints > 0 ? 'hint_use' : points >= HINT_XP ? 'hint' : '';
   return (
-    <button type="button" disabled={disabled || busy || poor} title={poor ? `Cần ${format(HINT_PRICE)}` : undefined} className={className}
-      onClick={async () => { setBusy(true); const err = await shop('hint'); setBusy(false); if (err) toast(err); else onUse(); }}>
-      💡 {label} · {format(HINT_PRICE)}
+    <button type="button" disabled={disabled || busy} title={item ? undefined : `Cần ${HINT_XP} EXP hoặc mua gói Gợi ý`} className={className}
+      onClick={async () => {
+        if (!item) { toast(`Cần ${HINT_XP} EXP hoặc gói Gợi ý: mở cửa hàng`); openShop(); return; }
+        setBusy(true); const err = await shop(item); setBusy(false); if (err) toast(err); else onUse();
+      }}>
+      💡 {label} · {hints > 0 ? `còn ${hints} lượt` : `${HINT_XP} EXP`}
     </button>
   );
 }
 
-/** Cửa hàng Yên: đóng băng chuỗi và đồ trang trí. Mở bằng sự kiện 'nihongo:open-shop'. */
+/** Cửa hàng: mỗi món mua bằng EXP khả dụng hoặc Yên nạp (giá ₫ quy ra Yên theo tỉ giá). Mở bằng sự kiện 'nihongo:open-shop'. */
 export default function YenShop() {
   const { dbUser, shop } = useAuth();
-  const { currency, format } = useMoney();
+  const { currency, format, rate } = useMoney();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<CosmeticSlot>('frame');
   const [busy, setBusy] = useState('');
@@ -47,15 +53,27 @@ export default function YenShop() {
   }, []);
   if (!open) return null;
 
-  const coins = dbUser?.coins || 0, freezes = dbUser?.streakFreezes || 0;
+  const coins = dbUser?.coins || 0, points = dbUser?.xpPoints || 0, freezes = dbUser?.streakFreezes || 0, hints = dbUser?.hints || 0;
   const owned = dbUser?.ownedItems || [], equipped = dbUser?.equipped || {};
-  const run = async (id: string, equip?: string, done?: string) => {
-    setBusy(id + (equip ?? ''));
-    const err = await shop(id, equip);
+  const run = async (id: string, equip?: string, done?: string, pay?: PayWith) => {
+    setBusy(id + (equip ?? '') + (pay ?? ''));
+    const err = await shop(id, equip, pay);
     setBusy('');
     toast(err || done || 'Đã mua ✓');
   };
-  const freeze = SHOP_ITEMS.find(i => i.kind === 'freeze')!;
+  const byId = (id: string) => SHOP_ITEMS.find(i => i.id === id)!;
+  const yenOf = (item: ShopItem) => itemYen(item, rate);
+  /** Hai nút giá: EXP và Yên (món nào không bán theo cách đó thì không có nút). */
+  const PriceButtons = ({ item, blocked }: { item: ShopItem; blocked?: boolean }) => (
+    <div className="flex gap-1 justify-center flex-wrap">
+      {item.xp !== null && <button type="button" disabled={!dbUser || !!busy || blocked || points < item.xp} onClick={e => { e.stopPropagation(); run(item.id, undefined, undefined, 'xp'); }}
+        className="px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" style={{ background: '#6366f1', color: '#fff' }}>✨ {item.xp.toLocaleString('vi-VN')}</button>}
+      {item.vnd !== null && <button type="button" disabled={!dbUser || !!busy || blocked || coins < (yenOf(item) ?? Infinity)} onClick={e => { e.stopPropagation(); run(item.id, undefined, undefined, 'yen'); }}
+        title={`${item.vnd.toLocaleString('vi-VN')} ₫`}
+        className="px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" style={{ background: 'var(--ui-primary)', color: 'var(--ui-on-primary)' }}>💴 {format(yenOf(item)!)}</button>}
+    </div>
+  );
+  const freeze = byId('streak_freeze'), pack = byId('hint_pack');
 
   return (
     <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setOpen(false)}>
@@ -63,7 +81,7 @@ export default function YenShop() {
         className="w-full sm:max-w-md max-h-[85vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-4 space-y-3"
         style={{ background: 'var(--ui-surface)', color: 'var(--ui-ink)', border: '1px solid var(--ui-line)' }}>
         <div className="flex items-center gap-2">
-          <h2 className="text-base font-black flex-1">Cửa hàng · <span style={{ color: 'var(--ui-success)' }}>{format(coins)}</span></h2>
+          <h2 className="text-base font-black flex-1">Cửa hàng</h2>
           <div className="flex rounded-lg overflow-hidden text-[11px] font-bold" style={{ border: '1px solid var(--ui-line)' }}>
             {(['JPY', 'VND'] as const).map(c => (
               <button key={c} type="button" onClick={() => setCurrency(c)} className="px-2 py-1 cursor-pointer"
@@ -72,19 +90,30 @@ export default function YenShop() {
           </div>
           <button type="button" aria-label="Đóng" onClick={() => setOpen(false)} className="p-1 cursor-pointer" style={{ color: 'var(--ui-muted)' }}><X size={18} /></button>
         </div>
-        {!dbUser && <p className="text-xs" style={{ color: 'var(--ui-muted)' }}>Đăng nhập để kiếm và tiêu tiền.</p>}
-        <p className="text-[11px]" style={{ color: 'var(--ui-muted)' }}>Kiếm tiền: đủ 50 XP/ngày {format(100)} · lên cấp {format(300)} · chuỗi 7 ngày {format(500)} · chuỗi 30 ngày {format(2000)}</p>
-
-        <div className="flex items-center gap-3 p-3 rounded-xl" style={{ background: 'var(--ui-soft)' }}>
-          <span className="text-2xl">{freeze.icon}</span>
-          <div className="flex-1 min-w-0">
-            <div className="text-sm font-bold">{freeze.name} <span className="font-normal text-xs" style={{ color: 'var(--ui-muted)' }}>{freezes}/{MAX_STREAK_FREEZES}</span></div>
-            <div className="text-[11px]" style={{ color: 'var(--ui-muted)' }}>Tự giữ chuỗi khi bạn lỡ 1 ngày.</div>
+        <div className="grid grid-cols-2 gap-2 text-center">
+          <div className="p-2 rounded-xl" style={{ background: 'var(--ui-soft)' }}>
+            <div className="text-[10px] font-bold" style={{ color: 'var(--ui-muted)' }}>EXP khả dụng</div>
+            <div className="text-sm font-black" style={{ color: '#6366f1' }}>✨ {points.toLocaleString('vi-VN')}</div>
           </div>
-          <button type="button" disabled={!dbUser || !!busy || freezes >= MAX_STREAK_FREEZES || coins < freeze.price} onClick={() => run(freeze.id)}
-            className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{ background: 'var(--ui-primary)', color: 'var(--ui-on-primary)' }}>{format(freeze.price)}</button>
+          <div className="p-2 rounded-xl" style={{ background: 'var(--ui-soft)' }}>
+            <div className="text-[10px] font-bold" style={{ color: 'var(--ui-muted)' }}>Ví Yên (nạp)</div>
+            <div className="text-sm font-black" style={{ color: 'var(--ui-success)' }}>💴 {format(coins)}</div>
+          </div>
         </div>
+        {!dbUser && <p className="text-xs" style={{ color: 'var(--ui-muted)' }}>Đăng nhập để dùng cửa hàng.</p>}
+        <p className="text-[11px]" style={{ color: 'var(--ui-muted)' }}>Kiếm EXP: mỗi câu trắc nghiệm đúng +10 (level càng cao càng nhiều, tối đa +20) · combo 5 câu +5 · lên cấp +20 × cấp mới. Mua EXP không làm giảm level. Yên chỉ có khi nạp tiền.</p>
+
+        {[{ item: freeze, sub: `Tự giữ chuỗi khi bạn lỡ 1 ngày. Đang có ${freezes}/${MAX_STREAK_FREEZES}.`, blocked: freezes >= MAX_STREAK_FREEZES },
+          { item: pack, sub: `Dùng cho nút 💡 trong bài tập. Đang có ${hints} lượt (hoặc trả ${HINT_XP} EXP mỗi lần).` }].map(({ item, sub, blocked }) => (
+          <div key={item.id} className="flex items-center gap-3 p-3 rounded-xl" style={{ background: 'var(--ui-soft)' }}>
+            <span className="text-2xl">{item.icon}</span>
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-bold">{item.name}</div>
+              <div className="text-[11px]" style={{ color: 'var(--ui-muted)' }}>{sub}</div>
+            </div>
+            <PriceButtons item={item} blocked={blocked} />
+          </div>
+        ))}
 
         <div className="flex gap-1 p-0.5 rounded-lg text-xs font-bold" style={{ background: 'var(--ui-soft)' }}>
           {COSMETIC_SLOTS.map(s => (
@@ -92,18 +121,19 @@ export default function YenShop() {
               style={tab === s.slot ? { background: 'var(--ui-surface)', color: 'var(--ui-primary)' } : { color: 'var(--ui-muted)' }}>{s.label}</button>
           ))}
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {SHOP_ITEMS.filter(i => i.kind === tab).map(item => {
             const has = owned.includes(item.id), on = equipped[tab] === item.id;
             return (
-              <button key={item.id} type="button" disabled={!dbUser || !!busy || (!has && coins < item.price)}
-                onClick={() => has ? run(on ? '' : item.id, tab, on ? 'Đã tháo' : 'Đã dùng ✓') : run(item.id)}
-                className={`yen-preview-${item.id} p-2 rounded-xl text-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed`}
+              <div key={item.id} className={`yen-preview-${item.id} p-2 rounded-xl text-center space-y-1`}
                 style={{ background: 'var(--ui-soft)', border: `2px solid ${on ? 'var(--ui-primary)' : 'transparent'}` }}>
                 <div className="text-2xl">{item.icon}</div>
                 <div className="text-[11px] font-bold truncate">{item.name}</div>
-                <div className="text-[10px]" style={{ color: on ? 'var(--ui-primary)' : 'var(--ui-muted)' }}>{on ? 'Đang dùng' : has ? 'Dùng' : format(item.price)}</div>
-              </button>
+                {has
+                  ? <button type="button" disabled={!!busy} onClick={() => run(on ? '' : item.id, tab, on ? 'Đã tháo' : 'Đã dùng ✓')}
+                      className="px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40" style={{ color: on ? 'var(--ui-primary)' : 'var(--ui-ink)', border: '1px solid var(--ui-line)' }}>{on ? 'Đang dùng · Tháo' : 'Dùng'}</button>
+                  : <PriceButtons item={item} />}
+              </div>
             );
           })}
         </div>

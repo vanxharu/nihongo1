@@ -1,5 +1,5 @@
 import { addDays, computeStreak } from '../utils/streak';
-import { getPlayerLevelInfo, coinReward, roadmapReward } from '../utils/xpSystem';
+import { getPlayerLevelInfo, pointReward, roadmapReward } from '../utils/xpSystem';
 
 // The client reports XP, coins and study days; the server only accepts believable changes so the
 // leaderboard and streak cannot be set by editing requests. Decreases (e.g. a progress reset) pass.
@@ -30,29 +30,43 @@ export function guardProgress(
 }
 
 /**
- * Yên (ví, có thể nạp bằng tiền thật) chỉ do máy chủ cộng: client không được gửi số dư.
- * Thưởng theo mốc, tính từ hồ sơ đã lưu và phần tiến độ vừa được guardProgress chấp nhận:
- * đủ 50 XP/ngày, lên cấp (mỗi cấp chỉ một lần, kể cả sau khi đặt lại tiến độ), chuỗi tròn 7/30 ngày,
- * và một ngày lộ trình mới hoàn thành (tối đa một lần mỗi ngày).
+ * EXP khả dụng (xpPoints, tiêu trong cửa hàng) chỉ do máy chủ cộng: mọi XP vừa được guardProgress chấp nhận,
+ * cộng thưởng mốc (đủ 50 XP/ngày, cấp mới — mỗi cấp chỉ một lần kể cả sau khi đặt lại tiến độ, chuỗi tròn 7/30 ngày,
+ * một ngày lộ trình mới hoàn thành, tối đa một lần mỗi ngày). Tổng XP (level) không bao giờ bị trừ khi mua đồ.
+ * Học bài không còn thưởng Yên: Yên (coins) chỉ có khi nạp tiền.
  */
-export function earnedYen(
-  stored: { xp?: number; coins?: number; studyDays?: unknown; xpToday?: { d?: string; n?: number }; yenLevel?: number; yenRoadmapDay?: string },
+export function earnedPoints(
+  stored: { xp?: number; xpPoints?: number; studyDays?: unknown; xpToday?: { d?: string; n?: number }; yenLevel?: number; yenRoadmapDay?: string },
   accepted: { xp?: number; studyDays?: string[]; xpToday?: { d: string; n: number } },
   today: string,
   roadmap?: { checkpoint: boolean } | null,
 ) {
-  const out: { coins?: number; yenLevel?: number; yenRoadmapDay?: string } = {};
+  const out: { xpPoints?: number; yenLevel?: number; yenRoadmapDay?: string } = {};
+  const storedXp = Number(stored.xp) || 0;
   const before = stored.xpToday?.d === today ? Number(stored.xpToday.n) || 0 : 0;
   const goal = before < 50 && (accepted.xpToday?.n ?? before) >= 50;
-  const rewardedLevel = Math.max(Number(stored.yenLevel) || 0, getPlayerLevelInfo(Number(stored.xp) || 0).level);
-  const level = getPlayerLevelInfo(accepted.xp ?? (Number(stored.xp) || 0)).level;
+  const rewardedLevel = Math.max(Number(stored.yenLevel) || 0, getPlayerLevelInfo(storedXp).level);
+  const level = getPlayerLevelInfo(accepted.xp ?? storedXp).level;
   if (rewardedLevel !== stored.yenLevel || level > rewardedLevel) out.yenLevel = Math.max(level, rewardedLevel);
   const oldStreak = computeStreak(parseDays(stored.studyDays), today);
   const newStreak = accepted.studyDays ? computeStreak(accepted.studyDays, today) : oldStreak;
-  let gain = coinReward({ goal, levelUp: level > rewardedLevel, streak: newStreak > oldStreak ? newStreak : 0 });
+  let gain = Math.max(0, (accepted.xp ?? storedXp) - storedXp)
+    + pointReward({ goal, levelFrom: rewardedLevel, levelTo: level, streak: newStreak > oldStreak ? newStreak : 0 });
   if (roadmap && stored.yenRoadmapDay !== today) { gain += roadmapReward(roadmap.checkpoint); out.yenRoadmapDay = today; }
-  if (gain) out.coins = (Number(stored.coins) || 0) + gain;
+  if (gain) out.xpPoints = (Number(stored.xpPoints) || 0) + gain;
   return out;
+}
+
+/** Ví cũ: Yên thưởng (không đến từ nạp tiền) đổi sang EXP khả dụng theo tỉ lệ này khi chuyển sang ví mới. */
+export const LEGACY_YEN_TO_POINTS = 5;
+/**
+ * Chuyển ví một lần: paidYen = tổng các giao dịch trong sổ ví (nạp +, mua VIP −, admin ±), kẹp trong [0, coins].
+ * Phần còn lại là Yên thưởng cũ, đổi sang EXP khả dụng. Không có sổ thì coi toàn bộ là Yên thưởng.
+ */
+export function migrateWallet(stored: { coins?: number; xpPoints?: number }, ledgerSumYen: number) {
+  const coins = Math.max(0, Number(stored.coins) || 0);
+  const paid = Math.min(coins, Math.max(0, Math.round(ledgerSumYen) || 0));
+  return { coins: paid, xpPoints: (Number(stored.xpPoints) || 0) + (coins - paid) * LEGACY_YEN_TO_POINTS, walletV2: true };
 }
 
 /** Ngày lộ trình vừa hoàn thành lần đầu (so với bản đã lưu); checkpoint = ngày cuối một trong 6 chặng. */

@@ -4,6 +4,7 @@ import type { JLPTLevel } from '../../types';
 import { dailyExercises, EXERCISE_TYPES, exerciseText } from '../../data/roadmapExercises';
 import { speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 import { showLearningFeedback } from '../../utils/learningMotion';
+import { rewardAnswer } from '../../utils/answerReward';
 import './classroom.css';
 const sections = { 'moji-goi': '文字・語彙 · Từ vựng', bunpou: '文法 · Ngữ pháp', dokkai: '読解 · Đọc hiểu', choukai: '聴解 · Nghe hiểu' };
 export default function RoadmapClassroom({ level, day, storageKey, onComplete }: {
@@ -56,7 +57,7 @@ export default function RoadmapClassroom({ level, day, storageKey, onComplete }:
         notified.current = false; }, [graded, onComplete]);
     useEffect(() => { const audio = audioRef.current; setPlaying(false); setAudioFailed(false); setAudioMessage(''); return () => { audio?.pause(); stopJapaneseSpeech(); }; }, [index]);
     const move = (next: number) => { setIndex(next); headingRef.current?.focus(); };
-    const check = () => { if (!(q.id in answers) || checked[q.id]) return; audioRef.current?.pause(); stopJapaneseSpeech(); setChecked(old => ({ ...old, [q.id]: true })); showLearningFeedback(answers[q.id] === q.correctIndex ? 'correct' : 'incorrect'); };
+    const check = () => { if (!(q.id in answers) || checked[q.id]) return; audioRef.current?.pause(); stopJapaneseSpeech(); setChecked(old => ({ ...old, [q.id]: true })); showLearningFeedback(answers[q.id] === q.correctIndex ? 'correct' : 'incorrect'); rewardAnswer(`roadmap:${level}:${day}:${q.id}`, answers[q.id] === q.correctIndex); };
     const nextIndex = () => { const after = questions.findIndex((item, i) => i > index && !checked[item.id]); return after >= 0 ? after : questions.findIndex(item => !checked[item.id]); };
     const replay = () => { setAudioMessage(''); speakJapanese(exerciseText(q.audioScript || ''), 1, () => setPlaying(false), { isSentence: true, onStatus: s => { setPlaying(s.state === 'playing'); if (s.state === 'failed')
             setAudioMessage('Chưa phát được giọng đọc. Hãy thử lại sau.'); } }); };

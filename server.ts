@@ -5,7 +5,7 @@ import { persistentJsonExists, readPersistentJson, writePersistentJson, persiste
 import { aiAnalysisLookup, aiAnalysisCreate } from './src/server/aiAnalysis';
 import { senseLookup, senseCreate } from './src/server/jaSense';
 import { computeStreak, vnDate } from './src/utils/streak';
-import { guardProgress, earnedYen, newRoadmapDay } from './src/server/progressGuard';
+import { guardProgress, earnedPoints, newRoadmapDay } from './src/server/progressGuard';
 import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
 import { registerBilling } from './src/server/billing';
@@ -3102,7 +3102,7 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
         const guarded = guardProgress(current, { xp, studyDays }, today);
         return {
           ...guarded,
-          ...earnedYen(current, guarded, today, roadmapDone),
+          ...earnedPoints(current, guarded, today, roadmapDone),
           ...(guarded.studyDays && { streak: computeStreak(guarded.studyDays) }),
           // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
           ...(Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(current.streakFreezes) || 0) && { streakFreezes }),
@@ -3143,9 +3143,11 @@ registerMailEvents(app, id => (wordLabels ||= new Map([...VOCABULARY_DATA, ...TA
 app.post('/api/user/shop/buy', requireAuth, async (req: any, res) => {
   try {
     const slot = typeof req.body?.equip === 'string' ? req.body.equip : undefined;
-    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ''), slot);
+    const pay = req.body?.pay === 'yen' ? 'yen' : 'xp';
+    const { rate } = await jpyToVnd();
+    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ''), slot, pay, rate);
     if ('error' in result) return res.status(400).json({ success: false, error: result.error });
-    await notifyAdmin('🛍️ Học viên mua vật phẩm', userLines(result.user), { 'Vật phẩm': String(req.body?.item || ''), ...(slot && { 'Trang bị vào': slot }) });
+    if (!String(req.body?.item || '').startsWith('hint')) await notifyAdmin('🛍️ Học viên mua vật phẩm', userLines(result.user), { 'Vật phẩm': String(req.body?.item || ''), 'Trả bằng': pay === 'yen' ? 'Yên' : 'EXP', ...(slot && { 'Trang bị vào': slot }) });
     res.json({ success: true, user: result.user });
   } catch (error: any) {
     res.status(500).json({ error: internalError(error) });
