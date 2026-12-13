@@ -56,3 +56,25 @@ export function salePlan(plan: VipPlan, sale: VipSale | undefined, now = new Dat
 }
 /** Hạn đợt giảm giá theo giờ Việt Nam, vd "23:59 10/12/2026". */
 export const saleUntilText = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(',', '');
+
+// ---- Nạp tiền: hai mục đích ----
+/** 'vip' = nạp để mua một gói VIP (admin duyệt xong tự kích hoạt gói); 'yen' = nạp Yên vào ví để dùng trên web. */
+export type TopupPurpose = 'vip' | 'yen';
+export const YEN_TOPUP_PRESETS = [20_000, 50_000, 100_000, 200_000, 500_000];
+/** Số tiền (₫, chẵn nghìn, tối thiểu TOPUP_MIN_VND) cần nạp thêm để mua gói giá priceVnd khi ví đang có balanceYen; 0 nếu ví đã đủ. */
+export function topupNeedVnd(priceVnd: number, balanceYen: number, rate: number): number {
+  if (balanceYen >= Math.floor(yenFromVnd(priceVnd, rate) * (1 - PRICE_TOLERANCE))) return 0;
+  return Math.max(TOPUP_MIN_VND, Math.ceil((priceVnd - balanceYen * rate) / 1000) * 1000);
+}
+/**
+ * Duyệt khoản nạp mục đích VIP: cộng creditYen vào ví rồi mua gói (giá priceVnd chốt lúc tạo mã) nếu đủ tiền.
+ * Trả số dư mới và, nếu mua được, số Yên đã trừ cùng ngày hết hạn VIP mới. VIP trọn đời thì chỉ cộng ví.
+ */
+export function settleVipTopup(u: VipUser & { coins?: number }, creditYen: number, plan: VipPlan, rate: number, now = new Date()):
+  { coins: number; charge: number | null; vipUntil?: string } {
+  const coins = (Number(u.coins) || 0) + creditYen;
+  if (u.isVip && u.vipUntil === LIFETIME) return { coins, charge: null };
+  const charge = chargeForPlan(coins, plan, rate);
+  if (charge === null) return { coins, charge: null };
+  return { coins: coins - charge, charge, vipUntil: extendVip(u, plan.days, now) };
+}

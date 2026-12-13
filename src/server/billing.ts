@@ -6,7 +6,7 @@ import { requireAuth, requireAdmin } from '../middleware/auth';
 import { validUnsubscribe } from './mailer';
 import { sendTemplate, sendTemplateResult } from './mailTemplateStore';
 import { notifyAdmin, userLines, MailBatch, notifyMailBatch } from './telegram';
-import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, extendVip, yenFromVnd, chargeForPlan, activeSale, salePlan, saleUntilText, type VipSale } from '../data/vip';
+import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, extendVip, yenFromVnd, chargeForPlan, activeSale, salePlan, saleUntilText, settleVipTopup, type VipSale } from '../data/vip';
 
 // Ví (nạp tiền bằng chuyển khoản VietQR, admin duyệt tay), mua gói VIP, admin cộng ngày VIP, mail khuyến mãi.
 const users = () => firebaseDb().collection('app_users');
@@ -16,6 +16,7 @@ const nameOf = (u: any) => u?.name || String(u?.email || '').split('@')[0] || 'b
 export const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} ₫`;
 /** Ngày hết hạn VIP để điền vào mail; trọn đời theo từng ngôn ngữ. */
 export const untilText = (iso?: string | null) => !iso || iso === LIFETIME ? { vi: 'trọn đời', en: 'lifetime', ja: '無期限' } : new Date(iso).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+const untilVi = (iso?: string | null) => { const v = untilText(iso); return typeof v === 'string' ? v : v.vi; };
 export const balanceText = (yen: number, rate: number) => `${(Math.round((Number(yen) || 0) * rate / 100) * 100).toLocaleString('vi-VN')} ₫`;
 const fail = (res: Response, status: number, error: string) => res.status(status).json({ success: false, error });
 const newCode = () => 'NH' + crypto.randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
@@ -67,19 +68,45 @@ export function registerBilling(app: Express) {
     } catch { fail(res, 503, 'Không tải được lịch sử nạp tiền.'); }
   });
 
+  // Tạo mã chuyển khoản. purpose "vip" kèm plan: admin duyệt xong tự mua gói (giá chốt lúc tạo mã); "yen": chỉ cộng ví.
+  // Đã có yêu cầu chờ duyệt giống hệt (cùng số tiền, mục đích, gói) thì trả lại yêu cầu đó, không tạo mã mới.
   app.post('/api/billing/topup', requireAuth, async (req: any, res) => {
     const amountVnd = Math.round(Number(req.body?.amountVnd));
     if (!Number.isFinite(amountVnd) || amountVnd < TOPUP_MIN_VND || amountVnd > TOPUP_MAX_VND || amountVnd % 1000) return fail(res, 400, `Số tiền từ ${vnd(TOPUP_MIN_VND)} đến ${vnd(TOPUP_MAX_VND)}, chẵn nghìn.`);
+    const purpose = req.body?.purpose === 'vip' ? 'vip' : 'yen';
+    const base = purpose === 'vip' ? VIP_PLANS.find(p => p.id === req.body?.plan) : undefined;
+    if (purpose === 'vip' && !base) return fail(res, 400, 'Gói VIP không hợp lệ.');
+    if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail(res, 400, 'Bạn đã có VIP trọn đời.');
     if (!bankConfig()) return fail(res, 503, 'Chưa cấu hình tài khoản nhận tiền. Hãy báo admin.');
     try {
       const pending = await topups().where('uid', '==', req.dbUser.uid).where('status', '==', 'pending').limit(5).get();
-      if (pending.size >= 3) return fail(res, 429, 'Bạn đang có 3 yêu cầu chờ duyệt. Đợi admin duyệt rồi nạp tiếp nhé.');
+      const same = pending.docs.map(d => d.data()).find(t => t.amountVnd === amountVnd && (t.purpose || 'yen') === purpose && (t.plan || null) === (base?.id || null));
+      if (same) return res.json({ success: true, topup: { ...same, qr: qrUrl(same.amountVnd, same.code) } });
+      if (pending.size >= 3) return fail(res, 429, 'Bạn đang có 3 yêu cầu chờ duyệt. Huỷ bớt hoặc đợi admin duyệt rồi nạp tiếp nhé.');
+      const plan = base && salePlan(base, await getVipSale());
       const ref = topups().doc();
-      const row = { id: ref.id, uid: req.dbUser.uid, email: req.dbUser.email || '', name: nameOf(req.dbUser), amountVnd, code: newCode(), status: 'pending', createdAt: new Date().toISOString() };
+      const row = { id: ref.id, uid: req.dbUser.uid, email: req.dbUser.email || '', name: nameOf(req.dbUser), amountVnd, code: newCode(), status: 'pending', purpose,
+        ...(plan && { plan: plan.id, planLabel: plan.label, planPriceVnd: plan.priceVnd }), createdAt: new Date().toISOString() };
       await ref.set(row);
-      await notifyAdmin('💸 Yêu cầu nạp tiền mới (chờ duyệt)', { 'Số tiền': vnd(amountVnd), 'Mã chuyển khoản': row.code, 'Mã yêu cầu': row.id, 'Yêu cầu đang chờ của học viên': pending.size + 1 }, userLines(req.dbUser), { 'Việc cần làm': 'Kiểm tra tài khoản ngân hàng rồi duyệt trong Quản trị → Nạp tiền' });
+      await notifyAdmin('💸 Yêu cầu nạp tiền mới (chờ duyệt)', { 'Số tiền': vnd(amountVnd), 'Mục đích': plan ? `Nâng VIP ${plan.label} (giá ${vnd(plan.priceVnd)}, duyệt xong tự kích hoạt)` : 'Nạp Yên vào ví', 'Mã chuyển khoản': row.code, 'Mã yêu cầu': row.id, 'Yêu cầu đang chờ của học viên': pending.size + 1 }, userLines(req.dbUser), { 'Việc cần làm': 'Kiểm tra tài khoản ngân hàng rồi duyệt trong Quản trị → Nạp tiền' });
       res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
     } catch { fail(res, 503, 'Không tạo được yêu cầu nạp tiền.'); }
+  });
+
+  // Học viên huỷ yêu cầu đang chờ (vd đổi số tiền rồi tạo mã mới).
+  app.post('/api/billing/topups/:id/cancel', requireAuth, async (req: any, res) => {
+    try {
+      const ref = topups().doc(String(req.params.id));
+      const result = await firebaseDb().runTransaction(async tx => {
+        const t = (await tx.get(ref)).data();
+        if (!t || t.uid !== req.dbUser.uid) return { error: 'Không tìm thấy yêu cầu.' };
+        if (t.status !== 'pending') return { error: 'Yêu cầu này đã được xử lý.' };
+        tx.update(ref, { status: 'cancelled', decidedAt: new Date().toISOString(), decidedBy: 'học viên' });
+        return { t };
+      });
+      if ('error' in result) return fail(res, 400, result.error!);
+      res.json({ success: true });
+    } catch { fail(res, 503, 'Không huỷ được yêu cầu.'); }
   });
 
   app.post('/api/billing/buy-vip', requireAuth, async (req: any, res) => {
@@ -132,7 +159,7 @@ export function registerBilling(app: Express) {
   // ---- Admin ----
   app.get('/api/admin/topups', requireAuth, requireAdmin, async (req, res) => {
     try {
-      const status = ['pending', 'approved', 'rejected'].includes(String(req.query.status)) ? String(req.query.status) : 'pending';
+      const status = ['pending', 'approved', 'rejected', 'cancelled'].includes(String(req.query.status)) ? String(req.query.status) : 'pending';
       const snap = await topups().where('status', '==', status).limit(200).get();
       res.json({ success: true, topups: snap.docs.map(d => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) });
     } catch { fail(res, 503, 'Không tải được yêu cầu nạp tiền.'); }
@@ -153,19 +180,32 @@ export function registerBilling(app: Express) {
         const u = (await tx.get(uref)).data();
         if (!u) return { error: 'Tài khoản đã bị xoá.' };
         const credit = yenFromVnd(t.amountVnd, rate);
-        const coins = (Number(u.coins) || 0) + credit;
-        tx.update(uref, { coins });
-        tx.update(ref, { ...decided, creditedYen: credit, rate });
         tx.set(ledger().doc(), { uid: t.uid, type: 'topup', topupId: t.id, amountYen: credit, amountVnd: t.amountVnd, rate, at: decided.decidedAt });
-        return { t, user: { ...u, coins } };
+        // Nạp để nâng VIP: cộng ví rồi mua luôn gói đã chọn với giá chốt lúc tạo mã; thiếu tiền thì chỉ cộng ví.
+        const base = t.purpose === 'vip' ? VIP_PLANS.find(p => p.id === t.plan) : undefined;
+        const plan = base && { ...base, priceVnd: Number(t.planPriceVnd) || base.priceVnd };
+        const settled = plan ? settleVipTopup(u, credit, plan, rate) : { coins: (Number(u.coins) || 0) + credit, charge: null };
+        const patch: Record<string, unknown> = { coins: settled.coins };
+        if (plan && settled.charge !== null) {
+          Object.assign(patch, { isVip: true, vipUntil: settled.vipUntil, vipNotified: null });
+          tx.set(ledger().doc(), { uid: t.uid, type: 'vip', plan: plan.id, amountYen: -settled.charge, amountVnd: plan.priceVnd, ...(plan.priceVnd !== base!.priceVnd && { listVnd: base!.priceVnd }), rate, topupId: t.id, at: decided.decidedAt });
+        }
+        tx.update(uref, patch);
+        tx.update(ref, { ...decided, creditedYen: credit, rate, ...(plan && { vipActivated: settled.charge !== null }) });
+        return { t, user: { ...u, ...patch }, vipPlan: plan && settled.charge !== null ? plan : null };
       });
       if ('error' in result) return fail(res, 400, result.error!);
-      const { t, user } = result;
-      const mailed = user
-        ? await sendTemplate('topup', user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) })
-        : await sendTemplate('topup_rejected', { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code });
-      await notifyAdmin(user ? '✅ Đã duyệt nạp tiền' : '❌ Đã từ chối nạp tiền', { 'Số tiền': vnd(t.amountVnd), 'Mã chuyển khoản': t.code, 'Người duyệt': req.dbUser.email || req.dbUser.uid, ...(user && { 'Số dư mới': balanceText(user.coins, rate) }), 'Mail cho học viên': mailed ? 'đã gửi' : 'không gửi được' }, user ? userLines(user) : { 'Học viên': t.name, Email: t.email });
-      res.json({ success: true, mailed });
+      const { t, user, vipPlan } = result as { t: any; user: any; vipPlan?: { label: string } | null };
+      const mailed = !user
+        ? await sendTemplate('topup_rejected', { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code })
+        : vipPlan
+          ? await sendTemplate('vip_activated', user, { plan: vipPlan.label, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) })
+          : await sendTemplate('topup', user, { amount: vnd(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) });
+      const purpose = t.purpose === 'vip' ? `Nâng VIP ${t.planLabel || t.plan}` : 'Nạp Yên vào ví';
+      await notifyAdmin(user ? '✅ Đã duyệt nạp tiền' : '❌ Đã từ chối nạp tiền', { 'Số tiền': vnd(t.amountVnd), 'Mục đích': purpose, 'Mã chuyển khoản': t.code, 'Người duyệt': req.dbUser.email || req.dbUser.uid,
+        ...(user && t.purpose === 'vip' && { 'Kích hoạt VIP': vipPlan ? `đã kích hoạt, hạn ${untilVi(user.vipUntil)}` : 'chưa (ví không đủ hoặc đã có VIP trọn đời), tiền đã vào ví' }),
+        ...(user && { 'Số dư mới': balanceText(user.coins, rate) }), 'Mail cho học viên': mailed ? 'đã gửi' : 'không gửi được' }, user ? userLines(user) : { 'Học viên': t.name, Email: t.email });
+      res.json({ success: true, mailed, vipActivated: !!vipPlan });
     } catch { fail(res, 503, 'Không xử lý được yêu cầu.'); }
   });
 

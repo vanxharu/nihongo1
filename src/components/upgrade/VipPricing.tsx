@@ -98,7 +98,7 @@ export default function VipPricing({ sale: rawSale = null, canAfford, busy, acti
         ? <button className="u056-cta" type="button" disabled>Bạn đã có VIP trọn đời 👑</button>
         : enough
           ? <button className="u056-cta" type="button" disabled={busy} onClick={() => onBuy(selected)}>{active ? 'Gia hạn' : 'Mua'} VIP {selected.label} · {vnd(price(selected))}</button>
-          : <button className="u056-cta alt" type="button" onClick={() => onTopup(selected)}>Ví chưa đủ tiền · Nạp để mua VIP {selected.label}</button>}
+          : <button className="u056-cta alt" type="button" onClick={() => onTopup(selected)}>Nạp {vnd(price(selected))} để mua VIP {selected.label} →</button>}
     </div>
   );
 }

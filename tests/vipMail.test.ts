@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extendVip, vipActive, chargeForPlan, VIP_PLANS, LIFETIME } from '../src/data/vip';
+import { extendVip, vipActive, chargeForPlan, topupNeedVnd, settleVipTopup, VIP_PLANS, LIFETIME } from '../src/data/vip';
 import { renderMail, defaultTemplate, MAIL_DEFS, MAIL_KEYS, bodyHtml } from '../src/data/mailTemplates';
 import { planDaily, deviceLabel, dueCards, needsNag, weeklyVariant, userMailVars } from '../src/server/mailEvents';
 
@@ -22,13 +22,25 @@ test('VIP: trừ tiền theo tỉ giá, cho thiếu tối đa 3%', () => {
   assert.equal(chargeForPlan(100, month, 170), null);
 });
 
+test('nạp để nâng VIP: số tiền còn thiếu, tự kích hoạt khi duyệt', () => {
+  const year = VIP_PLANS[2]; // 150.000 ₫
+  assert.equal(topupNeedVnd(150_000, 0, 170), 150_000);
+  assert.equal(topupNeedVnd(150_000, 100, 170), 133_000); // ví 17.000 ₫ → thiếu 133.000 ₫
+  assert.equal(topupNeedVnd(20_000, 110, 170), 10_000); // thiếu 1.300 ₫ vẫn nạp tối thiểu 10.000 ₫
+  assert.equal(topupNeedVnd(20_000, 118, 170), 0);
+  const ok = settleVipTopup({ coins: 0 }, 882, year, 170, now);
+  assert.deepEqual(ok, { coins: 0, charge: 882, vipUntil: '2027-12-09T13:00:00.000Z' });
+  assert.deepEqual(settleVipTopup({ coins: 0 }, 500, year, 170, now), { coins: 500, charge: null }); // nạp thiếu: chỉ cộng ví
+  assert.deepEqual(settleVipTopup({ coins: 10, isVip: true, vipUntil: LIFETIME }, 882, year, 170, now), { coins: 892, charge: null });
+});
+
 test('mẫu mail: biến được escape, nhiều ngôn ngữ nối tiếp, đủ 3 ngôn ngữ cho mọi mẫu', () => {
   for (const k of MAIL_KEYS) for (const l of ['vi', 'en', 'ja'] as const) assert.ok(MAIL_DEFS[k].text[l].subject && MAIL_DEFS[k].text[l].body, `${k}/${l}`);
   const r = renderMail({ ...defaultTemplate('topup'), langs: ['vi', 'ja'] }, MAIL_DEFS.topup, { user: '<b>x</b>', amount: '100.000 ₫', code: 'NH1', balance: '5 ₫' }, { appUrl: 'https://a.vn' });
   assert.ok(!r.html.includes('<b>x</b>') && r.html.includes('&lt;b&gt;x&lt;/b&gt;'));
   assert.ok(r.html.indexOf('TIẾNG VIỆT') < r.html.indexOf('日本語'));
   assert.equal(r.subject, 'Đã cộng 100.000 ₫ vào ví của bạn 💰 / ウォレットに100.000 ₫を追加しました 💰');
-  assert.ok(r.html.includes('https://a.vn/nang-cap'));
+  assert.ok(r.html.includes('https://a.vn/nap-tien'));
   assert.ok(!r.html.includes('Huỷ nhận')); // mail ví không có link huỷ
   assert.match(bodyHtml('- a\n- **b**', {}), /<ul[^>]*><li>a<\/li><li><b>b<\/b><\/li><\/ul>/);
   const plan = renderMail(defaultTemplate('vip_activated'), MAIL_DEFS.vip_activated, { plan: { vi: '1 năm', en: '1 year', ja: '1年' }, until: 'x', balance: 'y' }, { appUrl: 'https://a.vn' });
