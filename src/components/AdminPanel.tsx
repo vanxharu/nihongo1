@@ -17,6 +17,7 @@ const AffiliateAdminPanel = React.lazy(() => import("./admin/AffiliateAdminPanel
 const LeaderboardAdminPanel = React.lazy(() => import("./admin/LeaderboardAdminPanel"));
 const ActivityAdminPanel = React.lazy(() => import("./admin/ActivityAdminPanel"));
 const AnnouncementAdminPanel = React.lazy(() => import("./admin/AnnouncementAdminPanel"));
+const GiftAdminPanel = React.lazy(() => import("./admin/GiftAdminPanel"));
 import { LIFETIME, vipActive, daysLeft } from "../data/vip";
 import ConfirmModal from "./ConfirmModal";
 import UserAvatar from "./UserAvatar";
@@ -32,10 +33,10 @@ import { formatMoney, useMoney } from "../utils/money";
 import { installBusyButtons } from "../utils/busyButtons";
 import { useSearchParams } from "react-router-dom";
 
-type AdminTab = 'overview' | 'users' | 'topups' | 'coupons' | 'activity' | 'leaderboard' | 'affiliate' | 'announcements' | 'vocab' | 'grammar' | 'kanji' | 'shadowing' | 'voice' | 'templates' | 'promo' | 'system' | 'csp';
+type AdminTab = 'overview' | 'users' | 'gifts' | 'topups' | 'coupons' | 'activity' | 'leaderboard' | 'affiliate' | 'announcements' | 'vocab' | 'grammar' | 'kanji' | 'shadowing' | 'voice' | 'templates' | 'promo' | 'system' | 'csp';
 const ADMIN_NAV: { group: string; items: { id: AdminTab; label: string; Icon: React.ComponentType<{ className?: string }> }[] }[] = [
   { group: '', items: [{ id: 'overview', label: 'Tổng quan', Icon: Activity }] },
-  { group: 'Người dùng', items: [{ id: 'users', label: 'Học viên', Icon: Users }, { id: 'topups', label: 'Nạp tiền & VIP', Icon: Wallet }, { id: 'coupons', label: 'Coupon', Icon: Ticket }, { id: 'activity', label: 'Số VIP & thông báo nổi', Icon: Megaphone }, { id: 'leaderboard', label: 'Bảng xếp hạng', Icon: Medal }, { id: 'affiliate', label: 'Affiliate', Icon: Gift }, { id: 'announcements', label: 'Thông báo & bảng tin', Icon: Bell }] },
+  { group: 'Người dùng', items: [{ id: 'users', label: 'Học viên', Icon: Users }, { id: 'gifts', label: 'Tặng quà', Icon: Gift }, { id: 'topups', label: 'Nạp tiền & VIP', Icon: Wallet }, { id: 'coupons', label: 'Coupon', Icon: Ticket }, { id: 'activity', label: 'Số VIP & thông báo nổi', Icon: Megaphone }, { id: 'leaderboard', label: 'Bảng xếp hạng', Icon: Medal }, { id: 'affiliate', label: 'Affiliate', Icon: Gift }, { id: 'announcements', label: 'Thông báo & bảng tin', Icon: Bell }] },
   { group: 'Nội dung', items: [{ id: 'vocab', label: 'Từ vựng', Icon: BookOpen }, { id: 'grammar', label: 'Ngữ pháp', Icon: Compass }, { id: 'kanji', label: 'Kanji', Icon: Layers }, { id: 'shadowing', label: 'Video Shadowing', Icon: Youtube }, { id: 'voice', label: 'Giọng đọc', Icon: Volume2 }] },
   { group: 'Mail', items: [{ id: 'templates', label: 'Mẫu mail', Icon: Mail }, { id: 'promo', label: 'Gửi khuyến mãi', Icon: Send }] },
   { group: 'Hệ thống', items: [{ id: 'system', label: 'Cấu hình & API', Icon: Settings }, { id: 'csp', label: 'Vi phạm CSP', Icon: ShieldAlert }] },
@@ -518,6 +519,13 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                             <Edit3 className="w-4 h-4" />
                           </button>
                           <button
+                            onClick={() => setSearchParams({ tab: 'gifts', uid: u.uid }, { replace: true })}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                            title="Tặng quà"
+                          >
+                            <Gift className="w-4 h-4" />
+                          </button>
+                          <button
                             onClick={() => handleDeleteUser(u.uid, u.name)}
                             className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                             title="Xóa vĩnh viễn"
@@ -552,6 +560,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
       {activeTab === 'leaderboard' && <React.Suspense fallback={null}><LeaderboardAdminPanel /></React.Suspense>}
       {activeTab === 'activity' && <React.Suspense fallback={null}><ActivityAdminPanel /></React.Suspense>}
       {activeTab === 'announcements' && <React.Suspense fallback={null}><AnnouncementAdminPanel /></React.Suspense>}
+      {activeTab === 'gifts' && <React.Suspense fallback={null}><GiftAdminPanel /></React.Suspense>}
       {(activeTab === 'topups' || activeTab === 'templates' || activeTab === 'promo') && <React.Suspense fallback={null}><BillingAdminPanel key={activeTab} section={activeTab} /></React.Suspense>}
       {activeTab === 'system' && <SystemStatus token={token} />}
       {activeTab === 'csp' && <React.Suspense fallback={null}><CspReportsPanel /></React.Suspense>}

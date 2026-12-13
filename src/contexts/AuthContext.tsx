@@ -161,6 +161,7 @@ const parseDbUser = (dbData: any): UserProfile => {
       hints: Number(dbData.hints) || 0,
       streakFreezes: Number(dbData.streakFreezes) || 0,
       ownedItems: Array.isArray(dbData.ownedItems) ? dbData.ownedItems : [],
+      giftInbox: Array.isArray(dbData.giftInbox) ? dbData.giftInbox : [],
       equipped: dbData.equipped && typeof dbData.equipped === 'object' ? dbData.equipped : {},
       lastActiveDate: dbData.lastActiveDate || dbData.last_active_date || undefined,
       studyDays: safeJson(dbData.studyDays, []),

@@ -502,6 +502,7 @@ export interface UserProfile {
   hints?: number; // lượt Gợi ý còn lại trong gói đã mua
   streakFreezes?: number;
   ownedItems?: string[]; // đồ trang trí đã mua
+  giftInbox?: { id: string; text: string; lines: string[]; message?: string; at: string }[]; // quà admin tặng riêng, chưa xem
   equipped?: import('./data/shop').Equipped;
   lastActiveDate?: string;
   studyDays: string[]; // YYYY-MM-DD

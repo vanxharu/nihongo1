@@ -30,6 +30,7 @@ const VocabFloatingNotifier = lazyWithRetry(() => import('./components/VocabFloa
 const ActivityToasts = lazyWithRetry(() => import('./components/ActivityToasts'));
 const SupportChat = lazyWithRetry(() => import('./components/SupportChat'));
 const AnnouncementPopup = lazyWithRetry(() => import('./components/announcements/AnnouncementPopup'));
+const GiftPopup = lazyWithRetry(() => import('./components/reward/GiftPopup'));
 const VocabularyPractice = lazyWithRetry(() => import('./components/VocabularyPractice'));
 import NotFoundPage from './components/NotFoundPage';
 import { BRAND_NAME } from './constants/brand';
@@ -986,6 +987,7 @@ export default function App() {
       <Toasts />
       <OptionalChunk><ActivityToasts /></OptionalChunk>
       <OptionalChunk><AnnouncementPopup /></OptionalChunk>
+      {dbUser?.giftInbox?.length ? <OptionalChunk><GiftPopup /></OptionalChunk> : null}
       <ScreenRecorderResult />
       <YenShop />
       <RewardBurst />
