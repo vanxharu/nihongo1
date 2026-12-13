@@ -10,6 +10,20 @@ import {
 } from '../data/leaderboard';
 
 const users = () => firebaseDb().collection('app_users');
+/** Kỳ đầu tiên có dữ liệu EXP tuần/tháng (bảng xếp hạng ra mắt 13/12/2026). */
+export const FIRST_WEEK = '2026-W50', FIRST_MONTH = '2026-12';
+export const rewardText = (kind: 'week' | 'month', rank: number) => kind === 'week' ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP khả dụng` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ngày VIP`;
+/** Nội dung tin Telegram: từng kỳ, từng người nhận, hạng, điểm và phần thưởng. */
+export function settledLines(settled: SettledPeriod[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const p of settled) {
+    const title = `${p.kind === 'week' ? 'Tuần' : 'Tháng'} ${p.period}`;
+    out[title] = p.winners.length
+      ? '\n' + p.winners.map(w => `#${w.rank} ${w.name}${w.email ? ` (${w.email})` : ''}: ${w.score.toLocaleString('vi-VN')} EXP → ${w.reward}`).join('\n')
+      : 'không có ai có điểm, không phát thưởng';
+  }
+  return out;
+}
 const TOP = 50;
 const FIELDS = ['uid', 'email', 'name', 'avatar', 'targetLevel', 'xp', 'streak', 'isVip', 'wxp', 'mxp', 'lastStudyDay', 'lastSeenAt', 'hideFromLeaderboard'];
 
@@ -73,19 +87,22 @@ export const clearLeaderboardCache = () => cache.clear();
  * Phát thưởng kỳ vừa kết thúc, đúng một lần (sổ leaderboard_rewards/{kỳ} được tạo trong transaction).
  * Tuần: top 1-3 nhận EXP khả dụng. Tháng: top 1-3 được cộng ngày VIP.
  */
-export async function settleLeaderboardRewards(today = vnDate()) {
-  const done: string[] = [];
+export type SettledPeriod = { id: string; kind: 'week' | 'month'; period: string; winners: { uid: string; rank: number; score: number; name: string; email?: string; reward: string }[] };
+export async function settleLeaderboardRewards(today = vnDate()): Promise<SettledPeriod[]> {
+  const done: SettledPeriod[] = [];
   for (const kind of ['week', 'month'] as const) {
     const period = kind === 'week' ? previousWeekKey(today) : previousMonthKey(today);
+    // Kỳ kết thúc trước khi có bảng xếp hạng (chưa ai có điểm kỳ đó): không chốt, không báo.
+    if (period < (kind === 'week' ? FIRST_WEEK : FIRST_MONTH)) continue;
     const ref = firebaseDb().collection('leaderboard_rewards').doc(`${kind}-${period}`);
     if ((await ref.get()).exists) continue;
     // Đọc điểm của kỳ trước: lấy một ngày nằm trong kỳ đó.
     const dayInPeriod = kind === 'week' ? addDays(today, -7) : addDays(`${monthKey(today)}-01`, -1);
-    const winners = (await topOf(kind, dayInPeriod, 3)).map((u: any, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u) }));
+    const winners = (await topOf(kind, dayInPeriod, 3)).map((u: any, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || '', reward: rewardText(kind, i + 1) }));
     const claimed = await firebaseDb().runTransaction(async tx => {
       if ((await tx.get(ref)).exists) return false;
       const snaps = await Promise.all(winners.map(w => tx.get(users().doc(w.uid))));
-      tx.create(ref, { kind, period, winners, at: new Date().toISOString() });
+      tx.create(ref, { kind, period, winners: winners.map(({ email, ...w }) => w), at: new Date().toISOString() });
       snaps.forEach((s, i) => {
         const u = s.data(); if (!u) return;
         const w = winners[i];
@@ -99,7 +116,7 @@ export async function settleLeaderboardRewards(today = vnDate()) {
       });
       return true;
     });
-    if (claimed) done.push(`${kind}-${period}`);
+    if (claimed) done.push({ id: `${kind}-${period}`, kind, period, winners });
   }
   if (done.length) clearLeaderboardCache();
   return done;

@@ -94346,10 +94346,10 @@ function isBootstrapAdmin(email, emailVerified) {
 
 // src/data/vip.ts
 var VIP_PLANS = [
-  { id: "month", label: "1 th\xE1ng", priceVnd: 2e4, days: 30 },
-  { id: "half", label: "6 th\xE1ng", priceVnd: 1e5, days: 182 },
-  { id: "year", label: "1 n\u0103m", priceVnd: 15e4, days: 365 },
-  { id: "lifetime", label: "Tr\u1ECDn \u0111\u1EDDi", priceVnd: 5e5, days: "lifetime" }
+  { id: "month", label: "1 th\xE1ng", priceVnd: 49e3, days: 30 },
+  { id: "half", label: "6 th\xE1ng", priceVnd: 239e3, days: 182 },
+  { id: "year", label: "1 n\u0103m", priceVnd: 399e3, days: 365 },
+  { id: "lifetime", label: "Tr\u1ECDn \u0111\u1EDDi", priceVnd: 999e3, days: "lifetime" }
 ];
 var FREE_AI_PER_DAY = 10;
 var LIFETIME = "9999-12-31T00:00:00.000Z";
@@ -94899,6 +94899,17 @@ function publicName(u) {
 
 // src/server/leaderboard.ts
 var users = () => firebaseDb().collection("app_users");
+var FIRST_WEEK = "2026-W50";
+var FIRST_MONTH = "2026-12";
+var rewardText = (kind, rank) => kind === "week" ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP kh\u1EA3 d\u1EE5ng` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ng\xE0y VIP`;
+function settledLines(settled) {
+  const out = {};
+  for (const p of settled) {
+    const title = `${p.kind === "week" ? "Tu\u1EA7n" : "Th\xE1ng"} ${p.period}`;
+    out[title] = p.winners.length ? "\n" + p.winners.map((w) => `#${w.rank} ${w.name}${w.email ? ` (${w.email})` : ""}: ${w.score.toLocaleString("vi-VN")} EXP \u2192 ${w.reward}`).join("\n") : "kh\xF4ng c\xF3 ai c\xF3 \u0111i\u1EC3m, kh\xF4ng ph\xE1t th\u01B0\u1EDFng";
+  }
+  return out;
+}
 var TOP = 50;
 var FIELDS = ["uid", "email", "name", "avatar", "targetLevel", "xp", "streak", "isVip", "wxp", "mxp", "lastStudyDay", "lastSeenAt", "hideFromLeaderboard"];
 function boardField(tab, day = vnDate()) {
@@ -94955,14 +94966,15 @@ async function settleLeaderboardRewards(today = vnDate()) {
   const done = [];
   for (const kind of ["week", "month"]) {
     const period = kind === "week" ? previousWeekKey(today) : previousMonthKey(today);
+    if (period < (kind === "week" ? FIRST_WEEK : FIRST_MONTH)) continue;
     const ref = firebaseDb().collection("leaderboard_rewards").doc(`${kind}-${period}`);
     if ((await ref.get()).exists) continue;
     const dayInPeriod = kind === "week" ? addDays(today, -7) : addDays(`${monthKey(today)}-01`, -1);
-    const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u) }));
+    const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || "", reward: rewardText(kind, i + 1) }));
     const claimed = await firebaseDb().runTransaction(async (tx) => {
       if ((await tx.get(ref)).exists) return false;
       const snaps = await Promise.all(winners.map((w) => tx.get(users().doc(w.uid))));
-      tx.create(ref, { kind, period, winners, at: (/* @__PURE__ */ new Date()).toISOString() });
+      tx.create(ref, { kind, period, winners: winners.map(({ email, ...w }) => w), at: (/* @__PURE__ */ new Date()).toISOString() });
       snaps.forEach((s, i) => {
         const u = s.data();
         if (!u) return;
@@ -94979,7 +94991,7 @@ async function settleLeaderboardRewards(today = vnDate()) {
       });
       return true;
     });
-    if (claimed) done.push(`${kind}-${period}`);
+    if (claimed) done.push({ id: `${kind}-${period}`, kind, period, winners });
   }
   if (done.length) clearLeaderboardCache();
   return done;
@@ -95825,7 +95837,7 @@ var SAMPLE_VARS = {
   content: "Ch\u1EC9 trong tu\u1EA7n n\xE0y, g\xF3i VIP 1 n\u0103m c\xF2n 105.000 \u20AB.\n\nN\xE2ng c\u1EA5p ngay \u0111\u1EC3 h\u1ECDc kh\xF4ng gi\u1EDBi h\u1EA1n!",
   percent: "10",
   sale_until: "23:59 10/12/2026",
-  prices: "- VIP 1 th\xE1ng: 20.000 \u20AB \u2192 **18.000 \u20AB**\n- VIP 6 th\xE1ng: 100.000 \u20AB \u2192 **90.000 \u20AB**\n- VIP 1 n\u0103m: 150.000 \u20AB \u2192 **135.000 \u20AB**\n- VIP Tr\u1ECDn \u0111\u1EDDi: 500.000 \u20AB \u2192 **450.000 \u20AB**"
+  prices: "- VIP 1 th\xE1ng: 49.000 \u20AB \u2192 **44.000 \u20AB**\n- VIP 6 th\xE1ng: 239.000 \u20AB \u2192 **215.000 \u20AB**\n- VIP 1 n\u0103m: 399.000 \u20AB \u2192 **359.000 \u20AB**\n- VIP Tr\u1ECDn \u0111\u1EDDi: 999.000 \u20AB \u2192 **899.000 \u20AB**"
 };
 function registerMailTemplates(app2) {
   app2.get("/api/admin/mail-templates", requireAuth, requireAdmin, async (_req, res) => {
@@ -96991,8 +97003,8 @@ function registerMailEvents(app2, wordLabel) {
     try {
       const settled = await settleLeaderboardRewards();
       if (settled.length) {
-        out.leaderboard = settled;
-        await notifyAdmin("\u{1F3C6} \u0110\xE3 ph\xE1t th\u01B0\u1EDFng b\u1EA3ng x\u1EBFp h\u1EA1ng", { "K\u1EF3": settled.join(", ") });
+        out.leaderboard = settled.map((p) => p.id);
+        await notifyAdmin("\u{1F3C6} \u0110\xE3 ph\xE1t th\u01B0\u1EDFng b\u1EA3ng x\u1EBFp h\u1EA1ng", settledLines(settled));
       }
     } catch (e) {
       out.leaderboard = { error: String(e?.message || e).slice(0, 120) };

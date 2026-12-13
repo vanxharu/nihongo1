@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weekKey, monthKey, previousWeekKey, previousMonthKey, periodXp } from '../src/server/progressGuard';
-import { bulkPatch, periodEnd, scoreOf, liveStreak } from '../src/server/leaderboard';
+import { bulkPatch, periodEnd, scoreOf, liveStreak, settledLines, rewardText, FIRST_WEEK, FIRST_MONTH } from '../src/server/leaderboard';
 import { lastSeenText, publicName } from '../src/data/leaderboard';
 
 test('ISO week keys (Monday start) and month keys', () => {
@@ -59,4 +59,18 @@ test('last seen text and masked public names', () => {
   assert.equal(lastSeenText(null, now), 'chưa rõ');
   assert.equal(publicName({ name: 'abc123', email: 'abc123@x.com' }), 'Học viên ab***');
   assert.equal(publicName({ name: 'Văn', email: 'v@x.com' }), 'Văn');
+});
+
+test('Telegram notice lists each winner with rank, score and reward', () => {
+  const lines = settledLines([
+    { id: 'week-2026-W50', kind: 'week', period: '2026-W50', winners: [
+      { uid: 'a', rank: 1, score: 1200, name: 'Văn', email: 'v@x.com', reward: rewardText('week', 1) },
+      { uid: 'b', rank: 2, score: 800, name: 'Lan', reward: rewardText('week', 2) },
+    ] },
+    { id: 'month-2026-12', kind: 'month', period: '2026-12', winners: [] },
+  ]);
+  assert.equal(lines['Tuần 2026-W50'], '\n#1 Văn (v@x.com): 1.200 EXP → +500 EXP khả dụng\n#2 Lan: 800 EXP → +300 EXP khả dụng');
+  assert.equal(lines['Tháng 2026-12'], 'không có ai có điểm, không phát thưởng');
+  assert.equal(rewardText('month', 3), '+3 ngày VIP');
+  assert.ok(FIRST_WEEK <= '2026-W50' && FIRST_MONTH === '2026-12');
 });
