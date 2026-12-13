@@ -2,7 +2,7 @@
 :root,[data-theme=light]{
  --ui-canvas:#faf5ed;--ui-surface:#fffdf9;--ui-soft:#f2e9dc;--ui-raised:#fff5ee;
  --ui-ink:#283149;--ui-muted:#726c67;--ui-line:#e9ddcc;
- --ui-primary:#c94553;--ui-on-primary:#fffaf4;--ui-accent:#a46923;--ui-tint:#fae9e8;--ui-info:#44769a;
+ --ui-primary:#c94553;--ui-on-primary:#fffaf4;--ui-accent:#a46923;--ui-tint:#fae9e8;--ui-info:#44769a;--ui-furigana:#4a7ea3;
  --ui-success:#367558;--ui-success-soft:#e5f1e8;--ui-error:#b0394b;--ui-error-soft:#fbe7ea;
  --ui-hero:linear-gradient(115deg,#f9ead8,#fff5ee 65%,#f8e3e5);
  --ui-shadow:0 8px 30px #62421f0a;
@@ -10,7 +10,7 @@
 [data-theme=dark]{
  --ui-canvas:#171d2d;--ui-surface:#222a3e;--ui-soft:#2b354a;--ui-raised:#30394f;
  --ui-ink:#fff1df;--ui-muted:#b5b7c4;--ui-line:#384156;
- --ui-primary:#f2b35e;--ui-on-primary:#292334;--ui-accent:#f2b35e;--ui-tint:#423342;--ui-info:#97c0df;
+ --ui-primary:#f2b35e;--ui-on-primary:#292334;--ui-accent:#f2b35e;--ui-tint:#423342;--ui-info:#97c0df;--ui-furigana:#9cc3e0;
  --ui-success:#9bceac;--ui-success-soft:#253d35;--ui-error:#f4a0ac;--ui-error-soft:#492e3b;
  --ui-hero:linear-gradient(115deg,#303447,#292e43 65%,#46303f);
  --ui-shadow:0 8px 30px #00000012;
@@ -74,3 +74,5 @@ html[data-shiba-acc=shiba_hat] .shiba-acc{top:-12%}
 html[data-shiba-acc=shiba_hat] .shiba-acc::before{content:'🎩'}
 html[data-shiba-acc=shiba_crown] .shiba-acc{top:-10%}
 html[data-shiba-acc=shiba_crown] .shiba-acc::before{content:'👑'}
+/* Furigana in example sentences: muted blue, distinct from the main text and the amber Hán Việt/accent. */
+.jp-furigana,#app-main-view .jp-furigana{color:var(--ui-furigana)!important}

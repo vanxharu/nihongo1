@@ -5,7 +5,7 @@ import { persistentJsonExists, readPersistentJson, writePersistentJson, persiste
 import { aiAnalysisLookup, aiAnalysisCreate } from './src/server/aiAnalysis';
 import { senseLookup, senseCreate } from './src/server/jaSense';
 import { computeStreak, vnDate } from './src/utils/streak';
-import { registerLeaderboard } from './src/server/leaderboard';
+import { registerLeaderboard, onWeekGain, scoreOf } from './src/server/leaderboard';
 import { guardProgress, earnedPoints, newRoadmapDay, periodXp } from './src/server/progressGuard';
 import { registerActivityFeed, recordActivity } from './src/server/activityFeed';
 import { registerAnnouncements } from './src/server/announcements';
@@ -17,6 +17,7 @@ import { registerBilling } from './src/server/billing';
 import { registerSupportChat, lastWebhookChatId } from './src/server/supportChat';
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
 import { teaseWordOfDay } from './src/data/mailWords';
+import { registerPromoMail } from './src/server/promoMail';
 import { registerMailEvents, useAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
 import { notifyAdmin, userLines, sendTelegram, formatAdminMessage, latestChatId, telegramConfigured, telegramLastError } from './src/server/telegram';
 import { mailConfigured } from './src/server/mailer';
@@ -3126,6 +3127,9 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
       const levelBefore = Math.max(Number(dbUser.yenLevel) || 0, getPlayerLevelInfo(Number(dbUser.xp) || 0).level);
       const levelNow = Number((updatedUser as any)?.yenLevel) || 0;
       if (levelNow > levelBefore) await recordActivity({ ...dbUser, ...(updatedUser as any) }, { kind: 'level', level: levelNow });
+      // Bảng xếp hạng tuần: "X vừa lên top 1-3" và "X đã vượt mặt bạn".
+      const weekBefore = scoreOf(dbUser, 'week', today), weekAfter = scoreOf(updatedUser, 'week', today);
+      if (weekAfter > weekBefore) await onWeekGain({ ...dbUser, ...(updatedUser as any), uid: dbUser.uid }, weekBefore, weekAfter, today);
       res.json({ success: true, user: { ...(updatedUser || dbUser), ...learning } });
     } catch (dbErr) {
       return res.status(503).json({error:'Không lưu được hồ sơ lên Firebase. Hãy thử lại.'});
@@ -3150,6 +3154,7 @@ registerSupportChat(app);
 registerMailTemplates(app);
 let wordLabels: Map<string, string> | null = null;
 setWordOfDay(() => teaseWordOfDay()); // câu ví dụ luôn là câu Poko kháy chuyện học tiếng Nhật
+registerPromoMail(app);
 registerMailEvents(app, id => (wordLabels ||= new Map([...VOCABULARY_DATA, ...TANGO_N4_VOCABULARY].map((w: any) => [String(w.id), w.kanji || w.hiragana]))).get(id));
 
 app.post('/api/user/shop/buy', requireAuth, async (req: any, res) => {

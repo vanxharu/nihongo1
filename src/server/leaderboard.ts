@@ -5,6 +5,8 @@ import { requireAuth, requireAdmin, verifiedToken } from '../middleware/auth';
 import { vnDate, addDays } from '../utils/streak';
 import { weekKey, monthKey, previousWeekKey, previousMonthKey } from './progressGuard';
 import { extendVip, LIFETIME } from '../data/vip';
+import { maskName, type OvertakeAlert } from '../data/activity';
+import { recordActivity, getSettings } from './activityFeed';
 import {
   BOARD_TABS, WEEK_REWARD_POINTS, MONTH_REWARD_VIP_DAYS, publicName, type BoardTab, type BoardEntry,
 } from '../data/leaderboard';
@@ -191,6 +193,12 @@ export function registerLeaderboard(app: Express) {
     res.json({ success: true, hidden: req.body.hidden });
   });
 
+  // Thông báo riêng "X đã vượt mặt bạn" (trình duyệt hỏi cùng nhịp với bảng tin).
+  app.get('/api/user/alerts', requireAuth, async (req: any, res) => {
+    try { res.set('Cache-Control', 'no-store'); res.json({ success: true, overtaken: await takeOvertakeAlert(req.dbUser.uid) }); }
+    catch { res.json({ success: true, overtaken: null }); }
+  });
+
   // Học viên đã xem thông báo thưởng top.
   app.post('/api/leaderboard/reward-seen', requireAuth, async (req: any, res) => {
     await users().doc(req.dbUser.uid).update({ 'rankReward.seen': true }).catch(() => {});
@@ -228,4 +236,70 @@ export function periodEnd(tab: BoardTab, day = vnDate()): string | null {
   else if (tab === 'month') { const [y, m] = day.split('-').map(Number); next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`; }
   else return null;
   return new Date(`${next}T00:00:00+07:00`).toISOString();
+}
+
+const alerts = () => firebaseDb().collection('user_alerts');
+/** Không báo lại cùng một hạng top (hoặc thấp hơn) cho cùng một người trong khoảng này, để lên xuống liên tục không thành spam. */
+export const RANK_TOAST_COOLDOWN_MS = 6 * 3600_000;
+/** Mỗi lần lưu chỉ báo tối đa chừng này người bị vượt. */
+const MAX_OVERTAKEN = 20;
+
+/** Có nên đăng "X vừa lên top N" không: mới vào top 3 hoặc lên hạng cao hơn, và chưa báo hạng đó gần đây. */
+export function shouldToastRank(oldRank: number, newRank: number, last: { rank?: number; at?: string } | undefined, now = Date.now()) {
+  if (newRank > 3 || newRank >= oldRank) return false;
+  const recent = last?.at && now - new Date(last.at).getTime() < RANK_TOAST_COOLDOWN_MS;
+  return !(recent && Number(last!.rank) <= newRank);
+}
+
+/**
+ * Sau khi một học viên được cộng EXP tuần (before → after): báo công khai nếu họ vừa lên top 1-3,
+ * và báo riêng cho từng người vừa bị họ vượt. Người ẩn khỏi bảng không gây ra và không nhận thông báo.
+ * Không bao giờ làm hỏng việc lưu tiến độ.
+ */
+export async function onWeekGain(user: any, before: number, after: number, day = vnDate()) {
+  try {
+    if (!(after > before) || user?.hideFromLeaderboard) return;
+    const field = boardField('week', day);
+    const settings = await getSettings();
+    const [aboveOld, aboveNew] = await Promise.all([
+      users().where(field, '>', before).count().get(),
+      users().where(field, '>', after).count().get(),
+    ]);
+    // aboveOld đã gồm chính người này (điểm mới > điểm cũ).
+    const oldRank = before > 0 ? aboveOld.data().count : Infinity;
+    const newRank = aboveNew.data().count + 1;
+    if (shouldToastRank(oldRank, newRank, user.lastRankToast)) {
+      await recordActivity(user, { kind: 'rank', rank: newRank });
+      await users().doc(user.uid).update({ lastRankToast: { rank: newRank, at: new Date().toISOString() } });
+    }
+    if (!settings.overtakeAlerts || before <= 0) return;
+    // Người vừa bị vượt: điểm nằm giữa điểm cũ và điểm mới.
+    const passed = (await users().where(field, '>=', before).where(field, '<', after).limit(MAX_OVERTAKEN + 10).select('uid', 'hideFromLeaderboard').get())
+      .docs.filter(d => d.id !== user.uid && !d.data().hideFromLeaderboard).slice(0, MAX_OVERTAKEN);
+    if (!passed.length) return;
+    const by = user.hideActivity ? '' : maskName(user.name || String(user.email || '').split('@')[0]);
+    const at = new Date().toISOString();
+    await firebaseDb().runTransaction(async tx => {
+      const refs = passed.map(d => alerts().doc(d.id));
+      const snaps = await tx.getAll(...refs);
+      snaps.forEach((snap, i) => {
+        const prev = snap.data() as (OvertakeAlert & { seen?: boolean }) | undefined;
+        // Chưa xem thì gộp: "X và 2 người khác vừa vượt mặt bạn" (hạng hiện tại tính lúc học viên đọc).
+        const count = prev && !prev.seen ? (Number(prev.count) || 1) + 1 : 1;
+        tx.set(refs[i], { uid: passed[i].id, at, by, count, rank: null, seen: false });
+      });
+    });
+  } catch (e) { console.error('[leaderboard alerts]', e); }
+}
+
+/** Thông báo "bị vượt mặt" chưa xem của học viên (đọc xong thì đánh dấu đã xem), kèm hạng hiện tại trên bảng tuần. */
+export async function takeOvertakeAlert(uid: string, day = vnDate()): Promise<OvertakeAlert | null> {
+  const ref = alerts().doc(uid);
+  const a = (await ref.get()).data();
+  if (!a || a.seen) return null;
+  await ref.update({ seen: true });
+  const me = (await users().doc(uid).get()).data();
+  const score = me ? scoreOf(me, 'week', day) : 0;
+  const rank = score > 0 ? (await users().where(boardField('week', day), '>', score).count().get()).data().count + 1 : null;
+  return { at: a.at, by: a.by || '', count: Number(a.count) || 1, rank };
 }

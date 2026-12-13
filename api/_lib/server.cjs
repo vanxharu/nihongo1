@@ -93914,8 +93914,19 @@ var init_vip = __esm({
 });
 
 // src/data/shop.ts
+function hintCost(user) {
+  const hints = Math.max(0, Number(user.hints) || 0), points = Number(user.xp) || 0;
+  if (hints > 0) return { pay: "credit", label: `c\xF2n ${hints} l\u01B0\u1EE3t` };
+  if (points >= HINT_XP) return { pay: "xp", amount: HINT_XP, label: `${HINT_XP} EXP` };
+  return { pay: null, label: `${HINT_XP} EXP` };
+}
 function applyPurchase(user, itemId, pay = "xp", rate = 170) {
   const hints = Math.max(0, Number(user.hints) || 0);
+  if (itemId === "hint_auto") {
+    const cost = hintCost(user);
+    if (cost.pay === null) return { error: `C\u1EA7n ${HINT_XP} EXP \u0111\u1EC3 d\xF9ng G\u1EE3i \xFD (b\u1EA1n \u0111ang c\xF3 ${Number(user.xp) || 0} EXP). L\xE0m th\xEAm b\xE0i \u0111\u1EC3 ki\u1EBFm EXP nh\xE9.` };
+    return applyPurchase(user, cost.pay === "credit" ? "hint_use" : "hint", "xp", rate);
+  }
   if (itemId === "hint_use") return hints > 0 ? { patch: { hints: hints - 1 } } : { error: "B\u1EA1n \u0111\xE3 h\u1EBFt l\u01B0\u1EE3t G\u1EE3i \xFD." };
   const item = SHOP_ITEMS.find((i) => i.id === itemId);
   if (!item) return { error: "M\xF3n n\xE0y kh\xF4ng c\xF3 trong c\u1EEDa h\xE0ng." };
@@ -94243,14 +94254,15 @@ async function updateUserProfile(uid, fields, allowRoleChange = false) {
     return { ...snapshot.data(), ...patch };
   });
 }
-async function buyShopItem(uid, itemId, equipSlot, pay = "xp", rate = 170) {
+async function buyShopItem(uid, itemId, equipSlot, pay = "xp", rate = 170, requestId) {
   const ref = collection().doc(uid);
   return firebaseDb().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
     if (!snapshot.exists) throw new Error("USER_NOT_FOUND");
+    if (requestId && snapshot.data().lastShopRequest === requestId) return { user: snapshot.data(), repeated: true };
     const result = equipSlot !== void 0 ? applyEquip(snapshot.data(), equipSlot, itemId) : applyPurchase(snapshot.data(), itemId, pay, rate);
     if ("error" in result) return result;
-    tx.update(ref, result.patch);
+    tx.update(ref, requestId ? { ...result.patch, lastShopRequest: requestId } : result.patch);
     const spentYen = (Number(snapshot.data().coins) || 0) - (result.patch.coins ?? (Number(snapshot.data().coins) || 0));
     if (spentYen > 0) tx.set(firebaseDb().collection("wallet_tx").doc(), { uid, type: "shop", item: itemId, amountYen: -spentYen, rate, at: (/* @__PURE__ */ new Date()).toISOString() });
     return { user: { ...snapshot.data(), ...result.patch } };
@@ -94280,9 +94292,9 @@ async function mergeUserExp(uid) {
   });
 }
 async function getAllUsers() {
-  const users8 = (await collection().get()).docs.map((d) => d.data());
-  for (const u of users8) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
-  return users8;
+  const users9 = (await collection().get()).docs.map((d) => d.data());
+  for (const u of users9) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
+  return users9;
 }
 async function deleteUserByUid(uid) {
   const ref = collection().doc(uid);
@@ -94448,6 +94460,20 @@ var init_auth = __esm({
   }
 });
 
+// src/data/activity.ts
+function maskName(raw) {
+  const words = String(raw || "").trim().split(/\s+/).filter(Boolean).map((w) => [...w]);
+  if (!words.length) return "";
+  if (words.length === 1) return words[0].slice(0, Math.min(2, Math.max(1, words[0].length - 1))).join("") + "***";
+  return `${words[0].join("")} ${words[words.length - 1][0]}***`;
+}
+var DEFAULT_ACTIVITY_SETTINGS;
+var init_activity = __esm({
+  "src/data/activity.ts"() {
+    DEFAULT_ACTIVITY_SETTINGS = { vipCountOffset: 0, showVipCount: true, vipToasts: true, levelToasts: true, levelMin: 5, rankToasts: true, overtakeAlerts: true };
+  }
+});
+
 // src/server/telegram.ts
 function formatAdminMessage(title, ...blocks) {
   const body = blocks.map((b) => Object.entries(b).filter(([, v]) => v !== void 0 && v !== null && v !== "").map(([k, v]) => `\u2022 <b>${esc(k)}:</b> ${esc(v)}`).join("\n")).filter(Boolean).join("\n\n");
@@ -94595,20 +94621,6 @@ var init_telegram = __esm({
   }
 });
 
-// src/data/activity.ts
-function maskName(raw) {
-  const words = String(raw || "").trim().split(/\s+/).filter(Boolean).map((w) => [...w]);
-  if (!words.length) return "";
-  if (words.length === 1) return words[0].slice(0, Math.min(2, Math.max(1, words[0].length - 1))).join("") + "***";
-  return `${words[0].join("")} ${words[words.length - 1][0]}***`;
-}
-var DEFAULT_ACTIVITY_SETTINGS;
-var init_activity = __esm({
-  "src/data/activity.ts"() {
-    DEFAULT_ACTIVITY_SETTINGS = { vipCountOffset: 0, showVipCount: true, vipToasts: true, levelToasts: true, levelMin: 5 };
-  }
-});
-
 // src/server/activityFeed.ts
 async function getSettings() {
   if (!settingsCache || Date.now() - settingsCache.at > 3e4) {
@@ -94618,20 +94630,21 @@ async function getSettings() {
   return settingsCache.value;
 }
 async function realVipCount() {
-  return (await users2().where("isVip", "==", true).count().get()).data().count;
+  return (await users().where("isVip", "==", true).count().get()).data().count;
 }
 async function recordActivity(user, event) {
   try {
     const s = await getSettings();
     if (event.kind === "vip" && !s.vipToasts) return;
     if (event.kind === "level" && (!s.levelToasts || event.level < s.levelMin)) return;
+    if (event.kind === "rank" && !s.rankToasts) return;
     const rawName = user?.name || String(user?.email || "").split("@")[0];
     const row = {
       id: "",
       uid: String(user?.uid || ""),
       at: (/* @__PURE__ */ new Date()).toISOString(),
       name: user?.hideActivity ? "" : maskName(rawName),
-      ...event.kind === "vip" ? { kind: "vip", plan: event.plan } : { kind: "level", level: event.level }
+      ...event.kind === "vip" ? { kind: "vip", plan: event.plan } : event.kind === "rank" ? { kind: "rank", rank: event.rank } : { kind: "level", level: event.level }
     };
     const ref = feed().doc();
     await ref.set({ ...row, id: ref.id });
@@ -94664,7 +94677,7 @@ function registerActivityFeed(app2) {
   app2.post("/api/user/activity-prefs", requireAuth, async (req, res) => {
     try {
       const hide = req.body?.hide === true;
-      await users2().doc(req.dbUser.uid).update({ hideActivity: hide });
+      await users().doc(req.dbUser.uid).update({ hideActivity: hide });
       res.json({ success: true, hideActivity: hide });
     } catch {
       fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
@@ -94683,7 +94696,7 @@ function registerActivityFeed(app2) {
     const offset = Math.round(Number(b.vipCountOffset) || 0), levelMin = Math.round(Number(b.levelMin) || 1);
     if (Math.abs(offset) > 1e6 || levelMin < 1 || levelMin > 1e3) return fail(res, 400, "S\u1ED1 kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const settings = { vipCountOffset: offset, showVipCount: b.showVipCount !== false, vipToasts: b.vipToasts !== false, levelToasts: b.levelToasts !== false, levelMin };
+      const settings = { vipCountOffset: offset, showVipCount: b.showVipCount !== false, vipToasts: b.vipToasts !== false, levelToasts: b.levelToasts !== false, levelMin, rankToasts: b.rankToasts !== false, overtakeAlerts: b.overtakeAlerts !== false };
       const before = await getSettings();
       await settingsDoc().set(settings);
       settingsCache = null;
@@ -94695,14 +94708,14 @@ function registerActivityFeed(app2) {
     }
   });
 }
-var users2, feed, settingsDoc, fail, FEED_WINDOW_MS, settingsCache, feedCache;
+var users, feed, settingsDoc, fail, FEED_WINDOW_MS, settingsCache, feedCache;
 var init_activityFeed = __esm({
   "src/server/activityFeed.ts"() {
     init_firebaseStore();
     init_auth();
     init_telegram();
     init_activity();
-    users2 = () => firebaseDb().collection("app_users");
+    users = () => firebaseDb().collection("app_users");
     feed = () => firebaseDb().collection("activity_feed");
     settingsDoc = () => firebaseDb().collection("server_settings").doc("activity");
     fail = (res, status, error) => res.status(status).json({ success: false, error });
@@ -94728,6 +94741,324 @@ var buckets;
 var init_rateLimit = __esm({
   "src/server/rateLimit.ts"() {
     buckets = /* @__PURE__ */ new Map();
+  }
+});
+
+// src/data/announcements.ts
+function cleanText(v, max) {
+  if (typeof v !== "string") return "";
+  return v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\n{4,}/g, "\n\n\n").trim().slice(0, max);
+}
+function cleanUrl(v, allowPath = true) {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (!s || s.length > 1e3) return "";
+  if (allowPath && /^\/(?!\/)[^\s]*$/.test(s)) return s;
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" ? u.toString() : "";
+  } catch {
+    return "";
+  }
+}
+function applyReaction(counts, before, after) {
+  const next = { ...counts };
+  if (before && before !== after) next[before] = Math.max(0, (Number(next[before]) || 0) - 1);
+  if (after && before !== after) next[after] = (Number(next[after]) || 0) + 1;
+  for (const k of Object.keys(next)) if (!next[k]) delete next[k];
+  return next;
+}
+function splitBoost(total) {
+  const n = Math.max(0, Math.min(MAX_BOOST, Math.round(Number(total) || 0)));
+  if (!n) return {};
+  const out = {};
+  let used = 0;
+  for (const [id, share] of BOOST_SHARE) {
+    const k = Math.floor(n * share);
+    if (k) {
+      out[id] = k;
+      used += k;
+    }
+  }
+  out.like = n - used;
+  return out;
+}
+var REACTIONS, isReaction, MAX_TITLE, MAX_BODY, MAX_COMMENT, POPUP_MAX_AGE_MS, POSES, isPose, TONES, isTone, DEFAULT_ANNOUNCEMENT_SETTINGS, sortAnnouncements, BOOST_SHARE, MAX_BOOST, addCounts;
+var init_announcements = __esm({
+  "src/data/announcements.ts"() {
+    REACTIONS = [
+      { id: "like", emoji: "\u{1F44D}", label: "Th\xEDch", color: "#0866FF" },
+      { id: "love", emoji: "\u2764\uFE0F", label: "Y\xEAu th\xEDch", color: "#F33E58" },
+      { id: "care", emoji: "\u{1F970}", label: "Th\u01B0\u01A1ng th\u01B0\u01A1ng", color: "#F7B125" },
+      { id: "haha", emoji: "\u{1F606}", label: "Haha", color: "#F7B125" },
+      { id: "wow", emoji: "\u{1F62E}", label: "Wow", color: "#F7B125" },
+      { id: "sad", emoji: "\u{1F622}", label: "Bu\u1ED3n", color: "#F7B125" },
+      { id: "angry", emoji: "\u{1F621}", label: "Ph\u1EABn n\u1ED9", color: "#E9710F" }
+    ];
+    isReaction = (v) => REACTIONS.some((r) => r.id === v);
+    MAX_TITLE = 120;
+    MAX_BODY = 3e3;
+    MAX_COMMENT = 500;
+    POPUP_MAX_AGE_MS = 14 * 24 * 36e5;
+    POSES = ["hero", "yatta", "music", "ganbaru", "ikuzo", "eh", "muri", "flat", "question", "back", "reading", "fish"];
+    isPose = (v) => POSES.includes(v);
+    TONES = { red: { bg: "#e5383b", fg: "#ffffff" }, ink: { bg: "#262a4f", fg: "#ffffff" }, yellow: { bg: "#ffc83d", fg: "#262a4f" }, soft: { bg: "#eef0fa", fg: "#262a4f" } };
+    isTone = (v) => typeof v === "string" && v in TONES;
+    DEFAULT_ANNOUNCEMENT_SETTINGS = { notifyComments: true, commentsEnabled: true };
+    sortAnnouncements = (list) => [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
+    BOOST_SHARE = [["love", 0.25], ["haha", 0.08], ["care", 0.06], ["wow", 0.04], ["sad", 0.02]];
+    MAX_BOOST = 1e5;
+    addCounts = (a, b) => {
+      const out = { ...a };
+      for (const [k, v] of Object.entries(b || {})) out[k] = (Number(out[k]) || 0) + (Number(v) || 0);
+      return out;
+    };
+  }
+});
+
+// src/server/announcements.ts
+async function getSettings2() {
+  if (!settingsCache2 || Date.now() - settingsCache2.at > 3e4) {
+    settingsCache2 = { at: Date.now(), value: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, ...(await settingsDoc2().get()).data() || {} } };
+  }
+  return settingsCache2.value;
+}
+async function listAnnouncements() {
+  if (!listCache || Date.now() - listCache.at > 15e3) {
+    const snap = await anns().orderBy("createdAt", "desc").limit(LIST_LIMIT).get();
+    listCache = { at: Date.now(), value: sortAnnouncements(snap.docs.map(toAnn)) };
+  }
+  return listCache.value;
+}
+function parseAnnouncementInput(b) {
+  const title = cleanText(b?.title, MAX_TITLE), body = cleanText(b?.body, MAX_BODY);
+  if (!title) return { error: "Thi\u1EBFu ti\xEAu \u0111\u1EC1." };
+  if (!body) return { error: "Thi\u1EBFu n\u1ED9i dung." };
+  const imageUrl = cleanUrl(b?.imageUrl), linkUrl = cleanUrl(b?.linkUrl);
+  if (b?.imageUrl && !imageUrl) return { error: "Link \u1EA3nh ph\u1EA3i l\xE0 https://\u2026 ho\u1EB7c /\u0111\u01B0\u1EDDng-d\u1EABn." };
+  if (b?.linkUrl && !linkUrl) return { error: "Link n\xFAt ph\u1EA3i l\xE0 https://\u2026 ho\u1EB7c /\u0111\u01B0\u1EDDng-d\u1EABn trong web." };
+  return { value: {
+    title,
+    body,
+    emoji: [...cleanText(b?.emoji, 16)].slice(0, 4).join(""),
+    imageUrl,
+    linkUrl,
+    boost: splitBoost(b?.boostTotal),
+    pose: isPose(b?.pose) ? b.pose : "hero",
+    kicker: cleanText(b?.kicker, 24).toUpperCase(),
+    tone: isTone(b?.tone) ? b.tone : "red",
+    linkLabel: linkUrl ? cleanText(b?.linkLabel, 40) || "Xem ngay" : "",
+    pinned: b?.pinned === true,
+    popup: b?.popup !== false
+  } };
+}
+async function createAnnouncement(input, author) {
+  const parsed = parseAnnouncementInput(input);
+  if ("error" in parsed) return parsed;
+  const now = Date.now();
+  const ref = await anns().add({ ...parsed.value, createdAt: now, popupAt: now, reactions: {}, commentCount: 0, author });
+  dropCache();
+  return { id: ref.id };
+}
+async function postAnnouncement(input, author) {
+  const r = await createAnnouncement(input, author);
+  if ("error" in r) throw new Error(r.error);
+  return r.id;
+}
+function registerAnnouncements(app2) {
+  app2.get("/api/announcements", async (req, res) => {
+    try {
+      const [list, s, token] = await Promise.all([listAnnouncements(), getSettings2(), verifiedToken(req)]);
+      const mine = token ? (await myReactionsDoc(token.uid).get()).data() || {} : null;
+      res.set("Cache-Control", "no-store");
+      res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map((a) => ({ ...forPublic(a), ...mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null } })) });
+    } catch (e) {
+      console.error("[announcements]", e);
+      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+    }
+  });
+  app2.post("/api/announcements/:id/react", requireAuth, async (req, res) => {
+    const uid = req.dbUser.uid, id = String(req.params.id);
+    const type = isReaction(req.body?.type) ? req.body.type : null;
+    if (tooFast(`ann-react:${uid}`, 40)) return fail2(res, 429, "B\u1EA1n thao t\xE1c qu\xE1 nhanh.");
+    try {
+      const out = await firebaseDb().runTransaction(async (tx) => {
+        const ref = anns().doc(id), mineRef = myReactionsDoc(uid);
+        const [doc3, mineDoc] = await Promise.all([tx.get(ref), tx.get(mineRef)]);
+        if (!doc3.exists) return null;
+        const before = isReaction(mineDoc.data()?.[id]) ? mineDoc.data()[id] : null;
+        const reactions = applyReaction(toAnn(doc3).reactions, before, type);
+        tx.update(ref, { reactions });
+        tx.set(mineRef, { [id]: type ?? import_firestore4.FieldValue.delete() }, { merge: true });
+        return { reactions: addCounts(reactions, toAnn(doc3).boost), myReaction: type };
+      });
+      if (!out) return fail2(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
+      dropCache();
+      res.json({ success: true, ...out });
+    } catch (e) {
+      console.error("[announcements react]", e);
+      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA3m x\xFAc.");
+    }
+  });
+  app2.get("/api/announcements/:id/comments", async (req, res) => {
+    try {
+      const token = await verifiedToken(req);
+      const snap = await anns().doc(String(req.params.id)).collection("comments").orderBy("at", "desc").limit(COMMENT_LIMIT).get();
+      res.set("Cache-Control", "no-store");
+      res.json({ success: true, comments: snap.docs.map((d) => toComment(d, token?.uid)).reverse() });
+    } catch (e) {
+      console.error("[announcements comments]", e);
+      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+    }
+  });
+  app2.post("/api/announcements/:id/comments", requireAuth, async (req, res) => {
+    const u = req.dbUser, id = String(req.params.id);
+    const text2 = cleanText(req.body?.text, MAX_COMMENT);
+    if (!text2) return fail2(res, 400, "B\xECnh lu\u1EADn \u0111ang tr\u1ED1ng.");
+    if (tooFast(`ann-comment:${u.uid}`, 6)) return fail2(res, 429, "B\u1EA1n b\xECnh lu\u1EADn nhanh qu\xE1, \u0111\u1EE3i m\u1ED9t ch\xFAt nh\xE9.");
+    try {
+      const s = await getSettings2();
+      const isAdmin = u.role === "admin";
+      if (!s.commentsEnabled && !isAdmin) return fail2(res, 403, "B\xECnh lu\u1EADn \u0111ang t\u1EA1m t\u1EAFt.");
+      const ref = anns().doc(id);
+      const doc3 = await ref.get();
+      if (!doc3.exists) return fail2(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
+      const row = { uid: u.uid, name: isAdmin ? "Poko (Admin)" : displayName(u), avatar: shortAvatar(u.avatar), text: text2, at: Date.now(), isAdmin };
+      const cRef = ref.collection("comments").doc();
+      const batch = firebaseDb().batch();
+      batch.set(cRef, row);
+      batch.update(ref, { commentCount: import_firestore4.FieldValue.increment(1) });
+      await batch.commit();
+      dropCache();
+      if (s.notifyComments && !isAdmin) {
+        void notifyAdmin("\u{1F4AC} B\xECnh lu\u1EADn m\u1EDBi \u1EDF th\xF4ng b\xE1o", { "Th\xF4ng b\xE1o": toAnn(doc3).title, "H\u1ECDc vi\xEAn": row.name, Email: u.email || "", "N\u1ED9i dung": text2.slice(0, 500) }, { "Xo\xE1 / tr\u1EA3 l\u1EDDi": "Qu\u1EA3n tr\u1ECB \u2192 Th\xF4ng b\xE1o" }).catch(() => {
+        });
+      }
+      res.json({ success: true, comment: toComment({ id: cRef.id, data: () => row }, u.uid) });
+    } catch (e) {
+      console.error("[announcements comment]", e);
+      fail2(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+    }
+  });
+  app2.post("/api/announcements/:id/comments/:cid/delete", requireAuth, async (req, res) => {
+    const u = req.dbUser;
+    try {
+      const ref = anns().doc(String(req.params.id)), cRef = ref.collection("comments").doc(String(req.params.cid));
+      const c = await cRef.get();
+      if (!c.exists) return res.json({ success: true });
+      if (c.data()?.uid !== u.uid && u.role !== "admin") return fail2(res, 403, "B\u1EA1n ch\u1EC9 xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn c\u1EE7a m\xECnh.");
+      const batch = firebaseDb().batch();
+      batch.delete(cRef);
+      batch.update(ref, { commentCount: import_firestore4.FieldValue.increment(-1) });
+      await batch.commit();
+      dropCache();
+      res.json({ success: true });
+    } catch (e) {
+      console.error("[announcements delete comment]", e);
+      fail2(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+    }
+  });
+  app2.get("/api/admin/announcements", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const [snap, settings] = await Promise.all([anns().orderBy("createdAt", "desc").limit(200).get(), getSettings2()]);
+      res.json({ success: true, settings, announcements: sortAnnouncements(snap.docs.map(toAnn)) });
+    } catch (e) {
+      console.error("[admin announcements]", e);
+      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+    }
+  });
+  app2.post("/api/admin/announcements", requireAuth, requireAdmin, async (req, res) => {
+    const parsed = parseAnnouncementInput(req.body);
+    if ("error" in parsed) return fail2(res, 400, parsed.error);
+    try {
+      const id = typeof req.body?.id === "string" && req.body.id ? req.body.id : "";
+      const now = Date.now();
+      if (id) {
+        const ref = anns().doc(id);
+        if (!(await ref.get()).exists) return fail2(res, 404, "Kh\xF4ng t\xECm th\u1EA5y th\xF4ng b\xE1o.");
+        await ref.update({ ...parsed.value, updatedAt: now, ...req.body?.repopup === true && { popupAt: now } });
+      } else {
+        await createAnnouncement(req.body, req.dbUser.email || req.dbUser.uid);
+      }
+      dropCache();
+      res.json({ success: true });
+    } catch (e) {
+      console.error("[admin announcements save]", e);
+      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+    }
+  });
+  app2.post("/api/admin/announcements/:id/delete", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      await firebaseDb().recursiveDelete(anns().doc(String(req.params.id)));
+      dropCache();
+      res.json({ success: true });
+    } catch (e) {
+      console.error("[admin announcements delete]", e);
+      fail2(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+    }
+  });
+  app2.post("/api/admin/announcements-settings", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const settings = { notifyComments: req.body?.notifyComments !== false, commentsEnabled: req.body?.commentsEnabled !== false };
+      await settingsDoc2().set(settings);
+      settingsCache2 = null;
+      res.json({ success: true, settings });
+    } catch {
+      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+    }
+  });
+}
+var import_firestore4, anns, myReactionsDoc, settingsDoc2, fail2, LIST_LIMIT, COMMENT_LIMIT, toAnn, toComment, forPublic, settingsCache2, listCache, dropCache, shortAvatar, displayName;
+var init_announcements2 = __esm({
+  "src/server/announcements.ts"() {
+    import_firestore4 = require("firebase-admin/firestore");
+    init_firebaseStore();
+    init_auth();
+    init_rateLimit();
+    init_telegram();
+    init_announcements();
+    anns = () => firebaseDb().collection("announcements");
+    myReactionsDoc = (uid) => firebaseDb().collection("announcement_reactions").doc(uid);
+    settingsDoc2 = () => firebaseDb().collection("server_settings").doc("announcements");
+    fail2 = (res, status, error) => res.status(status).json({ success: false, error });
+    LIST_LIMIT = 50;
+    COMMENT_LIMIT = 200;
+    toAnn = (d) => {
+      const v = d.data() || {};
+      return {
+        id: d.id,
+        title: String(v.title || ""),
+        body: String(v.body || ""),
+        ...v.emoji && { emoji: String(v.emoji) },
+        ...isPose(v.pose) && { pose: v.pose },
+        ...v.kicker && { kicker: String(v.kicker) },
+        ...isTone(v.tone) && { tone: v.tone },
+        ...v.imageUrl && { imageUrl: String(v.imageUrl) },
+        ...v.linkUrl && { linkUrl: String(v.linkUrl), linkLabel: String(v.linkLabel || "Xem ngay") },
+        pinned: v.pinned === true,
+        popup: v.popup === true,
+        createdAt: Number(v.createdAt) || 0,
+        popupAt: Number(v.popupAt) || Number(v.createdAt) || 0,
+        ...v.updatedAt && { updatedAt: Number(v.updatedAt) },
+        reactions: v.reactions && typeof v.reactions === "object" ? v.reactions : {},
+        ...v.boost && typeof v.boost === "object" && { boost: v.boost },
+        commentCount: Math.max(0, Number(v.commentCount) || 0)
+      };
+    };
+    toComment = (d, me) => {
+      const v = d.data() || {};
+      return { id: d.id, name: String(v.name || "H\u1ECDc vi\xEAn"), ...v.avatar && { avatar: String(v.avatar) }, text: String(v.text || ""), at: Number(v.at) || 0, ...v.isAdmin && { isAdmin: true }, ...me && v.uid === me && { mine: true } };
+    };
+    forPublic = ({ boost, ...a }) => ({ ...a, reactions: addCounts(a.reactions, boost) });
+    settingsCache2 = null;
+    listCache = null;
+    dropCache = () => {
+      listCache = null;
+    };
+    shortAvatar = (a) => {
+      const s = String(a || "");
+      return s.length <= 500 && /^(https:\/\/|\/avatars\/)/.test(s) ? s : "";
+    };
+    displayName = (u) => cleanText(u?.name || String(u?.email || "").split("@")[0] || "H\u1ECDc vi\xEAn", 60) || "H\u1ECDc vi\xEAn";
   }
 });
 
@@ -95019,6 +95350,27 @@ If this was you, you're all set. If not, use "Forgot password" to recover your a
         en: { subject: "\u23F0 Today only: {percent}% off every VIP plan", title: "{percent}% off VIP, ends at {sale_until}", cta: "Upgrade to VIP", body: "Hi {user},\n\nPoko just unlocked a secret deal: **{percent}% off every VIP plan**, until **{sale_until}** today (Vietnam time). After that, prices go back to normal.\n\n{prices}\n\nVIP unlocks JLPT exams, Kaiwa AI, Shadowing and unlimited AI. Your wallet balance: **{balance}**. Top up and buy today to get the discount." },
         ja: { subject: "\u23F0 \u672C\u65E5\u9650\u5B9A\uFF1AVIP\u5168\u30D7\u30E9\u30F3{percent}%\u30AA\u30D5", title: "VIP {percent}%\u30AA\u30D5\u306F{sale_until}\u307E\u3067", cta: "\u4ECA\u3059\u3050VIP\u306B", body: "{user}\u3055\u3093\n\n\u30DD\u30B3\u304C\u3053\u3063\u305D\u308A\u7279\u5178\u3092\u7528\u610F\u3057\u307E\u3057\u305F\uFF1A**VIP\u5168\u30D7\u30E9\u30F3\u304C{percent}%\u30AA\u30D5**\u3001\u672C\u65E5**{sale_until}**\uFF08\u30D9\u30C8\u30CA\u30E0\u6642\u9593\uFF09\u307E\u3067\u3002\u305D\u308C\u3092\u904E\u304E\u308B\u3068\u901A\u5E38\u4FA1\u683C\u306B\u623B\u308A\u307E\u3059\u3002\n\n{prices}\n\nVIP\u306A\u3089JLPT\u6A21\u8A66\u30FB\u4F1A\u8A71AI\u30FB\u30B7\u30E3\u30C9\u30FC\u30A4\u30F3\u30B0\u30FBAI\u4F7F\u3044\u653E\u984C\u3002\u6B8B\u9AD8\uFF1A**{balance}**\u3002\u8DB3\u308A\u306A\u3044\u5834\u5408\u306F\u30C1\u30E3\u30FC\u30B8\u3057\u3066\u672C\u65E5\u4E2D\u306B\u3054\u8CFC\u5165\u304F\u3060\u3055\u3044\u3002" }
       } },
+      sale_start: { label: "M\u1EDF \u0111\u1EE3t gi\u1EA3m gi\xE1 VIP (t\u1EF1 \u0111\u1ED9ng)", group: "Khuy\u1EBFn m\xE3i", path: "/nang-cap", vars: [...COMMON, "percent", "sale_until", "prices", "balance"], text: {
+        vi: { subject: "\u{1F389} M\u1EDF b\xE1n: gi\u1EA3m {percent}% m\u1ECDi g\xF3i VIP, h\u1EBFt l\xFAc {sale_until}", title: "Poko v\u1EEBa m\u1EDF \u0111\u1EE3t gi\u1EA3m {percent}% VIP!", cta: "Xem gi\xE1 gi\u1EA3m", body: 'Ch\xE0o {user},\n\n\u0110\u1EE3t gi\u1EA3m gi\xE1 th\u1EADt v\u1EEBa b\u1EAFt \u0111\u1EA7u: **m\u1ECDi g\xF3i VIP gi\u1EA3m {percent}%**, k\u1EBFt th\xFAc \u0111\xFAng **{sale_until}** (gi\u1EDD Vi\u1EC7t Nam). H\u1EBFt gi\u1EDD l\xE0 gi\xE1 v\u1EC1 nh\u01B0 c\u0169, kh\xF4ng gia h\u1EA1n, kh\xF4ng n\u0103n n\u1EC9.\n\n{prices}\n\nB\u1EA1n v\u1EABn \u0111ang \u0111\u1ECBnh "\u0111\u1EC3 th\xE1ng sau mua"? Th\xE1ng sau kh\xF4ng c\xF3 gi\xE1 n\xE0y \u0111\xE2u. S\u1ED1 d\u01B0 v\xED: **{balance}**.' },
+        en: { subject: "\u{1F389} Sale is live: {percent}% off every VIP plan until {sale_until}", title: "Poko just started a {percent}% VIP sale!", cta: "See sale prices", body: `Hi {user},
+
+A real sale just started: **{percent}% off every VIP plan**, ending exactly at **{sale_until}** (Vietnam time). After that, prices go back to normal. No extensions.
+
+{prices}
+
+Still planning to "buy next month"? Next month won't have this price. Wallet balance: **{balance}**.` },
+        ja: { subject: "\u{1F389} \u30BB\u30FC\u30EB\u958B\u59CB\uFF1AVIP\u5168\u30D7\u30E9\u30F3{percent}%\u30AA\u30D5\uFF08{sale_until}\u307E\u3067\uFF09", title: "\u30DD\u30B3\u304CVIP {percent}%\u30AA\u30D5\u3092\u958B\u59CB\uFF01", cta: "\u30BB\u30FC\u30EB\u4FA1\u683C\u3092\u898B\u308B", body: "{user}\u3055\u3093\n\n\u672C\u7269\u306E\u30BB\u30FC\u30EB\u304C\u59CB\u307E\u308A\u307E\u3057\u305F\uFF1A**VIP\u5168\u30D7\u30E9\u30F3\u304C{percent}%\u30AA\u30D5**\u3001**{sale_until}**\uFF08\u30D9\u30C8\u30CA\u30E0\u6642\u9593\uFF09\u3061\u3087\u3046\u3069\u3067\u7D42\u4E86\u3057\u307E\u3059\u3002\u5EF6\u9577\u306F\u3042\u308A\u307E\u305B\u3093\u3002\n\n{prices}\n\n\u300C\u6765\u6708\u8CB7\u304A\u3046\u300D\u3068\u601D\u3063\u3066\u3044\u307E\u305B\u3093\u304B\uFF1F\u6765\u6708\u306B\u3053\u306E\u4FA1\u683C\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
+      } },
+      sale_ending: { label: "\u0110\u1EBFm ng\u01B0\u1EE3c h\u1EBFt gi\u1EA3m gi\xE1 VIP (t\u1EF1 \u0111\u1ED9ng)", group: "Khuy\u1EBFn m\xE3i", path: "/nang-cap", vars: [...COMMON, "percent", "time_left", "sale_until", "prices", "balance"], text: {
+        vi: { subject: "\u23F3 C\xF2n {time_left}: gi\u1EA3m {percent}% VIP s\u1EAFp \u0111\xF3ng", title: "C\xF2n {time_left} l\xE0 h\u1EBFt gi\u1EA3m {percent}%", cta: "Mua k\u1ECBp gi\u1EDD", body: "Ch\xE0o {user},\n\n\u0110\u1ED3ng h\u1ED3 \u0111ang ch\u1EA1y th\u1EADt: \u0111\u1EE3t **gi\u1EA3m {percent}%** m\u1ECDi g\xF3i VIP k\u1EBFt th\xFAc l\xFAc **{sale_until}**, t\u1EE9c l\xE0 c\xF2n **{time_left}**.\n\n{prices}\n\nPoko \u0111\xE3 th\u1EA5y b\u1EA1n m\u1EDF trang N\xE2ng c\u1EA5p r\u1ED3i \u0111\xF3ng l\u1EA1i v\xE0i l\u1EA7n. L\u1EA7n n\xE0y b\u1EA5m n\u1ED1t \u0111i. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
+        en: { subject: "\u23F3 {time_left} left: {percent}% off VIP is closing", title: "{time_left} left on the {percent}% sale", cta: "Buy before it ends", body: "Hi {user},\n\nThe clock is real: the **{percent}% off** VIP sale ends at **{sale_until}**, which is **{time_left}** from now.\n\n{prices}\n\nPoko saw you open the Upgrade page and close it a few times. This time, finish the click. Wallet balance: **{balance}**." },
+        ja: { subject: "\u23F3 \u6B8B\u308A{time_left}\uFF1AVIP {percent}%\u30AA\u30D5\u304C\u307E\u3082\u306A\u304F\u7D42\u4E86", title: "{percent}%\u30AA\u30D5\u7D42\u4E86\u307E\u3067\u6B8B\u308A{time_left}", cta: "\u6642\u9593\u5185\u306B\u8CFC\u5165", body: "{user}\u3055\u3093\n\n\u30AB\u30A6\u30F3\u30C8\u30C0\u30A6\u30F3\u306F\u672C\u7269\u3067\u3059\uFF1AVIP\u5168\u30D7\u30E9\u30F3**{percent}%\u30AA\u30D5**\u306F**{sale_until}**\u306B\u7D42\u4E86\u3001\u6B8B\u308A**{time_left}**\u3067\u3059\u3002\n\n{prices}\n\n\u30A2\u30C3\u30D7\u30B0\u30EC\u30FC\u30C9\u30DA\u30FC\u30B8\u3092\u958B\u3044\u3066\u306F\u9589\u3058\u3066\u3044\u307E\u3057\u305F\u306D\u3002\u4ECA\u56DE\u306F\u6700\u5F8C\u307E\u3067\u30AF\u30EA\u30C3\u30AF\u3057\u307E\u3057\u3087\u3046\u3002\u6B8B\u9AD8\uFF1A**{balance}**" }
+      } },
+      coupon_low: { label: "M\xE3 coupon s\u1EAFp h\u1EBFt su\u1EA5t (t\u1EF1 \u0111\u1ED9ng)", group: "Khuy\u1EBFn m\xE3i", path: "/nang-cap", vars: [...COMMON, "coupon", "offer", "left", "coupon_until"], text: {
+        vi: { subject: "\u{1F39F}\uFE0F M\xE3 {coupon} ch\u1EC9 c\xF2n {left} su\u1EA5t", title: "M\xE3 {coupon} s\u1EAFp h\u1EBFt su\u1EA5t!", cta: "D\xF9ng m\xE3 ngay", body: "Ch\xE0o {user},\n\nM\xE3 **{coupon}** ({offer}) \u0111ang \u0111\u01B0\u1EE3c d\xF9ng nhanh h\u01A1n b\u1EA1n \xF4n t\u1EEB v\u1EF1ng: gi\u1EDD ch\u1EC9 c\xF2n **{left} su\u1EA5t**. H\u1EBFt su\u1EA5t l\xE0 m\xE3 t\u1EAFt, kh\xF4ng b\u1ED5 sung.\n\nNh\u1EADp m\xE3 \u1EDF trang N\xE2ng c\u1EA5p khi thanh to\xE1n. H\u1EA1n d\xF9ng: **{coupon_until}**." },
+        en: { subject: "\u{1F39F}\uFE0F Code {coupon}: only {left} uses left", title: "Code {coupon} is almost gone!", cta: "Use the code", body: "Hi {user},\n\nCode **{coupon}** ({offer}) is being used faster than you review vocabulary: only **{left} uses** left. When they run out, the code stops working. No refills.\n\nEnter it on the Upgrade page at checkout. Valid until: **{coupon_until}**." },
+        ja: { subject: "\u{1F39F}\uFE0F \u30B3\u30FC\u30C9{coupon}\u306F\u6B8B\u308A{left}\u56DE", title: "\u30B3\u30FC\u30C9{coupon}\u304C\u307E\u3082\u306A\u304F\u7D42\u4E86\uFF01", cta: "\u30B3\u30FC\u30C9\u3092\u4F7F\u3046", body: "{user}\u3055\u3093\n\n\u30B3\u30FC\u30C9**{coupon}**\uFF08{offer}\uFF09\u306F\u3042\u306A\u305F\u306E\u5358\u8A9E\u5FA9\u7FD2\u3088\u308A\u901F\u304F\u4F7F\u308F\u308C\u3066\u3044\u307E\u3059\uFF1A\u6B8B\u308A**{left}\u56DE**\u3060\u3051\u3002\u306A\u304F\u306A\u308A\u6B21\u7B2C\u7D42\u4E86\u3001\u8FFD\u52A0\u306F\u3042\u308A\u307E\u305B\u3093\u3002\n\n\u30A2\u30C3\u30D7\u30B0\u30EC\u30FC\u30C9\u30DA\u30FC\u30B8\u306E\u652F\u6255\u3044\u6642\u306B\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u6709\u52B9\u671F\u9650\uFF1A**{coupon_until}**" }
+      } },
       vip_soon: { label: "VIP s\u1EAFp h\u1EBFt h\u1EA1n (3 ng\xE0y)", group: "V\xED & VIP", path: "/nang-cap", vars: [...COMMON, "until", "days_left", "balance"], text: {
         vi: { subject: "VIP c\xF2n {days_left} ng\xE0y. Poko h\u01A1i lo \u{1F451}", title: "VIP c\u1EE7a {user} s\u1EAFp h\u1EBFt h\u1EA1n", cta: "Gia h\u1EA1n VIP", body: "G\xF3i VIP c\u1EE7a b\u1EA1n h\u1EBFt h\u1EA1n ng\xE0y **{until}**, t\u1EE9c l\xE0 c\xF2n **{days_left} ng\xE0y**.\n\nSau \u0111\xF3 AI v\u1EC1 l\u1EA1i 10 l\u01B0\u1EE3t/ng\xE0y, c\xF2n \u0111\u1EC1 JLPT, Kaiwa AI v\xE0 Shadowing s\u1EBD kho\xE1. Gia h\u1EA1n s\u1EDBm \u0111\u1EC3 h\u1ECDc kh\xF4ng b\u1ECB \u0111\u1EE9t m\u1EA1ch. S\u1ED1 d\u01B0 v\xED: **{balance}**." },
         en: { subject: "VIP ends in {days_left} days. Poko is a bit worried \u{1F451}", title: "{user}, your VIP ends soon", cta: "Renew VIP", body: "Your VIP plan ends on **{until}**, that's **{days_left} days** away.\n\nAfter that, AI drops back to 10 uses a day and JLPT exams, Kaiwa AI and Shadowing lock. Renew early to keep your momentum. Wallet balance: **{balance}**." },
@@ -95072,6 +95424,9 @@ If this was you, you're all set. If not, use "Forgot password" to recover your a
       password: "question",
       promo: "fish",
       vip_sale: "yatta",
+      sale_start: "yatta",
+      sale_ending: "ikuzo",
+      coupon_low: "eh",
       vip_soon: "eh",
       vip_today: "muri",
       vip_expired: "flat",
@@ -95083,7 +95438,7 @@ If this was you, you're all set. If not, use "Forgot password" to recover your a
     for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split("_")[0]];
     SEND_NOW_KEYS = MAIL_KEYS.filter((k) => !["login", "password", "topup", "topup_rejected", "vip_activated", "promo", "gift"].includes(k));
     defaultTemplate = (key) => ({ langs: ["vi"], mode: "text", text: MAIL_DEFS[key].text, enabled: true });
-    OPT_OUT_KEYS = [...Object.keys(MAIL_DEFS).filter((k) => /^(remind|nag)_/.test(k)), "streak", "streak_up", "daily_hello", "skipped", "streak_lost", "absent", "weekly", "winback", "promo", "vip_sale"];
+    OPT_OUT_KEYS = [...Object.keys(MAIL_DEFS).filter((k) => /^(remind|nag)_/.test(k)), "streak", "streak_up", "daily_hello", "skipped", "streak_lost", "absent", "weekly", "winback", "promo", "vip_sale", "sale_start", "sale_ending", "coupon_low"];
     esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     pick = (v, lang) => v && typeof v === "object" ? v[lang] ?? v.vi ?? "" : v ?? "";
     fill = (s, vars, html, lang = "vi") => s.replace(/\{(\w+)\}/g, (m, k) => k in vars ? html ? esc2(pick(vars[k], lang)) : String(pick(vars[k], lang)) : m);
@@ -95116,6 +95471,12 @@ If this was you, you're all set. If not, use "Forgot password" to recover your a
       plan: ["\u2B50", L("G\xF3i", "Plan", "\u30D7\u30E9\u30F3")],
       until: ["\u23F3", L("VIP \u0111\u1EBFn ng\xE0y", "VIP until", "VIP\u671F\u9650")],
       days_left: ["\u231B", L("C\xF2n l\u1EA1i (ng\xE0y)", "Days left", "\u6B8B\u308A\u65E5\u6570")],
+      percent: ["\u{1F3F7}\uFE0F", L("Gi\u1EA3m (%)", "Off (%)", "\u5272\u5F15(%)")],
+      time_left: ["\u23F3", L("C\xF2n l\u1EA1i", "Time left", "\u6B8B\u308A\u6642\u9593")],
+      sale_until: ["\u23F0", L("K\u1EBFt th\xFAc l\xFAc", "Ends at", "\u7D42\u4E86")],
+      coupon: ["\u{1F511}", L("M\xE3 coupon", "Coupon code", "\u30AF\u30FC\u30DD\u30F3\u30B3\u30FC\u30C9")],
+      left: ["\u{1F39F}\uFE0F", L("Su\u1EA5t c\xF2n l\u1EA1i", "Uses left", "\u6B8B\u308A\u56DE\u6570")],
+      coupon_until: ["\u{1F4C5}", L("H\u1EA1n d\xF9ng m\xE3", "Valid until", "\u6709\u52B9\u671F\u9650")],
       time: ["\u{1F552}", L("Th\u1EDDi gian", "Time", "\u65E5\u6642")],
       device: ["\u{1F4BB}", L("Thi\u1EBFt b\u1ECB", "Device", "\u30C7\u30D0\u30A4\u30B9")],
       ip: ["\u{1F310}", L("\u0110\u1ECBa ch\u1EC9 IP", "IP address", "IP\u30A2\u30C9\u30EC\u30B9")]
@@ -95606,7 +95967,7 @@ function parseCouponInput(b, now = /* @__PURE__ */ new Date()) {
     if (!Number.isFinite(d.getTime()) || d.getTime() <= now.getTime()) return { error: "H\u1EA1n d\xF9ng ph\u1EA3i \u1EDF t\u01B0\u01A1ng lai." };
     expiresAt = d.toISOString();
   }
-  const c = { code, kind, maxUses, used: 0, expiresAt, newUsersOnly: b?.newUsersOnly === true, active: true, note: String(b?.note || "").trim().slice(0, 200) };
+  const c = { code, kind, maxUses, used: 0, expiresAt, newUsersOnly: b?.newUsersOnly === true, ...b?.announce === true && { announce: true }, active: true, note: String(b?.note || "").trim().slice(0, 200) };
   if (kind === "discount") {
     const percent = int(b?.percent), amountVnd = int(b?.amountVnd);
     if (percent) {
@@ -96055,6 +96416,7 @@ function registerCoupons(app2) {
     const ref = coupons().doc(normalizeCode(req.params.code));
     const patch = {};
     if (typeof req.body?.active === "boolean") patch.active = req.body.active;
+    if (typeof req.body?.announce === "boolean") patch.announce = req.body.announce;
     if ("maxUses" in (req.body || {})) {
       const m = req.body.maxUses === null || req.body.maxUses === "" ? null : Math.round(Number(req.body.maxUses));
       if (m !== null && !(m >= 1)) return fail4(res, 400, "T\u1ED5ng l\u01B0\u1EE3t t\u1EEB 1 tr\u1EDF l\xEAn.");
@@ -96488,8 +96850,14 @@ function registerBilling(app2) {
         await Promise.all(batch.slice(i, i + 5).map(async (u) => report.add(u, "Khuy\u1EBFn m\xE3i", await sendTemplateResult("promo", u, vars(u)))));
       }
       const sent = report.sent, next = offset + batch.length;
+      let announced = false;
+      if (offset === 0 && req.body?.announce !== false) {
+        const general = (t) => t.replace(/\{user\}/g, "b\u1EA1n").replace(/\{balance\}/g, "trong v\xED").replace(/[ \t]{2,}/g, " ");
+        const r = await createAnnouncement({ title: general(subject), body: general(content), pose: "fish", kicker: "\u01AFU \u0110\xC3I", tone: "red", linkUrl: "/nang-cap", linkLabel: "Xem \u01B0u \u0111\xE3i", popup: true }, req.dbUser.email || req.dbUser.uid).catch(() => ({ error: "l\u1ED7i" }));
+        announced = "id" in r;
+      }
       await notifyMailBatch("\u{1F4E3} Admin g\u1EEDi mail khuy\u1EBFn m\xE3i", { Admin: req.dbUser.email, "Ti\xEAu \u0111\u1EC1": subject, "Ph\u1EA1m vi": `t\u1EEB v\u1ECB tr\xED ${offset}, ${batch.length}/${targets.length} h\u1ECDc vi\xEAn` }, report);
-      res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null });
+      res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null, announced });
     } catch {
       fail5(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
     }
@@ -96502,6 +96870,7 @@ var init_billing = __esm({
     init_firebaseStore();
     init_exchangeRate();
     init_auth();
+    init_announcements2();
     init_mailer();
     init_mailTemplateStore();
     init_telegram();
@@ -97125,6 +97494,8 @@ init_auth();
 init_streak();
 init_progressGuard();
 init_vip();
+init_activity();
+init_activityFeed();
 
 // src/data/leaderboard.ts
 var BOARD_TABS = ["week", "month", "total", "streak"];
@@ -97138,7 +97509,7 @@ function publicName(u) {
 }
 
 // src/server/leaderboard.ts
-var users = () => firebaseDb().collection("app_users");
+var users2 = () => firebaseDb().collection("app_users");
 var FIRST_WEEK = "2026-W50";
 var FIRST_MONTH = "2026-12";
 var rewardText = (kind, rank) => kind === "week" ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ng\xE0y VIP`;
@@ -97165,7 +97536,7 @@ function scoreOf(u, tab, day = vnDate()) {
 }
 var liveStreak = (u, day = vnDate()) => u.lastStudyDay && u.lastStudyDay >= addDays(day, -1) ? Number(u.streak) || 0 : 0;
 async function topOf(tab, day, limit = TOP) {
-  const snap = await users().orderBy(boardField(tab, day), "desc").limit(limit + 30).select(...FIELDS).get();
+  const snap = await users2().orderBy(boardField(tab, day), "desc").limit(limit + 30).select(...FIELDS).get();
   return snap.docs.map((d) => ({ ...d.data(), uid: d.data().uid || d.id })).filter((u) => !u.hideFromLeaderboard && scoreOf(u, tab, day) > 0).sort((a, b) => scoreOf(b, tab, day) - scoreOf(a, tab, day)).slice(0, limit);
 }
 var toEntry = (u, tab, day, rank, champions) => ({
@@ -97213,7 +97584,7 @@ async function settleLeaderboardRewards(today = vnDate()) {
     const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || "", reward: rewardText(kind, i + 1) }));
     const claimed = await firebaseDb().runTransaction(async (tx) => {
       if ((await tx.get(ref)).exists) return false;
-      const snaps = await Promise.all(winners.map((w) => tx.get(users().doc(w.uid))));
+      const snaps = await Promise.all(winners.map((w) => tx.get(users2().doc(w.uid))));
       tx.create(ref, { kind, period, winners: winners.map(({ email, ...w }) => w), at: (/* @__PURE__ */ new Date()).toISOString() });
       snaps.forEach((s, i) => {
         const u = s.data();
@@ -97275,11 +97646,11 @@ function registerLeaderboard(app2) {
       let me = null;
       const token = await verifiedToken(req).catch(() => null);
       if (token?.uid) {
-        const u = (await users().doc(token.uid).get()).data();
+        const u = (await users2().doc(token.uid).get()).data();
         if (u) {
           const score = scoreOf(u, tab, day);
           const inTop = board.find((e) => e.id === token.uid);
-          const ahead = inTop || !score || tab === "streak" ? null : (await users().where(boardField(tab, day), ">", score).count().get()).data().count;
+          const ahead = inTop || !score || tab === "streak" ? null : (await users2().where(boardField(tab, day), ">", score).count().get()).data().count;
           me = { score, rank: inTop?.rank ?? (ahead === null ? null : ahead + 1), hidden: !!u.hideFromLeaderboard, reward: u.rankReward || null };
         }
       }
@@ -97292,7 +97663,7 @@ function registerLeaderboard(app2) {
     }
   });
   app2.get("/api/leaderboard/avatar/:uid", async (req, res) => {
-    const u = (await users().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
+    const u = (await users2().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
     const m = typeof u?.avatar === "string" && !u.hideFromLeaderboard ? /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(u.avatar) : null;
     if (!m) return res.status(404).end();
     res.setHeader("Content-Type", m[1]);
@@ -97302,18 +97673,26 @@ function registerLeaderboard(app2) {
   });
   app2.post("/api/leaderboard/visibility", requireAuth, async (req, res) => {
     if (typeof req.body?.hidden !== "boolean") return res.status(400).json({ success: false });
-    await users().doc(req.dbUser.uid).update({ hideFromLeaderboard: req.body.hidden });
+    await users2().doc(req.dbUser.uid).update({ hideFromLeaderboard: req.body.hidden });
     clearLeaderboardCache();
     res.json({ success: true, hidden: req.body.hidden });
   });
+  app2.get("/api/user/alerts", requireAuth, async (req, res) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      res.json({ success: true, overtaken: await takeOvertakeAlert(req.dbUser.uid) });
+    } catch {
+      res.json({ success: true, overtaken: null });
+    }
+  });
   app2.post("/api/leaderboard/reward-seen", requireAuth, async (req, res) => {
-    await users().doc(req.dbUser.uid).update({ "rankReward.seen": true }).catch(() => {
+    await users2().doc(req.dbUser.uid).update({ "rankReward.seen": true }).catch(() => {
     });
     res.json({ success: true });
   });
   app2.get("/api/admin/leaderboard", requireAuth, requireAdmin, async (_req, res) => {
     const day = vnDate();
-    const snap = await users().select(...FIELDS).get();
+    const snap = await users2().select(...FIELDS).get();
     res.json({ success: true, week: weekKey(day), month: monthKey(day), users: snap.docs.map((d) => {
       const u = { ...d.data(), uid: d.data().uid || d.id };
       return { uid: u.uid, name: publicName(u), email: u.email || "", avatar: u.avatar || "", xp: Number(u.xp) || 0, weekXp: scoreOf(u, "week", day), monthXp: scoreOf(u, "month", day), streak: liveStreak(u, day), lastSeenAt: u.lastSeenAt || null, hidden: !!u.hideFromLeaderboard };
@@ -97325,7 +97704,7 @@ function registerLeaderboard(app2) {
     const patch = bulkPatch(req.body?.set);
     if (!patch) return res.status(400).json({ success: false, error: "Gi\xE1 tr\u1ECB kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c ch\u01B0a nh\u1EADp g\xEC \u0111\u1EC3 s\u1EEDa." });
     const batch = firebaseDb().batch();
-    const refs = await firebaseDb().getAll(...uids.map((uid) => users().doc(uid)));
+    const refs = await firebaseDb().getAll(...uids.map((uid) => users2().doc(uid)));
     let updated = 0;
     for (const ref of refs) if (ref.exists) {
       batch.update(ref.ref, patch);
@@ -97347,278 +97726,62 @@ function periodEnd(tab, day = vnDate()) {
   } else return null;
   return (/* @__PURE__ */ new Date(`${next}T00:00:00+07:00`)).toISOString();
 }
+var alerts = () => firebaseDb().collection("user_alerts");
+var RANK_TOAST_COOLDOWN_MS = 6 * 36e5;
+var MAX_OVERTAKEN = 20;
+function shouldToastRank(oldRank, newRank, last, now = Date.now()) {
+  if (newRank > 3 || newRank >= oldRank) return false;
+  const recent = last?.at && now - new Date(last.at).getTime() < RANK_TOAST_COOLDOWN_MS;
+  return !(recent && Number(last.rank) <= newRank);
+}
+async function onWeekGain(user, before, after, day = vnDate()) {
+  try {
+    if (!(after > before) || user?.hideFromLeaderboard) return;
+    const field = boardField("week", day);
+    const settings = await getSettings();
+    const [aboveOld, aboveNew] = await Promise.all([
+      users2().where(field, ">", before).count().get(),
+      users2().where(field, ">", after).count().get()
+    ]);
+    const oldRank = before > 0 ? aboveOld.data().count : Infinity;
+    const newRank = aboveNew.data().count + 1;
+    if (shouldToastRank(oldRank, newRank, user.lastRankToast)) {
+      await recordActivity(user, { kind: "rank", rank: newRank });
+      await users2().doc(user.uid).update({ lastRankToast: { rank: newRank, at: (/* @__PURE__ */ new Date()).toISOString() } });
+    }
+    if (!settings.overtakeAlerts || before <= 0) return;
+    const passed = (await users2().where(field, ">=", before).where(field, "<", after).limit(MAX_OVERTAKEN + 10).select("uid", "hideFromLeaderboard").get()).docs.filter((d) => d.id !== user.uid && !d.data().hideFromLeaderboard).slice(0, MAX_OVERTAKEN);
+    if (!passed.length) return;
+    const by = user.hideActivity ? "" : maskName(user.name || String(user.email || "").split("@")[0]);
+    const at = (/* @__PURE__ */ new Date()).toISOString();
+    await firebaseDb().runTransaction(async (tx) => {
+      const refs = passed.map((d) => alerts().doc(d.id));
+      const snaps = await tx.getAll(...refs);
+      snaps.forEach((snap, i) => {
+        const prev = snap.data();
+        const count2 = prev && !prev.seen ? (Number(prev.count) || 1) + 1 : 1;
+        tx.set(refs[i], { uid: passed[i].id, at, by, count: count2, rank: null, seen: false });
+      });
+    });
+  } catch (e) {
+    console.error("[leaderboard alerts]", e);
+  }
+}
+async function takeOvertakeAlert(uid, day = vnDate()) {
+  const ref = alerts().doc(uid);
+  const a = (await ref.get()).data();
+  if (!a || a.seen) return null;
+  await ref.update({ seen: true });
+  const me = (await users2().doc(uid).get()).data();
+  const score = me ? scoreOf(me, "week", day) : 0;
+  const rank = score > 0 ? (await users2().where(boardField("week", day), ">", score).count().get()).data().count + 1 : null;
+  return { at: a.at, by: a.by || "", count: Number(a.count) || 1, rank };
+}
 
 // server.ts
 init_progressGuard();
 init_activityFeed();
-
-// src/server/announcements.ts
-var import_firestore4 = require("firebase-admin/firestore");
-init_firebaseStore();
-init_auth();
-init_rateLimit();
-init_telegram();
-
-// src/data/announcements.ts
-var REACTIONS = [
-  { id: "like", emoji: "\u{1F44D}", label: "Th\xEDch" },
-  { id: "love", emoji: "\u2764\uFE0F", label: "Y\xEAu th\xEDch" },
-  { id: "haha", emoji: "\u{1F606}", label: "Haha" },
-  { id: "wow", emoji: "\u{1F62E}", label: "Wow" },
-  { id: "sad", emoji: "\u{1F622}", label: "Bu\u1ED3n" },
-  { id: "angry", emoji: "\u{1F621}", label: "Ph\u1EABn n\u1ED9" }
-];
-var isReaction = (v) => REACTIONS.some((r) => r.id === v);
-var MAX_TITLE = 120;
-var MAX_BODY = 3e3;
-var MAX_COMMENT = 500;
-var POPUP_MAX_AGE_MS = 14 * 24 * 36e5;
-var DEFAULT_ANNOUNCEMENT_SETTINGS = { notifyComments: true, commentsEnabled: true };
-function cleanText(v, max) {
-  if (typeof v !== "string") return "";
-  return v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\n{4,}/g, "\n\n\n").trim().slice(0, max);
-}
-function cleanUrl(v, allowPath = true) {
-  const s = typeof v === "string" ? v.trim() : "";
-  if (!s || s.length > 1e3) return "";
-  if (allowPath && /^\/(?!\/)[^\s]*$/.test(s)) return s;
-  try {
-    const u = new URL(s);
-    return u.protocol === "https:" ? u.toString() : "";
-  } catch {
-    return "";
-  }
-}
-function applyReaction(counts, before, after) {
-  const next = { ...counts };
-  if (before && before !== after) next[before] = Math.max(0, (Number(next[before]) || 0) - 1);
-  if (after && before !== after) next[after] = (Number(next[after]) || 0) + 1;
-  for (const k of Object.keys(next)) if (!next[k]) delete next[k];
-  return next;
-}
-var sortAnnouncements = (list) => [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
-
-// src/server/announcements.ts
-var anns = () => firebaseDb().collection("announcements");
-var myReactionsDoc = (uid) => firebaseDb().collection("announcement_reactions").doc(uid);
-var settingsDoc2 = () => firebaseDb().collection("server_settings").doc("announcements");
-var fail2 = (res, status, error) => res.status(status).json({ success: false, error });
-var LIST_LIMIT = 50;
-var COMMENT_LIMIT = 200;
-var toAnn = (d) => {
-  const v = d.data() || {};
-  return {
-    id: d.id,
-    title: String(v.title || ""),
-    body: String(v.body || ""),
-    ...v.emoji && { emoji: String(v.emoji) },
-    ...v.imageUrl && { imageUrl: String(v.imageUrl) },
-    ...v.linkUrl && { linkUrl: String(v.linkUrl), linkLabel: String(v.linkLabel || "Xem ngay") },
-    pinned: v.pinned === true,
-    popup: v.popup === true,
-    createdAt: Number(v.createdAt) || 0,
-    popupAt: Number(v.popupAt) || Number(v.createdAt) || 0,
-    ...v.updatedAt && { updatedAt: Number(v.updatedAt) },
-    reactions: v.reactions && typeof v.reactions === "object" ? v.reactions : {},
-    commentCount: Math.max(0, Number(v.commentCount) || 0)
-  };
-};
-var toComment = (d, me) => {
-  const v = d.data() || {};
-  return { id: d.id, name: String(v.name || "H\u1ECDc vi\xEAn"), ...v.avatar && { avatar: String(v.avatar) }, text: String(v.text || ""), at: Number(v.at) || 0, ...v.isAdmin && { isAdmin: true }, ...me && v.uid === me && { mine: true } };
-};
-var settingsCache2 = null;
-async function getSettings2() {
-  if (!settingsCache2 || Date.now() - settingsCache2.at > 3e4) {
-    settingsCache2 = { at: Date.now(), value: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, ...(await settingsDoc2().get()).data() || {} } };
-  }
-  return settingsCache2.value;
-}
-var listCache = null;
-async function listAnnouncements() {
-  if (!listCache || Date.now() - listCache.at > 15e3) {
-    const snap = await anns().orderBy("createdAt", "desc").limit(LIST_LIMIT).get();
-    listCache = { at: Date.now(), value: sortAnnouncements(snap.docs.map(toAnn)) };
-  }
-  return listCache.value;
-}
-var dropCache = () => {
-  listCache = null;
-};
-var shortAvatar = (a) => {
-  const s = String(a || "");
-  return s.length <= 500 && /^(https:\/\/|\/avatars\/)/.test(s) ? s : "";
-};
-var displayName = (u) => cleanText(u?.name || String(u?.email || "").split("@")[0] || "H\u1ECDc vi\xEAn", 60) || "H\u1ECDc vi\xEAn";
-function parseAnnouncementInput(b) {
-  const title = cleanText(b?.title, MAX_TITLE), body = cleanText(b?.body, MAX_BODY);
-  if (!title) return { error: "Thi\u1EBFu ti\xEAu \u0111\u1EC1." };
-  if (!body) return { error: "Thi\u1EBFu n\u1ED9i dung." };
-  const imageUrl = cleanUrl(b?.imageUrl), linkUrl = cleanUrl(b?.linkUrl);
-  if (b?.imageUrl && !imageUrl) return { error: "Link \u1EA3nh ph\u1EA3i l\xE0 https://\u2026 ho\u1EB7c /\u0111\u01B0\u1EDDng-d\u1EABn." };
-  if (b?.linkUrl && !linkUrl) return { error: "Link n\xFAt ph\u1EA3i l\xE0 https://\u2026 ho\u1EB7c /\u0111\u01B0\u1EDDng-d\u1EABn trong web." };
-  return { value: {
-    title,
-    body,
-    emoji: [...cleanText(b?.emoji, 16)].slice(0, 4).join(""),
-    imageUrl,
-    linkUrl,
-    linkLabel: linkUrl ? cleanText(b?.linkLabel, 40) || "Xem ngay" : "",
-    pinned: b?.pinned === true,
-    popup: b?.popup !== false
-  } };
-}
-async function postAnnouncement(input, author) {
-  const parsed = parseAnnouncementInput(input);
-  if ("error" in parsed) throw new Error(parsed.error);
-  const now = Date.now();
-  const ref = await anns().add({ ...parsed.value, createdAt: now, popupAt: now, reactions: {}, commentCount: 0, author });
-  dropCache();
-  return ref.id;
-}
-function registerAnnouncements(app2) {
-  app2.get("/api/announcements", async (req, res) => {
-    try {
-      const [list, s, token] = await Promise.all([listAnnouncements(), getSettings2(), verifiedToken(req)]);
-      const mine = token ? (await myReactionsDoc(token.uid).get()).data() || {} : null;
-      res.set("Cache-Control", "no-store");
-      res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map((a) => ({ ...a, ...mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null } })) });
-    } catch (e) {
-      console.error("[announcements]", e);
-      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
-    }
-  });
-  app2.post("/api/announcements/:id/react", requireAuth, async (req, res) => {
-    const uid = req.dbUser.uid, id = String(req.params.id);
-    const type = isReaction(req.body?.type) ? req.body.type : null;
-    if (tooFast(`ann-react:${uid}`, 40)) return fail2(res, 429, "B\u1EA1n thao t\xE1c qu\xE1 nhanh.");
-    try {
-      const out = await firebaseDb().runTransaction(async (tx) => {
-        const ref = anns().doc(id), mineRef = myReactionsDoc(uid);
-        const [doc3, mineDoc] = await Promise.all([tx.get(ref), tx.get(mineRef)]);
-        if (!doc3.exists) return null;
-        const before = isReaction(mineDoc.data()?.[id]) ? mineDoc.data()[id] : null;
-        const reactions = applyReaction(toAnn(doc3).reactions, before, type);
-        tx.update(ref, { reactions });
-        tx.set(mineRef, { [id]: type ?? import_firestore4.FieldValue.delete() }, { merge: true });
-        return { reactions, myReaction: type };
-      });
-      if (!out) return fail2(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
-      dropCache();
-      res.json({ success: true, ...out });
-    } catch (e) {
-      console.error("[announcements react]", e);
-      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA3m x\xFAc.");
-    }
-  });
-  app2.get("/api/announcements/:id/comments", async (req, res) => {
-    try {
-      const token = await verifiedToken(req);
-      const snap = await anns().doc(String(req.params.id)).collection("comments").orderBy("at", "desc").limit(COMMENT_LIMIT).get();
-      res.set("Cache-Control", "no-store");
-      res.json({ success: true, comments: snap.docs.map((d) => toComment(d, token?.uid)).reverse() });
-    } catch (e) {
-      console.error("[announcements comments]", e);
-      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
-    }
-  });
-  app2.post("/api/announcements/:id/comments", requireAuth, async (req, res) => {
-    const u = req.dbUser, id = String(req.params.id);
-    const text2 = cleanText(req.body?.text, MAX_COMMENT);
-    if (!text2) return fail2(res, 400, "B\xECnh lu\u1EADn \u0111ang tr\u1ED1ng.");
-    if (tooFast(`ann-comment:${u.uid}`, 6)) return fail2(res, 429, "B\u1EA1n b\xECnh lu\u1EADn nhanh qu\xE1, \u0111\u1EE3i m\u1ED9t ch\xFAt nh\xE9.");
-    try {
-      const s = await getSettings2();
-      const isAdmin = u.role === "admin";
-      if (!s.commentsEnabled && !isAdmin) return fail2(res, 403, "B\xECnh lu\u1EADn \u0111ang t\u1EA1m t\u1EAFt.");
-      const ref = anns().doc(id);
-      const doc3 = await ref.get();
-      if (!doc3.exists) return fail2(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
-      const row = { uid: u.uid, name: isAdmin ? "NihonGo! (Qu\u1EA3n tr\u1ECB)" : displayName(u), avatar: shortAvatar(u.avatar), text: text2, at: Date.now(), isAdmin };
-      const cRef = ref.collection("comments").doc();
-      const batch = firebaseDb().batch();
-      batch.set(cRef, row);
-      batch.update(ref, { commentCount: import_firestore4.FieldValue.increment(1) });
-      await batch.commit();
-      dropCache();
-      if (s.notifyComments && !isAdmin) {
-        void notifyAdmin("\u{1F4AC} B\xECnh lu\u1EADn m\u1EDBi \u1EDF th\xF4ng b\xE1o", { "Th\xF4ng b\xE1o": toAnn(doc3).title, "H\u1ECDc vi\xEAn": row.name, Email: u.email || "", "N\u1ED9i dung": text2.slice(0, 500) }, { "Xo\xE1 / tr\u1EA3 l\u1EDDi": "Qu\u1EA3n tr\u1ECB \u2192 Th\xF4ng b\xE1o" }).catch(() => {
-        });
-      }
-      res.json({ success: true, comment: toComment({ id: cRef.id, data: () => row }, u.uid) });
-    } catch (e) {
-      console.error("[announcements comment]", e);
-      fail2(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
-    }
-  });
-  app2.post("/api/announcements/:id/comments/:cid/delete", requireAuth, async (req, res) => {
-    const u = req.dbUser;
-    try {
-      const ref = anns().doc(String(req.params.id)), cRef = ref.collection("comments").doc(String(req.params.cid));
-      const c = await cRef.get();
-      if (!c.exists) return res.json({ success: true });
-      if (c.data()?.uid !== u.uid && u.role !== "admin") return fail2(res, 403, "B\u1EA1n ch\u1EC9 xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn c\u1EE7a m\xECnh.");
-      const batch = firebaseDb().batch();
-      batch.delete(cRef);
-      batch.update(ref, { commentCount: import_firestore4.FieldValue.increment(-1) });
-      await batch.commit();
-      dropCache();
-      res.json({ success: true });
-    } catch (e) {
-      console.error("[announcements delete comment]", e);
-      fail2(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
-    }
-  });
-  app2.get("/api/admin/announcements", requireAuth, requireAdmin, async (_req, res) => {
-    try {
-      const [snap, settings] = await Promise.all([anns().orderBy("createdAt", "desc").limit(200).get(), getSettings2()]);
-      res.json({ success: true, settings, announcements: sortAnnouncements(snap.docs.map(toAnn)) });
-    } catch (e) {
-      console.error("[admin announcements]", e);
-      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
-    }
-  });
-  app2.post("/api/admin/announcements", requireAuth, requireAdmin, async (req, res) => {
-    const parsed = parseAnnouncementInput(req.body);
-    if ("error" in parsed) return fail2(res, 400, parsed.error);
-    try {
-      const id = typeof req.body?.id === "string" && req.body.id ? req.body.id : "";
-      const now = Date.now();
-      if (id) {
-        const ref = anns().doc(id);
-        if (!(await ref.get()).exists) return fail2(res, 404, "Kh\xF4ng t\xECm th\u1EA5y th\xF4ng b\xE1o.");
-        await ref.update({ ...parsed.value, updatedAt: now, ...req.body?.repopup === true && { popupAt: now } });
-      } else {
-        await anns().add({ ...parsed.value, createdAt: now, popupAt: now, reactions: {}, commentCount: 0, author: req.dbUser.email || req.dbUser.uid });
-      }
-      dropCache();
-      res.json({ success: true });
-    } catch (e) {
-      console.error("[admin announcements save]", e);
-      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
-    }
-  });
-  app2.post("/api/admin/announcements/:id/delete", requireAuth, requireAdmin, async (req, res) => {
-    try {
-      await firebaseDb().recursiveDelete(anns().doc(String(req.params.id)));
-      dropCache();
-      res.json({ success: true });
-    } catch (e) {
-      console.error("[admin announcements delete]", e);
-      fail2(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
-    }
-  });
-  app2.post("/api/admin/announcements-settings", requireAuth, requireAdmin, async (req, res) => {
-    try {
-      const settings = { notifyComments: req.body?.notifyComments !== false, commentsEnabled: req.body?.commentsEnabled !== false };
-      await settingsDoc2().set(settings);
-      settingsCache2 = null;
-      res.json({ success: true, settings });
-    } catch {
-      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
-    }
-  });
-}
+init_announcements2();
 
 // src/server/gifts.ts
 var import_firestore7 = require("firebase-admin/firestore");
@@ -97627,6 +97790,7 @@ init_auth();
 init_mailTemplateStore();
 init_exchangeRate();
 init_billing();
+init_announcements2();
 init_telegram();
 
 // src/server/mailEvents.ts
@@ -97640,8 +97804,176 @@ init_billing();
 init_streak();
 init_vip();
 init_telegram();
+
+// src/server/promoMail.ts
+init_firebaseStore();
+init_auth();
+init_mailTemplateStore();
+init_mailTemplates();
+init_vip();
+init_coupon();
+init_billing();
+init_coupons();
+init_exchangeRate();
+init_telegram();
+var DEFAULT_PROMO_SETTINGS = { saleStart: true, saleHours: [24, 3], coupon: true, couponLeft: 10 };
+var settingsDoc4 = () => firebaseDb().collection("server_settings").doc("promo-mail");
+var runsDoc = () => firebaseDb().collection("server_settings").doc("promo-mail-runs");
 var users6 = () => firebaseDb().collection("app_users");
-var vnTime = (d = /* @__PURE__ */ new Date()) => d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+function cleanPromoSettings(raw) {
+  const d = DEFAULT_PROMO_SETTINGS;
+  const list = Array.isArray(raw?.saleHours) ? raw.saleHours : typeof raw?.saleHours === "string" ? raw.saleHours.split(/[,\s]+/) : d.saleHours;
+  const hours = [...new Set(list.map((h) => Math.round(Number(h))).filter((h) => h >= 1 && h <= 168))].sort((a, b) => b - a).slice(0, 4);
+  const left = Math.round(Number(raw?.couponLeft));
+  return {
+    saleStart: raw?.saleStart === void 0 ? d.saleStart : raw.saleStart !== false,
+    saleHours: raw?.saleHours === void 0 ? d.saleHours : hours,
+    coupon: raw?.coupon === void 0 ? d.coupon : raw.coupon !== false,
+    couponLeft: left >= 1 && left <= 1e5 ? left : d.couponLeft
+  };
+}
+var settingsCache3 = null;
+async function getPromoSettings() {
+  if (settingsCache3 && Date.now() - settingsCache3.at < 6e4) return settingsCache3.value;
+  try {
+    settingsCache3 = { at: Date.now(), value: cleanPromoSettings((await settingsDoc4().get()).data() || {}) };
+  } catch {
+    return DEFAULT_PROMO_SETTINGS;
+  }
+  return settingsCache3.value;
+}
+var safeId = (s) => s.replace(/[^A-Za-z0-9_]/g, "_");
+var vnTime = (iso) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }).replace(",", "");
+function timeLeftText(ms) {
+  const h = ms / 36e5;
+  if (h >= 1) {
+    const n = Math.round(h);
+    return { vi: `${n} gi\u1EDD`, en: `${n} hour${n > 1 ? "s" : ""}`, ja: `${n}\u6642\u9593` };
+  }
+  const m = Math.max(1, Math.round(ms / 6e4));
+  return { vi: `${m} ph\xFAt`, en: `${m} minutes`, ja: `${m}\u5206` };
+}
+function dueTriggers(settings, sale, list, finished, now = /* @__PURE__ */ new Date()) {
+  const out = [];
+  const s = activeSale(sale, now);
+  if (s) {
+    const sid = `sale_${Date.parse(s.until)}`, left = Date.parse(s.until) - now.getTime();
+    const hourIds = settings.saleHours.map((h) => ({ h, id: `${sid}_h${h}` }));
+    const passed = hourIds.filter((x) => left <= x.h * 36e5).map((x) => x.id);
+    const base = { ...saleMailVars(s), sale_until: vnTime(s.until) };
+    const startId = `${sid}_start`;
+    if (left < 30 * 6e4) {
+    } else if (settings.saleStart && !finished[startId]) {
+      out.push({ id: startId, key: "sale_start", label: MAIL_DEFS.sale_start.label, vars: base, done: passed });
+    } else {
+      const next = hourIds.filter((x) => passed.includes(x.id)).sort((a, b) => a.h - b.h)[0];
+      if (next && !finished[next.id]) out.push({ id: next.id, key: "sale_ending", label: `${MAIL_DEFS.sale_ending.label} \xB7 m\u1ED1c ${next.h} gi\u1EDD`, vars: { ...base, time_left: timeLeftText(left) }, done: passed });
+    }
+  }
+  if (settings.coupon) {
+    for (const c of list) {
+      if (!c.announce || c.active === false || c.maxUses == null) continue;
+      if (c.expiresAt && Date.parse(c.expiresAt) <= now.getTime()) continue;
+      const left = c.maxUses - (Number(c.used) || 0), id = safeId(`coupon_${c.code}_low`);
+      if (left <= 0 || left > settings.couponLeft || finished[id]) continue;
+      out.push({
+        id,
+        key: "coupon_low",
+        label: `${MAIL_DEFS.coupon_low.label} \xB7 ${c.code}`,
+        coupon: c.code,
+        newUsersOnly: !!c.newUsersOnly,
+        done: [],
+        vars: { coupon: c.code, offer: describeCoupon(c), left, coupon_until: c.expiresAt ? vnTime(c.expiresAt) : { vi: "kh\xF4ng gi\u1EDBi h\u1EA1n", en: "no expiry", ja: "\u671F\u9650\u306A\u3057" } }
+      });
+    }
+  }
+  return out;
+}
+function wantsPromo(t, u, usedCoupon = false) {
+  if (!u?.email || u.emailOptOut || u.promoLog?.[t.id] || u.disabled) return false;
+  if (t.key !== "coupon_low") return u.vipUntil !== LIFETIME;
+  return !usedCoupon && (!t.newUsersOnly || isNewUser(u));
+}
+async function claimRun() {
+  return firebaseDb().runTransaction(async (tx) => {
+    const runs = (await tx.get(runsDoc())).data() || {};
+    if (Date.now() - (Number(runs.lease) || 0) < 7e4) return null;
+    tx.set(runsDoc(), { lease: Date.now() }, { merge: true });
+    return runs.done || {};
+  });
+}
+async function runPromoMail(deadline) {
+  const settings = await getPromoSettings();
+  if (!settings.saleStart && !settings.saleHours.length && !settings.coupon) return {};
+  const [sale, couponSnap] = await Promise.all([getVipSale(), settings.coupon ? coupons().where("announce", "==", true).get() : null]);
+  const peek = (await runsDoc().get()).data()?.done || {};
+  if (!dueTriggers(settings, sale, couponSnap?.docs.map((d) => d.data()) || [], peek).length) return {};
+  const finished = await claimRun();
+  if (!finished) return { promo: "\u0111ang ch\u1EA1y \u1EDF l\u01B0\u1EE3t kh\xE1c" };
+  const out = {};
+  const doneNow = {};
+  try {
+    const triggers = dueTriggers(settings, sale, couponSnap?.docs.map((d) => d.data()) || [], finished);
+    const { rate } = await jpyToVnd();
+    const all = (await users6().get()).docs;
+    for (const t of triggers) {
+      if (Date.now() > deadline) {
+        out[t.id] = "\u0111\u1EC3 l\u01B0\u1EE3t sau";
+        continue;
+      }
+      const used = t.coupon ? new Set((await redemptions().where("code", "==", t.coupon).get()).docs.map((d) => d.data().uid)) : /* @__PURE__ */ new Set();
+      const todo = all.filter((d) => wantsPromo(t, d.data(), used.has(d.id)));
+      const batch = new MailBatch();
+      batch.unfinished = await runPool(todo, 5, deadline, async (doc3) => {
+        const u = doc3.data();
+        try {
+          const r = await sendTemplateResult(t.key, { ...u, uid: doc3.id }, { ...t.vars, balance: balanceText(u.coins, rate) }, MAIL_DEFS[t.key].path);
+          if (batch.add(u, t.label, r)) await doc3.ref.update({ [`promoLog.${t.id}`]: (/* @__PURE__ */ new Date()).toISOString() });
+        } catch (e) {
+          batch.add(u, t.label, { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
+        }
+      });
+      const complete = !batch.unfinished;
+      if (complete) for (const id of [t.id, ...t.done]) doneNow[id] = (/* @__PURE__ */ new Date()).toISOString();
+      out[t.id] = `${batch.sent}/${todo.length} mail${complete ? "" : ", c\xF2n l\u1EA1i g\u1EEDi ti\u1EBFp l\u01B0\u1EE3t sau"}`;
+      if (batch.items.length || complete) {
+        const info = { "\u0110\u1EE3t": t.label, "Ng\u01B0\u1EDDi nh\u1EADn": `${todo.length} h\u1ECDc vi\xEAn` };
+        if (t.key !== "coupon_low") info["Gi\u1EA3m"] = `${t.vars.percent}% \u0111\u1EBFn ${t.vars.sale_until}`;
+        else info["M\xE3"] = `${t.coupon} c\xF2n ${t.vars.left} su\u1EA5t`;
+        if (!complete) info["C\xF2n l\u1EA1i"] = "g\u1EEDi ti\u1EBFp \u1EDF l\u01B0\u1EE3t cron k\u1EBF ti\u1EBFp";
+        await notifyMailBatch("\u{1F4E3} Mail khuy\u1EBFn m\xE3i t\u1EF1 \u0111\u1ED9ng", info, batch);
+      }
+    }
+  } finally {
+    await runsDoc().set({ lease: 0, ...Object.keys(doneNow).length && { done: doneNow } }, { merge: true });
+  }
+  return out;
+}
+function registerPromoMail(app2) {
+  app2.get("/api/admin/promo-mail", requireAuth, requireAdmin, async (_req, res) => {
+    settingsCache3 = null;
+    try {
+      const [settings, runs] = await Promise.all([getPromoSettings(), runsDoc().get()]);
+      res.json({ success: true, settings, sent: Object.keys(runs.data()?.done || {}).length });
+    } catch {
+      res.status(503).json({ success: false, error: "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail khuy\u1EBFn m\xE3i." });
+    }
+  });
+  app2.post("/api/admin/promo-mail", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const settings = cleanPromoSettings(req.body || {});
+      await settingsDoc4().set(settings);
+      settingsCache3 = null;
+      res.json({ success: true, settings });
+    } catch (e) {
+      res.status(503).json({ success: false, error: `Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c: ${String(e?.message || e).slice(0, 120)}` });
+    }
+  });
+}
+
+// src/server/mailEvents.ts
+var users7 = () => firebaseDb().collection("app_users");
+var vnTime2 = (d = /* @__PURE__ */ new Date()) => d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 var parse = (v, fallback) => {
   if (typeof v !== "string") return v ?? fallback;
   try {
@@ -97780,7 +98112,7 @@ async function pendingJobs(day) {
   return JOBS.filter((j) => runs[`pending-${j}`] === day);
 }
 async function useAiQuota(uid) {
-  const ref = users6().doc(uid), today = vnDate();
+  const ref = users7().doc(uid), today = vnDate();
   return firebaseDb().runTransaction(async (tx) => {
     const u = (await tx.get(ref)).data();
     if (!u) return { ok: false, left: 0 };
@@ -97796,7 +98128,7 @@ var JOB_LABEL = { dawn: "B\u1ECF h\u1ECDc h\xF4m qua (s\xE1ng s\u1EDBm)", mornin
 var labelOf = () => void 0;
 var fmtResult = (ok, u) => ok ? "\u0111\xE3 g\u1EEDi" : !u?.email ? "kh\xF4ng g\u1EEDi (kh\xF4ng c\xF3 email)" : u.emailOptOut ? "kh\xF4ng g\u1EEDi (h\u1ECDc vi\xEAn \u0111\xE3 hu\u1EF7 nh\u1EADn mail)" : "kh\xF4ng g\u1EEDi (m\u1EABu \u0111ang t\u1EAFt ho\u1EB7c SMTP l\u1ED7i)";
 async function claimToday(uid, field) {
-  const ref = users6().doc(uid), today = vnDate();
+  const ref = users7().doc(uid), today = vnDate();
   return firebaseDb().runTransaction(async (tx) => {
     const u = (await tx.get(ref)).data();
     if (!u || u.mailLog?.[field] === today) return null;
@@ -97843,7 +98175,7 @@ function registerMailEvents(app2, wordLabel) {
   labelOf = wordLabel;
   app2.post("/api/user/login-event", requireAuth, async (req, res) => {
     try {
-      const ref = users6().doc(req.dbUser.uid);
+      const ref = users7().doc(req.dbUser.uid);
       const label2 = deviceLabel(String(req.headers["user-agent"] || ""));
       const key = import_node_crypto10.default.createHash("sha256").update(label2).digest("hex").slice(0, 16);
       const action = await firebaseDb().runTransaction(async (tx) => {
@@ -97867,7 +98199,7 @@ function registerMailEvents(app2, wordLabel) {
       const ip = String(req.ip || "");
       const [welcomed, alerted] = await Promise.all([
         action?.welcome ? sendTemplate("welcome", action.u, {}) : false,
-        action?.alert ? sendTemplate("login", action.u, { time: vnTime(), device: label2, ip }) : false
+        action?.alert ? sendTemplate("login", action.u, { time: vnTime2(), device: label2, ip }) : false
       ]);
       if (action) await notifyAdmin(action.welcome ? "\u{1F195} H\u1ECDc vi\xEAn m\u1EDBi \u0111\u0103ng k\xFD" : "\u{1F511} H\u1ECDc vi\xEAn \u0111\u0103ng nh\u1EADp", userLines(action.u), {
         "Thi\u1EBFt b\u1ECB": label2,
@@ -97883,7 +98215,7 @@ function registerMailEvents(app2, wordLabel) {
   app2.post("/api/user/password-changed", requireAuth, async (req, res) => {
     const fresh = Date.now() / 1e3 - Number(req.user?.auth_time || 0) < 600;
     if (fresh) {
-      const mailed = await sendTemplate("password", req.dbUser, { time: vnTime() });
+      const mailed = await sendTemplate("password", req.dbUser, { time: vnTime2() });
       await notifyAdmin("\u{1F512} H\u1ECDc vi\xEAn \u0111\u1ED5i m\u1EADt kh\u1EA9u", userLines(req.dbUser), { IP: String(req.ip || ""), "Thi\u1EBFt b\u1ECB": deviceLabel(String(req.headers["user-agent"] || "")), "Mail cho h\u1ECDc vi\xEAn": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" });
     }
     res.json({ success: true });
@@ -97897,7 +98229,7 @@ function registerMailEvents(app2, wordLabel) {
   const runNag = async (batch = new MailBatch(), deadline = Date.now() + 5e4) => {
     const today = vnDate();
     let sent = 0;
-    const snap = await users6().where("mailLog.daily", "==", today).get();
+    const snap = await users7().where("mailLog.daily", "==", today).get();
     const todo = snap.docs.filter((d) => needsNag(d.data()));
     const skipped = await runPool(todo, MAIL_CONCURRENCY, deadline, async (doc3) => {
       const u = doc3.data();
@@ -97922,7 +98254,7 @@ function registerMailEvents(app2, wordLabel) {
     const add = (k) => {
       counts[k] = (counts[k] || 0) + 1;
     };
-    const snap = await users6().get();
+    const snap = await users7().get();
     const unfinished = await runPool(snap.docs, MAIL_CONCURRENCY, deadline, async (doc3) => {
       const u = doc3.data();
       const plan = planDaily(u, /* @__PURE__ */ new Date(), slot);
@@ -97993,7 +98325,7 @@ function registerMailEvents(app2, wordLabel) {
     const sale = key === "vip_sale" ? saleMailVars(await getVipSale()) : {};
     if (key === "vip_sale" && !sale.percent) return res.status(400).json({ success: false, error: "Ch\u01B0a b\u1EADt gi\u1EA3m gi\xE1 VIP (G\u1EEDi khuy\u1EBFn m\xE3i \u2192 Gi\u1EA3m gi\xE1 VIP), mail s\u1EBD h\u1EE9a sai." });
     const { rate } = await jpyToVnd();
-    const docs = uids.length ? (await Promise.all(uids.map((id) => users6().doc(id).get()))).filter((d) => d.exists) : (await users6().get()).docs;
+    const docs = uids.length ? (await Promise.all(uids.map((id) => users7().doc(id).get()))).filter((d) => d.exists) : (await users7().get()).docs;
     let sent = 0, skipped = 0;
     const batch = new MailBatch();
     const unfinished = await runPool(docs, MAIL_CONCURRENCY, started + 5e4, async (doc3) => {
@@ -98053,6 +98385,12 @@ function registerMailEvents(app2, wordLabel) {
     } catch (e) {
       out.gifts = { error: String(e?.message || e).slice(0, 120) };
     }
+    try {
+      const p = await runPromoMail(deadline);
+      if (Object.keys(p).length) out.promo = p;
+    } catch (e) {
+      out.promo = { error: String(e?.message || e).slice(0, 120) };
+    }
     if (ran.length) await notifyMailBatch(`\u{1F4EC} Mail t\u1EF1 \u0111\u1ED9ng khung ${(h + 7) % 24}h (gi\u1EDD VN)`, { "\u0110\u1EE3t": ran.join(", "), ...crashed, ...left && { "C\xF2n l\u1EA1i": "s\u1EBD g\u1EEDi ti\u1EBFp \u1EDF l\u01B0\u1EE3t cron k\u1EBF ti\u1EBFp" } }, batch);
     res.json({ success: true, jobs, ...out });
   });
@@ -98104,6 +98442,9 @@ function dueJobs(schedule, now) {
     return true;
   });
 }
+
+// src/server/gifts.ts
+init_announcements();
 
 // src/data/gifts.ts
 init_shop();
@@ -98201,13 +98542,16 @@ ${message}` : ""}
 
 Qu\xE0 \u0111\xE3 v\xE0o t\xE0i kho\u1EA3n c\u1EE7a b\u1EA1n, m\u1EDF C\u1EEDa h\xE0ng ho\u1EB7c v\xED \u0111\u1EC3 xem nh\xE9.`,
     emoji: "\u{1F381}",
+    pose: "yatta",
+    kicker: "QU\xC0 T\u1EB6NG",
+    tone: "yellow",
     popup: true,
     pinned: false
   };
 }
 
 // src/server/gifts.ts
-var users7 = () => firebaseDb().collection("app_users");
+var users8 = () => firebaseDb().collection("app_users");
 var gifts = () => firebaseDb().collection("gifts");
 var ledger3 = () => firebaseDb().collection("wallet_tx");
 var fail6 = (res, status, error) => res.status(status).json({ success: false, error });
@@ -98216,7 +98560,7 @@ var LEASE_MS = 7e4;
 var MAIL_LABEL = "Qu\xE0 t\u1EB7ng";
 var messageVar = (m) => m ? { vi: `\u{1F48C} L\u1EDDi nh\u1EAFn: ${m}`, en: `\u{1F48C} Note: ${m}`, ja: `\u{1F48C} \u30E1\u30C3\u30BB\u30FC\u30B8\uFF1A${m}` } : "";
 async function giveOne(job, uid) {
-  const ref = users7().doc(uid), recRef = gifts().doc(job.id).collection("recipients").doc(uid);
+  const ref = users8().doc(uid), recRef = gifts().doc(job.id).collection("recipients").doc(uid);
   return firebaseDb().runTransaction(async (tx) => {
     const [snap, recSnap] = await Promise.all([tx.get(ref), tx.get(recRef)]);
     const u = snap.data();
@@ -98277,7 +98621,7 @@ async function runGiftJob(id, deadline = Date.now() + 5e4) {
     let uids;
     if (job.target === "one") uids = job.uid ? [job.uid] : [];
     else {
-      const snap = await users7().select("createdAt").get();
+      const snap = await users8().select("createdAt").get();
       uids = snap.docs.filter((d) => {
         const c = d.get("createdAt");
         return !c || String(c) <= job.createdAt;
@@ -98354,7 +98698,7 @@ var jobView = (d) => {
 function registerGifts(app2) {
   app2.get("/api/admin/gifts/users", requireAuth, requireAdmin, async (_req, res) => {
     try {
-      const snap = await users7().select("email", "name", "username", "memberCode", "isVip").get();
+      const snap = await users8().select("email", "name", "username", "memberCode", "isVip").get();
       res.json({ success: true, users: snap.docs.map((d) => ({ uid: d.id, ...d.data() })) });
     } catch {
       fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c danh s\xE1ch h\u1ECDc vi\xEAn.");
@@ -98378,7 +98722,7 @@ function registerGifts(app2) {
       let recipient = "";
       const uid = target === "one" ? String(req.body?.uid || "") : "";
       if (target === "one") {
-        const u = uid ? (await users7().doc(uid).get()).data() : void 0;
+        const u = uid ? (await users8().doc(uid).get()).data() : void 0;
         if (!u) return fail6(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
         recipient = [u.name, u.email].filter(Boolean).join(" \xB7 ") || uid;
       }
@@ -98415,7 +98759,7 @@ function registerGifts(app2) {
   });
   app2.post("/api/user/gifts/seen", requireAuth, async (req, res) => {
     try {
-      await users7().doc(req.dbUser.uid).update({ giftInbox: [] });
+      await users8().doc(req.dbUser.uid).update({ giftInbox: [] });
       res.json({ success: true });
     } catch {
       fail6(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c.");
@@ -105738,6 +106082,8 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
       const levelBefore = Math.max(Number(dbUser.yenLevel) || 0, getPlayerLevelInfo(Number(dbUser.xp) || 0).level);
       const levelNow = Number(updatedUser?.yenLevel) || 0;
       if (levelNow > levelBefore) await recordActivity({ ...dbUser, ...updatedUser }, { kind: "level", level: levelNow });
+      const weekBefore = scoreOf(dbUser, "week", today), weekAfter = scoreOf(updatedUser, "week", today);
+      if (weekAfter > weekBefore) await onWeekGain({ ...dbUser, ...updatedUser, uid: dbUser.uid }, weekBefore, weekAfter, today);
       res.json({ success: true, user: { ...updatedUser || dbUser, ...learning } });
     } catch (dbErr) {
       return res.status(503).json({ error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c h\u1ED3 s\u01A1 l\xEAn Firebase. H\xE3y th\u1EED l\u1EA1i." });
@@ -105760,13 +106106,15 @@ registerSupportChat(app);
 registerMailTemplates(app);
 var wordLabels = null;
 setWordOfDay(() => teaseWordOfDay());
+registerPromoMail(app);
 registerMailEvents(app, (id) => (wordLabels ||= new Map([...VOCABULARY_DATA, ...TANGO_N4_VOCABULARY].map((w) => [String(w.id), w.kanji || w.hiragana]))).get(id));
 app.post("/api/user/shop/buy", requireAuth, async (req, res) => {
   try {
     const slot = typeof req.body?.equip === "string" ? req.body.equip : void 0;
     const pay = req.body?.pay === "yen" ? "yen" : "xp";
     const { rate } = await jpyToVnd();
-    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ""), slot, pay, rate);
+    const requestId = typeof req.body?.requestId === "string" && /^[\w-]{8,64}$/.test(req.body.requestId) ? req.body.requestId : void 0;
+    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ""), slot, pay, rate, requestId);
     if ("error" in result) return res.status(400).json({ success: false, error: result.error });
     if (!String(req.body?.item || "").startsWith("hint")) await notifyAdmin("\u{1F6CD}\uFE0F H\u1ECDc vi\xEAn mua v\u1EADt ph\u1EA9m", userLines(result.user), { "V\u1EADt ph\u1EA9m": String(req.body?.item || ""), "Tr\u1EA3 b\u1EB1ng": pay === "yen" ? "Y\xEAn" : "EXP", ...slot && { "Trang b\u1ECB v\xE0o": slot } });
     res.json({ success: true, user: result.user });

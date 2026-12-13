@@ -83,6 +83,6 @@ export function giftAnnouncement(g: Gift, message: string) {
   return {
     title: '🎁 Poko tặng quà cho cả lớp!',
     body: `Mọi học viên đều nhận được:\n\n${list}${message ? `\n\n${message}` : ''}\n\nQuà đã vào tài khoản của bạn, mở Cửa hàng hoặc ví để xem nhé.`,
-    emoji: '🎁', popup: true, pinned: false,
+    emoji: '🎁', pose: 'yatta', kicker: 'QUÀ TẶNG', tone: 'yellow', popup: true, pinned: false,
   };
 }

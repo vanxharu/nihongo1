@@ -249,7 +249,7 @@ ruby > rt {
   line-height: 1.2;
   text-align: center;
   font-weight: 700;
-  color: var(--ui-accent);
+  color: var(--ui-furigana, var(--ui-accent));
   margin: 0;
   user-select: none;
   font-feature-settings: "palt" 1;

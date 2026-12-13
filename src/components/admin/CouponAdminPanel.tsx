@@ -11,7 +11,7 @@ const input = 'px-2 py-1 border border-slate-200 rounded-lg text-sm';
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')} ₫`;
 const when = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 const randomCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
-const blank = { code: '', kind: 'discount' as 'discount' | 'gift', off: 'percent' as 'percent' | 'amount', percent: 20, amountVnd: 10_000, plans: [] as VipPlanId[], giftYen: 100, giftVipDays: 0, maxUses: '', expiresAt: '', newUsersOnly: false, note: '' };
+const blank = { code: '', kind: 'discount' as 'discount' | 'gift', off: 'percent' as 'percent' | 'amount', percent: 20, amountVnd: 10_000, plans: [] as VipPlanId[], giftYen: 100, giftVipDays: 0, maxUses: '', expiresAt: '', newUsersOnly: false, announce: false, note: '' };
 
 /** Admin: tạo mã giảm giá VIP / mã quà tặng, bật tắt, xem ai đã dùng. */
 export default function CouponAdminPanel() {
@@ -28,7 +28,7 @@ export default function CouponAdminPanel() {
     setBusy('create');
     const f = form;
     const body = {
-      code: f.code, kind: f.kind, note: f.note, newUsersOnly: f.newUsersOnly,
+      code: f.code, kind: f.kind, note: f.note, newUsersOnly: f.newUsersOnly, announce: f.announce && f.maxUses !== '',
       maxUses: f.maxUses === '' ? null : Number(f.maxUses),
       expiresAt: f.expiresAt ? new Date(f.expiresAt).toISOString() : null,
       ...(f.kind === 'discount' ? { ...(f.off === 'percent' ? { percent: f.percent } : { amountVnd: f.amountVnd }), plans: f.plans } : { giftYen: f.giftYen, giftVipDays: f.giftVipDays }),
@@ -90,6 +90,7 @@ export default function CouponAdminPanel() {
           <label>Tổng lượt <input type="number" min={1} value={form.maxUses} onChange={e => set({ maxUses: e.target.value })} placeholder="không giới hạn" className={`${input} w-32`} /></label>
           <label>Hết hạn <input type="datetime-local" value={form.expiresAt} onChange={e => set({ expiresAt: e.target.value })} className={input} /></label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={form.newUsersOnly} onChange={e => set({ newUsersOnly: e.target.checked })} /> Chỉ tài khoản chưa từng có VIP</label>
+          <label className="flex items-center gap-1" title="Cần đặt Tổng lượt. Ngưỡng 'còn ≤ N suất' chỉnh ở Gửi khuyến mãi → Mail tự động."><input type="checkbox" checked={form.announce} disabled={form.maxUses === ''} onChange={e => set({ announce: e.target.checked })} /> Mail cho học viên khi sắp hết suất</label>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <input value={form.note} onChange={e => set({ note: e.target.value })} maxLength={200} placeholder="Ghi chú (chỉ admin thấy), vd: phát trên group Facebook" className={`${input} flex-1 min-w-[12rem]`} />
@@ -112,6 +113,7 @@ export default function CouponAdminPanel() {
                 <span className="text-xs text-slate-500">Đã dùng {c.used || 0}{c.maxUses != null ? `/${c.maxUses}` : ''}{c.expiresAt ? ` · hạn ${when(c.expiresAt)}` : ''}</span>
                 <span className="ml-auto flex gap-2">
                   <button type="button" onClick={() => showUses(c.code)} className={`${btn} bg-slate-100`}>{open === c.code ? 'Ẩn' : 'Ai đã dùng'}</button>
+                  {c.maxUses != null && <button type="button" disabled={busy === c.code} onClick={() => update(c, { announce: !c.announce })} title="Gửi mail tự động cho học viên khi mã còn ít suất" className={`${btn} ${c.announce ? 'bg-amber-100 text-amber-800' : 'bg-slate-100'}`}>{c.announce ? '📣 Báo hết suất: bật' : 'Báo hết suất: tắt'}</button>}
                   <button type="button" disabled={busy === c.code} onClick={() => update(c, { active: c.active === false })} className={`${btn} ${c.active === false ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{c.active === false ? 'Bật lại' : 'Tắt'}</button>
                 </span>
               </div>

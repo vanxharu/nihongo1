@@ -6,6 +6,7 @@ export type MailText = { subject: string; title: string; body: string; cta?: str
 export const VARIANTS = 7;
 type N = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type MailKey = 'welcome' | `remind_${N}` | `nag_${N}` | 'streak' | 'streak_up' | 'daily_hello' | 'skipped' | 'streak_lost' | 'absent' | 'weekly' | 'winback' | 'login' | 'password' | 'promo' | 'vip_sale'
+  | 'sale_start' | 'sale_ending' | 'coupon_low'
   | 'vip_soon' | 'vip_today' | 'vip_expired' | 'vip_activated' | 'topup' | 'topup_rejected' | 'gift';
 export type MailTemplate = {
   langs: Lang[];               // ngôn ngữ gửi, theo thứ tự; nhiều ngôn ngữ = một mail nhiều khối
@@ -22,7 +23,8 @@ export const MAIL_VARS: Record<string, string> = {
   code: 'Mã chuyển khoản', due: 'Số thẻ cần ôn', words: 'Vài từ cần ôn', streak: 'Chuỗi ngày học', days: 'Số ngày',
   learned: 'Tổng từ đã học', due_tomorrow: 'Thẻ cần ôn ngày mai', plan: 'Tên gói VIP', until: 'Ngày hết hạn VIP',
   days_left: 'Số ngày VIP còn lại', time: 'Thời gian', device: 'Thiết bị', ip: 'Địa chỉ IP', subject: 'Tiêu đề (mail khuyến mãi)', content: 'Nội dung (mail khuyến mãi)',
-  percent: 'Phần trăm giảm giá VIP', sale_until: 'Hạn giảm giá (giờ VN)', prices: 'Bảng giá VIP sau giảm',
+  percent: 'Phần trăm giảm giá VIP', sale_until: 'Hạn giảm giá (giờ VN)', prices: 'Bảng giá VIP sau giảm', time_left: 'Thời gian còn lại của đợt giảm giá',
+  coupon: 'Mã coupon', offer: 'Ưu đãi của mã coupon', left: 'Số suất coupon còn lại', coupon_until: 'Hạn dùng mã coupon',
   gifts: 'Danh sách quà (mỗi món một dòng)', message: 'Lời nhắn của admin khi tặng quà',
 };
 
@@ -161,6 +163,18 @@ export const MAIL_DEFS: Record<MailKey, Def> = {
     vi: { subject: '⏰ Chỉ hôm nay: giảm {percent}% mọi gói VIP', title: 'Giảm {percent}% VIP, hết hạn lúc {sale_until}', cta: 'Nâng cấp VIP ngay', body: 'Chào {user},\n\nPoko vừa lén mở kho ưu đãi: **mọi gói VIP giảm {percent}%**, chỉ đến **{sale_until}** hôm nay. Qua giờ đó giá về như cũ, Poko không giữ hộ đâu nha.\n\n{prices}\n\nVIP mở khoá đề thi JLPT, Kaiwa AI, Shadowing và AI không giới hạn. Số dư ví của bạn: **{balance}**. Ví chưa đủ thì nạp thêm rồi mua trong hôm nay là được giá giảm.' },
     en: { subject: '⏰ Today only: {percent}% off every VIP plan', title: '{percent}% off VIP, ends at {sale_until}', cta: 'Upgrade to VIP', body: 'Hi {user},\n\nPoko just unlocked a secret deal: **{percent}% off every VIP plan**, until **{sale_until}** today (Vietnam time). After that, prices go back to normal.\n\n{prices}\n\nVIP unlocks JLPT exams, Kaiwa AI, Shadowing and unlimited AI. Your wallet balance: **{balance}**. Top up and buy today to get the discount.' },
     ja: { subject: '⏰ 本日限定：VIP全プラン{percent}%オフ', title: 'VIP {percent}%オフは{sale_until}まで', cta: '今すぐVIPに', body: '{user}さん\n\nポコがこっそり特典を用意しました：**VIP全プランが{percent}%オフ**、本日**{sale_until}**（ベトナム時間）まで。それを過ぎると通常価格に戻ります。\n\n{prices}\n\nVIPならJLPT模試・会話AI・シャドーイング・AI使い放題。残高：**{balance}**。足りない場合はチャージして本日中にご購入ください。' } } },
+  sale_start: { label: 'Mở đợt giảm giá VIP (tự động)', group: 'Khuyến mãi', path: '/nang-cap', vars: [...COMMON, 'percent', 'sale_until', 'prices', 'balance'], text: {
+    vi: { subject: '🎉 Mở bán: giảm {percent}% mọi gói VIP, hết lúc {sale_until}', title: 'Poko vừa mở đợt giảm {percent}% VIP!', cta: 'Xem giá giảm', body: 'Chào {user},\n\nĐợt giảm giá thật vừa bắt đầu: **mọi gói VIP giảm {percent}%**, kết thúc đúng **{sale_until}** (giờ Việt Nam). Hết giờ là giá về như cũ, không gia hạn, không năn nỉ.\n\n{prices}\n\nBạn vẫn đang định "để tháng sau mua"? Tháng sau không có giá này đâu. Số dư ví: **{balance}**.' },
+    en: { subject: '🎉 Sale is live: {percent}% off every VIP plan until {sale_until}', title: 'Poko just started a {percent}% VIP sale!', cta: 'See sale prices', body: 'Hi {user},\n\nA real sale just started: **{percent}% off every VIP plan**, ending exactly at **{sale_until}** (Vietnam time). After that, prices go back to normal. No extensions.\n\n{prices}\n\nStill planning to "buy next month"? Next month won\'t have this price. Wallet balance: **{balance}**.' },
+    ja: { subject: '🎉 セール開始：VIP全プラン{percent}%オフ（{sale_until}まで）', title: 'ポコがVIP {percent}%オフを開始！', cta: 'セール価格を見る', body: '{user}さん\n\n本物のセールが始まりました：**VIP全プランが{percent}%オフ**、**{sale_until}**（ベトナム時間）ちょうどで終了します。延長はありません。\n\n{prices}\n\n「来月買おう」と思っていませんか？来月にこの価格はありません。残高：**{balance}**' } } },
+  sale_ending: { label: 'Đếm ngược hết giảm giá VIP (tự động)', group: 'Khuyến mãi', path: '/nang-cap', vars: [...COMMON, 'percent', 'time_left', 'sale_until', 'prices', 'balance'], text: {
+    vi: { subject: '⏳ Còn {time_left}: giảm {percent}% VIP sắp đóng', title: 'Còn {time_left} là hết giảm {percent}%', cta: 'Mua kịp giờ', body: 'Chào {user},\n\nĐồng hồ đang chạy thật: đợt **giảm {percent}%** mọi gói VIP kết thúc lúc **{sale_until}**, tức là còn **{time_left}**.\n\n{prices}\n\nPoko đã thấy bạn mở trang Nâng cấp rồi đóng lại vài lần. Lần này bấm nốt đi. Số dư ví: **{balance}**.' },
+    en: { subject: '⏳ {time_left} left: {percent}% off VIP is closing', title: '{time_left} left on the {percent}% sale', cta: 'Buy before it ends', body: 'Hi {user},\n\nThe clock is real: the **{percent}% off** VIP sale ends at **{sale_until}**, which is **{time_left}** from now.\n\n{prices}\n\nPoko saw you open the Upgrade page and close it a few times. This time, finish the click. Wallet balance: **{balance}**.' },
+    ja: { subject: '⏳ 残り{time_left}：VIP {percent}%オフがまもなく終了', title: '{percent}%オフ終了まで残り{time_left}', cta: '時間内に購入', body: '{user}さん\n\nカウントダウンは本物です：VIP全プラン**{percent}%オフ**は**{sale_until}**に終了、残り**{time_left}**です。\n\n{prices}\n\nアップグレードページを開いては閉じていましたね。今回は最後までクリックしましょう。残高：**{balance}**' } } },
+  coupon_low: { label: 'Mã coupon sắp hết suất (tự động)', group: 'Khuyến mãi', path: '/nang-cap', vars: [...COMMON, 'coupon', 'offer', 'left', 'coupon_until'], text: {
+    vi: { subject: '🎟️ Mã {coupon} chỉ còn {left} suất', title: 'Mã {coupon} sắp hết suất!', cta: 'Dùng mã ngay', body: 'Chào {user},\n\nMã **{coupon}** ({offer}) đang được dùng nhanh hơn bạn ôn từ vựng: giờ chỉ còn **{left} suất**. Hết suất là mã tắt, không bổ sung.\n\nNhập mã ở trang Nâng cấp khi thanh toán. Hạn dùng: **{coupon_until}**.' },
+    en: { subject: '🎟️ Code {coupon}: only {left} uses left', title: 'Code {coupon} is almost gone!', cta: 'Use the code', body: 'Hi {user},\n\nCode **{coupon}** ({offer}) is being used faster than you review vocabulary: only **{left} uses** left. When they run out, the code stops working. No refills.\n\nEnter it on the Upgrade page at checkout. Valid until: **{coupon_until}**.' },
+    ja: { subject: '🎟️ コード{coupon}は残り{left}回', title: 'コード{coupon}がまもなく終了！', cta: 'コードを使う', body: '{user}さん\n\nコード**{coupon}**（{offer}）はあなたの単語復習より速く使われています：残り**{left}回**だけ。なくなり次第終了、追加はありません。\n\nアップグレードページの支払い時に入力してください。有効期限：**{coupon_until}**' } } },
   vip_soon: { label: 'VIP sắp hết hạn (3 ngày)', group: 'Ví & VIP', path: '/nang-cap', vars: [...COMMON, 'until', 'days_left', 'balance'], text: {
     vi: { subject: 'VIP còn {days_left} ngày. Poko hơi lo 👑', title: 'VIP của {user} sắp hết hạn', cta: 'Gia hạn VIP', body: 'Gói VIP của bạn hết hạn ngày **{until}**, tức là còn **{days_left} ngày**.\n\nSau đó AI về lại 10 lượt/ngày, còn đề JLPT, Kaiwa AI và Shadowing sẽ khoá. Gia hạn sớm để học không bị đứt mạch. Số dư ví: **{balance}**.' },
     en: { subject: 'VIP ends in {days_left} days. Poko is a bit worried 👑', title: '{user}, your VIP ends soon', cta: 'Renew VIP', body: 'Your VIP plan ends on **{until}**, that\'s **{days_left} days** away.\n\nAfter that, AI drops back to 10 uses a day and JLPT exams, Kaiwa AI and Shadowing lock. Renew early to keep your momentum. Wallet balance: **{balance}**.' },
@@ -194,14 +208,14 @@ export const MAIL_KEYS = Object.keys(MAIL_DEFS) as MailKey[];
 // Sticker Poko (PNG cắt từ bộ sticker, public/mail/poko) hợp với tâm trạng từng mail.
 const POSE: Record<string, string> = {
   welcome: 'hero', streak_up: 'yatta', daily_hello: 'music', remind: 'ganbaru', nag: 'ikuzo', streak: 'eh', streak_lost: 'muri', skipped: 'flat', absent: 'question', winback: 'back', weekly: 'reading',
-  login: 'eh', password: 'question', promo: 'fish', vip_sale: 'yatta', vip_soon: 'eh', vip_today: 'muri', vip_expired: 'flat', vip_activated: 'yatta', topup: 'fish', topup_rejected: 'muri', gift: 'yatta',
+  login: 'eh', password: 'question', promo: 'fish', vip_sale: 'yatta', sale_start: 'yatta', sale_ending: 'ikuzo', coupon_low: 'eh', vip_soon: 'eh', vip_today: 'muri', vip_expired: 'flat', vip_activated: 'yatta', topup: 'fish', topup_rejected: 'muri', gift: 'yatta',
 };
 for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split('_')[0]];
 /** Mẫu admin gửi ngay được: số liệu lấy từ hồ sơ học viên. Mail giao dịch / bảo mật cần sự kiện thật; khuyến mãi có trang riêng. */
 export const SEND_NOW_KEYS = MAIL_KEYS.filter(k => !['login', 'password', 'topup', 'topup_rejected', 'vip_activated', 'promo', 'gift'].includes(k));
 export const defaultTemplate = (key: MailKey): MailTemplate => ({ langs: ['vi'], mode: 'text', text: MAIL_DEFS[key].text, enabled: true });
 /** Mail học tập / khuyến mãi tôn trọng "huỷ nhận mail"; mail tài khoản, ví, VIP luôn gửi. */
-export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'streak_up', 'daily_hello', 'skipped', 'streak_lost', 'absent', 'weekly', 'winback', 'promo', 'vip_sale'];
+export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'streak_up', 'daily_hello', 'skipped', 'streak_lost', 'absent', 'weekly', 'winback', 'promo', 'vip_sale', 'sale_start', 'sale_ending', 'coupon_low'];
 
 // ---- Dựng mail (dùng chung server gửi thật và trang admin xem trước) ----
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -240,6 +254,8 @@ const STAT: Record<string, [string, Record<Lang, string>]> = {
   due_tomorrow: ['⏭️', L('Cần ôn ngày mai', 'Due tomorrow', '明日の復習')], amount: ['💸', L('Số tiền', 'Amount', '金額')],
   code: ['🔖', L('Mã giao dịch', 'Reference', '取引コード')], balance: ['👛', L('Số dư ví', 'Wallet balance', 'ウォレット残高')],
   plan: ['⭐', L('Gói', 'Plan', 'プラン')], until: ['⏳', L('VIP đến ngày', 'VIP until', 'VIP期限')], days_left: ['⌛', L('Còn lại (ngày)', 'Days left', '残り日数')],
+  percent: ['🏷️', L('Giảm (%)', 'Off (%)', '割引(%)')], time_left: ['⏳', L('Còn lại', 'Time left', '残り時間')], sale_until: ['⏰', L('Kết thúc lúc', 'Ends at', '終了')],
+  coupon: ['🔑', L('Mã coupon', 'Coupon code', 'クーポンコード')], left: ['🎟️', L('Suất còn lại', 'Uses left', '残り回数')], coupon_until: ['📅', L('Hạn dùng mã', 'Valid until', '有効期限')],
   time: ['🕒', L('Thời gian', 'Time', '日時')], device: ['💻', L('Thiết bị', 'Device', 'デバイス')], ip: ['🌐', L('Địa chỉ IP', 'IP address', 'IPアドレス')],
 };
 const UI = {

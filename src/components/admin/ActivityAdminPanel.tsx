@@ -28,7 +28,7 @@ export default function ActivityAdminPanel() {
     if (r.success) { apply(r); toast('Đã lưu ✓'); } else toast(r.error || 'Lỗi');
   };
   const shown = Math.max(0, (real ?? 0) + (Number(s.vipCountOffset) || 0));
-  const check = (key: 'showVipCount' | 'vipToasts' | 'levelToasts' | 'saleToasts', label: string) => (
+  const check = (key: 'showVipCount' | 'vipToasts' | 'levelToasts' | 'rankToasts' | 'overtakeAlerts' | 'saleToasts', label: string) => (
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={s[key]} onChange={e => setS({ ...s, [key]: e.target.checked })} />{label}</label>
   );
 
@@ -54,6 +54,8 @@ export default function ActivityAdminPanel() {
           <input type="number" min={1} className={input} value={s.levelMin} onChange={e => setS({ ...s, levelMin: Math.max(1, Math.round(Number(e.target.value) || 1)) })} />
           <span className="text-slate-500">trở lên</span>
         </label>
+        {check('rankToasts', 'Báo khi có người lên top 1-3 bảng xếp hạng tuần')}
+        {check('overtakeAlerts', 'Báo riêng cho học viên khi bị người khác vượt trên bảng tuần')}
       </section>
 
       <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">

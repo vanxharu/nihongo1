@@ -1,12 +1,13 @@
 // Dùng chung client + server: thông báo của admin (cửa sổ khi mở web + bảng tin trang chủ có cảm xúc, bình luận).
 
 export const REACTIONS = [
-  { id: 'like', emoji: '👍', label: 'Thích' },
-  { id: 'love', emoji: '❤️', label: 'Yêu thích' },
-  { id: 'haha', emoji: '😆', label: 'Haha' },
-  { id: 'wow', emoji: '😮', label: 'Wow' },
-  { id: 'sad', emoji: '😢', label: 'Buồn' },
-  { id: 'angry', emoji: '😡', label: 'Phẫn nộ' },
+  { id: 'like', emoji: '👍', label: 'Thích', color: '#0866FF' },
+  { id: 'love', emoji: '❤️', label: 'Yêu thích', color: '#F33E58' },
+  { id: 'care', emoji: '🥰', label: 'Thương thương', color: '#F7B125' },
+  { id: 'haha', emoji: '😆', label: 'Haha', color: '#F7B125' },
+  { id: 'wow', emoji: '😮', label: 'Wow', color: '#F7B125' },
+  { id: 'sad', emoji: '😢', label: 'Buồn', color: '#F7B125' },
+  { id: 'angry', emoji: '😡', label: 'Phẫn nộ', color: '#E9710F' },
 ] as const;
 export type ReactionId = typeof REACTIONS[number]['id'];
 export const isReaction = (v: unknown): v is ReactionId => REACTIONS.some(r => r.id === v);
@@ -16,11 +17,25 @@ export const MAX_TITLE = 120, MAX_BODY = 3000, MAX_COMMENT = 500;
 /** Cửa sổ thông báo chỉ hiện cho thông báo đăng trong khoảng này (học viên mới không bị dội thông báo cũ). */
 export const POPUP_MAX_AGE_MS = 14 * 24 * 3600_000;
 
+/** Sticker Poko dùng chung với mail (public/mail/poko/<pose>.png). */
+export const POSES = ['hero', 'yatta', 'music', 'ganbaru', 'ikuzo', 'eh', 'muri', 'flat', 'question', 'back', 'reading', 'fish'] as const;
+export type Pose = typeof POSES[number];
+export const isPose = (v: unknown): v is Pose => POSES.includes(v as Pose);
+export const poseUrl = (p?: string) => `/mail/poko/${isPose(p) ? p : 'hero'}.png`;
+/** Màu nhãn nhỏ phía trên tiêu đề, giống mail. */
+export const TONES = { red: { bg: '#e5383b', fg: '#ffffff' }, ink: { bg: '#262a4f', fg: '#ffffff' }, yellow: { bg: '#ffc83d', fg: '#262a4f' }, soft: { bg: '#eef0fa', fg: '#262a4f' } } as const;
+export type Tone = keyof typeof TONES;
+export const isTone = (v: unknown): v is Tone => typeof v === 'string' && v in TONES;
+
 export type Announcement = {
   id: string;
   title: string;
   body: string;
   emoji?: string;
+  pose?: Pose;
+  /** Nhãn nhỏ phía trên tiêu đề ("TÍNH NĂNG MỚI", "ƯU ĐÃI"…). */
+  kicker?: string;
+  tone?: Tone;
   imageUrl?: string;
   linkUrl?: string;
   linkLabel?: string;
@@ -32,6 +47,8 @@ export type Announcement = {
   popupAt: number;
   updatedAt?: number;
   reactions: Partial<Record<ReactionId, number>>;
+  /** Cảm xúc cộng thêm do admin đặt (chỉ admin thấy riêng; học viên thấy đã cộng vào reactions). */
+  boost?: Partial<Record<ReactionId, number>>;
   commentCount: number;
   /** Chỉ có khi người hỏi đã đăng nhập. */
   myReaction?: ReactionId | null;
@@ -99,3 +116,21 @@ export function timeAgo(at: number, now = Date.now()) {
   if (d < 7) return `${d} ngày`;
   return new Date(at).toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
 }
+
+/** Chia số cảm xúc cộng thêm ra các loại cho tự nhiên (nhiều Thích, ít Buồn). */
+const BOOST_SHARE: [ReactionId, number][] = [['love', 0.25], ['haha', 0.08], ['care', 0.06], ['wow', 0.04], ['sad', 0.02]];
+export const MAX_BOOST = 100_000;
+export function splitBoost(total: unknown): Partial<Record<ReactionId, number>> {
+  const n = Math.max(0, Math.min(MAX_BOOST, Math.round(Number(total) || 0)));
+  if (!n) return {};
+  const out: Partial<Record<ReactionId, number>> = {};
+  let used = 0;
+  for (const [id, share] of BOOST_SHARE) { const k = Math.floor(n * share); if (k) { out[id] = k; used += k; } }
+  out.like = n - used;
+  return out;
+}
+export const addCounts = (a: Partial<Record<ReactionId, number>>, b?: Partial<Record<ReactionId, number>>) => {
+  const out: Partial<Record<ReactionId, number>> = { ...a };
+  for (const [k, v] of Object.entries(b || {}) as [ReactionId, number][]) out[k] = (Number(out[k]) || 0) + (Number(v) || 0);
+  return out;
+};
