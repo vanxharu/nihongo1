@@ -4,8 +4,8 @@
   "name": "PokoNihongo",
   "description": "Nền tảng học tiếng Nhật JLPT, Hán tự Kanji, ôn tập thông minh và thi thử trên Windows PC & Di động",
   "icons": [
-    { "src": "/brand/poko-icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
-    { "src": "/brand/poko-icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "/brand/poko-favicon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/brand/poko-favicon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
     { "src": "/brand/poko-icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
   ],
   "start_url": "/",
