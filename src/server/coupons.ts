@@ -4,6 +4,7 @@ import { firebaseDb } from './firebaseStore';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { notifyAdmin, userLines } from './telegram';
 import { getVipSale } from './billing';
+import { refereePercentFor } from './affiliate';
 import { VIP_PLANS, LIFETIME, extendVip, type VipPlanId } from '../data/vip';
 import { couponError, couponText, bestPlan, normalizeCode, parseCouponInput, type Coupon } from '../data/coupon';
 
@@ -43,8 +44,8 @@ export function registerCoupons(app: Express) {
       const { coupon, redeemed } = await readCoupon(code, req.dbUser.uid);
       const error = couponError(coupon, { user: req.dbUser, redeemed });
       if (error) return fail(res, 400, error);
-      const sale = await getVipSale();
-      const prices = Object.fromEntries(VIP_PLANS.map(p => { const b = bestPlan(p, sale, coupon); return [p.id, { priceVnd: b.plan.priceVnd, source: b.source }]; }));
+      const [sale, refPct] = await Promise.all([getVipSale(), refereePercentFor(req.dbUser)]);
+      const prices = Object.fromEntries(VIP_PLANS.map(p => { const b = bestPlan(p, sale, coupon, new Date(), refPct); return [p.id, { priceVnd: b.plan.priceVnd, source: b.source }]; }));
       res.json({ success: true, coupon: publicCoupon(coupon!), ...(coupon!.kind === 'discount' && { prices }) });
     } catch { fail(res, 503, 'Không kiểm tra được mã, thử lại sau.'); }
   });

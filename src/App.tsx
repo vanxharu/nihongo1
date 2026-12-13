@@ -54,6 +54,7 @@ const TranslatePractice = lazyWithRetry(() => import('./components/translate/Tra
 const KeigoPage = lazyWithRetry(() => import('./components/keigo/KeigoPage'));
 const UpgradePage = lazyWithRetry(() => import('./components/upgrade/UpgradePage'));
 const TopupPage = lazyWithRetry(() => import('./components/upgrade/TopupPage'));
+const AffiliatePage = lazyWithRetry(() => import('./components/upgrade/AffiliatePage'));
 import { VipGate } from './components/upgrade/VipGate';
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
 const JlptRoadmapView = lazyWithRetry(() => import('./components/roadmap/JlptRoadmapView'));
@@ -800,6 +801,7 @@ export default function App() {
       <Route path="/shadowing" element={<VipGate feature="Shadowing"><ShadowingHub onStudyReward={handleStudyXp} /></VipGate>} />
       <Route path="/nang-cap" element={<UpgradePage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
       <Route path="/nap-tien" element={<TopupPage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
+      <Route path="/gioi-thieu" element={<AffiliatePage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
       <Route path="/nghe-chep" element={<DictationPage onStudyReward={handleStudyXp} />} />
       <Route path="/luyen-dich" element={<TranslatePractice userProfile={activeProfile} updateProfile={updateProfile} />} />
       <Route path="/kinh-ngu" element={<KeigoPage userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} />} />

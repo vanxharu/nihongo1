@@ -54,15 +54,18 @@ export function couponPrice(plan: VipPlan, c: Coupon): number {
 }
 
 /**
- * Giá tốt nhất cho gói: không cộng dồn mã với đợt giảm giá, lấy mức rẻ hơn.
- * Trả gói với giá cuối và nguồn giảm ('coupon' chỉ khi mã rẻ hơn hẳn đợt sale; bằng nhau thì dùng sale để không tốn lượt mã).
+ * Giá tốt nhất cho gói: không cộng dồn mã, đợt giảm giá và ưu đãi người được giới thiệu; lấy mức rẻ hơn.
+ * Trả gói với giá cuối và nguồn giảm. Bằng giá nhau thì ưu tiên sale (không tốn gì), rồi ưu đãi giới thiệu, rồi mã (không tốn lượt mã).
+ * referralPercent: % giảm lần mua VIP đầu của người được mời (0 = không có).
  */
-export function bestPlan(base: VipPlan, sale: VipSale | undefined, c: Coupon | null | undefined, now = new Date()): { plan: VipPlan; source: 'coupon' | 'sale' | null } {
+export function bestPlan(base: VipPlan, sale: VipSale | undefined, c: Coupon | null | undefined, now = new Date(), referralPercent = 0): { plan: VipPlan; source: 'coupon' | 'sale' | 'referral' | null } {
   const s = activeSale(sale, now);
   const salePrice = salePlan(base, s, now).priceVnd;
   const usable = c && c.kind === 'discount' && !(c.plans?.length && !c.plans.includes(base.id));
   const cp = usable ? couponPrice(base, c) : Infinity;
-  if (cp < salePrice) return { plan: { ...base, priceVnd: cp }, source: 'coupon' };
+  const rp = referralPercent > 0 ? couponPrice(base, { code: 'REF', kind: 'discount', percent: referralPercent }) : Infinity;
+  if (cp < salePrice && cp < rp) return { plan: { ...base, priceVnd: cp }, source: 'coupon' };
+  if (rp < salePrice) return { plan: { ...base, priceVnd: rp }, source: 'referral' };
   return { plan: { ...base, priceVnd: salePrice }, source: s && salePrice < base.priceVnd ? 'sale' : null };
 }
 
