@@ -49,7 +49,7 @@ export function PokoButton({ a, onGo, small }: { a: Pick<Announcement, 'linkUrl'
 /** Thẻ đầy đủ (cửa sổ khi mở web, xem trước trong admin). */
 export function PokoLetter({ a, onGo, footer, meta }: { a: Partial<Announcement> & Pick<Announcement, 'title' | 'body'>; onGo?: () => void; footer?: React.ReactNode; meta?: string }) {
   return (
-    <div className="rounded-[26px] border-2 border-[#262a4f] bg-white text-[#3b3f5c] px-5 sm:px-6 pt-4 pb-4 text-[15px] leading-relaxed">
+    <div className="rounded-[26px] border-2 border-[#262a4f] bg-[#ffffff] text-[#3b3f5c] px-5 sm:px-6 pt-4 pb-4 text-[15px] leading-relaxed">
       <div className="text-center pb-3 mb-3 border-b-2 border-dashed border-[#f1e3d0]">
         <img src="/mail/poko/logo.png" alt="PokoNihongo" width={120} className="mx-auto w-[120px] h-auto" />
       </div>

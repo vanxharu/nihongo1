@@ -306,41 +306,41 @@ export default function Header({
           <div 
             id="profile-drawer-content" 
             role="dialog" aria-modal="true" aria-label="Hồ sơ và cài đặt"
-            className="w-full sm:w-96 max-w-full bg-white border-l border-slate-100 h-full p-6 flex flex-col shadow-2xl relative animate-slide-left overflow-y-auto"
+            className="w-full sm:w-96 max-w-full bg-[var(--ui-surface)] text-[var(--ui-ink)] border-l border-[var(--ui-line)] h-full p-6 flex flex-col shadow-2xl relative animate-slide-left overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-5">
-              <h3 className="font-display font-bold text-slate-950 text-base">Hồ sơ học tập</h3>
+              <h3 className="font-display font-bold text-[var(--ui-ink)] text-base">Hồ sơ học tập</h3>
               <button
                 id="profile-drawer-close"
                 type="button"
                 aria-label="Đóng"
                 onClick={() => setIsProfileOpen(false)}
-                className="p-1 -mr-1 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+                className="p-1 -mr-1 rounded-lg text-[var(--ui-muted)] hover:text-[var(--ui-ink)] hover:bg-[var(--ui-soft)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Tài khoản + tiến độ */}
-            <div className="border border-slate-200 rounded-2xl p-4">
+            <div className="border border-[var(--ui-line)] rounded-2xl p-4">
               <div className="flex items-center gap-3">
                 <UserAvatar avatar={userProfile.avatar} name={userProfile.name} className="my-avatar w-12 h-12 rounded-full text-2xl shrink-0" />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-slate-950 text-[15px] truncate">{getDisplayUserName(userProfile.name, user?.email)}</span>
+                    <span className="font-bold text-[var(--ui-ink)] text-[15px] truncate">{getDisplayUserName(userProfile.name, user?.email)}</span>
                     {userProfile.role === 'admin' && (
-                      <span className="text-[10px] font-black tracking-wide px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 shrink-0">ADMIN</span>
+                      <span className="text-[10px] font-black tracking-wide px-1.5 py-0.5 rounded-md bg-[var(--ui-soft)] text-[var(--ui-muted)] shrink-0">ADMIN</span>
                     )}
                   </div>
                   {user ? (
-                    <div className="flex items-center gap-1.5 text-xs text-slate-500 min-w-0" title="Đã đồng bộ đám mây">
+                    <div className="flex items-center gap-1.5 text-xs text-[var(--ui-muted)] min-w-0" title="Đã đồng bộ đám mây">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                       <span className="truncate">{user.email}</span>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
+                    <div className="flex items-center gap-1.5 text-xs text-[var(--ui-muted)]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--ui-muted)] shrink-0" />
                       Chế độ khách, chỉ lưu trên trình duyệt này
                     </div>
                   )}
@@ -352,31 +352,31 @@ export default function Header({
                   { value: <>Lv {levelInfo.level}</>, label: 'cấp độ' },
                   { value: <>¥ {(userProfile.coins || 0).toLocaleString('vi-VN')}</>, label: 'ví Yên' },
                 ].map(({ value, label }) => (
-                  <div key={label} className="bg-slate-50 rounded-xl py-2 text-center">
-                    <div className="flex items-center justify-center gap-1 font-bold text-slate-950 text-[15px]">{value}</div>
-                    <div className="text-[11px] text-slate-500">{label}</div>
+                  <div key={label} className="bg-[var(--ui-soft)] rounded-xl py-2 text-center">
+                    <div className="flex items-center justify-center gap-1 font-bold text-[var(--ui-ink)] text-[15px]">{value}</div>
+                    <div className="text-[11px] text-[var(--ui-muted)]">{label}</div>
                   </div>
                 ))}
               </div>
               <div className="mt-3">
-                <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div className="h-1.5 rounded-full bg-[var(--ui-soft)] overflow-hidden">
                   <div className="h-full rounded-full bg-[#E89A3C]" style={{ width: `${levelInfo.progressPercent}%` }} />
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400 text-right">{levelInfo.xpInLevel}/{levelInfo.xpRequiredInLevel} EXP tới Lv {levelInfo.level + 1}</div>
+                <div className="mt-1 text-[11px] text-[var(--ui-muted)] text-right">{levelInfo.xpInLevel}/{levelInfo.xpRequiredInLevel} EXP tới Lv {levelInfo.level + 1}</div>
               </div>
             </div>
             {!user && (
               <button
                 type="button"
                 onClick={() => { setIsProfileOpen(false); onOpenAuth(); }}
-                className="mt-4 w-full py-2.5 rounded-xl bg-[#E89A3C] hover:bg-[#D48628] text-slate-950 font-bold text-sm cursor-pointer"
+                className="mt-4 w-full py-2.5 rounded-xl bg-[#E89A3C] hover:bg-[#D48628] text-[var(--ui-ink)] font-bold text-sm cursor-pointer"
               >
                 Đăng nhập để lưu tiến độ
               </button>
             )}
 
             {/* Họ tên + mục tiêu: tự lưu, không cần nút Lưu */}
-            <label htmlFor="profile-input-name" className="text-[11px] text-slate-400 uppercase tracking-wider block mt-6 mb-2 font-bold">Họ và tên</label>
+            <label htmlFor="profile-input-name" className="text-[11px] text-[var(--ui-muted)] uppercase tracking-wider block mt-6 mb-2 font-bold">Họ và tên</label>
             <input
               id="profile-input-name"
               type="text"
@@ -385,17 +385,17 @@ export default function Header({
               onBlur={saveName}
               onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
               placeholder="Nhập tên của bạn..."
-              className="w-full bg-white border border-slate-200 focus:border-[#E89A3C] rounded-xl px-3.5 py-2.5 text-slate-950 text-sm outline-hidden font-semibold focus:ring-1 focus:ring-[#E89A3C]"
+              className="w-full bg-[var(--ui-surface)] border border-[var(--ui-line)] focus:border-[#E89A3C] rounded-xl px-3.5 py-2.5 text-[var(--ui-ink)] text-sm outline-hidden font-semibold focus:ring-1 focus:ring-[#E89A3C]"
               maxLength={20}
             />
 
             <div className="flex items-center justify-between mt-5 mb-2">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wider font-bold">Mục tiêu</span>
-              <span className={`text-[11px] font-semibold text-slate-400 transition-opacity ${justSaved ? 'opacity-100' : 'opacity-0'}`} aria-live="polite">
+              <span className="text-[11px] text-[var(--ui-muted)] uppercase tracking-wider font-bold">Mục tiêu</span>
+              <span className={`text-[11px] font-semibold text-[var(--ui-muted)] transition-opacity ${justSaved ? 'opacity-100' : 'opacity-0'}`} aria-live="polite">
                 {justSaved ? 'Đã lưu ✓' : ''}
               </span>
             </div>
-            <div className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-slate-100" role="radiogroup" aria-label="Mục tiêu">
+            <div className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-[var(--ui-soft)]" role="radiogroup" aria-label="Mục tiêu">
               {TARGET_CHOICES.map((lvl) => (
                 <button
                   key={lvl}
@@ -406,8 +406,8 @@ export default function Header({
                   onClick={() => saveTarget(lvl)}
                   className={`py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                     tempTarget === lvl
-                      ? 'bg-white text-[#C2410C] shadow-sm'
-                      : 'text-slate-500 hover:text-slate-900'
+                      ? 'bg-[var(--ui-surface)] text-[var(--ui-primary)] shadow-sm'
+                      : 'text-[var(--ui-muted)] hover:text-[var(--ui-ink)]'
                   }`}
                 >
                   {targetLabel(lvl)}
@@ -416,8 +416,8 @@ export default function Header({
             </div>
 
             {/* Cài đặt */}
-            <span className="text-[11px] text-slate-400 uppercase tracking-wider block mt-6 mb-2 font-bold">Cài đặt</span>
-            <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 overflow-hidden">
+            <span className="text-[11px] text-[var(--ui-muted)] uppercase tracking-wider block mt-6 mb-2 font-bold">Cài đặt</span>
+            <div className="border border-[var(--ui-line)] rounded-xl divide-y divide-[var(--ui-line)] overflow-hidden">
               {[
                 ...(userProfile.role === 'admin' && setCurrentTab
                   ? [{ label: 'Trang quản trị', icon: Shield, open: () => setCurrentTab('admin') }]
@@ -429,11 +429,11 @@ export default function Header({
                   key={label}
                   type="button"
                   onClick={() => { setIsProfileOpen(false); open(); }}
-                  className="w-full px-3.5 py-3 flex items-center gap-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-950 cursor-pointer"
+                  className="w-full px-3.5 py-3 flex items-center gap-3 text-sm font-semibold text-[var(--ui-ink)] hover:bg-[var(--ui-soft)] hover:text-[var(--ui-ink)] cursor-pointer"
                 >
-                  <Icon className="w-4 h-4 text-slate-400" />
+                  <Icon className="w-4 h-4 text-[var(--ui-muted)]" />
                   <span className="flex-1 text-left">{label}</span>
-                  <ChevronRight className="w-4 h-4 text-slate-300" />
+                  <ChevronRight className="w-4 h-4 text-[var(--ui-muted)]" />
                 </button>
               ))}
             </div>
@@ -453,7 +453,7 @@ export default function Header({
                     isDanger: true
                   });
                 }}
-                className="mt-auto pt-6 w-full flex items-center justify-center gap-2 text-sm font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
+                className="mt-auto pt-6 w-full flex items-center justify-center gap-2 text-sm font-bold text-[var(--ui-error)] hover:opacity-80 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 Đăng xuất

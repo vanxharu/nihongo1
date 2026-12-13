@@ -9,7 +9,7 @@ import { ANN_EVENT, fetchAnnouncements } from './api';
 const FIRST = 3, MORE = 5;
 
 /** Bảng tin trang chủ: lịch sử thông báo của admin, ghim lên đầu, có cảm xúc và bình luận. */
-export default function AnnouncementFeed() {
+export default function AnnouncementFeed({ showEmpty }: { showEmpty?: boolean } = {}) {
   const { user } = useAuth();
   const [list, setList] = useState<Announcement[] | null>(null);
   const [commentsEnabled, setCommentsEnabled] = useState(true);
@@ -44,7 +44,16 @@ export default function AnnouncementFeed() {
     return () => window.removeEventListener(ANN_EVENT, on);
   }, []);
 
-  if (!list || !list.length) return null;
+  if (!list || !list.length) {
+    if (!showEmpty || !list) return null;
+    return (
+      <section className="rounded-[22px] border-2 border-[#262a4f] bg-[#ffffff] text-center px-4 py-6" id="home-announcements">
+        <img src="/mail/poko/question.png" alt="" className="mx-auto w-24 h-24" />
+        <p className="text-sm font-bold text-[#262a4f]">Chưa có thông báo nào</p>
+        <p className="text-xs text-[#8a8fa8]">Tin mới, ưu đãi và sự kiện của Poko sẽ hiện ở đây.</p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="home-announcements-title" className="space-y-2" id="home-announcements">
       <div className="flex items-center gap-1.5">

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Languages, PenLine } from 'lucide-react';
+import { BookOpen, HandHeart, Languages, PenLine } from 'lucide-react';
 import './theoryRadial.css';
 
 // Theory menu (originally a radial menu from Lucian UX/UI spec 011, MIT).
@@ -9,6 +9,7 @@ export const THEORY_ITEMS = [
   { id: 'grammar', path: '/bunpo', label: 'Ngữ pháp', icon: BookOpen, c: 'linear-gradient(135deg,#2dd4bf,#0ea5e9)' },
   { id: 'vocabulary', path: '/tango', label: 'Từ vựng', icon: Languages, c: 'linear-gradient(135deg,#fbbf24,#f97316)' },
   { id: 'kanji', path: '/kanji', label: 'Kanji', icon: PenLine, c: 'linear-gradient(135deg,#f472b6,#a855f7)' },
+  { id: 'keigo', path: '/kinh-ngu', label: 'Kính ngữ', icon: HandHeart, c: 'linear-gradient(135deg,#fda4af,#e11d48)' },
 ];
 
 export default function TheoryRadial({ rect, dir, onPick, onClose }: {

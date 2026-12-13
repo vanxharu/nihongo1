@@ -61,7 +61,7 @@ import { VipGate } from './components/upgrade/VipGate';
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
 const AchievementsView = lazyWithRetry(() => import('./components/achievements/AchievementsView'));
 const LeaderboardPage = lazyWithRetry(() => import('./components/leaderboard/LeaderboardPage'));
-const MobilePracticeHub = lazyWithRetry(() => import('./components/mobile/MobilePracticeHub'));
+const HomePage = lazyWithRetry(() => import('./components/home/HomePage'));
 const MobileProfileView = lazyWithRetry(() => import('./components/mobile/MobileProfileView'));
 const JlptWordDetailModal = lazyWithRetry(() => import('./components/JlptWordDetailModal')); // kéo theo Tango N4: chỉ nạp khi mở tra từ
 import ShibaMascot from './components/mascot/ShibaMascot';
@@ -406,22 +406,6 @@ export default function App() {
         navigate(targetPath, { replace: true });
       }
       isInitialRestoredRef.current = true;
-
-      const tabNames: Record<string, string> = {
-        vocabulary: 'Từ vựng (Tango)',
-        grammar: 'Ngữ pháp (Bunpo)',
-        kanji: 'Hán tự (Kanji)',
-        reading: 'Đọc hiểu & Tin tức',
-        listening: 'JLPT Listening (Choukai)',
-        'japanese-chat': 'Chat AI Tiếng Nhật',
-        progress: 'Tiến độ học tập',
-        notebook: 'Sổ tay từ vựng',
-        dictionary: 'Từ điển Jisho'
-      };
-      const tabLabel = tabNames[pos.tab] || pos.tab;
-      const detail = pos.lessonName ? `: ${pos.lessonName}` : pos.level ? ` (${pos.level})` : '';
-
-      toast(`✨ Chào mừng trở lại! Đã khôi phục vị trí học gần nhất của bạn tại ${tabLabel}${detail}`);
     }
   }, [activeProfile.lastPosition, user, location.pathname, navigate]);
 
@@ -686,16 +670,11 @@ export default function App() {
 
   const renderRoutes = () => (
     <Routes location={location}>
-      {/* 1. Trang chủ / Trung tâm Luyện tập */}
+      {/* 1. Trang chủ: bảng tin + nhật ký */}
       <Route 
         path="/" 
         element={
-          <MobilePracticeHub 
-            userProfile={activeProfile} 
-            updateProfile={updateProfile} 
-            onNavigate={handleTabChange} 
-            onEarnXp={handleEarnXp} 
-          />
+          <HomePage userProfile={activeProfile} />
         } 
       />
 
@@ -789,6 +768,7 @@ export default function App() {
         element={
           <AchievementsView
             userProfile={activeProfile}
+            updateProfile={updateProfile}
             onBack={() => handleTabChange('progress')}
           />
         } 

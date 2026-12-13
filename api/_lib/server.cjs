@@ -94470,7 +94470,7 @@ function maskName(raw) {
 var DEFAULT_ACTIVITY_SETTINGS;
 var init_activity = __esm({
   "src/data/activity.ts"() {
-    DEFAULT_ACTIVITY_SETTINGS = { vipCountOffset: 0, showVipCount: true, vipToasts: true, levelToasts: true, levelMin: 5, rankToasts: true, overtakeAlerts: true };
+    DEFAULT_ACTIVITY_SETTINGS = { vipCountOffset: 0, showVipCount: true, vipToasts: true, levelToasts: true, levelMin: 5, rankToasts: true, overtakeAlerts: true, saleToasts: true, promoCoupon: "" };
   }
 });
 
@@ -94621,107 +94621,26 @@ var init_telegram = __esm({
   }
 });
 
-// src/server/activityFeed.ts
-async function getSettings() {
-  if (!settingsCache || Date.now() - settingsCache.at > 3e4) {
-    const value = { ...DEFAULT_ACTIVITY_SETTINGS, ...(await settingsDoc().get()).data() || {} };
-    settingsCache = { at: Date.now(), value };
-  }
-  return settingsCache.value;
-}
-async function realVipCount() {
-  return (await users().where("isVip", "==", true).count().get()).data().count;
-}
-async function recordActivity(user, event) {
+// src/server/exchangeRate.ts
+async function jpyToVnd() {
+  if (cache && Date.now() - cache.at < 6 * 36e5) return { ...cache, live: true };
   try {
-    const s = await getSettings();
-    if (event.kind === "vip" && !s.vipToasts) return;
-    if (event.kind === "level" && (!s.levelToasts || event.level < s.levelMin)) return;
-    if (event.kind === "rank" && !s.rankToasts) return;
-    const rawName = user?.name || String(user?.email || "").split("@")[0];
-    const row = {
-      id: "",
-      uid: String(user?.uid || ""),
-      at: (/* @__PURE__ */ new Date()).toISOString(),
-      name: user?.hideActivity ? "" : maskName(rawName),
-      ...event.kind === "vip" ? { kind: "vip", plan: event.plan } : event.kind === "rank" ? { kind: "rank", rank: event.rank } : { kind: "level", level: event.level }
-    };
-    const ref = feed().doc();
-    await ref.set({ ...row, id: ref.id });
-    feedCache = null;
-  } catch (e) {
-    console.error("[activity]", e);
+    const r = await fetch(SOURCE, { signal: AbortSignal.timeout(6e3) });
+    const data = await r.json();
+    const rate = Number(data?.rates?.VND);
+    if (data?.result !== "success" || !Number.isFinite(rate) || rate <= 0) throw new Error("bad rate");
+    cache = { rate, updated: new Date((Number(data.time_last_update_unix) || Date.now() / 1e3) * 1e3).toISOString(), at: Date.now() };
+    return { ...cache, live: true };
+  } catch {
+    return cache ? { ...cache, live: true } : { rate: FALLBACK_VND_PER_JPY, updated: "", live: false };
   }
 }
-async function readFeed() {
-  if (!feedCache || Date.now() - feedCache.at > 2e4) {
-    const since = new Date(Date.now() - FEED_WINDOW_MS).toISOString();
-    const [snap, count2, s] = await Promise.all([feed().where("at", ">=", since).orderBy("at", "desc").limit(20).get(), realVipCount(), getSettings()]);
-    feedCache = { at: Date.now(), value: { vipCount: Math.max(0, count2 + (Number(s.vipCountOffset) || 0)), events: snap.docs.map((d) => d.data()) } };
-  }
-  return feedCache.value;
-}
-function registerActivityFeed(app2) {
-  app2.get("/api/activity/feed", async (req, res) => {
-    try {
-      const { vipCount, events } = await readFeed();
-      const s = await getSettings();
-      const me = String(req.query.me || "");
-      res.set("Cache-Control", "no-store");
-      res.json({ success: true, vipCount, showVipCount: s.showVipCount, events: events.map(({ uid, ...e }) => ({ ...e, ...me && uid === me && { mine: true } })) });
-    } catch (e) {
-      console.error("[activity feed]", e);
-      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
-    }
-  });
-  app2.post("/api/user/activity-prefs", requireAuth, async (req, res) => {
-    try {
-      const hide = req.body?.hide === true;
-      await users().doc(req.dbUser.uid).update({ hideActivity: hide });
-      res.json({ success: true, hideActivity: hide });
-    } catch {
-      fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
-    }
-  });
-  app2.get("/api/admin/activity", requireAuth, requireAdmin, async (_req, res) => {
-    try {
-      const [settings, realCount] = await Promise.all([getSettings(), realVipCount()]);
-      res.json({ success: true, settings, realCount });
-    } catch {
-      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
-    }
-  });
-  app2.post("/api/admin/activity", requireAuth, requireAdmin, async (req, res) => {
-    const b = req.body || {};
-    const offset = Math.round(Number(b.vipCountOffset) || 0), levelMin = Math.round(Number(b.levelMin) || 1);
-    if (Math.abs(offset) > 1e6 || levelMin < 1 || levelMin > 1e3) return fail(res, 400, "S\u1ED1 kh\xF4ng h\u1EE3p l\u1EC7.");
-    try {
-      const settings = { vipCountOffset: offset, showVipCount: b.showVipCount !== false, vipToasts: b.vipToasts !== false, levelToasts: b.levelToasts !== false, levelMin, rankToasts: b.rankToasts !== false, overtakeAlerts: b.overtakeAlerts !== false };
-      const before = await getSettings();
-      await settingsDoc().set(settings);
-      settingsCache = null;
-      feedCache = null;
-      if (before.vipCountOffset !== offset) await notifyAdmin("\u{1F39B}\uFE0F Admin ch\u1EC9nh s\u1ED1 VIP hi\u1EC3n th\u1ECB", { Admin: req.dbUser.email || req.dbUser.uid, "C\u1ED9ng th\xEAm": `${offset > 0 ? "+" : ""}${offset}` });
-      res.json({ success: true, settings, realCount: await realVipCount() });
-    } catch {
-      fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
-    }
-  });
-}
-var users, feed, settingsDoc, fail, FEED_WINDOW_MS, settingsCache, feedCache;
-var init_activityFeed = __esm({
-  "src/server/activityFeed.ts"() {
-    init_firebaseStore();
-    init_auth();
-    init_telegram();
-    init_activity();
-    users = () => firebaseDb().collection("app_users");
-    feed = () => firebaseDb().collection("activity_feed");
-    settingsDoc = () => firebaseDb().collection("server_settings").doc("activity");
-    fail = (res, status, error) => res.status(status).json({ success: false, error });
-    FEED_WINDOW_MS = 24 * 36e5;
-    settingsCache = null;
-    feedCache = null;
+var SOURCE, FALLBACK_VND_PER_JPY, cache;
+var init_exchangeRate = __esm({
+  "src/server/exchangeRate.ts"() {
+    SOURCE = "https://open.er-api.com/v6/latest/JPY";
+    FALLBACK_VND_PER_JPY = 170;
+    cache = null;
   }
 });
 
@@ -94816,11 +94735,11 @@ var init_announcements = __esm({
 });
 
 // src/server/announcements.ts
-async function getSettings2() {
-  if (!settingsCache2 || Date.now() - settingsCache2.at > 3e4) {
-    settingsCache2 = { at: Date.now(), value: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, ...(await settingsDoc2().get()).data() || {} } };
+async function getSettings() {
+  if (!settingsCache || Date.now() - settingsCache.at > 3e4) {
+    settingsCache = { at: Date.now(), value: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, ...(await settingsDoc().get()).data() || {} } };
   }
-  return settingsCache2.value;
+  return settingsCache.value;
 }
 async function listAnnouncements() {
   if (!listCache || Date.now() - listCache.at > 15e3) {
@@ -94867,19 +94786,19 @@ async function postAnnouncement(input, author) {
 function registerAnnouncements(app2) {
   app2.get("/api/announcements", async (req, res) => {
     try {
-      const [list, s, token] = await Promise.all([listAnnouncements(), getSettings2(), verifiedToken(req)]);
+      const [list, s, token] = await Promise.all([listAnnouncements(), getSettings(), verifiedToken(req)]);
       const mine = token ? (await myReactionsDoc(token.uid).get()).data() || {} : null;
       res.set("Cache-Control", "no-store");
       res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map((a) => ({ ...forPublic(a), ...mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null } })) });
     } catch (e) {
       console.error("[announcements]", e);
-      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/announcements/:id/react", requireAuth, async (req, res) => {
     const uid = req.dbUser.uid, id = String(req.params.id);
     const type = isReaction(req.body?.type) ? req.body.type : null;
-    if (tooFast(`ann-react:${uid}`, 40)) return fail2(res, 429, "B\u1EA1n thao t\xE1c qu\xE1 nhanh.");
+    if (tooFast(`ann-react:${uid}`, 40)) return fail(res, 429, "B\u1EA1n thao t\xE1c qu\xE1 nhanh.");
     try {
       const out = await firebaseDb().runTransaction(async (tx) => {
         const ref = anns().doc(id), mineRef = myReactionsDoc(uid);
@@ -94888,15 +94807,15 @@ function registerAnnouncements(app2) {
         const before = isReaction(mineDoc.data()?.[id]) ? mineDoc.data()[id] : null;
         const reactions = applyReaction(toAnn(doc3).reactions, before, type);
         tx.update(ref, { reactions });
-        tx.set(mineRef, { [id]: type ?? import_firestore4.FieldValue.delete() }, { merge: true });
+        tx.set(mineRef, { [id]: type ?? import_firestore3.FieldValue.delete() }, { merge: true });
         return { reactions: addCounts(reactions, toAnn(doc3).boost), myReaction: type };
       });
-      if (!out) return fail2(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
+      if (!out) return fail(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
       dropCache();
       res.json({ success: true, ...out });
     } catch (e) {
       console.error("[announcements react]", e);
-      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA3m x\xFAc.");
+      fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA3m x\xFAc.");
     }
   });
   app2.get("/api/announcements/:id/comments", async (req, res) => {
@@ -94907,26 +94826,26 @@ function registerAnnouncements(app2) {
       res.json({ success: true, comments: snap.docs.map((d) => toComment(d, token?.uid)).reverse() });
     } catch (e) {
       console.error("[announcements comments]", e);
-      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
     }
   });
   app2.post("/api/announcements/:id/comments", requireAuth, async (req, res) => {
     const u = req.dbUser, id = String(req.params.id);
     const text2 = cleanText(req.body?.text, MAX_COMMENT);
-    if (!text2) return fail2(res, 400, "B\xECnh lu\u1EADn \u0111ang tr\u1ED1ng.");
-    if (tooFast(`ann-comment:${u.uid}`, 6)) return fail2(res, 429, "B\u1EA1n b\xECnh lu\u1EADn nhanh qu\xE1, \u0111\u1EE3i m\u1ED9t ch\xFAt nh\xE9.");
+    if (!text2) return fail(res, 400, "B\xECnh lu\u1EADn \u0111ang tr\u1ED1ng.");
+    if (tooFast(`ann-comment:${u.uid}`, 6)) return fail(res, 429, "B\u1EA1n b\xECnh lu\u1EADn nhanh qu\xE1, \u0111\u1EE3i m\u1ED9t ch\xFAt nh\xE9.");
     try {
-      const s = await getSettings2();
+      const s = await getSettings();
       const isAdmin = u.role === "admin";
-      if (!s.commentsEnabled && !isAdmin) return fail2(res, 403, "B\xECnh lu\u1EADn \u0111ang t\u1EA1m t\u1EAFt.");
+      if (!s.commentsEnabled && !isAdmin) return fail(res, 403, "B\xECnh lu\u1EADn \u0111ang t\u1EA1m t\u1EAFt.");
       const ref = anns().doc(id);
       const doc3 = await ref.get();
-      if (!doc3.exists) return fail2(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
+      if (!doc3.exists) return fail(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
       const row = { uid: u.uid, name: isAdmin ? "Poko (Admin)" : displayName(u), avatar: shortAvatar(u.avatar), text: text2, at: Date.now(), isAdmin };
       const cRef = ref.collection("comments").doc();
       const batch = firebaseDb().batch();
       batch.set(cRef, row);
-      batch.update(ref, { commentCount: import_firestore4.FieldValue.increment(1) });
+      batch.update(ref, { commentCount: import_firestore3.FieldValue.increment(1) });
       await batch.commit();
       dropCache();
       if (s.notifyComments && !isAdmin) {
@@ -94936,7 +94855,7 @@ function registerAnnouncements(app2) {
       res.json({ success: true, comment: toComment({ id: cRef.id, data: () => row }, u.uid) });
     } catch (e) {
       console.error("[announcements comment]", e);
-      fail2(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+      fail(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
     }
   });
   app2.post("/api/announcements/:id/comments/:cid/delete", requireAuth, async (req, res) => {
@@ -94945,36 +94864,36 @@ function registerAnnouncements(app2) {
       const ref = anns().doc(String(req.params.id)), cRef = ref.collection("comments").doc(String(req.params.cid));
       const c = await cRef.get();
       if (!c.exists) return res.json({ success: true });
-      if (c.data()?.uid !== u.uid && u.role !== "admin") return fail2(res, 403, "B\u1EA1n ch\u1EC9 xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn c\u1EE7a m\xECnh.");
+      if (c.data()?.uid !== u.uid && u.role !== "admin") return fail(res, 403, "B\u1EA1n ch\u1EC9 xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn c\u1EE7a m\xECnh.");
       const batch = firebaseDb().batch();
       batch.delete(cRef);
-      batch.update(ref, { commentCount: import_firestore4.FieldValue.increment(-1) });
+      batch.update(ref, { commentCount: import_firestore3.FieldValue.increment(-1) });
       await batch.commit();
       dropCache();
       res.json({ success: true });
     } catch (e) {
       console.error("[announcements delete comment]", e);
-      fail2(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+      fail(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
     }
   });
   app2.get("/api/admin/announcements", requireAuth, requireAdmin, async (_req, res) => {
     try {
-      const [snap, settings] = await Promise.all([anns().orderBy("createdAt", "desc").limit(200).get(), getSettings2()]);
+      const [snap, settings] = await Promise.all([anns().orderBy("createdAt", "desc").limit(200).get(), getSettings()]);
       res.json({ success: true, settings, announcements: sortAnnouncements(snap.docs.map(toAnn)) });
     } catch (e) {
       console.error("[admin announcements]", e);
-      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/admin/announcements", requireAuth, requireAdmin, async (req, res) => {
     const parsed = parseAnnouncementInput(req.body);
-    if ("error" in parsed) return fail2(res, 400, parsed.error);
+    if ("error" in parsed) return fail(res, 400, parsed.error);
     try {
       const id = typeof req.body?.id === "string" && req.body.id ? req.body.id : "";
       const now = Date.now();
       if (id) {
         const ref = anns().doc(id);
-        if (!(await ref.get()).exists) return fail2(res, 404, "Kh\xF4ng t\xECm th\u1EA5y th\xF4ng b\xE1o.");
+        if (!(await ref.get()).exists) return fail(res, 404, "Kh\xF4ng t\xECm th\u1EA5y th\xF4ng b\xE1o.");
         await ref.update({ ...parsed.value, updatedAt: now, ...req.body?.repopup === true && { popupAt: now } });
       } else {
         await createAnnouncement(req.body, req.dbUser.email || req.dbUser.uid);
@@ -94983,7 +94902,7 @@ function registerAnnouncements(app2) {
       res.json({ success: true });
     } catch (e) {
       console.error("[admin announcements save]", e);
-      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/admin/announcements/:id/delete", requireAuth, requireAdmin, async (req, res) => {
@@ -94993,24 +94912,24 @@ function registerAnnouncements(app2) {
       res.json({ success: true });
     } catch (e) {
       console.error("[admin announcements delete]", e);
-      fail2(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/admin/announcements-settings", requireAuth, requireAdmin, async (req, res) => {
     try {
       const settings = { notifyComments: req.body?.notifyComments !== false, commentsEnabled: req.body?.commentsEnabled !== false };
-      await settingsDoc2().set(settings);
-      settingsCache2 = null;
+      await settingsDoc().set(settings);
+      settingsCache = null;
       res.json({ success: true, settings });
     } catch {
-      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+      fail(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
     }
   });
 }
-var import_firestore4, anns, myReactionsDoc, settingsDoc2, fail2, LIST_LIMIT, COMMENT_LIMIT, toAnn, toComment, forPublic, settingsCache2, listCache, dropCache, shortAvatar, displayName;
+var import_firestore3, anns, myReactionsDoc, settingsDoc, fail, LIST_LIMIT, COMMENT_LIMIT, toAnn, toComment, forPublic, settingsCache, listCache, dropCache, shortAvatar, displayName;
 var init_announcements2 = __esm({
   "src/server/announcements.ts"() {
-    import_firestore4 = require("firebase-admin/firestore");
+    import_firestore3 = require("firebase-admin/firestore");
     init_firebaseStore();
     init_auth();
     init_rateLimit();
@@ -95018,8 +94937,8 @@ var init_announcements2 = __esm({
     init_announcements();
     anns = () => firebaseDb().collection("announcements");
     myReactionsDoc = (uid) => firebaseDb().collection("announcement_reactions").doc(uid);
-    settingsDoc2 = () => firebaseDb().collection("server_settings").doc("announcements");
-    fail2 = (res, status, error) => res.status(status).json({ success: false, error });
+    settingsDoc = () => firebaseDb().collection("server_settings").doc("announcements");
+    fail = (res, status, error) => res.status(status).json({ success: false, error });
     LIST_LIMIT = 50;
     COMMENT_LIMIT = 200;
     toAnn = (d) => {
@@ -95049,7 +94968,7 @@ var init_announcements2 = __esm({
       return { id: d.id, name: String(v.name || "H\u1ECDc vi\xEAn"), ...v.avatar && { avatar: String(v.avatar) }, text: String(v.text || ""), at: Number(v.at) || 0, ...v.isAdmin && { isAdmin: true }, ...me && v.uid === me && { mine: true } };
     };
     forPublic = ({ boost, ...a }) => ({ ...a, reactions: addCounts(a.reactions, boost) });
-    settingsCache2 = null;
+    settingsCache = null;
     listCache = null;
     dropCache = () => {
       listCache = null;
@@ -95613,29 +95532,6 @@ var init_mailTemplateStore = __esm({
   }
 });
 
-// src/server/exchangeRate.ts
-async function jpyToVnd() {
-  if (cache3 && Date.now() - cache3.at < 6 * 36e5) return { ...cache3, live: true };
-  try {
-    const r = await fetch(SOURCE, { signal: AbortSignal.timeout(6e3) });
-    const data = await r.json();
-    const rate = Number(data?.rates?.VND);
-    if (data?.result !== "success" || !Number.isFinite(rate) || rate <= 0) throw new Error("bad rate");
-    cache3 = { rate, updated: new Date((Number(data.time_last_update_unix) || Date.now() / 1e3) * 1e3).toISOString(), at: Date.now() };
-    return { ...cache3, live: true };
-  } catch {
-    return cache3 ? { ...cache3, live: true } : { rate: FALLBACK_VND_PER_JPY, updated: "", live: false };
-  }
-}
-var SOURCE, FALLBACK_VND_PER_JPY, cache3;
-var init_exchangeRate = __esm({
-  "src/server/exchangeRate.ts"() {
-    SOURCE = "https://open.er-api.com/v6/latest/JPY";
-    FALLBACK_VND_PER_JPY = 170;
-    cache3 = null;
-  }
-});
-
 // src/server/topupTelegram.ts
 var topupTelegram_exports = {};
 __export(topupTelegram_exports, {
@@ -96073,24 +95969,24 @@ var init_affiliate = __esm({
 
 // src/server/affiliate.ts
 async function getAffiliateSettings() {
-  if (!cache4 || Date.now() - cache4.at > 3e4) {
+  if (!cache3 || Date.now() - cache3.at > 3e4) {
     try {
-      cache4 = { at: Date.now(), value: affiliateSettings((await settingsDoc3().get()).data()) };
+      cache3 = { at: Date.now(), value: affiliateSettings((await settingsDoc2().get()).data()) };
     } catch {
       return affiliateSettings(null);
     }
   }
-  return cache4.value;
+  return cache3.value;
 }
 async function readReferrer(tx, u) {
-  return u?.referredBy ? tx.get(users3().doc(String(u.referredBy))) : null;
+  return u?.referredBy ? tx.get(users().doc(String(u.referredBy))) : null;
 }
 function creditCommission(tx, referrer, referee, topup, s, at) {
   const r = referrer?.data();
   if (!r) return 0;
   const amount = commissionFor(referee, topup.amountVnd, s, new Date(at));
   if (!amount) return 0;
-  tx.update(referrer.ref, { affBalanceVnd: import_firestore5.FieldValue.increment(amount), affEarnedVnd: import_firestore5.FieldValue.increment(amount) });
+  tx.update(referrer.ref, { affBalanceVnd: import_firestore4.FieldValue.increment(amount), affEarnedVnd: import_firestore4.FieldValue.increment(amount) });
   tx.set(affTx().doc(), { uid: r.uid, type: "commission", amountVnd: amount, baseVnd: topup.amountVnd, percent: s.percent, fromUid: referee.uid, fromName: maskName2(referee), topupId: topup.id, purpose: topup.purpose || "yen", at });
   return amount;
 }
@@ -96098,7 +95994,7 @@ async function notifyCommission(referrer, referee, amount, baseVnd) {
   await notifyAdmin("\u{1F91D} C\u1ED9ng hoa h\u1ED3ng gi\u1EDBi thi\u1EC7u", { "Hoa h\u1ED3ng": vnd(amount), "Tr\xEAn kho\u1EA3n": vnd(baseVnd), "Ng\u01B0\u1EDDi \u0111\u01B0\u1EE3c m\u1EDDi": `${nameOf(referee)} (${referee.email || referee.uid})`, "S\u1ED1 d\u01B0 hoa h\u1ED3ng m\u1EDBi": vnd((Number(referrer.affBalanceVnd) || 0) + amount) }, userLines(referrer));
 }
 async function ensureRefCode(uid) {
-  const uref = users3().doc(uid);
+  const uref = users().doc(uid);
   return firebaseDb().runTransaction(async (tx) => {
     const u = (await tx.get(uref)).data();
     if (u?.refCode) return String(u.refCode);
@@ -96119,8 +96015,8 @@ function registerAffiliate(app2) {
       const uid = req.dbUser.uid;
       const [s, code] = await Promise.all([getAffiliateSettings(), ensureRefCode(uid)]);
       const [me, invited, txs, outs] = await Promise.all([
-        users3().doc(uid).get(),
-        users3().where("referredBy", "==", uid).select("name", "email", "referredAt", "isVip", "vipUntil").limit(500).get(),
+        users().doc(uid).get(),
+        users().where("referredBy", "==", uid).select("name", "email", "referredAt", "isVip", "vipUntil").limit(500).get(),
         affTx().where("uid", "==", uid).limit(300).get(),
         payouts().where("uid", "==", uid).limit(50).get()
       ]);
@@ -96146,7 +96042,7 @@ function registerAffiliate(app2) {
         payouts: outs.docs.map((d) => publicPayout(d.data())).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 10)
       });
     } catch {
-      fail3(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng tin gi\u1EDBi thi\u1EC7u.");
+      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng tin gi\u1EDBi thi\u1EC7u.");
     }
   });
   app2.get("/api/affiliate/discount", requireAuth, async (req, res) => {
@@ -96158,16 +96054,16 @@ function registerAffiliate(app2) {
   });
   app2.post("/api/affiliate/attach", requireAuth, async (req, res) => {
     const code = normalizeRef(req.body?.code);
-    if (!REF_CODE_RE.test(code)) return fail3(res, 400, "M\xE3 gi\u1EDBi thi\u1EC7u kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (!REF_CODE_RE.test(code)) return fail2(res, 400, "M\xE3 gi\u1EDBi thi\u1EC7u kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
       const s = await getAffiliateSettings();
-      if (!s.enabled) return fail3(res, 400, "Ch\u01B0\u01A1ng tr\xECnh gi\u1EDBi thi\u1EC7u \u0111ang t\u1EA1m d\u1EEBng.");
+      if (!s.enabled) return fail2(res, 400, "Ch\u01B0\u01A1ng tr\xECnh gi\u1EDBi thi\u1EC7u \u0111ang t\u1EA1m d\u1EEBng.");
       const owner = (await refCodes().doc(code).get()).data();
       const approved = await topups().where("uid", "==", req.dbUser.uid).where("status", "==", "approved").limit(1).get();
-      if (!approved.empty) return fail3(res, 400, "Link gi\u1EDBi thi\u1EC7u ch\u1EC9 \xE1p d\u1EE5ng cho t\xE0i kho\u1EA3n ch\u01B0a t\u1EEBng thanh to\xE1n.");
-      const uref = users3().doc(req.dbUser.uid);
+      if (!approved.empty) return fail2(res, 400, "Link gi\u1EDBi thi\u1EC7u ch\u1EC9 \xE1p d\u1EE5ng cho t\xE0i kho\u1EA3n ch\u01B0a t\u1EEBng thanh to\xE1n.");
+      const uref = users().doc(req.dbUser.uid);
       const result = await firebaseDb().runTransaction(async (tx) => {
-        const [me2, referrer2] = await Promise.all([tx.get(uref).then((d) => d.data()), owner ? tx.get(users3().doc(String(owner.uid))).then((d) => d.data()) : null]);
+        const [me2, referrer2] = await Promise.all([tx.get(uref).then((d) => d.data()), owner ? tx.get(users().doc(String(owner.uid))).then((d) => d.data()) : null]);
         if (!me2) return { error: "Kh\xF4ng t\xECm th\u1EA5y t\xE0i kho\u1EA3n." };
         const error = attachError({ ...me2, uid: req.dbUser.uid }, referrer2 ? { uid: referrer2.uid, referredBy: referrer2.referredBy } : null);
         if (error) return { error };
@@ -96175,20 +96071,20 @@ function registerAffiliate(app2) {
         tx.update(uref, { referredBy: referrer2.uid, referredAt: at, referredCode: code });
         return { me: { ...me2, referredBy: referrer2.uid, referredAt: at }, referrer: referrer2 };
       });
-      if ("error" in result) return fail3(res, 400, result.error);
+      if ("error" in result) return fail2(res, 400, result.error);
       const { me, referrer } = result;
       await notifyAdmin("\u{1F91D} H\u1ECDc vi\xEAn m\u1EDBi qua link gi\u1EDBi thi\u1EC7u", { "M\xE3 gi\u1EDBi thi\u1EC7u": code, "Ng\u01B0\u1EDDi gi\u1EDBi thi\u1EC7u": `${nameOf(referrer)} (${referrer.email || referrer.uid})` }, userLines(me));
       res.json({ success: true, refereePercent: refereeDiscount(me, s) });
     } catch {
-      fail3(res, 503, "Kh\xF4ng g\u1EAFn \u0111\u01B0\u1EE3c m\xE3 gi\u1EDBi thi\u1EC7u.");
+      fail2(res, 503, "Kh\xF4ng g\u1EAFn \u0111\u01B0\u1EE3c m\xE3 gi\u1EDBi thi\u1EC7u.");
     }
   });
   app2.post("/api/affiliate/withdraw", requireAuth, async (req, res) => {
     try {
       const s = await getAffiliateSettings();
-      const uref = users3().doc(req.dbUser.uid);
+      const uref = users().doc(req.dbUser.uid);
       const pending = await payouts().where("uid", "==", req.dbUser.uid).where("status", "==", "pending").limit(1).get();
-      if (!pending.empty) return fail3(res, 400, "B\u1EA1n \u0111ang c\xF3 m\u1ED9t y\xEAu c\u1EA7u r\xFAt ch\u1EDD x\u1EED l\xFD.");
+      if (!pending.empty) return fail2(res, 400, "B\u1EA1n \u0111ang c\xF3 m\u1ED9t y\xEAu c\u1EA7u r\xFAt ch\u1EDD x\u1EED l\xFD.");
       const ref = payouts().doc();
       const result = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(uref)).data();
@@ -96203,21 +96099,21 @@ function registerAffiliate(app2) {
         tx.set(affTx().doc(), { uid: u.uid, type: "payout", amountVnd: -parsed.amountVnd, payoutId: ref.id, at });
         return { row: row2, user: { ...u, affBalanceVnd: balance - parsed.amountVnd } };
       });
-      if ("error" in result) return fail3(res, 400, result.error);
+      if ("error" in result) return fail2(res, 400, result.error);
       const { row, user } = result;
       await notifyAdmin("\u{1F4B5} Y\xEAu c\u1EA7u r\xFAt hoa h\u1ED3ng (ch\u1EDD chuy\u1EC3n kho\u1EA3n)", { "S\u1ED1 ti\u1EC1n": vnd(row.amountVnd), "Ng\xE2n h\xE0ng": row.bankName, "S\u1ED1 t\xE0i kho\u1EA3n": row.bankAccount, "Ch\u1EE7 t\xE0i kho\u1EA3n": row.accountName, "S\u1ED1 d\u01B0 c\xF2n l\u1EA1i": vnd(user.affBalanceVnd) }, userLines(user), { "Vi\u1EC7c c\u1EA7n l\xE0m": "Chuy\u1EC3n kho\u1EA3n r\u1ED3i b\u1EA5m \u0110\xE3 tr\u1EA3 trong Qu\u1EA3n tr\u1ECB \u2192 Affiliate" });
       res.json({ success: true, payout: publicPayout(row), balanceVnd: user.affBalanceVnd });
     } catch {
-      fail3(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u r\xFAt.");
+      fail2(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u r\xFAt.");
     }
   });
   app2.post("/api/affiliate/payouts/:id/cancel", requireAuth, async (req, res) => {
     try {
       const r = await decidePayout(String(req.params.id), "cancelled", "h\u1ECDc vi\xEAn", "", req.dbUser.uid);
-      if ("error" in r) return fail3(res, 400, r.error);
+      if ("error" in r) return fail2(res, 400, r.error);
       res.json({ success: true });
     } catch {
-      fail3(res, 503, "Kh\xF4ng hu\u1EF7 \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
+      fail2(res, 503, "Kh\xF4ng hu\u1EF7 \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
   });
   app2.get("/api/admin/affiliate", requireAuth, requireAdmin, async (req, res) => {
@@ -96226,7 +96122,7 @@ function registerAffiliate(app2) {
       const [s, outs, top] = await Promise.all([
         getAffiliateSettings(),
         payouts().where("status", "==", status).limit(200).get(),
-        users3().where("affEarnedVnd", ">", 0).select("uid", "name", "email", "refCode", "affBalanceVnd", "affEarnedVnd", "affPaidVnd").limit(300).get()
+        users().where("affEarnedVnd", ">", 0).select("uid", "name", "email", "refCode", "affBalanceVnd", "affEarnedVnd", "affPaidVnd").limit(300).get()
       ]);
       res.set("Cache-Control", "no-store").json({
         success: true,
@@ -96235,29 +96131,29 @@ function registerAffiliate(app2) {
         affiliates: top.docs.map((d) => d.data()).sort((a, b) => (b.affEarnedVnd || 0) - (a.affEarnedVnd || 0)).slice(0, 100)
       });
     } catch {
-      fail3(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c d\u1EEF li\u1EC7u affiliate.");
+      fail2(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c d\u1EEF li\u1EC7u affiliate.");
     }
   });
   app2.post("/api/admin/affiliate/settings", requireAuth, requireAdmin, async (req, res) => {
     const parsed = parseAffiliateSettings(req.body);
-    if ("error" in parsed) return fail3(res, 400, parsed.error);
+    if ("error" in parsed) return fail2(res, 400, parsed.error);
     try {
       const s = parsed.settings;
-      await settingsDoc3().set({ ...s, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: req.dbUser.email || req.dbUser.uid });
-      cache4 = null;
+      await settingsDoc2().set({ ...s, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: req.dbUser.email || req.dbUser.uid });
+      cache3 = null;
       await notifyAdmin("\u{1F91D} Admin \u0111\u1ED5i c\u1EA5u h\xECnh affiliate", { Admin: req.dbUser.email || req.dbUser.uid, "Tr\u1EA1ng th\xE1i": s.enabled ? "\u0111ang ch\u1EA1y" : "t\u1EA1m d\u1EEBng", "Hoa h\u1ED3ng": `${s.percent}% trong ${s.months} th\xE1ng`, "R\xFAt t\u1ED1i thi\u1EC3u": vnd(s.minWithdrawVnd), "Gi\u1EA3m VIP l\u1EA7n \u0111\u1EA7u cho ng\u01B0\u1EDDi \u0111\u01B0\u1EE3c m\u1EDDi": `${s.refereePercent}%` });
       res.json({ success: true, settings: s });
     } catch {
-      fail3(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA5u h\xECnh.");
+      fail2(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA5u h\xECnh.");
     }
   });
   app2.post("/api/admin/affiliate/payouts/:id/decide", requireAuth, requireAdmin, async (req, res) => {
     try {
       const r = await decidePayout(String(req.params.id), req.body?.approve === true ? "paid" : "rejected", req.dbUser.email || req.dbUser.uid, String(req.body?.note || "").trim().slice(0, 200));
-      if ("error" in r) return fail3(res, 400, r.error);
+      if ("error" in r) return fail2(res, 400, r.error);
       res.json({ success: true });
     } catch {
-      fail3(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
+      fail2(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
   });
 }
@@ -96267,14 +96163,14 @@ async function decidePayout(id, status, by, note, ownerUid) {
     const p2 = (await tx.get(ref)).data();
     if (!p2 || ownerUid && p2.uid !== ownerUid) return { error: "Kh\xF4ng t\xECm th\u1EA5y y\xEAu c\u1EA7u." };
     if (p2.status !== "pending") return { error: "Y\xEAu c\u1EA7u n\xE0y \u0111\xE3 \u0111\u01B0\u1EE3c x\u1EED l\xFD." };
-    const uref = users3().doc(p2.uid);
+    const uref = users().doc(p2.uid);
     const u2 = (await tx.get(uref)).data();
     const at = (/* @__PURE__ */ new Date()).toISOString();
     tx.update(ref, { status, decidedAt: at, decidedBy: by, ...note && { note } });
     if (u2) {
-      if (status === "paid") tx.update(uref, { affPaidVnd: import_firestore5.FieldValue.increment(p2.amountVnd) });
+      if (status === "paid") tx.update(uref, { affPaidVnd: import_firestore4.FieldValue.increment(p2.amountVnd) });
       else {
-        tx.update(uref, { affBalanceVnd: import_firestore5.FieldValue.increment(p2.amountVnd) });
+        tx.update(uref, { affBalanceVnd: import_firestore4.FieldValue.increment(p2.amountVnd) });
         tx.set(affTx().doc(), { uid: p2.uid, type: "refund", amountVnd: p2.amountVnd, payoutId: id, at });
       }
     }
@@ -96286,29 +96182,29 @@ async function decidePayout(id, status, by, note, ownerUid) {
   await notifyAdmin(title, { "S\u1ED1 ti\u1EC1n": vnd(p.amountVnd), "T\xE0i kho\u1EA3n nh\u1EADn": `${p.bankName} ${p.bankAccount} (${p.accountName})`, "Ng\u01B0\u1EDDi x\u1EED l\xFD": by, ...note && { "Ghi ch\xFA": note } }, u ? userLines(u) : { "H\u1ECDc vi\xEAn": p.name, Email: p.email });
   return { ok: true };
 }
-var import_node_crypto8, import_firestore5, users3, refCodes, affTx, payouts, topups, settingsDoc3, fail3, vnd, nameOf, maskName2, cache4, refereePercentFor, publicPayout;
+var import_node_crypto8, import_firestore4, users, refCodes, affTx, payouts, topups, settingsDoc2, fail2, vnd, nameOf, maskName2, cache3, refereePercentFor, publicPayout;
 var init_affiliate2 = __esm({
   "src/server/affiliate.ts"() {
     import_node_crypto8 = __toESM(require("node:crypto"), 1);
-    import_firestore5 = require("firebase-admin/firestore");
+    import_firestore4 = require("firebase-admin/firestore");
     init_firebaseStore();
     init_auth();
     init_telegram();
     init_affiliate();
-    users3 = () => firebaseDb().collection("app_users");
+    users = () => firebaseDb().collection("app_users");
     refCodes = () => firebaseDb().collection("ref_codes");
     affTx = () => firebaseDb().collection("affiliate_tx");
     payouts = () => firebaseDb().collection("affiliate_payouts");
     topups = () => firebaseDb().collection("topup_requests");
-    settingsDoc3 = () => firebaseDb().collection("server_settings").doc("affiliate");
-    fail3 = (res, status, error) => res.status(status).json({ success: false, error });
+    settingsDoc2 = () => firebaseDb().collection("server_settings").doc("affiliate");
+    fail2 = (res, status, error) => res.status(status).json({ success: false, error });
     vnd = (n) => `${Math.round(n).toLocaleString("vi-VN")} \u20AB`;
     nameOf = (u) => u?.name || String(u?.email || "").split("@")[0] || "h\u1ECDc vi\xEAn";
     maskName2 = (u) => {
       const n = String(nameOf(u));
       return n.length <= 2 ? n[0] + "*" : n.slice(0, 2) + "*".repeat(Math.min(4, n.length - 2));
     };
-    cache4 = null;
+    cache3 = null;
     refereePercentFor = async (u) => refereeDiscount(u, await getAffiliateSettings());
     publicPayout = (p) => ({ id: p.id, amountVnd: p.amountVnd, status: p.status, bankName: p.bankName, bankBin: p.bankBin || null, bankAccount: p.bankAccount, accountName: p.accountName, createdAt: p.createdAt, decidedAt: p.decidedAt || null, note: p.note || "" });
   }
@@ -96323,16 +96219,16 @@ async function readCoupon(code, uid, tx) {
 }
 function recordRedemption(tx, code, u, extra) {
   tx.set(redemptionRef(code, u.uid), { code, uid: u.uid, email: u.email || "", name: u.name || "", at: (/* @__PURE__ */ new Date()).toISOString(), ...extra });
-  tx.update(coupons().doc(code), { used: import_firestore6.FieldValue.increment(1) });
+  tx.update(coupons().doc(code), { used: import_firestore5.FieldValue.increment(1) });
 }
 function registerCoupons(app2) {
   app2.get("/api/billing/coupon", requireAuth, async (req, res) => {
     const code = normalizeCode(req.query.code);
-    if (!code) return fail4(res, 400, "H\xE3y nh\u1EADp m\xE3.");
+    if (!code) return fail3(res, 400, "H\xE3y nh\u1EADp m\xE3.");
     try {
       const { coupon, redeemed } = await readCoupon(code, req.dbUser.uid);
       const error = couponError(coupon, { user: req.dbUser, redeemed });
-      if (error) return fail4(res, 400, error);
+      if (error) return fail3(res, 400, error);
       const [sale, refPct] = await Promise.all([getVipSale(), refereePercentFor(req.dbUser)]);
       const prices = Object.fromEntries(VIP_PLANS.map((p) => {
         const b = bestPlan(p, sale, coupon, /* @__PURE__ */ new Date(), refPct);
@@ -96340,14 +96236,14 @@ function registerCoupons(app2) {
       }));
       res.json({ success: true, coupon: publicCoupon(coupon), ...coupon.kind === "discount" && { prices } });
     } catch {
-      fail4(res, 503, "Kh\xF4ng ki\u1EC3m tra \u0111\u01B0\u1EE3c m\xE3, th\u1EED l\u1EA1i sau.");
+      fail3(res, 503, "Kh\xF4ng ki\u1EC3m tra \u0111\u01B0\u1EE3c m\xE3, th\u1EED l\u1EA1i sau.");
     }
   });
   app2.post("/api/billing/coupon/redeem", requireAuth, async (req, res) => {
     const code = normalizeCode(req.body?.code);
-    if (!code) return fail4(res, 400, "H\xE3y nh\u1EADp m\xE3.");
+    if (!code) return fail3(res, 400, "H\xE3y nh\u1EADp m\xE3.");
     try {
-      const uref = users4().doc(req.dbUser.uid);
+      const uref = users2().doc(req.dbUser.uid);
       const result = await firebaseDb().runTransaction(async (tx) => {
         const [{ coupon: coupon2, redeemed }, us] = await Promise.all([readCoupon(code, req.dbUser.uid, tx), tx.get(uref)]);
         const u = us.data();
@@ -96366,7 +96262,7 @@ function registerCoupons(app2) {
         recordRedemption(tx, code, u, { kind: "gift", giftYen: coupon2.giftYen || 0, giftVipDays: coupon2.giftVipDays || 0 });
         return { coupon: coupon2, user: { ...u, ...patch } };
       });
-      if ("error" in result) return fail4(res, 400, result.error);
+      if ("error" in result) return fail3(res, 400, result.error);
       const { coupon, user } = result;
       await notifyAdmin("\u{1F39F}\uFE0F H\u1ECDc vi\xEAn d\xF9ng m\xE3 qu\xE0 t\u1EB7ng", {
         "M\xE3": code,
@@ -96376,7 +96272,7 @@ function registerCoupons(app2) {
       }, userLines(user));
       res.json({ success: true, text: describeCoupon(coupon), user: { coins: user.coins, isVip: user.isVip, vipUntil: user.vipUntil } });
     } catch {
-      fail4(res, 503, "Kh\xF4ng d\xF9ng \u0111\u01B0\u1EE3c m\xE3, th\u1EED l\u1EA1i sau.");
+      fail3(res, 503, "Kh\xF4ng d\xF9ng \u0111\u01B0\u1EE3c m\xE3, th\u1EED l\u1EA1i sau.");
     }
   });
   app2.get("/api/admin/coupons", requireAuth, requireAdmin, async (_req, res) => {
@@ -96384,12 +96280,12 @@ function registerCoupons(app2) {
       const snap = await coupons().limit(500).get();
       res.json({ success: true, coupons: snap.docs.map((d) => ({ ...d.data(), text: describeCoupon(d.data()) })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) });
     } catch {
-      fail4(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c danh s\xE1ch m\xE3.");
+      fail3(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c danh s\xE1ch m\xE3.");
     }
   });
   app2.post("/api/admin/coupons", requireAuth, requireAdmin, async (req, res) => {
     const parsed = parseCouponInput(req.body);
-    if ("error" in parsed) return fail4(res, 400, parsed.error);
+    if ("error" in parsed) return fail3(res, 400, parsed.error);
     const c = { ...parsed.coupon, createdAt: (/* @__PURE__ */ new Date()).toISOString(), createdBy: req.dbUser.email || req.dbUser.uid };
     try {
       const ref = coupons().doc(c.code);
@@ -96398,7 +96294,7 @@ function registerCoupons(app2) {
         tx.set(ref, JSON.parse(JSON.stringify(c)));
         return true;
       });
-      if (!created) return fail4(res, 409, "M\xE3 n\xE0y \u0111\xE3 c\xF3, h\xE3y \u0111\u1EB7t t\xEAn kh\xE1c.");
+      if (!created) return fail3(res, 409, "M\xE3 n\xE0y \u0111\xE3 c\xF3, h\xE3y \u0111\u1EB7t t\xEAn kh\xE1c.");
       await notifyAdmin("\u{1F39F}\uFE0F Admin t\u1EA1o m\xE3 coupon", {
         Admin: c.createdBy,
         "M\xE3": c.code,
@@ -96409,7 +96305,7 @@ function registerCoupons(app2) {
       });
       res.json({ success: true, coupon: { ...c, text: describeCoupon(c) } });
     } catch {
-      fail4(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c m\xE3.");
+      fail3(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c m\xE3.");
     }
   });
   app2.post("/api/admin/coupons/:code", requireAuth, requireAdmin, async (req, res) => {
@@ -96419,21 +96315,21 @@ function registerCoupons(app2) {
     if (typeof req.body?.announce === "boolean") patch.announce = req.body.announce;
     if ("maxUses" in (req.body || {})) {
       const m = req.body.maxUses === null || req.body.maxUses === "" ? null : Math.round(Number(req.body.maxUses));
-      if (m !== null && !(m >= 1)) return fail4(res, 400, "T\u1ED5ng l\u01B0\u1EE3t t\u1EEB 1 tr\u1EDF l\xEAn.");
+      if (m !== null && !(m >= 1)) return fail3(res, 400, "T\u1ED5ng l\u01B0\u1EE3t t\u1EEB 1 tr\u1EDF l\xEAn.");
       patch.maxUses = m;
     }
     if ("expiresAt" in (req.body || {})) {
       const d = req.body.expiresAt ? new Date(String(req.body.expiresAt)) : null;
-      if (d && !Number.isFinite(d.getTime())) return fail4(res, 400, "H\u1EA1n kh\xF4ng h\u1EE3p l\u1EC7.");
+      if (d && !Number.isFinite(d.getTime())) return fail3(res, 400, "H\u1EA1n kh\xF4ng h\u1EE3p l\u1EC7.");
       patch.expiresAt = d ? d.toISOString() : null;
     }
-    if (!Object.keys(patch).length) return fail4(res, 400, "Kh\xF4ng c\xF3 g\xEC \u0111\u1EC3 \u0111\u1ED5i.");
+    if (!Object.keys(patch).length) return fail3(res, 400, "Kh\xF4ng c\xF3 g\xEC \u0111\u1EC3 \u0111\u1ED5i.");
     try {
-      if (!(await ref.get()).exists) return fail4(res, 404, "Kh\xF4ng t\xECm th\u1EA5y m\xE3.");
+      if (!(await ref.get()).exists) return fail3(res, 404, "Kh\xF4ng t\xECm th\u1EA5y m\xE3.");
       await ref.update(patch);
       res.json({ success: true });
     } catch {
-      fail4(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c m\xE3.");
+      fail3(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c m\xE3.");
     }
   });
   app2.get("/api/admin/coupons/:code/redemptions", requireAuth, requireAdmin, async (req, res) => {
@@ -96441,14 +96337,14 @@ function registerCoupons(app2) {
       const snap = await redemptions().where("code", "==", normalizeCode(req.params.code)).limit(500).get();
       res.json({ success: true, redemptions: snap.docs.map((d) => d.data()).sort((a, b) => String(b.at).localeCompare(String(a.at))) });
     } catch {
-      fail4(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u01B0\u1EE3t d\xF9ng.");
+      fail3(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u01B0\u1EE3t d\xF9ng.");
     }
   });
 }
-var import_firestore6, coupons, redemptions, redemptionRef, users4, ledger, fail4, planLabel, describeCoupon, publicCoupon;
+var import_firestore5, coupons, redemptions, redemptionRef, users2, ledger, fail3, planLabel, describeCoupon, publicCoupon;
 var init_coupons = __esm({
   "src/server/coupons.ts"() {
-    import_firestore6 = require("firebase-admin/firestore");
+    import_firestore5 = require("firebase-admin/firestore");
     init_firebaseStore();
     init_auth();
     init_telegram();
@@ -96459,9 +96355,9 @@ var init_coupons = __esm({
     coupons = () => firebaseDb().collection("coupons");
     redemptions = () => firebaseDb().collection("coupon_redemptions");
     redemptionRef = (code, uid) => redemptions().doc(`${code}__${uid}`);
-    users4 = () => firebaseDb().collection("app_users");
+    users2 = () => firebaseDb().collection("app_users");
     ledger = () => firebaseDb().collection("wallet_tx");
-    fail4 = (res, status, error) => res.status(status).json({ success: false, error });
+    fail3 = (res, status, error) => res.status(status).json({ success: false, error });
     planLabel = (id) => VIP_PLANS.find((p) => p.id === id)?.label || id;
     describeCoupon = (c) => couponText(c, planLabel);
     publicCoupon = (c) => ({ code: c.code, kind: c.kind, percent: c.percent, amountVnd: c.amountVnd, plans: c.plans, giftYen: c.giftYen, giftVipDays: c.giftVipDays, expiresAt: c.expiresAt, text: describeCoupon(c) });
@@ -96533,7 +96429,7 @@ async function decideTopup(id, approve, by) {
       tx.update(ref, decided);
       return { t: t2, user: null, vipPlan: null };
     }
-    const uref = users5().doc(t2.uid);
+    const uref = users3().doc(t2.uid);
     const u = (await tx.get(uref)).data();
     if (!u) return { error: "T\xE0i kho\u1EA3n \u0111\xE3 b\u1ECB xo\xE1." };
     const cp = t2.couponCode ? await readCoupon(t2.couponCode, t2.uid, tx) : null;
@@ -96581,12 +96477,12 @@ function registerBilling(app2) {
   });
   app2.get("/api/billing/topups", requireAuth, async (req, res) => {
     try {
-      const [snap, me] = await Promise.all([topups2().where("uid", "==", req.dbUser.uid).limit(50).get(), users5().doc(req.dbUser.uid).get()]);
+      const [snap, me] = await Promise.all([topups2().where("uid", "==", req.dbUser.uid).limit(50).get(), users3().doc(req.dbUser.uid).get()]);
       const list = snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 10);
       const u = me.data();
       res.json({ success: true, topups: list.map((t) => ({ ...t, qr: t.status === "pending" ? qrUrl(t.amountVnd, t.code) : null })), ...u && { user: { coins: u.coins, isVip: u.isVip, vipUntil: u.vipUntil } } });
     } catch {
-      fail5(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED n\u1EA1p ti\u1EC1n.");
+      fail4(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED n\u1EA1p ti\u1EC1n.");
     }
   });
   app2.get("/api/billing/qr", async (req, res) => {
@@ -96606,17 +96502,17 @@ function registerBilling(app2) {
     const purpose = req.body?.purpose === "vip" ? "vip" : "yen";
     const base = purpose === "vip" ? VIP_PLANS.find((p) => p.id === req.body?.plan) : void 0;
     const pack = purpose === "yen" ? findYenPack(req.body?.yen) : void 0;
-    if (purpose === "vip" && !base) return fail5(res, 400, "G\xF3i VIP kh\xF4ng h\u1EE3p l\u1EC7.");
-    if (purpose === "yen" && !pack) return fail5(res, 400, "G\xF3i Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
-    if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail5(res, 400, "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi.");
-    if (!bankConfig()) return fail5(res, 503, "Ch\u01B0a c\u1EA5u h\xECnh t\xE0i kho\u1EA3n nh\u1EADn ti\u1EC1n. H\xE3y b\xE1o admin.");
+    if (purpose === "vip" && !base) return fail4(res, 400, "G\xF3i VIP kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (purpose === "yen" && !pack) return fail4(res, 400, "G\xF3i Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail4(res, 400, "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi.");
+    if (!bankConfig()) return fail4(res, 503, "Ch\u01B0a c\u1EA5u h\xECnh t\xE0i kho\u1EA3n nh\u1EADn ti\u1EC1n. H\xE3y b\xE1o admin.");
     try {
       const couponCode = base ? normalizeCode(req.body?.coupon) : "";
       let cp = null;
       if (couponCode) {
         cp = await readCoupon(couponCode, req.dbUser.uid);
         const err = couponError(cp.coupon, { user: req.dbUser, redeemed: cp.redeemed, planId: base.id }) || (cp.coupon.kind !== "discount" ? "\u0110\xE2y l\xE0 m\xE3 qu\xE0 t\u1EB7ng: b\u1EA5m \xC1p d\u1EE5ng \u1EDF \xF4 nh\u1EADp m\xE3 \u0111\u1EC3 nh\u1EADn qu\xE0." : null);
-        if (err) return fail5(res, 400, err);
+        if (err) return fail4(res, 400, err);
       }
       const refPct = base ? refereeDiscount(req.dbUser, await getAffiliateSettings()) : 0;
       const best = base && bestPlan(base, await getVipSale(), cp?.coupon, /* @__PURE__ */ new Date(), refPct);
@@ -96626,13 +96522,13 @@ function registerBilling(app2) {
       let amountVnd;
       if (plan) {
         amountVnd = Math.round(Number(req.body?.amountVnd)) || plan.priceVnd;
-        if (!validVipAmount(amountVnd, plan.priceVnd)) return fail5(res, 400, `S\u1ED1 ti\u1EC1n t\u1EEB ${vnd2(plan.priceVnd)} (gi\xE1 g\xF3i) \u0111\u1EBFn ${vnd2(TOPUP_MAX_VND)}, ch\u1EB5n ngh\xECn.`);
+        if (!validVipAmount(amountVnd, plan.priceVnd)) return fail4(res, 400, `S\u1ED1 ti\u1EC1n t\u1EEB ${vnd2(plan.priceVnd)} (gi\xE1 g\xF3i) \u0111\u1EBFn ${vnd2(TOPUP_MAX_VND)}, ch\u1EB5n ngh\xECn.`);
       } else amountVnd = yenPackPriceVnd(pack.yen, (await jpyToVnd()).rate);
       const pending = await topups2().where("uid", "==", req.dbUser.uid).where("status", "==", "pending").limit(5).get();
       const same = pending.docs.map((d) => d.data()).find((t) => (t.purpose || "yen") === purpose && (plan ? t.plan === plan.id && t.amountVnd === amountVnd && (t.couponCode || "") === usedCoupon : t.yen === pack.yen));
       if (same) return res.json({ success: true, topup: { ...same, qr: qrUrl(same.amountVnd, same.code) } });
-      if (usedCoupon && pending.docs.some((d) => d.data().couponCode === usedCoupon)) return fail5(res, 400, "B\u1EA1n \u0111ang c\xF3 m\u1ED9t m\xE3 chuy\u1EC3n kho\u1EA3n kh\xE1c d\xF9ng m\xE3 gi\u1EA3m gi\xE1 n\xE0y. Hu\u1EF7 m\xE3 \u0111\xF3 tr\u01B0\u1EDBc nh\xE9.");
-      if (pending.size >= 3) return fail5(res, 429, "B\u1EA1n \u0111ang c\xF3 3 y\xEAu c\u1EA7u ch\u1EDD duy\u1EC7t. Hu\u1EF7 b\u1EDBt ho\u1EB7c \u0111\u1EE3i admin duy\u1EC7t r\u1ED3i n\u1EA1p ti\u1EBFp nh\xE9.");
+      if (usedCoupon && pending.docs.some((d) => d.data().couponCode === usedCoupon)) return fail4(res, 400, "B\u1EA1n \u0111ang c\xF3 m\u1ED9t m\xE3 chuy\u1EC3n kho\u1EA3n kh\xE1c d\xF9ng m\xE3 gi\u1EA3m gi\xE1 n\xE0y. Hu\u1EF7 m\xE3 \u0111\xF3 tr\u01B0\u1EDBc nh\xE9.");
+      if (pending.size >= 3) return fail4(res, 429, "B\u1EA1n \u0111ang c\xF3 3 y\xEAu c\u1EA7u ch\u1EDD duy\u1EC7t. Hu\u1EF7 b\u1EDBt ho\u1EB7c \u0111\u1EE3i admin duy\u1EC7t r\u1ED3i n\u1EA1p ti\u1EBFp nh\xE9.");
       const ref = topups2().doc();
       const row = {
         id: ref.id,
@@ -96655,7 +96551,7 @@ function registerBilling(app2) {
       await sendTelegram(formatAdminMessage("\u{1F4B8} Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n m\u1EDBi (ch\u1EDD duy\u1EC7t)", { "S\u1ED1 ti\u1EC1n": vnd2(amountVnd), "M\u1EE5c \u0111\xEDch": what, "M\xE3 chuy\u1EC3n kho\u1EA3n": row.code, "M\xE3 y\xEAu c\u1EA7u": row.id, "Y\xEAu c\u1EA7u \u0111ang ch\u1EDD c\u1EE7a h\u1ECDc vi\xEAn": pending.size + 1 }, userLines(req.dbUser), { "Vi\u1EC7c c\u1EA7n l\xE0m": "Ki\u1EC3m tra t\xE0i kho\u1EA3n ng\xE2n h\xE0ng c\xF3 kho\u1EA3n \u0111\xFAng s\u1ED1 ti\u1EC1n v\xE0 n\u1ED9i dung, r\u1ED3i b\u1EA5m Duy\u1EC7t ngay d\u01B0\u1EDBi tin n\xE0y (ho\u1EB7c Qu\u1EA3n tr\u1ECB \u2192 N\u1EA1p ti\u1EC1n)" }), { reply_markup: topupButtons(row.id) });
       res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
     } catch {
-      fail5(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
+      fail4(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
     }
   });
   app2.post("/api/billing/topups/:id/cancel", requireAuth, async (req, res) => {
@@ -96668,19 +96564,19 @@ function registerBilling(app2) {
         tx.update(ref, { status: "cancelled", decidedAt: (/* @__PURE__ */ new Date()).toISOString(), decidedBy: "h\u1ECDc vi\xEAn" });
         return { t };
       });
-      if ("error" in result) return fail5(res, 400, result.error);
+      if ("error" in result) return fail4(res, 400, result.error);
       res.json({ success: true });
     } catch {
-      fail5(res, 503, "Kh\xF4ng hu\u1EF7 \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
+      fail4(res, 503, "Kh\xF4ng hu\u1EF7 \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
   });
   app2.post("/api/billing/buy-vip", requireAuth, async (req, res) => {
     const base = VIP_PLANS.find((p) => p.id === req.body?.plan);
-    if (!base) return fail5(res, 400, "G\xF3i kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (!base) return fail4(res, 400, "G\xF3i kh\xF4ng h\u1EE3p l\u1EC7.");
     const couponCode = normalizeCode(req.body?.coupon);
     try {
       const [sale, { rate }, aff] = await Promise.all([getVipSale(), jpyToVnd(), getAffiliateSettings()]);
-      const ref = users5().doc(req.dbUser.uid);
+      const ref = users3().doc(req.dbUser.uid);
       let plan = salePlan(base, sale), usedCoupon = "", couponDesc = "", referralPct = 0;
       const result = await firebaseDb().runTransaction(async (tx) => {
         const [u, cp] = await Promise.all([tx.get(ref).then((d) => d.data()), couponCode ? readCoupon(couponCode, req.dbUser.uid, tx) : null]);
@@ -96706,21 +96602,21 @@ function registerBilling(app2) {
         if (usedCoupon) recordRedemption(tx, usedCoupon, u, { kind: "discount", plan: plan.id, priceVnd: plan.priceVnd, listVnd: base.priceVnd, wallet: true });
         return { user: { ...u, ...patch } };
       });
-      if ("error" in result) return fail5(res, 400, result.error);
+      if ("error" in result) return fail4(res, 400, result.error);
       await recordActivity({ ...result.user, uid: req.dbUser.uid }, { kind: "vip", plan: plan.label });
       const mailed = await sendTemplate("vip_activated", result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
       await notifyAdmin("\u{1F451} H\u1ECDc vi\xEAn mua VIP", { "G\xF3i": plan.label, "Gi\xE1": vnd2(plan.priceVnd), ...plan.priceVnd !== base.priceVnd && { "Gi\xE1 g\u1ED1c": vnd2(base.priceVnd) }, ...usedCoupon && { "M\xE3 gi\u1EA3m gi\xE1": `${usedCoupon} (${couponDesc})` }, ...referralPct && { "\u01AFu \u0111\xE3i": `gi\u1EA3m ${referralPct}% ng\u01B0\u1EDDi \u0111\u01B0\u1EE3c gi\u1EDBi thi\u1EC7u` }, "S\u1ED1 d\u01B0 c\xF2n": balanceText(result.user.coins, rate), "Mail k\xEDch ho\u1EA1t": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" }, userLines(result.user));
       res.json({ success: true, user: result.user, priceVnd: plan.priceVnd, coupon: usedCoupon || null });
     } catch {
-      fail5(res, 503, "Kh\xF4ng mua \u0111\u01B0\u1EE3c g\xF3i, th\u1EED l\u1EA1i sau.");
+      fail4(res, 503, "Kh\xF4ng mua \u0111\u01B0\u1EE3c g\xF3i, th\u1EED l\u1EA1i sau.");
     }
   });
   app2.get("/api/email/unsubscribe", async (req, res) => {
     const uid = String(req.query.u || ""), token = String(req.query.t || "");
     if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send("Link kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      await users5().doc(uid).update({ emailOptOut: true });
-      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", {}, userLines((await users5().doc(uid).get()).data()));
+      await users3().doc(uid).update({ emailOptOut: true });
+      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", {}, userLines((await users3().doc(uid).get()).data()));
       res.type("html").send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">\u0110\xE3 hu\u1EF7 nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i. B\u1EA1n c\xF3 th\u1EC3 b\u1EADt l\u1EA1i trong C\xE0i \u0111\u1EB7t c\u1EE7a app.</p>');
     } catch {
       res.status(503).send("Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c, th\u1EED l\u1EA1i sau.");
@@ -96729,11 +96625,11 @@ function registerBilling(app2) {
   app2.post("/api/user/email-prefs", requireAuth, async (req, res) => {
     try {
       const optOut = req.body?.optOut === true;
-      await users5().doc(req.dbUser.uid).update({ emailOptOut: optOut });
+      await users3().doc(req.dbUser.uid).update({ emailOptOut: optOut });
       if (optOut !== !!req.dbUser.emailOptOut) await notifyAdmin(optOut ? "\u{1F4ED} H\u1ECDc vi\xEAn t\u1EAFt mail nh\u1EAFc h\u1ECDc" : "\u{1F4EC} H\u1ECDc vi\xEAn b\u1EADt l\u1EA1i mail nh\u1EAFc h\u1ECDc", userLines(req.dbUser));
       res.json({ success: true });
     } catch {
-      fail5(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail.");
+      fail4(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail.");
     }
   });
   app2.get("/api/admin/topups", requireAuth, requireAdmin, async (req, res) => {
@@ -96742,26 +96638,26 @@ function registerBilling(app2) {
       const snap = await topups2().where("status", "==", status).limit(200).get();
       res.json({ success: true, topups: snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) });
     } catch {
-      fail5(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
+      fail4(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
     }
   });
   app2.post("/api/admin/topups/:id/decide", requireAuth, requireAdmin, async (req, res) => {
     try {
       const r = await decideTopup(String(req.params.id), req.body?.approve === true, req.dbUser.email || req.dbUser.uid);
-      if ("error" in r) return fail5(res, 400, r.error);
+      if ("error" in r) return fail4(res, 400, r.error);
       res.json({ success: true, ...r });
     } catch {
-      fail5(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
+      fail4(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
   });
   app2.post("/api/admin/users/vip", requireAuth, requireAdmin, async (req, res) => {
     const uid = String(req.body?.uid || ""), days = Math.round(Number(req.body?.days) || 0);
     const lifetime = req.body?.lifetime === true, off = req.body?.off === true;
     const fromToday = req.body?.fromToday === true;
-    if (fromToday && days <= 0) return fail5(res, 400, "S\u1ED1 ng\xE0y ph\u1EA3i l\u1EDBn h\u01A1n 0.");
-    if (!uid || !off && !lifetime && (!days || Math.abs(days) > 36500)) return fail5(res, 400, "S\u1ED1 ng\xE0y kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (fromToday && days <= 0) return fail4(res, 400, "S\u1ED1 ng\xE0y ph\u1EA3i l\u1EDBn h\u01A1n 0.");
+    if (!uid || !off && !lifetime && (!days || Math.abs(days) > 36500)) return fail4(res, 400, "S\u1ED1 ng\xE0y kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const ref = users5().doc(uid);
+      const ref = users3().doc(uid);
       const user = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(ref)).data();
         if (!u) return null;
@@ -96774,7 +96670,7 @@ function registerBilling(app2) {
         tx.update(ref, patch);
         return { ...u, ...patch };
       });
-      if (!user) return fail5(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      if (!user) return fail4(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
       await notifyAdmin("\u{1F39B}\uFE0F Admin ch\u1EC9nh VIP h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": off ? "h\u1EE7y VIP" : fromToday ? `\u0111\u1ED5i sang ${days} ng\xE0y t\u1EEB h\xF4m nay` : lifetime ? "VIP tr\u1ECDn \u0111\u1EDDi" : `${days > 0 ? "+" : ""}${days} ng\xE0y` }, userLines(user));
       if (!off && user.isVip && (lifetime || days > 0)) {
         const { rate } = await jpyToVnd();
@@ -96782,14 +96678,14 @@ function registerBilling(app2) {
       }
       res.json({ success: true, user: { uid: user.uid, isVip: user.isVip, vipUntil: user.vipUntil } });
     } catch {
-      fail5(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c VIP.");
+      fail4(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c VIP.");
     }
   });
   app2.post("/api/admin/users/coins", requireAuth, requireAdmin, async (req, res) => {
     const uid = String(req.body?.uid || ""), amount = Math.round(Number(req.body?.amount) || 0);
-    if (!uid || !amount || Math.abs(amount) > 1e6) return fail5(res, 400, "S\u1ED1 Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (!uid || !amount || Math.abs(amount) > 1e6) return fail4(res, 400, "S\u1ED1 Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const ref = users5().doc(uid);
+      const ref = users3().doc(uid);
       const result = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(ref)).data();
         if (!u) return null;
@@ -96799,24 +96695,24 @@ function registerBilling(app2) {
         tx.set(ledger2().doc(), { uid, type: "admin", amountYen: amount, by: req.dbUser.email || req.dbUser.uid, at: (/* @__PURE__ */ new Date()).toISOString() });
         return { user: { ...u, coins } };
       });
-      if (!result) return fail5(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
-      if ("error" in result) return fail5(res, 400, result.error);
+      if (!result) return fail4(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      if ("error" in result) return fail4(res, 400, result.error);
       await notifyAdmin("\u{1F4B4} Admin ch\u1EC9nh v\xED Y\xEAn h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": `${amount > 0 ? "+" : "-"}\xA5${Math.abs(amount)}`, "S\u1ED1 d\u01B0 m\u1EDBi": `\xA5${result.user.coins}` }, userLines(result.user));
       res.json({ success: true, coins: result.user.coins });
     } catch {
-      fail5(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c v\xED.");
+      fail4(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c v\xED.");
     }
   });
   app2.get("/api/admin/vip-sale", requireAuth, requireAdmin, async (_req, res) => {
     try {
       res.json({ success: true, sale: (await saleDoc().get()).data() || null });
     } catch {
-      fail5(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
+      fail4(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
     }
   });
   app2.post("/api/admin/vip-sale", requireAuth, requireAdmin, async (req, res) => {
     const percent = Math.round(Number(req.body?.percent) || 0), until = new Date(String(req.body?.until || ""));
-    if (percent && (percent < 1 || percent > 90 || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now())) return fail5(res, 400, "C\u1EA7n % t\u1EEB 1 \u0111\u1EBFn 90 v\xE0 gi\u1EDD k\u1EBFt th\xFAc \u1EDF t\u01B0\u01A1ng lai.");
+    if (percent && (percent < 1 || percent > 90 || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now())) return fail4(res, 400, "C\u1EA7n % t\u1EEB 1 \u0111\u1EBFn 90 v\xE0 gi\u1EDD k\u1EBFt th\xFAc \u1EDF t\u01B0\u01A1ng lai.");
     try {
       const sale = percent ? { percent, until: until.toISOString(), by: req.dbUser.email || req.dbUser.uid } : { percent: 0, until: (/* @__PURE__ */ new Date(0)).toISOString() };
       await saleDoc().set(sale);
@@ -96824,12 +96720,12 @@ function registerBilling(app2) {
       await notifyAdmin(percent ? "\u{1F3F7}\uFE0F B\u1EADt gi\u1EA3m gi\xE1 VIP" : "\u{1F3F7}\uFE0F T\u1EAFt gi\u1EA3m gi\xE1 VIP", { Admin: req.dbUser.email, ...percent && { "Gi\u1EA3m": `${percent}%`, "\u0110\u1EBFn": until.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) } });
       res.json({ success: true, sale });
     } catch {
-      fail5(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
+      fail4(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
     }
   });
   app2.post("/api/admin/email/promo", requireAuth, requireAdmin, async (req, res) => {
     const subject = String(req.body?.subject || "").trim().slice(0, 150), content = String(req.body?.content || "").trim().slice(0, 5e3);
-    if (!subject || !content) return fail5(res, 400, "C\u1EA7n ti\xEAu \u0111\u1EC1 v\xE0 n\u1ED9i dung.");
+    if (!subject || !content) return fail4(res, 400, "C\u1EA7n ti\xEAu \u0111\u1EC1 v\xE0 n\u1ED9i dung.");
     try {
       const { rate } = await jpyToVnd();
       const vars = (u) => {
@@ -96841,7 +96737,7 @@ function registerBilling(app2) {
         const ok = await sendTemplate("promo", { ...req.dbUser, emailOptOut: false }, vars(req.dbUser));
         return res.json({ success: ok, sent: ok ? 1 : 0, total: 1, ...!ok && { error: 'G\u1EEDi th\u1EED kh\xF4ng \u0111\u01B0\u1EE3c: ki\u1EC3m tra SMTP ho\u1EB7c m\u1EABu "Khuy\u1EBFn m\xE3i" \u0111ang t\u1EAFt.' } });
       }
-      const snap = await users5().select("uid", "email", "name", "emailOptOut", "coins").get();
+      const snap = await users3().select("uid", "email", "name", "emailOptOut", "coins").get();
       const targets = snap.docs.map((d) => d.data()).filter((u) => u.email && !u.emailOptOut).sort((a, b) => String(a.uid).localeCompare(String(b.uid)));
       const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
       const batch = targets.slice(offset, offset + 300);
@@ -96859,11 +96755,11 @@ function registerBilling(app2) {
       await notifyMailBatch("\u{1F4E3} Admin g\u1EEDi mail khuy\u1EBFn m\xE3i", { Admin: req.dbUser.email, "Ti\xEAu \u0111\u1EC1": subject, "Ph\u1EA1m vi": `t\u1EEB v\u1ECB tr\xED ${offset}, ${batch.length}/${targets.length} h\u1ECDc vi\xEAn` }, report);
       res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null, announced });
     } catch {
-      fail5(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
+      fail4(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
     }
   });
 }
-var import_node_crypto9, users5, topups2, ledger2, nameOf2, vnd2, untilText, untilVi, balanceText, fail5, newCode, saleDoc, saleCache;
+var import_node_crypto9, users3, topups2, ledger2, nameOf2, vnd2, untilText, untilVi, balanceText, fail4, newCode, saleDoc, saleCache;
 var init_billing = __esm({
   "src/server/billing.ts"() {
     import_node_crypto9 = __toESM(require("node:crypto"), 1);
@@ -96882,7 +96778,7 @@ var init_billing = __esm({
     init_affiliate();
     init_coupon();
     init_vip();
-    users5 = () => firebaseDb().collection("app_users");
+    users3 = () => firebaseDb().collection("app_users");
     topups2 = () => firebaseDb().collection("topup_requests");
     ledger2 = () => firebaseDb().collection("wallet_tx");
     nameOf2 = (u) => u?.name || String(u?.email || "").split("@")[0] || "b\u1EA1n";
@@ -96893,10 +96789,131 @@ var init_billing = __esm({
       return typeof v === "string" ? v : v.vi;
     };
     balanceText = (yen, rate) => `${(Math.round((Number(yen) || 0) * rate / 100) * 100).toLocaleString("vi-VN")} \u20AB`;
-    fail5 = (res, status, error) => res.status(status).json({ success: false, error });
+    fail4 = (res, status, error) => res.status(status).json({ success: false, error });
     newCode = () => "NH" + import_node_crypto9.default.randomBytes(4).toString("hex").toUpperCase().slice(0, 6);
     saleDoc = () => firebaseDb().collection("server_settings").doc("vip-sale");
     saleCache = null;
+  }
+});
+
+// src/server/activityFeed.ts
+async function getSettings2() {
+  if (!settingsCache2 || Date.now() - settingsCache2.at > 3e4) {
+    const value = { ...DEFAULT_ACTIVITY_SETTINGS, ...(await settingsDoc3().get()).data() || {} };
+    settingsCache2 = { at: Date.now(), value };
+  }
+  return settingsCache2.value;
+}
+async function realVipCount() {
+  return (await users4().where("isVip", "==", true).count().get()).data().count;
+}
+async function recordActivity(user, event) {
+  try {
+    const s = await getSettings2();
+    if (event.kind === "vip" && !s.vipToasts) return;
+    if (event.kind === "level" && (!s.levelToasts || event.level < s.levelMin)) return;
+    if (event.kind === "rank" && !s.rankToasts) return;
+    const rawName = user?.name || String(user?.email || "").split("@")[0];
+    const row = {
+      id: "",
+      uid: String(user?.uid || ""),
+      at: (/* @__PURE__ */ new Date()).toISOString(),
+      name: user?.hideActivity ? "" : maskName(rawName),
+      ...event.kind === "vip" ? { kind: "vip", plan: event.plan } : event.kind === "rank" ? { kind: "rank", rank: event.rank } : { kind: "level", level: event.level }
+    };
+    const ref = feed().doc();
+    await ref.set({ ...row, id: ref.id });
+    feedCache = null;
+  } catch (e) {
+    console.error("[activity]", e);
+  }
+}
+async function readPromo(s) {
+  const out = {};
+  const sale = s.saleToasts ? await getVipSale() : null;
+  if (sale) out.sale = { percent: sale.percent, until: sale.until };
+  const code = normalizeCode(s.promoCoupon);
+  if (code) {
+    const c = (await coupons().doc(code).get()).data();
+    if (c && c.maxUses != null && !couponError(c)) out.coupon = { code: c.code, text: describeCoupon(c), left: c.maxUses - (Number(c.used) || 0), expiresAt: c.expiresAt || null };
+  }
+  return out;
+}
+async function readFeed() {
+  if (!feedCache || Date.now() - feedCache.at > 2e4) {
+    const since = new Date(Date.now() - FEED_WINDOW_MS).toISOString();
+    const s = await getSettings2();
+    const [snap, count2, promo] = await Promise.all([feed().where("at", ">=", since).orderBy("at", "desc").limit(20).get(), realVipCount(), readPromo(s).catch(() => ({}))]);
+    feedCache = { at: Date.now(), value: { vipCount: Math.max(0, count2 + (Number(s.vipCountOffset) || 0)), promo, events: snap.docs.map((d) => d.data()) } };
+  }
+  return feedCache.value;
+}
+function registerActivityFeed(app2) {
+  app2.get("/api/activity/feed", async (req, res) => {
+    try {
+      const { vipCount, promo, events } = await readFeed();
+      const s = await getSettings2();
+      const me = String(req.query.me || "");
+      res.set("Cache-Control", "no-store");
+      res.json({ success: true, vipCount, showVipCount: s.showVipCount, promo, events: events.map(({ uid, ...e }) => ({ ...e, ...me && uid === me && { mine: true } })) });
+    } catch (e) {
+      console.error("[activity feed]", e);
+      fail5(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+    }
+  });
+  app2.post("/api/user/activity-prefs", requireAuth, async (req, res) => {
+    try {
+      const hide = req.body?.hide === true;
+      await users4().doc(req.dbUser.uid).update({ hideActivity: hide });
+      res.json({ success: true, hideActivity: hide });
+    } catch {
+      fail5(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+    }
+  });
+  app2.get("/api/admin/activity", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const [settings, realCount] = await Promise.all([getSettings2(), realVipCount()]);
+      res.json({ success: true, settings, realCount, promo: await readPromo(settings).catch(() => ({})) });
+    } catch {
+      fail5(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+    }
+  });
+  app2.post("/api/admin/activity", requireAuth, requireAdmin, async (req, res) => {
+    const b = req.body || {};
+    const offset = Math.round(Number(b.vipCountOffset) || 0), levelMin = Math.round(Number(b.levelMin) || 1);
+    if (Math.abs(offset) > 1e6 || levelMin < 1 || levelMin > 1e3) return fail5(res, 400, "S\u1ED1 kh\xF4ng h\u1EE3p l\u1EC7.");
+    try {
+      const promoCoupon = normalizeCode(b.promoCoupon);
+      if (promoCoupon && !(await coupons().doc(promoCoupon).get()).exists) return fail5(res, 400, `Kh\xF4ng c\xF3 m\xE3 ${promoCoupon}.`);
+      const settings = { vipCountOffset: offset, showVipCount: b.showVipCount !== false, vipToasts: b.vipToasts !== false, levelToasts: b.levelToasts !== false, levelMin, rankToasts: b.rankToasts !== false, overtakeAlerts: b.overtakeAlerts !== false, saleToasts: b.saleToasts !== false, promoCoupon };
+      const before = await getSettings2();
+      await settingsDoc3().set(settings);
+      settingsCache2 = null;
+      feedCache = null;
+      if (before.vipCountOffset !== offset) await notifyAdmin("\u{1F39B}\uFE0F Admin ch\u1EC9nh s\u1ED1 VIP hi\u1EC3n th\u1ECB", { Admin: req.dbUser.email || req.dbUser.uid, "C\u1ED9ng th\xEAm": `${offset > 0 ? "+" : ""}${offset}` });
+      res.json({ success: true, settings, realCount: await realVipCount(), promo: await readPromo(settings).catch(() => ({})) });
+    } catch {
+      fail5(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+    }
+  });
+}
+var users4, feed, settingsDoc3, fail5, FEED_WINDOW_MS, settingsCache2, feedCache;
+var init_activityFeed = __esm({
+  "src/server/activityFeed.ts"() {
+    init_firebaseStore();
+    init_auth();
+    init_telegram();
+    init_activity();
+    init_billing();
+    init_coupons();
+    init_coupon();
+    users4 = () => firebaseDb().collection("app_users");
+    feed = () => firebaseDb().collection("activity_feed");
+    settingsDoc3 = () => firebaseDb().collection("server_settings").doc("activity");
+    fail5 = (res, status, error) => res.status(status).json({ success: false, error });
+    FEED_WINDOW_MS = 24 * 36e5;
+    settingsCache2 = null;
+    feedCache = null;
   }
 });
 
@@ -97488,7 +97505,7 @@ async function senseCreate(req, res) {
 init_streak();
 
 // src/server/leaderboard.ts
-var import_firestore3 = require("firebase-admin/firestore");
+var import_firestore6 = require("firebase-admin/firestore");
 init_firebaseStore();
 init_auth();
 init_streak();
@@ -97509,7 +97526,7 @@ function publicName(u) {
 }
 
 // src/server/leaderboard.ts
-var users2 = () => firebaseDb().collection("app_users");
+var users5 = () => firebaseDb().collection("app_users");
 var FIRST_WEEK = "2026-W50";
 var FIRST_MONTH = "2026-12";
 var rewardText = (kind, rank) => kind === "week" ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ng\xE0y VIP`;
@@ -97524,8 +97541,8 @@ function settledLines(settled) {
 var TOP = 50;
 var FIELDS = ["uid", "email", "name", "avatar", "targetLevel", "xp", "streak", "isVip", "wxp", "mxp", "lastStudyDay", "lastSeenAt", "hideFromLeaderboard"];
 function boardField(tab, day = vnDate()) {
-  if (tab === "week") return new import_firestore3.FieldPath("wxp", weekKey(day));
-  if (tab === "month") return new import_firestore3.FieldPath("mxp", monthKey(day));
+  if (tab === "week") return new import_firestore6.FieldPath("wxp", weekKey(day));
+  if (tab === "month") return new import_firestore6.FieldPath("mxp", monthKey(day));
   return tab === "streak" ? "streak" : "xp";
 }
 function scoreOf(u, tab, day = vnDate()) {
@@ -97536,7 +97553,7 @@ function scoreOf(u, tab, day = vnDate()) {
 }
 var liveStreak = (u, day = vnDate()) => u.lastStudyDay && u.lastStudyDay >= addDays(day, -1) ? Number(u.streak) || 0 : 0;
 async function topOf(tab, day, limit = TOP) {
-  const snap = await users2().orderBy(boardField(tab, day), "desc").limit(limit + 30).select(...FIELDS).get();
+  const snap = await users5().orderBy(boardField(tab, day), "desc").limit(limit + 30).select(...FIELDS).get();
   return snap.docs.map((d) => ({ ...d.data(), uid: d.data().uid || d.id })).filter((u) => !u.hideFromLeaderboard && scoreOf(u, tab, day) > 0).sort((a, b) => scoreOf(b, tab, day) - scoreOf(a, tab, day)).slice(0, limit);
 }
 var toEntry = (u, tab, day, rank, champions) => ({
@@ -97563,16 +97580,16 @@ async function lastChampions(day) {
   for (const doc3 of docs) for (const w of doc3.data()?.winners || []) out[w.uid] = `${label[w.rank - 1]} ${doc3.id.startsWith("week") ? "tu\u1EA7n tr\u01B0\u1EDBc" : "th\xE1ng tr\u01B0\u1EDBc"}`;
   return out;
 }
-var cache = /* @__PURE__ */ new Map();
+var cache4 = /* @__PURE__ */ new Map();
 var TTL = 6e4;
 async function cached(key, load) {
-  const hit = cache.get(key);
+  const hit = cache4.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.value;
   const value = await load();
-  cache.set(key, { at: Date.now(), value });
+  cache4.set(key, { at: Date.now(), value });
   return value;
 }
-var clearLeaderboardCache = () => cache.clear();
+var clearLeaderboardCache = () => cache4.clear();
 async function settleLeaderboardRewards(today = vnDate()) {
   const done = [];
   for (const kind of ["week", "month"]) {
@@ -97584,7 +97601,7 @@ async function settleLeaderboardRewards(today = vnDate()) {
     const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || "", reward: rewardText(kind, i + 1) }));
     const claimed = await firebaseDb().runTransaction(async (tx) => {
       if ((await tx.get(ref)).exists) return false;
-      const snaps = await Promise.all(winners.map((w) => tx.get(users2().doc(w.uid))));
+      const snaps = await Promise.all(winners.map((w) => tx.get(users5().doc(w.uid))));
       tx.create(ref, { kind, period, winners: winners.map(({ email, ...w }) => w), at: (/* @__PURE__ */ new Date()).toISOString() });
       snaps.forEach((s, i) => {
         const u = s.data();
@@ -97646,11 +97663,11 @@ function registerLeaderboard(app2) {
       let me = null;
       const token = await verifiedToken(req).catch(() => null);
       if (token?.uid) {
-        const u = (await users2().doc(token.uid).get()).data();
+        const u = (await users5().doc(token.uid).get()).data();
         if (u) {
           const score = scoreOf(u, tab, day);
           const inTop = board.find((e) => e.id === token.uid);
-          const ahead = inTop || !score || tab === "streak" ? null : (await users2().where(boardField(tab, day), ">", score).count().get()).data().count;
+          const ahead = inTop || !score || tab === "streak" ? null : (await users5().where(boardField(tab, day), ">", score).count().get()).data().count;
           me = { score, rank: inTop?.rank ?? (ahead === null ? null : ahead + 1), hidden: !!u.hideFromLeaderboard, reward: u.rankReward || null };
         }
       }
@@ -97663,7 +97680,7 @@ function registerLeaderboard(app2) {
     }
   });
   app2.get("/api/leaderboard/avatar/:uid", async (req, res) => {
-    const u = (await users2().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
+    const u = (await users5().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
     const m = typeof u?.avatar === "string" && !u.hideFromLeaderboard ? /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(u.avatar) : null;
     if (!m) return res.status(404).end();
     res.setHeader("Content-Type", m[1]);
@@ -97673,7 +97690,7 @@ function registerLeaderboard(app2) {
   });
   app2.post("/api/leaderboard/visibility", requireAuth, async (req, res) => {
     if (typeof req.body?.hidden !== "boolean") return res.status(400).json({ success: false });
-    await users2().doc(req.dbUser.uid).update({ hideFromLeaderboard: req.body.hidden });
+    await users5().doc(req.dbUser.uid).update({ hideFromLeaderboard: req.body.hidden });
     clearLeaderboardCache();
     res.json({ success: true, hidden: req.body.hidden });
   });
@@ -97686,13 +97703,13 @@ function registerLeaderboard(app2) {
     }
   });
   app2.post("/api/leaderboard/reward-seen", requireAuth, async (req, res) => {
-    await users2().doc(req.dbUser.uid).update({ "rankReward.seen": true }).catch(() => {
+    await users5().doc(req.dbUser.uid).update({ "rankReward.seen": true }).catch(() => {
     });
     res.json({ success: true });
   });
   app2.get("/api/admin/leaderboard", requireAuth, requireAdmin, async (_req, res) => {
     const day = vnDate();
-    const snap = await users2().select(...FIELDS).get();
+    const snap = await users5().select(...FIELDS).get();
     res.json({ success: true, week: weekKey(day), month: monthKey(day), users: snap.docs.map((d) => {
       const u = { ...d.data(), uid: d.data().uid || d.id };
       return { uid: u.uid, name: publicName(u), email: u.email || "", avatar: u.avatar || "", xp: Number(u.xp) || 0, weekXp: scoreOf(u, "week", day), monthXp: scoreOf(u, "month", day), streak: liveStreak(u, day), lastSeenAt: u.lastSeenAt || null, hidden: !!u.hideFromLeaderboard };
@@ -97704,7 +97721,7 @@ function registerLeaderboard(app2) {
     const patch = bulkPatch(req.body?.set);
     if (!patch) return res.status(400).json({ success: false, error: "Gi\xE1 tr\u1ECB kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c ch\u01B0a nh\u1EADp g\xEC \u0111\u1EC3 s\u1EEDa." });
     const batch = firebaseDb().batch();
-    const refs = await firebaseDb().getAll(...uids.map((uid) => users2().doc(uid)));
+    const refs = await firebaseDb().getAll(...uids.map((uid) => users5().doc(uid)));
     let updated = 0;
     for (const ref of refs) if (ref.exists) {
       batch.update(ref.ref, patch);
@@ -97738,19 +97755,19 @@ async function onWeekGain(user, before, after, day = vnDate()) {
   try {
     if (!(after > before) || user?.hideFromLeaderboard) return;
     const field = boardField("week", day);
-    const settings = await getSettings();
+    const settings = await getSettings2();
     const [aboveOld, aboveNew] = await Promise.all([
-      users2().where(field, ">", before).count().get(),
-      users2().where(field, ">", after).count().get()
+      users5().where(field, ">", before).count().get(),
+      users5().where(field, ">", after).count().get()
     ]);
     const oldRank = before > 0 ? aboveOld.data().count : Infinity;
     const newRank = aboveNew.data().count + 1;
     if (shouldToastRank(oldRank, newRank, user.lastRankToast)) {
       await recordActivity(user, { kind: "rank", rank: newRank });
-      await users2().doc(user.uid).update({ lastRankToast: { rank: newRank, at: (/* @__PURE__ */ new Date()).toISOString() } });
+      await users5().doc(user.uid).update({ lastRankToast: { rank: newRank, at: (/* @__PURE__ */ new Date()).toISOString() } });
     }
     if (!settings.overtakeAlerts || before <= 0) return;
-    const passed = (await users2().where(field, ">=", before).where(field, "<", after).limit(MAX_OVERTAKEN + 10).select("uid", "hideFromLeaderboard").get()).docs.filter((d) => d.id !== user.uid && !d.data().hideFromLeaderboard).slice(0, MAX_OVERTAKEN);
+    const passed = (await users5().where(field, ">=", before).where(field, "<", after).limit(MAX_OVERTAKEN + 10).select("uid", "hideFromLeaderboard").get()).docs.filter((d) => d.id !== user.uid && !d.data().hideFromLeaderboard).slice(0, MAX_OVERTAKEN);
     if (!passed.length) return;
     const by = user.hideActivity ? "" : maskName(user.name || String(user.email || "").split("@")[0]);
     const at = (/* @__PURE__ */ new Date()).toISOString();
@@ -97772,9 +97789,9 @@ async function takeOvertakeAlert(uid, day = vnDate()) {
   const a = (await ref.get()).data();
   if (!a || a.seen) return null;
   await ref.update({ seen: true });
-  const me = (await users2().doc(uid).get()).data();
+  const me = (await users5().doc(uid).get()).data();
   const score = me ? scoreOf(me, "week", day) : 0;
-  const rank = score > 0 ? (await users2().where(boardField("week", day), ">", score).count().get()).data().count + 1 : null;
+  const rank = score > 0 ? (await users5().where(boardField("week", day), ">", score).count().get()).data().count + 1 : null;
   return { at: a.at, by: a.by || "", count: Number(a.count) || 1, rank };
 }
 

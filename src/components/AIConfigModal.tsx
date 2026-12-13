@@ -13,7 +13,7 @@ const MODELS = [
 
 interface AIConfigModalProps { isOpen: boolean; onClose: () => void; onConfigSaved?: () => void }
 
-const field = 'w-full h-10 px-3 rounded-xl border border-[color:var(--ui-line)] bg-[color:var(--ui-soft)] text-sm text-[color:var(--ui-text)] outline-none focus:border-[color:var(--ui-accent)]';
+const field = 'w-full h-10 px-3 rounded-xl border border-[color:var(--ui-line)] bg-[color:var(--ui-soft)] text-sm text-[color:var(--ui-ink)] outline-none focus:border-[color:var(--ui-accent)]';
 
 export default function AIConfigModal({ isOpen, onClose, onConfigSaved }: AIConfigModalProps) {
   const [apiKey, setApiKey] = useState('');
@@ -50,9 +50,9 @@ export default function AIConfigModal({ isOpen, onClose, onConfigSaved }: AIConf
 
   return (
     <div className="fixed inset-0 z-[300] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Groq API" className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl bg-[color:var(--ui-card,#fff)] border border-[color:var(--ui-line)] shadow-2xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Groq API" className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl bg-[color:var(--ui-surface)] border border-[color:var(--ui-line)] shadow-2xl">
         <div className="flex items-center justify-between px-5 pt-5">
-          <h2 className="text-lg font-black text-[color:var(--ui-text)]">Groq API (miễn phí)</h2>
+          <h2 className="text-lg font-black text-[color:var(--ui-ink)]">Groq API (miễn phí)</h2>
           <button type="button" onClick={onClose} aria-label="Đóng" className="w-9 h-9 grid place-items-center rounded-full hover:bg-[color:var(--ui-soft)] text-[color:var(--ui-muted)]"><X size={18} /></button>
         </div>
         <form onSubmit={save} className="p-5 space-y-5">
@@ -69,7 +69,7 @@ export default function AIConfigModal({ isOpen, onClose, onConfigSaved }: AIConf
             {MODELS.map(m => (
               <button key={m.id} type="button" role="radio" aria-checked={model === m.id} onClick={() => { setModel(m.id); setTest(null); }}
                 className={`w-full text-left p-3 rounded-2xl border transition-colors ${model === m.id ? 'border-[color:var(--ui-accent)] bg-[color:color-mix(in_srgb,var(--ui-accent)_8%,transparent)]' : 'border-[color:var(--ui-line)] hover:bg-[color:var(--ui-soft)]'}`}>
-                <b className="block text-sm text-[color:var(--ui-text)]">{m.name}</b>
+                <b className="block text-sm text-[color:var(--ui-ink)]">{m.name}</b>
                 <span className="block text-xs text-[color:var(--ui-muted)]">{m.desc}</span>
               </button>
             ))}
@@ -78,7 +78,7 @@ export default function AIConfigModal({ isOpen, onClose, onConfigSaved }: AIConf
           {test && <p role="status" className={`text-xs rounded-xl px-3 py-2 ${test.ok ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'}`}>{test.text}</p>}
 
           <div className="flex gap-2">
-            <button type="button" onClick={runTest} disabled={busy} className="h-11 px-4 rounded-full border border-[color:var(--ui-line)] text-sm font-bold inline-flex items-center gap-2 text-[color:var(--ui-text)] disabled:opacity-50">
+            <button type="button" onClick={runTest} disabled={busy} className="h-11 px-4 rounded-full border border-[color:var(--ui-line)] text-sm font-bold inline-flex items-center gap-2 text-[color:var(--ui-ink)] disabled:opacity-50">
               {busy ? <Loader2 size={16} className="animate-spin" /> : <Zap size={16} />} Thử
             </button>
             <button type="submit" disabled={busy} className="h-11 flex-1 rounded-full bg-[color:var(--ui-accent)] text-white text-sm font-black disabled:opacity-50">Lưu</button>

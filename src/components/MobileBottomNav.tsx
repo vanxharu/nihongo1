@@ -35,7 +35,7 @@ import {
   Medal,
   FileText,
   Headphones,
-  HandHeart,
+  Home,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { UserProfile } from '../types';
@@ -95,8 +95,8 @@ export default function MobileBottomNav({
     {
       id: 'practice',
       path: '/',
-      label: 'Luyện tập',
-      icon: GraduationCap,
+      label: 'Trang chủ',
+      icon: Home,
       checkActive: (tab: string, pathname: string) => pathname === '/' || tab === 'practice',
     },
     {
@@ -104,7 +104,7 @@ export default function MobileBottomNav({
       path: '/bunpo',
       label: 'Lý thuyết',
       icon: BookOpen,
-      checkActive: (tab: string, pathname: string) => ['grammar', 'vocabulary', 'kanji', 'myvocab'].includes(tab) || ['/bunpo', '/tango', '/kanji', '/tu-cua-toi'].some((p) => pathname.startsWith(p)),
+      checkActive: (tab: string, pathname: string) => ['grammar', 'vocabulary', 'kanji', 'myvocab', 'keigo'].includes(tab) || ['/bunpo', '/tango', '/kanji', '/tu-cua-toi', '/kinh-ngu'].some((p) => pathname.startsWith(p)),
     },
     {
       id: 'profile',
@@ -283,7 +283,6 @@ export default function MobileBottomNav({
               <div className="grid grid-cols-2 gap-2.5">
                 {[
                   { id: 'dictation', path: '/nghe-chep', label: 'Nghe chép', icon: Headphones, color: 'text-sky-400', desc: 'Nghe & điền từ' },
-                  { id: 'keigo', path: '/kinh-ngu', label: 'Kính ngữ', icon: HandHeart, color: 'text-rose-300', desc: 'Tôn kính · khiêm nhường' },
                   { id: 'reading', path: '/doc-hieu', label: 'Đọc hiểu & Tin tức', icon: BookOpen, color: 'text-indigo-400', desc: 'Báo chí & Hội thoại' },
                   { id: 'japanese-chat', path: '/chat-ai', label: 'Luyện Kaiwa', icon: MessagesSquare, color: 'text-amber-400', desc: 'Hội thoại giao tiếp' },
                   { id: 'notebook', path: '/so-tay', label: 'Sổ tay từ vựng', icon: Bookmark, color: 'text-amber-400', desc: 'Flashcard & Quiz' },

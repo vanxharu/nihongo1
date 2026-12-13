@@ -1,0 +1,29 @@
+// Nhật ký cập nhật app hiện ở trang chủ. Thêm mục mới lên ĐẦU danh sách khi ra tính năng / sửa lỗi học viên thấy được.
+export type ChangeKind = 'new' | 'better' | 'fix';
+export type ChangeEntry = { date: string; kind: ChangeKind; text: string; path?: string };
+
+export const CHANGE_KIND: Record<ChangeKind, { label: string; color: string }> = {
+  new: { label: 'Mới', color: '#e5383b' },
+  better: { label: 'Cải tiến', color: '#262a4f' },
+  fix: { label: 'Sửa lỗi', color: '#2a9d8f' },
+};
+
+export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-13', kind: 'new', text: 'Trang chủ mới: bảng tin, nhật ký học của bạn và nhật ký cập nhật app' },
+  { date: '2026-12-13', kind: 'better', text: 'Sổ tay từ vựng gộp phần "Của tôi" thành một trang hai tab', path: '/so-tay' },
+  { date: '2026-12-13', kind: 'new', text: 'Đếm ngược đợt giảm giá VIP và số suất coupon còn lại', path: '/nang-cap' },
+  { date: '2026-12-13', kind: 'better', text: 'Thanh bên có thanh tiến trình lên cấp' },
+  { date: '2026-12-13', kind: 'new', text: 'Báo khi bạn lên top 1–3 hoặc bị người khác vượt trên bảng xếp hạng', path: '/xep-hang' },
+  { date: '2026-12-13', kind: 'better', text: 'Furigana trong câu ví dụ hiện màu xanh dịu, dễ đọc hơn' },
+  { date: '2026-12-13', kind: 'new', text: 'Thông báo có cảm xúc và bình luận, giao diện Poko mới' },
+  { date: '2026-12-13', kind: 'new', text: 'Nút Gợi ý khi làm bài: loại 2 đáp án sai' },
+  { date: '2026-12-13', kind: 'better', text: 'Gộp XP và EXP thành một số EXP duy nhất' },
+  { date: '2026-12-13', kind: 'fix', text: 'Sửa lỗi "Trang học chưa tải được" sau mỗi lần cập nhật' },
+  { date: '2026-12-13', kind: 'new', text: 'Tab Từ vựng liên kết sang Kanji, Ngữ pháp, Đọc hiểu, Nghe chép', path: '/tango' },
+  { date: '2026-12-13', kind: 'new', text: 'Giới thiệu bạn bè: nhận hoa hồng 10%, bạn được giảm 10% VIP đầu', path: '/gioi-thieu' },
+  { date: '2026-12-13', kind: 'new', text: 'Bảng xếp hạng tuần, tháng, tổng và chuỗi ngày, có thưởng top', path: '/xep-hang' },
+  { date: '2026-12-13', kind: 'new', text: 'Mã giảm giá VIP và mã quà tặng', path: '/nang-cap' },
+  { date: '2026-12-13', kind: 'new', text: 'Chat trực tiếp với admin ngay trên web (nút góc màn hình)' },
+  { date: '2026-12-13', kind: 'new', text: 'Cửa hàng EXP và Yên, +EXP cho từng câu đúng' },
+  { date: '2026-12-10', kind: 'better', text: 'Hồ sơ học tập thiết kế lại: thẻ tiến độ, tự lưu', path: '/tai-khoan' },
+];

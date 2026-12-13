@@ -26,9 +26,10 @@ import {
   Headphones,
   Flame,
   ChevronRight,
-  HandHeart,
   Wallet,
   Gift,
+  Home,
+  Languages,
 } from 'lucide-react';
 import JpStudyLogo from './JpStudyLogo';
 import ThemeToggle from './ThemeToggle';
@@ -57,16 +58,17 @@ interface NavItem {
 
 const PRIMARY_NAV: NavItem[] = [
   { id: 'shadowing',     path: '/shadowing',  label: 'Shadowing',          icon: Headphones,    color: 'text-amber-400',  dot: '#FBBF24' },
-  { id: 'practice',      path: '/',           label: 'Luyện tập',          icon: GraduationCap, color: 'text-sky-400',    dot: '#38BDF8' },
+  { id: 'practice',      path: '/',           label: 'Trang chủ',          icon: Home,          color: 'text-sky-400',    dot: '#38BDF8' },
   { id: 'exam',          path: '/jlpt',       label: 'Luyện thi JLPT',     icon: Award,         color: 'text-rose-400',   dot: '#FB7185' },
   { id: 'grammar',       path: '/bunpo',      label: 'Lý thuyết',          icon: BookOpen,      color: 'text-teal-400',   dot: '#2DD4BF' },
   { id: 'dictation',     path: '/nghe-chep',  label: 'Nghe chép',          icon: Headphones,    color: 'text-sky-400',    dot: '#38BDF8' },
-  { id: 'keigo',         path: '/kinh-ngu',   label: 'Kính ngữ',           icon: HandHeart,     color: 'text-rose-300',   dot: '#FDA4AF' },
+  { id: 'translate',     path: '/luyen-dich', label: 'Dịch câu',           icon: Languages,     color: 'text-lime-400',   dot: '#A3E635' },
   { id: 'reading',       path: '/doc-hieu',   label: 'Đọc hiểu & Tin tức', icon: BookOpen,      color: 'text-indigo-400', dot: '#818CF8' },
   { id: 'japanese-chat', path: '/chat-ai',    label: 'Kaiwa · Hội thoại',  icon: MessagesSquare,color: 'text-orange-400', dot: '#FB923C' },
 ];
 
 const SECONDARY_NAV = (unlockedCount: number, isAdmin: boolean): NavItem[] => [
+  { id: 'books',        path: '/sach',       label: 'Sách của tôi',                               icon: BookOpen,   color: 'text-emerald-400', dot: '#34D399' },
   { id: 'notebook',     path: '/so-tay',     label: 'Sổ tay từ vựng',                             icon: Bookmark,   color: 'text-amber-400',  dot: '#FBBF24' },
   { id: 'upgrade',      path: '/nang-cap',   label: 'Nâng cấp VIP', icon: Crown,      color: 'text-amber-400',  dot: '#FBBF24' },
   { id: 'topup',        path: '/nap-tien',   label: 'Nạp tiền',     icon: Wallet,     color: 'text-emerald-400', dot: '#34D399' },
@@ -185,7 +187,7 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
               key={item.id}
               index={i}
               item={item}
-              isActive={isItemActive(item) || (item.id === 'grammar' && ['vocabulary', 'kanji', 'myvocab'].includes(currentTab))}
+              isActive={isItemActive(item) || (item.id === 'grammar' && (['vocabulary', 'kanji', 'myvocab', 'keigo'].includes(currentTab) || location.pathname.startsWith('/kinh-ngu')))}
               onClick={() => { setCurrentTab(item.id); onClose(); }}
               radial={item.id === 'grammar' ? setTheoryRect : undefined}
             />
