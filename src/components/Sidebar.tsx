@@ -4,7 +4,6 @@
  */
 
 import { WalletChip } from './shop/YenShop';
-import VoiceCredit from './VoiceCredit';
 import { compactNumber } from '../utils/money';
 import TheoryRadial from './ui/TheoryRadial';
 import React, { useState } from 'react';
@@ -245,7 +244,6 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
             {userProfile?.uid && <WalletChip compact yen={userProfile.coins} points={userProfile.xpPoints} className="self-start" />}
           </div>
         </div>
-        <VoiceCredit className="u040-fade px-4 pb-3 text-[10px] text-slate-500 leading-snug break-words" />
       </aside>
     </>
   );
