@@ -4,8 +4,8 @@ import { firebaseDb } from './firebaseStore';
 import { jpyToVnd } from './exchangeRate';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { validUnsubscribe } from './mailer';
-import { sendTemplate } from './mailTemplateStore';
-import { notifyAdmin, userLines } from './telegram';
+import { sendTemplate, sendTemplateResult } from './mailTemplateStore';
+import { notifyAdmin, userLines, MailBatch, notifyMailBatch } from './telegram';
 import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, extendVip, yenFromVnd, chargeForPlan, activeSale, salePlan, saleUntilText, type VipSale } from '../data/vip';
 
 // Ví (nạp tiền bằng chuyển khoản VietQR, admin duyệt tay), mua gói VIP, admin cộng ngày VIP, mail khuyến mãi.
@@ -255,13 +255,12 @@ export function registerBilling(app: Express) {
       // shortcut: mỗi lần bấm gửi 300 mail từ vị trí offset (giới hạn 60 giây của Vercel và hạn mức SMTP); admin bấm "Gửi tiếp" cho phần sau. Cần hàng đợi khi có hàng nghìn user.
       const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
       const batch = targets.slice(offset, offset + 300);
-      let sent = 0;
+      const report = new MailBatch();
       for (let i = 0; i < batch.length; i += 5) {
-        const r = await Promise.all(batch.slice(i, i + 5).map(u => sendTemplate('promo', u, vars(u))));
-        sent += r.filter(Boolean).length;
+        await Promise.all(batch.slice(i, i + 5).map(async u => report.add(u, 'Khuyến mãi', await sendTemplateResult('promo', u, vars(u)))));
       }
-      const next = offset + batch.length;
-      await notifyAdmin('📣 Admin gửi mail khuyến mãi', { Admin: req.dbUser.email, 'Tiêu đề': subject, 'Đã gửi': `${sent}/${batch.length} (từ vị trí ${offset}, tổng ${targets.length})` });
+      const sent = report.sent, next = offset + batch.length;
+      await notifyMailBatch('📣 Admin gửi mail khuyến mãi', { Admin: req.dbUser.email, 'Tiêu đề': subject, 'Phạm vi': `từ vị trí ${offset}, ${batch.length}/${targets.length} học viên` }, report);
       res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null });
     } catch { fail(res, 503, 'Không gửi được mail khuyến mãi.'); }
   });

@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 import { firebaseDb } from './firebaseStore';
 import { requireAuth, requireAdmin } from '../middleware/auth';
-import { APP_URL, sendMail, unsubscribeUrl } from './mailer';
+import { APP_URL, sendMail, sendMailResult, unsubscribeUrl } from './mailer';
 import { MAIL_DEFS, MAIL_KEYS, LANGS, OPT_OUT_KEYS, defaultTemplate, renderMail, SAMPLE_WORD, type MailKey, type WordOfDay, type MailTemplate, type MailVars, type Lang } from '../data/mailTemplates';
 
 // Mẫu mail admin sửa: lưu ở Firestore mail_templates/{key}, đè lên mặc định trong code. Cache 60 giây mỗi instance.
@@ -39,15 +39,19 @@ let wordOfDay: () => WordOfDay | undefined = () => undefined;
 export const setWordOfDay = (fn: typeof wordOfDay) => { wordOfDay = fn; };
 
 /** Gửi mail theo mẫu. user cần email; uid để tạo link huỷ nhận (chỉ với mail học tập / khuyến mãi). */
-export async function sendTemplate(key: MailKey, user: { uid?: string; email?: string; name?: string; emailOptOut?: boolean; [k: string]: any }, vars: MailVars, path?: string): Promise<boolean> {
+/** Như sendTemplate nhưng trả kèm lý do không gửi (dùng cho báo cáo Telegram theo đợt). */
+export async function sendTemplateResult(key: MailKey, user: { uid?: string; email?: string; name?: string; emailOptOut?: boolean; [k: string]: any }, vars: MailVars, path?: string): Promise<{ ok: boolean; reason?: string }> {
   const optional = OPT_OUT_KEYS.includes(key);
-  if (!user?.email || (optional && user.emailOptOut)) return false;
+  if (!user?.email) return { ok: false, reason: 'không có email' };
+  if (optional && user.emailOptOut) return { ok: false, reason: 'học viên đã huỷ nhận mail' };
   const tpl = await getTemplate(key);
-  if (tpl.enabled === false) return false;
+  if (tpl.enabled === false) return { ok: false, reason: 'mẫu mail đang tắt' };
   const unsub = optional && user.uid ? unsubscribeUrl(user.uid) : undefined;
   const mail = renderMail(tpl, MAIL_DEFS[key], { user: user.name || user.email.split('@')[0], email: user.email, ...vars }, { appUrl: APP_URL, path, unsubscribeUrl: unsub, word: wordOfDay() });
-  return sendMail(user.email, mail, unsub ? user.uid : undefined);
+  return sendMailResult(user.email, mail, unsub ? user.uid : undefined);
 }
+
+export const sendTemplate = async (key: MailKey, user: Parameters<typeof sendTemplateResult>[1], vars: MailVars, path?: string) => (await sendTemplateResult(key, user, vars, path)).ok;
 
 // Giá trị mẫu để admin xem trước / gửi thử.
 export const SAMPLE_VARS: MailVars = {
