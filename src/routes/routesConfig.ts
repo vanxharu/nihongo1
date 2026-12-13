@@ -57,7 +57,7 @@ export const TAB_TO_ROUTE_MAP: Record<string, string> = {
   exam: APP_ROUTES.JLPT,
   'daily-exam': APP_ROUTES.JLPT,
   'jlpt-exam': APP_ROUTES.JLPT,
-  roadmap: APP_ROUTES.ROADMAP,
+  roadmap: APP_ROUTES.HOME, // tab Lộ trình đã gỡ
   reading: APP_ROUTES.READING,
   'japanese-chat': APP_ROUTES.CHAT_AI,
   kaiwa: APP_ROUTES.COMMUNITY,
@@ -88,8 +88,6 @@ export const ROUTE_TO_TAB_MAP: Record<string, string> = {
   '/luyen-dich': 'translate',
   '/kinh-ngu': 'keigo',
   '/jlpt': 'exam',
-  '/lo-trinh': 'roadmap',
-  '/roadmap': 'roadmap',
   '/doc-hieu': 'reading',
   '/reading': 'reading',
   '/chat-ai': 'japanese-chat',
@@ -159,7 +157,6 @@ export function getTabFromPathname(pathname: string): string {
     return 'exam';
   }
 
-  if (cleanPath.startsWith('/lo-trinh') || cleanPath.startsWith('/roadmap')) return 'roadmap';
   if (cleanPath.startsWith('/doc-hieu') || cleanPath.startsWith('/reading')) return 'reading';
   if (cleanPath.startsWith('/chat-ai') || cleanPath.startsWith('/japanese-chat')) return 'japanese-chat';
   if (cleanPath.startsWith('/cong-dong') || cleanPath.startsWith('/kaiwa')) return 'kaiwa';
@@ -212,9 +209,6 @@ export function getRoutePageTitle(pathname: string): { title: string; subtitle?:
     const match = cleanPath.match(/\/jlpt\/([a-z0-9]+)/i);
     const level = match ? match[1].toUpperCase() : '';
     return { title: `Luyện thi JLPT ${level}`.trim(), subtitle: 'Đề thi thử & luyện tập phản xạ' };
-  }
-  if (cleanPath.startsWith('/lo-trinh')) {
-    return { title: 'Lộ trình JLPT', subtitle: 'Lộ trình từ N5 đến N1 bài bản' };
   }
   if (cleanPath.startsWith('/doc-hieu')) {
     return { title: 'Đọc hiểu & Tin tức (読解)', subtitle: 'Luyện đọc bài báo & hội thoại' };
