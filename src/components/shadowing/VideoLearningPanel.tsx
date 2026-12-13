@@ -35,7 +35,7 @@ export default function VideoLearningPanel({videoId,cues,selected,onJump,analysi
  const quizCards=cards.filter(c=>c.translation.trim());
  const question=quizCards[score.total%Math.max(1,quizCards.length)];
  const tabs:{id:Tab;label:string}[]=[{id:'vocabulary',label:'Từ vựng'},{id:'kanji',label:'Kanji'},{id:'grammar',label:'Ngữ pháp'},{id:'cards',label:'Flashcard'},{id:'quiz',label:'Kiểm tra'}];
- return <section className="overflow-hidden rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface)] text-[var(--ui-text)] shadow-sm">
+ return <section className="overflow-hidden rounded-2xl border border-[var(--ui-line)] bg-[var(--ui-surface)] text-[var(--ui-ink)] shadow-sm">
  <div aria-label="Câu đang phát" className="shadowing-analysis-current border-b border-[var(--ui-line)] px-3 py-3">
  {currentCue ? <>
    <p className="mb-1 text-[10px] font-medium text-[var(--ui-muted)]">Câu {selected+1}/{cues.length}</p>
