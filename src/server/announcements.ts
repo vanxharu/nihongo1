@@ -70,6 +70,16 @@ export function parseAnnouncementInput(b: any): { error: string } | { value: Rec
   } };
 }
 
+/** Đăng thông báo từ máy chủ (vd tặng quà cho mọi học viên). Trả id bài mới. */
+export async function postAnnouncement(input: Record<string, unknown>, author: string): Promise<string> {
+  const parsed = parseAnnouncementInput(input);
+  if ('error' in parsed) throw new Error(parsed.error);
+  const now = Date.now();
+  const ref = await anns().add({ ...parsed.value, createdAt: now, popupAt: now, reactions: {}, commentCount: 0, author });
+  dropCache();
+  return ref.id;
+}
+
 export function registerAnnouncements(app: Express) {
   // Công khai: danh sách thông báo. Có token thì kèm cảm xúc của chính người hỏi.
   app.get('/api/announcements', async (req, res) => {

@@ -9,6 +9,7 @@ import { registerLeaderboard } from './src/server/leaderboard';
 import { guardProgress, earnedPoints, newRoadmapDay, periodXp } from './src/server/progressGuard';
 import { registerActivityFeed, recordActivity } from './src/server/activityFeed';
 import { registerAnnouncements } from './src/server/announcements';
+import { registerGifts } from './src/server/gifts';
 import { getPlayerLevelInfo } from './src/utils/xpSystem';
 import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
@@ -3144,6 +3145,7 @@ app.get('/api/exchange-rate', async (_req, res) => {
 registerBilling(app);
 registerActivityFeed(app);
 registerAnnouncements(app);
+registerGifts(app);
 registerSupportChat(app);
 registerMailTemplates(app);
 let wordLabels: Map<string, string> | null = null;

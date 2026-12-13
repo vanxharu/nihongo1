@@ -10,6 +10,7 @@ import { balanceText, untilText, getVipSale, saleMailVars } from './billing';
 import { vnDate, addDays, computeStreak } from '../utils/streak';
 import { LIFETIME, FREE_AI_PER_DAY, daysLeft, hasVipAccess } from '../data/vip';
 import { notifyAdmin, userLines, MailBatch, notifyMailBatch } from './telegram';
+import { resumeGiftJobs } from './gifts';
 
 // Mail theo sự kiện (chào mừng, đăng nhập lạ, đổi mật khẩu), lịch gửi hằng ngày (cron Vercel) và hạn mức AI miễn phí.
 const users = () => firebaseDb().collection('app_users');
@@ -395,6 +396,9 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
       if (!done) left = true;
       await finishJob(job, day, done).catch(e => console.error('[cron finish]', job, e?.message || e));
     }
+    // Đợt tặng quà cho mọi học viên chưa xong (admin đóng trang giữa chừng): chạy tiếp bằng thời gian còn lại.
+    try { const g = await resumeGiftJobs(deadline); if (g.length) out.gifts = g.map(r => `${r.id}: ${r.status}`); }
+    catch (e: any) { out.gifts = { error: String(e?.message || e).slice(0, 120) }; }
     // Một tin Telegram cho cả khung giờ, chỉ khi có đợt thật sự chạy (cron gọi mỗi phút không báo lặp).
     if (ran.length) await notifyMailBatch(`📬 Mail tự động khung ${(h + 7) % 24}h (giờ VN)`, { 'Đợt': ran.join(', '), ...crashed, ...(left && { 'Còn lại': 'sẽ gửi tiếp ở lượt cron kế tiếp' }) }, batch);
     res.json({ success: true, jobs, ...out });
