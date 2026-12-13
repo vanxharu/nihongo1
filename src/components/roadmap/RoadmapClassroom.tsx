@@ -5,6 +5,9 @@ import { dailyExercises, EXERCISE_TYPES, exerciseText } from '../../data/roadmap
 import { speakJapanese, stopJapaneseSpeech } from '../../utils/audio';
 import { showLearningFeedback } from '../../utils/learningMotion';
 import { rewardAnswer } from '../../utils/answerReward';
+import { HintButton } from '../shop/YenShop';
+import { HintNote } from '../shop/HintNote';
+import { canHint, hintEliminate } from '../../utils/hint';
 import './classroom.css';
 const sections = { 'moji-goi': '文字・語彙 · Từ vựng', bunpou: '文法 · Ngữ pháp', dokkai: '読解 · Đọc hiểu', choukai: '聴解 · Nghe hiểu' };
 export default function RoadmapClassroom({ level, day, storageKey, onComplete }: {
@@ -37,6 +40,8 @@ export default function RoadmapClassroom({ level, day, storageKey, onComplete }:
     const [audioFailed, setAudioFailed] = useState(false);
     const [audioMessage, setAudioMessage] = useState('');
     const [saveMessage, setSaveMessage] = useState('');
+    // Đáp án sai đã bị nút Gợi ý loại, theo câu (chỉ trong lần mở bài này).
+    const [hinted, setHinted] = useState<Record<string, number[]>>({});
     const audioRef = useRef<HTMLAudioElement>(null);
     const notified = useRef(false);
     const headingRef = useRef<HTMLHeadingElement>(null);
@@ -72,7 +77,9 @@ export default function RoadmapClassroom({ level, day, storageKey, onComplete }:
       {q.section === 'choukai' && <div className="exercise-listening"><Headphones size={22}/><div><b>Nghe trước khi chọn đáp án</b>{audioUrl && !audioFailed ? <audio key={q.id} ref={audioRef} controls preload="none" src={audioUrl} onError={() => setAudioFailed(true)}/> : q.audioScript ? <><p>Giọng đọc hệ thống từ bản chép của câu hỏi.</p><button onClick={replay}><Volume2 size={18}/>{playing ? 'Phát lại' : 'Nghe câu hỏi'}</button><button onClick={() => { stopJapaneseSpeech(); setPlaying(false); }}>Dừng</button></> : <p role="alert">Chưa tải được audio cho câu này.</p>}{audioMessage && <p role="alert">{audioMessage}</p>}</div></div>}
       {q.imageUrl && <img className="exercise-image" src={q.imageUrl} alt="Hình minh họa câu hỏi"/>}
       {q.imageSvg && !q.imageUrl && <img className="exercise-image" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(q.imageSvg)}`} alt="Hình minh họa câu hỏi"/>}
-      <p className="exercise-question" lang="ja">{q.question}</p><fieldset className="classroom-options"><legend className="sr-only">Chọn đáp án cho câu {index + 1}</legend>{q.options.map((option, i) => <button key={i} disabled={!!checked[q.id]} aria-pressed={answers[q.id] === i} className={checked[q.id] ? i === q.correctIndex ? 'answer-correct' : answers[q.id] === i ? 'answer-wrong' : '' : answers[q.id] === i ? 'answer-selected' : ''} onClick={() => setAnswers(old => ({ ...old, [q.id]: i }))}><span><b>{i + 1}.</b> {exerciseText(option)}</span>{checked[q.id] && i === q.correctIndex && <Check size={18}/>}</button>)}</fieldset>
+      <p className="exercise-question" lang="ja">{q.question}</p>{!checked[q.id] && canHint(q.options.length, hinted[q.id]) && <HintButton label="Gợi ý: loại 2 đáp án sai" className="classroom-hint" onUse={() => { const gone = hintEliminate(q.options.length, q.correctIndex, hinted[q.id] || []); setHinted(old => ({ ...old, [q.id]: gone })); setAnswers(old => { if (!gone.includes(old[q.id])) return old; const next = { ...old }; delete next[q.id]; return next; }); }} />}
+      {!checked[q.id] && <HintNote eliminated={hinted[q.id] || []} reasons={q.optionExplanations} className="classroom-hint-note" />}
+      <fieldset className="classroom-options"><legend className="sr-only">Chọn đáp án cho câu {index + 1}</legend>{q.options.map((option, i) => <button key={i} disabled={!!checked[q.id] || (hinted[q.id] || []).includes(i)} aria-pressed={answers[q.id] === i} className={checked[q.id] ? i === q.correctIndex ? 'answer-correct' : answers[q.id] === i ? 'answer-wrong' : '' : answers[q.id] === i ? 'answer-selected' : (hinted[q.id] || []).includes(i) ? 'answer-eliminated' : ''} onClick={() => setAnswers(old => ({ ...old, [q.id]: i }))}><span><b>{i + 1}.</b> {exerciseText(option)}</span>{checked[q.id] && i === q.correctIndex && <Check size={18}/>}</button>)}</fieldset>
       {checked[q.id] ? <div className={`exercise-feedback ${answers[q.id] === q.correctIndex ? 'answer-correct' : 'answer-wrong'}`} role="status"><b>{answers[q.id] === q.correctIndex ? <><Check size={20}/>Đúng rồi!</> : <><X size={20}/>Chưa đúng · Đáp án {q.correctIndex + 1}: {exerciseText(q.options[q.correctIndex])}</>}</b><p>{q.explanation || q.hint || ''}</p>{q.audioScript && <details><summary>Xem bản chép đoạn nghe</summary><p lang="ja">{exerciseText(q.audioScript)}</p></details>}{nextIndex() >= 0 ? <button className="classroom-primary" onClick={() => move(nextIndex())}>Tiếp tục</button> : index < questions.length - 1 && <button onClick={() => move(index + 1)}>Câu tiếp</button>}</div>
         : <button className="classroom-primary exercise-submit" disabled={!(q.id in answers)} onClick={check}>Kiểm tra</button>}
       {graded && <div className="exercise-results"><h3>Kết quả ngày {day}: {correct}/{questions.length}</h3><div className="exercise-section-results">{Object.entries(sections).map(([section, label]) => { const items = questions.filter(item => item.section === section); return items.length ? <p key={section}>{label}<b>{items.filter(item => answers[item.id] === item.correctIndex).length}/{items.length}</b></p> : null; })}</div><button onClick={() => { const wrong = questions.findIndex(item => answers[item.id] !== item.correctIndex); move(wrong >= 0 ? wrong : 0); }}>Xem lại câu sai</button><button onClick={() => { setAnswers({}); setChecked({}); move(0); }}><RotateCcw size={16}/>Làm lại cả bài</button></div>}

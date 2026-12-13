@@ -85,6 +85,8 @@ export interface PaperAttempt {
   questionId?: string;
   submitted: boolean;
   historySaved: boolean;
+  /** Đáp án đã bị nút Gợi ý loại, theo câu (chỉ số từ 0). */
+  hinted?: Record<string, number[]>;
 }
 export function newPaperAttempt(exam: N4PaperExam, mode: PaperMode = 'ALL'): PaperAttempt {
   const section = paperSections(exam, mode)[0] || exam.sections[0];
@@ -106,9 +108,14 @@ export function readPaperAttempt(exam: N4PaperExam, mode: PaperMode = 'ALL', sto
       const n = value.answers?.[q.id];
       if (Number.isInteger(n) && n >= 1 && n <= q.optionCount) answers[q.id] = n;
     }
+    const hinted: Record<string, number[]> = {};
+    for (const q of questions) {
+      const gone = value.hinted?.[q.id];
+      if (Array.isArray(gone)) { const ok = gone.filter((i: unknown) => Number.isInteger(i) && (i as number) >= 0 && (i as number) < q.optionCount && i !== q.correctOption - 1); if (ok.length) hinted[q.id] = ok; }
+    }
     const selectedSection = paperSections(exam, mode).some(s => s.id === value.selectedSection) ? value.selectedSection : base.selectedSection;
     const questionId = questions.some(q => q.id === value.questionId) ? value.questionId : questions.find(q => q.section === selectedSection)?.id;
-    return { ...base, id: value.id, answers, remainingSeconds: Number.isFinite(value.remainingSeconds) ? Math.max(0, Math.min(base.remainingSeconds, Math.floor(value.remainingSeconds))) : base.remainingSeconds, page: Number.isInteger(value.page) ? Math.max(1, Math.min(exam.pageCount, value.page)) : base.page, selectedSection, questionId, submitted: value.submitted === true, historySaved: value.historySaved === true };
+    return { ...base, id: value.id, answers, remainingSeconds: Number.isFinite(value.remainingSeconds) ? Math.max(0, Math.min(base.remainingSeconds, Math.floor(value.remainingSeconds))) : base.remainingSeconds, page: Number.isInteger(value.page) ? Math.max(1, Math.min(exam.pageCount, value.page)) : base.page, selectedSection, questionId, submitted: value.submitted === true, historySaved: value.historySaved === true, hinted };
   } catch { return null; }
 }
 export function writePaperAttempt(attempt: PaperAttempt, storage = browserStorage()) {
