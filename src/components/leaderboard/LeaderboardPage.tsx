@@ -4,13 +4,17 @@ import SlidingTabs from '../ui/SlidingTabs';
 import UserAvatar from '../UserAvatar';
 import type { UserProfile } from '../../types';
 import {
-  BOARD_TABS, BOARD_TAB_LABEL, lastSeenText, type BoardEntry, type BoardTab,
+  BOARD_TABS, BOARD_TAB_LABEL, lastSeenText, badgeIcon, badgeLabel, type BoardEntry, type BoardTab,
 } from '../../data/leaderboard';
+import { SHOP_ITEMS } from '../../data/shop';
+import { openShop } from '../shop/YenShop';
 
-interface Reward { kind: 'week' | 'month'; period: string; rank: number; points?: number; vipDays?: number; seen?: boolean }
+/** Thưởng của kỳ vừa chốt. Bản cũ (trước khi đổi sang đồ trang trí) có points / vipDays. */
+interface Reward { kind: 'week' | 'month'; period: string; rank: number; frame?: string; points?: number; vipDays?: number; seen?: boolean }
 interface BoardResponse {
   tab: BoardTab; period: string | null; endsAt: string | null;
-  rewards: { week: number[]; month: number[] };
+  /** Tên khung thưởng cho top 1/2/3 mỗi kỳ. */
+  rewards: { week: string[]; month: string[] };
   leaderboard: BoardEntry[];
   me: { score: number; rank: number | null; hidden: boolean; reward: Reward | null } | null;
 }
@@ -27,9 +31,8 @@ function countdown(endsAt: string | null) {
   return h >= 24 ? `còn ${Math.floor(h / 24)} ngày ${h % 24} giờ` : `còn ${h} giờ ${Math.floor((ms % 3_600_000) / 60_000)} phút`;
 }
 
-function rewardLine(tab: BoardTab, rewards: BoardResponse['rewards']) {
-  if (tab === 'week') return `Top 1-3 cuối tuần nhận ${rewards.week.join('/')} EXP`;
-  if (tab === 'month') return `Top 1-3 cuối tháng nhận ${rewards.month.join('/')} ngày VIP`;
+function rewardLine(tab: BoardTab) {
+  if (tab === 'week' || tab === 'month') return `Top 1-3 cuối ${tab === 'week' ? 'tuần' : 'tháng'} nhận khung avatar vàng/bạc/đồng${tab === 'month' ? ' có viền sáng' : ''} và huy hiệu, giữ mãi`;
   return 'Top 1-3 có huy hiệu vàng, bạc, đồng';
 }
 
@@ -72,7 +75,7 @@ export default function LeaderboardPage({ userProfile, onOpenAuth }: { userProfi
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black flex items-center gap-2"><Medal className="w-6 h-6 text-yellow-400" /> Bảng xếp hạng</h1>
-          <p className="text-sm text-[color:var(--ui-muted)]">{rewardLine(tab, data?.rewards || { week: [500, 300, 200], month: [7, 5, 3] })}{data?.endsAt ? ` · ${countdown(data.endsAt)}` : ''}</p>
+          <p className="text-sm text-[color:var(--ui-muted)]">{rewardLine(tab)}{data?.endsAt ? ` · ${countdown(data.endsAt)}` : ''}</p>
         </div>
         <SlidingTabs<BoardTab> id="leaderboard" value={tab} onChange={setTab} items={BOARD_TABS.map(t => [t, BOARD_TAB_LABEL[t]] as [BoardTab, string])} />
       </header>
@@ -82,7 +85,9 @@ export default function LeaderboardPage({ userProfile, onOpenAuth }: { userProfi
           <Gift className="w-6 h-6 text-yellow-500 shrink-0" />
           <div className="flex-1 text-sm">
             <p className="font-bold">Chúc mừng! Bạn đạt hạng {reward.rank} {reward.kind === 'week' ? 'tuần' : 'tháng'} {reward.period}.</p>
-            <p className="text-[color:var(--ui-muted)]">{reward.points ? `Đã cộng ${fmt(reward.points)} EXP vào tài khoản.` : `Đã cộng ${reward.vipDays} ngày VIP.`}</p>
+            <p className="text-[color:var(--ui-muted)]">{reward.frame
+              ? <>Bạn nhận khung avatar <b>{SHOP_ITEMS.find(i => i.id === reward.frame)?.name}</b> và huy hiệu <b>{badgeIcon(reward.rank)} {badgeLabel(reward)}</b> (xem ở trang Cá nhân). <button type="button" onClick={openShop} className="font-bold underline text-[color:var(--ui-accent)]">Đổi khung</button></>
+              : reward.points ? `Đã cộng ${fmt(reward.points)} EXP vào tài khoản.` : `Đã cộng ${reward.vipDays} ngày VIP.`}</p>
           </div>
           <button type="button" onClick={dismissReward} className="text-xs font-bold px-3 py-1.5 rounded-full bg-[color:var(--ui-accent)] text-[color:var(--ui-on-primary)]">Tuyệt!</button>
         </div>
@@ -106,11 +111,12 @@ export default function LeaderboardPage({ userProfile, onOpenAuth }: { userProfi
           return (
             <li key={e.id} className={`flex items-center gap-3 p-3 rounded-2xl border ${mine ? 'border-[color:var(--ui-accent)] bg-[color:var(--ui-tint)]' : 'border-[color:var(--ui-line)] bg-[color:var(--ui-surface)]'} ${e.rank <= 3 ? 'shadow-sm' : ''}`}>
               <span className="w-8 text-center font-black text-lg shrink-0">{e.rank <= 3 ? MEDAL[e.rank - 1] : e.rank}</span>
-              <UserAvatar avatar={e.avatar} name={e.name} className="w-10 h-10 rounded-full bg-[color:var(--ui-soft)]" fallbackEmoji="🎓" />
+              <UserAvatar avatar={e.avatar} name={e.name} className={`w-10 h-10 rounded-full bg-[color:var(--ui-soft)] shrink-0 ${e.frame ? `lb-frame-${e.frame}` : ''}`} fallbackEmoji="🎓" />
               <div className="flex-1 min-w-0">
                 <p className="font-bold truncate flex items-center gap-1.5">
                   {e.name}{mine && <span className="text-xs text-[color:var(--ui-accent)]">(bạn)</span>}
                   {e.isVip && <Crown className="w-4 h-4 text-amber-400 shrink-0" aria-label="VIP" />}
+                  {!!e.badges && <span className="text-[11px] font-bold shrink-0 text-yellow-700 dark:text-yellow-300" title={`${e.badges} huy hiệu bảng xếp hạng`} aria-label={`${e.badges} huy hiệu bảng xếp hạng`}>🏅{e.badges > 1 ? `×${e.badges}` : ''}</span>}
                 </p>
                 <p className="text-xs text-[color:var(--ui-muted)] truncate">
                   {e.level}

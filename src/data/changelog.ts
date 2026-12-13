@@ -9,6 +9,7 @@ export const CHANGE_KIND: Record<ChangeKind, { label: string; color: string }> =
 };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-14', kind: 'better', text: 'Thưởng top bảng xếp hạng tuần/tháng đổi thành khung avatar riêng và huy hiệu (không còn cộng EXP hay ngày VIP)', path: '/xep-hang' },
   { date: '2026-12-14', kind: 'new', text: 'Màn chúc mừng toàn màn hình mỗi khi bạn lên level mới' },
   { date: '2026-12-14', kind: 'new', text: 'Bảng tin tự đăng vinh danh top học viên tuần/tháng và khuyến mãi định kỳ' },
   { date: '2026-12-13', kind: 'new', text: 'Trang chủ mới: bảng tin, nhật ký học của bạn và nhật ký cập nhật app' },

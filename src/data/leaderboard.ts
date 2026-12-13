@@ -2,14 +2,40 @@
 export const BOARD_TABS = ['week', 'month', 'total', 'streak'] as const;
 export type BoardTab = typeof BOARD_TABS[number];
 export const BOARD_TAB_LABEL: Record<BoardTab, string> = { week: 'Tuần', month: 'Tháng', total: 'Tổng EXP', streak: 'Streak' };
-/** Thưởng cuối tuần cho top 1/2/3: EXP (tiêu ở cửa hàng). */
-export const WEEK_REWARD_POINTS = [500, 300, 200];
-/** Thưởng cuối tháng cho top 1/2/3: số ngày VIP được cộng thêm. */
-export const MONTH_REWARD_VIP_DAYS = [7, 5, 3];
+export type RewardKind = 'week' | 'month';
+/**
+ * Thưởng top 1/2/3 cuối kỳ: chỉ đồ trang trí, không cộng EXP hay ngày VIP.
+ * Mỗi hạng nhận một khung avatar riêng (không bán ở cửa hàng, giữ mãi) và một huy hiệu ghi hạng + kỳ.
+ */
+export const RANK_REWARD_FRAMES: Record<RewardKind, string[]> = {
+  week: ['frame_week_1', 'frame_week_2', 'frame_week_3'],
+  month: ['frame_month_1', 'frame_month_2', 'frame_month_3'],
+};
+export const RANK_TITLE = ['Quán quân', 'Á quân', 'Hạng 3'];
+/** Huy hiệu xếp hạng, lưu vĩnh viễn trong app_users.rankBadges. */
+export type RankBadge = { kind: RewardKind; period: string; rank: number };
+/** "2026-W50" → "tuần 50/2026", "2026-12" → "tháng 12/2026". */
+export function periodLabel(kind: RewardKind, period: string) {
+  const [y, rest = ''] = period.split('-');
+  return kind === 'week' ? `tuần ${Number(rest.replace('W', ''))}/${y}` : `tháng ${Number(rest)}/${y}`;
+}
+export const badgeIcon = (rank: number) => ['🥇', '🥈', '🥉'][rank - 1] || '🏅';
+export const badgeLabel = (b: RankBadge) => `${RANK_TITLE[b.rank - 1] || `Hạng ${b.rank}`} ${periodLabel(b.kind, b.period)}`;
+/** Huy hiệu hợp lệ, mới nhất trước (máy chủ thêm vào cuối danh sách khi phát thưởng). */
+export function sortBadges(list: unknown): RankBadge[] {
+  if (!Array.isArray(list)) return [];
+  return list.filter((b: any) => b && (b.kind === 'week' || b.kind === 'month') && typeof b.period === 'string' && [1, 2, 3].includes(Number(b.rank)))
+    .map((b: any) => ({ kind: b.kind, period: b.period, rank: Number(b.rank) }))
+    .reverse();
+}
 
 export interface BoardEntry {
   id: string; rank: number; name: string; avatar: string; level: string;
   score: number; xp: number; streak: number; isVip: boolean; lastSeenAt: string | null; badge?: string;
+  /** Khung avatar đang dùng (id trong SHOP_ITEMS), để người khác cũng thấy. */
+  frame?: string;
+  /** Số huy hiệu xếp hạng đã có. */
+  badges?: number;
 }
 
 /** Tên công khai: tài khoản chưa đặt tên (tên = phần trước @ của email) được che, không bao giờ lộ email. */

@@ -52,11 +52,18 @@ html[data-theme] #app-root-container .brand-hanko span{color:#fffaf4!important}
 ::-webkit-scrollbar-track{background:var(--ui-canvas)}::-webkit-scrollbar-thumb{background:var(--ui-line)}
 @media(prefers-reduced-motion:reduce){#app-main-view .karaoke-char{background:none;color:var(--ui-ink)}#app-main-view .karaoke-char.is-spoken{color:var(--ui-primary)}}
 /* Đồ trang trí mua bằng Yên (src/data/shop.ts): khung avatar, màu nhấn, phụ kiện Poko. */
-html[data-frame=frame_sakura] .my-avatar,.yen-preview-frame_sakura>div:first-child{box-shadow:0 0 0 2px #fff,0 0 0 4px #f4a6c0!important;border-radius:9999px}
-html[data-frame=frame_matcha] .my-avatar,.yen-preview-frame_matcha>div:first-child{box-shadow:0 0 0 2px #fff,0 0 0 4px #7fb069!important;border-radius:9999px}
-html[data-frame=frame_night] .my-avatar,.yen-preview-frame_night>div:first-child{box-shadow:0 0 0 3px #312e81,0 0 10px 3px #818cf8!important;border-radius:9999px}
-html[data-frame=frame_fire] .my-avatar,.yen-preview-frame_fire>div:first-child{box-shadow:0 0 0 3px #f97316,0 0 12px 2px #fbbf24!important;border-radius:9999px}
-html[data-frame=frame_gold] .my-avatar,.yen-preview-frame_gold>div:first-child{box-shadow:0 0 0 2px #fde68a,0 0 0 4px #d4a017,0 0 12px 2px #facc15aa!important;border-radius:9999px}
+html[data-frame=frame_sakura] .my-avatar,.lb-frame-frame_sakura,.yen-preview-frame_sakura>div:first-child{box-shadow:0 0 0 2px #fff,0 0 0 4px #f4a6c0!important;border-radius:9999px}
+html[data-frame=frame_matcha] .my-avatar,.lb-frame-frame_matcha,.yen-preview-frame_matcha>div:first-child{box-shadow:0 0 0 2px #fff,0 0 0 4px #7fb069!important;border-radius:9999px}
+html[data-frame=frame_night] .my-avatar,.lb-frame-frame_night,.yen-preview-frame_night>div:first-child{box-shadow:0 0 0 3px #312e81,0 0 10px 3px #818cf8!important;border-radius:9999px}
+html[data-frame=frame_fire] .my-avatar,.lb-frame-frame_fire,.yen-preview-frame_fire>div:first-child{box-shadow:0 0 0 3px #f97316,0 0 12px 2px #fbbf24!important;border-radius:9999px}
+html[data-frame=frame_gold] .my-avatar,.lb-frame-frame_gold,.yen-preview-frame_gold>div:first-child{box-shadow:0 0 0 2px #fde68a,0 0 0 4px #d4a017,0 0 12px 2px #facc15aa!important;border-radius:9999px}
+/* Khung thưởng bảng xếp hạng (không bán): vàng/bạc/đồng; khung tháng có thêm vòng sáng. */
+html[data-frame=frame_week_1] .my-avatar,.lb-frame-frame_week_1,.yen-preview-frame_week_1>div:first-child{box-shadow:0 0 0 2px #fff7d6,0 0 0 4px #e0a800!important;border-radius:9999px}
+html[data-frame=frame_week_2] .my-avatar,.lb-frame-frame_week_2,.yen-preview-frame_week_2>div:first-child{box-shadow:0 0 0 2px #f8fafc,0 0 0 4px #a3acb9!important;border-radius:9999px}
+html[data-frame=frame_week_3] .my-avatar,.lb-frame-frame_week_3,.yen-preview-frame_week_3>div:first-child{box-shadow:0 0 0 2px #fdeee0,0 0 0 4px #c27a3a!important;border-radius:9999px}
+html[data-frame=frame_month_1] .my-avatar,.lb-frame-frame_month_1,.yen-preview-frame_month_1>div:first-child{box-shadow:0 0 0 2px #fff7d6,0 0 0 4px #e0a800,0 0 0 6px #fde68a,0 0 16px 4px #facc15cc!important;border-radius:9999px}
+html[data-frame=frame_month_2] .my-avatar,.lb-frame-frame_month_2,.yen-preview-frame_month_2>div:first-child{box-shadow:0 0 0 2px #f8fafc,0 0 0 4px #94a3b8,0 0 0 6px #e2e8f0,0 0 14px 3px #cbd5e1cc!important;border-radius:9999px}
+html[data-frame=frame_month_3] .my-avatar,.lb-frame-frame_month_3,.yen-preview-frame_month_3>div:first-child{box-shadow:0 0 0 2px #fdeee0,0 0 0 4px #b8692e,0 0 0 6px #f3c9a0,0 0 14px 3px #e8a46acc!important;border-radius:9999px}
 html[data-accent=accent_matcha]{--ui-primary:#4f8a3c;--ui-tint:#e6f1df}
 html[data-accent=accent_ocean]{--ui-primary:#2f6fa8;--ui-tint:#e2edf7}
 html[data-accent=accent_fuji]{--ui-primary:#8a5cc2;--ui-tint:#efe6f8}

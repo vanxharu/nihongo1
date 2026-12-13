@@ -527,6 +527,8 @@ export interface UserProfile {
   sentenceSrs?: import('./utils/dailyReview').SentenceSrsMap; // lịch SRS câu luyện dịch
   dailyReviewCount?: number; // số câu ôn mỗi ngày ở trang chủ (5–50, mặc định 10)
   unlockedBadges?: string[];
+  /** Huy hiệu bảng xếp hạng (top 1-3 tuần/tháng), máy chủ thêm khi phát thưởng. */
+  rankBadges?: import('./data/leaderboard').RankBadge[];
   role?: UserRole;
   isVip?: boolean;
   vipUntil?: string; // ISO; '9999-12-31…' = trọn đời; không có = VIP cũ do admin bật (vĩnh viễn)

@@ -145,6 +145,14 @@ export default function YenShop() {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {SHOP_ITEMS.filter(i => i.kind === tab).map(item => {
             const has = owned.includes(item.id), on = equipped[tab] === item.id;
+            // Khung thưởng bảng xếp hạng: không bán, chưa có thì hiện khóa kèm cách nhận.
+            if (item.reward && !has) return (
+              <div key={item.id} className={`yen-preview-${item.id} p-2 rounded-xl text-center space-y-1 opacity-60`} style={{ background: 'var(--ui-soft)', border: '2px solid transparent' }} title={`Không bán: dành cho ${item.reward} trên bảng xếp hạng`}>
+                <div className="text-2xl">{item.icon}</div>
+                <div className="text-[11px] font-bold truncate">{item.name}</div>
+                <div className="px-2 py-1 text-[11px] font-bold" style={{ color: 'var(--ui-muted)' }}>🔒 {item.reward}</div>
+              </div>
+            );
             return (
               <div key={item.id} className={`yen-preview-${item.id} p-2 rounded-xl text-center space-y-1`}
                 style={{ background: 'var(--ui-soft)', border: `2px solid ${on ? 'var(--ui-primary)' : 'transparent'}` }}>

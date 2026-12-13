@@ -93932,6 +93932,7 @@ function applyPurchase(user, itemId, pay = "xp", rate = 170) {
   if (!item) return { error: "M\xF3n n\xE0y kh\xF4ng c\xF3 trong c\u1EEDa h\xE0ng." };
   const owned = Array.isArray(user.ownedItems) ? user.ownedItems : [];
   if (["frame", "accent", "shiba"].includes(item.kind) && owned.includes(item.id)) return { error: "B\u1EA1n \u0111\xE3 c\xF3 m\xF3n n\xE0y." };
+  if (item.reward) return { error: `Khung n\xE0y kh\xF4ng b\xE1n, ch\u1EC9 d\xE0nh cho ${item.reward} tr\xEAn b\u1EA3ng x\u1EBFp h\u1EA1ng.` };
   let pricePatch;
   if (pay === "yen") {
     const price = itemYen(item, rate), coins = Number(user.coins) || 0;
@@ -93985,6 +93986,13 @@ var init_shop = __esm({
       { id: "frame_night", name: "Khung \u0110\xEAm sao", xp: null, vnd: 1e4, kind: "frame", icon: "\u{1F319}" },
       { id: "frame_fire", name: "Khung L\u1EEDa chu\u1ED7i", xp: null, vnd: 1e4, kind: "frame", icon: "\u{1F525}" },
       { id: "frame_gold", name: "Khung V\xE0ng", xp: null, vnd: 15e3, kind: "frame", icon: "\u{1F451}" },
+      // Khung thưởng bảng xếp hạng (không bán, xem RANK_REWARD_FRAMES)
+      { id: "frame_week_1", name: "Qu\xE1n qu\xE2n tu\u1EA7n", xp: null, vnd: null, kind: "frame", icon: "\u{1F947}", reward: "Top 1 tu\u1EA7n" },
+      { id: "frame_week_2", name: "\xC1 qu\xE2n tu\u1EA7n", xp: null, vnd: null, kind: "frame", icon: "\u{1F948}", reward: "Top 2 tu\u1EA7n" },
+      { id: "frame_week_3", name: "H\u1EA1ng 3 tu\u1EA7n", xp: null, vnd: null, kind: "frame", icon: "\u{1F949}", reward: "Top 3 tu\u1EA7n" },
+      { id: "frame_month_1", name: "Qu\xE1n qu\xE2n th\xE1ng", xp: null, vnd: null, kind: "frame", icon: "\u{1F3C6}", reward: "Top 1 th\xE1ng" },
+      { id: "frame_month_2", name: "\xC1 qu\xE2n th\xE1ng", xp: null, vnd: null, kind: "frame", icon: "\u{1F3C6}", reward: "Top 2 th\xE1ng" },
+      { id: "frame_month_3", name: "H\u1EA1ng 3 th\xE1ng", xp: null, vnd: null, kind: "frame", icon: "\u{1F3C6}", reward: "Top 3 th\xE1ng" },
       // Màu nhấn toàn app
       { id: "accent_matcha", name: "M\xE0u Matcha", xp: null, vnd: 1e4, kind: "accent", icon: "\u{1F7E9}" },
       { id: "accent_ocean", name: "M\xE0u Bi\u1EC3n", xp: null, vnd: 1e4, kind: "accent", icon: "\u{1F7E6}" },
@@ -97516,14 +97524,21 @@ init_firebaseStore();
 init_auth();
 init_streak();
 init_progressGuard();
-init_vip();
+init_shop();
 init_activity();
 init_activityFeed();
 
 // src/data/leaderboard.ts
 var BOARD_TABS = ["week", "month", "total", "streak"];
-var WEEK_REWARD_POINTS = [500, 300, 200];
-var MONTH_REWARD_VIP_DAYS = [7, 5, 3];
+var RANK_REWARD_FRAMES = {
+  week: ["frame_week_1", "frame_week_2", "frame_week_3"],
+  month: ["frame_month_1", "frame_month_2", "frame_month_3"]
+};
+var RANK_TITLE = ["Qu\xE1n qu\xE2n", "\xC1 qu\xE2n", "H\u1EA1ng 3"];
+function periodLabel(kind, period) {
+  const [y, rest = ""] = period.split("-");
+  return kind === "week" ? `tu\u1EA7n ${Number(rest.replace("W", ""))}/${y}` : `th\xE1ng ${Number(rest)}/${y}`;
+}
 function publicName(u) {
   const name = typeof u.name === "string" ? u.name.trim() : "";
   const local = typeof u.email === "string" ? u.email.split("@")[0] : "";
@@ -97535,7 +97550,8 @@ function publicName(u) {
 var users5 = () => firebaseDb().collection("app_users");
 var FIRST_WEEK = "2026-W50";
 var FIRST_MONTH = "2026-12";
-var rewardText = (kind, rank) => kind === "week" ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ng\xE0y VIP`;
+var frameName = (id) => SHOP_ITEMS.find((i) => i.id === id)?.name || id;
+var rewardText = (kind, rank, period) => `khung "${frameName(RANK_REWARD_FRAMES[kind][rank - 1])}" + huy hi\u1EC7u ${RANK_TITLE[rank - 1]}${period ? ` ${periodLabel(kind, period)}` : ` ${kind === "week" ? "tu\u1EA7n" : "th\xE1ng"}`}`;
 function settledLines(settled) {
   const out = {};
   for (const p of settled) {
@@ -97545,7 +97561,7 @@ function settledLines(settled) {
   return out;
 }
 var TOP = 50;
-var FIELDS = ["uid", "email", "name", "avatar", "targetLevel", "xp", "streak", "isVip", "wxp", "mxp", "lastStudyDay", "lastSeenAt", "hideFromLeaderboard"];
+var FIELDS = ["uid", "email", "name", "avatar", "targetLevel", "xp", "streak", "isVip", "wxp", "mxp", "lastStudyDay", "lastSeenAt", "hideFromLeaderboard", "equipped", "rankBadges"];
 function boardField(tab, day = vnDate()) {
   if (tab === "week") return new import_firestore6.FieldPath("wxp", weekKey(day));
   if (tab === "month") return new import_firestore6.FieldPath("mxp", monthKey(day));
@@ -97574,7 +97590,9 @@ var toEntry = (u, tab, day, rank, champions) => ({
   streak: liveStreak(u, day),
   isVip: !!u.isVip,
   lastSeenAt: u.lastSeenAt || null,
-  ...champions[u.uid] && { badge: champions[u.uid] }
+  ...champions[u.uid] && { badge: champions[u.uid] },
+  ...typeof u.equipped?.frame === "string" && { frame: u.equipped.frame },
+  ...Array.isArray(u.rankBadges) && u.rankBadges.length && { badges: u.rankBadges.length }
 });
 var listAvatar = (u) => typeof u.avatar === "string" && u.avatar.startsWith("data:image/") ? `/api/leaderboard/avatar/${encodeURIComponent(u.uid)}` : u.avatar || "\u{1F393}";
 async function lastChampions(day) {
@@ -97583,8 +97601,7 @@ async function lastChampions(day) {
     firebaseDb().collection("leaderboard_rewards").doc(`month-${previousMonthKey(day)}`),
     firebaseDb().collection("leaderboard_rewards").doc(`week-${previousWeekKey(day)}`)
   ).catch(() => []);
-  const label = ["Qu\xE1n qu\xE2n", "\xC1 qu\xE2n", "H\u1EA1ng 3"];
-  for (const doc3 of docs) for (const w of doc3.data()?.winners || []) out[w.uid] = `${label[w.rank - 1]} ${doc3.id.startsWith("week") ? "tu\u1EA7n tr\u01B0\u1EDBc" : "th\xE1ng tr\u01B0\u1EDBc"}`;
+  for (const doc3 of docs) for (const w of doc3.data()?.winners || []) out[w.uid] = `${RANK_TITLE[w.rank - 1]} ${doc3.id.startsWith("week") ? "tu\u1EA7n tr\u01B0\u1EDBc" : "th\xE1ng tr\u01B0\u1EDBc"}`;
   return out;
 }
 var cache4 = /* @__PURE__ */ new Map();
@@ -97605,7 +97622,7 @@ async function settleLeaderboardRewards(today = vnDate()) {
     const ref = firebaseDb().collection("leaderboard_rewards").doc(`${kind}-${period}`);
     if ((await ref.get()).exists) continue;
     const dayInPeriod = kind === "week" ? addDays(today, -7) : addDays(`${monthKey(today)}-01`, -1);
-    const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || "", reward: rewardText(kind, i + 1) }));
+    const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || "", reward: rewardText(kind, i + 1, period) }));
     const claimed = await firebaseDb().runTransaction(async (tx) => {
       if ((await tx.get(ref)).exists) return false;
       const snaps = await Promise.all(winners.map((w) => tx.get(users5().doc(w.uid))));
@@ -97614,14 +97631,13 @@ async function settleLeaderboardRewards(today = vnDate()) {
         const u = s.data();
         if (!u) return;
         const w = winners[i];
-        const reward = kind === "week" ? { points: WEEK_REWARD_POINTS[w.rank - 1] } : { vipDays: MONTH_REWARD_VIP_DAYS[w.rank - 1] };
-        const patch = { rankReward: { kind, period, rank: w.rank, ...reward, at: (/* @__PURE__ */ new Date()).toISOString(), seen: false } };
-        if ("points" in reward) patch.xp = Math.min(1e7, (Number(u.xp) || 0) + reward.points);
-        else if (u.vipUntil !== LIFETIME || !u.isVip) {
-          patch.vipUntil = extendVip(u, reward.vipDays);
-          patch.isVip = true;
-          patch.vipNotified = null;
-        }
+        const frame = RANK_REWARD_FRAMES[kind][w.rank - 1];
+        const patch = {
+          rankReward: { kind, period, rank: w.rank, frame, at: (/* @__PURE__ */ new Date()).toISOString(), seen: false },
+          ownedItems: import_firestore6.FieldValue.arrayUnion(frame),
+          rankBadges: import_firestore6.FieldValue.arrayUnion({ kind, period, rank: w.rank })
+        };
+        if (!u.equipped?.frame) patch["equipped.frame"] = frame;
         tx.update(s.ref, patch);
       });
       return true;
@@ -97680,7 +97696,7 @@ function registerLeaderboard(app2) {
       }
       const period = tab === "week" ? weekKey(day) : tab === "month" ? monthKey(day) : null;
       res.setHeader("Cache-Control", "no-store");
-      res.json({ success: true, tab, period, endsAt: periodEnd(tab, day), rewards: { week: WEEK_REWARD_POINTS, month: MONTH_REWARD_VIP_DAYS }, leaderboard: board, me });
+      res.json({ success: true, tab, period, endsAt: periodEnd(tab, day), rewards: { week: RANK_REWARD_FRAMES.week.map(frameName), month: RANK_REWARD_FRAMES.month.map(frameName) }, leaderboard: board, me });
     } catch (e) {
       console.error("[leaderboard]", String(e?.message || e).slice(0, 200));
       res.status(503).json({ success: false, error: "Ch\u01B0a t\u1EA3i \u0111\u01B0\u1EE3c b\u1EA3ng x\u1EBFp h\u1EA1ng, h\xE3y th\u1EED l\u1EA1i." });
@@ -97820,8 +97836,9 @@ init_vip();
 
 // src/data/changelog.ts
 var CHANGELOG = [
-  { date: "2026-12-13", kind: "new", text: "B\u1EA3ng tin t\u1EF1 \u0111\u0103ng vinh danh top h\u1ECDc vi\xEAn tu\u1EA7n/th\xE1ng v\xE0 khuy\u1EBFn m\xE3i \u0111\u1ECBnh k\u1EF3" },
+  { date: "2026-12-14", kind: "better", text: "Th\u01B0\u1EDFng top b\u1EA3ng x\u1EBFp h\u1EA1ng tu\u1EA7n/th\xE1ng \u0111\u1ED5i th\xE0nh khung avatar ri\xEAng v\xE0 huy hi\u1EC7u (kh\xF4ng c\xF2n c\u1ED9ng EXP hay ng\xE0y VIP)", path: "/xep-hang" },
   { date: "2026-12-14", kind: "new", text: "M\xE0n ch\xFAc m\u1EEBng to\xE0n m\xE0n h\xECnh m\u1ED7i khi b\u1EA1n l\xEAn level m\u1EDBi" },
+  { date: "2026-12-14", kind: "new", text: "B\u1EA3ng tin t\u1EF1 \u0111\u0103ng vinh danh top h\u1ECDc vi\xEAn tu\u1EA7n/th\xE1ng v\xE0 khuy\u1EBFn m\xE3i \u0111\u1ECBnh k\u1EF3" },
   { date: "2026-12-13", kind: "new", text: "Trang ch\u1EE7 m\u1EDBi: b\u1EA3ng tin, nh\u1EADt k\xFD h\u1ECDc c\u1EE7a b\u1EA1n v\xE0 nh\u1EADt k\xFD c\u1EADp nh\u1EADt app" },
   { date: "2026-12-13", kind: "better", text: 'S\u1ED5 tay t\u1EEB v\u1EF1ng g\u1ED9p ph\u1EA7n "C\u1EE7a t\xF4i" th\xE0nh m\u1ED9t trang hai tab', path: "/so-tay" },
   { date: "2026-12-13", kind: "new", text: "\u0110\u1EBFm ng\u01B0\u1EE3c \u0111\u1EE3t gi\u1EA3m gi\xE1 VIP v\xE0 s\u1ED1 su\u1EA5t coupon c\xF2n l\u1EA1i", path: "/nang-cap" },
@@ -98927,7 +98944,7 @@ init_vip();
 var GIFT_LIMITS = { yen: 1e5, exp: 1e6, vipDays: 3650, hints: MAX_HINTS, freezes: 10 };
 var MAX_GIFT_FREEZES = 10;
 var MAX_GIFT_MESSAGE = 500;
-var GIFTABLE_ITEMS = SHOP_ITEMS.filter((i) => i.kind === "frame" || i.kind === "accent" || i.kind === "shiba");
+var GIFTABLE_ITEMS = SHOP_ITEMS.filter((i) => !i.reward && (i.kind === "frame" || i.kind === "accent" || i.kind === "shiba"));
 var count = (v, max) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0;
