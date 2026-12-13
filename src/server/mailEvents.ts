@@ -1,3 +1,4 @@
+import { settleLeaderboardRewards } from './leaderboard';
 import crypto from 'node:crypto';
 import type { Express } from 'express';
 import { firebaseDb } from './firebaseStore';
@@ -377,6 +378,9 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     // Đợt đến giờ + đợt hôm nay chưa gửi xong (lượt trước hết 50 giây) → chạy tiếp cho đủ học viên.
     const jobs = [...new Set([...dueJobs(await getMailSchedule(), new Date()), ...(await pendingJobs(day))])];
     const out: Record<string, unknown> = {};
+    // Phát thưởng top tuần/tháng vừa kết thúc (chỉ chạy thật một lần mỗi kỳ).
+    try { const settled = await settleLeaderboardRewards(); if (settled.length) { out.leaderboard = settled; await notifyAdmin('🏆 Đã phát thưởng bảng xếp hạng', { 'Kỳ': settled.join(', ') }); } }
+    catch (e: any) { out.leaderboard = { error: String(e?.message || e).slice(0, 120) }; }
     const batch = new MailBatch(), ran: string[] = [], crashed: Record<string, string> = {};
     let left = false;
     for (const job of jobs) {

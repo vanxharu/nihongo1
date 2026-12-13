@@ -32,7 +32,7 @@ const SupportChat = lazyWithRetry(() => import('./components/SupportChat'));
 const VocabularyPractice = lazyWithRetry(() => import('./components/VocabularyPractice'));
 import NotFoundPage from './components/NotFoundPage';
 import { BRAND_NAME } from './constants/brand';
-import { getTabFromPathname, TAB_TO_ROUTE_MAP, getRoutePageTitle } from './routes/routesConfig';
+import { getTabFromPathname, TAB_TO_ROUTE_MAP, getRoutePageTitle, NON_RESUMABLE_TABS } from './routes/routesConfig';
 import { isPublicPath, publicPageDescription, publicPageTitle } from './routes/publicRoutes';
 
 import AdminRoute from './components/AdminRoute';
@@ -54,10 +54,12 @@ const TranslatePractice = lazyWithRetry(() => import('./components/translate/Tra
 const KeigoPage = lazyWithRetry(() => import('./components/keigo/KeigoPage'));
 const UpgradePage = lazyWithRetry(() => import('./components/upgrade/UpgradePage'));
 const TopupPage = lazyWithRetry(() => import('./components/upgrade/TopupPage'));
+const AffiliatePage = lazyWithRetry(() => import('./components/upgrade/AffiliatePage'));
 import { VipGate } from './components/upgrade/VipGate';
 const GrammarPractice = lazyWithRetry(() => import('./components/GrammarPractice'));
 const JlptRoadmapView = lazyWithRetry(() => import('./components/roadmap/JlptRoadmapView'));
 const AchievementsView = lazyWithRetry(() => import('./components/achievements/AchievementsView'));
+const LeaderboardPage = lazyWithRetry(() => import('./components/leaderboard/LeaderboardPage'));
 const MobilePracticeHub = lazyWithRetry(() => import('./components/mobile/MobilePracticeHub'));
 const MobileProfileView = lazyWithRetry(() => import('./components/mobile/MobileProfileView'));
 const JlptWordDetailModal = lazyWithRetry(() => import('./components/JlptWordDetailModal')); // kéo theo Tango N4: chỉ nạp khi mở tra từ
@@ -372,7 +374,7 @@ export default function App() {
     const targetRoute = TAB_TO_ROUTE_MAP[newTab] || '/';
     navigate(targetRoute);
 
-    if (user) {
+    if (user && !NON_RESUMABLE_TABS.has(newTab)) {
       const updatedPos = {
         ...(activeProfile.lastPosition || {}),
         tab: newTab,
@@ -399,7 +401,7 @@ export default function App() {
     }
 
     const pos = activeProfile.lastPosition;
-    if (pos.tab && TAB_TO_ROUTE_MAP[pos.tab]) {
+    if (pos.tab && TAB_TO_ROUTE_MAP[pos.tab] && !NON_RESUMABLE_TABS.has(pos.tab)) {
       const targetPath = TAB_TO_ROUTE_MAP[pos.tab];
       if (targetPath !== '/') {
         navigate(targetPath, { replace: true });
@@ -791,14 +793,15 @@ export default function App() {
         } 
       />
 
-      {/* 14. Tiến độ đã gộp vào Luyện tập (/) */}
-      <Route path="/xep-hang" element={<Navigate to="/" replace />} />
+      {/* 14. Bảng xếp hạng */}
+      <Route path="/xep-hang" element={<LeaderboardPage userProfile={activeProfile} onOpenAuth={() => setIsAuthModalOpen(true)} />} />
 
       {/* 15. Từ điển Jisho */}
       <Route path="/tu-dien" element={<DictionaryLookup />} />
       <Route path="/shadowing" element={<VipGate feature="Shadowing"><ShadowingHub onStudyReward={handleStudyXp} /></VipGate>} />
       <Route path="/nang-cap" element={<UpgradePage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
       <Route path="/nap-tien" element={<TopupPage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
+      <Route path="/gioi-thieu" element={<AffiliatePage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
       <Route path="/nghe-chep" element={<DictationPage onStudyReward={handleStudyXp} />} />
       <Route path="/luyen-dich" element={<TranslatePractice userProfile={activeProfile} updateProfile={updateProfile} />} />
       <Route path="/kinh-ngu" element={<KeigoPage userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} />} />
