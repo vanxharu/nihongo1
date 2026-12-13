@@ -32,7 +32,7 @@ const SupportChat = lazyWithRetry(() => import('./components/SupportChat'));
 const VocabularyPractice = lazyWithRetry(() => import('./components/VocabularyPractice'));
 import NotFoundPage from './components/NotFoundPage';
 import { BRAND_NAME } from './constants/brand';
-import { getTabFromPathname, TAB_TO_ROUTE_MAP, getRoutePageTitle } from './routes/routesConfig';
+import { getTabFromPathname, TAB_TO_ROUTE_MAP, getRoutePageTitle, NON_RESUMABLE_TABS } from './routes/routesConfig';
 import { isPublicPath, publicPageDescription, publicPageTitle } from './routes/publicRoutes';
 
 import AdminRoute from './components/AdminRoute';
@@ -373,7 +373,7 @@ export default function App() {
     const targetRoute = TAB_TO_ROUTE_MAP[newTab] || '/';
     navigate(targetRoute);
 
-    if (user) {
+    if (user && !NON_RESUMABLE_TABS.has(newTab)) {
       const updatedPos = {
         ...(activeProfile.lastPosition || {}),
         tab: newTab,
@@ -400,7 +400,7 @@ export default function App() {
     }
 
     const pos = activeProfile.lastPosition;
-    if (pos.tab && TAB_TO_ROUTE_MAP[pos.tab]) {
+    if (pos.tab && TAB_TO_ROUTE_MAP[pos.tab] && !NON_RESUMABLE_TABS.has(pos.tab)) {
       const targetPath = TAB_TO_ROUTE_MAP[pos.tab];
       if (targetPath !== '/') {
         navigate(targetPath, { replace: true });
