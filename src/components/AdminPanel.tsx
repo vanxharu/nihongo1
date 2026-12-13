@@ -359,8 +359,8 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
               <div className="w-7 h-7 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center mb-1.5">
                 <Award className="w-4 h-4" />
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">Tổng tích lũy XP</p>
-              <h3 className="text-xl font-bold text-slate-900">{totalXpSum} XP</h3>
+              <p className="text-[11px] text-slate-500 font-medium">Tổng tích lũy EXP</p>
+              <h3 className="text-xl font-bold text-slate-900">{totalXpSum} EXP</h3>
             </div>
             <div className="bg-white p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
               <div className="w-7 h-7 bg-rose-50 text-rose-600 rounded-lg flex items-center justify-center mb-1.5">
@@ -486,7 +486,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                         </span>
                       </td>
                       <td data-label="Tiến độ học" className="px-6 py-4 text-xs text-slate-700 whitespace-nowrap">
-                        <p className="flex items-center gap-1 font-bold"><Flame className="w-3.5 h-3.5 fill-orange-500 text-orange-500 shrink-0" /><span className="text-orange-600">{u.streak || 0}</span> · {u.xp || 0} XP</p>
+                        <p className="flex items-center gap-1 font-bold"><Flame className="w-3.5 h-3.5 fill-orange-500 text-orange-500 shrink-0" /><span className="text-orange-600">{u.streak || 0}</span> · {u.xp || 0} EXP</p>
                         <p>Từ <b>{countOf(u.vocabStatus)}</b> · Kanji <b>{countOf(u.kanjiStatus)}</b> · NP <b>{countOf(u.grammarStatus)}</b></p>
                         <p className="text-[10px] text-slate-400">{countOf(u.studyDays)} ngày học · {countOf(u.completedLessons)} bài xong</p>
                       </td>
@@ -603,7 +603,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Tích lũy XP</label>
+                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Tích lũy EXP</label>
                     <div className="relative">
                       <input
                         type="number"

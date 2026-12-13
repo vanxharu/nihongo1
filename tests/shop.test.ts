@@ -17,7 +17,7 @@ test('EXP mỗi câu đúng theo level, combo mỗi 5 câu', () => {
   assert.equal(answerXp(1, 4), 10);
 });
 
-test('thưởng EXP khả dụng theo mốc', () => {
+test('thưởng EXP theo mốc', () => {
   assert.equal(pointReward({ goal: true, levelFrom: 1, levelTo: 1, streak: 0 }), 50);
   assert.equal(pointReward({ goal: false, levelFrom: 1, levelTo: 3, streak: 14 }), 40 + 60 + 200);
   assert.equal(pointReward({ goal: true, levelFrom: 2, levelTo: 2, streak: 30 }), 1050);
@@ -31,26 +31,25 @@ test('đóng băng chuỗi chỉ mua bằng Yên (5.000₫ theo tỉ giá), tố
   assert.deepEqual(applyPurchase({ coins: 100 }, 'streak_freeze', 'yen', 170), { patch: { coins: 71, streakFreezes: 1 } });
   assert.ok('error' in applyPurchase({ coins: 5000, streakFreezes: 2 }, 'streak_freeze', 'yen', 170));
   assert.ok('error' in applyPurchase({ coins: 10 }, 'streak_freeze', 'yen', 170));
-  assert.ok('error' in applyPurchase({ xpPoints: 99999 }, 'streak_freeze', 'xp'));
+  assert.ok('error' in applyPurchase({ xp: 99999 }, 'streak_freeze', 'xp'));
   assert.ok('error' in applyPurchase({ coins: 9999 }, 'khong_co', 'yen'));
 });
 
-test('đồ trang trí: mua bằng EXP hoặc Yên, mặc luôn, không mua lại; tổng xp không bị đụng', () => {
-  const byXp = applyPurchase({ xpPoints: 2000, xp: 9000, ownedItems: [] } as any, 'frame_sakura', 'xp') as any;
-  assert.deepEqual(byXp.patch, { xpPoints: 500, ownedItems: ['frame_sakura'], equipped: { frame: 'frame_sakura' } });
+test('đồ trang trí chỉ mua bằng Yên, mặc luôn, không mua lại', () => {
   const byYen = applyPurchase({ coins: 100, ownedItems: [] }, 'frame_sakura', 'yen', 170) as any;
   assert.deepEqual(byYen.patch, { coins: 100 - 47, ownedItems: ['frame_sakura'], equipped: { frame: 'frame_sakura' } });
-  assert.ok('error' in applyPurchase({ xpPoints: 100 }, 'frame_sakura', 'xp'));
-  assert.ok('error' in applyPurchase({ xpPoints: 9999, ownedItems: ['frame_sakura'] }, 'frame_sakura', 'xp'));
+  assert.ok('error' in applyPurchase({ xp: 99999 }, 'frame_sakura', 'xp'));
+  assert.ok('error' in applyPurchase({ coins: 9999, ownedItems: ['frame_sakura'] }, 'frame_sakura', 'yen'));
   assert.ok('error' in applyEquip({ ownedItems: [] }, 'frame', 'frame_gold'));
   assert.ok('error' in applyEquip({ ownedItems: ['frame_gold'] }, 'accent', 'frame_gold'));
   assert.deepEqual(applyEquip({ ownedItems: ['frame_gold'], equipped: { frame: 'frame_gold', shiba: 'shiba_hat' } }, 'frame', ''), { patch: { equipped: { shiba: 'shiba_hat' } } });
 });
 
-test('gợi ý: 50 EXP một lần, gói 5 lượt bằng Yên, dùng lượt trong gói', () => {
-  assert.deepEqual(applyPurchase({ xpPoints: 60 }, 'hint', 'xp'), { patch: { xpPoints: 10 } });
-  assert.ok('error' in applyPurchase({ xpPoints: 40 }, 'hint', 'xp'));
+test('gợi ý: 50 EXP trừ thẳng vào xp, gói 5 lượt bằng Yên, dùng lượt trong gói', () => {
+  assert.deepEqual(applyPurchase({ xp: 60 }, 'hint', 'xp'), { patch: { xp: 10 } });
+  assert.ok('error' in applyPurchase({ xp: 40 }, 'hint', 'xp'));
   assert.ok('error' in applyPurchase({ coins: 999 }, 'hint', 'yen'));
+  assert.ok('error' in applyPurchase({ xp: 99999 }, 'hint_pack', 'xp'));
   // 2000 ₫ / 170 ≈ ¥12
   assert.deepEqual(applyPurchase({ coins: 20, hints: 1 }, 'hint_pack', 'yen', 170), { patch: { coins: 8, hints: 6 } });
   assert.deepEqual(applyPurchase({ hints: 2 }, 'hint_use'), { patch: { hints: 1 } });
@@ -59,12 +58,12 @@ test('gợi ý: 50 EXP một lần, gói 5 lượt bằng Yên, dùng lượt tr
 
 test('nút Gợi ý tự trả: lượt trong gói, rồi EXP; không bao giờ trừ Yên, không âm', () => {
   const { hintCost } = shopModule;
-  assert.deepEqual(applyPurchase({ hints: 3, xpPoints: 500, coins: 50 }, 'hint_auto', 'xp', 170), { patch: { hints: 2 } });
-  assert.deepEqual(applyPurchase({ hints: 0, xpPoints: 70, coins: 50 }, 'hint_auto', 'yen', 170), { patch: { xpPoints: 20 } });
-  assert.ok('error' in applyPurchase({ xpPoints: 49, coins: 999 }, 'hint_auto', 'yen', 170));
+  assert.deepEqual(applyPurchase({ hints: 3, xp: 500, coins: 50 }, 'hint_auto', 'xp', 170), { patch: { hints: 2 } });
+  assert.deepEqual(applyPurchase({ hints: 0, xp: 70, coins: 50 }, 'hint_auto', 'yen', 170), { patch: { xp: 20 } });
+  assert.ok('error' in applyPurchase({ xp: 49, coins: 999 }, 'hint_auto', 'yen', 170));
   assert.equal(hintCost({ hints: 1 }).pay, 'credit');
-  assert.deepEqual(hintCost({ xpPoints: 50 }), { pay: 'xp', amount: 50, label: '50 EXP' });
-  assert.equal(hintCost({ xpPoints: 10, coins: 999 }).pay, null);
+  assert.deepEqual(hintCost({ xp: 50 }), { pay: 'xp', amount: 50, label: '50 EXP' });
+  assert.equal(hintCost({ xp: 10, coins: 999 }).pay, null);
 });
 
 test('Gợi ý loại đáp án sai: còn lại đáp án đúng và 1 đáp án sai', () => {

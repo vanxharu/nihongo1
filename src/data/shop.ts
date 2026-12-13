@@ -1,5 +1,5 @@
 // Cửa hàng: dùng chung cho client (hiển thị) và server (tính giá, trừ tiền).
-// Mỗi món có 2 giá: EXP khả dụng (kiếm từ học bài) hoặc Yên nạp. Giá Yên đặt bằng ₫ rồi quy ra Yên theo tỉ giá thật
+// Đồ trang trí, đóng băng chuỗi, gói gợi ý mua bằng Yên nạp; gợi ý lẻ trả bằng EXP (trừ thẳng vào EXP, có thể tụt level). Giá Yên đặt bằng ₫ rồi quy ra Yên theo tỉ giá thật
 // (giống gói VIP), nên số ₫ người học trả cố định. Mọi món đều rẻ hơn VIP 1 tháng (49.000₫).
 import { yenFromVnd } from './vip';
 
@@ -16,22 +16,22 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'hint', name: 'Gợi ý', xp: HINT_XP, vnd: null, kind: 'hint', icon: '💡' },
   { id: 'hint_pack', name: `Gói ${HINT_PACK_SIZE} Gợi ý`, xp: null, vnd: 2000, kind: 'hint_pack', icon: '💡' },
   // Khung avatar (vẽ bằng CSS trong brandTheme.css, theo id)
-  { id: 'frame_sakura', name: 'Khung Sakura', xp: 1500, vnd: 8000, kind: 'frame', icon: '🌸' },
-  { id: 'frame_matcha', name: 'Khung Matcha', xp: 1500, vnd: 8000, kind: 'frame', icon: '🍵' },
-  { id: 'frame_night', name: 'Khung Đêm sao', xp: 2000, vnd: 10000, kind: 'frame', icon: '🌙' },
-  { id: 'frame_fire', name: 'Khung Lửa chuỗi', xp: 2000, vnd: 10000, kind: 'frame', icon: '🔥' },
-  { id: 'frame_gold', name: 'Khung Vàng', xp: 3000, vnd: 15000, kind: 'frame', icon: '👑' },
+  { id: 'frame_sakura', name: 'Khung Sakura', xp: null, vnd: 8000, kind: 'frame', icon: '🌸' },
+  { id: 'frame_matcha', name: 'Khung Matcha', xp: null, vnd: 8000, kind: 'frame', icon: '🍵' },
+  { id: 'frame_night', name: 'Khung Đêm sao', xp: null, vnd: 10000, kind: 'frame', icon: '🌙' },
+  { id: 'frame_fire', name: 'Khung Lửa chuỗi', xp: null, vnd: 10000, kind: 'frame', icon: '🔥' },
+  { id: 'frame_gold', name: 'Khung Vàng', xp: null, vnd: 15000, kind: 'frame', icon: '👑' },
   // Màu nhấn toàn app
-  { id: 'accent_matcha', name: 'Màu Matcha', xp: 2000, vnd: 10000, kind: 'accent', icon: '🟩' },
-  { id: 'accent_ocean', name: 'Màu Biển', xp: 2000, vnd: 10000, kind: 'accent', icon: '🟦' },
-  { id: 'accent_fuji', name: 'Màu Hoa Fuji', xp: 2000, vnd: 10000, kind: 'accent', icon: '🟪' },
-  { id: 'accent_mikan', name: 'Màu Quýt', xp: 2000, vnd: 10000, kind: 'accent', icon: '🟧' },
+  { id: 'accent_matcha', name: 'Màu Matcha', xp: null, vnd: 10000, kind: 'accent', icon: '🟩' },
+  { id: 'accent_ocean', name: 'Màu Biển', xp: null, vnd: 10000, kind: 'accent', icon: '🟦' },
+  { id: 'accent_fuji', name: 'Màu Hoa Fuji', xp: null, vnd: 10000, kind: 'accent', icon: '🟪' },
+  { id: 'accent_mikan', name: 'Màu Quýt', xp: null, vnd: 10000, kind: 'accent', icon: '🟧' },
   // Phụ kiện cho Poko
-  { id: 'shiba_ribbon', name: 'Nơ', xp: 1000, vnd: 5000, kind: 'shiba', icon: '🎀' },
-  { id: 'shiba_sakura', name: 'Hoa anh đào', xp: 1000, vnd: 5000, kind: 'shiba', icon: '🌸' },
-  { id: 'shiba_glasses', name: 'Kính râm', xp: 1500, vnd: 6500, kind: 'shiba', icon: '🕶️' },
-  { id: 'shiba_hat', name: 'Mũ phớt', xp: 1500, vnd: 6500, kind: 'shiba', icon: '🎩' },
-  { id: 'shiba_crown', name: 'Vương miện', xp: 3000, vnd: 8000, kind: 'shiba', icon: '👑' },
+  { id: 'shiba_ribbon', name: 'Nơ', xp: null, vnd: 5000, kind: 'shiba', icon: '🎀' },
+  { id: 'shiba_sakura', name: 'Hoa anh đào', xp: null, vnd: 5000, kind: 'shiba', icon: '🌸' },
+  { id: 'shiba_glasses', name: 'Kính râm', xp: null, vnd: 6500, kind: 'shiba', icon: '🕶️' },
+  { id: 'shiba_hat', name: 'Mũ phớt', xp: null, vnd: 6500, kind: 'shiba', icon: '🎩' },
+  { id: 'shiba_crown', name: 'Vương miện', xp: null, vnd: 8000, kind: 'shiba', icon: '👑' },
 ];
 export const COSMETIC_SLOTS: { slot: CosmeticSlot; label: string }[] = [
   { slot: 'frame', label: 'Khung avatar' }, { slot: 'accent', label: 'Màu giao diện' }, { slot: 'shiba', label: 'Phụ kiện Poko' },
@@ -40,8 +40,8 @@ export const COSMETIC_SLOTS: { slot: CosmeticSlot; label: string }[] = [
 /** Số Yên trừ khi mua bằng Yên (ít nhất ¥1). */
 export const itemYen = (item: ShopItem, rate: number) => item.vnd === null ? null : Math.max(1, yenFromVnd(item.vnd, rate));
 
-type Wallet = { coins?: number; xpPoints?: number; hints?: number; streakFreezes?: number; ownedItems?: string[]; equipped?: Equipped };
-type Patch = { coins?: number; xpPoints?: number; hints?: number; streakFreezes?: number; ownedItems?: string[]; equipped?: Equipped };
+type Wallet = { coins?: number; xp?: number; hints?: number; streakFreezes?: number; ownedItems?: string[]; equipped?: Equipped };
+type Patch = { coins?: number; xp?: number; hints?: number; streakFreezes?: number; ownedItems?: string[]; equipped?: Equipped };
 
 export type HintCost = { pay: 'credit'; label: string } | { pay: 'xp'; amount: number; label: string } | { pay: null; label: string };
 /**
@@ -49,7 +49,7 @@ export type HintCost = { pay: 'credit'; label: string } | { pay: 'xp'; amount: n
  * Máy chủ dùng đúng hàm này khi trừ ('hint_auto'), nên số trên nút khớp với số bị trừ.
  */
 export function hintCost(user: Wallet): HintCost {
-  const hints = Math.max(0, Number(user.hints) || 0), points = Number(user.xpPoints) || 0;
+  const hints = Math.max(0, Number(user.hints) || 0), points = Number(user.xp) || 0;
   if (hints > 0) return { pay: 'credit', label: `còn ${hints} lượt` };
   if (points >= HINT_XP) return { pay: 'xp', amount: HINT_XP, label: `${HINT_XP} EXP` };
   return { pay: null, label: `${HINT_XP} EXP` };
@@ -64,7 +64,7 @@ export function applyPurchase(user: Wallet, itemId: string, pay: PayWith = 'xp',
   const hints = Math.max(0, Number(user.hints) || 0);
   if (itemId === 'hint_auto') {
     const cost = hintCost(user);
-    if (cost.pay === null) return { error: `Cần ${HINT_XP} EXP để dùng Gợi ý (bạn đang có ${Number(user.xpPoints) || 0} EXP). Làm thêm bài để kiếm EXP nhé.` };
+    if (cost.pay === null) return { error: `Cần ${HINT_XP} EXP để dùng Gợi ý (bạn đang có ${Number(user.xp) || 0} EXP). Làm thêm bài để kiếm EXP nhé.` };
     return applyPurchase(user, cost.pay === 'credit' ? 'hint_use' : 'hint', 'xp', rate);
   }
   if (itemId === 'hint_use') return hints > 0 ? { patch: { hints: hints - 1 } } : { error: 'Bạn đã hết lượt Gợi ý.' };
@@ -80,10 +80,10 @@ export function applyPurchase(user: Wallet, itemId: string, pay: PayWith = 'xp',
     if (coins < price) return { error: `Cần ¥${price}, ví đang có ¥${coins}. Hãy nạp thêm.` };
     pricePatch = { coins: coins - price };
   } else {
-    const points = Number(user.xpPoints) || 0;
+    const points = Number(user.xp) || 0;
     if (item.xp === null) return { error: 'Món này chỉ mua bằng Yên.' };
     if (points < item.xp) return { error: `Cần ${item.xp} EXP, bạn đang có ${points} EXP.` };
-    pricePatch = { xpPoints: points - item.xp };
+    pricePatch = { xp: points - item.xp };
   }
 
   if (item.kind === 'freeze') {

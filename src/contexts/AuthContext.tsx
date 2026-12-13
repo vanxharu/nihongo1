@@ -157,7 +157,6 @@ const parseDbUser = (dbData: any): UserProfile => {
       xp: dbData.xp !== null && dbData.xp !== undefined ? dbData.xp : 0,
       streak: dbData.streak !== null && dbData.streak !== undefined ? dbData.streak : 0,
       coins: dbData.coins !== null && dbData.coins !== undefined ? dbData.coins : 0,
-      xpPoints: Number(dbData.xpPoints) || 0,
       hints: Number(dbData.hints) || 0,
       streakFreezes: Number(dbData.streakFreezes) || 0,
       ownedItems: Array.isArray(dbData.ownedItems) ? dbData.ownedItems : [],
@@ -205,9 +204,9 @@ const parseDbUser = (dbData: any): UserProfile => {
       const r = await fetch('/api/user/shop/buy', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ item, equip, pay, requestId }) });
       const data = await r.json().catch(() => ({}));
       if (!r.ok || !data.user) return data.error || 'Không mua được, thử lại sau.';
-      const { coins, xpPoints, hints, streakFreezes, ownedItems, equipped } = parseDbUser(data.user);
+      const { coins, xp, hints, streakFreezes, ownedItems, equipped } = parseDbUser(data.user);
       ++profileSeqRef.current; // một lần lưu hồ sơ cũ hơn không được ghi đè số dư mới
-      setDbUser(prev => { if (!prev) return prev; const next = { ...prev, coins, xpPoints, hints, streakFreezes, ownedItems, equipped }; localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next)); return next; });
+      setDbUser(prev => { if (!prev) return prev; const next = { ...prev, coins, xp, hints, streakFreezes, ownedItems, equipped }; localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next)); return next; });
       return null;
     } catch { return 'Mất kết nối, thử lại sau.'; }
   };
@@ -229,7 +228,8 @@ const parseDbUser = (dbData: any): UserProfile => {
     let optimisticProfile: UserProfile | null = null;
     setDbUser((prev) => {
       if (!prev) return null;
-      optimisticProfile = { ...prev, ...updatedFields };
+      const { xpGain: _gain, ...fields } = updatedFields;
+      optimisticProfile = { ...prev, ...fields };
       try {
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(optimisticProfile));
       } catch (e) {
@@ -255,8 +255,9 @@ const parseDbUser = (dbData: any): UserProfile => {
         const data = await response.json();
         if (data.success && data.user) {
           const server = parseDbUser(data.user);
-          // Số dư Yên, EXP khả dụng và lượt Gợi ý luôn lấy theo máy chủ (client không gửi được).
-          const parsed = { ...server, ...(chosenTargetRef.current && { targetLevel: chosenTargetRef.current as any }), ...updatedFields, coins: server.coins, xpPoints: server.xpPoints, hints: server.hints };
+          // Số dư Yên, EXP và lượt Gợi ý luôn lấy theo máy chủ (máy chủ cộng thưởng mốc, trừ khi mua gợi ý).
+          const { xpGain: _gain, ...fields } = updatedFields;
+          const parsed = { ...server, ...(chosenTargetRef.current && { targetLevel: chosenTargetRef.current as any }), ...fields, coins: server.coins, xp: server.xp, hints: server.hints };
           if (seq !== profileSeqRef.current) return parsed;
           setDbUser(parsed);
           localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(parsed));

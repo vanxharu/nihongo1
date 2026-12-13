@@ -2,7 +2,7 @@ import { firebaseDb, clean } from '../server/firebaseStore';
 import { getBootstrapAdminEmails, isBootstrapAdmin } from '../server/bootstrapAdmin';
 import { vnDate } from '../utils/streak';
 import { applyPurchase, applyEquip, type PayWith } from '../data/shop';
-import { migrateWallet } from '../server/progressGuard';
+import { migrateWallet, mergeExp } from '../server/progressGuard';
 import { randomInt } from 'crypto';
 export { getBootstrapAdminEmails } from '../server/bootstrapAdmin';
 export const ADMIN_EMAILS=getBootstrapAdminEmails();
@@ -50,12 +50,13 @@ export async function getOrCreateUser(uid:string,email:string,emailVerified=fals
   const current=(await ref.get()).data();
   if(current&&!current.memberCode)current.memberCode=await ensureMemberCode(uid);
   if(current&&!current.walletV2)Object.assign(current,await migrateUserWallet(uid).catch(()=>({})));
+  if(current&&!current.expMerged)Object.assign(current,await mergeUserExp(uid).catch(()=>({})));
   if(current&&!(isBootstrapAdmin(normalized,emailVerified)&&current.role!=='admin'))return current;
   return firebaseDb().runTransaction(async tx=>{
     const snapshot=await tx.get(ref);const existing=snapshot.data();
     if(existing){if(isBootstrapAdmin(normalized,emailVerified)&&existing.role!=='admin'){tx.update(ref,{role:'admin'});return {...existing,role:'admin'};}return existing;}
     const today=vnDate();const memberCode=await freeMemberCode(tx);tx.set(memberCodes().doc(memberCode),{uid});
-    const value={id:uid,uid,memberCode,email:normalized,username:normalized.split('@')[0].replace(/[^a-z0-9_]/g,''),name:normalized.split('@')[0]||'Học viên JLPT',avatar:'',targetLevel:'N4',xp:0,streak:0,coins:0,lastActiveDate:today,studyDays:JSON.stringify([today]),completedLessons:'[]',vocabStatus:'{}',grammarStatus:'{}',kanjiStatus:'{}',dailyTestResults:'[]',role:isBootstrapAdmin(normalized,emailVerified)?'admin':'user',isVip:false,createdAt:new Date().toISOString(),profileMigrationVersion:0};
+    const value={id:uid,uid,memberCode,email:normalized,username:normalized.split('@')[0].replace(/[^a-z0-9_]/g,''),name:normalized.split('@')[0]||'Học viên JLPT',avatar:'',targetLevel:'N4',xp:0,streak:0,coins:0,walletV2:true,expMerged:true,lastActiveDate:today,studyDays:JSON.stringify([today]),completedLessons:'[]',vocabStatus:'{}',grammarStatus:'{}',kanjiStatus:'{}',dailyTestResults:'[]',role:isBootstrapAdmin(normalized,emailVerified)?'admin':'user',isVip:false,createdAt:new Date().toISOString(),profileMigrationVersion:0};
     tx.create(ref,value);return value;
   });
 }
@@ -66,7 +67,7 @@ export async function updateUserProfile(uid:string,fields:any|((current:any)=>an
     const patch=profilePatch(typeof fields==='function'?fields(snapshot.data()):fields,allowRoleChange);tx.update(ref,patch);return {...snapshot.data(),...patch};});
 }
 /** Mua (hoặc mặc/tháo, khi có equipSlot) món trong cửa hàng Yên: kiểm tra số dư và trừ tiền trong cùng một giao dịch. */
-/** Mua bằng EXP khả dụng (pay='xp') hoặc Yên nạp (pay='yen', giá ₫ quy ra Yên theo tỉ giá rate). Mua bằng Yên được ghi vào sổ ví. */
+/** Mua bằng EXP (pay='xp', trừ thẳng vào xp) hoặc Yên nạp (pay='yen', giá ₫ quy ra Yên theo tỉ giá rate). Mua bằng Yên được ghi vào sổ ví. */
 /** requestId (nút Gợi ý): bấm lại / gửi lại cùng một mã thì không trừ lần hai, chỉ trả về số dư hiện tại. */
 export async function buyShopItem(uid:string,itemId:string,equipSlot?:string,pay:PayWith='xp',rate=170,requestId?:string){
   const ref=collection().doc(uid);
@@ -79,7 +80,7 @@ export async function buyShopItem(uid:string,itemId:string,equipSlot?:string,pay
     return {user:{...snapshot.data(),...result.patch}};});
 }
 /**
- * Chuyển một lần sang ví mới: Yên chỉ giữ phần đã nạp (tổng sổ ví wallet_tx), Yên thưởng cũ đổi sang EXP khả dụng.
+ * Chuyển một lần sang ví mới: Yên chỉ giữ phần đã nạp (tổng sổ ví wallet_tx), Yên thưởng cũ đổi sang EXP.
  * Chạy trong transaction nên hai yêu cầu cùng lúc không đổi hai lần.
  */
 export async function migrateUserWallet(uid:string){
@@ -88,6 +89,12 @@ export async function migrateUserWallet(uid:string){
     const rows=await tx.get(firebaseDb().collection('wallet_tx').where('uid','==',uid));
     const sum=rows.docs.reduce((a,d)=>a+(Number(d.data().amountYen)||0),0);
     const patch=migrateWallet(u,sum);tx.update(ref,patch);return {...u,...patch};});
+}
+/** Gộp EXP khả dụng cũ vào xp một lần (xem mergeExp), trong transaction nên không cộng hai lần. */
+export async function mergeUserExp(uid:string){
+  const ref=collection().doc(uid);
+  return firebaseDb().runTransaction(async tx=>{const u=(await tx.get(ref)).data();if(!u||u.expMerged)return u||{};
+    const patch=mergeExp(u);tx.update(ref,patch);return {...u,...patch};});
 }
 // Học viên cũ chưa có mã được cấp ngay khi admin mở danh sách.
 export async function getAllUsers(){const users=(await collection().get()).docs.map(d=>d.data());

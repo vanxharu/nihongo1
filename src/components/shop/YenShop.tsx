@@ -7,7 +7,7 @@ import { toast } from '../ui/Toasts';
 
 export const openShop = () => window.dispatchEvent(new Event('nihongo:open-shop'));
 
-/** Nút số dư gọn (Yên nạp + EXP khả dụng): bấm mở cửa hàng. */
+/** Nút số dư gọn (Yên nạp, kèm EXP nếu truyền points): bấm mở cửa hàng. */
 export function WalletChip({ yen, points, className = '', compact = false }: { yen: number; points?: number; className?: string; compact?: boolean }) {
   const { format } = useMoney();
   const full = `${format(yen || 0)}${points !== undefined ? ` · ${(points || 0).toLocaleString('vi-VN')} EXP` : ''}`;
@@ -42,7 +42,7 @@ export function HintButton({ onUse, disabled, label = 'Gợi ý', className = 'i
       title={cost.pay === 'credit' ? 'Dùng 1 lượt Gợi ý trong gói' : cost.pay ? `Hết lượt trong gói: trừ ${cost.label} cho 1 lần Gợi ý` : `Cần ${cost.label}: làm thêm bài để kiếm EXP, hoặc mua gói Gợi ý`}
       className={className} style={confirming ? { outline: '2px solid #f59e0b', outlineOffset: 2 } : undefined}
       onClick={async () => {
-        if (cost.pay === null) { toast(`Cần ${cost.label} cho 1 lần Gợi ý (đang có ${(dbUser.xpPoints || 0).toLocaleString('vi-VN')} EXP). Làm thêm bài để kiếm EXP, hoặc mua gói Gợi ý.`); openShop(); return; }
+        if (cost.pay === null) { toast(`Cần ${cost.label} cho 1 lần Gợi ý (đang có ${(dbUser.xp || 0).toLocaleString('vi-VN')} EXP). Làm thêm bài để kiếm EXP, hoặc mua gói Gợi ý.`); openShop(); return; }
         let asked = false; try { asked = localStorage.getItem(HINT_CONFIRM_KEY) === '1'; } catch { /* trình duyệt chặn bộ nhớ */ }
         if (cost.pay !== 'credit' && !asked && !confirming) { setConfirming(true); return; }
         if (confirming) { try { localStorage.setItem(HINT_CONFIRM_KEY, '1'); } catch { /* bỏ qua */ } }
@@ -60,7 +60,7 @@ export function HintButton({ onUse, disabled, label = 'Gợi ý', className = 'i
   );
 }
 
-/** Cửa hàng: mỗi món mua bằng EXP khả dụng hoặc Yên nạp (giá ₫ quy ra Yên theo tỉ giá). Mở bằng sự kiện 'nihongo:open-shop'. */
+/** Cửa hàng: đồ mua bằng Yên nạp (giá ₫ quy ra Yên theo tỉ giá); gợi ý lẻ trả bằng EXP. Mở bằng sự kiện 'nihongo:open-shop'. */
 export default function YenShop() {
   const { dbUser, shop } = useAuth();
   const { currency, format, rate } = useMoney();
@@ -74,7 +74,7 @@ export default function YenShop() {
   }, []);
   if (!open) return null;
 
-  const coins = dbUser?.coins || 0, points = dbUser?.xpPoints || 0, freezes = dbUser?.streakFreezes || 0, hints = dbUser?.hints || 0;
+  const coins = dbUser?.coins || 0, points = dbUser?.xp || 0, freezes = dbUser?.streakFreezes || 0, hints = dbUser?.hints || 0;
   const owned = dbUser?.ownedItems || [], equipped = dbUser?.equipped || {};
   const run = async (id: string, equip?: string, done?: string, pay?: PayWith) => {
     setBusy(id + (equip ?? '') + (pay ?? ''));
@@ -113,7 +113,7 @@ export default function YenShop() {
         </div>
         <div className="grid grid-cols-2 gap-2 text-center">
           <div className="p-2 rounded-xl" style={{ background: 'var(--ui-soft)' }}>
-            <div className="text-[10px] font-bold" style={{ color: 'var(--ui-muted)' }}>EXP khả dụng</div>
+            <div className="text-[10px] font-bold" style={{ color: 'var(--ui-muted)' }}>EXP</div>
             <div className="text-sm font-black" style={{ color: '#6366f1' }}>✨ {points.toLocaleString('vi-VN')}</div>
           </div>
           <div className="p-2 rounded-xl" style={{ background: 'var(--ui-soft)' }}>
@@ -122,7 +122,7 @@ export default function YenShop() {
           </div>
         </div>
         {!dbUser && <p className="text-xs" style={{ color: 'var(--ui-muted)' }}>Đăng nhập để dùng cửa hàng.</p>}
-        <p className="text-[11px]" style={{ color: 'var(--ui-muted)' }}>Kiếm EXP: mỗi câu trắc nghiệm đúng +10 (level càng cao càng nhiều, tối đa +20) · combo 5 câu +5 · lên cấp +20 × cấp mới. Mua EXP không làm giảm level. Yên chỉ có khi nạp tiền.</p>
+        <p className="text-[11px]" style={{ color: 'var(--ui-muted)' }}>Kiếm EXP: mỗi câu trắc nghiệm đúng +10 (level càng cao càng nhiều, tối đa +20) · combo 5 câu +5 · lên cấp +20 × cấp mới. Gợi ý lẻ trừ thẳng vào EXP nên level có thể giảm. Đồ trong cửa hàng mua bằng Yên, Yên chỉ có khi nạp tiền.</p>
 
         {[{ item: freeze, sub: `Tự giữ chuỗi khi bạn lỡ 1 ngày. Đang có ${freezes}/${MAX_STREAK_FREEZES}.`, blocked: freezes >= MAX_STREAK_FREEZES },
           { item: pack, sub: `Dùng cho nút 💡 trong bài tập. Đang có ${hints} lượt (hết lượt thì nút 💡 tự trừ ${HINT_XP} EXP mỗi lần).` }].map(({ item, sub, blocked }) => (
