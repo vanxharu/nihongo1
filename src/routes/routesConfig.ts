@@ -41,7 +41,7 @@ export const APP_ROUTES = {
 } as const;
 
 /** Tab không phải chỗ học: không lưu làm "vị trí học gần nhất" và không tự mở lại khi vào app. */
-export const NON_RESUMABLE_TABS = new Set(['upgrade', 'topup']);
+export const NON_RESUMABLE_TABS = new Set(['upgrade', 'topup', 'affiliate']);
 
 export const TAB_TO_ROUTE_MAP: Record<string, string> = {
   practice: APP_ROUTES.HOME,
@@ -72,6 +72,7 @@ export const TAB_TO_ROUTE_MAP: Record<string, string> = {
   settings: APP_ROUTES.SETTINGS,
   upgrade: APP_ROUTES.UPGRADE,
   topup: APP_ROUTES.TOPUP,
+  affiliate: '/gioi-thieu',
   admin: APP_ROUTES.ADMIN,
 };
 
@@ -113,6 +114,7 @@ export const ROUTE_TO_TAB_MAP: Record<string, string> = {
   '/settings': 'settings',
   '/nang-cap': 'upgrade',
   '/nap-tien': 'topup',
+  '/gioi-thieu': 'affiliate',
   '/admin': 'admin',
 };
 
