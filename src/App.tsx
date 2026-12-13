@@ -23,6 +23,7 @@ import { lazyWithRetry, AppErrorBoundary, OptionalChunk, UpdateAvailableBanner }
 // Startup bundle: overlays that are not part of the first screen load in their own chunks.
 const AuthModal = lazyWithRetry(() => import('./components/AuthModal'));
 const StreakCelebration = lazyWithRetry(() => import('./components/StreakCelebration'));
+const LevelUpCelebration = lazyWithRetry(() => import('./components/LevelUpCelebration'));
 const PwaInstallPrompt = lazyWithRetry(() => import('./components/PwaInstallPrompt'));
 const SaveToNotebookModal = lazyWithRetry(() => import('./components/SaveToNotebookModal'));
 // Lazy: it pulls the furigana dictionary (~220 KB) and kanji data, not needed for the first paint.
@@ -560,12 +561,19 @@ export default function App() {
       ? `Lên cấp ${newLevelInfo.level}! Poko mở tiệc mochi 🍡`
       : justCompleted ? 'Đủ 50 EXP hôm nay! Poko vỗ cánh ăn mừng 🐧'
       : bonusXp > 0 ? `Có thêm ${bonusXp} EXP thưởng chuỗi ngày! 🐧` : '';
-    if (isLevelUp) {
-      if (user) toast(`Lên Lv ${newLevelInfo.level}! +${levelBonus} EXP thưởng ✨`);
-      setTimeout(() => celebrationRef.current?.triggerCelebration(), 300);
-    }
     window.dispatchEvent(new CustomEvent('nihongo:xp-earned', { detail: { amount: totalXp, message } }));
     if (streakUp) window.dispatchEvent(new CustomEvent('nihongo:streak-up', { detail: { streak: updatedStreak } }));
+    // Chúc mừng lên level chỉ khi vượt level cao nhất từng đạt (EXP có thể giảm khi mua gợi ý rồi lên lại level cũ).
+    if (isLevelUp) {
+      const bestKey = `nihongo_best_level_v1:${base.uid || user?.uid || 'guest'}`;
+      const best = Math.max(Number(localStorage.getItem(bestKey)) || 0, Number((base as any).yenLevel) || 0, oldLevelInfo.level);
+      if (newLevelInfo.level > best) {
+        try { localStorage.setItem(bestKey, String(newLevelInfo.level)); } catch { /* ignore */ }
+        const detail = { from: oldLevelInfo.level, to: newLevelInfo.level, bonus: levelBonus };
+        // Nếu vừa có hiệu ứng chuỗi ngày thì đợi nó tắt rồi mới hiện.
+        setTimeout(() => window.dispatchEvent(new CustomEvent('nihongo:level-up', { detail })), streakUp ? 3400 : 400);
+      }
+    }
     if (justCompleted) {
       setTimeout(() => {
         const el = document.getElementById('header-stat-goal');
@@ -935,6 +943,7 @@ export default function App() {
       {isAuthModalOpen && <OptionalChunk><AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} /></OptionalChunk>}
       <LearningMotion />
       <OptionalChunk><StreakCelebration /></OptionalChunk>
+      <OptionalChunk><LevelUpCelebration /></OptionalChunk>
 
       {/* Scroll to Top Button */}
       <AnimatePresence>
