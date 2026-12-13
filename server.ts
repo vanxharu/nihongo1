@@ -17,6 +17,7 @@ import { registerBilling } from './src/server/billing';
 import { registerSupportChat, lastWebhookChatId } from './src/server/supportChat';
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
 import { teaseWordOfDay } from './src/data/mailWords';
+import { registerPromoMail } from './src/server/promoMail';
 import { registerMailEvents, useAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
 import { notifyAdmin, userLines, sendTelegram, formatAdminMessage, latestChatId, telegramConfigured, telegramLastError } from './src/server/telegram';
 import { mailConfigured } from './src/server/mailer';
@@ -3153,6 +3154,7 @@ registerSupportChat(app);
 registerMailTemplates(app);
 let wordLabels: Map<string, string> | null = null;
 setWordOfDay(() => teaseWordOfDay()); // câu ví dụ luôn là câu Poko kháy chuyện học tiếng Nhật
+registerPromoMail(app);
 registerMailEvents(app, id => (wordLabels ||= new Map([...VOCABULARY_DATA, ...TANGO_N4_VOCABULARY].map((w: any) => [String(w.id), w.kanji || w.hiragana]))).get(id));
 
 app.post('/api/user/shop/buy', requireAuth, async (req: any, res) => {
