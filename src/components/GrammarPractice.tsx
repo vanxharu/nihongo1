@@ -30,6 +30,8 @@ interface GrammarPracticeProps {
   onNavigateTab?: (tab: string, extra?: any) => void;
   initialViewMode?: GrammarViewMode;
   initialLessonNumber?: number;
+  /** Cấp độ của bài khi mở từ liên kết (N3 dùng số bài 1–19 trùng với N5). */
+  initialLevel?: JLPTLevel;
 }
 
 type GrammarViewMode = 'overview' | 'lesson-list' | 'lesson-detail' | 'grammar-detail' | 'practice';
@@ -40,11 +42,12 @@ export default function GrammarPractice({
   onEarnXp, onStudyReward,
   onNavigateTab,
   initialViewMode = 'lesson-list',
-  initialLessonNumber
+  initialLessonNumber,
+  initialLevel
 }: GrammarPracticeProps) {
   // Navigation state - Show TheoryHubView (overview) by default
   const [viewMode, setViewMode] = useState<GrammarViewMode>(initialViewMode === 'overview' ? 'lesson-list' : initialViewMode);
-  const [selectedLevel, setSelectedLevel] = useState<JLPTLevel>(initialLessonNumber ? (initialLessonNumber >= 26 ? 'N4' : 'N5') : (userProfile.targetLevel as JLPTLevel) || 'N4');
+  const [selectedLevel, setSelectedLevel] = useState<JLPTLevel>(initialLessonNumber ? (initialLevel || (initialLessonNumber >= 26 ? 'N4' : 'N5')) : (userProfile.targetLevel as JLPTLevel) || 'N4');
   const [selectedLessonNumber, setSelectedLessonNumber] = useState<number>(
     initialLessonNumber || (userProfile.targetLevel === 'N5' ? 1 : 26)
   );
@@ -70,9 +73,9 @@ export default function GrammarPractice({
   useEffect(() => {
     if (initialLessonNumber) {
       setSelectedLessonNumber(initialLessonNumber);
-      setSelectedLevel(initialLessonNumber >= 26 ? 'N4' : 'N5');
+      setSelectedLevel(initialLevel || (initialLessonNumber >= 26 ? 'N4' : 'N5'));
     }
-  }, [initialLessonNumber]);
+  }, [initialLessonNumber, initialLevel]);
 
   // Furigana preference
   const [showFurigana, setShowFurigana] = useState<boolean>(() => {

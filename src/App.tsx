@@ -29,6 +29,7 @@ const SaveToNotebookModal = lazyWithRetry(() => import('./components/SaveToNoteb
 const VocabFloatingNotifier = lazyWithRetry(() => import('./components/VocabFloatingNotifier'));
 const ActivityToasts = lazyWithRetry(() => import('./components/ActivityToasts'));
 const SupportChat = lazyWithRetry(() => import('./components/SupportChat'));
+const AnnouncementPopup = lazyWithRetry(() => import('./components/announcements/AnnouncementPopup'));
 const VocabularyPractice = lazyWithRetry(() => import('./components/VocabularyPractice'));
 import NotFoundPage from './components/NotFoundPage';
 import { BRAND_NAME } from './constants/brand';
@@ -658,8 +659,10 @@ export default function App() {
     },
     GrammarPracticeRouteWrapper() {
       const { lessonId, level } = useParams();
+      const { search } = useLocation();
       const c = routeCtx.current;
-      const routeLevel = validRouteLevel(level);
+      // /bunpo/3?cap=N3: bài 3 của N3 (không có cap thì số bài ≥ 26 là N4, còn lại N5).
+      const routeLevel = validRouteLevel(level) || validRouteLevel(new URLSearchParams(search).get('cap') || undefined);
       const parsedLesson = lessonId ? parseInt(lessonId, 10) : undefined;
       return (
         <GrammarPractice onStudyReward={c.handleStudyXp}
@@ -669,6 +672,7 @@ export default function App() {
           onNavigateTab={c.handleTabChange}
           initialViewMode={parsedLesson ? 'lesson-detail' : c.grammarInitialView}
           initialLessonNumber={parsedLesson || c.grammarInitialLesson}
+          initialLevel={routeLevel}
         />
       );
     },
@@ -984,6 +988,7 @@ export default function App() {
       <Suspense fallback={null}><SupportChat /></Suspense>
       <Toasts />
       <Suspense fallback={null}><ActivityToasts /></Suspense>
+      <Suspense fallback={null}><AnnouncementPopup /></Suspense>
       <ScreenRecorderResult />
       <YenShop />
       <RewardBurst />

@@ -1,0 +1,201 @@
+import type { Express, Response } from 'express';
+import { FieldValue } from 'firebase-admin/firestore';
+import { firebaseDb } from './firebaseStore';
+import { requireAuth, requireAdmin, verifiedToken } from '../middleware/auth';
+import { tooFast } from './rateLimit';
+import { notifyAdmin } from './telegram';
+import {
+  type Announcement, type AnnouncementComment, type AnnouncementSettings, type ReactionId,
+  DEFAULT_ANNOUNCEMENT_SETTINGS, MAX_BODY, MAX_COMMENT, MAX_TITLE, applyReaction, cleanText, cleanUrl, isReaction, sortAnnouncements,
+} from '../data/announcements';
+
+// Thông báo của admin: hiện thành cửa sổ khi học viên mở web và xếp thành bảng tin ở trang chủ (cảm xúc + bình luận).
+// Firestore: announcements/{id} (nội dung + số đếm cảm xúc, bình luận), announcements/{id}/comments/{cid},
+// announcement_reactions/{uid} = { [id thông báo]: cảm xúc } (một lần đọc là biết người này đã thả gì ở mọi bài).
+const anns = () => firebaseDb().collection('announcements');
+const myReactionsDoc = (uid: string) => firebaseDb().collection('announcement_reactions').doc(uid);
+const settingsDoc = () => firebaseDb().collection('server_settings').doc('announcements');
+const fail = (res: Response, status: number, error: string) => res.status(status).json({ success: false, error });
+const LIST_LIMIT = 50, COMMENT_LIMIT = 200;
+
+const toAnn = (d: any): Announcement => {
+  const v = d.data() || {};
+  return {
+    id: d.id, title: String(v.title || ''), body: String(v.body || ''),
+    ...(v.emoji && { emoji: String(v.emoji) }), ...(v.imageUrl && { imageUrl: String(v.imageUrl) }),
+    ...(v.linkUrl && { linkUrl: String(v.linkUrl), linkLabel: String(v.linkLabel || 'Xem ngay') }),
+    pinned: v.pinned === true, popup: v.popup === true,
+    createdAt: Number(v.createdAt) || 0, popupAt: Number(v.popupAt) || Number(v.createdAt) || 0, ...(v.updatedAt && { updatedAt: Number(v.updatedAt) }),
+    reactions: v.reactions && typeof v.reactions === 'object' ? v.reactions : {}, commentCount: Math.max(0, Number(v.commentCount) || 0),
+  };
+};
+const toComment = (d: any, me?: string): AnnouncementComment => {
+  const v = d.data() || {};
+  return { id: d.id, name: String(v.name || 'Học viên'), ...(v.avatar && { avatar: String(v.avatar) }), text: String(v.text || ''), at: Number(v.at) || 0, ...(v.isAdmin && { isAdmin: true }), ...(me && v.uid === me && { mine: true }) };
+};
+
+let settingsCache: { at: number; value: AnnouncementSettings } | null = null;
+async function getSettings(): Promise<AnnouncementSettings> {
+  if (!settingsCache || Date.now() - settingsCache.at > 30_000) {
+    settingsCache = { at: Date.now(), value: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, ...((await settingsDoc().get()).data() || {}) } as AnnouncementSettings };
+  }
+  return settingsCache.value;
+}
+
+let listCache: { at: number; value: Announcement[] } | null = null;
+async function listAnnouncements() {
+  if (!listCache || Date.now() - listCache.at > 15_000) {
+    const snap = await anns().orderBy('createdAt', 'desc').limit(LIST_LIMIT).get();
+    listCache = { at: Date.now(), value: sortAnnouncements(snap.docs.map(toAnn)) };
+  }
+  return listCache.value;
+}
+const dropCache = () => { listCache = null; };
+
+/** Chỉ giữ ảnh đại diện dạng link ngắn; ảnh base64 trong hồ sơ rất nặng, không chép vào từng bình luận. */
+const shortAvatar = (a: unknown) => { const s = String(a || ''); return s.length <= 500 && /^(https:\/\/|\/avatars\/)/.test(s) ? s : ''; };
+const displayName = (u: any) => cleanText(u?.name || String(u?.email || '').split('@')[0] || 'Học viên', 60) || 'Học viên';
+
+/** Đọc nội dung thông báo admin gửi lên. Lỗi → chuỗi báo lỗi. */
+export function parseAnnouncementInput(b: any): { error: string } | { value: Record<string, unknown> } {
+  const title = cleanText(b?.title, MAX_TITLE), body = cleanText(b?.body, MAX_BODY);
+  if (!title) return { error: 'Thiếu tiêu đề.' };
+  if (!body) return { error: 'Thiếu nội dung.' };
+  const imageUrl = cleanUrl(b?.imageUrl), linkUrl = cleanUrl(b?.linkUrl);
+  if (b?.imageUrl && !imageUrl) return { error: 'Link ảnh phải là https://… hoặc /đường-dẫn.' };
+  if (b?.linkUrl && !linkUrl) return { error: 'Link nút phải là https://… hoặc /đường-dẫn trong web.' };
+  return { value: {
+    title, body, emoji: [...cleanText(b?.emoji, 16)].slice(0, 4).join(''), imageUrl, linkUrl,
+    linkLabel: linkUrl ? cleanText(b?.linkLabel, 40) || 'Xem ngay' : '', pinned: b?.pinned === true, popup: b?.popup !== false,
+  } };
+}
+
+export function registerAnnouncements(app: Express) {
+  // Công khai: danh sách thông báo. Có token thì kèm cảm xúc của chính người hỏi.
+  app.get('/api/announcements', async (req, res) => {
+    try {
+      const [list, s, token] = await Promise.all([listAnnouncements(), getSettings(), verifiedToken(req)]);
+      const mine = token ? (await myReactionsDoc(token.uid).get()).data() || {} : null;
+      res.set('Cache-Control', 'no-store');
+      res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map(a => ({ ...a, ...(mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null }) })) });
+    } catch (e) { console.error('[announcements]', e); fail(res, 503, 'Không tải được thông báo.'); }
+  });
+
+  app.post('/api/announcements/:id/react', requireAuth, async (req: any, res) => {
+    const uid = req.dbUser.uid, id = String(req.params.id);
+    const type: ReactionId | null = isReaction(req.body?.type) ? req.body.type : null;
+    if (tooFast(`ann-react:${uid}`, 40)) return fail(res, 429, 'Bạn thao tác quá nhanh.');
+    try {
+      const out = await firebaseDb().runTransaction(async tx => {
+        const ref = anns().doc(id), mineRef = myReactionsDoc(uid);
+        const [doc, mineDoc] = await Promise.all([tx.get(ref), tx.get(mineRef)]);
+        if (!doc.exists) return null;
+        const before = isReaction(mineDoc.data()?.[id]) ? mineDoc.data()![id] as ReactionId : null;
+        const reactions = applyReaction(toAnn(doc).reactions, before, type);
+        tx.update(ref, { reactions });
+        tx.set(mineRef, { [id]: type ?? FieldValue.delete() }, { merge: true });
+        return { reactions, myReaction: type };
+      });
+      if (!out) return fail(res, 404, 'Thông báo không còn nữa.');
+      dropCache();
+      res.json({ success: true, ...out });
+    } catch (e) { console.error('[announcements react]', e); fail(res, 503, 'Không lưu được cảm xúc.'); }
+  });
+
+  app.get('/api/announcements/:id/comments', async (req, res) => {
+    try {
+      const token = await verifiedToken(req);
+      const snap = await anns().doc(String(req.params.id)).collection('comments').orderBy('at', 'desc').limit(COMMENT_LIMIT).get();
+      res.set('Cache-Control', 'no-store');
+      res.json({ success: true, comments: snap.docs.map(d => toComment(d, token?.uid)).reverse() });
+    } catch (e) { console.error('[announcements comments]', e); fail(res, 503, 'Không tải được bình luận.'); }
+  });
+
+  app.post('/api/announcements/:id/comments', requireAuth, async (req: any, res) => {
+    const u = req.dbUser, id = String(req.params.id);
+    const text = cleanText(req.body?.text, MAX_COMMENT);
+    if (!text) return fail(res, 400, 'Bình luận đang trống.');
+    if (tooFast(`ann-comment:${u.uid}`, 6)) return fail(res, 429, 'Bạn bình luận nhanh quá, đợi một chút nhé.');
+    try {
+      const s = await getSettings();
+      const isAdmin = u.role === 'admin';
+      if (!s.commentsEnabled && !isAdmin) return fail(res, 403, 'Bình luận đang tạm tắt.');
+      const ref = anns().doc(id);
+      const doc = await ref.get();
+      if (!doc.exists) return fail(res, 404, 'Thông báo không còn nữa.');
+      const row = { uid: u.uid, name: isAdmin ? 'NihonGo! (Quản trị)' : displayName(u), avatar: shortAvatar(u.avatar), text, at: Date.now(), isAdmin };
+      const cRef = ref.collection('comments').doc();
+      const batch = firebaseDb().batch();
+      batch.set(cRef, row);
+      batch.update(ref, { commentCount: FieldValue.increment(1) });
+      await batch.commit();
+      dropCache();
+      if (s.notifyComments && !isAdmin) {
+        void notifyAdmin('💬 Bình luận mới ở thông báo', { 'Thông báo': toAnn(doc).title, 'Học viên': row.name, Email: u.email || '', 'Nội dung': text.slice(0, 500) }, { 'Xoá / trả lời': 'Quản trị → Thông báo' }).catch(() => {});
+      }
+      res.json({ success: true, comment: toComment({ id: cRef.id, data: () => row }, u.uid) });
+    } catch (e) { console.error('[announcements comment]', e); fail(res, 503, 'Không gửi được bình luận.'); }
+  });
+
+  // Người viết hoặc admin xoá bình luận.
+  app.post('/api/announcements/:id/comments/:cid/delete', requireAuth, async (req: any, res) => {
+    const u = req.dbUser;
+    try {
+      const ref = anns().doc(String(req.params.id)), cRef = ref.collection('comments').doc(String(req.params.cid));
+      const c = await cRef.get();
+      if (!c.exists) return res.json({ success: true });
+      if (c.data()?.uid !== u.uid && u.role !== 'admin') return fail(res, 403, 'Bạn chỉ xoá được bình luận của mình.');
+      const batch = firebaseDb().batch();
+      batch.delete(cRef);
+      batch.update(ref, { commentCount: FieldValue.increment(-1) });
+      await batch.commit();
+      dropCache();
+      res.json({ success: true });
+    } catch (e) { console.error('[announcements delete comment]', e); fail(res, 503, 'Không xoá được bình luận.'); }
+  });
+
+  // ---- Admin ----
+  app.get('/api/admin/announcements', requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const [snap, settings] = await Promise.all([anns().orderBy('createdAt', 'desc').limit(200).get(), getSettings()]);
+      res.json({ success: true, settings, announcements: sortAnnouncements(snap.docs.map(toAnn)) });
+    } catch (e) { console.error('[admin announcements]', e); fail(res, 503, 'Không tải được thông báo.'); }
+  });
+
+  // Tạo mới (không có id) hoặc sửa.
+  app.post('/api/admin/announcements', requireAuth, requireAdmin, async (req: any, res) => {
+    const parsed = parseAnnouncementInput(req.body);
+    if ('error' in parsed) return fail(res, 400, parsed.error);
+    try {
+      const id = typeof req.body?.id === 'string' && req.body.id ? req.body.id : '';
+      const now = Date.now();
+      if (id) {
+        const ref = anns().doc(id);
+        if (!(await ref.get()).exists) return fail(res, 404, 'Không tìm thấy thông báo.');
+        // "Hiện lại cửa sổ": đổi mốc hiện để học viên đã xem cũng thấy lại.
+        await ref.update({ ...parsed.value, updatedAt: now, ...(req.body?.repopup === true && { popupAt: now }) });
+      } else {
+        await anns().add({ ...parsed.value, createdAt: now, popupAt: now, reactions: {}, commentCount: 0, author: req.dbUser.email || req.dbUser.uid });
+      }
+      dropCache();
+      res.json({ success: true });
+    } catch (e) { console.error('[admin announcements save]', e); fail(res, 503, 'Không lưu được thông báo.'); }
+  });
+
+  app.post('/api/admin/announcements/:id/delete', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      await firebaseDb().recursiveDelete(anns().doc(String(req.params.id)));
+      dropCache();
+      res.json({ success: true });
+    } catch (e) { console.error('[admin announcements delete]', e); fail(res, 503, 'Không xoá được thông báo.'); }
+  });
+
+  app.post('/api/admin/announcements-settings', requireAuth, requireAdmin, async (req: any, res) => {
+    try {
+      const settings: AnnouncementSettings = { notifyComments: req.body?.notifyComments !== false, commentsEnabled: req.body?.commentsEnabled !== false };
+      await settingsDoc().set(settings);
+      settingsCache = null;
+      res.json({ success: true, settings });
+    } catch { fail(res, 503, 'Không lưu được cài đặt.'); }
+  });
+}

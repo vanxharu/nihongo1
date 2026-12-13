@@ -15,6 +15,7 @@
     "prepare:shadowing": "tsx scripts/prepare-shadowing.ts",
     "prepare:shadowing:sentences": "tsx scripts/prepare-shadowing-sentences.ts",
     "import:shadowing": "tsx scripts/import-shadowing.ts",
+    "links:build": "tsx scripts/build-word-links.mts",
     "vocab:prompts": "node scripts/build-vocab-prompts.mjs",
     "import:vocab": "node scripts/import-vocab-illustrations.mjs",
     "vocab:manifest": "node scripts/import-vocab-illustrations.mjs --manifest",
