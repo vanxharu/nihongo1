@@ -2818,6 +2818,16 @@ if (loading) {
     );
   }
 
+  if (lessonItems.length === 0 && myMode) {
+    return (
+      <div className="p-8 text-center bg-white border border-slate-100 rounded-[2rem] shadow-xs max-w-2xl mx-auto my-12">
+        <HelpCircle className="w-12 h-12 text-slate-600 mx-auto mb-4" />
+        <h3 className="text-xl font-bold text-slate-950 mb-2">Bạn chưa lưu từ nào</h3>
+        <p className="text-slate-500">Bấm tim ở thẻ từ vựng, hoặc lưu từ khi đọc bài và tra từ điển. Từ đã lưu sẽ hiện ở đây để học.</p>
+      </div>
+    );
+  }
+
   if (lessonItems.length === 0) {
     return (
       <div className="p-8 text-center bg-white border border-slate-100 rounded-[2rem] shadow-xs max-w-2xl mx-auto my-12">

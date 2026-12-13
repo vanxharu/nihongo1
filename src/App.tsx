@@ -40,14 +40,13 @@ import { isPublicPath, publicPageDescription, publicPageTitle } from './routes/p
 import AdminRoute from './components/AdminRoute';
 
 const KanjiExplorer = lazyWithRetry(() => import('./components/KanjiExplorer'));
-const MyVocabulary = lazyWithRetry(() => import('./components/MyVocabulary'));
 const DailyExamQuiz = lazyWithRetry(() => import('./components/DailyExamQuiz'));
 const Kaiwa = lazyWithRetry(() => import('./components/Kaiwa'));
 const AdminPanel = lazyWithRetry(() => import('./components/AdminPanel'));
 const JapaneseAiChat = lazyWithRetry(() => import('./components/JapaneseAiChat'));
 const ReadingExam = lazyWithRetry(() => import('./components/ReadingExam'));
 const MyBooks = lazyWithRetry(() => import('./components/MyBooks'));
-const NotebookManager = lazyWithRetry(() => import('./components/NotebookManager'));
+const MyNotebookPage = lazyWithRetry(() => import('./components/MyNotebookPage'));
 const DictionaryLookup = lazyWithRetry(() => import('./components/DictionaryLookup'));
 const HandwritingPractice = lazyWithRetry(() => import('./components/HandwritingPractice'));
 const ShadowingHub = lazyWithRetry(() => import('./components/shadowing/ShadowingHub'));
@@ -720,7 +719,7 @@ export default function App() {
       />
 
       <Route path="/cong-so" element={<Navigate to="/tango" replace />} />
-      <Route path="/tu-cua-toi" element={<MyVocabulary userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} />} />
+      <Route path="/tu-cua-toi" element={<Navigate to="/so-tay?tab=hoc" replace />} />
 
       {/* 4. Từ vựng (Tango) & Deep link */}
       <Route 
@@ -783,8 +782,8 @@ export default function App() {
       {/* 11. Cộng đồng Kaiwa */}
       <Route path="/cong-dong" element={<VipGate feature="Kaiwa AI"><Kaiwa /></VipGate>} />
 
-      {/* 12. Sổ tay từ vựng */}
-      <Route path="/so-tay" element={<NotebookManager onStudyReward={handleStudyXp} />} />
+      {/* 12. Sổ tay từ vựng (gộp cả phần "Của tôi": tab Học từ của tôi) */}
+      <Route path="/so-tay" element={<MyNotebookPage userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} onStudyReward={handleStudyXp} />} />
 
       {/* 13. Thành tựu */}
       <Route 

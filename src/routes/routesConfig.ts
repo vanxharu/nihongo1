@@ -226,7 +226,7 @@ export function getRoutePageTitle(pathname: string): { title: string; subtitle?:
     return { title: 'Cộng đồng & Hội thoại', subtitle: 'Giao lưu học tập cùng cộng đồng' };
   }
   if (cleanPath.startsWith('/so-tay')) {
-    return { title: 'Sổ tay từ vựng', subtitle: 'Từ vựng đã lưu & Flashcard cá nhân' };
+    return { title: 'Sổ tay từ vựng', subtitle: 'Từ đã lưu: quản lý sổ, flashcard và học từ của tôi' };
   }
   if (cleanPath.startsWith('/thanh-tich')) {
     return { title: 'Thành tựu', subtitle: 'Huy hiệu và cột mốc học tập đã mở khóa' };
