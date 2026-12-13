@@ -16,26 +16,26 @@ test('VIP: gia hạn nối tiếp, hết hạn tính từ hôm nay, trọn đờ
 });
 
 test('VIP: trừ tiền theo tỉ giá, cho thiếu tối đa 3%', () => {
-  const month = VIP_PLANS[0]; // 20.000 ₫ ở tỉ giá 170 = 118 ¥
-  assert.equal(chargeForPlan(200, month, 170), 118);
-  assert.equal(chargeForPlan(115, month, 170), 115);
-  assert.equal(chargeForPlan(100, month, 170), null);
+  const month = VIP_PLANS[0]; // 49.000 ₫ ở tỉ giá 170 = 288 ¥
+  assert.equal(chargeForPlan(400, month, 170), 288);
+  assert.equal(chargeForPlan(280, month, 170), 280);
+  assert.equal(chargeForPlan(270, month, 170), null);
 });
 
 test('gói Yên, số tiền nạp VIP, tự kích hoạt khi duyệt', () => {
-  const year = VIP_PLANS[2]; // 150.000 ₫
+  const year = VIP_PLANS[2]; // 399.000 ₫
   assert.equal(yenPackPriceVnd(100, 170), 17_000);
   assert.equal(yenPackPriceVnd(600, 172.4), 104_000); // làm tròn lên nghìn
   assert.equal(yenPackPriceVnd(10, 170), 10_000); // tối thiểu 10.000 ₫
   assert.equal(findYenPack(3000)?.bonus, 450);
   assert.equal(findYenPack(500), undefined);
-  assert.ok(validVipAmount(150_000, 150_000) && validVipAmount(200_000, 150_000));
-  assert.ok(!validVipAmount(149_000, 150_000) && !validVipAmount(150_500, 150_000));
-  const ok = settleVipTopup({ coins: 0 }, 882, year, 170, now);
-  assert.deepEqual(ok, { coins: 0, charge: 882, vipUntil: '2027-12-09T13:00:00.000Z' });
-  assert.equal(settleVipTopup({ coins: 0 }, 1176, year, 170, now).coins, 294); // chuyển 200.000 ₫ cho gói 150.000 ₫: dư vào ví
+  assert.ok(validVipAmount(399_000, 399_000) && validVipAmount(450_000, 399_000));
+  assert.ok(!validVipAmount(398_000, 399_000) && !validVipAmount(399_500, 399_000));
+  const ok = settleVipTopup({ coins: 0 }, 2347, year, 170, now);
+  assert.deepEqual(ok, { coins: 0, charge: 2347, vipUntil: '2027-12-09T13:00:00.000Z' });
+  assert.equal(settleVipTopup({ coins: 0 }, 2647, year, 170, now).coins, 300); // chuyển 450.000 ₫ cho gói 399.000 ₫: dư vào ví
   assert.deepEqual(settleVipTopup({ coins: 0 }, 500, year, 170, now), { coins: 500, charge: null }); // nạp thiếu: chỉ cộng ví
-  assert.deepEqual(settleVipTopup({ coins: 10, isVip: true, vipUntil: LIFETIME }, 882, year, 170, now), { coins: 892, charge: null });
+  assert.deepEqual(settleVipTopup({ coins: 10, isVip: true, vipUntil: LIFETIME }, 2347, year, 170, now), { coins: 2357, charge: null });
 });
 
 test('mẫu mail: biến được escape, nhiều ngôn ngữ nối tiếp, đủ 3 ngôn ngữ cho mọi mẫu', () => {
@@ -158,10 +158,10 @@ test('mẫu mail admin đã lưu từ thời Shiba được đổi sang Poko', a
 test('giảm giá VIP: giảm theo %, làm tròn nghìn, hết hạn thì về giá gốc', async () => {
   const { salePlan, activeSale, saleUntilText } = await import('../src/data/vip');
   const sale = { percent: 10, until: '2026-12-10T16:59:00.000Z' }; // 23:59 giờ VN
-  assert.deepEqual(VIP_PLANS.map(p => salePlan(p, sale, now).priceVnd), [18_000, 90_000, 135_000, 450_000]);
-  assert.equal(salePlan(VIP_PLANS[0], sale, new Date('2026-12-10T17:00:00Z')).priceVnd, 20_000);
+  assert.deepEqual(VIP_PLANS.map(p => salePlan(p, sale, now).priceVnd), [44_000, 215_000, 359_000, 899_000]);
+  assert.equal(salePlan(VIP_PLANS[0], sale, new Date('2026-12-10T17:00:00Z')).priceVnd, 49_000);
   assert.equal(activeSale({ percent: 0, until: sale.until }, now), null);
   assert.equal(saleUntilText(sale.until), '23:59 10/12/2026');
-  const r = renderMail(defaultTemplate('vip_sale'), MAIL_DEFS.vip_sale, { user: 'A', percent: '10', sale_until: '23:59 10/12/2026', prices: '- VIP 1 năm: 150.000 ₫ → **135.000 ₫**', balance: '0 ₫' }, { appUrl: 'https://a.vn' });
-  assert.ok(r.subject.includes('10%') && r.html.includes('<b>135.000 ₫</b>') && r.html.includes('<li>'));
+  const r = renderMail(defaultTemplate('vip_sale'), MAIL_DEFS.vip_sale, { user: 'A', percent: '10', sale_until: '23:59 10/12/2026', prices: '- VIP 1 năm: 399.000 ₫ → **359.000 ₫**', balance: '0 ₫' }, { appUrl: 'https://a.vn' });
+  assert.ok(r.subject.includes('10%') && r.html.includes('<b>359.000 ₫</b>') && r.html.includes('<li>'));
 });
