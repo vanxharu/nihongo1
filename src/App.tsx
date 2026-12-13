@@ -655,8 +655,10 @@ export default function App() {
     },
     GrammarPracticeRouteWrapper() {
       const { lessonId, level } = useParams();
+      const { search } = useLocation();
       const c = routeCtx.current;
-      const routeLevel = validRouteLevel(level);
+      // /bunpo/3?cap=N3: bài 3 của N3 (không có cap thì số bài ≥ 26 là N4, còn lại N5).
+      const routeLevel = validRouteLevel(level) || validRouteLevel(new URLSearchParams(search).get('cap') || undefined);
       const parsedLesson = lessonId ? parseInt(lessonId, 10) : undefined;
       return (
         <GrammarPractice onStudyReward={c.handleStudyXp}
@@ -666,6 +668,7 @@ export default function App() {
           onNavigateTab={c.handleTabChange}
           initialViewMode={parsedLesson ? 'lesson-detail' : c.grammarInitialView}
           initialLessonNumber={parsedLesson || c.grammarInitialLesson}
+          initialLevel={routeLevel}
         />
       );
     },

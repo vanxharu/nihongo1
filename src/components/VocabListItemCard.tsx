@@ -16,6 +16,7 @@ import JapaneseFuriganaText from './JapaneseFuriganaText';
 
 import { clickOnKey } from '../utils/a11y';
 import AiAnalyzeButton from './ai/AiAnalyzeButton';
+import WordLinksBar from './wordLinks/WordLinksBar';
 interface VocabListItemCardProps {
   v: VocabularyItem;
   index: number;
@@ -499,6 +500,9 @@ function VocabListItemCardComponent({
           )}
         </div>
       ) : null}
+
+      {/* Liên kết sang Kanji / Ngữ pháp / Đọc hiểu / Nghe chép */}
+      <WordLinksBar word={v} onSelectKanji={onSelectKanji} />
     </div>
   );
 }

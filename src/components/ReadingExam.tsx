@@ -3,6 +3,7 @@ import { scale } from '@animate-ui/react/utils/motion';
 import { Button as AnimatedButton } from '@animate-ui/react/primitives/buttons/button';
 import './readingTheme.css';
 import React, { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import exams from '../data/readingExams.json';
 import practiceExams from '../data/readingPracticeN4.json';
 import illustrations from '../data/readingIllustrations.json';
@@ -33,7 +34,12 @@ function Jp({ f, plain, furi }: { f: string; plain: string; furi: boolean }) {
 }
 
 export default function ReadingExam() {
-  const [examId, setExamId] = useState<string | null>(null);
+  // ?bai=<id>: mở thẳng một bài (liên kết từ tab Từ vựng).
+  const [searchParams] = useSearchParams();
+  const [examId, setExamId] = useState<string | null>(() => {
+    const id = searchParams.get('bai');
+    return id && EXAMS.some(e => e.id === id) ? id : null;
+  });
   const [libraryTab, setLibraryTab] = useState('library');
   const [librarySearch, setLibrarySearch] = useState('');
   const [rowPages, setRowPages] = useState<Record<string, number>>({});
