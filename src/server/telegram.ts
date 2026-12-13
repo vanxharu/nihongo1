@@ -64,3 +64,56 @@ export async function latestChatId(): Promise<string | null> {
   }
   return null;
 }
+
+// ---- Báo cáo gửi mail theo đợt: một tin duy nhất cho cả đợt (thay vì một tin mỗi mail) ----
+export type MailOutcome = { ok: boolean; name?: string; email?: string; mail: string; reason?: string };
+
+/** Gom kết quả từng mail trong một đợt gửi (cron 21h, Gửi ngay, khuyến mãi…). */
+export class MailBatch {
+  items: MailOutcome[] = [];
+  unfinished = 0;
+  add(u: { name?: string; email?: string; username?: string } | undefined, mail: string, r: { ok: boolean; reason?: string }) {
+    this.items.push({ ok: r.ok, name: u?.name || u?.username, email: u?.email, mail, ...(r.reason && { reason: r.reason }) });
+    return r.ok;
+  }
+  get sent() { return this.items.filter(i => i.ok).length; }
+  get failed() { return this.items.length - this.sent; }
+}
+
+const who = (i: MailOutcome) => `${esc(i.name || i.email || 'không tên')}${i.name && i.email ? ` (${esc(i.email)})` : ''}`;
+
+/**
+ * Tin tóm tắt một đợt: số thành công / thất bại, rồi danh sách thất bại (kèm lý do) và thành công.
+ * Telegram giới hạn 4096 ký tự: danh sách dài bị cắt gọn "… và N người khác", thất bại luôn được ưu tiên hiện trước.
+ */
+export function formatMailReport(title: string, info: Lines, batch: MailBatch, limit = 3900) {
+  const failed = batch.items.filter(i => !i.ok), sent = batch.items.filter(i => i.ok);
+  const infoLines = Object.entries(info).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `• <b>${esc(k)}:</b> ${esc(v)}`);
+  const head = [`<b>${esc(title)}</b>`, ...infoLines, '',
+    `✅ <b>Thành công:</b> ${sent.length}`, `❌ <b>Thất bại:</b> ${failed.length}`,
+    ...(batch.unfinished ? [`⏳ <b>Chưa kịp xử lý (hết thời gian):</b> ${batch.unfinished}`] : []),
+  ].join('\n');
+  const foot = `\n\n🕒 ${esc(vnNow())}`;
+  if (!batch.items.length) return `${head}\n\nKhông có mail nào cần gửi.${foot}`;
+  let budget = limit - head.length - foot.length;
+  const section = (label: string, list: MailOutcome[], line: (i: MailOutcome) => string) => {
+    if (!list.length) return '';
+    const header = `\n\n<b>${label} (${list.length}):</b>`;
+    const out: string[] = [];
+    let used = header.length;
+    for (let n = 0; n < list.length; n++) {
+      const l = `\n${n + 1}. ${line(list[n])}`, more = `\n… và ${list.length - n} người khác`;
+      // Chừa chỗ cho dòng "… và N người khác" nếu sau dòng này vẫn còn người.
+      if (used + l.length + (n < list.length - 1 ? more.length : 0) > budget) { out.push(more); used += more.length; break; }
+      out.push(l); used += l.length;
+    }
+    if (used > budget) return '';
+    budget -= used;
+    return header + out.join('');
+  };
+  const failText = section('❌ Thất bại', failed, i => `${who(i)} · ${esc(i.mail)}${i.reason ? ` · <i>${esc(i.reason)}</i>` : ''}`);
+  const okText = section('✅ Đã gửi', sent, i => `${who(i)} · ${esc(i.mail)}`);
+  return `${head}${failText}${okText}${foot}`;
+}
+
+export const notifyMailBatch = (title: string, info: Lines, batch: MailBatch) => sendTelegram(formatMailReport(title, info, batch));
