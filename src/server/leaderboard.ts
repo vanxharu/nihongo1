@@ -53,6 +53,10 @@ async function topOf(tab: BoardTab, day: string, limit = TOP) {
     .slice(0, limit);
 }
 
+/** Top 3 hiện tại của bảng tuần/tháng (tên công khai + điểm), để tự điền thông báo vinh danh. */
+export const liveTop3 = async (kind: 'week' | 'month', day = vnDate()) =>
+  (await topOf(kind, day, 3)).map((u: any) => ({ name: publicName(u), score: scoreOf(u, kind, day) }));
+
 const toEntry = (u: any, tab: BoardTab, day: string, rank: number, champions: Record<string, string>): BoardEntry => ({
   id: u.uid, rank, name: publicName(u), avatar: listAvatar(u), level: u.targetLevel || 'N5',
   score: scoreOf(u, tab, day), xp: Number(u.xp) || 0, streak: liveStreak(u, day), isVip: !!u.isVip,
