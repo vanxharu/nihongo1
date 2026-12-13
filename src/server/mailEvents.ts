@@ -1,3 +1,4 @@
+import { settleLeaderboardRewards } from './leaderboard';
 import crypto from 'node:crypto';
 import type { Express } from 'express';
 import { firebaseDb } from './firebaseStore';
@@ -338,6 +339,9 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     if (!Number.isInteger(h) || h < 0 || h > 23 || !(await cronOk(req, `tick-${h}`, h))) return res.status(401).json({ error: 'Unauthorized' });
     const jobs = dueJobs(await getMailSchedule(), new Date());
     const out: Record<string, unknown> = {};
+    // Phát thưởng top tuần/tháng vừa kết thúc (chỉ chạy thật một lần mỗi kỳ).
+    try { const settled = await settleLeaderboardRewards(); if (settled.length) { out.leaderboard = settled; await notifyAdmin('🏆 Đã phát thưởng bảng xếp hạng', { 'Kỳ': settled.join(', ') }); } }
+    catch (e: any) { out.leaderboard = { error: String(e?.message || e).slice(0, 120) }; }
     const batch = new MailBatch(), ran: MailJob[] = [], crashed: Record<string, string> = {};
     for (const job of jobs) {
       // Mỗi đợt chỉ chạy 1 lần/ngày dù được gọi mỗi phút.

@@ -77,3 +77,39 @@ export function newRoadmapDay(before: { completedDays?: number[] } | undefined, 
   const ends = new Set([0, 1, 2, 3, 4, 5].map(i => Math.floor(((i + 1) * after.durationDays) / 6)));
   return { checkpoint: fresh.some(d => ends.has(d)) };
 }
+
+/** Kỳ xếp hạng theo giờ Việt Nam: tuần ISO bắt đầu thứ Hai ("2026-W50"), tháng "2026-12". */
+export function weekKey(day: string) {
+  const t = new Date(`${day}T00:00:00Z`);
+  const dow = (t.getUTCDay() + 6) % 7; // 0 = thứ Hai
+  t.setUTCDate(t.getUTCDate() - dow + 3); // thứ Năm cùng tuần quyết định năm ISO
+  const year = t.getUTCFullYear();
+  const week = 1 + Math.floor((t.getTime() - Date.UTC(year, 0, 1)) / (7 * 86_400_000));
+  return `${year}-W${String(week).padStart(2, '0')}`;
+}
+export const monthKey = (day: string) => day.slice(0, 7);
+export const previousWeekKey = (day: string) => weekKey(addDays(day, -7));
+export const previousMonthKey = (day: string) => monthKey(addDays(`${monthKey(day)}-01`, -1));
+
+/**
+ * EXP tuần/tháng cho bảng xếp hạng: mỗi map chỉ giữ một khoá là kỳ hiện tại, nên Firestore sắp xếp được
+ * theo `wxp.<tuần>` bằng chỉ mục một trường tự có. Chỉ cộng phần XP mà guardProgress vừa chấp nhận.
+ */
+export function periodXp(
+  stored: { xp?: number; wxp?: Record<string, number>; mxp?: Record<string, number> },
+  accepted: { xp?: number; studyDays?: string[] },
+  today: string,
+) {
+  const gain = Math.max(0, (accepted.xp ?? (Number(stored.xp) || 0)) - (Number(stored.xp) || 0));
+  const out: { wxp?: Record<string, number>; mxp?: Record<string, number>; lastStudyDay?: string } = {};
+  if (gain) {
+    // Giữ thêm kỳ trước để cron phát thưởng vẫn đọc được điểm tuần/tháng vừa kết thúc.
+    const w = weekKey(today), pw = previousWeekKey(today), m = monthKey(today), pm = previousMonthKey(today);
+    const keep = (map: Record<string, number> | undefined, cur: string, prev: string) =>
+      ({ ...(Number(map?.[prev]) && { [prev]: Number(map![prev]) }), [cur]: (Number(map?.[cur]) || 0) + gain });
+    out.wxp = keep(stored.wxp, w, pw);
+    out.mxp = keep(stored.mxp, m, pm);
+  }
+  if (accepted.studyDays?.length) out.lastStudyDay = accepted.studyDays[accepted.studyDays.length - 1];
+  return out;
+}
