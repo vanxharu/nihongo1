@@ -3,6 +3,7 @@ import type { Express, Response } from 'express';
 import { firebaseDb } from './firebaseStore';
 import { jpyToVnd } from './exchangeRate';
 import { requireAuth, requireAdmin } from '../middleware/auth';
+import { createAnnouncement } from './announcements';
 import { validUnsubscribe } from './mailer';
 import { sendTemplate, sendTemplateResult } from './mailTemplateStore';
 import { notifyAdmin, userLines, MailBatch, notifyMailBatch, sendTelegram, formatAdminMessage } from './telegram';
@@ -403,8 +404,15 @@ export function registerBilling(app: Express) {
         await Promise.all(batch.slice(i, i + 5).map(async u => report.add(u, 'Khuyến mãi', await sendTemplateResult('promo', u, vars(u)))));
       }
       const sent = report.sent, next = offset + batch.length;
+      // Đợt gửi đầu tiên: tự đăng nội dung lên thông báo (cửa sổ khi mở web + bảng tin trang chủ). Bỏ chọn ở trang admin thì không đăng.
+      let announced = false;
+      if (offset === 0 && req.body?.announce !== false) {
+        const general = (t: string) => t.replace(/\{user\}/g, 'bạn').replace(/\{balance\}/g, 'trong ví').replace(/[ \t]{2,}/g, ' ');
+        const r = await createAnnouncement({ title: general(subject), body: general(content), pose: 'fish', kicker: 'ƯU ĐÃI', tone: 'red', linkUrl: '/nang-cap', linkLabel: 'Xem ưu đãi', popup: true }, req.dbUser.email || req.dbUser.uid).catch(() => ({ error: 'lỗi' }));
+        announced = 'id' in r;
+      }
       await notifyMailBatch('📣 Admin gửi mail khuyến mãi', { Admin: req.dbUser.email, 'Tiêu đề': subject, 'Phạm vi': `từ vị trí ${offset}, ${batch.length}/${targets.length} học viên` }, report);
-      res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null });
+      res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null, announced });
     } catch { fail(res, 503, 'Không gửi được mail khuyến mãi.'); }
   });
 }

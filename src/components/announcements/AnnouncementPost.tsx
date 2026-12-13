@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { MessageCircle, Pin, Send, ThumbsUp, Trash2, Loader2, ExternalLink } from 'lucide-react';
+import { MessageCircle, Pin, Send, ThumbsUp, Trash2, Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import UserAvatar from '../UserAvatar';
 import { toast } from '../ui/Toasts';
 import {
   type Announcement, type AnnouncementComment, type ReactionId,
-  REACTIONS, MAX_COMMENT, applyReaction, reactionOf, reactionTotal, timeAgo, topReactions,
+  REACTIONS, MAX_COMMENT, applyReaction, poseUrl, reactionOf, reactionTotal, timeAgo, topReactions,
 } from '../../data/announcements';
+import { Kicker, MailText, PokoButton } from './PokoCard';
+import ReactionIcon from './ReactionIcon';
 import { announceUpdate, deleteComment, fetchComments, postComment, react } from './api';
 
 const URL_RE = /(https:\/\/[^\s<>"']+)/g;
@@ -17,21 +18,10 @@ export function RichText({ text, className = '' }: { text: string; className?: s
   return (
     <p className={`whitespace-pre-line break-words ${className}`}>
       {text.split(URL_RE).map((part, i) => i % 2
-        ? <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline break-all">{part.replace(/^https:\/\//, '').slice(0, 60)}</a>
+        ? <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-[#e5383b] underline break-all">{part.replace(/^https:\/\//, '').slice(0, 60)}</a>
         : <React.Fragment key={i}>{part}</React.Fragment>)}
     </p>
   );
-}
-
-/** Nút link của thông báo: đường dẫn trong web thì chuyển trang, https thì mở tab mới. */
-export function AnnouncementLink({ a, onGo }: { a: Announcement; onGo?: () => void }) {
-  const navigate = useNavigate();
-  if (!a.linkUrl) return null;
-  const internal = a.linkUrl.startsWith('/');
-  const cls = 'inline-flex items-center gap-1.5 rounded-xl bg-[#E89A3C] hover:bg-[#f0a84f] text-slate-900 font-bold text-sm px-4 py-2 cursor-pointer';
-  return internal
-    ? <button type="button" className={cls} onClick={() => { onGo?.(); navigate(a.linkUrl!); }}>{a.linkLabel || 'Xem ngay'}</button>
-    : <a className={cls} href={a.linkUrl} target="_blank" rel="noopener noreferrer" onClick={onGo}>{a.linkLabel || 'Xem ngay'} <ExternalLink className="w-3.5 h-3.5" /></a>;
 }
 
 /** Nút "Thích" kiểu Facebook: bấm = thích / bỏ; rê chuột hoặc giữ lâu = chọn cảm xúc khác. */
@@ -75,13 +65,15 @@ export function ReactionButton({ a, onChange }: { a: Announcement; onChange: (ne
       <AnimatePresence>
         {open && (
           <motion.div initial={{ opacity: 0, y: 8, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.9 }}
-            className="absolute bottom-full left-0 mb-2 z-20 flex gap-1 rounded-full bg-[#0d1322] border border-[#1b253b] shadow-2xl px-2 py-1.5"
+            className="absolute bottom-full left-0 mb-1 z-20 flex items-end gap-0.5 rounded-full bg-white shadow-[0_2px_12px_rgba(0,0,0,0.25)] px-1.5 py-1"
             role="menu" aria-label="Chọn cảm xúc">
-            {REACTIONS.map(r => (
-              <button key={r.id} type="button" role="menuitem" title={r.label} aria-label={r.label} onClick={() => choose(r.id)}
-                className={`text-2xl leading-none w-9 h-9 rounded-full flex items-center justify-center hover:scale-125 transition-transform cursor-pointer ${mine === r.id ? 'bg-white/10' : ''}`}>
-                {r.emoji}
-              </button>
+            {REACTIONS.map((r, i) => (
+              <motion.button key={r.id} type="button" role="menuitem" aria-label={r.label} onClick={() => choose(r.id)}
+                initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: i * 0.03, type: 'spring', stiffness: 500, damping: 22 }}
+                className="group relative w-10 h-10 flex items-center justify-center cursor-pointer origin-bottom transition-transform duration-150 hover:scale-[1.35] hover:-translate-y-1">
+                <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-white opacity-0 group-hover:opacity-100">{r.label}</span>
+                <ReactionIcon id={r.id} size={36} />
+              </motion.button>
             ))}
           </motion.div>
         )}
@@ -92,8 +84,8 @@ export function ReactionButton({ a, onChange }: { a: Announcement; onChange: (ne
         onTouchEnd={() => window.clearTimeout(pressTimer.current)}
         onTouchMove={() => window.clearTimeout(pressTimer.current)}
         onContextMenu={e => e.preventDefault()}
-        className={`w-full flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold hover:bg-white/5 cursor-pointer select-none ${current ? 'text-[#E89A3C]' : 'text-slate-300'}`}>
-        {current ? <span className="text-base leading-none">{current.emoji}</span> : <ThumbsUp className="w-4 h-4" />}
+        className={`w-full flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold hover:bg-[#fff8ec] cursor-pointer select-none ${current ? '' : 'text-[#3b3f5c]'}`} style={current ? { color: current.color } : undefined}>
+        {current ? <ReactionIcon id={current.id} size={18} /> : <ThumbsUp className="w-4 h-4" />}
         {current ? current.label : 'Thích'}
       </button>
     </div>
@@ -105,9 +97,9 @@ export function ReactionSummary({ a, onComments }: { a: Announcement; onComments
   const total = reactionTotal(a.reactions);
   if (!total && !a.commentCount) return null;
   return (
-    <div className="flex items-center justify-between text-xs text-slate-400 py-1.5">
-      <span className="flex items-center gap-1" title={REACTIONS.filter(r => a.reactions[r.id]).map(r => `${r.emoji} ${a.reactions[r.id]}`).join('  ')}>
-        {total > 0 && <><span className="flex -space-x-1">{topReactions(a.reactions).map(r => <span key={r.id} className="text-sm leading-none">{r.emoji}</span>)}</span>{total}</>}
+    <div className="flex items-center justify-between text-xs text-[#8a8fa8] py-1.5">
+      <span className="flex items-center gap-1" title={REACTIONS.filter(r => a.reactions[r.id]).map(r => `${r.label}: ${a.reactions[r.id]}`).join(' · ')}>
+        {total > 0 && <><span className="flex -space-x-1">{topReactions(a.reactions).map((r, i) => <ReactionIcon key={r.id} id={r.id} size={18} className="rounded-full ring-2 ring-white" style={{ zIndex: 3 - i }} />)}</span>{total}</>}
       </span>
       {a.commentCount > 0 && <button type="button" onClick={onComments} className="hover:underline cursor-pointer">{a.commentCount} bình luận</button>}
     </div>
@@ -118,14 +110,14 @@ function Comment({ c, canDelete, onDelete }: { c: AnnouncementComment; canDelete
   return (
     <li className="flex gap-2 group">
       {c.isAdmin
-        ? <span className="shrink-0 w-8 h-8 rounded-full bg-[#E89A3C] text-slate-900 font-black text-xs flex items-center justify-center">NG</span>
+        ? <span className="shrink-0 w-8 h-8 rounded-full bg-[#262a4f] text-white font-black text-[10px] flex items-center justify-center">Poko</span>
         : <UserAvatar avatar={c.avatar} name={c.name} className="shrink-0 w-8 h-8 rounded-full" />}
       <div className="min-w-0">
-        <div className="rounded-2xl bg-white/[0.06] px-3 py-1.5">
-          <div className="text-xs font-bold text-white flex items-center gap-1">{c.name}{c.isAdmin && <span className="text-[10px] font-semibold text-[#E89A3C]">✓ Admin</span>}</div>
-          <RichText text={c.text} className="text-sm text-slate-200" />
+        <div className="rounded-2xl bg-[#eef0fa] px-3 py-1.5">
+          <div className="text-xs font-bold text-[#262a4f] flex items-center gap-1">{c.name}{c.isAdmin && <span className="text-[10px] font-semibold text-[#e5383b]">✓ Admin</span>}</div>
+          <RichText text={c.text} className="text-sm text-[#3b3f5c]" />
         </div>
-        <div className="flex gap-3 px-3 pt-0.5 text-[11px] text-slate-500">
+        <div className="flex gap-3 px-3 pt-0.5 text-[11px] text-[#8a8fa8]">
           <span>{timeAgo(c.at)}</span>
           {canDelete && <button type="button" onClick={onDelete} className="hover:text-rose-400 cursor-pointer inline-flex items-center gap-0.5"><Trash2 className="w-3 h-3" />Xoá</button>}
         </div>
@@ -169,26 +161,26 @@ export function CommentSection({ a, enabled, onCount, autoFocus }: { a: Announce
   };
 
   return (
-    <div className="pt-2 border-t border-white/5 space-y-2">
+    <div className="pt-2 border-t-2 border-dashed border-[#f1e3d0] space-y-2">
       {comments === null
-        ? <div className="flex justify-center py-2"><Loader2 className="w-4 h-4 animate-spin text-slate-500" /></div>
+        ? <div className="flex justify-center py-2"><Loader2 className="w-4 h-4 animate-spin text-[#8a8fa8]" /></div>
         : comments.length > 0 && (
           <ul className="space-y-2 max-h-80 overflow-y-auto pr-1">
             {comments.map(c => <Comment key={c.id} c={c} canDelete={!!c.mine || isAdmin} onDelete={() => void remove(c)} />)}
           </ul>
         )}
-      {!user ? <p className="text-xs text-slate-500 text-center py-1">Đăng nhập để bình luận.</p>
-        : !enabled && !isAdmin ? <p className="text-xs text-slate-500 text-center py-1">Bình luận đang tạm tắt.</p>
+      {!user ? <p className="text-xs text-[#8a8fa8] text-center py-1">Đăng nhập để bình luận.</p>
+        : !enabled && !isAdmin ? <p className="text-xs text-[#8a8fa8] text-center py-1">Bình luận đang tạm tắt.</p>
         : (
           <div className="flex items-end gap-2">
             <UserAvatar avatar={dbUser?.avatar} name={dbUser?.name} className="shrink-0 w-8 h-8 rounded-full" />
-            <div className="flex-1 flex items-end rounded-2xl bg-white/[0.06] pl-3 pr-1 py-1">
+            <div className="flex-1 flex items-end rounded-2xl bg-[#eef0fa] pl-3 pr-1 py-1">
               <textarea ref={inputRef} rows={1} value={text} maxLength={MAX_COMMENT} placeholder="Viết bình luận…"
                 onChange={e => setText(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
-                className="flex-1 bg-transparent resize-none outline-none text-sm text-white placeholder:text-slate-500 py-1 max-h-28" />
+                className="flex-1 bg-transparent resize-none outline-none text-sm text-[#262a4f] placeholder:text-[#8a8fa8] py-1 max-h-28" />
               <button type="button" aria-label="Gửi bình luận" disabled={!text.trim() || sending} onClick={() => void send()}
-                className="shrink-0 p-1.5 rounded-full text-[#E89A3C] disabled:text-slate-600 cursor-pointer">
+                className="shrink-0 p-1.5 rounded-full text-[#e5383b] disabled:text-slate-300 cursor-pointer">
                 {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               </button>
             </div>
@@ -208,28 +200,28 @@ export default function AnnouncementPost({ a, commentsEnabled, onChange, default
   const setCount = (n: number) => { onChange({ commentCount: n }); announceUpdate(a.id, { commentCount: n }); };
 
   return (
-    <article id={`ann-${a.id}`} className="rounded-2xl bg-[#121927] border border-[#1b253b] px-4 pt-3 pb-2 scroll-mt-20">
-      <header className="flex items-center gap-2.5 mb-2">
-        <span className="shrink-0 w-9 h-9 rounded-full bg-[#E89A3C]/15 border border-[#E89A3C]/40 flex items-center justify-center text-lg">{a.emoji || '📢'}</span>
+    <article id={`ann-${a.id}`} className="rounded-[22px] border-2 border-[#262a4f] bg-white text-[#3b3f5c] px-4 pt-3 pb-2 scroll-mt-20">
+      <header className="flex items-center gap-3 mb-2">
+        <img src={poseUrl(a.pose)} alt="" loading="lazy" className="shrink-0 w-16 h-16 -ml-1" />
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-bold text-white leading-tight">NihonGo! <span className="text-[11px] font-normal text-[#E89A3C]">✓</span></div>
-          <div className="text-[11px] text-slate-500 flex items-center gap-1">
-            {timeAgo(a.createdAt)}
-            {a.pinned && <span className="inline-flex items-center gap-0.5 text-amber-400"><Pin className="w-3 h-3" />Đã ghim</span>}
+          <div className="flex flex-wrap items-center gap-1.5 mb-1">
+            <Kicker a={a.kicker ? a : { kicker: 'THÔNG BÁO', tone: 'ink' }} />
+            {a.pinned && <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#e5383b]"><Pin className="w-3 h-3" />Đã ghim</span>}
           </div>
+          <h3 className="font-black text-[#262a4f] text-[15px] leading-snug">{a.title}</h3>
+          <div className="text-[11px] text-[#8a8fa8]">Poko · {timeAgo(a.createdAt)}</div>
         </div>
       </header>
-      <h3 className="font-bold text-white text-[15px] leading-snug mb-1">{a.title}</h3>
-      <RichText text={expanded ? a.body : `${a.body.slice(0, 260).trimEnd()}…`} className="text-sm text-slate-300" />
-      {!expanded && <button type="button" onClick={() => setExpanded(true)} className="text-xs font-semibold text-slate-400 hover:underline cursor-pointer">Xem thêm</button>}
-      {a.imageUrl && <img src={a.imageUrl} alt="" loading="lazy" className="mt-2 w-full max-h-80 object-cover rounded-xl border border-white/5" />}
-      {a.linkUrl && <div className="mt-2"><AnnouncementLink a={a} /></div>}
+      <MailText text={expanded ? a.body : `${a.body.slice(0, 260).trimEnd()}…`} className="text-sm leading-relaxed" />
+      {!expanded && <button type="button" onClick={() => setExpanded(true)} className="text-xs font-bold text-[#262a4f] hover:underline cursor-pointer">Xem thêm</button>}
+      {a.imageUrl && <img src={a.imageUrl} alt="" loading="lazy" className="mt-2 w-full max-h-80 object-cover rounded-2xl" />}
+      {a.linkUrl && <div className="mt-3"><PokoButton a={a} small /></div>}
 
       <ReactionSummary a={a} onComments={() => setShowComments(s => !s)} />
-      <div className="flex border-t border-white/5 pt-1">
+      <div className="flex border-t-2 border-dashed border-[#f1e3d0] pt-1">
         <ReactionButton a={a} onChange={onChange} />
         <button type="button" onClick={() => { setShowComments(true); setFocus(true); }}
-          className="flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold text-slate-300 hover:bg-white/5 cursor-pointer">
+          className="flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold text-[#3b3f5c] hover:bg-[#fff8ec] cursor-pointer">
           <MessageCircle className="w-4 h-4" />Bình luận
         </button>
       </div>

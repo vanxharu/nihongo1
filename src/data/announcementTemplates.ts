@@ -1,0 +1,67 @@
+import type { Pose, Tone } from './announcements';
+
+// 10 mẫu thông báo soạn sẵn. Admin chọn một mẫu, sửa chữ rồi đăng.
+// Cú pháp nội dung giống mail: dòng trống = đoạn mới, **chữ đậm**, dòng bắt đầu "- " = gạch đầu dòng.
+export type AnnouncementTemplate = {
+  id: string; name: string; pose: Pose; kicker: string; tone: Tone; emoji: string;
+  title: string; body: string; linkUrl?: string; linkLabel?: string; pinned?: boolean;
+};
+
+export const ANNOUNCEMENT_TEMPLATES: AnnouncementTemplate[] = [
+  {
+    id: 'feature', name: 'Tính năng mới', pose: 'hero', kicker: 'TÍNH NĂNG MỚI', tone: 'ink', emoji: '✨',
+    title: 'Poko vừa mở khoá một tính năng mới!',
+    body: 'Từ hôm nay bạn có thể **[tên tính năng]** ngay trong app.\n\n- [Điểm hay thứ nhất]\n- [Điểm hay thứ hai]\n- [Điểm hay thứ ba]\n\nVào thử rồi kể Poko nghe cảm nhận ở phần bình luận nhé!',
+    linkUrl: '/', linkLabel: 'Thử ngay',
+  },
+  {
+    id: 'sale', name: 'Khuyến mãi VIP', pose: 'fish', kicker: 'ƯU ĐÃI', tone: 'red', emoji: '🏷️',
+    title: 'Giảm [30]% tất cả gói VIP, chỉ đến [ngày]!',
+    body: 'Poko vừa câu được một con cá to: **giảm [30]%** cho mọi gói VIP.\n\n- Mở khoá đề thi JLPT, Shadowing, Kaiwa AI\n- Không quảng cáo, học không giới hạn\n- Ưu đãi kết thúc lúc **[giờ, ngày]**\n\nHết giờ là giá về như cũ, đừng để Poko ăn mất con cá này.',
+    linkUrl: '/nang-cap', linkLabel: 'Nâng cấp VIP', pinned: true,
+  },
+  {
+    id: 'maintenance', name: 'Bảo trì hệ thống', pose: 'flat', kicker: 'BẢO TRÌ', tone: 'yellow', emoji: '🛠️',
+    title: 'App bảo trì lúc [giờ] ngày [ngày]',
+    body: 'Poko cần nằm nghỉ một chút để nâng cấp máy chủ.\n\n- Thời gian: **[giờ bắt đầu] – [giờ kết thúc]**, ngày [ngày]\n- Trong lúc này app có thể không vào được hoặc không lưu tiến độ\n\nBạn ôn bài trước giờ bảo trì nhé. Xin lỗi vì sự bất tiện!',
+  },
+  {
+    id: 'event', name: 'Sự kiện / thử thách', pose: 'ikuzo', kicker: 'SỰ KIỆN', tone: 'red', emoji: '🏆',
+    title: 'Thử thách [7] ngày học liên tục bắt đầu!',
+    body: 'Từ **[ngày bắt đầu]** đến **[ngày kết thúc]**, học mỗi ngày để giữ chuỗi.\n\n- Hoàn thành đủ [7] ngày: nhận **[phần thưởng]**\n- Top bảng xếp hạng tuần: thêm **[phần thưởng]**\n\nBình luận "Ikuzo!" để Poko biết bạn tham gia nhé.',
+    linkUrl: '/', linkLabel: 'Tham gia ngay',
+  },
+  {
+    id: 'tip', name: 'Mẹo học', pose: 'reading', kicker: 'MẸO HỌC', tone: 'ink', emoji: '💡',
+    title: 'Mẹo nhớ từ vựng lâu hơn gấp đôi',
+    body: 'Poko vừa đọc được một mẹo hay:\n\n- **Ôn đúng lúc sắp quên**: làm thẻ đến hạn mỗi ngày thay vì học dồn\n- **Đặt câu với từ mới**: nhớ theo ngữ cảnh lâu hơn nhớ nghĩa trơn\n- **Đọc to lên**: vừa nhớ mặt chữ vừa nhớ cách đọc\n\nBạn có mẹo nào hay hơn? Chia sẻ ở bình luận nhé!',
+    linkUrl: '/tango', linkLabel: 'Ôn từ vựng',
+  },
+  {
+    id: 'holiday', name: 'Chúc mừng ngày lễ', pose: 'yatta', kicker: 'CHÚC MỪNG', tone: 'red', emoji: '🎉',
+    title: 'Chúc mừng [ngày lễ]! 🎊',
+    body: 'Cả nhà PokoNihongo chúc bạn một [ngày lễ] thật vui và nhiều sức khoẻ.\n\nNghỉ lễ vẫn nhớ ôn vài thẻ cho chuỗi không đứt nhé. Poko vẫn ở đây chờ bạn!\n\n**明けましておめでとうございます！**',
+  },
+  {
+    id: 'jlpt', name: 'Nhắc lịch thi JLPT', pose: 'ganbaru', kicker: 'JLPT', tone: 'ink', emoji: '📝',
+    title: 'Còn [30] ngày nữa là thi JLPT!',
+    body: 'Kỳ thi JLPT ngày **[ngày thi]** đang đến gần.\n\n- Mỗi ngày làm 1 đề luyện thi để quen áp lực thời gian\n- Ôn lại ngữ pháp và kanji hay sai\n- Ngủ đủ giấc trước ngày thi\n\nがんばって！Poko tin bạn làm được.',
+    linkUrl: '/jlpt', linkLabel: 'Luyện đề ngay',
+  },
+  {
+    id: 'fixed', name: 'Đã sửa lỗi', pose: 'back', kicker: 'ĐÃ SỬA LỖI', tone: 'soft', emoji: '🔧',
+    title: 'Lỗi [tên lỗi] đã được sửa',
+    body: 'Cảm ơn các bạn đã báo lỗi cho Poko!\n\n- **Lỗi:** [mô tả ngắn]\n- **Đã sửa lúc:** [giờ, ngày]\n\nNếu bạn vẫn gặp lỗi, tải lại trang hoặc nhắn admin qua nút chat góc màn hình nhé.',
+  },
+  {
+    id: 'honor', name: 'Vinh danh học viên', pose: 'music', kicker: 'VINH DANH', tone: 'yellow', emoji: '🌟',
+    title: 'Chúc mừng top học viên tuần này!',
+    body: 'Poko xin vỗ cánh chúc mừng những bạn chăm nhất tuần:\n\n- 🥇 **[Tên]** – [điểm] XP\n- 🥈 **[Tên]** – [điểm] XP\n- 🥉 **[Tên]** – [điểm] XP\n\nTuần sau có tên bạn không? Bắt đầu từ hôm nay nhé!',
+    linkUrl: '/', linkLabel: 'Xem bảng xếp hạng',
+  },
+  {
+    id: 'feedback', name: 'Xin góp ý', pose: 'question', kicker: 'GÓP Ý', tone: 'soft', emoji: '💬',
+    title: 'Bạn muốn Poko làm thêm gì?',
+    body: 'Poko đang lên kế hoạch cho tháng tới và muốn nghe ý bạn.\n\n- Bạn thích nhất phần nào của app?\n- Phần nào còn khó dùng?\n- Bạn mong có thêm tính năng gì?\n\nTrả lời ngay ở phần bình luận, Poko đọc hết từng cái!',
+  },
+];

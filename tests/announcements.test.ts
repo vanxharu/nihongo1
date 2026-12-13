@@ -57,3 +57,14 @@ test('parseAnnouncementInput', () => {
     assert.equal(ok.value.pinned, true);
   }
 });
+
+test('mẫu thông báo hợp lệ và đủ 10 mẫu', async () => {
+  const { ANNOUNCEMENT_TEMPLATES } = await import('../src/data/announcementTemplates');
+  assert.equal(ANNOUNCEMENT_TEMPLATES.length, 10);
+  assert.equal(new Set(ANNOUNCEMENT_TEMPLATES.map(t => t.id)).size, 10);
+  for (const t of ANNOUNCEMENT_TEMPLATES) {
+    const r = parseAnnouncementInput(t);
+    assert.ok('value' in r, t.id);
+    if ('value' in r) { assert.equal(r.value.pose, t.pose); assert.equal(r.value.kicker, t.kicker); assert.equal(r.value.tone, t.tone); }
+  }
+});

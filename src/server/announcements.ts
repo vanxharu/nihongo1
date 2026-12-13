@@ -6,7 +6,7 @@ import { tooFast } from './rateLimit';
 import { notifyAdmin } from './telegram';
 import {
   type Announcement, type AnnouncementComment, type AnnouncementSettings, type ReactionId,
-  DEFAULT_ANNOUNCEMENT_SETTINGS, MAX_BODY, MAX_COMMENT, MAX_TITLE, applyReaction, cleanText, cleanUrl, isReaction, sortAnnouncements,
+  DEFAULT_ANNOUNCEMENT_SETTINGS, MAX_BODY, isPose, isTone, MAX_COMMENT, MAX_TITLE, applyReaction, cleanText, cleanUrl, isReaction, sortAnnouncements,
 } from '../data/announcements';
 
 // Thông báo của admin: hiện thành cửa sổ khi học viên mở web và xếp thành bảng tin ở trang chủ (cảm xúc + bình luận).
@@ -22,7 +22,7 @@ const toAnn = (d: any): Announcement => {
   const v = d.data() || {};
   return {
     id: d.id, title: String(v.title || ''), body: String(v.body || ''),
-    ...(v.emoji && { emoji: String(v.emoji) }), ...(v.imageUrl && { imageUrl: String(v.imageUrl) }),
+    ...(v.emoji && { emoji: String(v.emoji) }), ...(isPose(v.pose) && { pose: v.pose }), ...(v.kicker && { kicker: String(v.kicker) }), ...(isTone(v.tone) && { tone: v.tone }), ...(v.imageUrl && { imageUrl: String(v.imageUrl) }),
     ...(v.linkUrl && { linkUrl: String(v.linkUrl), linkLabel: String(v.linkLabel || 'Xem ngay') }),
     pinned: v.pinned === true, popup: v.popup === true,
     createdAt: Number(v.createdAt) || 0, popupAt: Number(v.popupAt) || Number(v.createdAt) || 0, ...(v.updatedAt && { updatedAt: Number(v.updatedAt) }),
@@ -66,8 +66,19 @@ export function parseAnnouncementInput(b: any): { error: string } | { value: Rec
   if (b?.linkUrl && !linkUrl) return { error: 'Link nút phải là https://… hoặc /đường-dẫn trong web.' };
   return { value: {
     title, body, emoji: [...cleanText(b?.emoji, 16)].slice(0, 4).join(''), imageUrl, linkUrl,
+    pose: isPose(b?.pose) ? b.pose : 'hero', kicker: cleanText(b?.kicker, 24).toUpperCase(), tone: isTone(b?.tone) ? b.tone : 'red',
     linkLabel: linkUrl ? cleanText(b?.linkLabel, 40) || 'Xem ngay' : '', pinned: b?.pinned === true, popup: b?.popup !== false,
   } };
+}
+
+/** Đăng thông báo mới (admin bấm đăng, hoặc tự đăng khi gửi mail khuyến mãi). Trả id. */
+export async function createAnnouncement(input: unknown, author: string): Promise<{ id: string } | { error: string }> {
+  const parsed = parseAnnouncementInput(input);
+  if ('error' in parsed) return parsed;
+  const now = Date.now();
+  const ref = await anns().add({ ...parsed.value, createdAt: now, popupAt: now, reactions: {}, commentCount: 0, author });
+  dropCache();
+  return { id: ref.id };
 }
 
 export function registerAnnouncements(app: Express) {
@@ -123,7 +134,7 @@ export function registerAnnouncements(app: Express) {
       const ref = anns().doc(id);
       const doc = await ref.get();
       if (!doc.exists) return fail(res, 404, 'Thông báo không còn nữa.');
-      const row = { uid: u.uid, name: isAdmin ? 'NihonGo! (Quản trị)' : displayName(u), avatar: shortAvatar(u.avatar), text, at: Date.now(), isAdmin };
+      const row = { uid: u.uid, name: isAdmin ? 'Poko (Admin)' : displayName(u), avatar: shortAvatar(u.avatar), text, at: Date.now(), isAdmin };
       const cRef = ref.collection('comments').doc();
       const batch = firebaseDb().batch();
       batch.set(cRef, row);
@@ -175,7 +186,7 @@ export function registerAnnouncements(app: Express) {
         // "Hiện lại cửa sổ": đổi mốc hiện để học viên đã xem cũng thấy lại.
         await ref.update({ ...parsed.value, updatedAt: now, ...(req.body?.repopup === true && { popupAt: now }) });
       } else {
-        await anns().add({ ...parsed.value, createdAt: now, popupAt: now, reactions: {}, commentCount: 0, author: req.dbUser.email || req.dbUser.uid });
+        await createAnnouncement(req.body, req.dbUser.email || req.dbUser.uid);
       }
       dropCache();
       res.json({ success: true });
