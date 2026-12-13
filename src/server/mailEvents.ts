@@ -3,12 +3,12 @@ import type { Express } from 'express';
 import { firebaseDb } from './firebaseStore';
 import { jpyToVnd } from './exchangeRate';
 import { requireAuth, requireAdmin } from '../middleware/auth';
-import { sendTemplate } from './mailTemplateStore';
+import { sendTemplate, sendTemplateResult } from './mailTemplateStore';
 import { MAIL_DEFS, SEND_NOW_KEYS, type MailKey, type MailVars } from '../data/mailTemplates';
 import { balanceText, untilText, getVipSale, saleMailVars } from './billing';
 import { vnDate, addDays, computeStreak } from '../utils/streak';
 import { LIFETIME, FREE_AI_PER_DAY, daysLeft, hasVipAccess } from '../data/vip';
-import { notifyAdmin, userLines } from './telegram';
+import { notifyAdmin, userLines, MailBatch, notifyMailBatch } from './telegram';
 
 // Mail theo sự kiện (chào mừng, đăng nhập lạ, đổi mật khẩu), lịch gửi hằng ngày (cron Vercel) và hạn mức AI miễn phí.
 const users = () => firebaseDb().collection('app_users');
@@ -234,25 +234,27 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
   };
 
   // Nhắc lần 2: ai đã nhận mail nhắc tối mà vẫn chưa học thì nhận bản gắt (7 bản xoay vòng).
-  const runNag = async () => {
+  const label = (key: MailKey) => MAIL_DEFS[key]?.label || key;
+  const runNag = async (batch = new MailBatch()) => {
     const started = Date.now(), today = vnDate();
     let sent = 0, skipped = 0;
     const snap = await users().where('mailLog.daily', '==', today).get();
     for (const doc of snap.docs) {
-      if (Date.now() - started > 50_000) { skipped++; continue; }
       const u = doc.data();
       if (!needsNag(u)) continue;
+      if (Date.now() - started > 50_000) { skipped++; batch.unfinished++; continue; }
+      const key = `nag_${weeklyVariant(doc.id, today)}` as MailKey;
       try {
-        if (await sendTemplate(`nag_${weeklyVariant(doc.id, today)}` as MailKey, { ...u, uid: doc.id }, {})) {
+        if (batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc.id }, {}))) {
           sent++;
           await doc.ref.update({ 'mailLog.nag': today });
         }
-      } catch (e: any) { console.error('[cron nag]', doc.id, String(e?.message || e).slice(0, 120)); }
+      } catch (e: any) { batch.add(u, label(key), { ok: false, reason: `lỗi máy chủ: ${String(e?.message || e).slice(0, 60)}` }); console.error('[cron nag]', doc.id, String(e?.message || e).slice(0, 120)); }
     }
     return { candidates: snap.size, sent, skipped };
   };
 
-  const runSlot = async (slot: MailSlot) => {
+  const runSlot = async (slot: MailSlot, batch = new MailBatch()) => {
     const started = Date.now(), today = vnDate();
     const { rate } = await jpyToVnd();
     const counts: Record<string, number> = {};
@@ -260,16 +262,19 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     const snap = await users().get();
     for (const doc of snap.docs) {
       // shortcut: một lượt cron xử lý tuần tự tối đa ~50 giây; cần chia lô khi có hàng nghìn user.
-      if (Date.now() - started > 50_000) { add('skipped_timeout'); continue; }
+      if (Date.now() - started > 50_000) { add('skipped_timeout'); batch.unfinished++; continue; }
       const u = doc.data();
       const plan = planDaily(u, new Date(), slot);
       const patch: any = {};
       const balance = balanceText(u.coins, rate);
+      let current = '';
       try {
         if (plan.vip) {
           if (plan.vip === 'expired') patch.isVip = false;
           patch.vipNotified = `${plan.vip}:${u.vipUntil}`;
-          if (await sendTemplate(`vip_${plan.vip}`, u, { until: untilText(u.vipUntil), days_left: daysLeft(u.vipUntil), balance })) add(`vip_${plan.vip}`);
+          const vipKey = `vip_${plan.vip}` as MailKey;
+          current = label(vipKey);
+          if (batch.add(u, current, await sendTemplateResult(vipKey, u, { until: untilText(u.vipUntil), days_left: daysLeft(u.vipUntil), balance }))) add(vipKey);
         }
         if (plan.learning) {
           const kind = plan.learning;
@@ -278,7 +283,8 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
             : kind === 'streak' || kind === 'skipped' ? { streak: plan.streak, due: plan.due.length }
             : { due: plan.due.length, words: plan.due.map(wordLabel).filter(Boolean).slice(0, 4).join(' · ') || '—' };
           const key = kind === 'review' ? `remind_${weeklyVariant(doc.id, today)}` as MailKey : kind;
-          if (await sendTemplate(key, { ...u, uid: doc.id }, vars)) {
+          current = label(key);
+          if (batch.add(u, current, await sendTemplateResult(key, { ...u, uid: doc.id }, vars))) {
             add(key);
             const last = (parse(u.studyDays, []) as string[]).sort().pop();
             patch.mailLog = { ...(u.mailLog || {}), ...patch.mailLog, ...((kind === 'review' || kind === 'streak') && { daily: today, kind }),
@@ -288,10 +294,16 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
         if (plan.weekly) {
           const days = (parse(u.studyDays, []) as string[]).filter(d => d > addDays(today, -7)).length;
           const learned = Object.keys(parse(u.vocabStatus, {}) || {}).length;
-          if (await sendTemplate('weekly', { ...u, uid: doc.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance })) { add('weekly'); patch.mailLog = { ...(u.mailLog || {}), ...patch.mailLog, weekly: today }; }
+          current = label('weekly');
+          if (batch.add(u, current, await sendTemplateResult('weekly', { ...u, uid: doc.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance }))) { add('weekly'); patch.mailLog = { ...(u.mailLog || {}), ...patch.mailLog, weekly: today }; }
         }
         if (Object.keys(patch).length) await doc.ref.update(patch);
-      } catch (e: any) { add('errors'); console.error('[cron mail]', doc.id, String(e?.message || e).slice(0, 120)); }
+      } catch (e: any) {
+        add('errors');
+        // Lỗi trước khi mail kịp ghi kết quả (vd Firestore) → tính là thất bại của mail đang xử lý.
+        const last = batch.items[batch.items.length - 1];
+        if (current && !(last && last.email === u.email && last.mail === current)) batch.add(u, current, { ok: false, reason: `lỗi máy chủ: ${String(e?.message || e).slice(0, 60)}` });
+        console.error('[cron mail]', doc.id, String(e?.message || e).slice(0, 120)); }
     }
     return { users: snap.size, ...counts };
   };
@@ -306,14 +318,15 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     const { rate } = await jpyToVnd();
     const docs = uids.length ? (await Promise.all(uids.map(id => users().doc(id).get()))).filter(d => d.exists) : (await users().get()).docs;
     let sent = 0, skipped = 0, unfinished = 0;
+    const batch = new MailBatch();
     for (const doc of docs) {
       // shortcut: dừng sau ~50 giây (giới hạn hàm Vercel); cần hàng đợi khi có hàng nghìn học viên.
-      if (Date.now() - started > 50_000) { unfinished++; continue; }
+      if (Date.now() - started > 50_000) { unfinished++; batch.unfinished++; continue; }
       const u = doc.data()!;
-      try { (await sendTemplate(key, { ...u, uid: doc.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path)) ? sent++ : skipped++; }
-      catch (e: any) { skipped++; console.error('[send now]', doc.id, String(e?.message || e).slice(0, 120)); }
+      try { batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path)) ? sent++ : skipped++; }
+      catch (e: any) { skipped++; batch.add(u, label(key), { ok: false, reason: `lỗi máy chủ: ${String(e?.message || e).slice(0, 60)}` }); console.error('[send now]', doc.id, String(e?.message || e).slice(0, 120)); }
     }
-    await notifyAdmin('📨 Admin bấm "Gửi ngay" mail', { Admin: req.dbUser.email, 'Mẫu': MAIL_DEFS[key].label, 'Người nhận': uids.length ? `${uids.length} học viên đã chọn` : 'tất cả học viên', 'Đã gửi': sent, 'Bỏ qua': skipped, 'Chưa kịp gửi': unfinished });
+    await notifyMailBatch('📨 Admin bấm "Gửi ngay" mail', { Admin: req.dbUser.email, 'Mẫu': MAIL_DEFS[key].label, 'Người nhận': uids.length ? `${uids.length} học viên đã chọn` : 'tất cả học viên' }, batch);
     res.json({ success: true, total: docs.length, sent, skipped, unfinished });
   });
 
@@ -325,13 +338,16 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     if (!Number.isInteger(h) || h < 0 || h > 23 || !(await cronOk(req, `tick-${h}`, h))) return res.status(401).json({ error: 'Unauthorized' });
     const jobs = dueJobs(await getMailSchedule(), new Date());
     const out: Record<string, unknown> = {};
+    const batch = new MailBatch(), ran: MailJob[] = [], crashed: Record<string, string> = {};
     for (const job of jobs) {
       // Mỗi đợt chỉ chạy 1 lần/ngày dù được gọi mỗi phút.
       if (!(await claimCronRun(`job-${job}`, vnDate()))) { out[job] = 'đã chạy hôm nay'; continue; }
-      try { out[job] = job === 'nag' ? await runNag() : await runSlot(job); }
-      catch (e: any) { out[job] = { error: String(e?.message || e).slice(0, 120) }; }
+      ran.push(job);
+      try { out[job] = job === 'nag' ? await runNag(batch) : await runSlot(job, batch); }
+      catch (e: any) { out[job] = { error: String(e?.message || e).slice(0, 120) }; crashed[`Lỗi đợt ${JOB_LABEL[job]}`] = String(e?.message || e).slice(0, 120); }
     }
-    if (jobs.length) await notifyAdmin(`📬 Lịch gửi mail tự động (${(h + 7) % 24}h giờ VN)`, Object.fromEntries(jobs.map(j => [JOB_LABEL[j], JSON.stringify(out[j])])));
+    // Một tin Telegram cho cả khung giờ, chỉ khi có đợt thật sự chạy (cron gọi mỗi phút không báo lặp).
+    if (ran.length) await notifyMailBatch(`📬 Mail tự động khung ${(h + 7) % 24}h (giờ VN)`, { 'Đợt': ran.map(j => JOB_LABEL[j]).join(', '), ...crashed }, batch);
     res.json({ success: true, jobs, ...out });
   });
   app.get('/api/admin/mail-schedule', requireAuth, requireAdmin, async (_req, res) => res.json({ success: true, schedule: await getMailSchedule() }));
