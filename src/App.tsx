@@ -405,22 +405,6 @@ export default function App() {
         navigate(targetPath, { replace: true });
       }
       isInitialRestoredRef.current = true;
-
-      const tabNames: Record<string, string> = {
-        vocabulary: 'Từ vựng (Tango)',
-        grammar: 'Ngữ pháp (Bunpo)',
-        kanji: 'Hán tự (Kanji)',
-        reading: 'Đọc hiểu & Tin tức',
-        listening: 'JLPT Listening (Choukai)',
-        'japanese-chat': 'Chat AI Tiếng Nhật',
-        progress: 'Tiến độ học tập',
-        notebook: 'Sổ tay từ vựng',
-        dictionary: 'Từ điển Jisho'
-      };
-      const tabLabel = tabNames[pos.tab] || pos.tab;
-      const detail = pos.lessonName ? `: ${pos.lessonName}` : pos.level ? ` (${pos.level})` : '';
-
-      toast(`✨ Chào mừng trở lại! Đã khôi phục vị trí học gần nhất của bạn tại ${tabLabel}${detail}`);
     }
   }, [activeProfile.lastPosition, user, location.pathname, navigate]);
 
