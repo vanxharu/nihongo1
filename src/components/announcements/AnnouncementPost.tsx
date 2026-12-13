@@ -65,7 +65,7 @@ export function ReactionButton({ a, onChange }: { a: Announcement; onChange: (ne
       <AnimatePresence>
         {open && (
           <motion.div initial={{ opacity: 0, y: 8, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.9 }}
-            className="absolute bottom-full left-0 mb-1 z-20 flex items-end gap-0.5 rounded-full bg-white shadow-[0_2px_12px_rgba(0,0,0,0.25)] px-1.5 py-1"
+            className="absolute bottom-full left-0 mb-1 z-20 flex items-end gap-0.5 rounded-full bg-[#ffffff] shadow-[0_2px_12px_rgba(0,0,0,0.25)] px-1.5 py-1"
             role="menu" aria-label="Chọn cảm xúc">
             {REACTIONS.map((r, i) => (
               <motion.button key={r.id} type="button" role="menuitem" aria-label={r.label} onClick={() => choose(r.id)}
@@ -200,7 +200,7 @@ export default function AnnouncementPost({ a, commentsEnabled, onChange, default
   const setCount = (n: number) => { onChange({ commentCount: n }); announceUpdate(a.id, { commentCount: n }); };
 
   return (
-    <article id={`ann-${a.id}`} className="rounded-[22px] border-2 border-[#262a4f] bg-white text-[#3b3f5c] px-4 pt-3 pb-2 scroll-mt-20">
+    <article id={`ann-${a.id}`} className="rounded-[22px] border-2 border-[#262a4f] bg-[#ffffff] text-[#3b3f5c] px-4 pt-3 pb-2 scroll-mt-20">
       <header className="flex items-center gap-3 mb-2">
         <img src={poseUrl(a.pose)} alt="" loading="lazy" className="shrink-0 w-16 h-16 -ml-1" />
         <div className="min-w-0 flex-1">
