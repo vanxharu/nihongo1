@@ -19,7 +19,7 @@ import MobileBottomNav from './components/MobileBottomNav';
 import { ScreenRecorderResult } from './components/ScreenRecorder';
 import { calculateEarnedXp, getPlayerLevelInfo, pointReward, answerXp } from './utils/xpSystem';
 import { ANSWER_EVENT, showRewardBurst, type AnswerDetail } from './utils/answerReward';
-import { lazyWithRetry, AppErrorBoundary } from './utils/lazyWithRetry';
+import { lazyWithRetry, AppErrorBoundary, OptionalChunk, UpdateAvailableBanner } from './utils/lazyWithRetry';
 // Startup bundle: overlays that are not part of the first screen load in their own chunks.
 const AuthModal = lazyWithRetry(() => import('./components/AuthModal'));
 const StreakCelebration = lazyWithRetry(() => import('./components/StreakCelebration'));
@@ -963,9 +963,9 @@ export default function App() {
         </main>
       </div>
 
-      {isAuthModalOpen && <Suspense fallback={null}><AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} /></Suspense>}
+      {isAuthModalOpen && <OptionalChunk><AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} /></OptionalChunk>}
       <LearningMotion />
-      <Suspense fallback={null}><StreakCelebration /></Suspense>
+      <OptionalChunk><StreakCelebration /></OptionalChunk>
 
       {/* Scroll to Top Button */}
       <AnimatePresence>
@@ -985,21 +985,22 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <Suspense fallback={null}><SupportChat /></Suspense>
+      <OptionalChunk><SupportChat /></OptionalChunk>
       <Toasts />
-      <Suspense fallback={null}><ActivityToasts /></Suspense>
-      <Suspense fallback={null}><AnnouncementPopup /></Suspense>
+      <OptionalChunk><ActivityToasts /></OptionalChunk>
+      <OptionalChunk><AnnouncementPopup /></OptionalChunk>
       <ScreenRecorderResult />
       <YenShop />
       <RewardBurst />
       <CommandPalette />
+      <UpdateAvailableBanner />
 
       {/* Universal Save to Notebook Modal */}
-      <Suspense fallback={null}><SaveToNotebookModal /></Suspense>
+      <OptionalChunk><SaveToNotebookModal /></OptionalChunk>
 
       {/* Mazii Word Detail Lookup Modal */}
       {selectedMaziiWord && (
-        <React.Suspense fallback={null}><JlptWordDetailModal
+        <OptionalChunk><JlptWordDetailModal
           wordInfo={selectedMaziiWord}
           onClose={() => setSelectedMaziiWord(null)}
           onSaveVocab={(v: any) => {
@@ -1014,14 +1015,14 @@ export default function App() {
             const currentTarget = typeof selectedMaziiWord === 'string' ? selectedMaziiWord : selectedMaziiWord?.word;
             return (typeof x === 'string' ? x : x.word) === currentTarget;
           })}
-        /></React.Suspense>
+        /></OptionalChunk>
       )}
 
       {/* PWA Install Banner & Modal */}
-      <Suspense fallback={null}><PwaInstallPrompt /></Suspense>
+      <OptionalChunk><PwaInstallPrompt /></OptionalChunk>
 
       {/* Global Floating Vocabulary & Grammar Notifications */}
-      <Suspense fallback={null}><VocabFloatingNotifier onEarnXp={handleEarnXp} /></Suspense>
+      <OptionalChunk><VocabFloatingNotifier onEarnXp={handleEarnXp} /></OptionalChunk>
 
       {/* Modern Mobile & Tablet Bottom Navigation Bar (Visible on mobile/tablet screens < xl) */}
       <MobileBottomNav

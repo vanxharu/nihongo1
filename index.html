@@ -60,7 +60,14 @@
       // Never refresh the whole page automatically: doing so can erase an unfinished lesson/exam.
       // If initial JavaScript loading genuinely fails, show a user-controlled recovery action.
       (() => {
-        window.nihongoRefreshPage = () => window.location.reload();
+        // Nạp lại bỏ qua index.html đã lưu (thêm ?_r=…): reload() thường có thể lấy lại đúng bản cũ đang lỗi.
+        window.nihongoRefreshPage = () => {
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.set('_r', String(Date.now()));
+            window.location.replace(url.toString());
+          } catch { window.location.reload(); }
+        };
 
         let recoveryScheduled = false;
         const showManualRecovery = () => {

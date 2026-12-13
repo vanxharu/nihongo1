@@ -13,6 +13,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { AuthProvider } from './contexts/AuthContext';
 import { BRAND_NAME } from './constants/brand';
 import { AppErrorBoundary } from './utils/lazyWithRetry';
+import { announceUpdate, cleanReloadParam, isChunkLoadError, newBuildAvailable } from './utils/chunkRecovery';
 import LoginGate from './components/LoginGate';
 
 // PwaInstallPrompt is lazy-loaded; Chrome/Edge may fire beforeinstallprompt before its chunk arrives.
@@ -26,6 +27,16 @@ if (typeof window !== 'undefined') {
 import { installCustomLlmHeaders } from './utils/aiCustomKey';
 installCustomLlmHeaders();
 
+// Bỏ ?_r=… (do nút "Tải lại trang" thêm vào để bỏ qua bộ nhớ đệm) trước khi router đọc URL.
+cleanReloadParam();
+
+// Vite báo lỗi nạp trước chunk (thường do bản deploy mới đã xoá file cũ). lazyWithRetry tự nạp lại khi
+// mở mục mới; mọi chỗ import() khác thì hiện banner "Có bản mới" thay vì để lỗi âm thầm.
+window.addEventListener('vite:preloadError', (event) => {
+  const err = (event as any).payload;
+  if (isChunkLoadError(err)) void newBuildAvailable().then((yes) => { if (yes) announceUpdate(); });
+});
+
 function StartupReady() {
   useEffect(() => { (window as any).nihongoAppStarted?.(); }, []);
   return null;
@@ -33,7 +44,7 @@ function StartupReady() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AppErrorBoundary fallbackTitle="Trang học chưa tải được">
+    <AppErrorBoundary fallbackTitle="Trang học chưa tải được" autoRecover>
     <BrowserRouter>
       <ThemeProvider><AuthProvider>
         <LoginGate><AnimateUIProvider tempo={1}><ReducedMotionConfig><App /></ReducedMotionConfig></AnimateUIProvider></LoginGate>
@@ -58,6 +69,15 @@ if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js')
         .then((reg) => {
           console.log(`${BRAND_NAME} ServiceWorker registered successfully:`, reg.scope);
+          // Trình duyệt chỉ kiểm tra sw.js mới khi điều hướng; app mở lâu (TWA Android) thì tự hỏi khi quay lại,
+          // và kiểm tra luôn index.html để báo "Có bản mới" trước khi người dùng gặp lỗi tải trang.
+          let lastCheck = Date.now();
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 5 * 60_000) return;
+            lastCheck = Date.now();
+            reg.update().catch(() => {});
+            void newBuildAvailable().then((yes) => { if (yes) announceUpdate(); });
+          });
           // Sync current reminder settings on startup
           // Loaded on demand: notifications.ts pulls the Japanese dictionaries into the bundle.
           // Not needed for the first paint: wait until the browser is idle (it pulls ~350 KB of dictionaries).
