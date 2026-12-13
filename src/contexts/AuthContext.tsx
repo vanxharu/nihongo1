@@ -181,7 +181,8 @@ const parseDbUser = (dbData: any): UserProfile => {
       role: dbData.role || 'user',
       isVip: dbData.isVip === true,
       vipUntil: dbData.vipUntil || undefined,
-      emailOptOut: dbData.emailOptOut === true
+      emailOptOut: dbData.emailOptOut === true,
+      hideActivity: dbData.hideActivity === true
     };
 
     if (parsed.notificationSettings) {

@@ -6,6 +6,7 @@ import { requireAuth, requireAdmin } from '../middleware/auth';
 import { validUnsubscribe } from './mailer';
 import { sendTemplate, sendTemplateResult } from './mailTemplateStore';
 import { notifyAdmin, userLines, MailBatch, notifyMailBatch } from './telegram';
+import { recordActivity } from './activityFeed';
 import { readCoupon, recordRedemption, describeCoupon, registerCoupons } from './coupons';
 import { couponError, bestPlan, normalizeCode } from '../data/coupon';
 import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, extendVip, yenFromVnd, chargeForPlan, activeSale, salePlan, saleUntilText, settleVipTopup, YEN_PACKS, findYenPack, yenPackPriceVnd, validVipAmount, type VipSale } from '../data/vip';
@@ -101,6 +102,7 @@ export async function decideTopup(id: string, approve: boolean, by: string): Pro
   });
   if ('error' in result) return { error: result.error! };
   const { t, user, vipPlan } = result as { t: any; user: any; vipPlan: { label: string } | null };
+  if (user && vipPlan) await recordActivity({ ...user, uid: t.uid }, { kind: 'vip', plan: vipPlan.label });
   const mailed = !user
     ? await sendTemplate('topup_rejected', { uid: t.uid, email: t.email, name: t.name }, { amount: vnd(t.amountVnd), code: t.code })
     : vipPlan
@@ -239,6 +241,7 @@ export function registerBilling(app: Express) {
         return { user: { ...u, ...patch } };
       });
       if ('error' in result) return fail(res, 400, result.error!);
+      await recordActivity({ ...result.user, uid: req.dbUser.uid }, { kind: 'vip', plan: plan.label });
       const mailed = await sendTemplate('vip_activated', result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
       await notifyAdmin('👑 Học viên mua VIP', { 'Gói': plan.label, 'Giá': vnd(plan.priceVnd), ...(plan.priceVnd !== base.priceVnd && { 'Giá gốc': vnd(base.priceVnd) }), ...(usedCoupon && { 'Mã giảm giá': `${usedCoupon} (${couponDesc})` }), 'Số dư còn': balanceText(result.user.coins, rate), 'Mail kích hoạt': mailed ? 'đã gửi' : 'không gửi được' }, userLines(result.user));
       res.json({ success: true, user: result.user, priceVnd: plan.priceVnd, coupon: usedCoupon || null });
