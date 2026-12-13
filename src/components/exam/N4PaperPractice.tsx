@@ -7,6 +7,10 @@ import { gradePaper, newPaperAttempt, paperAttemptFromHistory, paperHistorySnaps
 import { N4_QUESTION_CONTENT, type N4QuestionImage } from '../../data/n4QuestionContent';
 import { loadPaperExplanations, type PaperExplanation } from '../../data/paperExplanations';
 import { N4RichRuns, N4RichText } from './N4NativeText';
+import { HintNote } from '../shop/HintNote';
+import { canHint, hintEliminate } from '../../utils/hint';
+// Nút Gợi ý cần đăng nhập (AuthContext → Firebase): tải sau để trang đề vẫn chạy/test được khi chưa có Firebase.
+const HintButton = React.lazy(() => import('../shop/YenShop').then(m => ({ default: m.HintButton })));
 
 function SourceImage({ image, label, onEnlarge }: { image: N4QuestionImage; label: string; onEnlarge: (image: N4QuestionImage) => void }) {
   const [error, setError] = useState(false);
@@ -83,6 +87,18 @@ export default function N4PaperPractice({ exam, mode, onExit, reviewRecord }: { 
     if (attempt.submitted || !question) return;
     setAttempt(previous => ({ ...previous, answers: { ...previous.answers, [question.id]: option } }));
   };
+  const hinted = (question && attempt.hinted?.[question.id]) || [];
+  const applyHint = () => {
+    if (!question) return;
+    const q = question;
+    setAttempt(previous => {
+      const gone = hintEliminate(q.optionCount, q.correctOption - 1, previous.hinted?.[q.id] || []);
+      const answers = { ...previous.answers };
+      if (answers[q.id] != null && gone.includes(answers[q.id] - 1)) delete answers[q.id]; // đáp án đang chọn vừa bị loại
+      return { ...previous, answers, hinted: { ...previous.hinted, [q.id]: gone } };
+    });
+    loadPaperExplanations(exam.id).then(e => setExplanations(old => ({ ...e, ...old })));
+  };
   const restart = () => { audio.current?.pause(); setRunning(false); setAttempt(newPaperAttempt(exam, mode)); };
 
   if (!question || !content) return <section className="n4-paper"><button type="button" onClick={onExit}>Quay lại kho đề</button><p>Chưa mở được nội dung câu hỏi.</p></section>;
@@ -102,9 +118,11 @@ export default function N4PaperPractice({ exam, mode, onExit, reviewRecord }: { 
         {currentSection.id === 'choukai' && audioUrl && <div className="n4-paper-audio"><label><Headphones size={16} />{supplemental ? 'Bài nghe bổ sung · Mondai 4, câu 2' : 'Audio toàn đề'}</label><audio key={audioUrl} ref={audio} controls preload="metadata" src={audioUrl} onError={() => setAudioError(true)} />{!supplemental && <p>Bài nghe phát liên tục theo thứ tự câu trong đề.</p>}{audioError && <p role="alert">Chưa phát được file nghe. <a href={audioUrl} target="_blank" rel="noreferrer">Mở file nghe</a></p>}</div>}
         {content.contextBlocks.length > 0 && <details className="n4-question-context" open key={`${question.section}:${JSON.stringify(content.contextBlocks[0])}`}><summary>Đoạn văn / thông tin dùng cho câu hỏi</summary><div><N4RichText blocks={content.contextBlocks} renderImage={(im,i) => <SourceImage image={im} label={`Hình / bảng cho đoạn đọc, phần ${i+1}`} onEnlarge={enlarge} />} /></div></details>}
         <div className="n4-question-prompt" key={question.id}><N4RichText blocks={content.promptBlocks} renderImage={(im,i) => <SourceImage image={im} label={`Hình minh họa cho câu hỏi${i ? ` (phần ${i+1})` : ''}`} onEnlarge={enlarge} />} /></div>
+        {!attempt.submitted && canHint(content.options.length, hinted) && <div className="n4-question-hint"><React.Suspense fallback={null}><HintButton label="Gợi ý: loại 2 đáp án sai" className="n4-hint-button" onUse={applyHint} /></React.Suspense></div>}
+        {!attempt.submitted && <HintNote eliminated={hinted} reasons={explanations[question.id]?.o} className="n4-hint-note" />}
         <fieldset className="n4-question-options"><legend>Chọn một đáp án</legend>{content.options.map((option, i) => {
-          const n = i+1; const correct = attempt.submitted && n === question.correctOption; const wrong = attempt.submitted && chosen === n && !correct;
-          return <label key={`${question.id}:${n}`} className={`${chosen === n ? 'is-selected' : ''} ${correct ? 'is-correct' : ''} ${wrong ? 'is-wrong' : ''}`}><input type="radio" name={`answer-${question.id}`} value={n} checked={chosen === n} disabled={attempt.submitted} onChange={() => choose(n)} aria-label={`Đáp án ${n}: ${option}`} /><span className="n4-option-number">{n}</span><span className="n4-option-text" lang={question.section === 'choukai' || content.visualChoices ? 'vi' : 'ja'}>{content.optionRuns[i]?.length ? <N4RichRuns runs={content.optionRuns[i]} /> : option}</span>{correct && <Check size={20} aria-label="Đáp án đúng" />}{wrong && <X size={20} aria-label="Đáp án sai" />}</label>;
+          const n = i+1; const gone = !attempt.submitted && hinted.includes(i); const correct = attempt.submitted && n === question.correctOption; const wrong = attempt.submitted && chosen === n && !correct;
+          return <label key={`${question.id}:${n}`} className={`${chosen === n ? 'is-selected' : ''} ${correct ? 'is-correct' : ''} ${wrong ? 'is-wrong' : ''} ${gone ? 'is-eliminated' : ''}`}><input type="radio" name={`answer-${question.id}`} value={n} checked={chosen === n} disabled={attempt.submitted || gone} onChange={() => choose(n)} aria-label={`Đáp án ${n}: ${option}`} /><span className="n4-option-number">{n}</span><span className="n4-option-text" lang={question.section === 'choukai' || content.visualChoices ? 'vi' : 'ja'}>{content.optionRuns[i]?.length ? <N4RichRuns runs={content.optionRuns[i]} /> : option}</span>{correct && <Check size={20} aria-label="Đáp án đúng" />}{wrong && <X size={20} aria-label="Đáp án sai" />}</label>;
         })}</fieldset>
         {attempt.submitted && explanations[question.id] && <div className="n4-question-explanation"><p>{explanations[question.id].e}</p><ol>{explanations[question.id].o.map((t, k) => <li key={k} className={k + 1 === question.correctOption ? 'is-correct' : ''}><b>{k + 1}.</b> {k + 1 === question.correctOption ? '✔ ' : '✘ '}{t}</li>)}</ol></div>}
         {attempt.submitted && <p className="n4-question-feedback" role="status">{chosen == null ? 'Bạn chưa trả lời câu này.' : chosen === question.correctOption ? 'Bạn trả lời đúng.' : `Bạn chọn đáp án ${chosen}.`} Đáp án đúng: <strong>{question.correctOption}. {content.options[question.correctOption-1]}</strong></p>}

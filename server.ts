@@ -3155,7 +3155,8 @@ app.post('/api/user/shop/buy', requireAuth, async (req: any, res) => {
     const slot = typeof req.body?.equip === 'string' ? req.body.equip : undefined;
     const pay = req.body?.pay === 'yen' ? 'yen' : 'xp';
     const { rate } = await jpyToVnd();
-    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ''), slot, pay, rate);
+    const requestId = typeof req.body?.requestId === 'string' && /^[\w-]{8,64}$/.test(req.body.requestId) ? req.body.requestId : undefined;
+    const result = await buyShopItem(req.dbUser.uid, String(req.body?.item || ''), slot, pay, rate, requestId);
     if ('error' in result) return res.status(400).json({ success: false, error: result.error });
     if (!String(req.body?.item || '').startsWith('hint')) await notifyAdmin('🛍️ Học viên mua vật phẩm', userLines(result.user), { 'Vật phẩm': String(req.body?.item || ''), 'Trả bằng': pay === 'yen' ? 'Yên' : 'EXP', ...(slot && { 'Trang bị vào': slot }) });
     res.json({ success: true, user: result.user });

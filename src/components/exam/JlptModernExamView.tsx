@@ -40,6 +40,8 @@ import LiquidGlassButton from '../ui/LiquidGlassButton';
 import { svgDataUri } from '../../utils/sanitizeHtml';
 import AiAnalyzeButton from '../ai/AiAnalyzeButton';
 import { HintButton } from '../shop/YenShop';
+import { HintNote } from '../shop/HintNote';
+import { canHint, hintEliminate } from '../../utils/hint';
 export interface JlptModernExamViewProps {
   exam: DailyExam;
   selectedSectionMode: ExamSectionMode;
@@ -100,7 +102,7 @@ export const JlptModernExamView: React.FC<JlptModernExamViewProps> = ({
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved');
   // Chế độ luyện: chọn xong hiện đúng/sai + giải thích ngay (như openjlpt).
   const [instant, setInstant] = useState<boolean>(() => { try { return localStorage.getItem('exam-instant') === '1'; } catch { return false; } });
-  // Gợi ý tốn Yên (chỉ khi luyện có "Hiện đáp án", không dùng lúc thi thử): đáp án sai đã bị loại theo câu.
+  // Nút Gợi ý (lượt trong gói, EXP hoặc Yên): đáp án sai đã bị loại theo câu.
   const [eliminated, setEliminated] = useState<Record<string, number[]>>({});
   const toggleInstant = () => setInstant(v => { const n = !v; try { localStorage.setItem('exam-instant', n ? '1' : '0'); } catch {} return n; });
   const [tapOn, setTapOn] = useState(true);
@@ -764,15 +766,15 @@ export const JlptModernExamView: React.FC<JlptModernExamViewProps> = ({
           })}
         </div>
 
-        {instant && !revealedNow && currentQuestion.options.length > 2 && (
-          <HintButton label="Loại 1 đáp án sai" disabled={(eliminated[currentQuestion.id] || []).length >= currentQuestion.options.length - 2}
-            className="text-xs font-bold text-[#786D5E] hover:text-[#1F2639] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+        {!revealedNow && canHint(currentQuestion.options.length, eliminated[currentQuestion.id]) && (
+          <HintButton label="Gợi ý: loại 2 đáp án sai"
+            className="self-start inline-flex items-center gap-1 min-h-[40px] px-3 rounded-xl border border-[#EADFCF] bg-[#FFF8EC] text-xs font-bold text-[#786D5E] hover:text-[#1F2639] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             onUse={() => {
-              const q = currentQuestion, gone = eliminated[q.id] || [];
-              const left = q.options.map((_, k) => k).filter(k => k !== q.correctIndex && !gone.includes(k));
-              setEliminated(e => ({ ...e, [q.id]: [...gone, left[Math.floor(Math.random() * left.length)]] }));
+              const q = currentQuestion;
+              setEliminated(e => ({ ...e, [q.id]: hintEliminate(q.options.length, q.correctIndex, e[q.id] || []) }));
             }} />
         )}
+        {!revealedNow && <HintNote eliminated={eliminated[currentQuestion.id] || []} reasons={currentQuestion.optionExplanations} className="text-[#1F2639]" />}
 
         {(isSubmitted || (instant && userAnswers[currentQuestion.id] !== undefined)) && (
           <div className="rounded-xl border-2 border-[#10B981] bg-white p-4 text-sm leading-relaxed space-y-2 text-[#1F2639]">

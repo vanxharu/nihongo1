@@ -43,12 +43,30 @@ export const itemYen = (item: ShopItem, rate: number) => item.vnd === null ? nul
 type Wallet = { coins?: number; xpPoints?: number; hints?: number; streakFreezes?: number; ownedItems?: string[]; equipped?: Equipped };
 type Patch = { coins?: number; xpPoints?: number; hints?: number; streakFreezes?: number; ownedItems?: string[]; equipped?: Equipped };
 
+export type HintCost = { pay: 'credit'; label: string } | { pay: 'xp'; amount: number; label: string } | { pay: null; label: string };
+/**
+ * Bấm nút Gợi ý thì trả bằng gì: lượt còn trong gói, hết lượt thì trừ EXP (Gợi ý không bao giờ trừ Yên).
+ * Máy chủ dùng đúng hàm này khi trừ ('hint_auto'), nên số trên nút khớp với số bị trừ.
+ */
+export function hintCost(user: Wallet): HintCost {
+  const hints = Math.max(0, Number(user.hints) || 0), points = Number(user.xpPoints) || 0;
+  if (hints > 0) return { pay: 'credit', label: `còn ${hints} lượt` };
+  if (points >= HINT_XP) return { pay: 'xp', amount: HINT_XP, label: `${HINT_XP} EXP` };
+  return { pay: null, label: `${HINT_XP} EXP` };
+}
+
 /**
  * Tính thay đổi khi mua; trả về lỗi tiếng Việt nếu không mua được. Mua đồ trang trí thì mặc luôn.
- * 'hint' = trả 50 EXP và dùng ngay; 'hint_use' = dùng 1 lượt Gợi ý đã mua trong gói.
+ * 'hint' = trả 50 EXP và dùng ngay; 'hint_use' = dùng 1 lượt Gợi ý đã mua trong gói;
+ * 'hint_auto' = nút Gợi ý khi làm bài: còn lượt trong gói thì dùng lượt, hết thì trừ 50 EXP (theo hintCost).
  */
 export function applyPurchase(user: Wallet, itemId: string, pay: PayWith = 'xp', rate = 170): { patch: Patch } | { error: string } {
   const hints = Math.max(0, Number(user.hints) || 0);
+  if (itemId === 'hint_auto') {
+    const cost = hintCost(user);
+    if (cost.pay === null) return { error: `Cần ${HINT_XP} EXP để dùng Gợi ý (bạn đang có ${Number(user.xpPoints) || 0} EXP). Làm thêm bài để kiếm EXP nhé.` };
+    return applyPurchase(user, cost.pay === 'credit' ? 'hint_use' : 'hint', 'xp', rate);
+  }
   if (itemId === 'hint_use') return hints > 0 ? { patch: { hints: hints - 1 } } : { error: 'Bạn đã hết lượt Gợi ý.' };
   const item = SHOP_ITEMS.find(i => i.id === itemId);
   if (!item) return { error: 'Món này không có trong cửa hàng.' };

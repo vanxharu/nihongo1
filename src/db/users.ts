@@ -67,11 +67,13 @@ export async function updateUserProfile(uid:string,fields:any|((current:any)=>an
 }
 /** Mua (hoặc mặc/tháo, khi có equipSlot) món trong cửa hàng Yên: kiểm tra số dư và trừ tiền trong cùng một giao dịch. */
 /** Mua bằng EXP khả dụng (pay='xp') hoặc Yên nạp (pay='yen', giá ₫ quy ra Yên theo tỉ giá rate). Mua bằng Yên được ghi vào sổ ví. */
-export async function buyShopItem(uid:string,itemId:string,equipSlot?:string,pay:PayWith='xp',rate=170){
+/** requestId (nút Gợi ý): bấm lại / gửi lại cùng một mã thì không trừ lần hai, chỉ trả về số dư hiện tại. */
+export async function buyShopItem(uid:string,itemId:string,equipSlot?:string,pay:PayWith='xp',rate=170,requestId?:string){
   const ref=collection().doc(uid);
   return firebaseDb().runTransaction(async tx=>{const snapshot=await tx.get(ref);if(!snapshot.exists)throw new Error('USER_NOT_FOUND');
+    if(requestId&&snapshot.data()!.lastShopRequest===requestId)return {user:snapshot.data()!,repeated:true};
     const result=equipSlot!==undefined?applyEquip(snapshot.data()!,equipSlot,itemId):applyPurchase(snapshot.data()!,itemId,pay,rate);if('error' in result)return result;
-    tx.update(ref,result.patch);
+    tx.update(ref,requestId?{...result.patch,lastShopRequest:requestId}:result.patch);
     const spentYen=(Number(snapshot.data()!.coins)||0)-(result.patch.coins??(Number(snapshot.data()!.coins)||0));
     if(spentYen>0)tx.set(firebaseDb().collection('wallet_tx').doc(),{uid,type:'shop',item:itemId,amountYen:-spentYen,rate,at:new Date().toISOString()});
     return {user:{...snapshot.data(),...result.patch}};});
