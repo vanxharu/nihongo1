@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { uidFromTag, supportTag, cleanSupportText, formatSupportForAdmin, webhookSecret, handleTelegramUpdate } from '../src/server/supportChat';
+import { type TelegramDeps, uidFromTag, supportTag, cleanSupportText, formatSupportForAdmin, webhookSecret, handleTelegramUpdate } from '../src/server/supportChat';
 
 process.env.TELEGRAM_BOT_TOKEN = '12345:ABC';
 process.env.TELEGRAM_CHAT_ID = '999,-100777';
 
 const deps = () => {
   const log: any = { saved: [], replies: [], reacts: [], remembered: [] };
-  return { log, deps: {
+  return { log, deps: <TelegramDeps>{
     saveAdminReply: async (uid: string, text: string, by: string) => { log.saved.push({ uid, text, by }); return uid === 'missingUid1' ? null : 'Lan'; },
     reply: async (chat: any, text: string) => { log.replies.push({ chat, text }); return { ok: true }; },
     react: async (chat: any, id: number) => { log.reacts.push({ chat, id }); return { ok: true }; },

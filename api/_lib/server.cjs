@@ -95857,7 +95857,13 @@ async function lastWebhookChatId() {
     return null;
   }
 }
-async function handleTelegramUpdate(update, deps = { saveAdminReply, reply: (chat_id, text2, reply_to) => telegramApi("sendMessage", { chat_id, text: text2, parse_mode: "HTML", ...reply_to && { reply_parameters: { message_id: reply_to, allow_sending_without_reply: true } } }), react: (chat_id, message_id) => telegramApi("setMessageReaction", { chat_id, message_id, reaction: [{ type: "emoji", emoji: "\u{1F44D}" }] }), rememberChat: (chatId) => lastChatDoc().set({ chatId, at: Date.now() }) }) {
+var liveDeps = {
+  saveAdminReply,
+  reply: (chat_id, text2, reply_to) => telegramApi("sendMessage", { chat_id, text: text2, parse_mode: "HTML", ...reply_to && { reply_parameters: { message_id: reply_to, allow_sending_without_reply: true } } }),
+  react: (chat_id, message_id) => telegramApi("setMessageReaction", { chat_id, message_id, reaction: [{ type: "emoji", emoji: "\u{1F44D}" }] }),
+  rememberChat: (chatId) => lastChatDoc().set({ chatId, at: Date.now() })
+};
+async function handleTelegramUpdate(update, deps = liveDeps) {
   const m = update?.message;
   if (!m?.chat?.id) return "ignored";
   const chatId = String(m.chat.id);

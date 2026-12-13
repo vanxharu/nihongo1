@@ -75,7 +75,19 @@ export async function lastWebhookChatId(): Promise<string | null> {
 }
 
 /** Xử lý một update Telegram. Tách riêng để test. */
-export async function handleTelegramUpdate(update: any, deps = { saveAdminReply, reply: (chat_id: string | number, text: string, reply_to?: number) => telegramApi('sendMessage', { chat_id, text, parse_mode: 'HTML', ...(reply_to && { reply_parameters: { message_id: reply_to, allow_sending_without_reply: true } }) }), react: (chat_id: string | number, message_id: number) => telegramApi('setMessageReaction', { chat_id, message_id, reaction: [{ type: 'emoji', emoji: '👍' }] }), rememberChat: (chatId: string) => lastChatDoc().set({ chatId, at: Date.now() }) }) {
+export type TelegramDeps = {
+  saveAdminReply: (uid: string, text: string, by: string) => Promise<string | null>;
+  reply: (chatId: string | number, text: string, replyTo?: number) => Promise<any>;
+  react: (chatId: string | number, messageId: number) => Promise<any>;
+  rememberChat: (chatId: string) => Promise<unknown>;
+};
+const liveDeps: TelegramDeps = {
+  saveAdminReply,
+  reply: (chat_id, text, reply_to) => telegramApi('sendMessage', { chat_id, text, parse_mode: 'HTML', ...(reply_to && { reply_parameters: { message_id: reply_to, allow_sending_without_reply: true } }) }),
+  react: (chat_id, message_id) => telegramApi('setMessageReaction', { chat_id, message_id, reaction: [{ type: 'emoji', emoji: '👍' }] }),
+  rememberChat: chatId => lastChatDoc().set({ chatId, at: Date.now() }),
+};
+export async function handleTelegramUpdate(update: any, deps: TelegramDeps = liveDeps) {
   const m = update?.message;
   if (!m?.chat?.id) return 'ignored';
   const chatId = String(m.chat.id);
