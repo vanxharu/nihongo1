@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Crown, KeyRound, Mail, ChevronRight, Wallet, Gift } from 'lucide-react';
+import { Crown, KeyRound, Mail, ChevronRight, Wallet, Gift, Megaphone } from 'lucide-react';
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -13,6 +13,7 @@ export default function AccountSecurity() {
   const [open, setOpen] = useState(false);
   const [oldPw, setOldPw] = useState(''), [newPw, setNewPw] = useState(''), [busy, setBusy] = useState(false);
   const [optOut, setOptOut] = useState(!!dbUser?.emailOptOut);
+  const [hideName, setHideName] = useState(!!dbUser?.hideActivity);
   if (!user || !dbUser) return null;
   const hasPassword = user.providerData.some(p => p.providerId === 'password');
   const vip = vipActive(dbUser);
@@ -40,6 +41,13 @@ export default function AccountSecurity() {
     if (!r.success) { setOptOut(!next); toast(r.error || 'Không lưu được.'); }
   };
 
+  const toggleName = async () => {
+    const next = !hideName;
+    setHideName(next);
+    const r = await billing('/api/user/activity-prefs', { hide: next });
+    if (!r.success) { setHideName(!next); toast(r.error || 'Không lưu được.'); }
+  };
+
   return (
     <>
       <Link to="/nang-cap" className="profile-row">
@@ -61,6 +69,11 @@ export default function AccountSecurity() {
         <span className="profile-row-icon"><Mail size={20} /></span>
         <span><strong>Mail nhắc học</strong><small>Nhắc ôn bài, giữ chuỗi, tổng kết tuần, khuyến mãi</small></span>
         <button type="button" role="switch" aria-label="Mail nhắc học" aria-checked={!optOut} onClick={toggleMail} className={`profile-switch ${!optOut ? 'on' : ''}`}><span /></button>
+      </div>
+      <div className="profile-row">
+        <span className="profile-row-icon"><Megaphone size={20} /></span>
+        <span><strong>Hiện tên tôi trong thông báo</strong><small>Khi bạn lên VIP hoặc lên cấp, mọi người thấy tên đã che bớt (vd "Minh T***"). Tắt thì hiện "Một học viên".</small></span>
+        <button type="button" role="switch" aria-label="Hiện tên tôi trong thông báo" aria-checked={!hideName} onClick={toggleName} className={`profile-switch ${!hideName ? 'on' : ''}`}><span /></button>
       </div>
       {hasPassword && (
         <div className="profile-row" style={{ flexWrap: 'wrap' }}>

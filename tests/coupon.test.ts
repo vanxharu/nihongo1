@@ -8,16 +8,16 @@ const [month, half, year] = VIP_PLANS;
 const pct = (percent: number, extra: Partial<Coupon> = {}): Coupon => ({ code: 'X', kind: 'discount', percent, active: true, used: 0, maxUses: null, ...extra });
 
 test('coupon: giá sau mã làm tròn nghìn, không dưới 10.000 ₫', () => {
-  assert.equal(couponPrice(year, pct(20)), 120_000);
+  assert.equal(couponPrice(year, pct(20)), 319_000);
   assert.equal(couponPrice(month, pct(90)), 10_000);
-  assert.equal(couponPrice(half, { code: 'A', kind: 'discount', amountVnd: 30_000 }), 70_000);
+  assert.equal(couponPrice(half, { code: 'A', kind: 'discount', amountVnd: 30_000 }), 209_000);
   assert.equal(couponPrice(month, { code: 'A', kind: 'discount', amountVnd: 50_000 }), 10_000);
 });
 
 test('coupon: không cộng dồn với đợt sale, lấy giá rẻ hơn', () => {
   const sale = { percent: 30, until: '2026-12-20T00:00:00Z' };
-  assert.deepEqual(bestPlan(year, sale, pct(20), now), { plan: { ...year, priceVnd: 105_000 }, source: 'sale' });
-  assert.deepEqual(bestPlan(year, sale, pct(40), now), { plan: { ...year, priceVnd: 90_000 }, source: 'coupon' });
+  assert.deepEqual(bestPlan(year, sale, pct(20), now), { plan: { ...year, priceVnd: 279_000 }, source: 'sale' });
+  assert.deepEqual(bestPlan(year, sale, pct(40), now), { plan: { ...year, priceVnd: 239_000 }, source: 'coupon' });
   assert.equal(bestPlan(year, null, pct(20), now).source, 'coupon');
   assert.equal(bestPlan(year, null, null, now).source, null);
   // Bằng giá sale thì dùng sale, không tốn lượt mã.

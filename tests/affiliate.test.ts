@@ -22,14 +22,14 @@ test('affiliate: người được mời giảm 10% lần mua VIP đầu, không
   assert.equal(refereeDiscount(referee, S), 10);
   assert.equal(refereeDiscount({ ...referee, isVip: false, vipUntil: '2026-01-01T00:00:00Z' }, S), 0); // từng có VIP
   assert.equal(refereeDiscount({}, S), 0);
-  assert.deepEqual(bestPlan(year, null, null, now, 10), { plan: { ...year, priceVnd: 135_000 }, source: 'referral' });
+  assert.deepEqual(bestPlan(year, null, null, now, 10), { plan: { ...year, priceVnd: 359_000 }, source: 'referral' });
   const sale = { percent: 30, until: '2026-12-20T00:00:00Z' };
   assert.equal(bestPlan(year, sale, null, now, 10).source, 'sale');
   const c20: Coupon = { code: 'X', kind: 'discount', percent: 20 };
   assert.equal(bestPlan(year, null, c20, now, 10).source, 'coupon');
   // Mã bằng giá ưu đãi giới thiệu thì dùng ưu đãi, không tốn lượt mã.
   assert.equal(bestPlan(year, null, { ...c20, percent: 10 }, now, 10).source, 'referral');
-  assert.equal(bestPlan(month, null, null, now, 10).plan.priceVnd, 18_000);
+  assert.equal(bestPlan(month, null, null, now, 10).plan.priceVnd, 44_000);
   assert.equal(bestPlan(year, null, null, now, 0).source, null);
 });
 

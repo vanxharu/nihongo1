@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import VipPricing from './VipPricing';
-import { Crown, Wallet, Ticket, X } from 'lucide-react';
+import { Crown, Wallet, Ticket, X, Users } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMoney } from '../../utils/money';
 import { toast } from '../ui/Toasts';
 import { VIP_PLANS, LIFETIME, TOPUP_MAX_VND, vipActive, planPriceYen, PRICE_TOLERANCE, validVipAmount, type VipPlan, type VipPlanId } from '../../data/vip';
 import { bestPlan } from '../../data/coupon';
+import { fetchActivityFeed } from '../ActivityToasts';
 import { useBillingConfig, useTopups, PaymentBox, TopupHistory, vnd, type Topup } from './payment';
 
 type Applied = { code: string; text: string; prices: Partial<Record<VipPlanId, { priceVnd: number; source: 'coupon' | 'sale' | 'referral' | null }>> };
@@ -36,6 +37,9 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
   // Được bạn giới thiệu và chưa từng có VIP: giảm % lần mua VIP đầu (server tính lại khi thanh toán).
   const [refPct, setRefPct] = useState(0);
   useEffect(() => { if (dbUser?.uid) void billing('/api/affiliate/discount').then(r => setRefPct(r.success ? Number(r.percent) || 0 : 0)); else setRefPct(0); }, [dbUser?.uid, dbUser?.isVip]);
+  // Số học viên VIP hiển thị (số thật + phần admin chỉnh), admin có thể ẩn.
+  const [vipCount, setVipCount] = useState<number | null>(null);
+  useEffect(() => { void fetchActivityFeed().then(f => setVipCount(f?.showVipCount && f.vipCount > 0 ? f.vipCount : null)); }, []);
 
   const sale = config?.sale ?? null;
   const pendingVip = topups.find(t => t.purpose === 'vip' && t.status === 'pending');
@@ -137,6 +141,7 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
 
       <section className="space-y-2">
         <h2 className="text-base font-black flex items-center gap-2"><Crown className="w-5 h-5 text-amber-500" /> Gói VIP</h2>
+        {vipCount !== null && <p className="text-sm font-bold flex items-center gap-1.5" style={{ color: '#d97706' }}><Users className="w-4 h-4" /> Đã có {vipCount.toLocaleString('vi-VN')} học viên nâng cấp VIP</p>}
         <VipPricing sale={sale} busy={!!busy} active={active} owned={active && dbUser.vipUntil === LIFETIME} initialPlan={params.get('goi')}
           prices={coupon || refPct ? Object.fromEntries(VIP_PLANS.map(p => [p.id, priceFor(p)])) : undefined}
           couponNote={coupon ? (couponPlan ? `Mã ${coupon.code}: ${coupon.text}` : `Mã ${coupon.code} không rẻ hơn giá hiện tại nên chưa áp dụng`) : refPct ? `Bạn được bạn bè giới thiệu: giảm ${refPct}% lần mua VIP đầu` : undefined}
