@@ -10,7 +10,7 @@ export const GIFT_LIMITS = { yen: 100_000, exp: 1_000_000, vipDays: 3650, hints:
 /** Tặng quà được giữ quá giới hạn mua trong cửa hàng (2 lượt), nhưng không quá số này. */
 export const MAX_GIFT_FREEZES = 10;
 export const MAX_GIFT_MESSAGE = 500;
-export const GIFTABLE_ITEMS: ShopItem[] = SHOP_ITEMS.filter(i => i.kind === 'frame' || i.kind === 'accent' || i.kind === 'shiba');
+export const GIFTABLE_ITEMS: ShopItem[] = SHOP_ITEMS.filter(i => !i.reward && (i.kind === 'frame' || i.kind === 'accent' || i.kind === 'shiba'));
 
 const count = (v: unknown, max: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; };
 

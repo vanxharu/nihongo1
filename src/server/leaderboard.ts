@@ -1,20 +1,23 @@
 import type { Express } from 'express';
-import { FieldPath } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { firebaseDb } from './firebaseStore';
 import { requireAuth, requireAdmin, verifiedToken } from '../middleware/auth';
 import { vnDate, addDays } from '../utils/streak';
 import { weekKey, monthKey, previousWeekKey, previousMonthKey } from './progressGuard';
-import { extendVip, LIFETIME } from '../data/vip';
+import { SHOP_ITEMS } from '../data/shop';
 import { maskName, type OvertakeAlert } from '../data/activity';
 import { recordActivity, getSettings } from './activityFeed';
 import {
-  BOARD_TABS, WEEK_REWARD_POINTS, MONTH_REWARD_VIP_DAYS, publicName, type BoardTab, type BoardEntry,
+  BOARD_TABS, RANK_REWARD_FRAMES, RANK_TITLE, publicName, periodLabel, type BoardTab, type BoardEntry, type RewardKind,
 } from '../data/leaderboard';
 
 const users = () => firebaseDb().collection('app_users');
 /** Kỳ đầu tiên có dữ liệu EXP tuần/tháng (bảng xếp hạng ra mắt 13/12/2026). */
 export const FIRST_WEEK = '2026-W50', FIRST_MONTH = '2026-12';
-export const rewardText = (kind: 'week' | 'month', rank: number) => kind === 'week' ? `+${WEEK_REWARD_POINTS[rank - 1]} EXP` : `+${MONTH_REWARD_VIP_DAYS[rank - 1]} ngày VIP`;
+const frameName = (id: string) => SHOP_ITEMS.find(i => i.id === id)?.name || id;
+/** Phần thưởng của một hạng: khung avatar riêng + huy hiệu (không có EXP hay ngày VIP). */
+export const rewardText = (kind: RewardKind, rank: number, period?: string) =>
+  `khung "${frameName(RANK_REWARD_FRAMES[kind][rank - 1])}" + huy hiệu ${RANK_TITLE[rank - 1]}${period ? ` ${periodLabel(kind, period)}` : ` ${kind === 'week' ? 'tuần' : 'tháng'}`}`;
 /** Nội dung tin Telegram: từng kỳ, từng người nhận, hạng, điểm và phần thưởng. */
 export function settledLines(settled: SettledPeriod[]): Record<string, string> {
   const out: Record<string, string> = {};
@@ -27,7 +30,7 @@ export function settledLines(settled: SettledPeriod[]): Record<string, string> {
   return out;
 }
 const TOP = 50;
-const FIELDS = ['uid', 'email', 'name', 'avatar', 'targetLevel', 'xp', 'streak', 'isVip', 'wxp', 'mxp', 'lastStudyDay', 'lastSeenAt', 'hideFromLeaderboard'];
+const FIELDS = ['uid', 'email', 'name', 'avatar', 'targetLevel', 'xp', 'streak', 'isVip', 'wxp', 'mxp', 'lastStudyDay', 'lastSeenAt', 'hideFromLeaderboard', 'equipped', 'rankBadges'];
 
 /** Trường Firestore dùng để xếp hạng mỗi tab, cho kỳ chứa ngày `day` (giờ Việt Nam). */
 export function boardField(tab: BoardTab, day = vnDate()): string | FieldPath {
@@ -57,6 +60,8 @@ const toEntry = (u: any, tab: BoardTab, day: string, rank: number, champions: Re
   id: u.uid, rank, name: publicName(u), avatar: listAvatar(u), level: u.targetLevel || 'N5',
   score: scoreOf(u, tab, day), xp: Number(u.xp) || 0, streak: liveStreak(u, day), isVip: !!u.isVip,
   lastSeenAt: u.lastSeenAt || null, ...(champions[u.uid] && { badge: champions[u.uid] }),
+  ...(typeof u.equipped?.frame === 'string' && { frame: u.equipped.frame }),
+  ...(Array.isArray(u.rankBadges) && u.rankBadges.length && { badges: u.rankBadges.length }),
 });
 
 /** Ảnh tải lên (data URL, tới vài trăm KB) không nhúng vào danh sách: trỏ tới /api/leaderboard/avatar/:uid. */
@@ -69,8 +74,7 @@ async function lastChampions(day: string): Promise<Record<string, string>> {
     firebaseDb().collection('leaderboard_rewards').doc(`month-${previousMonthKey(day)}`),
     firebaseDb().collection('leaderboard_rewards').doc(`week-${previousWeekKey(day)}`),
   ).catch(() => []);
-  const label = ['Quán quân', 'Á quân', 'Hạng 3'];
-  for (const doc of docs) for (const w of (doc.data()?.winners || []) as any[]) out[w.uid] = `${label[w.rank - 1]} ${doc.id.startsWith('week') ? 'tuần trước' : 'tháng trước'}`;
+  for (const doc of docs) for (const w of (doc.data()?.winners || []) as any[]) out[w.uid] = `${RANK_TITLE[w.rank - 1]} ${doc.id.startsWith('week') ? 'tuần trước' : 'tháng trước'}`;
   return out;
 }
 
@@ -87,7 +91,8 @@ export const clearLeaderboardCache = () => cache.clear();
 
 /**
  * Phát thưởng kỳ vừa kết thúc, đúng một lần (sổ leaderboard_rewards/{kỳ} được tạo trong transaction).
- * Tuần: top 1-3 nhận EXP. Tháng: top 1-3 được cộng ngày VIP.
+ * Top 1-3 mỗi kỳ (tuần, tháng) nhận khung avatar riêng theo hạng (giữ mãi, tự đeo nếu chưa đeo khung nào)
+ * và huy hiệu ghi hạng + kỳ. Không cộng EXP hay ngày VIP.
  */
 export type SettledPeriod = { id: string; kind: 'week' | 'month'; period: string; winners: { uid: string; rank: number; score: number; name: string; email?: string; reward: string }[] };
 export async function settleLeaderboardRewards(today = vnDate()): Promise<SettledPeriod[]> {
@@ -100,7 +105,7 @@ export async function settleLeaderboardRewards(today = vnDate()): Promise<Settle
     if ((await ref.get()).exists) continue;
     // Đọc điểm của kỳ trước: lấy một ngày nằm trong kỳ đó.
     const dayInPeriod = kind === 'week' ? addDays(today, -7) : addDays(`${monthKey(today)}-01`, -1);
-    const winners = (await topOf(kind, dayInPeriod, 3)).map((u: any, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || '', reward: rewardText(kind, i + 1) }));
+    const winners = (await topOf(kind, dayInPeriod, 3)).map((u: any, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || '', reward: rewardText(kind, i + 1, period) }));
     const claimed = await firebaseDb().runTransaction(async tx => {
       if ((await tx.get(ref)).exists) return false;
       const snaps = await Promise.all(winners.map(w => tx.get(users().doc(w.uid))));
@@ -108,12 +113,13 @@ export async function settleLeaderboardRewards(today = vnDate()): Promise<Settle
       snaps.forEach((s, i) => {
         const u = s.data(); if (!u) return;
         const w = winners[i];
-        const reward = kind === 'week'
-          ? { points: WEEK_REWARD_POINTS[w.rank - 1] }
-          : { vipDays: MONTH_REWARD_VIP_DAYS[w.rank - 1] };
-        const patch: any = { rankReward: { kind, period, rank: w.rank, ...reward, at: new Date().toISOString(), seen: false } };
-        if ('points' in reward) patch.xp = Math.min(10_000_000, (Number(u.xp) || 0) + reward.points);
-        else if (u.vipUntil !== LIFETIME || !u.isVip) { patch.vipUntil = extendVip(u as any, reward.vipDays); patch.isVip = true; patch.vipNotified = null; }
+        const frame = RANK_REWARD_FRAMES[kind][w.rank - 1];
+        const patch: any = {
+          rankReward: { kind, period, rank: w.rank, frame, at: new Date().toISOString(), seen: false },
+          ownedItems: FieldValue.arrayUnion(frame),
+          rankBadges: FieldValue.arrayUnion({ kind, period, rank: w.rank }),
+        };
+        if (!u.equipped?.frame) patch['equipped.frame'] = frame;
         tx.update(s.ref, patch);
       });
       return true;
@@ -167,7 +173,7 @@ export function registerLeaderboard(app: Express) {
       }
       const period = tab === 'week' ? weekKey(day) : tab === 'month' ? monthKey(day) : null;
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ success: true, tab, period, endsAt: periodEnd(tab, day), rewards: { week: WEEK_REWARD_POINTS, month: MONTH_REWARD_VIP_DAYS }, leaderboard: board, me });
+      res.json({ success: true, tab, period, endsAt: periodEnd(tab, day), rewards: { week: RANK_REWARD_FRAMES.week.map(frameName), month: RANK_REWARD_FRAMES.month.map(frameName) }, leaderboard: board, me });
     } catch (e: any) {
       console.error('[leaderboard]', String(e?.message || e).slice(0, 200));
       res.status(503).json({ success: false, error: 'Chưa tải được bảng xếp hạng, hãy thử lại.' });

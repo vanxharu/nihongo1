@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weekKey, monthKey, previousWeekKey, previousMonthKey, periodXp } from '../src/server/progressGuard';
+import { RANK_REWARD_FRAMES, sortBadges, badgeLabel } from '../src/data/leaderboard';
+import { SHOP_ITEMS, applyPurchase, applyEquip } from '../src/data/shop';
+import { GIFTABLE_ITEMS } from '../src/data/gifts';
 import { bulkPatch, periodEnd, scoreOf, liveStreak, settledLines, rewardText, FIRST_WEEK, FIRST_MONTH, shouldToastRank } from '../src/server/leaderboard';
 import { activityText, overtakeText } from '../src/data/activity';
 import { lastSeenText, publicName } from '../src/data/leaderboard';
@@ -65,14 +68,15 @@ test('last seen text and masked public names', () => {
 test('Telegram notice lists each winner with rank, score and reward', () => {
   const lines = settledLines([
     { id: 'week-2026-W50', kind: 'week', period: '2026-W50', winners: [
-      { uid: 'a', rank: 1, score: 1200, name: 'Văn', email: 'v@x.com', reward: rewardText('week', 1) },
-      { uid: 'b', rank: 2, score: 800, name: 'Lan', reward: rewardText('week', 2) },
+      { uid: 'a', rank: 1, score: 1200, name: 'Văn', email: 'v@x.com', reward: rewardText('week', 1, '2026-W50') },
+      { uid: 'b', rank: 2, score: 800, name: 'Lan', reward: rewardText('week', 2, '2026-W50') },
     ] },
     { id: 'month-2026-12', kind: 'month', period: '2026-12', winners: [] },
   ]);
-  assert.equal(lines['Tuần 2026-W50'], '\n#1 Văn (v@x.com): 1.200 EXP → +500 EXP\n#2 Lan: 800 EXP → +300 EXP');
+  assert.equal(lines['Tuần 2026-W50'], '\n#1 Văn (v@x.com): 1.200 EXP → khung "Quán quân tuần" + huy hiệu Quán quân tuần 50/2026\n#2 Lan: 800 EXP → khung "Á quân tuần" + huy hiệu Á quân tuần 50/2026');
   assert.equal(lines['Tháng 2026-12'], 'không có ai có điểm, không phát thưởng');
-  assert.equal(rewardText('month', 3), '+3 ngày VIP');
+  assert.equal(rewardText('month', 3, '2026-12'), 'khung "Hạng 3 tháng" + huy hiệu Hạng 3 tháng 12/2026');
+  assert.doesNotMatch(rewardText('week', 1), /\+\d+ EXP|ngày VIP/);
   assert.ok(FIRST_WEEK <= '2026-W50' && FIRST_MONTH === '2026-12');
 });
 
@@ -91,4 +95,17 @@ test('rank and overtake texts', () => {
   assert.equal(activityText({ id: '1', at: '', name: 'Minh T***', kind: 'rank', rank: 1 }), 'Minh T*** vừa lên top 1 bảng xếp hạng tuần');
   assert.equal(overtakeText({ at: '', by: 'Lan***', count: 1, rank: 4 }), 'Lan*** vừa vượt mặt bạn trên bảng xếp hạng tuần, bạn đang hạng #4');
   assert.equal(overtakeText({ at: '', by: '', count: 3, rank: null }), 'Một học viên và 2 người khác vừa vượt mặt bạn trên bảng xếp hạng tuần');
+});
+
+test('rank reward frames are not for sale or gifting, badges list newest first', () => {
+  for (const id of [...RANK_REWARD_FRAMES.week, ...RANK_REWARD_FRAMES.month]) {
+    const item = SHOP_ITEMS.find(i => i.id === id);
+    assert.ok(item && item.kind === 'frame' && item.reward && item.xp === null && item.vnd === null, id);
+    assert.ok('error' in applyPurchase({ coins: 1e6, xp: 1e6 }, id, 'yen'));
+    assert.ok(!GIFTABLE_ITEMS.some(i => i.id === id));
+    // Đã có (máy chủ tặng) thì đeo được như khung mua.
+    assert.deepEqual(applyEquip({ ownedItems: [id] }, 'frame', id), { patch: { equipped: { frame: id } } });
+  }
+  const list = sortBadges([{ kind: 'week', period: '2026-W50', rank: 2 }, { kind: 'month', period: '2026-12', rank: 1 }, { kind: 'week', period: 'x', rank: 9 }, null]);
+  assert.deepEqual(list.map(badgeLabel), ['Quán quân tháng 12/2026', 'Á quân tuần 50/2026']);
 });

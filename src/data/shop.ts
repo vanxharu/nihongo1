@@ -6,7 +6,9 @@ import { yenFromVnd } from './vip';
 export type CosmeticSlot = 'frame' | 'accent' | 'shiba';
 export type PayWith = 'xp' | 'yen';
 /** xp: giá EXP (null = chỉ bán bằng Yên); vnd: giá Yên tính bằng ₫ (null = không bán bằng Yên). */
-export type ShopItem = { id: string; name: string; xp: number | null; vnd: number | null; kind: 'freeze' | 'hint' | 'hint_pack' | CosmeticSlot; icon: string };
+export type ShopItem = { id: string; name: string; xp: number | null; vnd: number | null; kind: 'freeze' | 'hint' | 'hint_pack' | CosmeticSlot; icon: string;
+  /** Không bán: chỉ có khi đạt top bảng xếp hạng (chữ hiện trên ô khóa). */
+  reward?: string };
 export type Equipped = Partial<Record<CosmeticSlot, string>>;
 
 export const MAX_STREAK_FREEZES = 2;
@@ -21,6 +23,13 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'frame_night', name: 'Khung Đêm sao', xp: null, vnd: 10000, kind: 'frame', icon: '🌙' },
   { id: 'frame_fire', name: 'Khung Lửa chuỗi', xp: null, vnd: 10000, kind: 'frame', icon: '🔥' },
   { id: 'frame_gold', name: 'Khung Vàng', xp: null, vnd: 15000, kind: 'frame', icon: '👑' },
+  // Khung thưởng bảng xếp hạng (không bán, xem RANK_REWARD_FRAMES)
+  { id: 'frame_week_1', name: 'Quán quân tuần', xp: null, vnd: null, kind: 'frame', icon: '🥇', reward: 'Top 1 tuần' },
+  { id: 'frame_week_2', name: 'Á quân tuần', xp: null, vnd: null, kind: 'frame', icon: '🥈', reward: 'Top 2 tuần' },
+  { id: 'frame_week_3', name: 'Hạng 3 tuần', xp: null, vnd: null, kind: 'frame', icon: '🥉', reward: 'Top 3 tuần' },
+  { id: 'frame_month_1', name: 'Quán quân tháng', xp: null, vnd: null, kind: 'frame', icon: '🏆', reward: 'Top 1 tháng' },
+  { id: 'frame_month_2', name: 'Á quân tháng', xp: null, vnd: null, kind: 'frame', icon: '🏆', reward: 'Top 2 tháng' },
+  { id: 'frame_month_3', name: 'Hạng 3 tháng', xp: null, vnd: null, kind: 'frame', icon: '🏆', reward: 'Top 3 tháng' },
   // Màu nhấn toàn app
   { id: 'accent_matcha', name: 'Màu Matcha', xp: null, vnd: 10000, kind: 'accent', icon: '🟩' },
   { id: 'accent_ocean', name: 'Màu Biển', xp: null, vnd: 10000, kind: 'accent', icon: '🟦' },
@@ -72,6 +81,7 @@ export function applyPurchase(user: Wallet, itemId: string, pay: PayWith = 'xp',
   if (!item) return { error: 'Món này không có trong cửa hàng.' };
   const owned = Array.isArray(user.ownedItems) ? user.ownedItems : [];
   if (['frame', 'accent', 'shiba'].includes(item.kind) && owned.includes(item.id)) return { error: 'Bạn đã có món này.' };
+  if (item.reward) return { error: `Khung này không bán, chỉ dành cho ${item.reward} trên bảng xếp hạng.` };
 
   let pricePatch: Patch;
   if (pay === 'yen') {
