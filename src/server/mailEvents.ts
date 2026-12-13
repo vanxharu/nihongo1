@@ -84,10 +84,8 @@ export function planDaily(user: any, now = new Date(), slot?: MailSlot): DailyPl
     else if (inactiveDays === 2 && lostStreak >= 2 && log.lost !== last) { plan.learning = 'streak_lost'; plan.lostStreak = lostStreak; }
   }
   // 6h sáng: cả ngày hôm qua không học (hôm kia có học, tức inactiveDays === 2) → mail gắt. Chuỗi ≥ 2 ngày vừa đứt thì
-  // 9h đã có mail mất chuỗi, không gửi thêm mail này. Hôm qua (hoặc sáng nay) có mở app thì cũng không gửi.
-  const seen = user.lastSeenAt ? new Date(user.lastSeenAt) : null;
-  const openedSinceYesterday = !!seen && !Number.isNaN(seen.getTime()) && vnDate(seen) >= addDays(today, -1);
-  if (last && slot === 'dawn' && !plan.learning && inactiveDays === 2 && computeStreak(days, last) < 2 && log.skipped !== last && !openedSinceYesterday) plan.learning = 'skipped';
+  // 9h đã có mail mất chuỗi, không gửi thêm mail này. Chỉ mở app mà không có EXP vẫn tính là không học.
+  if (last && slot === 'dawn' && !plan.learning && inactiveDays === 2 && computeStreak(days, last) < 2 && log.skipped !== last) plan.learning = 'skipped';
   // Tối: chỉ nhắc người mới nghỉ ≤ 2 ngày; vắng lâu hơn đã có mail buổi sáng.
   if (last && on('evening') && !plan.learning && log.daily !== today && !studiedToday && inactiveDays <= 2) {
     if (streak >= 2) plan.learning = 'streak';

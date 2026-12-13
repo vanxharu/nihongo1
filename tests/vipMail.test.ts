@@ -126,10 +126,8 @@ test('planDaily dawn: cả ngày hôm qua không học thì 6h sáng nhận mail
   assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-09', '2026-12-10'] }, now, 'dawn').learning, undefined);
   assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-09'] }, now, 'dawn').learning, undefined); // nghỉ 2 ngày: mail vắng mặt
   assert.notEqual(planDaily(u, now).learning, 'skipped'); // không truyền slot: không có mail 6h
-  // Hôm qua có mở app (dù không học) thì không gửi.
-  assert.equal(planDaily({ ...u, lastSeenAt: '2026-12-11T13:00:00Z' }, now, 'dawn').learning, undefined); // 20h 11/12 VN
-  assert.equal(planDaily({ ...u, lastSeenAt: '2026-12-11T22:00:00Z' }, now, 'dawn').learning, undefined); // 5h 12/12 VN
-  assert.equal(planDaily({ ...u, lastSeenAt: '2026-12-10T16:30:00Z' }, now, 'dawn').learning, 'skipped'); // 23h30 10/12 VN: hôm kia
+  // Chỉ mở app (không có EXP) vẫn tính là không học.
+  assert.equal(planDaily({ ...u, lastSeenAt: '2026-12-11T13:00:00Z' }, now, 'dawn').learning, 'skipped');
 });
 
 test('giờ gửi mail do admin chỉnh: dueJobs theo giờ VN, cleanSchedule chặn giá trị sai', async () => {
