@@ -15,6 +15,7 @@ import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarP
 import { registerBilling } from './src/server/billing';
 import { registerSupportChat, lastWebhookChatId } from './src/server/supportChat';
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
+import { teaseWordOfDay } from './src/data/mailWords';
 import { registerMailEvents, useAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
 import { notifyAdmin, userLines, sendTelegram, formatAdminMessage, latestChatId, telegramConfigured, telegramLastError } from './src/server/telegram';
 import { mailConfigured } from './src/server/mailer';
@@ -3146,11 +3147,7 @@ registerAnnouncements(app);
 registerSupportChat(app);
 registerMailTemplates(app);
 let wordLabels: Map<string, string> | null = null;
-setWordOfDay(() => {
-  const pool = TANGO_N4_VOCABULARY.filter((w: any) => w.kanji && w.meaning); // shortcut: luôn lấy từ N4, đổi theo trình độ khi có nhu cầu
-  const w: any = pool[Math.floor((Date.now() + 7 * 3600_000) / 86_400_000) % pool.length];
-  return w && { jp: w.kanji, kana: w.hiragana, meaning: w.meaning, ex: w.exampleSentence, exMeaning: w.exampleTranslation };
-});
+setWordOfDay(() => teaseWordOfDay()); // câu ví dụ luôn là câu Poko kháy chuyện học tiếng Nhật
 registerMailEvents(app, id => (wordLabels ||= new Map([...VOCABULARY_DATA, ...TANGO_N4_VOCABULARY].map((w: any) => [String(w.id), w.kanji || w.hiragana]))).get(id));
 
 app.post('/api/user/shop/buy', requireAuth, async (req: any, res) => {

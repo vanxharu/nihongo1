@@ -243,7 +243,7 @@ const UI = {
   word: L('TỪ CỦA NGÀY', 'WORD OF THE DAY', '今日の言葉'), quick: L('Chỉ mất khoảng 5 phút', 'Takes about 5 minutes', '約5分で終わります'),
   tasks: L(['Ôn {due} thẻ đến hạn', 'Học 5 từ mới', 'Luyện 1 câu dịch với AI'], ['Review {due} due cards', 'Learn 5 new words', 'Translate 1 sentence with AI'], ['期限の{due}枚を復習', '新しい単語を5つ', 'AI翻訳練習を1問']),
 };
-export const SAMPLE_WORD: WordOfDay = { jp: '約束', kana: 'やくそく', meaning: 'lời hứa', ex: '毎日勉強すると約束しました。', exMeaning: 'Tôi đã hứa sẽ học mỗi ngày.' };
+export const SAMPLE_WORD: WordOfDay = { jp: '約束', kana: 'やくそく', meaning: 'lời hứa', ex: '「毎日勉強する」という約束、三日目でもう破りましたね。', exMeaning: 'Lời hứa "học mỗi ngày" ấy, mới ngày thứ ba bạn đã phá rồi nhỉ.' };
 const isStudy = (g?: Def['group']) => g === 'Nhắc học 20h' || g === 'Nhắc học 22h' || g === 'Học tập';
 
 export function renderMail(tpl: MailTemplate, def: Pick<Def, 'path'> & Partial<Pick<Def, 'group' | 'vars' | 'pose'>>, vars: MailVars, ctx: RenderCtx): Rendered {

@@ -192,3 +192,10 @@ test('mail khuyến mãi tự điền theo % giảm và hạn', async () => {
   assert.ok(t.content.includes('- VIP 1 năm: 399.000 ₫ → **359.000 ₫**') && t.content.includes('{balance}'));
   assert.deepEqual(salePromoText(0, '2026-12-13T16:59:00.000Z'), { subject: '', content: '' });
 });
+
+test('từ của ngày trong mail: câu ví dụ có chứa đúng từ đó, đổi theo ngày giờ VN', async () => {
+  const { TEASE_WORDS, teaseWordOfDay } = await import('../src/data/mailWords');
+  assert.ok(TEASE_WORDS.length >= 60);
+  for (const w of TEASE_WORDS) assert.ok(w.ex!.includes(w.jp) || w.ex!.includes(w.jp.slice(0, -1)), w.jp);
+  assert.notEqual(teaseWordOfDay(new Date('2026-12-13T16:59:00Z')), teaseWordOfDay(new Date('2026-12-13T17:00:00Z')));
+});
