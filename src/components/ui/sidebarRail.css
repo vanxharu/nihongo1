@@ -1,14 +1,34 @@
 /* Lucian UX/UI Prompt #040 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#040 — desktop (xl) only */
 .u040-tog { display: none; }
 .u040-railonly { display: none; }
-/* Ô cấp độ cuối sidebar */
-.sb-lv-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(160deg, rgba(139,92,246,.10), rgba(255,255,255,.03) 55%); border: 1px solid rgba(255,255,255,.08); }
-.sb-lv-badge { flex-shrink: 0; width: 36px; height: 36px; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; font-weight: 800; font-size: 15px; color: #fff; background: linear-gradient(140deg, #8b5cf6, #ec4899); box-shadow: 0 4px 14px rgba(139,92,246,.35), inset 0 1px 0 rgba(255,255,255,.25); font-variant-numeric: tabular-nums; }
-.sb-lv-badge small { font-size: 8px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .85; margin-bottom: 1px; }
-.sb-lv-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,.07); overflow: hidden; }
-.sb-lv-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f59e0b, #ec4899, #8b5cf6); box-shadow: 0 0 10px rgba(236,72,153,.45); transition: width .6s cubic-bezier(.2,.8,.2,1); }
-.sb-lv-ring { --p: 0%; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#ec4899 var(--p), rgba(255,255,255,.08) 0); }
-.sb-lv-ring > span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #0C0E14; color: #fff; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* Ô cấp độ cuối sidebar: tông vàng hổ phách → san hô, cùng họ màu với EXP và màu chủ đạo */
+:root, [data-theme=light] {
+  --lv-a: #f0a23b; --lv-b: #e06a4e; --lv-c: #c94553;
+  --lv-on: #fffaf4; --lv-glow: rgba(214, 96, 70, .28);
+  --lv-card: linear-gradient(155deg, rgba(240,162,59,.12), rgba(201,69,83,.05) 55%, transparent 80%);
+  --lv-card-line: rgba(164,105,35,.18); --lv-track: rgba(98,66,31,.09);
+}
+[data-theme=dark] {
+  --lv-a: #ffd98e; --lv-b: #f2b35e; --lv-c: #ee8a6b;
+  --lv-on: #2a2233; --lv-glow: rgba(242, 179, 94, .38);
+  --lv-card: linear-gradient(155deg, rgba(242,179,94,.11), rgba(238,138,107,.04) 55%, transparent 80%);
+  --lv-card-line: rgba(242,179,94,.16); --lv-track: rgba(255,255,255,.07);
+}
+.sb-lv-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--lv-card); border: 1px solid var(--lv-card-line); }
+.sb-lv-badge { position: relative; overflow: hidden; flex-shrink: 0; width: 36px; height: 36px; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; font-weight: 800; font-size: 15px; color: var(--lv-on); background: linear-gradient(145deg, var(--lv-a), var(--lv-b) 55%, var(--lv-c)); box-shadow: 0 4px 14px var(--lv-glow), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.08); font-variant-numeric: tabular-nums; }
+.sb-lv-badge::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); transform: translateX(-120%); animation: sb-lv-sheen 5s ease-in-out 1s infinite; pointer-events: none; }
+.sb-lv-badge small { font-size: 8px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .8; margin-bottom: 1px; }
+.sb-lv-bar { height: 7px; border-radius: 999px; background: var(--lv-track); overflow: hidden; }
+.sb-lv-bar > span { position: relative; display: block; height: 100%; border-radius: inherit; overflow: hidden; background: linear-gradient(90deg, var(--lv-a), var(--lv-b) 60%, var(--lv-c)); box-shadow: 0 0 10px var(--lv-glow); transition: width .6s cubic-bezier(.2,.8,.2,1); }
+.sb-lv-bar > span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent); width: 40%; transform: translateX(-100%); animation: sb-lv-flow 2.8s ease-in-out infinite; }
+.sb-lv-pct { color: var(--lv-b); }
+[data-theme=light] .sb-lv-pct { color: var(--lv-c); }
+.sb-lv-goal { flex-shrink: 0; white-space: nowrap; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; color: var(--lv-b); background: color-mix(in srgb, var(--lv-b) 14%, transparent); border: 1px solid color-mix(in srgb, var(--lv-b) 30%, transparent); }
+[data-theme=light] .sb-lv-goal { color: var(--lv-c); background: color-mix(in srgb, var(--lv-c) 9%, transparent); border-color: color-mix(in srgb, var(--lv-c) 24%, transparent); }
+.sb-lv-ring { --p: 0%; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--lv-a), var(--lv-b) calc(var(--p) * .6), var(--lv-c) var(--p), var(--lv-track) 0); box-shadow: 0 0 12px var(--lv-glow); }
+.sb-lv-ring > span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ui-surface, #222a3e); color: var(--ui-ink, #fff); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+@keyframes sb-lv-flow { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(260%); } }
+@keyframes sb-lv-sheen { 0% { transform: translateX(-120%); } 18%, 100% { transform: translateX(120%); } }
 @media (min-width: 1280px) {
   .u040 { --ux-ease: cubic-bezier(.2,.8,.2,1); --ux-spring: cubic-bezier(.34,1.45,.64,1); width: 76px !important; transition: width .6s var(--ux-spring); overflow: hidden; }
   .u040.is-wide { width: 256px !important; }
@@ -24,5 +44,6 @@
   .u040:not(.is-wide) .u040-link { padding-left: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .sb-lv-badge::after, .sb-lv-bar > span::after { animation: none; display: none; }
   .u040, .u040 * { transition-duration: .001ms !important; transition-delay: 0s !important; }
 }
