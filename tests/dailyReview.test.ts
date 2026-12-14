@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildDailyQueue, pickSentences, translateCount } from '../src/utils/dailyReview';
-import { parseGradeInput, parseGradeResult, parseSentence } from '../src/server/translateGrade';
+import { GRAMMAR_BY_LEVEL, parseGradeInput, parseGradeResult, parseSentence, parseSentenceRequest, sentencePrompt } from '../src/server/translateGrade';
 import { calculateSRS, reviewSRS } from '../src/utils/srs';
 import { practicedStatus } from '../src/data/achievementsData';
 
@@ -38,6 +38,23 @@ test('chấm điểm: kiểm tra đầu vào và kẹp điểm', () => {
   assert.equal(h.keywords.length, 1);
   assert.throws(() => parseGradeResult('{"score": "abc"}'));
   assert.throws(() => parseSentence('{"ja": ""}'));
+});
+
+test('câu AI: một từ, một mẫu ngữ pháp đúng cấp, một tình huống', () => {
+  const r = parseSentenceRequest({ level: 'N4', topic: 'school', words: ['留学', '材料費', '割引'] }, () => 0);
+  assert.equal(r.word?.word, '留学'); // client cũ gửi nhiều từ: chỉ lấy 1
+  assert.ok(GRAMMAR_BY_LEVEL.N4.includes(r.grammar));
+  const p = sentencePrompt(r).prompt;
+  assert.ok(p.includes(r.grammar) && p.includes(r.scene) && p.includes('留学'));
+  assert.ok(!p.includes('材料費'));
+  assert.equal(parseSentenceRequest({ level: 'N9', grammar: 'bậy' }, () => 0).level, 'N4');
+  assert.equal(parseSentenceRequest({ level: 'N5', word: { word: '雨' } }).scene, ''); // không chọn chủ đề: AI tự chọn cảnh hợp với từ
+  assert.ok(sentencePrompt(parseSentenceRequest({ level: 'N5', word: { word: '雨' } })).prompt.includes('tự chọn'));
+  assert.equal(parseSentenceRequest({ level: 'N2', topic: 'business' }).biz, true);
+  const s = parseSentence('{"context": "Ở ga", "ja": "電車が遅れてしまいました。", "vi": "Tàu bị trễ mất rồi.", "grammar": {"pattern": "～てしまう", "meaning": "lỡ"}, "words": [{"word": "遅れる", "reading": "おくれる", "meaning": "trễ"}, {"word": "x"}]}');
+  assert.equal(s.grammar?.pattern, '～てしまう');
+  assert.equal(s.words.length, 1);
+  assert.equal(parseSentence('{"ja": "a", "vi": "b", "grammar": "x"}').grammar, null);
 });
 
 test('đánh dấu "đã thuộc" giữ qua lần ôn, và từ đã ôn được đếm là đã học', () => {
