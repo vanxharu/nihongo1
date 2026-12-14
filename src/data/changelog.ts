@@ -9,6 +9,7 @@ export const CHANGE_KIND: Record<ChangeKind, { label: string; color: string }> =
 };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-14', kind: 'new', text: 'Trang chủ có lời chào, câu đố Poko mỗi ngày (trả lời đúng +10 EXP) và câu nói hay tiếng Nhật', path: '/' },
   { date: '2026-12-14', kind: 'new', text: 'Thử thách: xem tiến độ ở trang chủ, hoàn thành nhận khung avatar riêng và huy hiệu', path: '/' },
   { date: '2026-12-14', kind: 'better', text: 'Thưởng top bảng xếp hạng tuần/tháng đổi thành khung avatar riêng và huy hiệu (không còn cộng EXP hay ngày VIP)', path: '/xep-hang' },
   { date: '2026-12-14', kind: 'new', text: 'Màn chúc mừng toàn màn hình mỗi khi bạn lên level mới' },

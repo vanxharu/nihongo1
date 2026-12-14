@@ -4,6 +4,7 @@ import { ChevronRight, History, Rocket, Users } from 'lucide-react';
 import type { UserProfile } from '../../types';
 import AnnouncementFeed from '../announcements/AnnouncementFeed';
 import Challenges from './Challenges';
+import { DailyKotowaza, DailyQuiz, HomeGreeting } from './HomeDaily';
 import { getExamHistory } from '../../utils/examHistoryStorage';
 import { buildStudyLog } from '../../utils/studyLog';
 import { CHANGELOG, CHANGE_KIND } from '../../data/changelog';
@@ -94,14 +95,19 @@ function UpdateLog() {
   );
 }
 
-/** Trang chủ: bảng tin thông báo + nhật ký học, cộng đồng, cập nhật app. Các bài học mở từ thanh bên / thanh dưới. */
-export default function HomePage({ userProfile }: { userProfile: UserProfile }) {
+/** Trang chủ: lời chào, Poko đố, câu nói hay, rồi bảng tin; cột phải là thử thách, nhật ký học, cộng đồng, cập nhật app. */
+export default function HomePage({ userProfile, onStudyXp }: { userProfile: UserProfile; onStudyXp?: (activity: string, amount: number) => boolean }) {
   return (
     <div className="w-full max-w-lg md:max-w-5xl mx-auto px-4 py-3 text-white pb-6">
-      {/* Thử thách: trên điện thoại nằm trên bảng tin, trên máy tính nằm đầu cột phải. */}
+      {/* Điện thoại: các khối mỗi ngày, bảng tin, rồi thử thách và cột phải. Máy tính: thử thách nằm đầu cột phải. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-4 lg:items-start space-y-3 lg:space-y-0">
+        <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1 lg:row-span-2">
+          <HomeGreeting userProfile={userProfile} />
+          <DailyQuiz uid={userProfile.uid} onStudyXp={onStudyXp} />
+          <DailyKotowaza />
+          <div className="pt-1"><AnnouncementFeed showEmpty /></div>
+        </div>
         <Challenges className="min-w-0 lg:col-start-2 lg:row-start-1 lg:mb-3" />
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:row-span-2"><AnnouncementFeed showEmpty /></div>
         <div className="min-w-0 space-y-3 lg:sticky lg:top-3 lg:col-start-2 lg:row-start-2">
           <StudyLog userProfile={userProfile} />
           <CommunityLog uid={userProfile.uid} />

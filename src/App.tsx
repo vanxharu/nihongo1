@@ -674,7 +674,7 @@ export default function App() {
       <Route 
         path="/" 
         element={
-          <HomePage userProfile={activeProfile} />
+          <HomePage userProfile={activeProfile} onStudyXp={handleStudyXp} />
         } 
       />
 
