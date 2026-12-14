@@ -47,7 +47,7 @@ export default function AnnouncementFeed({ showEmpty }: { showEmpty?: boolean } 
   if (!list || !list.length) {
     if (!showEmpty || !list) return null;
     return (
-      <section className="rounded-[22px] border-2 border-[#262a4f] bg-[#ffffff] text-center px-4 py-6" id="home-announcements">
+      <section className="poko-feed rounded-2xl border border-[#262a4f] bg-[#ffffff] text-center px-4 py-6" id="home-announcements">
         <img src="/mail/poko/question.png" alt="" className="mx-auto w-24 h-24" />
         <p className="text-sm font-bold text-[#262a4f]">Chưa có thông báo nào</p>
         <p className="text-xs text-[#8a8fa8]">Tin mới, ưu đãi và sự kiện của Poko sẽ hiện ở đây.</p>
@@ -55,7 +55,7 @@ export default function AnnouncementFeed({ showEmpty }: { showEmpty?: boolean } 
     );
   }
   return (
-    <section aria-labelledby="home-announcements-title" className="space-y-2" id="home-announcements">
+    <section aria-labelledby="home-announcements-title" className="poko-feed space-y-2" id="home-announcements">
       <div className="flex items-center gap-1.5">
         <Megaphone className="w-4 h-4 text-[#E89A3C]" />
         <h2 id="home-announcements-title" className="text-sm font-bold text-white">Bảng tin</h2>

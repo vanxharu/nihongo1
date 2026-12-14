@@ -110,7 +110,7 @@ function Comment({ c, canDelete, onDelete }: { c: AnnouncementComment; canDelete
   return (
     <li className="flex gap-2 group">
       {c.isAdmin
-        ? <span className="shrink-0 w-8 h-8 rounded-full bg-[#262a4f] text-white font-black text-[10px] flex items-center justify-center">Poko</span>
+        ? <span className="shrink-0 w-8 h-8 poko-ink rounded-full bg-[#262a4f] text-white font-black text-[10px] flex items-center justify-center">Poko</span>
         : <UserAvatar avatar={c.avatar} name={c.name} className="shrink-0 w-8 h-8 rounded-full" />}
       <div className="min-w-0">
         <div className="rounded-2xl bg-[#eef0fa] px-3 py-1.5">
@@ -200,7 +200,7 @@ export default function AnnouncementPost({ a, commentsEnabled, onChange, default
   const setCount = (n: number) => { onChange({ commentCount: n }); announceUpdate(a.id, { commentCount: n }); };
 
   return (
-    <article id={`ann-${a.id}`} className="rounded-[22px] border-2 border-[#262a4f] bg-[#ffffff] text-[#3b3f5c] px-4 pt-3 pb-2 scroll-mt-20">
+    <article id={`ann-${a.id}`} className="rounded-2xl border border-[#262a4f] bg-[#ffffff] text-[#3b3f5c] px-4 pt-3 pb-2 scroll-mt-20">
       <header className="flex items-center gap-3 mb-2">
         <img src={poseUrl(a.pose)} alt="" loading="lazy" className="shrink-0 w-16 h-16 -ml-1" />
         <div className="min-w-0 flex-1">

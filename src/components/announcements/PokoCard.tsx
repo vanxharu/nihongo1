@@ -39,7 +39,7 @@ export function Kicker({ a, className = '' }: { a: Pick<Announcement, 'kicker' |
 export function PokoButton({ a, onGo, small }: { a: Pick<Announcement, 'linkUrl' | 'linkLabel'>; onGo?: () => void; small?: boolean }) {
   const navigate = useNavigate();
   if (!a.linkUrl) return null;
-  const cls = `inline-block rounded-2xl bg-[#262a4f] text-white font-bold border-b-4 border-[#e5383b] hover:brightness-125 active:translate-y-px cursor-pointer ${small ? 'px-5 py-2 text-sm' : 'px-8 py-3 text-base'}`;
+  const cls = `poko-ink inline-block rounded-2xl bg-[#262a4f] text-white font-bold border-b-4 border-[#e5383b] hover:brightness-125 active:translate-y-px cursor-pointer ${small ? 'px-5 py-2 text-sm' : 'px-8 py-3 text-base'}`;
   const label = `${a.linkLabel || 'Xem ngay'} →`;
   return a.linkUrl.startsWith('/')
     ? <button type="button" className={cls} onClick={() => { onGo?.(); navigate(a.linkUrl!); }}>{label}</button>
