@@ -83,3 +83,14 @@ html[data-shiba-acc=shiba_crown] .shiba-acc{top:-10%}
 html[data-shiba-acc=shiba_crown] .shiba-acc::before{content:'👑'}
 /* Furigana in example sentences: muted blue, distinct from the main text and the amber Hán Việt/accent. */
 .jp-furigana,#app-main-view .jp-furigana{color:var(--ui-furigana)!important}
+/* Bảng tin trang chủ: thẻ kiểu mail Poko theo màu thẻ chung (nền, viền, chữ) ở cả nền sáng và tối. */
+html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).bg-\[\#ffffff\]{background-color:var(--ui-surface)!important}
+html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).border-\[\#262a4f\]{border-color:var(--ui-line)!important}
+html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).border-\[\#f1e3d0\]{border-color:var(--ui-line)!important}
+html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *):is(.text-\[\#262a4f\],.text-\[\#3b3f5c\]){color:var(--ui-ink)!important}
+html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).text-\[\#8a8fa8\]{color:var(--ui-muted)!important}
+html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).bg-\[\#eef0fa\]{background-color:var(--ui-soft)!important}
+html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).hover\:bg-\[\#fff8ec\]:hover{background-color:var(--ui-soft)!important}
+html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).ring-white{--tw-ring-color:var(--ui-surface)!important}
+html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).poko-ink{color:#fff!important}
+html[data-theme=dark] #app-root-container :is(.poko-feed,.poko-feed *).poko-ink{background-color:var(--ui-primary)!important;color:var(--ui-on-primary)!important}
