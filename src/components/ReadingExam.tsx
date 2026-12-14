@@ -74,10 +74,10 @@ export default function ReadingExam() {
     ].filter(g => g.items.length);
     return (
       <div id="ai-reading-container" className="reading-library">
-        <header className="reading-library-hero">
-          <ExpressiveReveal inView={false}><span className="reading-library-symbol"><BookOpen size={22} /></span></ExpressiveReveal>
+        <header className="reading-library-head">
+          <span className="reading-library-symbol" aria-hidden="true"><BookOpen size={18} /></span>
           <h1>Đọc hiểu</h1>
-          <p>Đọc từng câu, hiểu từng ý.<br />Khám phá bài đọc tiếng Nhật và luyện tập theo trình độ của bạn.</p>
+          <span className="reading-library-meta">{EXAMS.length} bài · đã làm {EXAMS.filter(e => scores[e.id] !== undefined).length}</span>
         </header>
         <div className="reading-library-tools">
           <nav className="reading-library-tabs" aria-label="Danh mục bài đọc">
