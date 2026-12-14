@@ -95289,7 +95289,7 @@ var init_announcements = __esm({
     isPose = (v) => POSES.includes(v);
     TONES = { red: { bg: "#e5383b", fg: "#ffffff" }, ink: { bg: "#262a4f", fg: "#ffffff" }, yellow: { bg: "#ffc83d", fg: "#262a4f" }, soft: { bg: "#eef0fa", fg: "#262a4f" } };
     isTone = (v) => typeof v === "string" && v in TONES;
-    DEFAULT_ANNOUNCEMENT_SETTINGS = { notifyComments: true, commentsEnabled: true };
+    DEFAULT_ANNOUNCEMENT_SETTINGS = { notifyComments: true, commentsEnabled: true, autoHonor: true };
     sortAnnouncements = (list) => [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
     BOOST_SHARE = [["love", 0.25], ["haha", 0.08], ["care", 0.06], ["wow", 0.04], ["sad", 0.02]];
     MAX_BOOST = 1e5;
@@ -96444,7 +96444,8 @@ var init_announcementTemplates = __esm({
         title: "Poko v\u1EEBa m\u1EDF kho\xE1 m\u1ED9t t\xEDnh n\u0103ng m\u1EDBi!",
         body: "M\u1EDBi nh\u1EA5t trong app: **{{feature|[t\xEAn t\xEDnh n\u0103ng]}}**.\n\n- [\u0110i\u1EC3m hay th\u1EE9 nh\u1EA5t]\n- [\u0110i\u1EC3m hay th\u1EE9 hai]\n- [\u0110i\u1EC3m hay th\u1EE9 ba]\n\nV\xE0o th\u1EED r\u1ED3i k\u1EC3 Poko nghe c\u1EA3m nh\u1EADn \u1EDF ph\u1EA7n b\xECnh lu\u1EADn nh\xE9!",
         linkUrl: "/",
-        linkLabel: "Th\u1EED ngay"
+        linkLabel: "Th\u1EED ngay",
+        mail: true
       },
       {
         id: "sale",
@@ -96509,6 +96510,7 @@ var init_announcementTemplates = __esm({
         tone: "red",
         emoji: "\u{1F389}",
         title: "Ch\xFAc m\u1EEBng {{holiday|[ng\xE0y l\u1EC5]}}! \u{1F38A}",
+        ends: true,
         body: "C\u1EA3 nh\xE0 PokoNihongo ch\xFAc b\u1EA1n m\u1ED9t d\u1ECBp {{holiday|[ng\xE0y l\u1EC5]}} th\u1EADt vui v\xE0 nhi\u1EC1u s\u1EE9c kho\u1EBB.\n\nNgh\u1EC9 l\u1EC5 v\u1EABn nh\u1EDB \xF4n v\xE0i th\u1EBB cho chu\u1ED7i kh\xF4ng \u0111\u1EE9t nh\xE9. Poko v\u1EABn \u1EDF \u0111\xE2y ch\u1EDD b\u1EA1n!\n\n**{{holiday_greet|\u660E\u3051\u307E\u3057\u3066\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01}}**"
       },
       {
@@ -96521,7 +96523,9 @@ var init_announcementTemplates = __esm({
         title: "C\xF2n {{jlpt_days|[30]}} ng\xE0y n\u1EEFa l\xE0 thi JLPT!",
         body: "K\u1EF3 thi JLPT ng\xE0y **{{jlpt_date|[ng\xE0y thi]}}** \u0111ang \u0111\u1EBFn g\u1EA7n.\n\n- M\u1ED7i ng\xE0y l\xE0m 1 \u0111\u1EC1 luy\u1EC7n thi \u0111\u1EC3 quen \xE1p l\u1EF1c th\u1EDDi gian\n- \xD4n l\u1EA1i ng\u1EEF ph\xE1p v\xE0 kanji hay sai\n- Ng\u1EE7 \u0111\u1EE7 gi\u1EA5c tr\u01B0\u1EDBc ng\xE0y thi\n\n\u304C\u3093\u3070\u3063\u3066\uFF01Poko tin b\u1EA1n l\xE0m \u0111\u01B0\u1EE3c.",
         linkUrl: "/jlpt",
-        linkLabel: "Luy\u1EC7n \u0111\u1EC1 ngay"
+        linkLabel: "Luy\u1EC7n \u0111\u1EC1 ngay",
+        mail: true,
+        ends: true
       },
       {
         id: "fixed",
@@ -97247,6 +97251,7 @@ function registerMailEvents(app2, wordLabel) {
       if (settled.length) {
         out.leaderboard = settled.map((p) => p.id);
         await notifyAdmin("\u{1F3C6} \u0110\xE3 ph\xE1t th\u01B0\u1EDFng b\u1EA3ng x\u1EBFp h\u1EA1ng", settledLines(settled));
+        await postHonorAfterSettle(settled).catch((e) => console.error("[auto honor]", e?.message || e));
       }
     } catch (e) {
       out.leaderboard = { error: String(e?.message || e).slice(0, 120) };
@@ -97483,6 +97488,26 @@ async function postSaleAnnouncement(sale, by) {
   }, by);
   await anns().doc(id).update({ auto: { templateId: "sale", sale, endsAt: sale.until, ended: false } });
   return id;
+}
+async function postHonorAfterSettle(settled) {
+  const list = settled.filter((p) => p.winners.length);
+  if (!list.length || !(await getSettings()).autoHonor) return [];
+  const t = ANNOUNCEMENT_TEMPLATES.find((x) => x.id === "honor");
+  const scheds = (await firebaseDb().collection("announcement_schedules").where("templateId", "==", "honor").get()).docs.map((d) => d.data());
+  const out = [];
+  for (const p of list) {
+    if (scheds.some((s) => s.on !== false && (s.board || "week") === p.kind)) continue;
+    const vars = await announcementVars({ board: p.kind });
+    const title = fillTokens(t.title, vars), body = fillTokens(t.body, vars);
+    if (unfilled(`${title}
+${body}`).length) continue;
+    const id = await postAnnouncement({ title, body, emoji: t.emoji, pose: t.pose, kicker: t.kicker, tone: t.tone, linkUrl: t.linkUrl, linkLabel: t.linkLabel, popup: true }, "t\u1EF1 \u0111\u1ED9ng (ch\u1ED1t b\u1EA3ng x\u1EBFp h\u1EA1ng)");
+    await anns().doc(id).update({ auto: { templateId: "honor" } });
+    out.push(id);
+    await notifyAdmin("\u{1F31F} \u0110\xE3 t\u1EF1 \u0111\u0103ng b\xE0i Vinh danh", { "B\u1EA3ng": p.kind === "week" ? "tu\u1EA7n" : "th\xE1ng", "Ti\xEAu \u0111\u1EC1": title }).catch(() => {
+    });
+  }
+  return out;
 }
 async function onSaleReplaced(prev, next) {
   if (prev?.announcementId && prev.announcementId !== next?.announcementId) await endAnnouncement(prev.announcementId, next ? "\u0111\u1EE3t gi\u1EA3m gi\xE1 m\u1EDBi thay \u0111\u1EE3t c\u0169" : "admin t\u1EAFt gi\u1EA3m gi\xE1").catch(() => {
@@ -97741,7 +97766,7 @@ function registerAnnouncements(app2) {
   });
   app2.post("/api/admin/announcements-settings", requireAuth, requireAdmin, async (req, res) => {
     try {
-      const settings = { notifyComments: req.body?.notifyComments !== false, commentsEnabled: req.body?.commentsEnabled !== false };
+      const settings = { notifyComments: req.body?.notifyComments !== false, commentsEnabled: req.body?.commentsEnabled !== false, autoHonor: req.body?.autoHonor !== false };
       await settingsDoc3().set(settings);
       settingsCache2 = null;
       res.json({ success: true, settings });

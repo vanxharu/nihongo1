@@ -81,3 +81,10 @@ test('ô điền chỗ trống: đoán kiểu theo chữ trong ngoặc, đổi n
   assert.equal(holeText('time', '22:00'), '22:00');
   assert.equal(fillHole('Giảm [30]% … **giảm [30]%**', '[30]', '25'), 'Giảm 25% … **giảm 25%**');
 });
+
+test('mẫu nào tự làm gì khi đăng: mail cho tin quan trọng, tự kết thúc cho tin có hạn', () => {
+  const by = (id: string) => ANNOUNCEMENT_TEMPLATES.find(x => x.id === id)!;
+  for (const id of ['sale', 'maintenance', 'event', 'feature', 'jlpt']) assert.ok(by(id).mail, id);
+  for (const id of ['tip', 'fixed', 'honor', 'feedback', 'holiday']) assert.ok(!by(id).mail, id);
+  for (const id of ['maintenance', 'event', 'jlpt', 'holiday']) assert.ok(by(id).ends, id);
+});

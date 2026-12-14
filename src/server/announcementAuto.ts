@@ -5,11 +5,11 @@ import { sendTemplateResult } from './mailTemplateStore';
 import { runPool } from './mailEvents';
 import { runPromoMail } from './promoMail';
 import { getVipSale, rawVipSale, setVipSale } from './billing';
-import { dropAnnouncementCache, postAnnouncement } from './announcements';
+import { dropAnnouncementCache, getSettings, postAnnouncement } from './announcements';
 import { announcementVars } from './announcementSchedules';
 import { type AutoValue, endedTitle, mailPath } from '../data/announcementAuto';
 import { ANNOUNCEMENT_TEMPLATES } from '../data/announcementTemplates';
-import { fillTokens } from '../data/announcementFill';
+import { fillTokens, unfilled } from '../data/announcementFill';
 import { saleUntilText, type VipSale } from '../data/vip';
 
 // Việc tự động đi kèm thông báo, liên kết hai chiều với giảm giá VIP và mail:
@@ -113,6 +113,29 @@ export async function postSaleAnnouncement(sale: { percent: number; until: strin
   }, by);
   await anns().doc(id).update({ auto: { templateId: 'sale', sale, endsAt: sale.until, ended: false } });
   return id;
+}
+
+/**
+ * Bảng xếp hạng ↔ Vinh danh: vừa chốt thưởng top tuần/tháng thì tự đăng bài Vinh danh với top 3 thật.
+ * Tắt được ở Thông báo → Cài đặt; bỏ qua bảng nào đã có lịch Vinh danh đang bật (để không đăng trùng).
+ */
+export async function postHonorAfterSettle(settled: { kind: 'week' | 'month'; winners: unknown[] }[]): Promise<string[]> {
+  const list = settled.filter(p => p.winners.length);
+  if (!list.length || !(await getSettings()).autoHonor) return [];
+  const t = ANNOUNCEMENT_TEMPLATES.find(x => x.id === 'honor')!;
+  const scheds = (await firebaseDb().collection('announcement_schedules').where('templateId', '==', 'honor').get()).docs.map(d => d.data());
+  const out: string[] = [];
+  for (const p of list) {
+    if (scheds.some(s => s.on !== false && (s.board || 'week') === p.kind)) continue;
+    const vars = await announcementVars({ board: p.kind });
+    const title = fillTokens(t.title, vars), body = fillTokens(t.body, vars);
+    if (unfilled(`${title}\n${body}`).length) continue;
+    const id = await postAnnouncement({ title, body, emoji: t.emoji, pose: t.pose, kicker: t.kicker, tone: t.tone, linkUrl: t.linkUrl, linkLabel: t.linkLabel, popup: true }, 'tự động (chốt bảng xếp hạng)');
+    await anns().doc(id).update({ auto: { templateId: 'honor' } });
+    out.push(id);
+    await notifyAdmin('🌟 Đã tự đăng bài Vinh danh', { 'Bảng': p.kind === 'week' ? 'tuần' : 'tháng', 'Tiêu đề': title }).catch(() => {});
+  }
+  return out;
 }
 
 /** Đợt giảm giá đổi ở trang Gửi khuyến mãi: bài của đợt cũ tự kết thúc. */

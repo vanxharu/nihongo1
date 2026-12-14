@@ -209,9 +209,15 @@ export default function AnnouncementAdminPanel() {
     const all = { ...(v[b] || {}), ...extra };
     return { title: fillTokens(r.title, all), body: fillTokens(r.body, all) };
   };
+  // Mốc tự kết thúc mặc định: sự kiện 7 ngày, nhắc thi JLPT hết ngày thi, bảo trì / ngày lễ hết ngày mai.
+  const endsInDays = (id: string) => {
+    const m = id === 'jlpt' && /^(\d+)\/(\d+)\/(\d{4})$/.exec(vars.week?.jlpt_date || '');
+    if (m) return Math.max(1, Math.round((new Date(+m[3], +m[2] - 1, +m[1]).getTime() - new Date().setHours(0, 0, 0, 0)) / 86_400_000));
+    return id === 'event' ? 6 : 1;
+  };
   const applyTemplate = (t: AnnouncementTemplate) => {
     setTemplateId(t.id);
-    const au: Auto = { ...AUTO0, sale: !!t.sale, percent: Number(vars.week?.percent) || 30, until: endOfDay(3), mail: !!t.mail, ends: !!t.ends, endsAt: endOfDay(t.id === 'event' ? 6 : 1) };
+    const au: Auto = { ...AUTO0, sale: !!t.sale, percent: Number(vars.week?.percent) || 30, until: endOfDay(3), mail: !!t.mail, ends: !!t.ends, endsAt: endOfDay(endsInDays(t.id)) };
     const r = { title: t.title, body: t.body }, f = fill(r, board, vars, schedSale(t, sched, au));
     setAuto(au); setRaw(r); setFilled(f);
     setSched(s => ({ ...s, percent: Number(vars.week?.percent) || s.percent }));
@@ -411,9 +417,10 @@ export default function AnnouncementAdminPanel() {
       )}
 
       <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
-        <h2 className="font-black text-slate-800">Bình luận</h2>
+        <h2 className="font-black text-slate-800">Cài đặt bảng tin</h2>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.commentsEnabled} onChange={e => void saveSettings({ ...settings, commentsEnabled: e.target.checked })} />Cho học viên bình luận</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.notifyComments} onChange={e => void saveSettings({ ...settings, notifyComments: e.target.checked })} />Báo bình luận mới về Telegram</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.autoHonor !== false} onChange={e => void saveSettings({ ...settings, autoHonor: e.target.checked })} />Chốt top tuần / tháng xong thì tự đăng bài Vinh danh (bỏ qua bảng đã có lịch Vinh danh)</label>
       </section>
 
       <section className="space-y-2">

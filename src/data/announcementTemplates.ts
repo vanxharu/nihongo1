@@ -21,7 +21,7 @@ export const ANNOUNCEMENT_TEMPLATES: AnnouncementTemplate[] = [
     id: 'feature', name: 'Tính năng mới', pose: 'hero', kicker: 'TÍNH NĂNG MỚI', tone: 'ink', emoji: '✨',
     title: 'Poko vừa mở khoá một tính năng mới!',
     body: 'Mới nhất trong app: **{{feature|[tên tính năng]}}**.\n\n- [Điểm hay thứ nhất]\n- [Điểm hay thứ hai]\n- [Điểm hay thứ ba]\n\nVào thử rồi kể Poko nghe cảm nhận ở phần bình luận nhé!',
-    linkUrl: '/', linkLabel: 'Thử ngay',
+    linkUrl: '/', linkLabel: 'Thử ngay', mail: true,
   },
   {
     id: 'sale', name: 'Khuyến mãi VIP', pose: 'fish', kicker: 'ƯU ĐÃI', tone: 'red', emoji: '🏷️',
@@ -50,13 +50,14 @@ export const ANNOUNCEMENT_TEMPLATES: AnnouncementTemplate[] = [
   {
     id: 'holiday', name: 'Chúc mừng ngày lễ', pose: 'yatta', kicker: 'CHÚC MỪNG', tone: 'red', emoji: '🎉',
     title: 'Chúc mừng {{holiday|[ngày lễ]}}! 🎊',
+    ends: true,
     body: 'Cả nhà PokoNihongo chúc bạn một dịp {{holiday|[ngày lễ]}} thật vui và nhiều sức khoẻ.\n\nNghỉ lễ vẫn nhớ ôn vài thẻ cho chuỗi không đứt nhé. Poko vẫn ở đây chờ bạn!\n\n**{{holiday_greet|明けましておめでとうございます！}}**',
   },
   {
     id: 'jlpt', name: 'Nhắc lịch thi JLPT', pose: 'ganbaru', kicker: 'JLPT', tone: 'ink', emoji: '📝',
     title: 'Còn {{jlpt_days|[30]}} ngày nữa là thi JLPT!',
     body: 'Kỳ thi JLPT ngày **{{jlpt_date|[ngày thi]}}** đang đến gần.\n\n- Mỗi ngày làm 1 đề luyện thi để quen áp lực thời gian\n- Ôn lại ngữ pháp và kanji hay sai\n- Ngủ đủ giấc trước ngày thi\n\nがんばって！Poko tin bạn làm được.',
-    linkUrl: '/jlpt', linkLabel: 'Luyện đề ngay',
+    linkUrl: '/jlpt', linkLabel: 'Luyện đề ngay', mail: true, ends: true,
   },
   {
     id: 'fixed', name: 'Đã sửa lỗi', pose: 'back', kicker: 'ĐÃ SỬA LỖI', tone: 'soft', emoji: '🔧',

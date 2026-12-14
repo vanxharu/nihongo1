@@ -77,8 +77,9 @@ export type AnnouncementComment = {
   mine?: boolean;
 };
 
-export type AnnouncementSettings = { notifyComments: boolean; commentsEnabled: boolean };
-export const DEFAULT_ANNOUNCEMENT_SETTINGS: AnnouncementSettings = { notifyComments: true, commentsEnabled: true };
+/** autoHonor: chốt top tuần/tháng xong thì tự đăng bài Vinh danh (bỏ qua nếu đã có lịch Vinh danh cho bảng đó). */
+export type AnnouncementSettings = { notifyComments: boolean; commentsEnabled: boolean; autoHonor: boolean };
+export const DEFAULT_ANNOUNCEMENT_SETTINGS: AnnouncementSettings = { notifyComments: true, commentsEnabled: true, autoHonor: true };
 
 /** Làm sạch chữ nhập: bỏ ký tự điều khiển, gộp dòng trống, cắt độ dài. */
 export function cleanText(v: unknown, max: number): string {

@@ -45,7 +45,7 @@ const toComment = (d: any, me?: string): AnnouncementComment => {
 const forPublic = ({ boost, auto: _auto, ...a }: Announcement): Announcement => ({ ...a, reactions: addCounts(a.reactions, boost) });
 
 let settingsCache: { at: number; value: AnnouncementSettings } | null = null;
-async function getSettings(): Promise<AnnouncementSettings> {
+export async function getSettings(): Promise<AnnouncementSettings> {
   if (!settingsCache || Date.now() - settingsCache.at > 30_000) {
     settingsCache = { at: Date.now(), value: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, ...((await settingsDoc().get()).data() || {}) } as AnnouncementSettings };
   }
@@ -239,7 +239,7 @@ export function registerAnnouncements(app: Express) {
 
   app.post('/api/admin/announcements-settings', requireAuth, requireAdmin, async (req: any, res) => {
     try {
-      const settings: AnnouncementSettings = { notifyComments: req.body?.notifyComments !== false, commentsEnabled: req.body?.commentsEnabled !== false };
+      const settings: AnnouncementSettings = { notifyComments: req.body?.notifyComments !== false, commentsEnabled: req.body?.commentsEnabled !== false, autoHonor: req.body?.autoHonor !== false };
       await settingsDoc().set(settings);
       settingsCache = null;
       res.json({ success: true, settings });
