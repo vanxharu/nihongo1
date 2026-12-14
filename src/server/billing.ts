@@ -4,6 +4,8 @@ import { firebaseDb } from './firebaseStore';
 import { jpyToVnd } from './exchangeRate';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { createAnnouncement } from './announcements';
+import { postSaleAnnouncement, onSaleReplaced } from './announcementAuto';
+import { runPromoMail } from './promoMail';
 import { validUnsubscribe } from './mailer';
 import { sendTemplate, sendTemplateResult } from './mailTemplateStore';
 import { notifyAdmin, userLines, MailBatch, notifyMailBatch, sendTelegram, formatAdminMessage } from './telegram';
@@ -52,10 +54,14 @@ export async function getVipSale(): Promise<VipSale> {
   }
   return activeSale(saleCache.value);
 }
-/** Bật đợt giảm giá từ máy chủ (lịch khuyến mãi định kỳ). */
-export async function setVipSale(sale: { percent: number; until: string; by: string }) {
-  await saleDoc().set(sale);
+/** Bật / tắt đợt giảm giá từ máy chủ (lịch khuyến mãi định kỳ, đăng thông báo khuyến mãi, xoá bài của đợt). */
+export async function setVipSale(sale: NonNullable<VipSale> & { by: string }) {
+  await saleDoc().set(JSON.parse(JSON.stringify(sale)));
   saleCache = null;
+}
+/** Đợt giảm giá đang lưu (kể cả đã hết hạn), không qua cache. */
+export async function rawVipSale(): Promise<VipSale> {
+  return ((await saleDoc().get()).data() as VipSale) || null;
 }
 /** Biến cho mẫu mail "vip_sale": phần trăm, hạn, bảng giá sau giảm. */
 export function saleMailVars(sale: VipSale): Record<string, string | Record<string, string>> {
@@ -375,11 +381,22 @@ export function registerBilling(app: Express) {
     const percent = Math.round(Number(req.body?.percent) || 0), until = new Date(String(req.body?.until || ''));
     if (percent && (percent < 1 || percent > 90 || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now())) return fail(res, 400, 'Cần % từ 1 đến 90 và giờ kết thúc ở tương lai.');
     try {
-      const sale = percent ? { percent, until: until.toISOString(), by: req.dbUser.email || req.dbUser.uid } : { percent: 0, until: new Date(0).toISOString() };
+      const by = req.dbUser.email || req.dbUser.uid;
+      const prev = activeSale(await rawVipSale());
+      // Liên kết với thông báo: bật đợt → tự đăng bài mẫu Khuyến mãi VIP (bỏ chọn thì thôi); đợt cũ có bài thì bài đó tự kết thúc.
+      let announcementId: string | undefined, announced = false;
+      if (percent && req.body?.announce !== false) {
+        try { announcementId = await postSaleAnnouncement({ percent, until: until.toISOString() }, by); announced = true; }
+        catch (e: any) { console.error('[vip-sale announce]', String(e?.message || e).slice(0, 120)); }
+      }
+      const sale = percent ? { percent, until: until.toISOString(), by, ...(announcementId && { announcementId }) } : { percent: 0, until: new Date(0).toISOString() };
       await saleDoc().set(sale);
       saleCache = null;
-      await notifyAdmin(percent ? '🏷️ Bật giảm giá VIP' : '🏷️ Tắt giảm giá VIP', { Admin: req.dbUser.email, ...(percent && { 'Giảm': `${percent}%`, 'Đến': until.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) }) });
-      res.json({ success: true, sale });
+      await onSaleReplaced(prev, percent ? sale : null);
+      await notifyAdmin(percent ? '🏷️ Bật giảm giá VIP' : '🏷️ Tắt giảm giá VIP', { Admin: req.dbUser.email, ...(percent && { 'Giảm': `${percent}%`, 'Đến': until.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }), 'Thông báo': announced ? 'đã đăng (tự bỏ ghim khi hết đợt)' : 'không đăng' }) });
+      // Mail mở bán gửi luôn (không đợi cron), phần còn lại cron gửi tiếp.
+      if (percent) await runPromoMail(Date.now() + 40_000).catch(e => console.error('[vip-sale promo mail]', e?.message || e));
+      res.json({ success: true, sale, announced });
     } catch { fail(res, 503, 'Không lưu được giảm giá.'); }
   });
 

@@ -22,6 +22,12 @@ type Sched = { freq: 'none' | ScheduleFreq; at: number; hour: number; until: num
 type ScheduleRow = { id: string; name: string; when: string; next: string; on: boolean; percent?: number; board?: Board; templateId: string; lastRun?: string;
   preview: { title: string; body: string; missing: string[] } };
 const SCHED0: Sched = { freq: 'none', at: 1, hour: 9, until: 0, percent: 20 };
+// Việc tự động khi đăng: bật giảm giá VIP thật (mẫu khuyến mãi), gửi mail cho học viên, tự kết thúc bài.
+type Auto = { sale: boolean; percent: number; until: string; mail: boolean; ends: boolean; endsAt: string };
+/** Giờ máy admin dạng ô datetime-local, `days` ngày nữa lúc 23:59. */
+const endOfDay = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(23, 59, 0, 0); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const AUTO0: Auto = { sale: false, percent: 30, until: endOfDay(3), mail: false, ends: false, endsAt: endOfDay(1) };
+const isoOf = (local: string) => { const t = new Date(local).getTime(); return Number.isFinite(t) ? new Date(t).toISOString() : ''; };
 const vnTime = (iso: string) => iso ? new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', weekday: 'short', day: '2-digit', month: '2-digit' }) : '—';
 
 /** Lịch đăng định kỳ của mẫu đang chọn: hàng tuần / hàng tháng, kèm đợt giảm giá VIP với mẫu khuyến mãi. */
@@ -59,6 +65,43 @@ function ScheduleBox({ sched, setSched, sale }: { sched: Sched; setSched: (s: Sc
           : 'Tới giờ Poko tự điền số liệu mới nhất (top học viên, ngày, giá…) rồi đăng. Nếu còn chỗ [ngoặc vuông] chưa điền được thì không đăng và báo Telegram.'}
         {' '}Giờ Việt Nam; tháng không có ngày đã chọn thì lấy ngày cuối tháng.
       </p>}
+    </div>
+  );
+}
+
+/** Việc tự động khi bấm đăng (hoặc mỗi lần lịch định kỳ đăng). */
+function AutoBox({ auto, setAuto, sale, once, running }: { auto: Auto; setAuto: (a: Auto) => void; sale: boolean; once: boolean; running?: string }) {
+  const set = (p: Partial<Auto>) => setAuto({ ...auto, ...p });
+  const field = 'px-2 py-1 border border-slate-200 rounded-lg text-sm bg-white';
+  const saleOn = sale && once && auto.sale;
+  return (
+    <div className="rounded-xl border border-dashed border-emerald-400 p-3 space-y-2 text-sm">
+      <div className="font-bold text-slate-700">{once ? 'Khi đăng, Poko tự làm luôn' : 'Mỗi lần lịch đăng, Poko tự làm luôn'}</div>
+      {sale && once && <>
+        <label className="flex flex-wrap items-center gap-2">
+          <input type="checkbox" checked={auto.sale} onChange={e => set({ sale: e.target.checked })} />
+          <span>Bật giảm giá VIP thật: giảm</span>
+          <input aria-label="Phần trăm giảm" type="number" min={1} max={90} disabled={!auto.sale} className={`${field} w-16`} value={auto.percent} onChange={e => set({ percent: Math.max(1, Math.min(90, Math.round(Number(e.target.value) || 0))) })} />
+          <span>% mọi gói, đến</span>
+          <input aria-label="Giờ kết thúc giảm giá" type="datetime-local" disabled={!auto.sale} className={field} value={auto.until} onChange={e => set({ until: e.target.value })} />
+        </label>
+        {auto.sale && <p className="text-xs text-slate-500 pl-6">Trang Nâng cấp tính giá giảm ngay khi đăng. Hết giờ: giá tự về như cũ, bài tự bỏ ghim và tắt cửa sổ. Xoá bài này là tắt luôn đợt giảm giá.</p>}
+        {auto.sale && running && <p className="text-xs font-bold text-amber-600 pl-6">{running}: đăng bài này sẽ thay đợt đó (bài của đợt cũ tự kết thúc).</p>}
+      </>}
+      <label className="flex flex-wrap items-center gap-2">
+        <input type="checkbox" checked={auto.mail} onChange={e => set({ mail: e.target.checked })} />
+        <span>Gửi mail cho học viên</span>
+        <span className="text-xs text-slate-500">{sale && (saleOn || !once) ? '(mail mở bán gửi ngay, mail đếm ngược trước giờ kết thúc, theo mẫu ở Mẫu mail → Khuyến mãi)' : '(tiêu đề + nội dung bài này, nút dẫn tới link nút; sửa khung ở Mẫu mail → Thông báo)'}</span>
+      </label>
+      {once && !saleOn && (
+        <label className="flex flex-wrap items-center gap-2">
+          <input type="checkbox" checked={auto.ends} onChange={e => set({ ends: e.target.checked })} />
+          <span>Tự kết thúc lúc</span>
+          <input aria-label="Giờ tự kết thúc" type="datetime-local" disabled={!auto.ends} className={field} value={auto.endsAt} onChange={e => set({ endsAt: e.target.value })} />
+          <span className="text-xs text-slate-500">(bỏ ghim, tắt cửa sổ, thêm "Đã kết thúc")</span>
+        </label>
+      )}
+      <p className="text-xs text-slate-500">Mail bỏ qua người đã huỷ nhận mail, mỗi người nhận một lần; nhiều học viên thì phần còn lại gửi tiếp mỗi giờ. Kết quả báo Telegram.</p>
     </div>
   );
 }
@@ -113,11 +156,16 @@ export default function AnnouncementAdminPanel() {
   const [raw, setRaw] = useState<{ title: string; body: string } | null>(null);
   const [filled, setFilled] = useState<{ title: string; body: string } | null>(null);
   const [sched, setSched] = useState<Sched>(SCHED0);
+  const [auto, setAuto] = useState<Auto>(AUTO0);
   const [schedules, setSchedules] = useState<ScheduleRow[]>([]);
   const template = ANNOUNCEMENT_TEMPLATES.find(t => t.id === templateId);
-  // Mẫu khuyến mãi đặt lịch: xem trước bằng đợt giảm giá của lần chạy tới (phần trăm, hạn, bảng giá).
-  const schedSale = (t = template, sc = sched): FillVars => {
-    if (!t?.sale || sc.freq === 'none') return {};
+  // Mẫu khuyến mãi: xem trước bằng đợt giảm giá sẽ bật (đăng ngay: % và hạn đã nhập; đặt lịch: đợt của lần chạy tới).
+  const schedSale = (t = template, sc = sched, au = auto): FillVars => {
+    if (!t?.sale) return {};
+    if (sc.freq === 'none') {
+      const until = isoOf(au.until);
+      return au.sale && until ? saleFillVars({ percent: au.percent, until }, new Date()) : {};
+    }
     const rule: ScheduleRule = { freq: sc.freq, at: sc.at, hour: sc.hour, until: sc.until };
     const next = nextRun(rule, new Date());
     return next ? saleFillVars({ percent: sc.percent, until: windowEnd(rule, ymd(vnClock(new Date(next)))) }, new Date(next)) : {};
@@ -128,8 +176,9 @@ export default function AnnouncementAdminPanel() {
   };
   const applyTemplate = (t: AnnouncementTemplate) => {
     setTemplateId(t.id);
-    const r = { title: t.title, body: t.body }, f = fill(r, board, vars, schedSale(t));
-    setRaw(r); setFilled(f);
+    const au: Auto = { ...AUTO0, sale: !!t.sale, percent: Number(vars.week?.percent) || 30, until: endOfDay(3), mail: !!t.mail, ends: !!t.ends, endsAt: endOfDay(t.id === 'event' ? 6 : 1) };
+    const r = { title: t.title, body: t.body }, f = fill(r, board, vars, schedSale(t, sched, au));
+    setAuto(au); setRaw(r); setFilled(f);
     setSched(s => ({ ...s, percent: Number(vars.week?.percent) || s.percent }));
     setDraft({ ...EMPTY, ...f, emoji: t.emoji, pose: t.pose, kicker: t.kicker, tone: t.tone, linkUrl: t.linkUrl || '', linkLabel: t.linkLabel || '', pinned: !!t.pinned, boostTotal: 0 });
   };
@@ -148,14 +197,14 @@ export default function AnnouncementAdminPanel() {
     const r = await billing('/api/admin/announcement-schedules');
     if (r.success) setSchedules(r.schedules);
   };
-  const resetComposer = () => { setDraft(EMPTY); setTemplateId(''); setRaw(null); setFilled(null); setSched(SCHED0); };
+  const resetComposer = () => { setDraft(EMPTY); setTemplateId(''); setRaw(null); setFilled(null); setSched(SCHED0); setAuto(AUTO0); };
   const saveSchedule = async () => {
     const edited = (k: 'title' | 'body') => !raw || !filled || draft[k] !== filled[k];
     const post = { ...draft, title: edited('title') ? draft.title : raw!.title, body: edited('body') ? draft.body : raw!.body };
     const sale = !!template?.sale;
     setBusy(true);
     const r = await billing('/api/admin/announcement-schedules', {
-      templateId, board, post, percent: sale ? sched.percent : 0,
+      templateId, board, post, percent: sale ? sched.percent : 0, mail: auto.mail,
       rule: { freq: sched.freq, at: sched.at, hour: sched.hour, ...(sale && { until: sched.until }) },
     });
     setBusy(false);
@@ -172,18 +221,38 @@ export default function AnnouncementAdminPanel() {
   useEffect(() => { void load(); void loadSchedules(); void loadVars(); }, []);
   useEffect(() => { refill(board); }, [vars]);
 
+  // Việc tự động sẽ gửi lên khi đăng bài mới (không đặt lịch).
+  const saleOn = !!template?.sale && auto.sale;
+  const autoBody = () => ({
+    ...(saleOn && { sale: { percent: auto.percent, until: isoOf(auto.until) } }),
+    mail: auto.mail, ...(!saleOn && auto.ends && { endsAt: isoOf(auto.endsAt) }),
+  });
+  const autoSummary = () => [
+    saleOn && `bật giảm ${auto.percent}% VIP đến ${vnTime(isoOf(auto.until))}`,
+    auto.mail && 'gửi mail cho học viên',
+    !saleOn && auto.ends && `tự kết thúc lúc ${vnTime(isoOf(auto.endsAt))}`,
+  ].filter(Boolean) as string[];
   const save = async (d: Draft) => {
+    const fresh = !d.id, todo = fresh ? autoSummary() : [];
+    if (todo.length && !window.confirm(`Đăng thông báo và ${todo.join(', ')}?`)) return false;
     setBusy(true);
-    const r = await billing('/api/admin/announcements', d);
+    const r = await billing('/api/admin/announcements', fresh ? { ...d, templateId, auto: autoBody() } : d);
     setBusy(false);
     if (!r.success) { toast(r.error || 'Lỗi'); return false; }
-    toast(d.id ? 'Đã lưu ✓' : 'Đã đăng thông báo ✓');
+    const done = r.auto ? [
+      r.auto.sale && `đã bật giảm ${r.auto.sale.percent}% VIP`,
+      r.auto.mail === 'sale' ? 'mail mở bán đã gửi' : r.auto.mail && `đã gửi ${r.auto.mail.sent}/${r.auto.mail.total} mail${r.auto.mail.pending ? ' (còn lại gửi tiếp)' : ''}`,
+      r.auto.endsAt && `tự kết thúc ${vnTime(r.auto.endsAt)}`,
+    ].filter(Boolean).join(' · ') : '';
+    toast(d.id ? 'Đã lưu ✓' : `Đã đăng thông báo ✓${done ? ` · ${done}` : ''}`);
+    if (r.autoError) toast(r.autoError);
+    if (r.auto?.sale) void loadVars();
     await load();
     return true;
   };
   const remove = async (a: Announcement) => {
     const r = await billing(`/api/admin/announcements/${encodeURIComponent(a.id)}/delete`, {});
-    if (r.success) { toast('Đã xoá'); if (draft.id === a.id) setDraft(EMPTY); await load(); } else toast(r.error || 'Lỗi');
+    if (r.success) { toast(r.saleOff ? 'Đã xoá · đã tắt đợt giảm giá VIP đi kèm' : 'Đã xoá'); if (r.saleOff) void loadVars(); if (draft.id === a.id) setDraft(EMPTY); await load(); } else toast(r.error || 'Lỗi');
   };
   const saveSettings = async (next: AnnouncementSettings) => {
     setSettings(next);
@@ -259,13 +328,16 @@ export default function AnnouncementAdminPanel() {
             </div>
             <p className="text-xs text-slate-500">Cửa sổ chỉ hiện một lần cho mỗi học viên, và chỉ với thông báo trong 14 ngày gần nhất. Mọi thông báo đều nằm ở mục Bảng tin trang chủ.</p>
             {!draft.id && templateId && <ScheduleBox sched={sched} setSched={sc => { setSched(sc); refill(board, schedSale(template, sc)); }} sale={!!template?.sale} />}
+            {!draft.id && <AutoBox auto={auto} sale={!!template?.sale} once={sched.freq === 'none'}
+              running={vars.week?.percent ? `Đang có đợt giảm ${vars.week.percent}% đến ${vars.week.sale_until}` : undefined}
+              setAuto={au => { setAuto(au); refill(board, schedSale(template, sched, au)); }} />}
             {!draft.id && sched.freq === 'none' && unfilled(`${draft.title}\n${draft.body}`).length > 0 && (
               <p className="text-xs font-bold text-amber-600">Còn chỗ chưa điền: {[...new Set(unfilled(`${draft.title}\n${draft.body}`))].join(', ')}</p>
             )}
             {sched.freq !== 'none' && !draft.id
               ? <button type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={() => void saveSchedule()} className={`${btn} bg-indigo-600 text-white`}>{busy ? 'Đang lưu…' : 'Lưu lịch đăng tự động'}</button>
               : <button type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={async () => { if (await save(draft)) resetComposer(); }} className={`${btn} bg-indigo-600 text-white`}>
-                  {busy ? 'Đang lưu…' : draft.id ? 'Lưu thay đổi' : 'Đăng thông báo'}
+                  {busy ? 'Đang đăng…' : draft.id ? 'Lưu thay đổi' : autoSummary().length ? `Đăng thông báo + ${autoSummary().length} việc tự động` : 'Đăng thông báo'}
                 </button>}
           </div>
           <div className="lg:sticky lg:top-4">
@@ -313,6 +385,13 @@ export default function AnnouncementAdminPanel() {
               <img src={poseUrl(a.pose)} alt="" className="w-12 h-12 shrink-0" />
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-slate-800">{a.title} {a.pinned && <span className="text-[10px] font-bold text-amber-600">📌 Ghim</span>} {a.popup && <span className="text-[10px] font-bold text-sky-600">🪟 Cửa sổ</span>}</div>
+                {a.auto && (a.auto.sale || a.auto.mail || a.auto.endsAt) && (
+                  <div className="flex flex-wrap gap-1.5 mt-0.5 text-[10px] font-bold">
+                    {a.auto.sale && <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600">🏷️ Giảm {a.auto.sale.percent}% VIP đến {vnTime(a.auto.sale.until)}</span>}
+                    {a.auto.mail && <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">✉️ {a.auto.mail === 'sale' ? 'Mail theo đợt giảm giá' : a.auto.mail === 'running' ? `Đang gửi mail (${a.auto.mailSent || 0} đã gửi)` : `Đã gửi ${a.auto.mailSent || 0} mail`}</span>}
+                    {a.auto.endsAt && <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{a.auto.ended ? '🏁 Đã kết thúc' : `⏰ Tự kết thúc ${vnTime(a.auto.endsAt)}`}</span>}
+                  </div>
+                )}
                 <div className="text-xs text-slate-500 line-clamp-2 whitespace-pre-line">{a.body}</div>
                 <div className="text-[11px] text-slate-400 mt-1">
                   {timeAgo(a.createdAt)} · {reactionTotal(a.reactions)} cảm xúc thật{a.boost && reactionTotal(a.boost) ? ` (+${reactionTotal(a.boost)} ảo)` : ''} {REACTIONS.filter(r => a.reactions[r.id]).map(r => `${r.emoji} ${a.reactions[r.id]}`).join(' ')} · {a.commentCount} bình luận
@@ -333,7 +412,7 @@ export default function AnnouncementAdminPanel() {
       <ConfirmModal
         isOpen={!!confirmDelete}
         title="Xoá thông báo?"
-        message={`Xoá "${confirmDelete?.title}" cùng toàn bộ cảm xúc và bình luận. Không hoàn tác được.`}
+        message={`Xoá "${confirmDelete?.title}" cùng toàn bộ cảm xúc và bình luận.${confirmDelete?.auto?.sale && !confirmDelete.auto.ended ? ' Đợt giảm giá VIP đi kèm cũng tắt luôn.' : ''} Không hoàn tác được.`}
         onConfirm={() => { const a = confirmDelete; setConfirmDelete(null); if (a) void remove(a); }}
         onClose={() => setConfirmDelete(null)}
         confirmText="Xoá"

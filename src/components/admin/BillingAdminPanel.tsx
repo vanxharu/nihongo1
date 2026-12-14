@@ -22,6 +22,8 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
   const endOfToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T23:59`; };
   const [sale, setSale] = useState({ percent: 10, until: endOfToday() });
   const [saleNow, setSaleNow] = useState<{ percent: number; until: string } | null>(null);
+  // Bật đợt giảm giá thì tự đăng thông báo mẫu Khuyến mãi VIP (bỏ chọn thì chỉ đổi giá).
+  const [saleAnnounce, setSaleAnnounce] = useState(true);
   const loadSale = async () => {
     const r = await billing('/api/admin/vip-sale');
     const now = r.success && r.sale?.percent && new Date(r.sale.until).getTime() > Date.now() ? r.sale : null;
@@ -47,9 +49,9 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
   useEffect(() => { const d = new Date(sale.until); if (!isNaN(d.getTime())) setPromo(p => ({ ...p, ...salePromoText(sale.percent, d.toISOString()) })); }, [sale.percent, sale.until]);
   const saveSale = async (off: boolean) => {
     setBusy('sale');
-    const r = await billing('/api/admin/vip-sale', off ? { percent: 0 } : { percent: sale.percent, until: new Date(sale.until).toISOString() });
+    const r = await billing('/api/admin/vip-sale', off ? { percent: 0 } : { percent: sale.percent, until: new Date(sale.until).toISOString(), announce: saleAnnounce });
     setBusy('');
-    toast(r.success ? (off ? 'Đã tắt giảm giá VIP' : `Đã bật giảm ${sale.percent}% VIP`) : r.error || 'Lỗi');
+    toast(r.success ? (off ? 'Đã tắt giảm giá VIP · bài thông báo của đợt tự kết thúc' : `Đã bật giảm ${sale.percent}% VIP${r.announced ? ' · đã đăng thông báo' : ''}`) : r.error || 'Lỗi');
     void loadSale();
   };
 
@@ -123,6 +125,7 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
             <button type="button" disabled={!!busy || !sale.until} onClick={() => saveSale(false)} className={`${btn} bg-amber-500 text-white`}>Bật giảm giá</button>
             {saleNow && <button type="button" disabled={!!busy} onClick={() => saveSale(true)} className={`${btn} bg-slate-100`}>Tắt</button>}
           </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={saleAnnounce} onChange={e => setSaleAnnounce(e.target.checked)} />Đăng luôn thông báo (mẫu Khuyến mãi VIP: cửa sổ + bảng tin, ghim; hết đợt hoặc bấm Tắt thì bài tự bỏ ghim)</label>
           <hr className="border-slate-100" />
           <div className="font-bold text-sm">Mail tự động</div>
           <p className="text-[11px] text-slate-500">Gửi theo giờ thật của đợt giảm giá và số suất thật của mã, kiểm mỗi giờ. Mỗi học viên nhận mỗi mốc đúng một lần, bỏ qua ai đã huỷ nhận mail và VIP trọn đời. Kết quả từng đợt báo qua Telegram. Sửa nội dung ở tab Mẫu mail (nhóm Khuyến mãi).</p>

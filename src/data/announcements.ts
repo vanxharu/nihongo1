@@ -52,6 +52,18 @@ export type Announcement = {
   commentCount: number;
   /** Chỉ có khi người hỏi đã đăng nhập. */
   myReaction?: ReactionId | null;
+  /** Việc tự động khi đăng (chỉ admin thấy): đợt giảm giá VIP đã bật, hạn tự kết thúc, mail gửi học viên. */
+  auto?: AnnouncementAutoInfo;
+};
+export type AnnouncementAutoInfo = {
+  templateId?: string;
+  sale?: { percent: number; until: string };
+  /** Tới lúc này thì tự bỏ ghim, tắt cửa sổ, thêm "(Đã kết thúc)". */
+  endsAt?: string;
+  ended?: boolean;
+  /** Mail gửi học viên: running = còn người chưa gửi (cron chạy tiếp), done = xong; sale = mail mở bán / đếm ngược của đợt giảm giá. */
+  mail?: 'running' | 'done' | 'sale';
+  mailSent?: number;
 };
 
 export type AnnouncementComment = {

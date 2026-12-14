@@ -8,8 +8,12 @@ export type AnnouncementTemplate = {
   title: string; body: string; linkUrl?: string; linkLabel?: string; pinned?: boolean;
   /** Chọn bảng xếp hạng tuần / tháng để điền top 3. */
   board?: boolean;
-  /** Lịch định kỳ của mẫu này kèm mở đợt giảm giá VIP. */
+  /** Đăng mẫu này thì bật giảm giá VIP thật (một lần: theo % và hạn nhập; lịch định kỳ: theo lịch). */
   sale?: boolean;
+  /** Mặc định tick "Gửi mail cho học viên" khi đăng. */
+  mail?: boolean;
+  /** Mặc định tick "Tự kết thúc lúc…" (bỏ ghim, tắt cửa sổ khi qua giờ). */
+  ends?: boolean;
 };
 
 export const ANNOUNCEMENT_TEMPLATES: AnnouncementTemplate[] = [
@@ -23,18 +27,19 @@ export const ANNOUNCEMENT_TEMPLATES: AnnouncementTemplate[] = [
     id: 'sale', name: 'Khuyến mãi VIP', pose: 'fish', kicker: 'ƯU ĐÃI', tone: 'red', emoji: '🏷️',
     title: 'Giảm {{percent|[30]}}% tất cả gói VIP, chỉ đến {{sale_end_day|[ngày]}}!',
     body: 'Poko vừa câu được một con cá to: **giảm {{percent|[30]}}%** cho mọi gói VIP.\n\n{{sale_prices|- Mở khoá đề thi JLPT, Shadowing, Kaiwa AI}}\n- Ưu đãi kết thúc lúc **{{sale_until|[giờ, ngày]}}**\n- Nhập thêm mã **{{coupon|}}**: {{coupon_offer|}}\n\nHết giờ là giá về như cũ, đừng để Poko ăn mất con cá này.',
-    linkUrl: '/nang-cap', linkLabel: 'Nâng cấp VIP', pinned: true, sale: true,
+    linkUrl: '/nang-cap', linkLabel: 'Nâng cấp VIP', pinned: true, sale: true, mail: true,
   },
   {
     id: 'maintenance', name: 'Bảo trì hệ thống', pose: 'flat', kicker: 'BẢO TRÌ', tone: 'yellow', emoji: '🛠️',
     title: 'App bảo trì lúc [giờ] ngày {{tomorrow|[ngày]}}',
     body: 'Poko cần nằm nghỉ một chút để nâng cấp máy chủ.\n\n- Thời gian: **[giờ bắt đầu] – [giờ kết thúc]**, ngày {{tomorrow|[ngày]}}\n- Trong lúc này app có thể không vào được hoặc không lưu tiến độ\n\nBạn ôn bài trước giờ bảo trì nhé. Xin lỗi vì sự bất tiện!',
+    pinned: true, mail: true, ends: true,
   },
   {
     id: 'event', name: 'Sự kiện / thử thách', pose: 'ikuzo', kicker: 'SỰ KIỆN', tone: 'red', emoji: '🏆',
     title: 'Thử thách [7] ngày học liên tục bắt đầu!',
     body: 'Từ **{{event_start|[ngày bắt đầu]}}** đến **{{event_end|[ngày kết thúc]}}**, học mỗi ngày để giữ chuỗi.\n\n- Hoàn thành đủ [7] ngày: nhận **[phần thưởng]**\n- Top bảng xếp hạng tuần: thêm **[phần thưởng]**\n\nBình luận "Ikuzo!" để Poko biết bạn tham gia nhé.',
-    linkUrl: '/', linkLabel: 'Tham gia ngay',
+    linkUrl: '/', linkLabel: 'Tham gia ngay', pinned: true, mail: true, ends: true,
   },
   {
     id: 'tip', name: 'Mẹo học', pose: 'reading', kicker: 'MẸO HỌC', tone: 'ink', emoji: '💡',

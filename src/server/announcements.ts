@@ -4,6 +4,8 @@ import { firebaseDb } from './firebaseStore';
 import { requireAuth, requireAdmin, verifiedToken } from '../middleware/auth';
 import { tooFast } from './rateLimit';
 import { notifyAdmin } from './telegram';
+import { applyAuto, onAnnouncementDeleted } from './announcementAuto';
+import { cleanAuto, hasAuto } from '../data/announcementAuto';
 import {
   type Announcement, type AnnouncementComment, type AnnouncementSettings, type ReactionId,
   DEFAULT_ANNOUNCEMENT_SETTINGS, MAX_BODY, isPose, isTone, addCounts, splitBoost, MAX_COMMENT, MAX_TITLE, applyReaction, cleanText, cleanUrl, isReaction, sortAnnouncements,
@@ -27,6 +29,11 @@ const toAnn = (d: any): Announcement => {
     pinned: v.pinned === true, popup: v.popup === true,
     createdAt: Number(v.createdAt) || 0, popupAt: Number(v.popupAt) || Number(v.createdAt) || 0, ...(v.updatedAt && { updatedAt: Number(v.updatedAt) }),
     reactions: v.reactions && typeof v.reactions === 'object' ? v.reactions : {}, ...(v.boost && typeof v.boost === 'object' && { boost: v.boost }), commentCount: Math.max(0, Number(v.commentCount) || 0),
+    ...(v.auto && typeof v.auto === 'object' && { auto: {
+      ...(v.auto.templateId && { templateId: String(v.auto.templateId) }), ...(v.auto.sale && { sale: { percent: Number(v.auto.sale.percent) || 0, until: String(v.auto.sale.until || '') } }),
+      ...(v.auto.endsAt && { endsAt: String(v.auto.endsAt) }), ...(v.auto.ended && { ended: true }),
+      ...(['running', 'done', 'sale'].includes(v.auto.mail) && { mail: v.auto.mail }), ...(v.auto.mailSent && { mailSent: Number(v.auto.mailSent) || 0 }),
+    } }),
   };
 };
 const toComment = (d: any, me?: string): AnnouncementComment => {
@@ -35,7 +42,7 @@ const toComment = (d: any, me?: string): AnnouncementComment => {
 };
 
 /** Học viên thấy số cảm xúc đã cộng phần admin thêm, không thấy riêng phần thêm. */
-const forPublic = ({ boost, ...a }: Announcement): Announcement => ({ ...a, reactions: addCounts(a.reactions, boost) });
+const forPublic = ({ boost, auto: _auto, ...a }: Announcement): Announcement => ({ ...a, reactions: addCounts(a.reactions, boost) });
 
 let settingsCache: { at: number; value: AnnouncementSettings } | null = null;
 async function getSettings(): Promise<AnnouncementSettings> {
@@ -197,19 +204,36 @@ export function registerAnnouncements(app: Express) {
         if (!(await ref.get()).exists) return fail(res, 404, 'Không tìm thấy thông báo.');
         // "Hiện lại cửa sổ": đổi mốc hiện để học viên đã xem cũng thấy lại.
         await ref.update({ ...parsed.value, updatedAt: now, ...(req.body?.repopup === true && { popupAt: now }) });
-      } else {
-        await createAnnouncement(req.body, req.dbUser.email || req.dbUser.uid);
+        dropCache();
+        return res.json({ success: true });
       }
+      // Bài mới: việc tự động admin đã tick (bật giảm giá VIP, gửi mail, tự kết thúc).
+      const by = req.dbUser.email || req.dbUser.uid;
+      const auto = cleanAuto(req.body?.auto);
+      if ('error' in auto) return fail(res, 400, auto.error);
+      const created = await createAnnouncement(req.body, by);
+      if ('error' in created) return fail(res, 400, created.error);
       dropCache();
-      res.json({ success: true });
+      if (!hasAuto(auto.value)) return res.json({ success: true, id: created.id });
+      try {
+        const r = await applyAuto(created.id, String(req.body?.templateId || '').slice(0, 40), auto.value, by, true);
+        dropCache();
+        res.json({ success: true, id: created.id, auto: r });
+      } catch (e: any) {
+        console.error('[admin announcements auto]', e);
+        res.json({ success: true, id: created.id, autoError: `Đã đăng bài nhưng việc tự động lỗi: ${String(e?.message || e).slice(0, 120)}` });
+      }
     } catch (e) { console.error('[admin announcements save]', e); fail(res, 503, 'Không lưu được thông báo.'); }
   });
 
-  app.post('/api/admin/announcements/:id/delete', requireAuth, requireAdmin, async (req, res) => {
+  app.post('/api/admin/announcements/:id/delete', requireAuth, requireAdmin, async (req: any, res) => {
     try {
-      await firebaseDb().recursiveDelete(anns().doc(String(req.params.id)));
+      const id = String(req.params.id);
+      await firebaseDb().recursiveDelete(anns().doc(id));
       dropCache();
-      res.json({ success: true });
+      // Bài đang giữ đợt giảm giá VIP: xoá bài thì tắt luôn đợt.
+      const saleOff = await onAnnouncementDeleted(id, req.dbUser?.email || req.dbUser?.uid || 'admin').catch(() => false);
+      res.json({ success: true, saleOff });
     } catch (e) { console.error('[admin announcements delete]', e); fail(res, 503, 'Không xoá được thông báo.'); }
   });
 

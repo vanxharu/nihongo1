@@ -46,7 +46,13 @@ export function chargeForPlan(balanceYen: number, plan: VipPlan, rate: number): 
 export const daysLeft = (untilIso: string, now = new Date()) => Math.ceil((new Date(untilIso).getTime() - now.getTime()) / DAY);
 
 /** Đợt giảm giá VIP (admin bật, lưu Firestore server_settings/vip-sale): giảm percent% cho mọi gói đến thời điểm until. */
-export type VipSale = { percent: number; until: string } | null;
+export type VipSale = {
+  percent: number; until: string;
+  /** false = đợt này không gửi mail mở bán / đếm ngược; true = gửi mail mở bán dù cài đặt chung đang tắt. */
+  mail?: boolean;
+  /** Bài thông báo đi kèm đợt (tắt đợt thì bài tự kết thúc; xoá bài thì tắt đợt). */
+  announcementId?: string;
+} | null;
 export const activeSale = (s: VipSale | undefined, now = new Date()): VipSale =>
   s && Number.isInteger(s.percent) && s.percent > 0 && s.percent < 100 && new Date(s.until).getTime() > now.getTime() ? s : null;
 /** Gói sau giảm giá (làm tròn nghìn đồng); hết đợt thì trả nguyên giá. */
