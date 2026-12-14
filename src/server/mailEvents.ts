@@ -16,6 +16,7 @@ import { runAnnouncementSchedules } from './announcementSchedules';
 import { runAnnouncementAuto, postHonorAfterSettle } from './announcementAuto';
 import { runMaintenanceAuto } from './maintenance';
 import { runChallengeAuto } from './challenges';
+import { sendZns, zaloTemplateId, ZALO_JOB_LABEL, type ZaloJob } from './zalo';
 
 // Mail theo sự kiện (chào mừng, đăng nhập lạ, đổi mật khẩu), lịch gửi hằng ngày (cron Vercel) và hạn mức AI miễn phí.
 const users = () => firebaseDb().collection('app_users');
@@ -104,6 +105,38 @@ export function needsNag(user: any, now = new Date()) {
   const today = vnDate(now), log = user.mailLog || {};
   const days: string[] = (parse(user.studyDays, []) as any[]).filter(d => typeof d === 'string');
   return !!user.email && !user.emailOptOut && log.daily === today && (log.kind === 'review' || log.kind === 'streak') && !days.includes(today) && log.nag !== today;
+}
+
+// ---- Nhắc học qua Zalo (ZNS): cùng giờ và cùng luật với mail, nhưng có công tắc riêng (zaloOn + zaloPhone) ----
+export type ZaloPlan = { kind: 'review' | 'streak' | 'nag' | 'skipped'; streak: number; due: number; last?: string };
+/**
+ * 20h: chưa học hôm nay, nghỉ ≤ 2 ngày, có chuỗi ≥ 2 hoặc có thẻ đến hạn. 22h: đã nhận tin 20h mà vẫn chưa học.
+ * 6h: cả ngày hôm qua không học (hôm kia có học). "Đã học" = có EXP trong ngày (studyDays), như mail.
+ */
+export function zaloPlan(user: any, job: ZaloJob, now = new Date()): ZaloPlan | null {
+  if (!user?.zaloOn || !user.zaloPhone || user.disabled) return null;
+  const today = vnDate(now), log = user.zaloLog || {};
+  const days: string[] = (parse(user.studyDays, []) as any[]).filter(d => typeof d === 'string').sort();
+  const last = days[days.length - 1];
+  if (!last || last === today) return null;
+  const inactiveDays = Math.round((Date.parse(today) - Date.parse(last)) / 86_400_000);
+  const streak = computeStreak(days, today);
+  if (job === 'evening') {
+    if (log.daily === today || inactiveDays > 2) return null;
+    const due = dueCards(user, today).length;
+    return streak >= 2 ? { kind: 'streak', streak, due } : due ? { kind: 'review', streak, due } : null;
+  }
+  if (job === 'nag') return log.daily === today && log.nag !== today ? { kind: 'nag', streak: computeStreak(days, last), due: dueCards(user, today).length } : null;
+  return inactiveDays === 2 && log.skipped !== last ? { kind: 'skipped', streak: computeStreak(days, last), due: dueCards(user, today).length, last } : null;
+}
+
+/** Biến gửi vào mẫu ZNS (mẫu trên Zalo dùng đúng các tên này; mẫu khai báo ít biến hơn thì app chỉ gửi biến mẫu cần). */
+export function zaloTemplateData(user: any, plan: ZaloPlan, now = new Date()): Record<string, string> {
+  const [y, m, d] = vnDate(now).split('-');
+  return {
+    customer_name: String(user.name || user.username || 'bạn').slice(0, 30),
+    streak: String(plan.streak), due_count: String(plan.due), date: `${d}/${m}/${y}`,
+  };
 }
 
 /** Bản 1–7 cho hôm nay: mỗi người một thứ tự xáo riêng mỗi tuần (thứ Hai → Chủ nhật), không lặp bản trong tuần. */
@@ -299,6 +332,29 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     return { candidates: todo.length, sent, skipped };
   };
 
+  // Tin Zalo cho học viên đã bật nhắc Zalo (thường ít người): chạy trước mail của cùng đợt để không bị hết 50 giây.
+  const runZalo = async (job: ZaloJob, batch: MailBatch, deadline: number) => {
+    const templateId = zaloTemplateId(job);
+    if (!templateId) return null;
+    const today = vnDate();
+    let sent = 0;
+    const snap = await users().where('zaloOn', '==', true).get();
+    const todo = snap.docs.map(d => ({ doc: d, plan: zaloPlan(d.data(), job) })).filter(x => x.plan);
+    const skipped = await runPool(todo, MAIL_CONCURRENCY, deadline, async ({ doc, plan }) => {
+      const u = doc.data();
+      try {
+        const r = await sendZns(u.zaloPhone, templateId, zaloTemplateData(u, plan!), `${job}-${today}-${doc.id}`);
+        if (batch.add(u, ZALO_JOB_LABEL[job], r)) {
+          sent++;
+          const log = { ...(u.zaloLog || {}), ...(job === 'evening' && { daily: today, kind: plan!.kind }), ...(job === 'nag' && { nag: today }), ...(job === 'dawn' && { skipped: plan!.last }) };
+          await doc.ref.update({ zaloLog: log });
+        }
+      } catch (e: any) { batch.add(u, ZALO_JOB_LABEL[job], { ok: false, reason: `lỗi máy chủ: ${String(e?.message || e).slice(0, 60)}` }); console.error('[cron zalo]', doc.id, String(e?.message || e).slice(0, 120)); }
+    });
+    batch.unfinished += skipped;
+    return { candidates: todo.length, sent, skipped };
+  };
+
   const runSlot = async (slot: MailSlot, batch = new MailBatch(), deadline = Date.now() + 50_000) => {
     const today = vnDate();
     const { rate } = await jpyToVnd();
@@ -400,7 +456,14 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
       ran.push(mode === 'resume' ? `${JOB_LABEL[job]} (chạy tiếp)` : JOB_LABEL[job]);
       const before = batch.unfinished;
       let done = true;
-      try { out[job] = job === 'nag' ? await runNag(batch, deadline) : await runSlot(job, batch, deadline); done = batch.unfinished === before; }
+      try {
+        if (job === 'evening' || job === 'nag' || job === 'dawn') {
+          const z = await runZalo(job, batch, deadline).catch((e: any) => ({ error: String(e?.message || e).slice(0, 120) }));
+          if (z) out[`zalo_${job}`] = z;
+        }
+        out[job] = job === 'nag' ? await runNag(batch, deadline) : await runSlot(job, batch, deadline);
+        done = batch.unfinished === before;
+      }
       catch (e: any) { done = false; out[job] = { error: String(e?.message || e).slice(0, 120) }; crashed[`Lỗi đợt ${JOB_LABEL[job]}`] = String(e?.message || e).slice(0, 120); }
       if (!done) left = true;
       await finishJob(job, day, done).catch(e => console.error('[cron finish]', job, e?.message || e));

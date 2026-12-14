@@ -782,6 +782,12 @@ const CONFIG_META: Record<string, { label: string; hint?: string; placeholder?: 
   BANK_ID: { label: 'Ngân hàng' },
   BANK_ACCOUNT: { label: 'Số tài khoản', placeholder: '0123456789' },
   BANK_ACCOUNT_NAME: { label: 'Tên chủ tài khoản', placeholder: 'NGUYEN VAN A', hint: 'Tự viết hoa, bỏ dấu như trên thẻ.' },
+  ZALO_APP_ID: { label: 'App ID', placeholder: '1234567890123456789', hint: 'developers.zalo.me → ứng dụng của bạn → Thông tin.', link: 'https://developers.zalo.me/apps' },
+  ZALO_APP_SECRET: { label: 'Khóa bí mật ứng dụng', hint: 'Cùng trang với App ID (Khóa bí mật của ứng dụng).' },
+  ZALO_REFRESH_TOKEN: { label: 'Refresh token OA', hint: 'Lấy ở API Explorer (chọn Access token OA, ứng dụng của bạn). Chỉ cần dán một lần: app tự làm mới và lưu bản mới. Zalo báo hết hạn (bỏ quá 3 tháng) thì lấy lại rồi dán đè.', link: 'https://developers.zalo.me/tools/explorer' },
+  ZALO_TEMPLATE_REMIND: { label: 'Mẫu ZNS nhắc 20h', placeholder: 'Để trống = không gửi Zalo lúc 20h', hint: 'Mã mẫu (template id) đã được Zalo duyệt. Đợt "Nhắc học buổi tối" trong lịch gửi mail.' },
+  ZALO_TEMPLATE_NAG: { label: 'Mẫu ZNS nhắc lần 2 (22h)', placeholder: 'Để trống = không gửi Zalo lúc 22h', hint: 'Chỉ gửi cho người đã nhận tin Zalo 20h mà vẫn chưa học.' },
+  ZALO_TEMPLATE_SKIPPED: { label: 'Mẫu ZNS "hôm qua bỏ học" (6h)', placeholder: 'Để trống = không gửi Zalo lúc 6h', hint: 'Gửi khi cả ngày hôm qua không có EXP (hôm kia có học).' },
   CRON_SECRET: { label: 'Mã bí mật lịch gửi mail', hint: 'Vercel Cron đọc mã này từ biến môi trường Vercel, nên phải đặt ở Vercel (Settings → Environment Variables), rồi Redeploy.' },
 };
 const SMTP_PRESETS = [
@@ -914,6 +920,20 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
               <p className="mt-1">Bot sẽ báo: đăng ký, đăng nhập, vào app lần đầu trong ngày, học xong ngày (chuỗi +1), đổi mật khẩu, nạp tiền, duyệt nạp, mua VIP, mua vật phẩm, bật/tắt mail, thao tác của admin và kết quả các đợt mail tự động.</p>
             </details>
           )}
+          {g === 'Nhắc học qua Zalo' && (
+            <details className="rounded-lg bg-slate-50 border border-slate-100 p-3 text-xs text-slate-600">
+              <summary className="font-semibold text-slate-800 cursor-pointer">Hướng dẫn cài nhắc học qua Zalo (ZNS)</summary>
+              <ol className="list-decimal pl-5 mt-2 space-y-1.5">
+                <li>Tạo Zalo Official Account (OA) cho PokoNihongo và xác thực OA (cần giấy phép kinh doanh hoặc hộ kinh doanh) tại <a href="https://oa.zalo.me" target="_blank" rel="noreferrer" className="underline">oa.zalo.me</a>.</li>
+                <li>Mở tài khoản Zalo Business (ZBS / ZCA) tại <a href="https://account.zalo.cloud" target="_blank" rel="noreferrer" className="underline">account.zalo.cloud</a>, liên kết OA, nạp tiền vào ví. Mỗi tin ZNS gửi thành công khoảng 250đ.</li>
+                <li>Tạo mẫu ZNS (loại Chăm sóc khách hàng) và chờ Zalo duyệt. Biến app gửi: <code>customer_name</code>, <code>streak</code>, <code>due_count</code>, <code>date</code>. Mẫu dùng ít biến hơn cũng được.</li>
+                <li>Tạo ứng dụng ở <a href="https://developers.zalo.me/apps" target="_blank" rel="noreferrer" className="underline">developers.zalo.me</a>, liên kết với OA, bật quyền gửi ZNS. Chép App ID và Khóa bí mật vào hai ô bên dưới.</li>
+                <li>Vào <a href="https://developers.zalo.me/tools/explorer" target="_blank" rel="noreferrer" className="underline">API Explorer</a>, chọn <b>OA Access Token</b>, lấy <b>refresh token</b>, dán vào ô Refresh token. Bấm <b>Lưu</b>.</li>
+                <li>Dán mã mẫu vào khung giờ muốn gửi (để trống khung nào thì khung đó không gửi Zalo). Nhập số của bạn và bấm <b>Gửi thử Zalo</b>.</li>
+              </ol>
+              <p className="mt-2">Học viên bật trong <b>Tài khoản → Nhắc học qua Zalo</b> và nhập số điện thoại dùng Zalo. Tin đi cùng giờ với mail (Quản trị → Mail → giờ gửi), cùng luật: chưa có EXP trong ngày mới nhắc. Kết quả báo chung trong tin Telegram của đợt mail.</p>
+            </details>
+          )}
           {g === 'Gửi mail' && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className="text-slate-500">Dịch vụ:</span>
@@ -926,6 +946,7 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
             </div>
           )}
           {items.filter(i => i.group === g).map(field)}
+          {g === 'Nhắc học qua Zalo' && <ZaloTest token={token} busy={busy} />}
           {g === 'Telegram admin' && (
             <div className="space-y-1.5">
               <button type="button" disabled={busy} onClick={() => void testTelegram()} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">{busy ? 'Đang gửi…' : 'Gửi thử Telegram'}</button>
@@ -943,6 +964,44 @@ function RuntimeConfig({ token, onSaved }: { token: string | null | undefined; o
         </fieldset>
       ))}
     </form>
+  );
+}
+
+/** Gửi thử một tin ZNS tới số admin nhập (theo mẫu của khung giờ đã chọn) + số học viên đã bật nhắc Zalo. */
+function ZaloTest({ token, busy }: { token: string | null | undefined; busy: boolean }) {
+  const [phone, setPhone] = useState('');
+  const [job, setJob] = useState<'evening' | 'nag' | 'dawn'>('evening');
+  const [sending, setSending] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [status, setStatus] = useState<{ subscribers: number | null; lastError: string } | null>(null);
+  const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  useEffect(() => {
+    if (!token) return;
+    fetch('/api/admin/zalo/status', { cache: 'no-store', headers: auth }).then(r => r.ok ? r.json() : null).then(setStatus).catch(() => {});
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const send = async () => {
+    if (!token) return;
+    setSending(true); setMsg(null);
+    try {
+      const r = await fetch('/api/admin/zalo/test', { method: 'POST', headers: auth, body: JSON.stringify({ phone, job }) });
+      const j = await r.json().catch(() => ({}));
+      setMsg(j.success ? { ok: true, text: j.message } : { ok: false, text: j.error || `Máy chủ trả lỗi ${r.status}.` });
+    } catch { setMsg({ ok: false, text: 'Không kết nối được máy chủ, thử lại sau.' }); }
+    finally { setSending(false); }
+  };
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Số nhận tin thử, vd 0912345678" className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-transparent w-52" />
+        <select value={job} onChange={e => setJob(e.target.value as typeof job)} aria-label="Mẫu gửi thử" className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-transparent">
+          <option value="evening">Mẫu 20h</option><option value="nag">Mẫu 22h</option><option value="dawn">Mẫu 6h</option>
+        </select>
+        <button type="button" disabled={busy || sending || !phone.trim()} onClick={() => void send()} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer disabled:opacity-50">{sending ? 'Đang gửi…' : 'Gửi thử Zalo'}</button>
+      </div>
+      <p className="text-[11px] text-slate-500">Tin thử cũng bị Zalo tính phí như tin thật. Lưu cấu hình trước khi gửi thử.{status?.subscribers != null && <> Đang có <b>{status.subscribers}</b> học viên bật nhắc Zalo.</>}</p>
+      {status?.lastError && !msg && <p className="text-[11px] text-rose-600">Lỗi Zalo gần nhất: {status.lastError}</p>}
+      {msg && <p role="status" className={`text-xs font-semibold ${msg.ok ? 'text-emerald-600' : 'text-rose-600'}`}>{msg.text}</p>}
+    </div>
   );
 }
 

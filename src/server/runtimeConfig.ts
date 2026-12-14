@@ -16,6 +16,12 @@ export const RUNTIME_KEYS = [
   { key: 'MAIL_FROM', group: 'Gửi mail', secret: false },
   { key: 'TELEGRAM_BOT_TOKEN', group: 'Telegram admin', secret: true },
   { key: 'TELEGRAM_CHAT_ID', group: 'Telegram admin', secret: false },
+  { key: 'ZALO_APP_ID', group: 'Nhắc học qua Zalo', secret: false },
+  { key: 'ZALO_APP_SECRET', group: 'Nhắc học qua Zalo', secret: true },
+  { key: 'ZALO_REFRESH_TOKEN', group: 'Nhắc học qua Zalo', secret: true },
+  { key: 'ZALO_TEMPLATE_REMIND', group: 'Nhắc học qua Zalo', secret: false },
+  { key: 'ZALO_TEMPLATE_NAG', group: 'Nhắc học qua Zalo', secret: false },
+  { key: 'ZALO_TEMPLATE_SKIPPED', group: 'Nhắc học qua Zalo', secret: false },
   { key: 'BANK_ID', group: 'Ngân hàng', secret: false },
   { key: 'BANK_ACCOUNT', group: 'Ngân hàng', secret: false },
   { key: 'BANK_ACCOUNT_NAME', group: 'Ngân hàng', secret: false },
@@ -66,6 +72,7 @@ export async function saveRuntimeConfig(values: Record<string, unknown>, by: str
     if (t) next[k] = t; else delete next[k];
   }
   if (next.TELEGRAM_CHAT_ID && !/^-?\d+(\s*,\s*-?\d+)*$/.test(next.TELEGRAM_CHAT_ID)) throw new Error('TELEGRAM_CHAT_ID là số (nhiều chat thì cách nhau dấu phẩy).');
+  for (const k of ['ZALO_APP_ID', 'ZALO_TEMPLATE_REMIND', 'ZALO_TEMPLATE_NAG', 'ZALO_TEMPLATE_SKIPPED']) if (next[k] && !/^\d{1,20}$/.test(next[k])) throw new Error(`${k} là dãy số (sao chép từ trang Zalo).`);
   if (next.SMTP_PORT && !/^\d{2,5}$/.test(next.SMTP_PORT)) throw new Error('SMTP_PORT phải là số.');
   await writeRecord('server_settings', DOC, { values: next, updatedAt: new Date().toISOString(), updatedBy: by });
   apply(next);

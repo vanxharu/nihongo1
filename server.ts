@@ -22,6 +22,7 @@ import { registerSupportChat, lastWebhookChatId } from './src/server/supportChat
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
 import { teaseWordOfDay } from './src/data/mailWords';
 import { registerPromoMail } from './src/server/promoMail';
+import { registerZalo } from './src/server/zaloRoutes';
 import { registerMailEvents, useAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
 import { notifyAdmin, userLines, sendTelegram, formatAdminMessage, latestChatId, telegramConfigured, telegramLastError } from './src/server/telegram';
 import { mailConfigured } from './src/server/mailer';
@@ -3163,6 +3164,7 @@ registerChallenges(app);
 registerGifts(app);
 registerSupportChat(app);
 registerMailTemplates(app);
+registerZalo(app);
 let wordLabels: Map<string, string> | null = null;
 setWordOfDay(() => teaseWordOfDay()); // câu ví dụ luôn là câu Poko kháy chuyện học tiếng Nhật
 registerPromoMail(app);

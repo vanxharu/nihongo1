@@ -94309,9 +94309,9 @@ async function mergeUserExp(uid) {
   });
 }
 async function getAllUsers() {
-  const users11 = (await collection().get()).docs.map((d) => d.data());
-  for (const u of users11) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
-  return users11;
+  const users12 = (await collection().get()).docs.map((d) => d.data());
+  for (const u of users12) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
+  return users12;
 }
 async function deleteUserByUid(uid) {
   const ref = collection().doc(uid);
@@ -97329,6 +97329,144 @@ var init_challenges2 = __esm({
   }
 });
 
+// src/server/zalo.ts
+function normalizeVnPhone(raw) {
+  let d = String(raw ?? "").replace(/[\s.\-()]/g, "");
+  if (d.startsWith("+")) d = d.slice(1);
+  if (!/^\d+$/.test(d)) return null;
+  if (d.startsWith("84")) d = d.slice(2);
+  else if (d.startsWith("0")) d = d.slice(1);
+  return /^[35789]\d{8}$/.test(d) ? `84${d}` : null;
+}
+async function callTokenApi(refreshToken) {
+  const r = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", secret_key: String(process.env.ZALO_APP_SECRET) },
+    body: new URLSearchParams({ refresh_token: refreshToken, app_id: String(process.env.ZALO_APP_ID), grant_type: "refresh_token" }),
+    signal: AbortSignal.timeout(8e3)
+  });
+  return r.json().catch(() => ({}));
+}
+async function zaloAccessToken(force = false) {
+  if (!zaloConfigured()) {
+    lastError2 = "ch\u01B0a c\u1EA5u h\xECnh Zalo";
+    return null;
+  }
+  const seed2 = String(process.env.ZALO_REFRESH_TOKEN);
+  const fresh = (t) => !force && !!t?.accessToken && t.seed === seed2 && (t.expiresAt || 0) - Date.now() > 36e5;
+  if (fresh(memo)) return memo.accessToken;
+  try {
+    const step = await firebaseDb().runTransaction(async (tx) => {
+      const saved2 = (await tx.get(tokenDoc())).data() || {};
+      if (fresh(saved2)) return { token: saved2 };
+      if ((saved2.lockedUntil || 0) > Date.now()) return saved2.seed === seed2 && (saved2.expiresAt || 0) > Date.now() ? { token: saved2 } : { busy: true };
+      tx.set(tokenDoc(), { lockedUntil: Date.now() + 3e4 }, { merge: true });
+      return { refresh: saved2.seed === seed2 && saved2.refreshToken ? saved2.refreshToken : seed2 };
+    });
+    if ("token" in step && step.token) {
+      memo = step.token;
+      return step.token.accessToken || null;
+    }
+    if (!("refresh" in step) || !step.refresh) {
+      lastError2 = "\u0111ang l\xE0m m\u1EDBi token Zalo \u1EDF m\xE1y ch\u1EE7 kh\xE1c, th\u1EED l\u1EA1i sau";
+      return null;
+    }
+    const j = await callTokenApi(step.refresh).catch((e) => ({ message: String(e?.message || e) }));
+    if (!j?.access_token) {
+      await tokenDoc().set({ lockedUntil: 0 }, { merge: true }).catch(() => {
+      });
+      lastError2 = `Zalo kh\xF4ng c\u1EA5p token: ${j?.error_description || j?.error_name || j?.message || j?.error || "kh\xF4ng r\xF5 l\u1ED7i"}. L\u1EA5y refresh token m\u1EDBi r\u1ED3i d\xE1n v\xE0o \xF4 ZALO_REFRESH_TOKEN.`;
+      console.warn("[zalo token]", lastError2);
+      return null;
+    }
+    const next = { accessToken: j.access_token, refreshToken: j.refresh_token || step.refresh, expiresAt: Date.now() + (Number(j.expires_in) || 9e4) * 1e3, seed: seed2 };
+    await tokenDoc().set({ ...next, lockedUntil: 0, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+    memo = next;
+    return next.accessToken;
+  } catch (e) {
+    lastError2 = `Kh\xF4ng \u0111\u1ECDc/ghi \u0111\u01B0\u1EE3c token Zalo: ${String(e?.message || e).slice(0, 120)}`;
+    console.warn("[zalo token]", lastError2);
+    return null;
+  }
+}
+async function templateParams(templateId, token) {
+  const c = paramCache.get(templateId);
+  if (c && Date.now() - c.at < 36e5) return c.params;
+  let params = null;
+  try {
+    const r = await fetch(`${TEMPLATE_INFO_URL}?template_id=${encodeURIComponent(templateId)}`, { headers: { access_token: token }, signal: AbortSignal.timeout(6e3) });
+    const j = await r.json().catch(() => ({}));
+    if (j?.error === 0 && Array.isArray(j?.data?.listParams)) params = j.data.listParams.map((p) => ({ name: String(p.name), maxLength: Number(p.maxLength) || void 0 }));
+  } catch {
+  }
+  paramCache.set(templateId, { at: Date.now(), params });
+  return params;
+}
+function fitTemplateData(data, params) {
+  if (!params) return data;
+  return Object.fromEntries(params.map((p) => {
+    const v = String(data[p.name] ?? "").trim() || "-";
+    return [p.name, p.maxLength ? v.slice(0, p.maxLength) : v];
+  }));
+}
+async function sendZns(phone, templateId, data, tracking, retried = false) {
+  if (!templateId) return { ok: false, reason: "ch\u01B0a c\xF3 m\xE3 m\u1EABu ZNS" };
+  const to = normalizeVnPhone(phone);
+  if (!to) return { ok: false, reason: "s\u1ED1 \u0111i\u1EC7n tho\u1EA1i kh\xF4ng h\u1EE3p l\u1EC7" };
+  const token = await zaloAccessToken(retried);
+  if (!token) return { ok: false, reason: lastError2 || "kh\xF4ng l\u1EA5y \u0111\u01B0\u1EE3c access token Zalo" };
+  try {
+    const template_data = fitTemplateData(data, await templateParams(templateId, token));
+    const r = await fetch(ZNS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", access_token: token },
+      body: JSON.stringify({ phone: to, template_id: templateId, template_data, ...tracking && { tracking_id: tracking.slice(0, 48) } }),
+      signal: AbortSignal.timeout(8e3)
+    });
+    const j = await r.json().catch(() => ({}));
+    if (j?.error === 0) return { ok: true, msgId: j?.data?.msg_id };
+    const code = Number(j?.error);
+    if (TOKEN_ERRORS.has(code) && !retried) return sendZns(phone, templateId, data, tracking, true);
+    lastError2 = `Zalo ${code || r.status}: ${ERROR_TEXT[code] || j?.message || "kh\xF4ng r\xF5 l\u1ED7i"}`;
+    return { ok: false, reason: lastError2 };
+  } catch (e) {
+    lastError2 = `Zalo: ${String(e?.message || e).slice(0, 100)}`;
+    return { ok: false, reason: lastError2 };
+  }
+}
+var ZALO_TEMPLATE_KEYS, ZALO_JOB_LABEL, TOKEN_URL, ZNS_URL, TEMPLATE_INFO_URL, tokenDoc, zaloTemplateId, zaloConfigured, zaloAvailable, displayPhone, lastError2, zaloLastError, memo, TOKEN_ERRORS, ERROR_TEXT, paramCache;
+var init_zalo = __esm({
+  "src/server/zalo.ts"() {
+    init_firebaseStore();
+    ZALO_TEMPLATE_KEYS = { evening: "ZALO_TEMPLATE_REMIND", nag: "ZALO_TEMPLATE_NAG", dawn: "ZALO_TEMPLATE_SKIPPED" };
+    ZALO_JOB_LABEL = { evening: "Zalo \xB7 nh\u1EAFc h\u1ECDc t\u1ED1i", nag: "Zalo \xB7 nh\u1EAFc l\u1EA7n 2", dawn: "Zalo \xB7 h\xF4m qua b\u1ECF h\u1ECDc" };
+    TOKEN_URL = "https://oauth.zaloapp.com/v4/oa/access_token";
+    ZNS_URL = "https://business.openapi.zalo.me/message/template";
+    TEMPLATE_INFO_URL = "https://business.openapi.zalo.me/template/info/v2";
+    tokenDoc = () => firebaseDb().collection("server_settings").doc("zalo-token");
+    zaloTemplateId = (job) => String(process.env[ZALO_TEMPLATE_KEYS[job]] || "").trim();
+    zaloConfigured = () => Boolean(process.env.ZALO_APP_ID && process.env.ZALO_APP_SECRET && process.env.ZALO_REFRESH_TOKEN);
+    zaloAvailable = () => zaloConfigured() && Object.keys(ZALO_TEMPLATE_KEYS).some((j) => zaloTemplateId(j));
+    displayPhone = (p) => p && /^84\d{9}$/.test(p) ? `0${p.slice(2, 5)} ${p.slice(5, 8)} ${p.slice(8)}` : "";
+    lastError2 = "";
+    zaloLastError = () => lastError2;
+    memo = null;
+    TOKEN_ERRORS = /* @__PURE__ */ new Set([-124, -216]);
+    ERROR_TEXT = {
+      [-108]: "s\u1ED1 \u0111i\u1EC7n tho\u1EA1i kh\xF4ng h\u1EE3p l\u1EC7",
+      [-118]: "s\u1ED1 \u0111i\u1EC7n tho\u1EA1i ch\u01B0a d\xF9ng Zalo ho\u1EB7c t\xE0i kho\u1EA3n Zalo b\u1ECB kho\xE1",
+      [-119]: "t\xE0i kho\u1EA3n Zalo kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c ZNS",
+      [-124]: "access token h\u1EBFt h\u1EA1n",
+      [-131]: "m\u1EABu ZNS ch\u01B0a \u0111\u01B0\u1EE3c duy\u1EC7t",
+      [-133]: "g\u1EEDi ngo\xE0i khung gi\u1EDD cho ph\xE9p",
+      [-137]: "v\xED ZBS kh\xF4ng \u0111\u1EE7 ti\u1EC1n",
+      [-139]: "ng\u01B0\u1EDDi d\xF9ng ch\u1EB7n tin ZNS",
+      [-1124]: "ng\u01B0\u1EDDi d\xF9ng t\u1EEB ch\u1ED1i nh\u1EADn tin t\u1EEB OA"
+    };
+    paramCache = /* @__PURE__ */ new Map();
+  }
+});
+
 // src/server/mailEvents.ts
 function deviceLabel(ua) {
   const browser = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Tr\xECnh duy\u1EC7t kh\xE1c";
@@ -97404,6 +97542,31 @@ function needsNag(user, now = /* @__PURE__ */ new Date()) {
   const today = vnDate(now), log = user.mailLog || {};
   const days = parse(user.studyDays, []).filter((d) => typeof d === "string");
   return !!user.email && !user.emailOptOut && log.daily === today && (log.kind === "review" || log.kind === "streak") && !days.includes(today) && log.nag !== today;
+}
+function zaloPlan(user, job, now = /* @__PURE__ */ new Date()) {
+  if (!user?.zaloOn || !user.zaloPhone || user.disabled) return null;
+  const today = vnDate(now), log = user.zaloLog || {};
+  const days = parse(user.studyDays, []).filter((d) => typeof d === "string").sort();
+  const last = days[days.length - 1];
+  if (!last || last === today) return null;
+  const inactiveDays = Math.round((Date.parse(today) - Date.parse(last)) / 864e5);
+  const streak = computeStreak(days, today);
+  if (job === "evening") {
+    if (log.daily === today || inactiveDays > 2) return null;
+    const due = dueCards(user, today).length;
+    return streak >= 2 ? { kind: "streak", streak, due } : due ? { kind: "review", streak, due } : null;
+  }
+  if (job === "nag") return log.daily === today && log.nag !== today ? { kind: "nag", streak: computeStreak(days, last), due: dueCards(user, today).length } : null;
+  return inactiveDays === 2 && log.skipped !== last ? { kind: "skipped", streak: computeStreak(days, last), due: dueCards(user, today).length, last } : null;
+}
+function zaloTemplateData(user, plan, now = /* @__PURE__ */ new Date()) {
+  const [y, m, d] = vnDate(now).split("-");
+  return {
+    customer_name: String(user.name || user.username || "b\u1EA1n").slice(0, 30),
+    streak: String(plan.streak),
+    due_count: String(plan.due),
+    date: `${d}/${m}/${y}`
+  };
 }
 function weeklyVariant(uid, today) {
   const dow = ((/* @__PURE__ */ new Date(`${today}T12:00:00Z`)).getUTCDay() + 6) % 7;
@@ -97590,6 +97753,30 @@ function registerMailEvents(app2, wordLabel) {
     batch.unfinished += skipped;
     return { candidates: todo.length, sent, skipped };
   };
+  const runZalo = async (job, batch, deadline) => {
+    const templateId = zaloTemplateId(job);
+    if (!templateId) return null;
+    const today = vnDate();
+    let sent = 0;
+    const snap = await users6().where("zaloOn", "==", true).get();
+    const todo = snap.docs.map((d) => ({ doc: d, plan: zaloPlan(d.data(), job) })).filter((x) => x.plan);
+    const skipped = await runPool(todo, MAIL_CONCURRENCY2, deadline, async ({ doc: doc4, plan }) => {
+      const u = doc4.data();
+      try {
+        const r = await sendZns(u.zaloPhone, templateId, zaloTemplateData(u, plan), `${job}-${today}-${doc4.id}`);
+        if (batch.add(u, ZALO_JOB_LABEL[job], r)) {
+          sent++;
+          const log = { ...u.zaloLog || {}, ...job === "evening" && { daily: today, kind: plan.kind }, ...job === "nag" && { nag: today }, ...job === "dawn" && { skipped: plan.last } };
+          await doc4.ref.update({ zaloLog: log });
+        }
+      } catch (e) {
+        batch.add(u, ZALO_JOB_LABEL[job], { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
+        console.error("[cron zalo]", doc4.id, String(e?.message || e).slice(0, 120));
+      }
+    });
+    batch.unfinished += skipped;
+    return { candidates: todo.length, sent, skipped };
+  };
   const runSlot = async (slot, batch = new MailBatch(), deadline = Date.now() + 5e4) => {
     const today = vnDate();
     const { rate } = await jpyToVnd();
@@ -97719,6 +97906,10 @@ function registerMailEvents(app2, wordLabel) {
       const before = batch.unfinished;
       let done = true;
       try {
+        if (job === "evening" || job === "nag" || job === "dawn") {
+          const z = await runZalo(job, batch, deadline).catch((e) => ({ error: String(e?.message || e).slice(0, 120) }));
+          if (z) out[`zalo_${job}`] = z;
+        }
         out[job] = job === "nag" ? await runNag(batch, deadline) : await runSlot(job, batch, deadline);
         done = batch.unfinished === before;
       } catch (e) {
@@ -97821,6 +98012,7 @@ var init_mailEvents = __esm({
     init_announcementAuto2();
     init_maintenance2();
     init_challenges2();
+    init_zalo();
     users6 = () => firebaseDb().collection("app_users");
     vnTime2 = (d = /* @__PURE__ */ new Date()) => d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
     parse = (v, fallback) => {
@@ -99902,7 +100094,7 @@ async function generateGemini(options) {
   const client = getGeminiClient(options.apiKey);
   const primary = getLlmConfig().model || options.model || DEFAULT_GEMINI_MODEL;
   const candidates = [.../* @__PURE__ */ new Set([primary, "gemini-3.6-flash"])].slice(0, 2);
-  let lastError2;
+  let lastError3;
   for (const model of candidates) {
     try {
       const response = await withLlmTimeout(
@@ -99919,11 +100111,11 @@ async function generateGemini(options) {
       if (!response?.text) throw new Error("Gemini returned empty content");
       return { text: response.text, provider: "gemini", modelUsed: response.modelVersion || model };
     } catch (err) {
-      lastError2 = err;
+      lastError3 = err;
       console.warn("[LLM] Gemini candidate failed:", model, err?.status || err?.name || "error");
     }
   }
-  throw lastError2 || new Error("ALL_AI_PROVIDERS_FAILED");
+  throw lastError3 || new Error("ALL_AI_PROVIDERS_FAILED");
 }
 async function callLLMWithInfo(options) {
   const res = await generateGemini({
@@ -100201,6 +100393,138 @@ var teaseWordOfDay = (now = /* @__PURE__ */ new Date()) => TEASE_WORDS[Math.floo
 
 // server.ts
 init_promoMail();
+
+// src/server/zaloRoutes.ts
+init_firebaseStore();
+init_auth();
+init_telegram();
+init_rateLimit();
+
+// src/server/runtimeConfig.ts
+init_firebaseStore();
+var RUNTIME_KEYS = [
+  { key: "GROQ_API_KEY", group: "AI", secret: true },
+  { key: "GEMINI_API_KEY", group: "AI", secret: true },
+  { key: "OPENAI_API_KEY", group: "AI", secret: true },
+  { key: "ANTHROPIC_API_KEY", group: "AI", secret: true },
+  { key: "SUPADATA_API_KEY", group: "Ph\u1EE5 \u0111\u1EC1 YouTube", secret: true },
+  { key: "ADMIN_EMAILS", group: "Qu\u1EA3n tr\u1ECB", secret: false },
+  { key: "SMTP_HOST", group: "G\u1EEDi mail", secret: false },
+  { key: "SMTP_PORT", group: "G\u1EEDi mail", secret: false },
+  { key: "SMTP_USER", group: "G\u1EEDi mail", secret: false },
+  { key: "SMTP_PASS", group: "G\u1EEDi mail", secret: true },
+  { key: "MAIL_FROM", group: "G\u1EEDi mail", secret: false },
+  { key: "TELEGRAM_BOT_TOKEN", group: "Telegram admin", secret: true },
+  { key: "TELEGRAM_CHAT_ID", group: "Telegram admin", secret: false },
+  { key: "ZALO_APP_ID", group: "Nh\u1EAFc h\u1ECDc qua Zalo", secret: false },
+  { key: "ZALO_APP_SECRET", group: "Nh\u1EAFc h\u1ECDc qua Zalo", secret: true },
+  { key: "ZALO_REFRESH_TOKEN", group: "Nh\u1EAFc h\u1ECDc qua Zalo", secret: true },
+  { key: "ZALO_TEMPLATE_REMIND", group: "Nh\u1EAFc h\u1ECDc qua Zalo", secret: false },
+  { key: "ZALO_TEMPLATE_NAG", group: "Nh\u1EAFc h\u1ECDc qua Zalo", secret: false },
+  { key: "ZALO_TEMPLATE_SKIPPED", group: "Nh\u1EAFc h\u1ECDc qua Zalo", secret: false },
+  { key: "BANK_ID", group: "Ng\xE2n h\xE0ng", secret: false },
+  { key: "BANK_ACCOUNT", group: "Ng\xE2n h\xE0ng", secret: false },
+  { key: "BANK_ACCOUNT_NAME", group: "Ng\xE2n h\xE0ng", secret: false },
+  // Vercel Cron gửi header từ biến Vercel, nên CRON_SECRET chỉ xem trạng thái, không ghi đè ở đây.
+  { key: "CRON_SECRET", group: "L\u1ECBch g\u1EEDi mail", secret: true, readOnly: true }
+];
+var KEYS = new Set(RUNTIME_KEYS.filter((k) => !("readOnly" in k)).map((k) => k.key));
+var DOC = "runtime-env";
+var original = Object.fromEntries(RUNTIME_KEYS.map((k) => [k.key, process.env[k.key]]));
+var overrides = {};
+var checkedAt = 0;
+function apply(next) {
+  overrides = next;
+  for (const k of KEYS) {
+    const v = next[k] ?? original[k];
+    if (v === void 0) delete process.env[k];
+    else process.env[k] = v;
+  }
+}
+async function refreshRuntimeConfig(force = false) {
+  if (!force && Date.now() - checkedAt < 6e4) return;
+  const saved2 = (await readRecord("server_settings", DOC))?.values || {};
+  apply(Object.fromEntries(Object.entries(saved2).filter(([k, v]) => KEYS.has(k) && typeof v === "string" && v)));
+  checkedAt = Date.now();
+}
+var mask = (v) => v.length <= 8 ? "\u2022\u2022\u2022\u2022" : `\u2022\u2022\u2022\u2022${v.slice(-4)}`;
+function runtimeConfigView() {
+  return RUNTIME_KEYS.map(({ key, group, secret: secret2, ...rest }) => {
+    const v = process.env[key] || "";
+    return { key, group, secret: secret2, readOnly: "readOnly" in rest, source: overrides[key] ? "admin" : v ? "env" : "", value: !v ? "" : secret2 ? mask(v) : v };
+  });
+}
+async function saveRuntimeConfig(values, by) {
+  await refreshRuntimeConfig(true);
+  const next = { ...overrides };
+  for (const [k, v] of Object.entries(values || {})) {
+    if (!KEYS.has(k) || typeof v !== "string") continue;
+    const t = v.trim();
+    if (t.length > 4e3) throw new Error(`${k} qu\xE1 d\xE0i.`);
+    if (t) next[k] = t;
+    else delete next[k];
+  }
+  if (next.TELEGRAM_CHAT_ID && !/^-?\d+(\s*,\s*-?\d+)*$/.test(next.TELEGRAM_CHAT_ID)) throw new Error("TELEGRAM_CHAT_ID l\xE0 s\u1ED1 (nhi\u1EC1u chat th\xEC c\xE1ch nhau d\u1EA5u ph\u1EA9y).");
+  for (const k of ["ZALO_APP_ID", "ZALO_TEMPLATE_REMIND", "ZALO_TEMPLATE_NAG", "ZALO_TEMPLATE_SKIPPED"]) if (next[k] && !/^\d{1,20}$/.test(next[k])) throw new Error(`${k} l\xE0 d\xE3y s\u1ED1 (sao ch\xE9p t\u1EEB trang Zalo).`);
+  if (next.SMTP_PORT && !/^\d{2,5}$/.test(next.SMTP_PORT)) throw new Error("SMTP_PORT ph\u1EA3i l\xE0 s\u1ED1.");
+  await writeRecord("server_settings", DOC, { values: next, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: by });
+  apply(next);
+  checkedAt = Date.now();
+}
+
+// src/server/zaloRoutes.ts
+init_zalo();
+var users11 = () => firebaseDb().collection("app_users");
+function registerZalo(app2) {
+  app2.get("/api/user/zalo", requireAuth, (req, res) => {
+    res.set("Cache-Control", "no-store").json({ available: zaloAvailable(), on: req.dbUser.zaloOn === true, phone: displayPhone(req.dbUser.zaloPhone) });
+  });
+  app2.post("/api/user/zalo", requireAuth, async (req, res) => {
+    const uid = req.dbUser.uid;
+    if (tooFast(`zalo-prefs:${uid}`, 10)) return res.status(429).json({ success: false, error: "B\u1EA1n thao t\xE1c qu\xE1 nhanh, th\u1EED l\u1EA1i sau \xEDt ph\xFAt." });
+    const on = req.body?.on === true;
+    let phone = req.dbUser.zaloPhone || null;
+    if (typeof req.body?.phone === "string" && req.body.phone.trim()) {
+      phone = normalizeVnPhone(req.body.phone);
+      if (!phone) return res.status(400).json({ success: false, error: "S\u1ED1 \u0111i\u1EC7n tho\u1EA1i ch\u01B0a \u0111\xFAng. Nh\u1EADp s\u1ED1 di \u0111\u1ED9ng Vi\u1EC7t Nam, vd 0912 345 678." });
+    }
+    if (on && !phone) return res.status(400).json({ success: false, error: "Nh\u1EADp s\u1ED1 \u0111i\u1EC7n tho\u1EA1i d\xF9ng Zalo \u0111\u1EC3 b\u1EADt nh\u1EAFc h\u1ECDc." });
+    if (on && !zaloAvailable()) return res.status(503).json({ success: false, error: "Nh\u1EAFc h\u1ECDc qua Zalo ch\u01B0a m\u1EDF, th\u1EED l\u1EA1i sau." });
+    try {
+      await users11().doc(uid).update({ zaloOn: on, ...phone && { zaloPhone: phone }, zaloUpdatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+      const changedPhone = phone !== (req.dbUser.zaloPhone || null);
+      if (on !== (req.dbUser.zaloOn === true) || changedPhone) {
+        await notifyAdmin(on ? "\u{1F4AC} H\u1ECDc vi\xEAn b\u1EADt nh\u1EAFc h\u1ECDc qua Zalo" : "\u{1F515} H\u1ECDc vi\xEAn t\u1EAFt nh\u1EAFc h\u1ECDc qua Zalo", userLines(req.dbUser), { "S\u0110T Zalo": displayPhone(phone || void 0), ...changedPhone && { "\u0110\u1ED5i s\u1ED1": "c\xF3" } });
+      }
+      res.json({ success: true, on, phone: displayPhone(phone || void 0) });
+    } catch {
+      res.status(503).json({ success: false, error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c, th\u1EED l\u1EA1i sau." });
+    }
+  });
+  app2.get("/api/admin/zalo/status", requireAuth, requireAdmin, async (_req, res) => {
+    const templates = Object.fromEntries(Object.keys(ZALO_TEMPLATE_KEYS).map((j) => [j, zaloTemplateId(j) || ""]));
+    let subscribers = null;
+    try {
+      subscribers = (await users11().where("zaloOn", "==", true).count().get()).data().count;
+    } catch {
+    }
+    res.set("Cache-Control", "no-store").json({ configured: zaloConfigured(), available: zaloAvailable(), templates, subscribers, lastError: zaloLastError() });
+  });
+  app2.post("/api/admin/zalo/test", requireAuth, requireAdmin, async (req, res) => {
+    await refreshRuntimeConfig(true);
+    const job = ["evening", "nag", "dawn"].includes(req.body?.job) ? req.body.job : "evening";
+    if (!zaloConfigured()) return res.json({ success: false, error: "Thi\u1EBFu App ID, App secret ho\u1EB7c refresh token Zalo: \u0111i\u1EC1n r\u1ED3i b\u1EA5m L\u01B0u tr\u01B0\u1EDBc." });
+    const phone = normalizeVnPhone(req.body?.phone);
+    if (!phone) return res.json({ success: false, error: "Nh\u1EADp s\u1ED1 \u0111i\u1EC7n tho\u1EA1i nh\u1EADn tin th\u1EED (s\u1ED1 di \u0111\u1ED9ng Vi\u1EC7t Nam)." });
+    if (!await zaloAccessToken()) return res.json({ success: false, error: zaloLastError() || "Kh\xF4ng l\u1EA5y \u0111\u01B0\u1EE3c access token Zalo." });
+    const templateId = zaloTemplateId(job);
+    if (!templateId) return res.json({ success: true, tokenOnly: true, message: "Token Zalo ho\u1EA1t \u0111\u1ED9ng. Ch\u01B0a c\xF3 m\xE3 m\u1EABu cho khung gi\u1EDD n\xE0y n\xEAn ch\u01B0a g\u1EEDi tin th\u1EED." });
+    const r = await sendZns(phone, templateId, { customer_name: req.dbUser.name || "Admin", streak: "5", due_count: "12", date: (/* @__PURE__ */ new Date()).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) }, `test-${Date.now()}`);
+    res.json(r.ok ? { success: true, message: `\u0110\xE3 g\u1EEDi tin th\u1EED t\u1EDBi ${displayPhone(phone)}. M\u1EDF Zalo \u0111\u1EC3 xem.` } : { success: false, error: r.reason });
+  });
+}
+
+// server.ts
 init_mailEvents();
 init_telegram();
 init_mailer();
@@ -100572,7 +100896,7 @@ var AUDIO = "voice_audio";
 var QUEUE = "voice_queue";
 var MAX_TEXT = 600;
 var MAX_BASE64 = 9e5;
-var memo = /* @__PURE__ */ new Map();
+var memo2 = /* @__PURE__ */ new Map();
 var MEMO_MAX = 800;
 var voiceKey = (text2, g) => (0, import_node_crypto11.createHash)("sha1").update(`${g}|${text2}`).digest("hex").slice(0, 24);
 var gender = (v) => v === "m" ? "m" : "f";
@@ -100581,7 +100905,7 @@ async function voiceGet(req, res) {
   const t = text(req.query.text), g = gender(req.query.g);
   if (!t || t.length > MAX_TEXT) return res.status(400).end();
   const memoKey = `${g}|${t}`;
-  const hit = memo.get(memoKey);
+  const hit = memo2.get(memoKey);
   if (hit) {
     res.setHeader("Content-Type", hit.mime);
     res.setHeader("Cache-Control", hit.own ? "public, max-age=86400" : "public, max-age=3600");
@@ -100598,8 +100922,8 @@ async function voiceGet(req, res) {
     }
     const data = doc4.data();
     const body = Buffer.from(data.base64, "base64");
-    if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value);
-    memo.set(memoKey, { mime: data.mime || "audio/mpeg", body, own: own.exists });
+    if (memo2.size >= MEMO_MAX) memo2.delete(memo2.keys().next().value);
+    memo2.set(memoKey, { mime: data.mime || "audio/mpeg", body, own: own.exists });
     res.setHeader("Cache-Control", own.exists ? "public, max-age=31536000, s-maxage=31536000, immutable" : "public, max-age=3600, s-maxage=3600");
     res.setHeader("Content-Type", data.mime || "audio/mpeg");
     res.setHeader("Content-Length", String(body.length));
@@ -104389,73 +104713,6 @@ function deduplicateGrammars(items) {
 
 // server.ts
 init_auth();
-
-// src/server/runtimeConfig.ts
-init_firebaseStore();
-var RUNTIME_KEYS = [
-  { key: "GROQ_API_KEY", group: "AI", secret: true },
-  { key: "GEMINI_API_KEY", group: "AI", secret: true },
-  { key: "OPENAI_API_KEY", group: "AI", secret: true },
-  { key: "ANTHROPIC_API_KEY", group: "AI", secret: true },
-  { key: "SUPADATA_API_KEY", group: "Ph\u1EE5 \u0111\u1EC1 YouTube", secret: true },
-  { key: "ADMIN_EMAILS", group: "Qu\u1EA3n tr\u1ECB", secret: false },
-  { key: "SMTP_HOST", group: "G\u1EEDi mail", secret: false },
-  { key: "SMTP_PORT", group: "G\u1EEDi mail", secret: false },
-  { key: "SMTP_USER", group: "G\u1EEDi mail", secret: false },
-  { key: "SMTP_PASS", group: "G\u1EEDi mail", secret: true },
-  { key: "MAIL_FROM", group: "G\u1EEDi mail", secret: false },
-  { key: "TELEGRAM_BOT_TOKEN", group: "Telegram admin", secret: true },
-  { key: "TELEGRAM_CHAT_ID", group: "Telegram admin", secret: false },
-  { key: "BANK_ID", group: "Ng\xE2n h\xE0ng", secret: false },
-  { key: "BANK_ACCOUNT", group: "Ng\xE2n h\xE0ng", secret: false },
-  { key: "BANK_ACCOUNT_NAME", group: "Ng\xE2n h\xE0ng", secret: false },
-  // Vercel Cron gửi header từ biến Vercel, nên CRON_SECRET chỉ xem trạng thái, không ghi đè ở đây.
-  { key: "CRON_SECRET", group: "L\u1ECBch g\u1EEDi mail", secret: true, readOnly: true }
-];
-var KEYS = new Set(RUNTIME_KEYS.filter((k) => !("readOnly" in k)).map((k) => k.key));
-var DOC = "runtime-env";
-var original = Object.fromEntries(RUNTIME_KEYS.map((k) => [k.key, process.env[k.key]]));
-var overrides = {};
-var checkedAt = 0;
-function apply(next) {
-  overrides = next;
-  for (const k of KEYS) {
-    const v = next[k] ?? original[k];
-    if (v === void 0) delete process.env[k];
-    else process.env[k] = v;
-  }
-}
-async function refreshRuntimeConfig(force = false) {
-  if (!force && Date.now() - checkedAt < 6e4) return;
-  const saved2 = (await readRecord("server_settings", DOC))?.values || {};
-  apply(Object.fromEntries(Object.entries(saved2).filter(([k, v]) => KEYS.has(k) && typeof v === "string" && v)));
-  checkedAt = Date.now();
-}
-var mask = (v) => v.length <= 8 ? "\u2022\u2022\u2022\u2022" : `\u2022\u2022\u2022\u2022${v.slice(-4)}`;
-function runtimeConfigView() {
-  return RUNTIME_KEYS.map(({ key, group, secret: secret2, ...rest }) => {
-    const v = process.env[key] || "";
-    return { key, group, secret: secret2, readOnly: "readOnly" in rest, source: overrides[key] ? "admin" : v ? "env" : "", value: !v ? "" : secret2 ? mask(v) : v };
-  });
-}
-async function saveRuntimeConfig(values, by) {
-  await refreshRuntimeConfig(true);
-  const next = { ...overrides };
-  for (const [k, v] of Object.entries(values || {})) {
-    if (!KEYS.has(k) || typeof v !== "string") continue;
-    const t = v.trim();
-    if (t.length > 4e3) throw new Error(`${k} qu\xE1 d\xE0i.`);
-    if (t) next[k] = t;
-    else delete next[k];
-  }
-  if (next.TELEGRAM_CHAT_ID && !/^-?\d+(\s*,\s*-?\d+)*$/.test(next.TELEGRAM_CHAT_ID)) throw new Error("TELEGRAM_CHAT_ID l\xE0 s\u1ED1 (nhi\u1EC1u chat th\xEC c\xE1ch nhau d\u1EA5u ph\u1EA9y).");
-  if (next.SMTP_PORT && !/^\d{2,5}$/.test(next.SMTP_PORT)) throw new Error("SMTP_PORT ph\u1EA3i l\xE0 s\u1ED1.");
-  await writeRecord("server_settings", DOC, { values: next, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), updatedBy: by });
-  apply(next);
-  checkedAt = Date.now();
-}
-
-// server.ts
 init_users();
 
 // src/server/firebasePassword.ts
@@ -107437,6 +107694,7 @@ registerChallenges(app);
 registerGifts(app);
 registerSupportChat(app);
 registerMailTemplates(app);
+registerZalo(app);
 var wordLabels = null;
 setWordOfDay(() => teaseWordOfDay());
 registerPromoMail(app);

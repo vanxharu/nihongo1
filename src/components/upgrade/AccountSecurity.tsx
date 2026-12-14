@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Crown, KeyRound, Mail, ChevronRight, Wallet, Gift, Megaphone } from 'lucide-react';
+import { Crown, KeyRound, Mail, ChevronRight, Wallet, Gift, Megaphone, MessageCircle } from 'lucide-react';
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -70,6 +70,7 @@ export default function AccountSecurity() {
         <span><strong>Mail nhắc học</strong><small>Nhắc ôn bài, giữ chuỗi, tổng kết tuần, khuyến mãi</small></span>
         <button type="button" role="switch" aria-label="Mail nhắc học" aria-checked={!optOut} onClick={toggleMail} className={`profile-switch ${!optOut ? 'on' : ''}`}><span /></button>
       </div>
+      <ZaloReminder />
       <div className="profile-row">
         <span className="profile-row-icon"><Megaphone size={20} /></span>
         <span><strong>Hiện tên tôi trong thông báo</strong><small>Khi bạn lên VIP hoặc lên cấp, mọi người thấy tên đã che bớt (vd "Minh T***"). Tắt thì hiện "Một học viên".</small></span>
@@ -90,5 +91,40 @@ export default function AccountSecurity() {
         </div>
       )}
     </>
+  );
+}
+
+/** Nhắc học qua Zalo (ZNS): chỉ hiện khi admin đã cấu hình. Bật lần đầu thì nhập số điện thoại dùng Zalo. */
+function ZaloReminder() {
+  const { billing } = useAuth();
+  const [state, setState] = useState<{ available: boolean; on: boolean; phone: string } | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void billing('/api/user/zalo').then(r => { if (typeof r?.available === 'boolean') setState(r); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!state?.available && !state?.on) return null;
+  const save = async (on: boolean, newPhone?: string) => {
+    setBusy(true);
+    const r = await billing('/api/user/zalo', { on, ...(newPhone && { phone: newPhone }) });
+    setBusy(false);
+    if (!r.success) return toast(r.error || 'Không lưu được.');
+    setState(s => ({ available: s?.available ?? true, on: r.on, phone: r.phone }));
+    setEditing(false); setPhone('');
+    toast(r.on ? `Đã bật nhắc học qua Zalo (${r.phone}) ✓` : 'Đã tắt nhắc học qua Zalo');
+  };
+  const toggle = () => { if (state.on) void save(false); else if (state.phone) void save(true); else setEditing(true); };
+  return (
+    <div className="profile-row" style={{ flexWrap: 'wrap' }}>
+      <span className="profile-row-icon"><MessageCircle size={20} /></span>
+      <span><strong>Nhắc học qua Zalo</strong><small>{state.phone ? <>Gửi tới {state.phone} · <button type="button" className="underline" onClick={() => setEditing(e => !e)}>{editing ? 'Đóng' : 'Đổi số'}</button></> : 'Nhắc lúc tối nếu hôm đó bạn chưa học'}</small></span>
+      <button type="button" role="switch" aria-label="Nhắc học qua Zalo" aria-checked={state.on} disabled={busy} onClick={toggle} className={`profile-switch ${state.on ? 'on' : ''}`}><span /></button>
+      {editing && (
+        <form onSubmit={e => { e.preventDefault(); void save(true, phone); }} style={{ width: '100%', display: 'grid', gap: 8, marginTop: 8 }}>
+          <input type="tel" inputMode="tel" autoComplete="tel" placeholder="Số điện thoại dùng Zalo, vd 0912 345 678" value={phone} onChange={e => setPhone(e.target.value)} required className="px-3 py-2 rounded-lg text-sm" style={{ border: '1px solid var(--ui-line)', background: 'var(--ui-soft)', color: 'var(--ui-ink)' }} />
+          <small style={{ color: 'var(--ui-muted, inherit)', opacity: 0.8 }}>Tin nhắc gửi từ Zalo OA PokoNihongo tới số này. Tắt lúc nào cũng được.</small>
+          <button type="submit" disabled={busy} className="py-2 rounded-lg text-sm font-bold cursor-pointer disabled:opacity-50" style={{ background: 'var(--ui-primary)', color: 'var(--ui-on-primary)' }}>{busy ? 'Đang lưu…' : 'Lưu và bật nhắc Zalo'}</button>
+        </form>
+      )}
+    </div>
   );
 }
