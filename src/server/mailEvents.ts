@@ -13,6 +13,7 @@ import { notifyAdmin, userLines, MailBatch, notifyMailBatch } from './telegram';
 import { resumeGiftJobs } from './gifts';
 import { runPromoMail } from './promoMail';
 import { runAnnouncementSchedules } from './announcementSchedules';
+import { runDailyPosts } from './dailyPosts';
 import { runAnnouncementAuto, postHonorAfterSettle } from './announcementAuto';
 import { runMaintenanceAuto } from './maintenance';
 import { runChallengeAuto } from './challenges';
@@ -391,6 +392,9 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     // Thông báo định kỳ (vinh danh top, khuyến mãi hàng tháng…): sau khi chốt thưởng để điền đúng top kỳ vừa xong, trước mail khuyến mãi.
     try { const a = await runAnnouncementSchedules(); if (Object.keys(a).length) out.announcements = a; }
     catch (e: any) { out.announcements = { error: String(e?.message || e).slice(0, 120) }; }
+    // Bài tự đăng mỗi ngày (từ vựng, mẹo học, tin kỳ thi…) tới giờ admin chọn; xoá bài tự đăng đã cũ.
+    try { const d = await runDailyPosts(); if (Object.keys(d).length) out.daily = d; }
+    catch (e: any) { out.daily = { error: String(e?.message || e).slice(0, 120) }; }
     const batch = new MailBatch(), ran: string[] = [], crashed: Record<string, string> = {};
     let left = false;
     for (const job of jobs) {

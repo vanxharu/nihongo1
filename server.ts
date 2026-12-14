@@ -10,6 +10,7 @@ import { guardProgress, earnedPoints, newRoadmapDay, periodXp } from './src/serv
 import { registerActivityFeed, recordActivity } from './src/server/activityFeed';
 import { registerAnnouncements } from './src/server/announcements';
 import { registerAnnouncementSchedules } from './src/server/announcementSchedules';
+import { registerDailyPosts } from './src/server/dailyPosts';
 import { registerMaintenance } from './src/server/maintenance';
 import { registerChallenges, challengeIdsForXp } from './src/server/challenges';
 import { registerDailyQuiz } from './src/server/dailyQuiz';
@@ -3159,6 +3160,7 @@ registerBilling(app);
 registerActivityFeed(app);
 registerAnnouncements(app);
 registerAnnouncementSchedules(app);
+registerDailyPosts(app);
 registerMaintenance(app);
 registerChallenges(app);
 registerDailyQuiz(app);

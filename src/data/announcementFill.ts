@@ -45,7 +45,7 @@ export function holeText(kind: HoleKind, raw: string): string {
 export const fillHole = (text: string, hole: string, value: string) => text.split(hole).join(value);
 
 // ---- Ngày tháng theo giờ Việt Nam ----
-const DAY = 86_400_000;
+export const DAY = 86_400_000;
 /** Ngày giờ "giả UTC" của giờ Việt Nam: đọc bằng getUTC*. */
 export const vnClock = (now: Date) => new Date(now.getTime() + 7 * 3_600_000);
 export const ymd = (d: Date) => d.toISOString().slice(0, 10);

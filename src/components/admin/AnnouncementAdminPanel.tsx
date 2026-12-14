@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '../ui/Toasts';
 import ConfirmModal from '../ConfirmModal';
+import DailyPostsBox from './DailyPostsBox';
+import { dailyTopic } from '../../data/dailyPosts';
 import {
   type Announcement, type AnnouncementComment, type AnnouncementSettings,
   DEFAULT_ANNOUNCEMENT_SETTINGS, MAX_BODY, MAX_BOOST, MAX_TITLE, POSES, REACTIONS, TONES, poseUrl, reactionTotal, timeAgo, type Pose, type Tone,
@@ -457,6 +459,8 @@ export default function AnnouncementAdminPanel() {
         </section>
       )}
 
+      <DailyPostsBox onPosted={() => void load()} />
+
       <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
         <h2 className="font-black text-slate-800">Cài đặt bảng tin</h2>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.commentsEnabled} onChange={e => void saveSettings({ ...settings, commentsEnabled: e.target.checked })} />Cho học viên bình luận</label>
@@ -471,7 +475,7 @@ export default function AnnouncementAdminPanel() {
             <div className="flex items-start gap-2">
               <img src={poseUrl(a.pose)} alt="" className="w-12 h-12 shrink-0" />
               <div className="flex-1 min-w-0">
-                <div className="font-bold text-slate-800">{a.title} {a.pinned && <span className="text-[10px] font-bold text-amber-600">📌 Ghim</span>} {a.popup && <span className="text-[10px] font-bold text-sky-600">🪟 Cửa sổ</span>}</div>
+                <div className="font-bold text-slate-800">{a.title} {a.pinned && <span className="text-[10px] font-bold text-amber-600">📌 Ghim</span>} {a.popup && <span className="text-[10px] font-bold text-sky-600">🪟 Cửa sổ</span>} {a.daily && <span className="text-[10px] font-bold text-violet-600">🗞️ Tự đăng · {dailyTopic(a.daily.topic)?.name || a.daily.topic}</span>}</div>
                 {a.auto && (a.auto.sale || a.auto.mail || a.auto.endsAt) && (
                   <div className="flex flex-wrap gap-1.5 mt-0.5 text-[10px] font-bold">
                     {a.auto.sale && <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600">🏷️ Giảm {a.auto.sale.percent}% VIP đến {vnTime(a.auto.sale.until)}</span>}

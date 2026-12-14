@@ -36,6 +36,7 @@ const toAnn = (d: any): Announcement => {
       ...(v.auto.endsAt && { endsAt: String(v.auto.endsAt) }), ...(v.auto.ended && { ended: true }),
       ...(['running', 'done', 'sale'].includes(v.auto.mail) && { mail: v.auto.mail }), ...(v.auto.mailSent && { mailSent: Number(v.auto.mailSent) || 0 }),
     } }),
+    ...(v.daily && typeof v.daily === 'object' && { daily: { topic: String(v.daily.topic || ''), day: String(v.daily.day || ''), ...(v.daily.by && { by: String(v.daily.by) }) } }),
   };
 };
 const toComment = (d: any, me?: string): AnnouncementComment => {
@@ -57,8 +58,10 @@ export async function getSettings(): Promise<AnnouncementSettings> {
 let listCache: { at: number; value: Announcement[] } | null = null;
 async function listAnnouncements() {
   if (!listCache || Date.now() - listCache.at > 15_000) {
-    const snap = await anns().orderBy('createdAt', 'desc').limit(LIST_LIMIT).get();
-    listCache = { at: Date.now(), value: sortAnnouncements(snap.docs.map(toAnn)) };
+    // Bài ghim lấy riêng: bài mới (kể cả bài tự đăng mỗi ngày) nhiều đến đâu cũng không đẩy bài ghim / khuyến mãi ra khỏi danh sách.
+    const [snap, pinned] = await Promise.all([anns().orderBy('createdAt', 'desc').limit(LIST_LIMIT).get(), anns().where('pinned', '==', true).limit(20).get()]);
+    const seen = new Set(snap.docs.map(d => d.id));
+    listCache = { at: Date.now(), value: sortAnnouncements([...snap.docs, ...pinned.docs.filter(d => !seen.has(d.id))].map(toAnn)) };
   }
   return listCache.value;
 }

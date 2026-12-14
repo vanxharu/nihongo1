@@ -54,6 +54,8 @@ export type Announcement = {
   myReaction?: ReactionId | null;
   /** Việc tự động khi đăng (chỉ admin thấy): đợt giảm giá VIP đã bật, hạn tự kết thúc, mail gửi học viên. */
   auto?: AnnouncementAutoInfo;
+  /** Bài tự đăng mỗi ngày: chủ đề, ngày đăng (giờ VN), AI hay bản soạn sẵn. */
+  daily?: { topic: string; day: string; by?: string };
 };
 export type AnnouncementAutoInfo = {
   templateId?: string;
@@ -109,9 +111,13 @@ export const reactionTotal = (counts: Partial<Record<ReactionId, number>>) => Ob
 export const topReactions = (counts: Partial<Record<ReactionId, number>>, n = 3) =>
   REACTIONS.filter(r => (counts[r.id] || 0) > 0).sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0)).slice(0, n);
 
-/** Ghim lên đầu, còn lại mới nhất trước. */
-export const sortAnnouncements = <T extends { pinned: boolean; createdAt: number }>(list: T[]) =>
-  [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
+/** Bài khuyến mãi đang chạy (ghim, chưa kết thúc): luôn đứng trên cùng, kể cả trên các bài ghim khác. */
+export const isLivePromo = (a: { pinned: boolean; kicker?: string; auto?: Pick<AnnouncementAutoInfo, 'templateId' | 'sale' | 'ended'> }) =>
+  a.pinned && !a.auto?.ended && (a.auto?.templateId === 'sale' || !!a.auto?.sale || a.kicker === 'ƯU ĐÃI');
+const rank = (a: Parameters<typeof isLivePromo>[0]) => isLivePromo(a) ? 2 : a.pinned ? 1 : 0;
+/** Khuyến mãi đang chạy lên đầu, rồi bài ghim, còn lại mới nhất trước (bài tự đăng mỗi ngày không ghim nên không đẩy được bài ghim). */
+export const sortAnnouncements = <T extends Parameters<typeof isLivePromo>[0] & { createdAt: number }>(list: T[]) =>
+  [...list].sort((a, b) => rank(b) - rank(a) || b.createdAt - a.createdAt);
 
 /** Thông báo sẽ hiện thành cửa sổ: mới nhất, bật popup, còn trong hạn và người này chưa xem. */
 export const popupKey = (a: Pick<Announcement, 'id' | 'popupAt'>) => `${a.id}@${a.popupAt}`;
