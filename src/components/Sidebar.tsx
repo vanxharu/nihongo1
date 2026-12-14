@@ -243,13 +243,12 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
             </div>
             <div className="flex items-center justify-between gap-2 whitespace-nowrap text-[10px] text-slate-500">
               <span className="truncate">Còn <b className="font-semibold text-slate-300 tabular-nums">{compactNumber(toNext)}</b> EXP lên Lv {lv.level + 1}</span>
-              <span className="font-semibold text-violet-300 tabular-nums">{lv.progressPercent}%</span>
+              <span className="sb-lv-pct font-semibold tabular-nums">{lv.progressPercent}%</span>
             </div>
 
             <div className="flex items-center justify-between gap-2">
               {userProfile?.uid ? <WalletChip compact yen={userProfile.coins} /> : <span />}
-              <div className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold text-violet-300"
-                style={{ background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.25)' }} title="Mục tiêu">
+              <div className="sb-lv-goal" title="Mục tiêu">
                 {userProfile?.studyTrack === 'business' ? 'Công sở' : userProfile?.targetLevel || 'N4'}
               </div>
             </div>
