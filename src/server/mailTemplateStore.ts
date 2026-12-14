@@ -57,7 +57,7 @@ export const sendTemplate = async (key: MailKey, user: Parameters<typeof sendTem
 export const SAMPLE_VARS: MailVars = {
   balance: '125.000 ₫', amount: '100.000 ₫', code: 'NH3F9A2C', due: 18, words: '勉強 · 約束 · 準備', streak: 12, days: 5, learned: 640, due_tomorrow: 22,
   plan: { vi: '1 năm', en: '1 year', ja: '1年' }, until: '09/12/2027', days_left: 3, time: '09/12/2026 19:30', device: 'Chrome · Android', ip: '113.161.0.1',
-  subject: 'Giảm 30% gói VIP năm', content: 'Chỉ trong tuần này, gói VIP 1 năm còn 105.000 ₫.\n\nNâng cấp ngay để học không giới hạn!',
+  subject: 'Giảm 30% gói VIP năm', button: 'Xem ngay', content: 'Chỉ trong tuần này, gói VIP 1 năm còn 105.000 ₫.\n\nNâng cấp ngay để học không giới hạn!',
   gifts: '- ¥200 vào ví\n- 7 ngày VIP\n- 🌸 Khung Sakura', message: '💌 Lời nhắn: Chúc cả lớp năm mới học vui!',
   percent: '10', sale_until: '23:59 10/12/2026', prices: '- VIP 1 tháng: 49.000 ₫ → **44.000 ₫**\n- VIP 6 tháng: 239.000 ₫ → **215.000 ₫**\n- VIP 1 năm: 399.000 ₫ → **359.000 ₫**\n- VIP Trọn đời: 999.000 ₫ → **899.000 ₫**',
 };

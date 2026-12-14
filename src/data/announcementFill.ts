@@ -21,6 +21,29 @@ export const hasTokens = (text: string) => /\{\{\w+/.test(text);
 /** Còn chỗ [ngoặc vuông] chưa điền (đăng tự động thì không đăng bài kiểu này). */
 export const unfilled = (text: string) => [...text.matchAll(/\[[^\]\n]{1,40}\]/g)].map(m => m[0]);
 
+// ---- Ô điền chỗ trống: mỗi [ngoặc vuông] thành một ô nhập riêng (số, ngày, giờ, chữ) ----
+export type HoleKind = 'number' | 'date' | 'time' | 'datetime' | 'text';
+/** Đoán kiểu ô theo chữ trong ngoặc: [30] → số, [ngày…] → lịch, [giờ…] → giờ, [giờ, ngày] → ngày giờ. */
+export function holeKind(hole: string): HoleKind {
+  const t = hole.replace(/^\[|\]$/g, '').trim().toLowerCase();
+  if (/^\d+([.,]\d+)?$/.test(t)) return 'number';
+  const day = /ngày/.test(t) && !/lễ/.test(t), hour = /giờ/.test(t);
+  if (day && hour) return 'datetime';
+  if (day) return 'date';
+  if (hour) return 'time';
+  return 'text';
+}
+/** Giá trị từ ô nhập (date: 2026-12-15, time: 23:59, datetime-local) → chữ hiện trong bài. */
+export function holeText(kind: HoleKind, raw: string): string {
+  const v = raw.trim();
+  const dmyOf = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}/${d.slice(0, 4)}`;
+  if (kind === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return dmyOf(v);
+  if (kind === 'datetime' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return `${v.slice(11, 16)} ${dmyOf(v)}`;
+  return v;
+}
+/** Thay mọi chỗ [hole] trong chữ bằng value. */
+export const fillHole = (text: string, hole: string, value: string) => text.split(hole).join(value);
+
 // ---- Ngày tháng theo giờ Việt Nam ----
 const DAY = 86_400_000;
 /** Ngày giờ "giả UTC" của giờ Việt Nam: đọc bằng getUTC*. */

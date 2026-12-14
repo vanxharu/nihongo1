@@ -7,7 +7,7 @@ export const VARIANTS = 7;
 type N = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type MailKey = 'welcome' | `remind_${N}` | `nag_${N}` | 'streak' | 'streak_up' | 'daily_hello' | 'skipped' | 'streak_lost' | 'absent' | 'weekly' | 'winback' | 'login' | 'password' | 'promo' | 'vip_sale'
   | 'sale_start' | 'sale_ending' | 'coupon_low'
-  | 'vip_soon' | 'vip_today' | 'vip_expired' | 'vip_activated' | 'topup' | 'topup_rejected' | 'gift';
+  | 'vip_soon' | 'vip_today' | 'vip_expired' | 'vip_activated' | 'topup' | 'topup_rejected' | 'gift' | 'announcement';
 export type MailTemplate = {
   langs: Lang[];               // ngôn ngữ gửi, theo thứ tự; nhiều ngôn ngữ = một mail nhiều khối
   mode: 'text' | 'html';       // text = khung cố định; html = admin tự viết toàn bộ HTML
@@ -15,7 +15,7 @@ export type MailTemplate = {
   html?: { subject: string; html: string };
   enabled?: boolean;           // false = không gửi loại mail này
 };
-type Def = { label: string; group: 'Nhắc học 20h' | 'Nhắc học 22h' | 'Học tập' | 'Tài khoản' | 'Ví & VIP' | 'Khuyến mãi'; path?: string; vars: string[]; text: Record<Lang, MailText>; pose?: string };
+type Def = { label: string; group: 'Nhắc học 20h' | 'Nhắc học 22h' | 'Học tập' | 'Tài khoản' | 'Ví & VIP' | 'Khuyến mãi' | 'Thông báo'; path?: string; vars: string[]; text: Record<Lang, MailText>; pose?: string };
 
 const COMMON = ['user', 'email', 'app_url'];
 export const MAIL_VARS: Record<string, string> = {
@@ -26,6 +26,7 @@ export const MAIL_VARS: Record<string, string> = {
   percent: 'Phần trăm giảm giá VIP', sale_until: 'Hạn giảm giá (giờ VN)', prices: 'Bảng giá VIP sau giảm', time_left: 'Thời gian còn lại của đợt giảm giá',
   coupon: 'Mã coupon', offer: 'Ưu đãi của mã coupon', left: 'Số suất coupon còn lại', coupon_until: 'Hạn dùng mã coupon',
   gifts: 'Danh sách quà (mỗi món một dòng)', message: 'Lời nhắn của admin khi tặng quà',
+  button: 'Chữ trên nút (mail thông báo)',
 };
 
 type T = Record<Lang, MailText>;
@@ -203,19 +204,23 @@ export const MAIL_DEFS: Record<MailKey, Def> = {
     vi: { subject: '🎁 {user} ơi, Poko gửi quà cho bạn nè', title: 'Bạn vừa nhận quà từ Poko!', cta: 'Mở app xem quà', body: 'Chào {user}, Poko vừa bỏ vào tài khoản của bạn:\n\n{gifts}\n\n{message}\n\nQuà đã được cộng sẵn, không cần làm gì thêm. Số dư ví hiện tại: **{balance}**. Học vui nha!' },
     en: { subject: '🎁 {user}, Poko sent you a gift', title: 'You just got a gift from Poko!', cta: 'Open the app', body: 'Hi {user}, Poko just added to your account:\n\n{gifts}\n\n{message}\n\nEverything is already credited, nothing else to do. Wallet balance: **{balance}**. Enjoy!' },
     ja: { subject: '🎁 {user}さん、ポコからプレゼントです', title: 'ポコからプレゼントが届きました！', cta: 'アプリで確認', body: '{user}さん、ポコがアカウントに追加しました：\n\n{gifts}\n\n{message}\n\nすでに反映済みなので、何もする必要はありません。残高：**{balance}**。楽しく学びましょう！' } } },
+  announcement: { label: 'Thông báo mới (khi admin đăng thông báo)', group: 'Thông báo', path: '/', vars: [...COMMON, 'subject', 'content', 'button'], text: {
+    vi: { subject: '{subject}', title: '{subject}', cta: '{button}', body: 'Chào {user},\n\n{content}' },
+    en: { subject: '{subject}', title: '{subject}', cta: 'Open PokoNihongo', body: 'Hi {user},\n\n{content}' },
+    ja: { subject: '{subject}', title: '{subject}', cta: 'アプリを開く', body: '{user}さん\n\n{content}' } } },
 };
 export const MAIL_KEYS = Object.keys(MAIL_DEFS) as MailKey[];
 // Sticker Poko (PNG cắt từ bộ sticker, public/mail/poko) hợp với tâm trạng từng mail.
 const POSE: Record<string, string> = {
   welcome: 'hero', streak_up: 'yatta', daily_hello: 'music', remind: 'ganbaru', nag: 'ikuzo', streak: 'eh', streak_lost: 'muri', skipped: 'flat', absent: 'question', winback: 'back', weekly: 'reading',
-  login: 'eh', password: 'question', promo: 'fish', vip_sale: 'yatta', sale_start: 'yatta', sale_ending: 'ikuzo', coupon_low: 'eh', vip_soon: 'eh', vip_today: 'muri', vip_expired: 'flat', vip_activated: 'yatta', topup: 'fish', topup_rejected: 'muri', gift: 'yatta',
+  login: 'eh', password: 'question', promo: 'fish', vip_sale: 'yatta', sale_start: 'yatta', sale_ending: 'ikuzo', coupon_low: 'eh', vip_soon: 'eh', vip_today: 'muri', vip_expired: 'flat', vip_activated: 'yatta', topup: 'fish', topup_rejected: 'muri', gift: 'yatta', announcement: 'hero',
 };
 for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split('_')[0]];
 /** Mẫu admin gửi ngay được: số liệu lấy từ hồ sơ học viên. Mail giao dịch / bảo mật cần sự kiện thật; khuyến mãi có trang riêng. */
-export const SEND_NOW_KEYS = MAIL_KEYS.filter(k => !['login', 'password', 'topup', 'topup_rejected', 'vip_activated', 'promo', 'gift'].includes(k));
+export const SEND_NOW_KEYS = MAIL_KEYS.filter(k => !['login', 'password', 'topup', 'topup_rejected', 'vip_activated', 'promo', 'gift', 'announcement'].includes(k));
 export const defaultTemplate = (key: MailKey): MailTemplate => ({ langs: ['vi'], mode: 'text', text: MAIL_DEFS[key].text, enabled: true });
 /** Mail học tập / khuyến mãi tôn trọng "huỷ nhận mail"; mail tài khoản, ví, VIP luôn gửi. */
-export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'streak_up', 'daily_hello', 'skipped', 'streak_lost', 'absent', 'weekly', 'winback', 'promo', 'vip_sale', 'sale_start', 'sale_ending', 'coupon_low'];
+export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'streak_up', 'daily_hello', 'skipped', 'streak_lost', 'absent', 'weekly', 'winback', 'promo', 'vip_sale', 'sale_start', 'sale_ending', 'coupon_low', 'announcement'];
 
 // ---- Dựng mail (dùng chung server gửi thật và trang admin xem trước) ----
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -240,13 +245,14 @@ export type RenderCtx = { appUrl: string; path?: string; unsubscribeUrl?: string
 
 // Khung "Thư của Poko": sticker Poko (cắt từ bộ sticker, public/mail/poko), thẻ số liệu, việc hôm nay, từ của ngày.
 const INK = '#262a4f', RED = '#e5383b', YELLOW = '#ffc83d', CREAM = '#fff8ec', SOFT = '#eef0fa';
-const KICK_BG: Record<Def['group'], string> = { 'Nhắc học 20h': RED, 'Nhắc học 22h': RED, 'Học tập': INK, 'Tài khoản': SOFT, 'Ví & VIP': YELLOW, 'Khuyến mãi': RED };
-const KICK_FG: Record<Def['group'], string> = { 'Nhắc học 20h': '#ffffff', 'Nhắc học 22h': '#ffffff', 'Học tập': '#ffffff', 'Tài khoản': INK, 'Ví & VIP': INK, 'Khuyến mãi': '#ffffff' };
+const KICK_BG: Record<Def['group'], string> = { 'Nhắc học 20h': RED, 'Nhắc học 22h': RED, 'Học tập': INK, 'Tài khoản': SOFT, 'Ví & VIP': YELLOW, 'Khuyến mãi': RED, 'Thông báo': INK };
+const KICK_FG: Record<Def['group'], string> = { 'Nhắc học 20h': '#ffffff', 'Nhắc học 22h': '#ffffff', 'Học tập': '#ffffff', 'Tài khoản': INK, 'Ví & VIP': INK, 'Khuyến mãi': '#ffffff', 'Thông báo': '#ffffff' };
 const L = <V,>(vi: V, en: V, ja: V): Record<Lang, V> => ({ vi, en, ja });
 const KICKER: Record<Def['group'], Record<Lang, string>> = {
   'Nhắc học 20h': L('NHẮC HỌC', 'STUDY REMINDER', '学習リマインダー'), 'Nhắc học 22h': L('NHẮC LẦN 2', 'SECOND REMINDER', '2回目のお知らせ'),
   'Học tập': L('HỌC TẬP', 'YOUR PROGRESS', '学習状況'), 'Tài khoản': L('TÀI KHOẢN', 'ACCOUNT', 'アカウント'),
   'Ví & VIP': L('VÍ & VIP', 'WALLET & VIP', 'ウォレット・VIP'), 'Khuyến mãi': L('ƯU ĐÃI', 'SPECIAL OFFER', 'キャンペーン'),
+  'Thông báo': L('THÔNG BÁO', 'ANNOUNCEMENT', 'お知らせ'),
 };
 const STAT: Record<string, [string, Record<Lang, string>]> = {
   streak: ['🔥', L('Chuỗi hiện tại', 'Current streak', '連続学習')], due: ['🃏', L('Thẻ cần ôn', 'Cards due', '復習カード')],

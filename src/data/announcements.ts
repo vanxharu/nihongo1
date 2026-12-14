@@ -52,6 +52,18 @@ export type Announcement = {
   commentCount: number;
   /** Chỉ có khi người hỏi đã đăng nhập. */
   myReaction?: ReactionId | null;
+  /** Việc tự động khi đăng (chỉ admin thấy): đợt giảm giá VIP đã bật, hạn tự kết thúc, mail gửi học viên. */
+  auto?: AnnouncementAutoInfo;
+};
+export type AnnouncementAutoInfo = {
+  templateId?: string;
+  sale?: { percent: number; until: string };
+  /** Tới lúc này thì tự bỏ ghim, tắt cửa sổ, thêm "(Đã kết thúc)". */
+  endsAt?: string;
+  ended?: boolean;
+  /** Mail gửi học viên: running = còn người chưa gửi (cron chạy tiếp), done = xong; sale = mail mở bán / đếm ngược của đợt giảm giá. */
+  mail?: 'running' | 'done' | 'sale';
+  mailSent?: number;
 };
 
 export type AnnouncementComment = {
@@ -65,8 +77,9 @@ export type AnnouncementComment = {
   mine?: boolean;
 };
 
-export type AnnouncementSettings = { notifyComments: boolean; commentsEnabled: boolean };
-export const DEFAULT_ANNOUNCEMENT_SETTINGS: AnnouncementSettings = { notifyComments: true, commentsEnabled: true };
+/** autoHonor: chốt top tuần/tháng xong thì tự đăng bài Vinh danh (bỏ qua nếu đã có lịch Vinh danh cho bảng đó). */
+export type AnnouncementSettings = { notifyComments: boolean; commentsEnabled: boolean; autoHonor: boolean };
+export const DEFAULT_ANNOUNCEMENT_SETTINGS: AnnouncementSettings = { notifyComments: true, commentsEnabled: true, autoHonor: true };
 
 /** Làm sạch chữ nhập: bỏ ký tự điều khiển, gộp dòng trống, cắt độ dài. */
 export function cleanText(v: unknown, max: number): string {

@@ -58,14 +58,15 @@ export function timeLeftText(ms: number): Record<'vi' | 'en' | 'ja', string> {
 export function dueTriggers(settings: PromoMailSettings, sale: VipSale | undefined, list: Coupon[], finished: Record<string, unknown>, now = new Date()): PromoTrigger[] {
   const out: PromoTrigger[] = [];
   const s = activeSale(sale, now);
-  if (s) {
+  // Đợt bật kèm thông báo có thể tắt mail riêng (mail: false), hoặc bắt gửi mail mở bán dù cài đặt chung tắt (mail: true).
+  if (s && s.mail !== false) {
     const sid = `sale_${Date.parse(s.until)}`, left = Date.parse(s.until) - now.getTime();
     const hourIds = settings.saleHours.map(h => ({ h, id: `${sid}_h${h}` }));
     const passed = hourIds.filter(x => left <= x.h * 3_600_000).map(x => x.id); // các mốc đếm ngược đã tới
     const base = { ...saleMailVars(s), sale_until: vnTime(s.until) };
     const startId = `${sid}_start`;
     if (left < 30 * 60_000) { /* sắp hết giờ: mail tới nơi thì đợt đã đóng */ }
-    else if (settings.saleStart && !finished[startId]) {
+    else if ((settings.saleStart || s.mail === true) && !finished[startId]) {
       out.push({ id: startId, key: 'sale_start', label: MAIL_DEFS.sale_start.label, vars: base, done: passed });
     } else {
       // Chỉ gửi mốc gần nhất đã tới (bỏ qua các mốc xa hơn đã lỡ), và chưa gửi đợt nào cho mốc này.
@@ -106,8 +107,8 @@ async function claimRun(): Promise<Record<string, unknown> | null> {
 /** Gửi các đợt đến hạn trong thời gian còn lại; báo Telegram mỗi đợt có gửi. Trả tóm tắt cho /api/cron/tick. */
 export async function runPromoMail(deadline: number): Promise<Record<string, string>> {
   const settings = await getPromoSettings();
-  if (!settings.saleStart && !settings.saleHours.length && !settings.coupon) return {};
   const [sale, couponSnap] = await Promise.all([getVipSale(), settings.coupon ? coupons().where('announce', '==', true).get() : null]);
+  if (!settings.saleStart && !settings.saleHours.length && !settings.coupon && sale?.mail !== true) return {};
   const peek = (await runsDoc().get()).data()?.done || {};
   if (!dueTriggers(settings, sale, couponSnap?.docs.map(d => d.data() as Coupon) || [], peek).length) return {};
   const finished = await claimRun();

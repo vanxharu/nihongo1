@@ -13,6 +13,7 @@ import { notifyAdmin, userLines, MailBatch, notifyMailBatch } from './telegram';
 import { resumeGiftJobs } from './gifts';
 import { runPromoMail } from './promoMail';
 import { runAnnouncementSchedules } from './announcementSchedules';
+import { runAnnouncementAuto, postHonorAfterSettle } from './announcementAuto';
 
 // Mail theo sự kiện (chào mừng, đăng nhập lạ, đổi mật khẩu), lịch gửi hằng ngày (cron Vercel) và hạn mức AI miễn phí.
 const users = () => firebaseDb().collection('app_users');
@@ -383,7 +384,7 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     const jobs = [...new Set([...dueJobs(await getMailSchedule(), new Date()), ...(await pendingJobs(day))])];
     const out: Record<string, unknown> = {};
     // Phát thưởng top tuần/tháng vừa kết thúc (chỉ chạy thật một lần mỗi kỳ).
-    try { const settled = await settleLeaderboardRewards(); if (settled.length) { out.leaderboard = settled.map(p => p.id); await notifyAdmin('🏆 Đã phát thưởng bảng xếp hạng', settledLines(settled)); } }
+    try { const settled = await settleLeaderboardRewards(); if (settled.length) { out.leaderboard = settled.map(p => p.id); await notifyAdmin('🏆 Đã phát thưởng bảng xếp hạng', settledLines(settled)); await postHonorAfterSettle(settled).catch(e => console.error('[auto honor]', e?.message || e)); } }
     catch (e: any) { out.leaderboard = { error: String(e?.message || e).slice(0, 120) }; }
     // Thông báo định kỳ (vinh danh top, khuyến mãi hàng tháng…): sau khi chốt thưởng để điền đúng top kỳ vừa xong, trước mail khuyến mãi.
     try { const a = await runAnnouncementSchedules(); if (Object.keys(a).length) out.announcements = a; }
@@ -408,6 +409,9 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     // Mail khuyến mãi tự động (mở đợt giảm giá, đếm ngược, coupon sắp hết suất): tự báo Telegram riêng từng đợt.
     try { const p = await runPromoMail(deadline); if (Object.keys(p).length) out.promo = p; }
     catch (e: any) { out.promo = { error: String(e?.message || e).slice(0, 120) }; }
+    // Việc tự động của thông báo: bài tới giờ kết thúc (hết đợt giảm giá, hết sự kiện) tự bỏ ghim; mail "Thông báo mới" còn dở thì gửi tiếp.
+    try { const a = await runAnnouncementAuto(deadline); if (Object.keys(a).length) out.announcementAuto = a; }
+    catch (e: any) { out.announcementAuto = { error: String(e?.message || e).slice(0, 120) }; }
     // Một tin Telegram cho cả khung giờ, chỉ khi có đợt thật sự chạy (cron gọi mỗi phút không báo lặp).
     if (ran.length) await notifyMailBatch(`📬 Mail tự động khung ${(h + 7) % 24}h (giờ VN)`, { 'Đợt': ran.join(', '), ...crashed, ...(left && { 'Còn lại': 'sẽ gửi tiếp ở lượt cron kế tiếp' }) }, batch);
     res.json({ success: true, jobs, ...out });

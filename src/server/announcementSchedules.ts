@@ -11,6 +11,7 @@ import { vnDate, addDays } from '../utils/streak';
 import { activeSale, saleUntilText, type VipSale } from '../data/vip';
 import type { Coupon } from '../data/coupon';
 import { CHANGELOG } from '../data/changelog';
+import { endedTitle } from '../data/announcementAuto';
 import { ANNOUNCEMENT_TEMPLATES } from '../data/announcementTemplates';
 import {
   type FillVars, type ScheduleRule, cleanRule, dateVars, saleFillVars, describeRule, dm, dueNow, fillTokens, nextRun, unfilled, vnClock, ymd, windowEnd,
@@ -60,6 +61,8 @@ export async function announcementVars(opts: { board?: Board; sale?: VipSale; no
 type Schedule = {
   id: string; templateId: string; rule: ScheduleRule; board?: Board; percent?: number; post: Record<string, any>; on: boolean;
   lastRun?: string; lastPostId?: string; saleUntil?: string; ended?: boolean; createdAt?: number;
+  /** Gửi mail cho học viên mỗi lần đăng (khuyến mãi: mail mở bán / đếm ngược; mẫu khác: mail "Thông báo mới"). Mặc định: có với lịch khuyến mãi. */
+  mail?: boolean;
 };
 const toSchedule = (d: any): Schedule => ({ id: d.id, ...d.data() });
 const templateName = (id: string) => ANNOUNCEMENT_TEMPLATES.find(t => t.id === id)?.name || 'Thông báo';
@@ -81,7 +84,7 @@ export async function runAnnouncementSchedules(now = new Date()): Promise<Record
     if (s.lastPostId && s.saleUntil && !s.ended && Date.parse(s.saleUntil) <= now.getTime()) {
       try {
         const ref = firebaseDb().collection('announcements').doc(s.lastPostId), doc = await ref.get();
-        if (doc.exists) await ref.update({ pinned: false, popup: false, title: `(Đã kết thúc) ${String(doc.data()?.title || '')}`.slice(0, 120), updatedAt: Date.now() });
+        if (doc.exists && !doc.data()?.auto?.ended) await ref.update({ pinned: false, popup: false, title: endedTitle(String(doc.data()?.title || ''), s.templateId), 'auto.ended': true, updatedAt: Date.now() });
         await schedules().doc(s.id).update({ ended: true });
         dropAnnouncementCache();
         out[s.id] = 'hết đợt: đã bỏ ghim';
@@ -117,8 +120,12 @@ export async function runAnnouncementSchedules(now = new Date()): Promise<Record
         await notifyAdmin('⚠️ Lịch thông báo không đăng', { 'Lịch': label, 'Thiếu số liệu': r.missing.join(', ') }).catch(() => {});
         continue;
       }
-      if (sale) await setVipSale({ ...sale, by: 'lịch khuyến mãi' });
+      const mail = s.mail ?? !!sale;
+      if (sale) await setVipSale({ ...sale, by: 'lịch khuyến mãi', mail });
       const id = await postAnnouncement({ ...s.post, title: r.title, body: r.body }, 'lịch tự động');
+      // Liên kết bài với đợt giảm giá (xoá bài thì tắt đợt) và mail: mẫu thường gửi mail "Thông báo mới" (cron gửi ngay sau đó).
+      if (sale) await setVipSale({ ...sale, by: 'lịch khuyến mãi', mail, announcementId: id });
+      await firebaseDb().collection('announcements').doc(id).update({ auto: { templateId: s.templateId, ...(sale && { sale }), ...(mail && { mail: sale ? 'sale' : 'running', mailSent: 0 }) } });
       await ref.update({ lastPostId: id, ...(sale ? { saleUntil: sale.until, ended: false } : {}) });
       out[s.id] = `đã đăng ${id}`;
       await notifyAdmin('📢 Đã tự đăng thông báo', { 'Lịch': label, 'Tiêu đề': r.title, ...(sale && { 'Giảm giá': `${sale.percent}% đến ${saleUntilText(sale.until)} (mail tự gửi)` }) }).catch(() => {});
@@ -162,6 +169,7 @@ export function registerAnnouncementSchedules(app: Express) {
     const row = {
       templateId: String(b.templateId || '').slice(0, 40), rule, board: b.board === 'month' ? 'month' : 'week', percent,
       post: { ...parsed.value, boostTotal: Math.max(0, Math.round(Number(b.post?.boostTotal) || 0)) }, on: b.on !== false,
+      mail: b.mail === undefined ? !!percent : b.mail === true,
     };
     try {
       if (typeof b.id === 'string' && b.id) await schedules().doc(b.id).set(row, { merge: true });
