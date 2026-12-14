@@ -98,3 +98,5 @@ html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).hover\:bg-\[\#
 html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).ring-white{--tw-ring-color:var(--ui-surface)!important}
 html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).poko-ink{color:#fff!important}
 html[data-theme=dark] #app-root-container :is(.poko-feed,.poko-feed *).poko-ink{background-color:var(--ui-primary)!important;color:var(--ui-on-primary)!important}
+/* Cửa sổ thông báo nổi giữ giao diện thư Poko (thẻ trắng): nút mực và nút đóng luôn chữ trắng, kể cả nền sáng. */
+html[data-theme] #app-root-container .poko-popup :is(.poko-ink,.poko-close){color:#fff!important}

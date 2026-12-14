@@ -50,10 +50,13 @@ export default function AnnouncementPopup() {
           <motion.div role="dialog" aria-modal="true" aria-labelledby="ann-popup-title"
             initial={{ opacity: 0, y: 24, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 24, scale: 0.95 }}
             onClick={e => e.stopPropagation()}
-            className="relative w-full max-w-[440px] max-h-[88vh] overflow-y-auto rounded-[30px] bg-[#fff8ec] p-2.5 shadow-2xl">
-            <button type="button" aria-label="Đóng thông báo" onClick={close} className="absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-[#262a4f] text-white flex items-center justify-center hover:bg-[#e5383b] cursor-pointer"><X className="w-4 h-4" /></button>
-            <PokoLetter a={a} onGo={close} meta={`Thông báo mới · ${timeAgo(a.createdAt)}`} footer={
-              <div className="mt-4">
+            // Style inline để thắng luật chung cho hộp thoại trong responsive.css (ép max-width:100%, làm cửa sổ trải hết màn hình).
+            style={{ maxWidth: 'min(460px, 100%)', maxHeight: 'min(820px, calc(100dvh - 2rem))' }}
+            className="poko-popup relative w-full flex flex-col overflow-hidden rounded-[30px] bg-[#fff8ec] shadow-2xl">
+            <button type="button" aria-label="Đóng thông báo" onClick={close} className="poko-close absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-[#262a4f] text-white flex items-center justify-center hover:bg-[#e5383b] cursor-pointer"><X className="w-4 h-4" /></button>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 pb-0">
+            <PokoLetter compact a={a} onGo={close} meta={`Thông báo mới · ${timeAgo(a.createdAt)}`} footer={
+              <div className="mt-3">
                 <ReactionSummary a={a} onComments={openComments} />
                 <div className="flex border-t-2 border-dashed border-[#f1e3d0] pt-1">
                   <ReactionButton a={a} onChange={p => setA(x => x && { ...x, ...p })} />
@@ -64,7 +67,8 @@ export default function AnnouncementPopup() {
                 </div>
               </div>
             } />
-            <p className="text-center text-[11px] text-[#8a8fa8] pt-2 pb-0.5">Học tiếng Nhật mỗi ngày 🐧</p>
+            </div>
+            <p className="shrink-0 text-center text-[11px] text-[#8a8fa8] py-2">Học tiếng Nhật mỗi ngày 🐧</p>
           </motion.div>
         </motion.div>
       )}
