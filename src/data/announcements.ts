@@ -77,6 +77,10 @@ export type AnnouncementComment = {
   at: number;
   isAdmin?: boolean;
   mine?: boolean;
+  /** Trả lời: id bình luận gốc (một tầng), bình luận được trả lời và tên người viết nó. */
+  parentId?: string;
+  replyToId?: string;
+  replyToName?: string;
 };
 
 /** autoHonor: chốt top tuần/tháng xong thì tự đăng bài Vinh danh (bỏ qua nếu đã có lịch Vinh danh cho bảng đó). */
@@ -153,3 +157,13 @@ export const addCounts = (a: Partial<Record<ReactionId, number>>, b?: Partial<Re
   for (const [k, v] of Object.entries(b || {}) as [ReactionId, number][]) out[k] = (Number(out[k]) || 0) + (Number(v) || 0);
   return out;
 };
+
+/** Bản rút gọn: đóng **đậm** nếu bị cắt giữa chừng, để không lộ dấu **. */
+export function excerpt(text: string, max: number) {
+  let cut = text.slice(0, max).trimEnd();
+  if ((cut.match(/\*\*/g) || []).length % 2) {
+    cut = cut.replace(/\*+$/, '').trimEnd();
+    if ((cut.match(/\*\*/g) || []).length % 2) cut += '**';
+  }
+  return `${cut}…`;
+}

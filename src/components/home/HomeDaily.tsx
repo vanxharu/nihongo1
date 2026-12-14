@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import type { UserProfile } from '../../types';
 import { auth } from '../../lib/firebase';
+import NotificationBell from '../NotificationBell';
 import { vnDate } from '../../utils/streak';
 import { callName } from '../../utils/callName';
 import { speakJapanese } from '../../utils/audio';
@@ -25,10 +26,12 @@ export function HomeGreeting({ userProfile }: { userProfile: UserProfile }) {
   return (
     <section className={`${card} flex items-center gap-3 sm:gap-4`} aria-label="Lời chào">
       <img src="/mascot/poko/ganbaru.webp" alt="" width={56} height={56} className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 object-contain" />
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <h1 className="text-base sm:text-lg font-black text-white">Chào {part}{name ? `, ${name}` : ''}! 👋</h1>
         <p className="text-xs text-slate-400 mt-0.5">{note}</p>
       </div>
+      {/* Máy tính có chuông ở thanh trên; điện thoại không có thanh trên nên đặt chuông ở đây. */}
+      <NotificationBell className="xl:hidden self-start shrink-0" />
     </section>
   );
 }

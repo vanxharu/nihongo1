@@ -25,6 +25,7 @@ import UserAvatar from './UserAvatar';
 import { getPlayerLevelInfo } from '../utils/xpSystem';
 import { BRAND_NAME } from '../constants/brand';
 import ThemeToggle from './ThemeToggle';
+import NotificationBell from './NotificationBell';
 import { ScreenRecorderButton } from './ScreenRecorder';
 
 import { useEscape } from '../hooks/useEscape';
@@ -250,6 +251,7 @@ export default function Header({
       <div id="header-actions" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <ScreenRecorderButton />
         <ThemeToggle />
+        <NotificationBell />
         {/* User profile button / Login button */}
         {(authStatus === 'AUTH_INITIALIZING' || loading) ? (
           <div 

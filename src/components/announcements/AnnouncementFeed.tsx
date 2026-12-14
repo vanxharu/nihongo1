@@ -16,6 +16,7 @@ export default function AnnouncementFeed({ showEmpty }: { showEmpty?: boolean } 
   const [shown, setShown] = useState(FIRST);
   const [params, setParams] = useSearchParams();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [focusComment, setFocusComment] = useState<string | undefined>();
 
   useEffect(() => {
     let live = true;
@@ -24,6 +25,7 @@ export default function AnnouncementFeed({ showEmpty }: { showEmpty?: boolean } 
   }, [user?.uid]);
 
   // Cửa sổ thông báo bấm "Bình luận" → /?thongbao=<id>: mở bài đó, bật bình luận, cuộn tới.
+  // Chuông thông báo → /?thongbao=<id>&binhluan=<cid>: mở bài và cuộn tới bình luận đó.
   const target = params.get('thongbao');
   useEffect(() => {
     if (!target || !list) return;
@@ -31,9 +33,11 @@ export default function AnnouncementFeed({ showEmpty }: { showEmpty?: boolean } 
     if (i >= 0) {
       setShown(s => Math.max(s, i + 1));
       setOpenId(target);
+      setFocusComment(params.get('binhluan') || undefined);
       window.setTimeout(() => document.getElementById(`ann-${target}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
     }
     params.delete('thongbao');
+    params.delete('binhluan');
     setParams(params, { replace: true });
   }, [target, list]);
 
@@ -61,7 +65,7 @@ export default function AnnouncementFeed({ showEmpty }: { showEmpty?: boolean } 
         <h2 id="home-announcements-title" className="text-sm font-bold text-white">Bảng tin</h2>
       </div>
       {list.slice(0, shown).map(a => (
-        <AnnouncementPost key={a.id + (openId === a.id ? ':open' : '')} a={a} commentsEnabled={commentsEnabled} defaultOpen={openId === a.id} onChange={p => patch(a.id, p)} />
+        <AnnouncementPost key={a.id + (openId === a.id ? ':open' : '')} a={a} commentsEnabled={commentsEnabled} defaultOpen={openId === a.id} focusComment={openId === a.id ? focusComment : undefined} onChange={p => patch(a.id, p)} />
       ))}
       {list.length > shown && (
         <button type="button" onClick={() => setShown(s => s + MORE)}

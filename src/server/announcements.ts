@@ -7,6 +7,7 @@ import { notifyAdmin } from './telegram';
 import { applyAuto, onAnnouncementDeleted } from './announcementAuto';
 import { onMaintenanceAnnouncementDeleted } from './maintenance';
 import { unlinkChallengeAnnouncement } from './challenges';
+import { pushNotification } from './userNotifications';
 import { cleanAuto, hasAuto } from '../data/announcementAuto';
 import {
   type Announcement, type AnnouncementComment, type AnnouncementSettings, type ReactionId,
@@ -41,7 +42,8 @@ const toAnn = (d: any): Announcement => {
 };
 const toComment = (d: any, me?: string): AnnouncementComment => {
   const v = d.data() || {};
-  return { id: d.id, name: String(v.name || 'Học viên'), ...(v.avatar && { avatar: String(v.avatar) }), text: String(v.text || ''), at: Number(v.at) || 0, ...(v.isAdmin && { isAdmin: true }), ...(me && v.uid === me && { mine: true }) };
+  return { id: d.id, name: String(v.name || 'Học viên'), ...(v.avatar && { avatar: String(v.avatar) }), text: String(v.text || ''), at: Number(v.at) || 0, ...(v.isAdmin && { isAdmin: true }),
+    ...(v.parentId && { parentId: String(v.parentId) }), ...(v.replyToId && { replyToId: String(v.replyToId), replyToName: String(v.replyToName || '') }), ...(me && v.uid === me && { mine: true }) };
 };
 
 /** Học viên thấy số cảm xúc đã cộng phần admin thêm, không thấy riêng phần thêm. */
@@ -185,7 +187,13 @@ export function registerAnnouncements(app: Express) {
       const ref = anns().doc(id);
       const doc = await ref.get();
       if (!doc.exists) return fail(res, 404, 'Thông báo không còn nữa.');
-      const row = { uid: u.uid, name: displayName(u), avatar: commentAvatar(u), text, at: Date.now(), isAdmin };
+      // Trả lời: gắn vào bình luận gốc (một tầng như Facebook), nhớ người được trả lời để báo cho họ.
+      const replyId = typeof req.body?.replyTo === 'string' ? req.body.replyTo.slice(0, 128) : '';
+      const parent = replyId ? await ref.collection('comments').doc(replyId).get() : null;
+      if (replyId && !parent?.exists) return fail(res, 404, 'Bình luận bạn trả lời không còn nữa.');
+      const pv = parent?.data() || {};
+      const reply = parent ? { parentId: String(pv.parentId || parent.id), replyToId: parent.id, replyToUid: String(pv.uid || ''), replyToName: String(pv.name || 'Học viên') } : {};
+      const row = { uid: u.uid, name: displayName(u), avatar: commentAvatar(u), text, at: Date.now(), isAdmin, ...reply };
       const cRef = ref.collection('comments').doc();
       const batch = firebaseDb().batch();
       batch.set(cRef, row);
@@ -194,6 +202,12 @@ export function registerAnnouncements(app: Express) {
       dropCache();
       if (s.notifyComments && !isAdmin) {
         void notifyAdmin('💬 Bình luận mới ở thông báo', { 'Thông báo': toAnn(doc).title, 'Học viên': row.name, Email: u.email || '', 'Nội dung': text.slice(0, 500) }, { 'Xoá / trả lời': 'Quản trị → Thông báo' }).catch(() => {});
+      }
+      if ('replyToUid' in reply && reply.replyToUid && reply.replyToUid !== u.uid) {
+        void pushNotification(reply.replyToUid, {
+          type: 'comment_reply', annId: id, annTitle: toAnn(doc).title, commentId: cRef.id,
+          fromName: row.name, ...(row.avatar && { fromAvatar: row.avatar }), ...(isAdmin && { fromAdmin: true }), text: text.slice(0, 200), at: row.at,
+        });
       }
       res.json({ success: true, comment: toComment({ id: cRef.id, data: () => row }, u.uid) });
     } catch (e) { console.error('[announcements comment]', e); fail(res, 503, 'Không gửi được bình luận.'); }
