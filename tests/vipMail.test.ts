@@ -115,12 +115,19 @@ test('userMailVars: số thật của từng học viên cho nút Gửi ngay', (
   assert.equal(userMailVars('weekly', u, 170, () => undefined, now).days, 3);
 });
 
-test('planDaily dawn: hôm qua không học thì 6h sáng nhận mail gắt, một lần', () => {
-  const now = new Date('2026-12-11T23:30:00Z'); // 6h30 sáng 12/12 giờ VN
-  assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-11'] }, now, 'dawn').learning, 'skipped');
-  assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-11'], mailLog: { skipped: '2026-12-11' } }, now, 'dawn').learning, undefined);
-  assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-10'] }, now, 'dawn').learning, undefined); // nghỉ 2 ngày: mail mất chuỗi lúc 9h
-  assert.notEqual(planDaily({ email: 'a@b.c', studyDays: ['2026-12-11'] }, now).learning, 'skipped'); // không truyền slot: không có mail 6h
+test('planDaily dawn: cả ngày hôm qua không học thì 6h sáng nhận mail gắt, một lần', () => {
+  const now = new Date('2026-12-11T23:30:00Z'); // 6h30 sáng 12/12 giờ VN, hôm qua = 11/12
+  const u = { email: 'a@b.c', studyDays: ['2026-12-10'] }; // học 10/12, bỏ 11/12
+  assert.equal(planDaily(u, now, 'dawn').learning, 'skipped');
+  assert.equal(planDaily({ ...u, mailLog: { skipped: '2026-12-10' } }, now, 'dawn').learning, undefined);
+  // Hôm qua có học (dù sáng nay chưa học) thì không được nhận mail "hôm qua trốn học".
+  assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-11'] }, now, 'dawn').learning, undefined);
+  // Chuỗi ≥ 2 ngày vừa đứt: 9h có mail mất chuỗi, 6h không gửi thêm.
+  assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-09', '2026-12-10'] }, now, 'dawn').learning, undefined);
+  assert.equal(planDaily({ email: 'a@b.c', studyDays: ['2026-12-09'] }, now, 'dawn').learning, undefined); // nghỉ 2 ngày: mail vắng mặt
+  assert.notEqual(planDaily(u, now).learning, 'skipped'); // không truyền slot: không có mail 6h
+  // Chỉ mở app (không có EXP) vẫn tính là không học.
+  assert.equal(planDaily({ ...u, lastSeenAt: '2026-12-11T13:00:00Z' }, now, 'dawn').learning, 'skipped');
 });
 
 test('giờ gửi mail do admin chỉnh: dueJobs theo giờ VN, cleanSchedule chặn giá trị sai', async () => {
