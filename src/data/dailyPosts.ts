@@ -228,36 +228,46 @@ export function topicsForDay(today: string, s: Pick<DailySettings, 'hours' | 'to
   return out.slice(0, n);
 }
 
-// ---- Tin từ trang JEES (info.jees-jlpt.jp, đơn vị tổ chức JLPT tại Nhật) ----
-export const JEES_URL = 'https://info.jees-jlpt.jp/';
-export type JeesNews = { date: string; title: string; url: string };
-/** Tin JEES đáng đăng: liên quan kỳ thi (lịch, đăng ký, kết quả…), bỏ tin nội bộ như chính sách, tuyển dụng. */
-export const JEES_RELEVANT = /試験|受験|申込|申し込み|結果|合否|認定|日程|会場|JLPT/;
+// ---- Tin từ trang chính thức JLPT ----
+// JEES (info.jees-jlpt.jp): đơn vị tổ chức thi tại Nhật. jlpt.jp: trang chung của Quỹ Giao lưu Quốc tế Nhật Bản và JEES
+// (đang bảo trì tới đầu tháng 2/2027; mở lại có mục tin là tự đọc được).
+export const NEWS_SOURCES = [
+  { id: 'jees', url: 'https://info.jees-jlpt.jp/', name: 'JEES', about: 'Trang chính thức JEES, đơn vị tổ chức JLPT tại Nhật Bản. Tin về thủ tục (đăng ký, phiếu dự thi, gửi kết quả) áp dụng cho thí sinh thi ở Nhật; thí sinh ở Việt Nam theo dõi thêm thông báo của đơn vị tổ chức tại Việt Nam.' },
+  { id: 'jlpt', url: 'https://www.jlpt.jp/', name: 'JLPT', about: 'Trang chính thức của kỳ thi JLPT (Quỹ Giao lưu Quốc tế Nhật Bản và JEES).' },
+] as const;
+export type NewsSourceId = typeof NEWS_SOURCES[number]['id'];
+export const newsSource = (id: string) => NEWS_SOURCES.find(s => s.id === id) || NEWS_SOURCES[0];
+export const JEES_URL = NEWS_SOURCES[0].url;
+export type JeesNews = { date: string; title: string; url: string; source?: NewsSourceId };
+/** Tin đáng đăng: liên quan kỳ thi (lịch, đăng ký, kết quả…), bỏ tin nội bộ như chính sách, tuyển dụng. */
+export const JEES_RELEVANT = /試験|受験|申込|申し込み|結果|合否|認定|日程|会場|JLPT|Test|test|exam|Exam|registration|Registration|result/;
 const decode = (s: string) => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
-/** Đọc mục お知らせ của trang chủ JEES: mỗi tin là "YYYY.MM.DD ▶ tiêu đề". Không phụ thuộc class HTML (trang hay đổi giao diện). */
-export function parseJeesNews(html: string, base = JEES_URL): JeesNews[] {
+/** Đọc danh sách tin: mỗi tin bắt đầu bằng ngày ("2026.12.07", "2026/12/07" hoặc "2026年12月7日") đứng đầu một khối chữ, theo sau là tiêu đề.
+ *  Không phụ thuộc class HTML (trang hay đổi giao diện); ngày nằm giữa câu (trong tiêu đề) không bị tính là tin. */
+export function parseJeesNews(html: string, base: string = JEES_URL, source: NewsSourceId = 'jees'): JeesNews[] {
   const out: JeesNews[] = [];
-  const re = /(\d{4})[.\/](\d{1,2})[.\/](\d{1,2})(?!\d)/g;
+  const re = /(\d{4})(?:[.\/](\d{1,2})[.\/](\d{1,2})|年(\d{1,2})月(\d{1,2})日)(?!\d)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html)) && out.length < 30) {
-    // Tiêu đề: phần chữ ngay sau ngày (tới hết khối / dòng), bỏ thẻ HTML.
+    const before = html.slice(Math.max(0, m.index - 200), m.index).replace(/(&nbsp;|\s)+$/g, '');
+    if (before && !before.endsWith('>')) continue; // ngày nằm giữa câu
     const tail = html.slice(m.index + m[0].length, m.index + m[0].length + 1500);
     const text = decode(tail.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<\/(p|li|dd|dt|div|h\d|tr|td|br)\s*>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' '))
-      .split('\n').map(l => l.replace(/[\s▶►▸>＞]+/g, ' ').trim()).filter(Boolean);
+      .split('\n').map(l => l.replace(/[\s▶►▸>＞]+/g, ' ').replace(/^[)）:：\-–]\s*/, '').trim()).filter(Boolean);
     const title = (text[0] || '').slice(0, 140);
-    if (!title || /^\d{4}[.\/]\d{1,2}[.\/]\d{1,2}/.test(title) || title.length < 6) continue;
+    if (!title || /^\d{4}(?:[.\/]\d{1,2}[.\/]\d{1,2}|年\d{1,2}月\d{1,2}日)/.test(title) || title.length < 6) continue;
     const href = /href=["']([^"']+)["']/i.exec(tail.slice(0, 600))?.[1];
     let url = base;
-    try { if (href && !href.startsWith('#')) url = new URL(decode(href), base).toString(); } catch { /* giữ trang chủ */ }
-    const date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    try { if (href && !href.startsWith('#') && !href.startsWith('mailto:')) url = new URL(decode(href), base).toString(); } catch { /* giữ trang chủ */ }
+    const date = `${m[1]}-${(m[2] || m[4]).padStart(2, '0')}-${(m[3] || m[5]).padStart(2, '0')}`;
     if (!Number.isFinite(Date.parse(date)) || out.some(n => n.date === date && n.title === title)) continue;
-    out.push({ date, title, url: url.startsWith('https://') ? url : base });
+    out.push({ date, title, url: url.startsWith('https://') ? url : base, source });
   }
   return out;
 }
-export const jeesKey = (n: Pick<JeesNews, 'date' | 'title'>) => `${n.date}|${n.title.slice(0, 60)}`;
+export const jeesKey = (n: Pick<JeesNews, 'date' | 'title' | 'source'>) => `${n.source && n.source !== 'jees' ? `${n.source}:` : ''}${n.date}|${n.title.slice(0, 60)}`;
 export const jeesPost = (n: JeesNews): DailyPost => ({
   title: `Tin kỳ thi JLPT (${dm(n.date)}): ${n.title}`.slice(0, 120),
-  body: `Trang chính thức JEES (đơn vị tổ chức JLPT tại Nhật) vừa đăng:\n\n**${n.title}**\n\nBấm nút bên dưới để xem chi tiết (tiếng Nhật).`,
+  body: `Trang chính thức ${newsSource(n.source || 'jees').name} vừa đăng:\n\n**${n.title}**\n\nBấm nút bên dưới để xem chi tiết.`,
 });

@@ -76,7 +76,7 @@ export default function DailyPostsBox({ onPosted }: { onPosted: () => void }) {
           <div key={t.id} className="flex flex-wrap items-center gap-2 text-sm">
             <label className="flex items-center gap-2 min-w-0 flex-1">
               <input type="checkbox" checked={s.topics[t.id]} onChange={e => void save({ ...s, topics: { ...s.topics, [t.id]: e.target.checked } })} />
-              <span>{t.emoji} <b>{t.name}</b> <span className="text-xs text-slate-500">· {t.id === 'jlpt' ? `${t.hint}, tin mới từ trang JEES` : t.hint}</span></span>
+              <span>{t.emoji} <b>{t.name}</b> <span className="text-xs text-slate-500">· {t.id === 'jlpt' ? `${t.hint}, tin mới từ trang JEES và jlpt.jp` : t.hint}</span></span>
             </label>
             <button type="button" disabled={!!busy} onClick={() => void act('preview', t.id)} className={`${btn} bg-slate-100 text-slate-700`}>{busy === `preview-${t.id}` ? 'Đang viết…' : 'Xem thử'}</button>
             <button type="button" disabled={!!busy} onClick={() => void act('post', t.id)} className={`${btn} bg-indigo-50 text-indigo-700`}>{busy === `post-${t.id}` ? 'Đang đăng…' : 'Đăng ngay'}</button>
@@ -95,7 +95,7 @@ export default function DailyPostsBox({ onPosted }: { onPosted: () => void }) {
 
       <div className="rounded-xl border border-dashed border-rose-300 p-3 space-y-2">
         <div className="text-sm font-bold text-slate-700">Mốc kỳ thi tự nhập ({s.milestones.length}/{MAX_MILESTONES})</div>
-        <p className="text-xs text-slate-500">Ví dụ: ngày mở / hết hạn đăng ký thi ở Việt Nam, ngày tra kết quả. Đúng ngày đó Poko đăng một bài "Tin kỳ thi". Ngoài ra Poko tự đếm ngược tới ngày thi và tự đăng tin mới từ trang JEES (info.jees-jlpt.jp).</p>
+        <p className="text-xs text-slate-500">Ví dụ: ngày mở / hết hạn đăng ký thi ở Việt Nam, ngày tra kết quả. Đúng ngày đó Poko đăng một bài "Tin kỳ thi". Ngoài ra Poko tự đếm ngược tới ngày thi và tự đăng tin mới từ trang JEES (info.jees-jlpt.jp) và jlpt.jp.</p>
         {s.milestones.map((m, i) => (
           <div key={`${m.date}-${i}`} className="flex items-center gap-2 text-sm">
             <span className="font-mono text-xs font-bold text-slate-600">{m.date.split('-').reverse().join('/')}</span>
@@ -114,7 +114,7 @@ export default function DailyPostsBox({ onPosted }: { onPosted: () => void }) {
 
       {plan.length > 0 && (
         <div className="text-xs text-slate-600">
-          <b className="text-slate-700">Hôm nay {s.on ? 'sẽ đăng' : '(nếu bật)'}:</b> {plan.map(p => `${p.hour}h ${dailyTopic(p.topic)?.name}`).join(' · ')}. Có tin mới từ JEES thì tin đó được đăng ở lượt gần nhất.
+          <b className="text-slate-700">Hôm nay {s.on ? 'sẽ đăng' : '(nếu bật)'}:</b> {plan.map(p => `${p.hour}h ${dailyTopic(p.topic)?.name}`).join(' · ')}. Có tin mới từ JEES / jlpt.jp thì tin đó được đăng ở lượt gần nhất.
         </div>
       )}
 

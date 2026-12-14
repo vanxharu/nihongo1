@@ -52,10 +52,22 @@ test('parseJeesNews: đọc "ngày ▶ tiêu đề" và link', () => {
   </dl></body></html>`;
   const list = parseJeesNews(html);
   assert.equal(list.length, 3);
-  assert.deepEqual(list[0], { date: '2026-12-07', title: '2026年第2回日本語能力試験の合否結果通知書について', url: 'https://info.jees-jlpt.jp/info/2026-2result.html' });
+  assert.deepEqual(list[0], { date: '2026-12-07', title: '2026年第2回日本語能力試験の合否結果通知書について', url: 'https://info.jees-jlpt.jp/info/2026-2result.html', source: 'jees' });
   assert.equal(list[2].title, '2026年第2回日本語能力試験申込受付終了');
   assert.equal(list[2].url, 'https://info.jees-jlpt.jp/');
   assert.deepEqual(list.filter(n => JEES_RELEVANT.test(n.title)).map(n => n.date), ['2026-12-07', '2026-09-03']);
+});
+
+test('parseJeesNews: ngày kiểu 年月日 (jlpt.jp), bỏ ngày nằm giữa câu, trang bảo trì không có tin', () => {
+  const html = `<ul><li><span class="date">2027年2月10日</span><a href="/news/1.html">2027年第1回試験の申込受付を開始しました</a></li>
+    <li>2027年3月1日 ▶ Registration for the July 2027 test</li>
+    <p>メンテナンス中です。2027年2月上旬に再開予定。試験は2027年7月4日に実施します。</p></ul>`;
+  const list = parseJeesNews(html, 'https://www.jlpt.jp/', 'jlpt');
+  assert.deepEqual(list.map(n => [n.date, n.title, n.url]), [
+    ['2027-02-10', '2027年第1回試験の申込受付を開始しました', 'https://www.jlpt.jp/news/1.html'],
+    ['2027-03-01', 'Registration for the July 2027 test', 'https://www.jlpt.jp/'],
+  ]);
+  assert.equal(parseJeesNews('<p>現在メンテナンス中です。2027年2月上旬に再開予定です。</p>', 'https://www.jlpt.jp/', 'jlpt').length, 0);
 });
 
 test('Bảng tin: khuyến mãi đang chạy luôn trên cùng, trên cả bài ghim mới hơn và bài tự đăng', () => {

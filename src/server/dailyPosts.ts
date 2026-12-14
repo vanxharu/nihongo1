@@ -10,13 +10,13 @@ import { KANJI_DICTIONARY } from '../data/kanjiDictionary';
 import { cleanText, MAX_BODY, MAX_TITLE } from '../data/announcements';
 import { vnClock, ymd } from '../data/announcementFill';
 import {
-  type DailyPost, type DailySettings, type DailyTopicId, type JeesNews, DAILY_TOPICS, JEES_RELEVANT, JEES_URL, cleanDailySettings, cultureOf, culturePost, dailyTopic, dayNumber,
+  type DailyPost, type DailySettings, type DailyTopicId, type JeesNews, DAILY_TOPICS, JEES_RELEVANT, NEWS_SOURCES, newsSource, cleanDailySettings, cultureOf, culturePost, dailyTopic, dayNumber,
   examPost, examTipOf, grammarPost, jeesKey, jeesPost, jlptNewsOn, jlptPost, kanjiPost, parseJeesNews, studyPost, studyTipOf, topicsForDay, vocabPost,
 } from '../data/dailyPosts';
 
 // Tự đăng bài lên bảng tin Trang chủ mỗi ngày (xem src/data/dailyPosts.ts).
 // Firestore: server_settings/announcement_daily (cài đặt), announcement_daily_runs/{ngày-giờ} (giữ lượt, cron gọi mỗi phút cũng không đăng trùng),
-// server_settings/announcement_daily_news { seen: [khoá tin JEES đã đăng] }. Bài tự đăng có trường daily = { topic, day } để tự xoá sau keepDays ngày.
+// server_settings/announcement_daily_news { seen: [khoá tin JEES / jlpt.jp đã đăng] }. Bài tự đăng có trường daily = { topic, day } để tự xoá sau keepDays ngày.
 const db = () => firebaseDb();
 const settingsDoc = () => db().collection('server_settings').doc('announcement_daily');
 const newsDoc = () => db().collection('server_settings').doc('announcement_daily_news');
@@ -49,23 +49,30 @@ function kanjiOf(day: string) {
   return { kanji: k.kanji, hanViet: k.han_viet, on: k.onyomi, kun: k.kunyomi, meaning: k.meaning, level: k.level, mnemonic: k.mnemonic };
 }
 
-// ---- Tin JEES ----
-let jeesCache: { at: number; list: JeesNews[] } | null = null;
-async function fetchJees(): Promise<JeesNews[]> {
-  if (jeesCache && Date.now() - jeesCache.at < 30 * 60_000) return jeesCache.list;
-  const r = await fetch(JEES_URL, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PokoNihongoBot/1.0)' }, signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error(`JEES ${r.status}`);
-  const list = parseJeesNews(await r.text());
-  jeesCache = { at: Date.now(), list };
+// ---- Tin từ trang chính thức JLPT (JEES, jlpt.jp) ----
+let newsCache: { at: number; list: JeesNews[] } | null = null;
+async function fetchSource(src: typeof NEWS_SOURCES[number]): Promise<JeesNews[]> {
+  try {
+    const r = await fetch(src.url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PokoNihongoBot/1.0)' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`${src.name} ${r.status}`);
+    return parseJeesNews(await r.text(), src.url, src.id);
+  } catch (e: any) { console.warn('[daily news]', src.id, String(e?.message || e).slice(0, 80)); return []; }
+}
+async function fetchNews(): Promise<JeesNews[]> {
+  if (newsCache && Date.now() - newsCache.at < 30 * 60_000) return newsCache.list;
+  const list = (await Promise.all(NEWS_SOURCES.map(fetchSource))).flat();
+  newsCache = { at: Date.now(), list };
   return list;
 }
-/** Tin JEES mới (trong 7 ngày, liên quan kỳ thi, chưa đăng). Lỗi mạng → null. */
+/** Tin mới (trong 7 ngày, liên quan kỳ thi, chưa đăng; hai trang cùng đăng một tin thì chỉ lấy một). Lỗi → null. */
 async function freshJees(today: string): Promise<JeesNews | null> {
   try {
     const seen = new Set<string>(((await newsDoc().get()).data()?.seen || []) as string[]);
+    const seenTitles = new Set([...seen].map(k => k.split('|').slice(1).join('|')));
     const since = ymd(new Date(Date.parse(today) - 7 * DAY));
-    return (await fetchJees()).filter(n => n.date >= since && JEES_RELEVANT.test(n.title) && !seen.has(jeesKey(n))).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
-  } catch (e: any) { console.warn('[daily jees]', String(e?.message || e).slice(0, 80)); return null; }
+    return (await fetchNews()).filter(n => n.date >= since && JEES_RELEVANT.test(n.title) && !seen.has(jeesKey(n)) && !seenTitles.has(n.title.slice(0, 60)))
+      .sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+  } catch (e: any) { console.warn('[daily news]', String(e?.message || e).slice(0, 80)); return null; }
 }
 async function markJees(n: JeesNews) {
   await db().runTransaction(async tx => {
@@ -109,9 +116,9 @@ export async function buildDailyPost(topic: DailyTopicId, today: string, s: Dail
   else if (topic === 'exam') { facts = examTipOf(today); draft = examPost(today); }
   else if (topic === 'culture') { facts = cultureOf(today); draft = culturePost(today); }
   else if (opts.news) {
-    facts = { ...opts.news, nguon: 'Trang chính thức JEES, đơn vị tổ chức JLPT tại Nhật Bản. Tin này áp dụng cho kỳ thi tổ chức ở Nhật; thí sinh ở Việt Nam theo dõi thêm thông báo của đơn vị tổ chức tại Việt Nam.', hom_nay: today };
+    facts = { ...opts.news, nguon: newsSource(opts.news.source || 'jees').about, hom_nay: today };
     draft = jeesPost(opts.news);
-    link = { linkUrl: opts.news.url, linkLabel: 'Xem trên trang JEES' };
+    link = { linkUrl: opts.news.url, linkLabel: `Xem trên trang ${newsSource(opts.news.source || 'jees').name}` };
   } else {
     const n = jlptNewsOn(today, s.milestones);
     if (!n) return null;
@@ -154,7 +161,7 @@ export async function runDailyPosts(now = new Date()): Promise<Record<string, st
   const key = `${today}-${String(hour).padStart(2, '0')}`;
   try { await runs().doc(key).create({ at: Date.now() }); } catch { return out; } // lượt này đã có người đăng / đang đăng
   try {
-    // Tin mới từ JEES được ưu tiên đăng ở lượt gần nhất (thay chủ đề của lượt đó).
+    // Tin mới từ JEES / jlpt.jp được ưu tiên đăng ở lượt gần nhất (thay chủ đề của lượt đó).
     const news = s.topics.jlpt ? await freshJees(today) : null;
     const planned = topicsForDay(today, s)[slot];
     const topic: DailyTopicId | undefined = news ? 'jlpt' : planned;
@@ -195,7 +202,7 @@ export function registerDailyPosts(app: Express) {
       const today = ymd(vnClock(new Date()));
       const news = topic === 'jlpt' ? await freshJees(today) : null;
       const p = await buildDailyPost(topic, today, s, { news });
-      if (!p) return fail(res, 400, 'Hôm nay chưa có tin kỳ thi nào (không có tin mới từ JEES, không trùng mốc đếm ngược hay mốc bạn nhập).');
+      if (!p) return fail(res, 400, 'Hôm nay chưa có tin kỳ thi nào (không có tin mới từ JEES / jlpt.jp, không trùng mốc đếm ngược hay mốc bạn nhập).');
       if (action === 'preview') return res.json({ success: true, post: p });
       const id = await publish(p, today, req.dbUser.email || req.dbUser.uid);
       res.json({ success: true, id, post: p });
