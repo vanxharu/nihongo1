@@ -1,4 +1,3 @@
-import TheoryRadial from './ui/TheoryRadial';
 import { TARGET_CHOICES, targetChoice, targetLabel, targetPatch, type TargetChoice } from '../utils/studyTarget';
 import './ui/bottomNotch.css';
 import React, { useState } from 'react';
@@ -84,7 +83,6 @@ export default function MobileBottomNav({
   };
 
   const location = useLocation();
-  const [theoryRect, setTheoryRect] = useState<DOMRect | null>(null);
 
   // Primary destinations; other features remain in the navigation drawer
   const mainNavItems = [
@@ -157,7 +155,6 @@ export default function MobileBottomNav({
                       data-sel={sel}
                       className="u041-tab"
                       onClick={(e) => {
-                        if (item.id === 'grammar') { e.preventDefault(); setTheoryRect(e.currentTarget.getBoundingClientRect()); return; }
                         handleItemClick(item.id);
                       }}
                     >{inner}</Link>
@@ -173,10 +170,6 @@ export default function MobileBottomNav({
           </ul>
         </div>
       </nav>
-
-      {theoryRect && (
-        <TheoryRadial rect={theoryRect} dir="up" onClose={() => setTheoryRect(null)} onPick={(id) => handleItemClick(id)} />
-      )}
 
       {/* Modern Slide-up Drawer for "Tùy chọn & Mở rộng" */}
       <AnimatePresence>

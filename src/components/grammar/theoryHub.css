@@ -1,0 +1,71 @@
+/* Trang Lý thuyết (TheoryHub): dùng bảng màu chung --ui-* nên tự đổi theo nền sáng/tối. */
+.theory-hub{--th-g:#0f9488;--th-v:#d97706;--th-k:#a855f7;--th-kg:#e11d48;max-width:1180px;margin:0 auto;padding:22px 24px 80px;color:var(--ui-ink);font-family:var(--font-sans)}
+[data-theme=dark] .theory-hub{--th-g:#2dd4bf;--th-v:#fbbf24;--th-k:#d8b4fe;--th-kg:#fda4af}
+.theory-hub *{box-sizing:border-box}
+.theory-hub .th-card{background:var(--ui-surface);border:1px solid var(--ui-line);border-radius:16px;color:var(--ui-ink);text-decoration:none}
+.theory-hub .th-muted-sm{color:var(--ui-muted);font-size:12px;font-weight:600}
+.theory-hub .th-bar{display:block;height:6px;border-radius:99px;background:var(--ui-soft);overflow:hidden}
+.theory-hub .th-bar>i{display:block;height:100%;border-radius:99px;background:var(--ui-primary)}
+.theory-hub .th-ico{display:grid;place-items:center;flex-shrink:0;width:40px;height:40px;border-radius:12px;color:#fff}
+[data-theme=dark] .theory-hub .th-ico{color:#1b2030}
+.theory-hub .th-ico.g{background:var(--th-g)}.theory-hub .th-ico.v{background:var(--th-v)}.theory-hub .th-ico.k{background:var(--th-k)}.theory-hub .th-ico.kg{background:var(--th-kg)}
+.theory-hub .th-btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:10px 16px;background:var(--ui-primary);color:var(--ui-on-primary);font-weight:700;font-size:14px;white-space:nowrap;cursor:pointer}
+.theory-hub .th-btn:hover{filter:brightness(.95)}
+/* Hero */
+.theory-hub .th-hero{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;padding:22px 24px;border:1px solid var(--ui-line);border-radius:20px;background:var(--ui-hero)}
+.theory-hub .th-kicker{color:var(--ui-muted);font-weight:700;font-size:13px}
+.theory-hub .th-title{font-size:24px!important;line-height:1.3!important;font-weight:800;margin:2px 0 0;color:var(--ui-ink)}
+.theory-hub .th-continue{display:flex;align-items:center;gap:14px;max-width:560px;margin-top:14px;padding:14px 16px;border:1px solid var(--ui-line);border-radius:16px;background:var(--ui-surface)}
+.theory-hub .th-continue-text{flex:1;min-width:0}
+.theory-hub .th-continue-name{font-weight:800;font-size:15px;margin:1px 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.theory-hub .th-stats{display:flex;gap:10px}
+.theory-hub .th-stat{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:118px;padding:12px 16px;border:1px solid var(--ui-line);border-radius:14px;background:var(--ui-surface);color:var(--ui-ink);font:inherit;text-align:left}
+.theory-hub button.th-stat{cursor:pointer}.theory-hub button.th-stat:disabled{cursor:default}
+.theory-hub button.th-stat:not(:disabled):hover{border-color:var(--ui-primary)}
+.theory-hub .th-stat b{display:flex;align-items:center;gap:6px;font-size:22px;font-weight:800}
+.theory-hub .th-flame{color:#f97316}
+/* Bốn phần */
+.theory-hub .th-cats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0}
+.theory-hub .th-cat{display:flex;flex-direction:column;padding:16px;transition:border-color .15s}
+.theory-hub .th-cat:hover{border-color:var(--ui-primary)}
+.theory-hub .th-cat.on{border-color:var(--ui-primary);box-shadow:0 0 0 1px var(--ui-primary)}
+.theory-hub .th-cat .th-ico{margin-bottom:12px}
+.theory-hub .th-cat-name{font-size:16px;font-weight:800}
+.theory-hub .th-cat-desc{font-size:12.5px;color:var(--ui-muted);margin:2px 0 12px}
+.theory-hub .th-cat-row{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--ui-muted);margin:auto 0 6px}
+.theory-hub .th-cat-open{display:inline-flex;align-items:center;gap:2px;margin-top:auto;font-size:12.5px;font-weight:700;color:var(--ui-primary)}
+/* Lưới bài */
+.theory-hub .th-sec{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0 12px}
+.theory-hub .th-sec h2{font-size:18px;font-weight:800;margin:0}
+.theory-hub .th-levels{display:flex;gap:6px}
+.theory-hub .th-chip{border:1px solid var(--ui-line);background:var(--ui-surface);color:var(--ui-muted);border-radius:99px;padding:6px 14px;font-weight:700;font-size:13px;cursor:pointer}
+.theory-hub .th-chip.on{background:var(--ui-primary);border-color:var(--ui-primary);color:var(--ui-on-primary)}
+.theory-hub .th-path{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.theory-hub .th-tile{display:flex;flex-direction:column;gap:6px;min-height:104px;padding:12px 14px;cursor:pointer;transition:border-color .15s}
+.theory-hub .th-tile:hover{border-color:var(--ui-primary)}
+.theory-hub .th-tile-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.theory-hub .th-no{font-weight:800;font-size:12px;color:var(--ui-muted)}
+.theory-hub .th-tile-name{font-weight:700;font-size:13px;line-height:1.35}
+.theory-hub .th-tile-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;font-size:11.5px;color:var(--ui-muted)}
+.theory-hub .th-bar-sm{width:56px;height:4px}
+.theory-hub .th-mini{display:flex;gap:3px}.theory-hub .th-mini i{width:14px;height:4px;border-radius:2px;background:var(--ui-line)}.theory-hub .th-mini i.f{background:var(--ui-primary)}
+.theory-hub .th-tile.done{background:var(--ui-success-soft);border-color:transparent}
+.theory-hub .th-tile.done .th-no,.theory-hub .th-ok{color:var(--ui-success)}
+.theory-hub .th-tile.done .th-mini i{background:var(--ui-success)}
+.theory-hub .th-tile.cur{border:2px solid var(--ui-primary);box-shadow:var(--ui-shadow)}
+.theory-hub .th-tile.cur .th-no{color:var(--ui-primary)}
+.theory-hub .th-badge{background:var(--ui-primary);color:var(--ui-on-primary);border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap}
+.theory-hub a:focus-visible,.theory-hub button:focus-visible{outline:2px solid var(--ui-primary);outline-offset:2px}
+@media(max-width:1023px){.theory-hub .th-path{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:639px){
+ .theory-hub{padding:12px 12px 100px}
+ .theory-hub .th-hero{grid-template-columns:1fr;padding:16px;gap:12px}
+ .theory-hub .th-title{font-size:20px!important}
+ .theory-hub .th-continue{flex-wrap:wrap}
+ .theory-hub .th-continue .th-btn{width:100%;justify-content:center}
+ .theory-hub .th-stat{flex:1;min-width:0}
+ .theory-hub .th-cats{grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+ .theory-hub .th-cat{padding:12px}.theory-hub .th-cat-desc{display:none}.theory-hub .th-cat .th-ico{width:34px;height:34px;margin-bottom:8px}.theory-hub .th-cat-name{font-size:14px;margin-bottom:8px}
+ .theory-hub .th-sec h2{font-size:16px}
+ .theory-hub .th-path{grid-template-columns:1fr 1fr;gap:10px}
+}

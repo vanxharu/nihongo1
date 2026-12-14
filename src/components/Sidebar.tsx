@@ -6,7 +6,6 @@
 import { WalletChip } from './shop/YenShop';
 import { compactNumber } from '../utils/money';
 import { getPlayerLevelInfo } from '../utils/xpSystem';
-import TheoryRadial from './ui/TheoryRadial';
 import React, { useState } from 'react';
 import './ui/sidebarRail.css';
 import { useDialogFocus } from '../hooks/useDialogFocus';
@@ -79,12 +78,12 @@ const SECONDARY_NAV = (unlockedCount: number, isAdmin: boolean): NavItem[] => [
 ];
 
 // ── Single nav link ──────────────────────────────────────────────────────────
-function NavLink({ item, isActive, onClick, index, radial }: { item: NavItem; isActive: boolean; onClick: () => void; index: number; radial?: (r: DOMRect) => void }) {
+function NavLink({ item, isActive, onClick, index }: { item: NavItem; isActive: boolean; onClick: () => void; index: number }) {
   const Icon = item.icon;
   return (
     <Link
       to={item.path}
-      onClick={(e) => { if (radial) { e.preventDefault(); radial(e.currentTarget.getBoundingClientRect()); } else onClick(); }}
+      onClick={onClick}
       title={item.label}
       className={`u040-link relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-150 group ${
         isActive
@@ -109,7 +108,6 @@ function NavLink({ item, isActive, onClick, index, radial }: { item: NavItem; is
       <span style={{ '--i': index } as React.CSSProperties} className={`u040-lab text-[13px] leading-none font-semibold truncate flex-1 ${isActive ? 'text-white' : ''}`}>
         {item.label}
       </span>
-      {radial && <ChevronRight size={14} className="u040-lab shrink-0 text-slate-500" aria-hidden="true" />}
     </Link>
   );
 }
@@ -135,7 +133,6 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
   const lv = getPlayerLevelInfo(userProfile?.xp || 0);
   const lvTitle = lv.title.replace(/^\S+\s+/, '');
   const toNext = Math.max(0, lv.nextLevelXp - (userProfile?.xp || 0));
-  const [theoryRect, setTheoryRect] = useState<DOMRect | null>(null);
 
   return (
     <>
@@ -189,7 +186,6 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
               item={item}
               isActive={isItemActive(item) || (item.id === 'grammar' && (['vocabulary', 'kanji', 'myvocab', 'keigo'].includes(currentTab) || location.pathname.startsWith('/kinh-ngu')))}
               onClick={() => { setCurrentTab(item.id); onClose(); }}
-              radial={item.id === 'grammar' ? setTheoryRect : undefined}
             />
           ))}
 
@@ -206,10 +202,6 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
             />
           ))}
         </nav>
-
-        {theoryRect && (
-          <TheoryRadial rect={theoryRect} dir="right" onClose={() => setTheoryRect(null)} onPick={(id) => { setCurrentTab(id); onClose(); }} />
-        )}
 
         {/* Windows install card */}
 
