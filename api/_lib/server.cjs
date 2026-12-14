@@ -100262,18 +100262,80 @@ function parseGradeResult(text2, fallbackRef = "") {
     tip: clip(j.tip, 300)
   };
 }
-function sentencePrompt(level, words) {
+var SENTENCE_LEVELS = ["N5", "N4", "N3", "N2", "N1"];
+var GRAMMAR_BY_LEVEL = {
+  N5: ["\uFF5E\u305F\u3044\u3067\u3059", "\uFF5E\u3066\u3044\u307E\u3059", "\uFF5E\u3066\u304F\u3060\u3055\u3044", "\uFF5E\u306A\u3044\u3067\u304F\u3060\u3055\u3044", "\uFF5E\u3066\u3082\u3044\u3044\u3067\u3059\u304B", "\uFF5E\u307E\u3057\u3087\u3046\uFF0F\uFF5E\u307E\u305B\u3093\u304B", "\uFF5E\u304B\u3089\uFF08l\xFD do\uFF09", "\uFF5E\u305F\u308A\uFF5E\u305F\u308A\u3057\u307E\u3059", "\uFF5E\u524D\u306B", "\uFF5E\u3066\u304B\u3089", "\uFF5E\u304C\u6B32\u3057\u3044\u3067\u3059", "\uFF5E\u306B\u884C\u304D\u307E\u3059\uFF08m\u1EE5c \u0111\xEDch\uFF09", "\uFF5E\u3088\u308A\uFF5E\u306E\u307B\u3046\u304C", "\uFF5E\u305F\u3053\u3068\u304C\u3042\u308A\u307E\u3059", "\uFF5E\u3068\u304D"],
+  N4: ["\uFF5E\u3066\u3057\u307E\u3046", "\uFF5E\u3066\u304A\u304F", "\uFF5E\u3066\u3082", "\uFF5E\u305F\u3089", "\uFF5E\u3070", "\uFF5E\u3088\u3046\u306B\u3059\u308B", "\uFF5E\u3088\u3046\u306B\u306A\u308B", "\uFF5E\u305D\u3046\u3060\uFF08tr\xF4ng c\xF3 v\u1EBB\uFF09", "\uFF5E\u3089\u3057\u3044", "\uFF5E\u305F\u3081\u306B", "\uFF5E\u306E\u306B", "\uFF5E\u306A\u304C\u3089", "\uFF5E\u3053\u3068\u306B\u3059\u308B", "\uFF5E\u3066\u3082\u3089\u3046\uFF0F\uFF5E\u3066\u304F\u308C\u308B", "\u53D7\u8EAB\uFF08b\u1ECB \u0111\u1ED9ng\uFF09", "\u4F7F\u5F79\uFF08sai khi\u1EBFn\uFF09", "\uFF5E\u3084\u3059\u3044\uFF0F\uFF5E\u306B\u304F\u3044", "\uFF5E\u3068\u3053\u308D\u3060", "\uFF5E\u306F\u305A\u3060", "\uFF5E\u304B\u3082\u3057\u308C\u306A\u3044"],
+  N3: ["\uFF5E\u308F\u3051\u3067\u306F\u306A\u3044", "\uFF5E\u3053\u3068\u306B\u306A\u3063\u3066\u3044\u308B", "\uFF5E\u3046\u3061\u306B", "\uFF5E\u3064\u3044\u3067\u306B", "\uFF5E\u304B\u308F\u308A\u306B", "\uFF5E\u3088\u3046\u3068\u3059\u308B", "\uFF5E\u3053\u3068\u306F\u306A\u3044", "\uFF5E\u308F\u3051\u3060", "\uFF5E\u306B\u6BD4\u3079\u3066", "\uFF5E\u305F\u3068\u305F\u3093", "\uFF5E\u304A\u304B\u3052\u3067", "\uFF5E\u305B\u3044\u3067", "\uFF5E\u3068\u304A\u308A\u306B", "\uFF5E\u306B\u5BFE\u3057\u3066", "\uFF5E\u3070\u304B\u308A\u3067\u306A\u304F", "\uFF5E\u306B\u3088\u3063\u3066"],
+  N2: ["\uFF5E\u308F\u3051\u306B\u306F\u3044\u304B\u306A\u3044", "\uFF5E\u3056\u308B\u3092\u5F97\u306A\u3044", "\uFF5E\u306B\u9055\u3044\u306A\u3044", "\uFF5E\u3082\u306E\u306E", "\uFF5E\u306B\u5FDC\u3058\u3066", "\uFF5E\u3092\u304D\u3063\u304B\u3051\u306B", "\uFF5E\u3070\u304B\u308A\u304B", "\uFF5E\u306B\u9650\u3089\u305A", "\uFF5E\u3064\u3064\u3042\u308B", "\uFF5E\u3053\u3068\u304B\u3089", "\uFF5E\u306B\u3057\u3066\u306F", "\uFF5E\u304B\u3089\u3053\u305D", "\uFF5E\u4E0A\u3067", "\uFF5E\u306B\u4F34\u3063\u3066"],
+  N1: ["\uFF5E\u305A\u306B\u306F\u3044\u3089\u308C\u306A\u3044", "\uFF5E\u3092\u3082\u306E\u3068\u3082\u305B\u305A", "\uFF5E\u306A\u3089\u3067\u306F", "\uFF5E\u3068\u306F\u3044\u3048", "\uFF5E\u304C\u65E9\u3044\u304B", "\uFF5E\u3092\u3088\u305D\u306B", "\uFF5E\u3093\u3070\u304B\u308A\u306B", "\uFF5E\u3068\u3082\u306A\u308B\u3068", "\uFF5E\u307E\u3067\u3082\u306A\u3044", "\uFF5E\u3066\u3084\u307E\u306A\u3044", "\uFF5E\u304D\u3089\u3044\u304C\u3042\u308B", "\uFF5E\u306B\u81F3\u3063\u3066\u306F"]
+};
+var SENTENCE_TOPICS = [
+  { id: "daily", label: "\u0110\u1EDDi s\u1ED1ng", scenes: ["bu\u1ED5i s\xE1ng \u1EDF nh\xE0", "d\u1ECDn d\u1EB9p ph\xF2ng", "n\u1EA5u c\u01A1m t\u1ED1i", "\u0111i ng\xE2n h\xE0ng", "n\xF3i chuy\u1EC7n v\u1EDBi h\xE0ng x\xF3m"] },
+  { id: "food", label: "\u0102n u\u1ED1ng", scenes: ["g\u1ECDi m\xF3n \u1EDF nh\xE0 h\xE0ng", "r\u1EE7 b\u1EA1n \u0111i \u0103n tr\u01B0a", "mua c\u01A1m h\u1ED9p \u1EDF konbini", "khen m\xF3n \u0103n c\u1EE7a b\u1EA1n"] },
+  { id: "shopping", label: "Mua s\u1EAFm", scenes: ["h\u1ECFi gi\xE1 \u1EDF c\u1EEDa h\xE0ng qu\u1EA7n \xE1o", "\u0111\u1ED5i h\xE0ng b\u1ECB l\u1ED7i", "mua qu\xE0 sinh nh\u1EADt", "t\xECm \u0111\u1ED3 \u1EDF si\xEAu th\u1ECB"] },
+  { id: "travel", label: "\u0110i l\u1EA1i & du l\u1ECBch", scenes: ["h\u1ECFi \u0111\u01B0\u1EDDng \u1EDF ga t\xE0u", "\u0111\u1EB7t ph\xF2ng kh\xE1ch s\u1EA1n", "l\u1EE1 chuy\u1EBFn t\xE0u", "l\xEAn k\u1EBF ho\u1EA1ch \u0111i ch\u01A1i cu\u1ED1i tu\u1EA7n"] },
+  { id: "school", label: "Tr\u01B0\u1EDDng h\u1ECDc", scenes: ["xin ngh\u1EC9 h\u1ECDc v\u1EDBi th\u1EA7y c\xF4", "\xF4n thi c\xF9ng b\u1EA1n", "h\u1ECFi b\xE0i t\u1EADp", "n\xF3i v\u1EC1 k\u1EF3 thi JLPT"] },
+  { id: "work", label: "C\xF4ng vi\u1EC7c", scenes: ["b\xE1o c\xE1o v\u1EDBi c\u1EA5p tr\xEAn", "xin ngh\u1EC9 ph\xE9p", "\u0111i l\xE0m mu\u1ED9n v\xEC t\xE0u tr\u1EC5", "nh\u1EDD \u0111\u1ED3ng nghi\u1EC7p gi\xFAp"] },
+  { id: "health", label: "S\u1EE9c kho\u1EBB", scenes: ["kh\xE1m b\u1EC7nh \u1EDF ph\xF2ng kh\xE1m", "h\u1ECFi th\u0103m b\u1EA1n b\u1ECB c\u1EA3m", "mua thu\u1ED1c \u1EDF hi\u1EC7u thu\u1ED1c"] },
+  { id: "friends", label: "B\u1EA1n b\xE8 & gia \u0111\xECnh", scenes: ["g\u1ECDi \u0111i\u1EC7n cho m\u1EB9", "h\u1EB9n b\u1EA1n \u0111i xem phim", "xin l\u1ED7i v\xEC \u0111\u1EBFn mu\u1ED9n", "k\u1EC3 v\u1EC1 k\u1EF3 ngh\u1EC9"] },
+  { id: "weather", label: "Th\u1EDDi ti\u1EBFt & m\xF9a", scenes: ["tr\u1EDDi \u0111\u1ED9t nhi\xEAn m\u01B0a", "\u0111i ng\u1EAFm hoa anh \u0111\xE0o", "m\xF9a h\xE8 n\xF3ng \u1EDF Nh\u1EADt"] }
+];
+var BUSINESS_TOPIC = { id: "business", label: "C\xF4ng s\u1EDF", scenes: ["g\u1ECDi \u0111i\u1EC7n cho kh\xE1ch h\xE0ng b\u1EB1ng k\xEDnh ng\u1EEF", "vi\u1EBFt email xin d\u1EDDi l\u1ECBch h\u1ECDp", "b\xE1o c\xE1o ti\u1EBFn \u0111\u1ED9 d\u1EF1 \xE1n", "ch\xE0o kh\xE1ch \u0111\u1EBFn c\xF4ng ty", "xin l\u1ED7i v\xEC giao h\xE0ng ch\u1EADm"] };
+var pick2 = (xs, rand) => xs[Math.floor(rand() * xs.length) % xs.length];
+function parseSentenceRequest(body, rand = Math.random) {
+  const level = SENTENCE_LEVELS.includes(String(body?.level)) ? String(body.level) : "N4";
+  const biz = body?.topic === "business";
+  const chosen = biz ? BUSINESS_TOPIC : SENTENCE_TOPICS.find((t) => t.id === body?.topic);
+  const grammars = GRAMMAR_BY_LEVEL[level];
+  const grammar = grammars.includes(String(body?.grammar)) ? String(body.grammar) : pick2(grammars, rand);
+  const rawWord = body?.word && typeof body.word === "object" ? body.word : Array.isArray(body?.words) && body.words.length ? { word: body.words[0] } : null;
+  const word = rawWord && clip(rawWord.word, 20) ? { word: clip(rawWord.word, 20), reading: clip(rawWord.reading, 30) || void 0, meaning: clip(rawWord.meaning, 60) || void 0 } : void 0;
+  if (!chosen && word) return { level, biz, topic: "", scene: "", grammar, word };
+  const topic = chosen || pick2(SENTENCE_TOPICS, rand);
+  return { level, biz, topic: topic.label, scene: pick2(topic.scenes, rand), grammar, word };
+}
+var LENGTH = {
+  N5: "1 m\u1EC7nh \u0111\u1EC1, kho\u1EA3ng 8\u201318 k\xFD t\u1EF1 ti\u1EBFng Nh\u1EADt, ch\u1EC9 d\xF9ng kanji N5",
+  N4: "1\u20132 m\u1EC7nh \u0111\u1EC1, kho\u1EA3ng 12\u201328 k\xFD t\u1EF1, kanji t\u1ED1i \u0111a N4",
+  N3: "1\u20132 m\u1EC7nh \u0111\u1EC1, kho\u1EA3ng 18\u201335 k\xFD t\u1EF1, t\u1EEB v\u1EF1ng t\u1ED1i \u0111a N3",
+  N2: "2 m\u1EC7nh \u0111\u1EC1, kho\u1EA3ng 22\u201345 k\xFD t\u1EF1, v\u0103n phong t\u1EF1 nhi\xEAn c\u1EE7a ng\u01B0\u1EDDi l\u1EDBn",
+  N1: "2 m\u1EC7nh \u0111\u1EC1, kho\u1EA3ng 25\u201350 k\xFD t\u1EF1, c\xF3 th\u1EC3 trang tr\u1ECDng ho\u1EB7c v\u0103n vi\u1EBFt"
+};
+function sentencePrompt(r) {
+  const w = r.word ? `${r.word.word}${r.word.reading && r.word.reading !== r.word.word ? `\uFF08${r.word.reading}\uFF09` : ""}${r.word.meaning ? ` = ${r.word.meaning}` : ""}` : "";
   return {
-    systemInstruction: "B\u1EA1n so\u1EA1n c\xE2u luy\u1EC7n d\u1ECBch ti\u1EBFng Nh\u1EADt cho ng\u01B0\u1EDDi Vi\u1EC7t. C\xE2u ph\u1EA3i t\u1EF1 nhi\xEAn, \u0111\xFAng ng\u1EEF ph\xE1p, \u0111\xFAng tr\xECnh \u0111\u1ED9. Ch\u1EC9 tr\u1EA3 v\u1EC1 JSON h\u1EE3p l\u1EC7.",
-    prompt: `So\u1EA1n 1 c\xE2u ti\u1EBFng Nh\u1EADt ng\u1EAFn tr\xECnh \u0111\u1ED9 JLPT ${level}${words.length ? `, d\xF9ng \xEDt nh\u1EA5t m\u1ED9t t\u1EEB trong: ${words.slice(0, 5).join("\u3001")}` : ""}.
-Tr\u1EA3 v\u1EC1 JSON: {"ja": "c\xE2u ti\u1EBFng Nh\u1EADt", "reading": "c\xE1ch \u0111\u1ECDc hiragana", "vi": "b\u1EA3n d\u1ECBch ti\u1EBFng Vi\u1EC7t t\u1EF1 nhi\xEAn"}`
+    systemInstruction: `B\u1EA1n l\xE0 gi\xE1o vi\xEAn ti\u1EBFng Nh\u1EADt ng\u01B0\u1EDDi Nh\u1EADt, so\u1EA1n c\xE2u luy\u1EC7n d\u1ECBch cho h\u1ECDc vi\xEAn Vi\u1EC7t Nam tr\xECnh \u0111\u1ED9 JLPT ${r.level}. C\xE2u ph\u1EA3i l\xE0 c\xE2u ng\u01B0\u1EDDi Nh\u1EADt th\u1EADt s\u1EF1 n\xF3i ho\u1EB7c vi\u1EBFt trong m\u1ED9t t\xECnh hu\u1ED1ng c\u1EE5 th\u1EC3, c\xF3 ch\u1EE7 th\u1EC3 v\xE0 m\u1EE5c \u0111\xEDch r\xF5 r\xE0ng, ngh\u0129a h\u1EE3p l\xFD. Kh\xF4ng gh\xE9p c\xE1c t\u1EEB kh\xF4ng li\xEAn quan v\xE0o c\xF9ng m\u1ED9t c\xE2u. Ch\u1EC9 tr\u1EA3 v\u1EC1 JSON h\u1EE3p l\u1EC7.`,
+    prompt: `So\u1EA1n 1 c\xE2u ti\u1EBFng Nh\u1EADt.
+- ${r.scene ? `Ch\u1EE7 \u0111\u1EC1: ${r.topic}. T\xECnh hu\u1ED1ng g\u1EE3i \xFD: ${r.scene}.` : "T\xECnh hu\u1ED1ng: t\u1EF1 ch\u1ECDn m\u1ED9t t\xECnh hu\u1ED1ng \u0111\u1EDDi th\u01B0\u1EDDng c\u1EE5 th\u1EC3, h\u1EE3p v\u1EDBi t\u1EEB c\u1EA7n luy\u1EC7n."}
+- M\u1EABu ng\u1EEF ph\xE1p b\u1EAFt bu\u1ED9c: ${r.grammar}.
+${w ? `- T\u1EEB c\u1EA7n luy\u1EC7n: ${w}. Ch\u1EC9 d\xF9ng n\u1EBFu h\u1EE3p t\xECnh hu\u1ED1ng m\u1ED9t c\xE1ch t\u1EF1 nhi\xEAn; n\u1EBFu kh\xF4ng h\u1EE3p th\xEC \u0111\u1ED5i t\xECnh hu\u1ED1ng cho h\u1EE3p v\u1EDBi t\u1EEB, \u0111\u1EEBng \xE9p.
+` : ""}- \u0110\u1ED9 d\xE0i: ${LENGTH[r.level]}.${r.biz ? "\n- V\u0103n phong c\xF4ng s\u1EDF, d\xF9ng k\xEDnh ng\u1EEF/khi\xEAm nh\u01B0\u1EDDng ng\u1EEF \u0111\xFAng ch\u1ED7." : ""}
+- B\u1EA3n d\u1ECBch ti\u1EBFng Vi\u1EC7t ph\u1EA3i t\u1EF1 nhi\xEAn nh\u01B0 ng\u01B0\u1EDDi Vi\u1EC7t n\xF3i, kh\xF4ng d\u1ECBch word-by-word, \u0111\u1ECDc m\u1ED9t m\xECnh v\u1EABn hi\u1EC3u.
+- Tr\xE1nh c\xE2u ki\u1EC3u "\u0110\u1EC3 du h\u1ECDc, chi ph\xED nguy\xEAn li\u1EC7u \u0111\xE3 \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1." (gh\xE9p t\u1EEB v\xF4 ngh\u0129a) hay "T\xF4i l\xE0 t\xE1o." (v\xF4 l\xFD).
+
+Tr\u1EA3 v\u1EC1 JSON theo \u0111\xFAng th\u1EE9 t\u1EF1 kho\xE1:
+{"context": "1 c\xE2u ti\u1EBFng Vi\u1EC7t m\xF4 t\u1EA3 ng\u1EAFn ai \u0111ang n\xF3i v\u1EDBi ai, \u1EDF \u0111\xE2u (vd: \u1EDE qu\u1EA7y l\u1EC5 t\xE2n, b\u1EA1n h\u1ECFi nh\xE2n vi\xEAn kh\xE1ch s\u1EA1n.)",
+ "ja": "c\xE2u ti\u1EBFng Nh\u1EADt",
+ "reading": "c\xE1ch \u0111\u1ECDc hiragana c\u1EE7a c\u1EA3 c\xE2u",
+ "vi": "b\u1EA3n d\u1ECBch ti\u1EBFng Vi\u1EC7t t\u1EF1 nhi\xEAn",
+ "grammar": {"pattern": "m\u1EABu ng\u1EEF ph\xE1p \u0111\xE3 d\xF9ng", "meaning": "ngh\u0129a/c\xE1ch d\xF9ng ng\u1EAFn b\u1EB1ng ti\u1EBFng Vi\u1EC7t"},
+ "words": [{"word": "t\u1EEB quan tr\u1ECDng trong c\xE2u", "reading": "hiragana", "meaning": "ngh\u0129a ti\u1EBFng Vi\u1EC7t"}] (2\u20134 t\u1EEB, g\u1EE3i \xFD cho ng\u01B0\u1EDDi d\u1ECBch)}`
   };
 }
 function parseSentence(text2) {
   const j = JSON.parse(text2.slice(text2.indexOf("{"), text2.lastIndexOf("}") + 1));
   const ja = clip(j?.ja, 200), vi = clip(j?.vi, 300);
   if (!ja || !vi) throw new Error("INVALID_AI_RESPONSE");
-  return { ja, vi, reading: clip(j?.reading, 300) };
+  const g = j?.grammar && typeof j.grammar === "object" ? { pattern: clip(j.grammar.pattern, 40), meaning: clip(j.grammar.meaning, 160) } : null;
+  return {
+    ja,
+    vi,
+    reading: clip(j?.reading, 300),
+    context: clip(j?.context, 200),
+    grammar: g?.pattern ? g : null,
+    words: (Array.isArray(j?.words) ? j.words : []).map((k) => ({ word: clip(k?.word, 30), reading: clip(k?.reading, 40), meaning: clip(k?.meaning, 80) })).filter((k) => k.word && k.meaning).slice(0, 4)
+  };
 }
 
 // server.ts
@@ -109469,10 +109531,9 @@ app.post("/api/ai/translate-grade", requireAuth, async (req, res) => {
   }
 });
 app.post("/api/ai/translate-sentence", requireAuth, async (req, res) => {
-  const level = /^N[1-5]$/.test(String(req.body?.level)) ? String(req.body.level) : "N4";
-  const words = (Array.isArray(req.body?.words) ? req.body.words : []).map((w) => String(w).slice(0, 20)).filter(Boolean);
+  const request = parseSentenceRequest(req.body);
   try {
-    res.json(parseSentence(await callLLM({ ...sentencePrompt(level, words), json: true, maxTokens: 400 })));
+    res.json({ ...parseSentence(await callLLM({ ...sentencePrompt(request), json: true, maxTokens: 700 })), topic: request.topic });
   } catch (err) {
     console.error("[translate-sentence]", String(err?.message || err).slice(0, 300));
     res.status(aiErrorStatus(err)).json({ error: "AI ch\u01B0a t\u1EA1o \u0111\u01B0\u1EE3c c\xE2u, h\xE3y th\u1EED l\u1EA1i." });

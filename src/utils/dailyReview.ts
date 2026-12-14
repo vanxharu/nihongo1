@@ -2,7 +2,9 @@ import type { UserProfile, VocabularyItem } from '../types';
 import { isDue, reviewSRS } from './srs';
 import type { SRSStatus } from '../types';
 
-export type Sentence = { ja: string; vi: string; word?: VocabularyItem };
+export type SentenceHint = { word: string; reading?: string; meaning: string };
+/** Câu luyện dịch. Câu AI có thêm ngữ cảnh, mẫu ngữ pháp và từ gợi ý. */
+export type Sentence = { ja: string; vi: string; word?: VocabularyItem; reading?: string; context?: string; topic?: string; grammar?: { pattern: string; meaning: string } | null; hints?: SentenceHint[]; ai?: boolean };
 type Status = UserProfile['vocabStatus'];
 export const COUNTS = [5, 10, 15, 20, 30];
 export const DEFAULT_DAILY = 10;
@@ -55,4 +57,17 @@ export function buildTranslateQueue(deck: VocabularyItem[], map: SentenceSrsMap 
     .map(w => ({ ja: w.exampleSentence!, vi: w.exampleTranslation!, word: w }));
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   return [...due, ...pool];
+}
+
+// ---- Lịch sử dịch gần đây (trên máy, không lên Firestore) ----
+export type TranslateAttempt = { ja: string; vi: string; dir: 'vi-ja' | 'ja-vi'; answer: string; score: number; reference: string; level?: string; at: number };
+const HISTORY_KEY = 'translate_history';
+const MAX_HISTORY = 30;
+export function readHistory(): TranslateAttempt[] {
+  try { const v = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+export function pushHistory(a: TranslateAttempt, list = readHistory()): TranslateAttempt[] {
+  const next = [a, ...list].slice(0, MAX_HISTORY);
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch { /* storage blocked */ }
+  return next;
 }

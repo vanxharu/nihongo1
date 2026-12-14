@@ -33,7 +33,7 @@ import fs from 'fs';
 import axios from 'axios';
 import { GoogleGenAI, Type } from "@google/genai";
 import { callLLM, callLLMWithInfo, generateGemini, getGeminiClient, getLlmConfig, userLlmMiddleware, DEFAULT_GEMINI_MODEL } from "./src/server/llm.js";
-import { gradePrompt, parseGradeInput, parseGradeResult, parseSentence, sentencePrompt } from "./src/server/translateGrade.js";
+import { gradePrompt, parseGradeInput, parseGradeResult, parseSentence, parseSentenceRequest, sentencePrompt } from "./src/server/translateGrade.js";
 import Kuroshiro from 'kuroshiro';
 import KuromojiAnalyzer from 'kuroshiro-analyzer-kuromoji';
 // hanviet-pinyin-words is ESM-only; use dynamic import so CJS bundling doesn't break
@@ -5363,10 +5363,9 @@ app.post('/api/ai/translate-grade', requireAuth, async (req, res) => {
   }
 });
 app.post('/api/ai/translate-sentence', requireAuth, async (req, res) => {
-  const level = /^N[1-5]$/.test(String(req.body?.level)) ? String(req.body.level) : 'N4';
-  const words = (Array.isArray(req.body?.words) ? req.body.words : []).map((w: unknown) => String(w).slice(0, 20)).filter(Boolean);
+  const request = parseSentenceRequest(req.body);
   try {
-    res.json(parseSentence(await callLLM({ ...sentencePrompt(level, words), json: true, maxTokens: 400 })));
+    res.json({ ...parseSentence(await callLLM({ ...sentencePrompt(request), json: true, maxTokens: 700 })), topic: request.topic });
   } catch (err: any) {
     console.error('[translate-sentence]', String(err?.message || err).slice(0, 300));
     res.status(aiErrorStatus(err)).json({ error: 'AI chưa tạo được câu, hãy thử lại.' });

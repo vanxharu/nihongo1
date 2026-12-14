@@ -162,7 +162,7 @@ export function TranslateDrill({ level, sentences, onGraded }: { level: JLPTLeve
   };
   const aiSentence = async () => {
     setBusy(true); setError(''); setGrade(null); setAnswer('');
-    try { const s = await call('/api/ai/translate-sentence', { level, words: sentences.slice(0, 5).map(x => x.word?.kanji).filter(Boolean) }); setSentence({ ja: s.ja, vi: s.vi }); }
+    try { setSentence(await fetchAiSentence(call, level, pickWord(sentences))); }
     catch (e: any) { setError(e.message); }
     setBusy(false);
   };
@@ -190,6 +190,7 @@ export function TranslateDrill({ level, sentences, onGraded }: { level: JLPTLeve
       </div>
       {source ? (
         <>
+          {sentence?.context && <p className="text-[11px] text-slate-400">📍 {sentence.context}</p>}
           <div className="flex items-start gap-2 rounded-xl bg-[#131316] px-3 py-2">
             <p lang={dir === 'ja-vi' ? 'ja' : 'vi'} className="flex-1 text-sm text-white">{source}</p>
             {sentence?.word && <SaveWordHeart word={sentence.word} />}
@@ -216,7 +217,19 @@ export function TranslateDrill({ level, sentences, onGraded }: { level: JLPTLeve
   );
 }
 
-const tone = (n: number) => n >= 80 ? { text: 'text-emerald-400', bar: 'bg-emerald-400', ring: '#34d399' } : n >= 50 ? { text: 'text-amber-300', bar: 'bg-amber-300', ring: '#fcd34d' } : { text: 'text-rose-300', bar: 'bg-rose-400', ring: '#fb7185' };
+/** Một từ (không phải 5 từ) để AI dựng câu quanh nó: nhiều từ không liên quan ép vào một câu làm câu vô nghĩa. */
+export const pickWord = (sentences: Sentence[], rand = Math.random) => {
+  const words = sentences.map(s => s.word).filter((w): w is VocabularyItem => !!w?.kanji);
+  return words.length ? words[Math.floor(rand() * words.length)] : undefined;
+};
+type Call = (url: string, body: any) => Promise<any>;
+/** Gọi AI soạn câu: 1 từ cần luyện (tuỳ chọn) + chủ đề, server chọn mẫu ngữ pháp đúng cấp. */
+export async function fetchAiSentence(call: Call, level: string, word?: VocabularyItem, topic?: string): Promise<Sentence> {
+  const s = await call('/api/ai/translate-sentence', { level, topic, word: word ? { word: word.kanji, reading: word.hiragana, meaning: word.meaning } : undefined });
+  return { ja: s.ja, vi: s.vi, reading: s.reading, context: s.context, topic: s.topic, grammar: s.grammar, hints: s.words, ai: true };
+}
+
+const tone = (n: number) => n >= 80 ? { text: 'text-emerald-400', ring: '#34d399' } : n >= 50 ? { text: 'text-amber-300', ring: '#fcd34d' } : { text: 'text-rose-300', ring: '#fb7185' };
 const rank = (n: number) => n >= 90 ? 'Xuất sắc' : n >= 75 ? 'Tốt' : n >= 50 ? 'Khá' : n >= 25 ? 'Cần luyện thêm' : 'Chưa đạt';
 const CRITERIA: [keyof Grade['criteria'], string][] = [['meaning', 'Đúng nghĩa'], ['grammar', 'Ngữ pháp'], ['vocab', 'Từ vựng'], ['natural', 'Tự nhiên']];
 
@@ -230,9 +243,9 @@ export function GradeView({ grade, answer, ja, level }: { grade: Grade; answer: 
     <div className="space-y-2 text-xs">
       <div className="flex items-center gap-3 rounded-xl bg-[#131316] p-2">
         <svg width="56" height="56" viewBox="0 0 56 56" role="img" aria-label={`${grade.score} trên 100 điểm`} className="shrink-0">
-          <circle cx="28" cy="28" r={r} fill="none" stroke="#1b253b" strokeWidth="6" />
+          <circle cx="28" cy="28" r={r} fill="none" style={{ stroke: 'var(--ui-soft)' }} strokeWidth="6" />
           <circle cx="28" cy="28" r={r} fill="none" stroke={t.ring} strokeWidth="6" strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - grade.score / 100)} transform="rotate(-90 28 28)" />
-          <text x="28" y="33" textAnchor="middle" fontSize="15" fontWeight="800" fill="#fff">{grade.score}</text>
+          <text x="28" y="33" textAnchor="middle" fontSize="15" fontWeight="800" style={{ fill: 'var(--ui-ink)' }}>{grade.score}</text>
         </svg>
         <div className="min-w-0">
           <b className={`block text-sm ${t.text}`}>{rank(grade.score)}</b>
@@ -244,12 +257,12 @@ export function GradeView({ grade, answer, ja, level }: { grade: Grade; answer: 
         {CRITERIA.map(([k, label]) => (
           <div key={k}>
             <div className="flex justify-between text-[11px]"><span className="text-slate-400">{label}</span><b className={tone(criteria[k]).text}>{criteria[k]}</b></div>
-            <div className="h-1.5 rounded-full bg-[#1b253b]"><div className={`h-full rounded-full ${tone(criteria[k]).bar}`} style={{ width: `${criteria[k]}%` }} /></div>
+            <div className="h-1.5 rounded-full" style={{ background: 'var(--ui-soft)' }}><div className="h-full rounded-full" style={{ width: `${criteria[k]}%`, background: tone(criteria[k]).ring }} /></div>
           </div>
         ))}
       </div>
 
-      <div className="rounded-xl border border-[#1b253b] divide-y divide-[#1b253b]">
+      <div className="rounded-xl border border-[var(--ui-line)] divide-y divide-[var(--ui-line)]">
         <Row label="Bài của bạn" color="text-rose-300"><span lang={lang} className={grade.score < 25 ? 'line-through decoration-rose-400/70 text-slate-300' : 'text-white'}>{answer}</span></Row>
         {grade.corrected && grade.corrected !== answer && <Row label="Đã sửa" color="text-amber-300"><span lang={lang} className="text-white">{grade.corrected}</span></Row>}
         <Row label="Câu mẫu" color="text-emerald-400">
@@ -267,7 +280,7 @@ export function GradeView({ grade, answer, ja, level }: { grade: Grade; answer: 
         <div className="space-y-1.5">
           <b className="text-slate-300">Lỗi cần sửa ({grade.errors.length})</b>
           {grade.errors.map((e, i) => (
-            <div key={i} className="rounded-lg bg-rose-500/5 border border-rose-400/20 px-2 py-1.5">
+            <div key={i} className="rounded-lg px-2 py-1.5" style={{ background: 'var(--ui-error-soft)', border: '1px solid color-mix(in srgb, var(--ui-error) 25%, transparent)' }}>
               <div className="flex flex-wrap items-center gap-1.5">
                 {e.type && <span className="rounded bg-rose-400/15 px-1.5 text-[10px] font-bold text-rose-300">{e.type}</span>}
                 {e.wrong && <span lang={lang} className="line-through decoration-rose-400 text-rose-200">{e.wrong}</span>}
