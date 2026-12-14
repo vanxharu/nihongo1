@@ -5,7 +5,7 @@ import { TAB_TO_ROUTE_MAP, ROUTE_TO_TAB_MAP, NON_RESUMABLE_TABS } from '../src/r
 
 // Nút điều hướng vừa là <Link to={path}> vừa gọi setCurrentTab(id) -> handleTabChange(id) cũng navigate.
 // Nếu id không có trong TAB_TO_ROUTE_MAP thì nút bị đẩy về "/" (lỗi nút Nâng cấp VIP / Nạp tiền).
-const navFiles = ['src/components/Sidebar.tsx', 'src/components/MobileBottomNav.tsx', 'src/components/ui/TheoryRadial.tsx'];
+const navFiles = ['src/components/Sidebar.tsx', 'src/components/MobileBottomNav.tsx', 'src/components/grammar/TheoryHub.tsx'];
 
 test('mỗi mục menu có id dẫn tới đúng path của nó', () => {
   let checked = 0;

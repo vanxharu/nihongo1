@@ -10,6 +10,7 @@ import { reviewSRS } from '../utils/srs';
 import { practicedStatus } from '../data/achievementsData';
 import { locateVocabularyInSentence, maskVocabularyInExample } from '../utils/vocabularyCloze';
 import HeartLike from './ui/HeartLike';
+import './vocabLayout.css';
 import SrsSwitch from './ui/SrsSwitch';
 import { useSrsAuto } from '../utils/srsMode';
 import VocabConjugateMode from './VocabConjugateMode';
@@ -2842,11 +2843,11 @@ if (loading) {
   }
 
   return (
-    <div className="vocabulary-practice w-full max-w-5xl mx-auto px-2 sm:px-4 pt-1 sm:pt-2 pb-6 space-y-2.5 sm:space-y-3.5 select-none flex flex-col items-center">
-      <div className="w-full space-y-2.5 sm:space-y-3 animate-fade-in flex flex-col items-center">
+    <div className={`vocabulary-practice vp-layout${isExpanded ? ' vp-expanded' : ''} w-full max-w-5xl mx-auto px-2 sm:px-4 pt-1 sm:pt-2 pb-6 space-y-2.5 sm:space-y-3.5 select-none flex flex-col items-center`}>
+      <div className="vp-study w-full space-y-2.5 sm:space-y-3 animate-fade-in flex flex-col items-center">
 
       {/* Container Thẻ học chính */}
-      <div className={`w-full mx-auto mt-0 sm:mt-1 transition-all duration-300 flex flex-col items-center ${isExpanded ? 'max-w-5xl' : 'max-w-[780px]'}`}>
+      <div className={`vp-card w-full mx-auto mt-0 sm:mt-1 transition-all duration-300 flex flex-col items-center ${isExpanded ? 'max-w-5xl' : 'max-w-[780px]'}`}>
         <div className="w-full">
           {/* Main Study Card Stage */}
           <div onClick={e => (e.target as HTMLElement).closest('button')?.blur()} /* keep Space/shortcuts on the card, not on the last-clicked button */ data-vocab-mode={selectedMode} className={`vocab-fixed-stage relative flex flex-col justify-between transition-all duration-300 w-full ${(selectedMode === 'flashcard' || selectedMode === 'quiz' || selectedMode === 'dokkai') ? 'vocab-flashcard-stage text-white' : 'bg-[#242b45] text-white border border-[#343d5f] shadow-2xl shadow-slate-950/40 rounded-2xl sm:rounded-3xl p-3 sm:p-5 md:p-6 overflow-hidden min-h-[220px] sm:min-h-[280px] md:min-h-[340px]'}`}>
@@ -3946,7 +3947,7 @@ if (loading) {
       </div>
 
       {/* Responsive Cohesive Mode Selectors Bar */}
-      <div className="w-full max-w-[780px] space-y-1.5 -mt-2">
+      <div className="vp-modes w-full max-w-[780px] space-y-1.5 -mt-2">
         {kanjiMode ? (() => {
           // Kanji: 8 chế độ gom thành 5 nhóm; nhóm có 2 chế độ thì hiện thêm hàng nút nhỏ để chọn.
           const GROUPS: { label: string; Icon: any; modes: { id: any; label: string }[] }[] = [
@@ -4147,7 +4148,7 @@ if (loading) {
       )}
 
       {/* Vocabulary terms list section */}
-      <div className="space-y-4">
+      <div className="vp-list space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-2">
           <h3 className="text-lg font-bold text-slate-950 tracking-tight">Thuật ngữ trong bài này ({baseLessonItems.length})</h3>
         </div>

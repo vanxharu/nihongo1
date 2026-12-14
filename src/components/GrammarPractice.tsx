@@ -7,7 +7,7 @@ import type { SRSStatus } from '../types';
 import { deduplicateGrammars, getGrammarStatusWithAliases } from '../utils/grammarDeduplicator';
 import GrammarMindmapOverview from './grammar/GrammarMindmapOverview';
 import './grammar/grammarLayout.css';
-import GrammarLessonListView from './grammar/GrammarLessonListView';
+import TheoryHub from './grammar/TheoryHub';
 import GrammarLessonDetailView from './grammar/GrammarLessonDetailView';
 import GrammarPointDetailView from './grammar/GrammarPointDetailView';
 import GrammarPracticeView from './grammar/GrammarPracticeView';
@@ -324,7 +324,7 @@ export default function GrammarPractice({
 
   return (
     <div className="grammar-reference-layout min-h-screen bg-[#0f1217] bg-[radial-gradient(rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:24px_24px] text-slate-100 selection:bg-blue-600 selection:text-white pb-16">
-      {(viewMode === 'lesson-list' || viewMode === 'lesson-detail') && dueGrammars.length > 0 && (
+      {viewMode === 'lesson-detail' && dueGrammars.length > 0 && (
         <button
           type="button"
           onClick={() => { setSelectedGrammar(dueGrammars[0]); setViewMode('practice'); }}
@@ -337,11 +337,13 @@ export default function GrammarPractice({
 
       {/* 2. LESSON LIST SCREEN (Screen 2) */}
       {viewMode === 'lesson-list' && (
-        <GrammarLessonListView
+        <TheoryHub
           level={selectedLevel}
           userProfile={userProfile}
           grammars={grammars}
-          onBackToOverview={() => onNavigateTab?.('practice')}
+          dueGrammars={dueGrammars}
+          onSelectLevel={setSelectedLevel}
+          onStartReview={() => { if (dueGrammars.length) { setSelectedGrammar(dueGrammars[0]); setViewMode('practice'); } }}
           onSelectLesson={(lessonNumber) => {
             setSelectedLessonNumber(lessonNumber);
             setViewMode('lesson-detail');
