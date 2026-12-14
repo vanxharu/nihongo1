@@ -64,6 +64,10 @@ html[data-frame=frame_week_3] .my-avatar,.lb-frame-frame_week_3,.yen-preview-fra
 html[data-frame=frame_month_1] .my-avatar,.lb-frame-frame_month_1,.yen-preview-frame_month_1>div:first-child{box-shadow:0 0 0 2px #fff7d6,0 0 0 4px #e0a800,0 0 0 6px #fde68a,0 0 16px 4px #facc15cc!important;border-radius:9999px}
 html[data-frame=frame_month_2] .my-avatar,.lb-frame-frame_month_2,.yen-preview-frame_month_2>div:first-child{box-shadow:0 0 0 2px #f8fafc,0 0 0 4px #94a3b8,0 0 0 6px #e2e8f0,0 0 14px 3px #cbd5e1cc!important;border-radius:9999px}
 html[data-frame=frame_month_3] .my-avatar,.lb-frame-frame_month_3,.yen-preview-frame_month_3>div:first-child{box-shadow:0 0 0 2px #fdeee0,0 0 0 4px #b8692e,0 0 0 6px #f3c9a0,0 0 14px 3px #e8a46acc!important;border-radius:9999px}
+/* Khung thưởng thử thách (không bán): vòng đôi có ánh sáng màu. */
+html[data-frame=frame_event_sakura] .my-avatar,.lb-frame-frame_event_sakura,.yen-preview-frame_event_sakura>div:first-child{box-shadow:0 0 0 2px #fff0f5,0 0 0 4px #ec6f9c,0 0 0 6px #fbcfe0,0 0 14px 3px #f472b6aa!important;border-radius:9999px}
+html[data-frame=frame_event_star] .my-avatar,.lb-frame-frame_event_star,.yen-preview-frame_event_star>div:first-child{box-shadow:0 0 0 2px #eef2ff,0 0 0 4px #6366f1,0 0 0 6px #fde68a,0 0 14px 3px #a5b4fcaa!important;border-radius:9999px}
+html[data-frame=frame_event_fire] .my-avatar,.lb-frame-frame_event_fire,.yen-preview-frame_event_fire>div:first-child{box-shadow:0 0 0 2px #fff7ed,0 0 0 4px #ea580c,0 0 0 6px #fdba74,0 0 16px 4px #fb923ccc!important;border-radius:9999px}
 html[data-accent=accent_matcha]{--ui-primary:#4f8a3c;--ui-tint:#e6f1df}
 html[data-accent=accent_ocean]{--ui-primary:#2f6fa8;--ui-tint:#e2edf7}
 html[data-accent=accent_fuji]{--ui-primary:#8a5cc2;--ui-tint:#efe6f8}

@@ -9,6 +9,9 @@ import {
 import { deleteComment, fetchComments, postComment } from '../announcements/api';
 import { PokoLetter } from '../announcements/PokoCard';
 import { ANNOUNCEMENT_TEMPLATES, type AnnouncementTemplate } from '../../data/announcementTemplates';
+import { MaintenanceFields, ChallengeFields, MAINT0, CHAL0, maintBody, chalBody, isoOfLocal, type MaintForm, type ChalForm } from './ModeFields';
+import { maintFillVars } from '../../data/maintenance';
+import { challengeFillVars, cleanChallenge, goalText } from '../../data/challenges';
 import { fillTokens, fillHole, holeKind, holeText, nextRun, saleFillVars, unfilled, type HoleKind, windowEnd, vnClock, ymd, WEEKDAYS, type FillVars, type ScheduleFreq, type ScheduleRule } from '../../data/announcementFill';
 
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40';
@@ -22,11 +25,12 @@ type Sched = { freq: 'none' | ScheduleFreq; at: number; hour: number; until: num
 type ScheduleRow = { id: string; name: string; when: string; next: string; on: boolean; percent?: number; board?: Board; templateId: string; lastRun?: string;
   preview: { title: string; body: string; missing: string[] } };
 const SCHED0: Sched = { freq: 'none', at: 1, hour: 9, until: 0, percent: 20 };
-// Việc tự động khi đăng: bật giảm giá VIP thật (mẫu khuyến mãi), gửi mail cho học viên, tự kết thúc bài.
-type Auto = { sale: boolean; percent: number; until: string; mail: boolean; ends: boolean; endsAt: string };
+// Việc tự động khi đăng: bật giảm giá VIP thật (mẫu khuyến mãi), bật bảo trì thật (mẫu bảo trì), tạo thử thách thật (mẫu sự kiện),
+// gửi mail cho học viên, tự kết thúc bài.
+type Auto = { sale: boolean; percent: number; until: string; mail: boolean; ends: boolean; endsAt: string; maint: boolean; maintForm: MaintForm; chal: boolean; chalForm: ChalForm };
 /** Giờ máy admin dạng ô datetime-local, `days` ngày nữa lúc 23:59. */
 const endOfDay = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(23, 59, 0, 0); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
-const AUTO0: Auto = { sale: false, percent: 30, until: endOfDay(3), mail: false, ends: false, endsAt: endOfDay(1) };
+const AUTO0: Auto = { sale: false, percent: 30, until: endOfDay(3), mail: false, ends: false, endsAt: endOfDay(1), maint: false, maintForm: MAINT0(), chal: false, chalForm: CHAL0() };
 const isoOf = (local: string) => { const t = new Date(local).getTime(); return Number.isFinite(t) ? new Date(t).toISOString() : ''; };
 const vnTime = (iso: string) => iso ? new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', weekday: 'short', day: '2-digit', month: '2-digit' }) : '—';
 
@@ -105,10 +109,11 @@ function HolesBox({ holes, onFill }: { holes: string[]; onFill: (hole: string, v
 }
 
 /** Việc tự động khi bấm đăng (hoặc mỗi lần lịch định kỳ đăng). */
-function AutoBox({ auto, setAuto, sale, once, running }: { auto: Auto; setAuto: (a: Auto) => void; sale: boolean; once: boolean; running?: string }) {
+function AutoBox({ auto, setAuto, sale, maint, chal, once, running }: { auto: Auto; setAuto: (a: Auto) => void; sale: boolean; maint: boolean; chal: boolean; once: boolean; running?: string }) {
   const set = (p: Partial<Auto>) => setAuto({ ...auto, ...p });
   const field = 'px-2 py-1 border border-slate-200 rounded-lg text-sm bg-white';
   const saleOn = sale && once && auto.sale;
+  const maintOn = maint && once && auto.maint, chalOn = chal && once && auto.chal;
   return (
     <div className="rounded-xl border border-dashed border-emerald-400 p-3 space-y-2 text-sm">
       <div className="font-bold text-slate-700">{once ? 'Khi đăng, Poko tự làm luôn' : 'Mỗi lần lịch đăng, Poko tự làm luôn'}</div>
@@ -123,12 +128,34 @@ function AutoBox({ auto, setAuto, sale, once, running }: { auto: Auto; setAuto: 
         {auto.sale && <p className="text-xs text-slate-500 pl-6">Trang Nâng cấp tính giá giảm ngay khi đăng. Hết giờ: giá tự về như cũ, bài tự bỏ ghim và tắt cửa sổ. Xoá bài này là tắt luôn đợt giảm giá.</p>}
         {auto.sale && running && <p className="text-xs font-bold text-amber-600 pl-6">{running}: đăng bài này sẽ thay đợt đó (bài của đợt cũ tự kết thúc).</p>}
       </>}
+      {maint && once && <>
+        <label className="flex flex-wrap items-center gap-2">
+          <input type="checkbox" checked={auto.maint} onChange={e => set({ maint: e.target.checked })} />
+          <span>Bật chế độ bảo trì thật</span>
+          <span className="text-xs text-slate-500">(học viên thấy màn hình bảo trì có Poko trong khung giờ này, admin vẫn vào được)</span>
+        </label>
+        {auto.maint && <div className="pl-6 space-y-1">
+          <MaintenanceFields value={auto.maintForm} onChange={maintForm => set({ maintForm })} />
+          <p className="text-xs text-slate-500">Hết giờ app tự mở lại, bài tự ghi "(Đã xong)". Xoá bài này là huỷ luôn lịch bảo trì. Lịch bảo trì cũ (nếu có) sẽ bị thay.</p>
+        </div>}
+      </>}
+      {chal && once && <>
+        <label className="flex flex-wrap items-center gap-2">
+          <input type="checkbox" checked={auto.chal} onChange={e => set({ chal: e.target.checked })} />
+          <span>Tạo thử thách thật</span>
+          <span className="text-xs text-slate-500">(học viên thấy tiến độ ở trang chủ, hoàn thành nhận khung + huy hiệu)</span>
+        </label>
+        {auto.chal && <div className="pl-6 space-y-1">
+          <ChallengeFields value={auto.chalForm} onChange={chalForm => set({ chalForm })} />
+          <p className="text-xs text-slate-500">Hết hạn bài tự kết thúc. Kết thúc sớm hoặc xem số người hoàn thành ở Quản trị → Bảo trì & thử thách.</p>
+        </div>}
+      </>}
       <label className="flex flex-wrap items-center gap-2">
         <input type="checkbox" checked={auto.mail} onChange={e => set({ mail: e.target.checked })} />
         <span>Gửi mail cho học viên</span>
         <span className="text-xs text-slate-500">{sale && (saleOn || !once) ? '(mail mở bán gửi ngay, mail đếm ngược trước giờ kết thúc, theo mẫu ở Mẫu mail → Khuyến mãi)' : '(tiêu đề + nội dung bài này, nút dẫn tới link nút; sửa khung ở Mẫu mail → Thông báo)'}</span>
       </label>
-      {once && !saleOn && (
+      {once && !saleOn && !maintOn && !chalOn && (
         <label className="flex flex-wrap items-center gap-2">
           <input type="checkbox" checked={auto.ends} onChange={e => set({ ends: e.target.checked })} />
           <span>Tự kết thúc lúc</span>
@@ -195,7 +222,10 @@ export default function AnnouncementAdminPanel() {
   const [schedules, setSchedules] = useState<ScheduleRow[]>([]);
   const template = ANNOUNCEMENT_TEMPLATES.find(t => t.id === templateId);
   // Mẫu khuyến mãi: xem trước bằng đợt giảm giá sẽ bật (đăng ngay: % và hạn đã nhập; đặt lịch: đợt của lần chạy tới).
+  // Mẫu bảo trì / sự kiện đăng ngay có tick chế độ thật: điền giờ bảo trì, mục tiêu và thưởng thử thách.
   const schedSale = (t = template, sc = sched, au = auto): FillVars => {
+    if (sc.freq === 'none' && t?.maintenance && au.maint) { const b = maintBody(au.maintForm); return maintFillVars({ startsAt: b.startsAt || new Date().toISOString(), endsAt: b.endsAt }); }
+    if (sc.freq === 'none' && t?.challenge && au.chal) { const b = chalBody(au.chalForm); return b.endsAt ? challengeFillVars({ ...b, startsAt: b.startsAt || new Date().toISOString() }) : {}; }
     if (!t?.sale) return {};
     if (sc.freq === 'none') {
       const until = isoOf(au.until);
@@ -217,7 +247,8 @@ export default function AnnouncementAdminPanel() {
   };
   const applyTemplate = (t: AnnouncementTemplate) => {
     setTemplateId(t.id);
-    const au: Auto = { ...AUTO0, sale: !!t.sale, percent: Number(vars.week?.percent) || 30, until: endOfDay(3), mail: !!t.mail, ends: !!t.ends, endsAt: endOfDay(endsInDays(t.id)) };
+    const au: Auto = { ...AUTO0, sale: !!t.sale, percent: Number(vars.week?.percent) || 30, until: endOfDay(3), mail: !!t.mail, ends: !!t.ends, endsAt: endOfDay(endsInDays(t.id)),
+      maint: !!t.maintenance, maintForm: MAINT0(), chal: !!t.challenge, chalForm: CHAL0() };
     const r = { title: t.title, body: t.body }, f = fill(r, board, vars, schedSale(t, sched, au));
     setAuto(au); setRaw(r); setFilled(f);
     setSched(s => ({ ...s, percent: Number(vars.week?.percent) || s.percent }));
@@ -264,17 +295,25 @@ export default function AnnouncementAdminPanel() {
 
   // Việc tự động sẽ gửi lên khi đăng bài mới (không đặt lịch).
   const saleOn = !!template?.sale && auto.sale;
+  const maintOn = !!template?.maintenance && auto.maint && sched.freq === 'none';
+  const chalOn = !!template?.challenge && auto.chal && sched.freq === 'none';
+  const timedOn = saleOn || maintOn || chalOn;
   const autoBody = () => ({
     ...(saleOn && { sale: { percent: auto.percent, until: isoOf(auto.until) } }),
-    mail: auto.mail, ...(!saleOn && auto.ends && { endsAt: isoOf(auto.endsAt) }),
+    ...(maintOn && { maintenance: maintBody(auto.maintForm) }),
+    ...(chalOn && { challenge: chalBody(auto.chalForm) }),
+    mail: auto.mail, ...(!timedOn && auto.ends && { endsAt: isoOf(auto.endsAt) }),
   });
   const autoSummary = () => [
     saleOn && `bật giảm ${auto.percent}% VIP đến ${vnTime(isoOf(auto.until))}`,
+    maintOn && `bật bảo trì ${auto.maintForm.startsAt ? `từ ${vnTime(isoOfLocal(auto.maintForm.startsAt))}` : 'ngay'} đến ${vnTime(isoOfLocal(auto.maintForm.endsAt))}`,
+    chalOn && `tạo thử thách "${goalText(auto.chalForm)}" đến ${vnTime(isoOfLocal(auto.chalForm.endsAt))}`,
     auto.mail && 'gửi mail cho học viên',
-    !saleOn && auto.ends && `tự kết thúc lúc ${vnTime(isoOf(auto.endsAt))}`,
+    !timedOn && auto.ends && `tự kết thúc lúc ${vnTime(isoOf(auto.endsAt))}`,
   ].filter(Boolean) as string[];
   const save = async (d: Draft) => {
     const fresh = !d.id, todo = fresh ? autoSummary() : [];
+    if (fresh && chalOn) { const c = cleanChallenge(chalBody(auto.chalForm)); if ('error' in c) { toast(c.error); return false; } }
     if (todo.length && !window.confirm(`Đăng thông báo và ${todo.join(', ')}?`)) return false;
     setBusy(true);
     const r = await billing('/api/admin/announcements', fresh ? { ...d, templateId, auto: autoBody() } : d);
@@ -283,6 +322,8 @@ export default function AnnouncementAdminPanel() {
     const done = r.auto ? [
       r.auto.sale && `đã bật giảm ${r.auto.sale.percent}% VIP`,
       r.auto.mail === 'sale' ? 'mail mở bán đã gửi' : r.auto.mail && `đã gửi ${r.auto.mail.sent}/${r.auto.mail.total} mail${r.auto.mail.pending ? ' (còn lại gửi tiếp)' : ''}`,
+      r.auto.maintenance && `đã hẹn bảo trì ${vnTime(r.auto.maintenance.startsAt)} – ${vnTime(r.auto.maintenance.endsAt)}`,
+      r.auto.challenge && `đã tạo thử thách "${r.auto.challenge.title}"`,
       r.auto.endsAt && `tự kết thúc ${vnTime(r.auto.endsAt)}`,
     ].filter(Boolean).join(' · ') : '';
     toast(d.id ? 'Đã lưu ✓' : `Đã đăng thông báo ✓${done ? ` · ${done}` : ''}`);
@@ -293,7 +334,7 @@ export default function AnnouncementAdminPanel() {
   };
   const remove = async (a: Announcement) => {
     const r = await billing(`/api/admin/announcements/${encodeURIComponent(a.id)}/delete`, {});
-    if (r.success) { toast(r.saleOff ? 'Đã xoá · đã tắt đợt giảm giá VIP đi kèm' : 'Đã xoá'); if (r.saleOff) void loadVars(); if (draft.id === a.id) setDraft(EMPTY); await load(); } else toast(r.error || 'Lỗi');
+    if (r.success) { toast(r.saleOff ? 'Đã xoá · đã tắt đợt giảm giá VIP đi kèm' : r.maintenanceOff ? 'Đã xoá · đã huỷ lịch bảo trì đi kèm' : r.challengeKept ? 'Đã xoá bài · thử thách vẫn chạy (kết thúc ở Bảo trì & thử thách)' : 'Đã xoá'); if (r.saleOff) void loadVars(); if (draft.id === a.id) setDraft(EMPTY); await load(); } else toast(r.error || 'Lỗi');
   };
   const saveSettings = async (next: AnnouncementSettings) => {
     setSettings(next);
@@ -375,7 +416,7 @@ export default function AnnouncementAdminPanel() {
             </div>
             <p className="text-xs text-slate-500">Cửa sổ chỉ hiện một lần cho mỗi học viên, và chỉ với thông báo trong 14 ngày gần nhất. Mọi thông báo đều nằm ở mục Bảng tin trang chủ.</p>
             {!draft.id && templateId && <ScheduleBox sched={sched} setSched={sc => { setSched(sc); refill(board, schedSale(template, sc)); }} sale={!!template?.sale} />}
-            {!draft.id && <AutoBox auto={auto} sale={!!template?.sale} once={sched.freq === 'none'}
+            {!draft.id && <AutoBox auto={auto} sale={!!template?.sale} maint={!!template?.maintenance} chal={!!template?.challenge} once={sched.freq === 'none'}
               running={vars.week?.percent ? `Đang có đợt giảm ${vars.week.percent}% đến ${vars.week.sale_until}` : undefined}
               setAuto={au => { setAuto(au); refill(board, schedSale(template, sched, au)); }} />}
 

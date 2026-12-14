@@ -7,7 +7,7 @@ export type CosmeticSlot = 'frame' | 'accent' | 'shiba';
 export type PayWith = 'xp' | 'yen';
 /** xp: giá EXP (null = chỉ bán bằng Yên); vnd: giá Yên tính bằng ₫ (null = không bán bằng Yên). */
 export type ShopItem = { id: string; name: string; xp: number | null; vnd: number | null; kind: 'freeze' | 'hint' | 'hint_pack' | CosmeticSlot; icon: string;
-  /** Không bán: chỉ có khi đạt top bảng xếp hạng (chữ hiện trên ô khóa). */
+  /** Không bán: chỉ có khi đạt top bảng xếp hạng hoặc hoàn thành thử thách (chữ hiện trên ô khóa). */
   reward?: string };
 export type Equipped = Partial<Record<CosmeticSlot, string>>;
 
@@ -30,6 +30,10 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'frame_month_1', name: 'Quán quân tháng', xp: null, vnd: null, kind: 'frame', icon: '🏆', reward: 'Top 1 tháng' },
   { id: 'frame_month_2', name: 'Á quân tháng', xp: null, vnd: null, kind: 'frame', icon: '🏆', reward: 'Top 2 tháng' },
   { id: 'frame_month_3', name: 'Hạng 3 tháng', xp: null, vnd: null, kind: 'frame', icon: '🏆', reward: 'Top 3 tháng' },
+  // Khung thưởng thử thách (không bán, xem CHALLENGE_FRAMES)
+  { id: 'frame_event_sakura', name: 'Hoa thử thách', xp: null, vnd: null, kind: 'frame', icon: '🌸', reward: 'Hoàn thành thử thách' },
+  { id: 'frame_event_star', name: 'Sao thử thách', xp: null, vnd: null, kind: 'frame', icon: '⭐', reward: 'Hoàn thành thử thách' },
+  { id: 'frame_event_fire', name: 'Lửa thử thách', xp: null, vnd: null, kind: 'frame', icon: '🔥', reward: 'Hoàn thành thử thách' },
   // Màu nhấn toàn app
   { id: 'accent_matcha', name: 'Màu Matcha', xp: null, vnd: 10000, kind: 'accent', icon: '🟩' },
   { id: 'accent_ocean', name: 'Màu Biển', xp: null, vnd: 10000, kind: 'accent', icon: '🟦' },

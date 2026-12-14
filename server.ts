@@ -10,6 +10,9 @@ import { guardProgress, earnedPoints, newRoadmapDay, periodXp } from './src/serv
 import { registerActivityFeed, recordActivity } from './src/server/activityFeed';
 import { registerAnnouncements } from './src/server/announcements';
 import { registerAnnouncementSchedules } from './src/server/announcementSchedules';
+import { registerMaintenance } from './src/server/maintenance';
+import { registerChallenges, challengeIdsForXp } from './src/server/challenges';
+import { addChallengeXp } from './src/data/challenges';
 import { registerGifts } from './src/server/gifts';
 import { getPlayerLevelInfo } from './src/utils/xpSystem';
 import { jpyToVnd } from './src/server/exchangeRate';
@@ -3105,12 +3108,16 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
     }
     try {
       const today = vnDate();
+      // Thử thách EXP đang chạy: phần EXP vừa học được cộng vào cxp.<id> (xem data/challenges.ts).
+      const challengeIds = await challengeIdsForXp().catch(() => ({ active: [] as string[], keep: [] as string[] }));
       // Computed from the stored profile inside the save transaction, so two saves at once cannot both claim the same reward.
       const updatedUser = await updateUserProfile(dbUser.uid, (current: any) => {
         // XP / study days are only accepted as believable changes (see progressGuard).
         const guarded = guardProgress(current, { xp, xpGain, studyDays }, today);
+        const cxp = addChallengeXp(current.cxp, Math.max(0, (guarded.xp ?? (Number(current.xp) || 0)) - (Number(current.xp) || 0)), challengeIds.active, challengeIds.keep);
         return {
           ...guarded,
+          ...(cxp && { cxp }),
           ...earnedPoints(current, guarded, today, roadmapDone),
           ...periodXp(current, guarded, today),
           ...(guarded.studyDays && { streak: computeStreak(guarded.studyDays) }),
@@ -3151,6 +3158,8 @@ registerBilling(app);
 registerActivityFeed(app);
 registerAnnouncements(app);
 registerAnnouncementSchedules(app);
+registerMaintenance(app);
+registerChallenges(app);
 registerGifts(app);
 registerSupportChat(app);
 registerMailTemplates(app);

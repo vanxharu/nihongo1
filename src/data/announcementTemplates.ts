@@ -14,6 +14,10 @@ export type AnnouncementTemplate = {
   mail?: boolean;
   /** Mặc định tick "Tự kết thúc lúc…" (bỏ ghim, tắt cửa sổ khi qua giờ). */
   ends?: boolean;
+  /** Đăng mẫu này thì bật chế độ bảo trì thật (học viên thấy màn hình bảo trì trong khung giờ đã chọn). */
+  maintenance?: boolean;
+  /** Đăng mẫu này thì tạo thử thách thật (học viên thấy tiến độ, hoàn thành nhận khung + huy hiệu). */
+  challenge?: boolean;
 };
 
 export const ANNOUNCEMENT_TEMPLATES: AnnouncementTemplate[] = [
@@ -31,15 +35,15 @@ export const ANNOUNCEMENT_TEMPLATES: AnnouncementTemplate[] = [
   },
   {
     id: 'maintenance', name: 'Bảo trì hệ thống', pose: 'flat', kicker: 'BẢO TRÌ', tone: 'yellow', emoji: '🛠️',
-    title: 'App bảo trì lúc [giờ] ngày {{tomorrow|[ngày]}}',
-    body: 'Poko cần nằm nghỉ một chút để nâng cấp máy chủ.\n\n- Thời gian: **[giờ bắt đầu] – [giờ kết thúc]**, ngày {{tomorrow|[ngày]}}\n- Trong lúc này app có thể không vào được hoặc không lưu tiến độ\n\nBạn ôn bài trước giờ bảo trì nhé. Xin lỗi vì sự bất tiện!',
-    pinned: true, mail: true, ends: true,
+    title: 'App bảo trì lúc {{maint_start|[giờ]}} ngày {{maint_day|[ngày]}}',
+    body: 'Poko cần nằm nghỉ một chút để nâng cấp máy chủ.\n\n- Thời gian: **{{maint_start|[giờ bắt đầu]}} – {{maint_end|[giờ kết thúc]}}**, ngày {{maint_day|[ngày]}}\n- Trong lúc này app tạm đóng, Poko sẽ mở lại ngay khi xong\n\nBạn ôn bài trước giờ bảo trì nhé. Xin lỗi vì sự bất tiện!',
+    pinned: true, mail: true, ends: true, maintenance: true,
   },
   {
     id: 'event', name: 'Sự kiện / thử thách', pose: 'ikuzo', kicker: 'SỰ KIỆN', tone: 'red', emoji: '🏆',
-    title: 'Thử thách [7] ngày học liên tục bắt đầu!',
-    body: 'Từ **{{event_start|[ngày bắt đầu]}}** đến **{{event_end|[ngày kết thúc]}}**, học mỗi ngày để giữ chuỗi.\n\n- Hoàn thành đủ [7] ngày: nhận **[phần thưởng]**\n- Top bảng xếp hạng tuần: thêm **[phần thưởng]**\n\nBình luận "Ikuzo!" để Poko biết bạn tham gia nhé.',
-    linkUrl: '/', linkLabel: 'Tham gia ngay', pinned: true, mail: true, ends: true,
+    title: 'Thử thách mới: {{challenge_goal|[học 7 ngày liên tiếp]}}!',
+    body: 'Từ **{{event_start|[ngày bắt đầu]}}** đến **{{event_end|[ngày kết thúc]}}**, {{challenge_goal|[học 7 ngày liên tiếp]}} để hoàn thành thử thách.\n\n- Phần thưởng: **{{challenge_reward|[phần thưởng]}}**\n- Tiến độ của bạn hiện ở trang chủ, mục Thử thách\n\nBình luận "Ikuzo!" để Poko biết bạn tham gia nhé.',
+    linkUrl: '/', linkLabel: 'Xem tiến độ', pinned: true, mail: true, ends: true, challenge: true,
   },
   {
     id: 'tip', name: 'Mẹo học', pose: 'reading', kicker: 'MẸO HỌC', tone: 'ink', emoji: '💡',

@@ -15,6 +15,7 @@ import { BRAND_NAME } from './constants/brand';
 import { AppErrorBoundary } from './utils/lazyWithRetry';
 import { announceUpdate, cleanReloadParam, isChunkLoadError, newBuildAvailable } from './utils/chunkRecovery';
 import LoginGate from './components/LoginGate';
+import MaintenanceGate from './components/MaintenanceGate';
 
 // PwaInstallPrompt is lazy-loaded; Chrome/Edge may fire beforeinstallprompt before its chunk arrives.
 // Capture it here (same preventDefault the component does) so the component can pick it up on mount.
@@ -47,7 +48,7 @@ createRoot(document.getElementById('root')!).render(
     <AppErrorBoundary fallbackTitle="Trang học chưa tải được" autoRecover>
     <BrowserRouter>
       <ThemeProvider><AuthProvider>
-        <LoginGate><AnimateUIProvider tempo={1}><ReducedMotionConfig><App /></ReducedMotionConfig></AnimateUIProvider></LoginGate>
+        <MaintenanceGate><LoginGate><AnimateUIProvider tempo={1}><ReducedMotionConfig><App /></ReducedMotionConfig></AnimateUIProvider></LoginGate></MaintenanceGate>
         <StartupReady />
       </AuthProvider></ThemeProvider>
     </BrowserRouter>

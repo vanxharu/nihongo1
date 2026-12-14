@@ -1,0 +1,34 @@
+/* Màn hình bảo trì (MaintenanceGate): nền kem, Poko nằm ngủ lắc lư, chữ z bay lên. */
+.maint-screen{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 16px;
+  background:radial-gradient(circle at 20% 15%,#ffe9c7 0,transparent 45%),radial-gradient(circle at 85% 80%,#ffd9d9 0,transparent 40%),#fff8ec;color:#262a4f;font-family:inherit}
+.maint-card{width:100%;max-width:440px;text-align:center;background:#fffdf8;border:2px solid #262a4f;border-radius:28px;padding:28px 24px 22px;box-shadow:6px 6px 0 #262a4f}
+.maint-poko{position:relative;width:180px;height:160px;margin:-8px auto 6px}
+.maint-poko img{width:180px;height:180px;object-fit:contain;margin-top:-16px;animation:maint-bob 3.2s ease-in-out infinite;transform-origin:50% 90%}
+.maint-wrench{position:absolute;right:4px;bottom:18px;font-size:28px;animation:maint-wrench 2.4s ease-in-out infinite}
+.maint-z{position:absolute;left:58%;top:18px;font-weight:900;color:#6b6fa8;opacity:0;animation:maint-z 3s ease-in infinite}
+.maint-z1{font-size:16px}.maint-z2{font-size:21px;animation-delay:1s}.maint-z3{font-size:27px;animation-delay:2s}
+.maint-kicker{display:inline-block;margin:0 0 8px;padding:3px 12px;border-radius:999px;background:#ffd166;color:#262a4f;font-size:11px;font-weight:900;letter-spacing:.08em}
+.maint-card h1{margin:0 0 8px;font-size:22px;line-height:1.3;font-weight:900}
+.maint-lead{margin:0 0 12px;font-size:14px;line-height:1.55;color:#4a4f7a}
+.maint-note{margin:0 0 12px;padding:10px 12px;border-radius:14px;background:#fff1d6;font-size:13px;line-height:1.5;color:#5c4a1e}
+.maint-eta{margin:0 0 16px;padding:12px 14px;border-radius:16px;background:#f3f1ff;text-align:left}
+.maint-eta-row{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.maint-eta-row b{font-size:15px}
+.maint-bar{height:10px;margin:10px 0 6px;border-radius:999px;background:#dcd9f5;overflow:hidden}
+.maint-bar span{display:block;height:100%;border-radius:999px;background:repeating-linear-gradient(45deg,#e5383b 0 10px,#f0625f 10px 20px);background-size:28px 28px;animation:maint-stripe 1s linear infinite;transition:width .8s ease}
+.maint-left{font-size:12px;color:#6b6fa8}
+.maint-retry{width:100%;padding:12px 16px;border-radius:16px;border:2px solid #262a4f;background:#e5383b;color:#fff;font-weight:900;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 #262a4f;transition:transform .1s}
+.maint-retry:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #262a4f}
+.maint-tip{margin:14px 0 0;font-size:12px;color:#8a8db5}
+.maint-admin{margin-top:10px;background:none;border:0;color:#6b6fa8;font-size:11px;text-decoration:underline;cursor:pointer}
+@keyframes maint-bob{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-4px)}}
+@keyframes maint-wrench{0%,100%{transform:rotate(0)}20%{transform:rotate(-25deg)}40%{transform:rotate(15deg)}60%{transform:rotate(0)}}
+@keyframes maint-z{0%{opacity:0;transform:translate(0,0)}20%{opacity:1}100%{opacity:0;transform:translate(26px,-40px)}}
+@keyframes maint-stripe{to{background-position:28px 0}}
+@media (prefers-reduced-motion:reduce){.maint-poko img,.maint-wrench,.maint-z,.maint-bar span{animation:none}.maint-z{opacity:.8}}
+/* Dải báo sắp bảo trì / admin đang bảo trì. */
+.maint-strip{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:8px;max-width:min(680px,calc(100vw - 16px));
+  padding:7px 8px 7px 14px;border-radius:999px;background:#fff8ec;color:#262a4f;border:2px solid #262a4f;box-shadow:3px 3px 0 #262a4f;font-size:12.5px;line-height:1.35}
+.maint-strip a{color:#e5383b;font-weight:800;text-decoration:underline}
+.maint-strip button{flex:none;width:24px;height:24px;border-radius:999px;border:0;background:#262a4f14;color:#262a4f;font-size:16px;line-height:1;cursor:pointer}
+@media (max-width:640px){.maint-strip{border-radius:16px;top:6px}}

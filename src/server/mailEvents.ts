@@ -14,6 +14,8 @@ import { resumeGiftJobs } from './gifts';
 import { runPromoMail } from './promoMail';
 import { runAnnouncementSchedules } from './announcementSchedules';
 import { runAnnouncementAuto, postHonorAfterSettle } from './announcementAuto';
+import { runMaintenanceAuto } from './maintenance';
+import { runChallengeAuto } from './challenges';
 
 // Mail theo sự kiện (chào mừng, đăng nhập lạ, đổi mật khẩu), lịch gửi hằng ngày (cron Vercel) và hạn mức AI miễn phí.
 const users = () => firebaseDb().collection('app_users');
@@ -412,6 +414,11 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
     // Việc tự động của thông báo: bài tới giờ kết thúc (hết đợt giảm giá, hết sự kiện) tự bỏ ghim; mail "Thông báo mới" còn dở thì gửi tiếp.
     try { const a = await runAnnouncementAuto(deadline); if (Object.keys(a).length) out.announcementAuto = a; }
     catch (e: any) { out.announcementAuto = { error: String(e?.message || e).slice(0, 120) }; }
+    // Bảo trì hết giờ (app đã tự mở lại theo giờ) và thử thách vừa hết: chốt một lần, báo Telegram.
+    try { const m = await runMaintenanceAuto(); if (m) out.maintenance = m; }
+    catch (e: any) { out.maintenance = { error: String(e?.message || e).slice(0, 120) }; }
+    try { const c = await runChallengeAuto(); if (Object.keys(c).length) out.challenges = c; }
+    catch (e: any) { out.challenges = { error: String(e?.message || e).slice(0, 120) }; }
     // Một tin Telegram cho cả khung giờ, chỉ khi có đợt thật sự chạy (cron gọi mỗi phút không báo lặp).
     if (ran.length) await notifyMailBatch(`📬 Mail tự động khung ${(h + 7) % 24}h (giờ VN)`, { 'Đợt': ran.join(', '), ...crashed, ...(left && { 'Còn lại': 'sẽ gửi tiếp ở lượt cron kế tiếp' }) }, batch);
     res.json({ success: true, jobs, ...out });
