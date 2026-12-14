@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { MessageCircle, Pin, Send, ThumbsUp, Trash2, Loader2 } from 'lucide-react';
+import { MessageCircle, Pin, Send, ShieldCheck, ThumbsUp, Trash2, Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import UserAvatar from '../UserAvatar';
 import { toast } from '../ui/Toasts';
@@ -110,11 +110,18 @@ function Comment({ c, canDelete, onDelete }: { c: AnnouncementComment; canDelete
   return (
     <li className="flex gap-2 group">
       {c.isAdmin
-        ? <span className="shrink-0 w-8 h-8 poko-ink rounded-full bg-[#262a4f] text-white font-black text-[10px] flex items-center justify-center">Poko</span>
+        ? <span className="relative shrink-0 w-8 h-8">
+            <UserAvatar avatar={c.avatar} name={c.name} className="w-8 h-8 rounded-full ring-2 ring-[#f5b301] ring-offset-1 ring-offset-transparent" />
+            <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#e5383b] text-white flex items-center justify-center ring-2 ring-white"><ShieldCheck className="w-2.5 h-2.5" /></span>
+          </span>
         : <UserAvatar avatar={c.avatar} name={c.name} className="shrink-0 w-8 h-8 rounded-full" />}
       <div className="min-w-0">
-        <div className="rounded-2xl bg-[#eef0fa] px-3 py-1.5">
-          <div className="text-xs font-bold text-[#262a4f] flex items-center gap-1">{c.name}{c.isAdmin && <span className="text-[10px] font-semibold text-[#e5383b]">✓ Admin</span>}</div>
+        <div className={`rounded-2xl px-3 py-1.5 ${c.isAdmin ? 'bg-[#eef0fa] border border-[#f5b301]/60' : 'bg-[#eef0fa]'}`}>
+          <div className="text-xs font-bold text-[#262a4f] flex flex-wrap items-center gap-1.5">
+            {/* Bình luận cũ của admin từng lưu tên "Poko (Admin)": bỏ phần "(Admin)" vì đã có huy hiệu. */}
+            {c.isAdmin ? c.name.replace(/\s*\(Admin\)$/, '') : c.name}
+            {c.isAdmin && <span className="inline-flex items-center gap-0.5 rounded-full bg-[#e5383b] text-white px-2 py-0.5 text-[10px] font-black tracking-wide leading-none shadow-sm"><ShieldCheck className="w-3 h-3" />ADMIN</span>}
+          </div>
           <RichText text={c.text} className="text-sm text-[#3b3f5c]" />
         </div>
         <div className="flex gap-3 px-3 pt-0.5 text-[11px] text-[#8a8fa8]">
@@ -190,6 +197,16 @@ export function CommentSection({ a, enabled, onCount, autoFocus }: { a: Announce
   );
 }
 
+/** Bản rút gọn: đóng **đậm** nếu bị cắt giữa chừng, để không lộ dấu **. */
+export function excerpt(text: string, max: number) {
+  let cut = text.slice(0, max).trimEnd();
+  if ((cut.match(/\*\*/g) || []).length % 2) {
+    cut = cut.replace(/\*+$/, '').trimEnd();
+    if ((cut.match(/\*\*/g) || []).length % 2) cut += '**';
+  }
+  return `${cut}…`;
+}
+
 /** Một bài trên bảng tin: nội dung, cảm xúc, bình luận. */
 export default function AnnouncementPost({ a, commentsEnabled, onChange, defaultOpen }: {
   a: Announcement; commentsEnabled: boolean; onChange: (patch: Partial<Announcement>) => void; defaultOpen?: boolean;
@@ -212,7 +229,7 @@ export default function AnnouncementPost({ a, commentsEnabled, onChange, default
           <div className="text-[11px] text-[#8a8fa8]">Poko · {timeAgo(a.createdAt)}</div>
         </div>
       </header>
-      <MailText text={expanded ? a.body : `${a.body.slice(0, 260).trimEnd()}…`} className="text-sm leading-relaxed" />
+      <MailText text={expanded ? a.body : excerpt(a.body, 260)} className="text-sm leading-relaxed" />
       {!expanded && <button type="button" onClick={() => setExpanded(true)} className="text-xs font-bold text-[#262a4f] hover:underline cursor-pointer">Xem thêm</button>}
       {a.imageUrl && <img src={a.imageUrl} alt="" loading="lazy" className="mt-2 w-full max-h-80 object-cover rounded-2xl" />}
       {a.linkUrl && <div className="mt-3"><PokoButton a={a} small /></div>}
