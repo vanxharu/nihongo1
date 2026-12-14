@@ -47,13 +47,13 @@ export function PokoButton({ a, onGo, small }: { a: Pick<Announcement, 'linkUrl'
 }
 
 /** Thẻ đầy đủ (cửa sổ khi mở web, xem trước trong admin). */
-export function PokoLetter({ a, onGo, footer, meta }: { a: Partial<Announcement> & Pick<Announcement, 'title' | 'body'>; onGo?: () => void; footer?: React.ReactNode; meta?: string }) {
+export function PokoLetter({ a, onGo, footer, meta, compact }: { a: Partial<Announcement> & Pick<Announcement, 'title' | 'body'>; onGo?: () => void; footer?: React.ReactNode; meta?: string; compact?: boolean }) {
   return (
     <div className="rounded-[26px] border-2 border-[#262a4f] bg-[#ffffff] text-[#3b3f5c] px-5 sm:px-6 pt-4 pb-4 text-[15px] leading-relaxed">
-      <div className="text-center pb-3 mb-3 border-b-2 border-dashed border-[#f1e3d0]">
-        <img src="/mail/poko/logo.png" alt="PokoNihongo" width={120} className="mx-auto w-[120px] h-auto" />
+      <div className={`text-center border-b-2 border-dashed border-[#f1e3d0] ${compact ? 'pb-2 mb-2' : 'pb-3 mb-3'}`}>
+        <img src="/mail/poko/logo.png" alt="PokoNihongo" width={120} className={`mx-auto h-auto ${compact ? 'w-[104px]' : 'w-[120px]'}`} />
       </div>
-      <img src={a.imageUrl || poseUrl(a.pose)} alt="" className={a.imageUrl ? 'w-full max-h-52 object-cover rounded-2xl mb-3' : 'mx-auto w-36 h-36 sm:w-40 sm:h-40 mb-2'} />
+      <img src={a.imageUrl || poseUrl(a.pose)} alt="" className={a.imageUrl ? `w-full object-cover rounded-2xl mb-3 ${compact ? 'max-h-40' : 'max-h-52'}` : compact ? 'mx-auto w-24 h-24 sm:w-28 sm:h-28 mb-1' : 'mx-auto w-36 h-36 sm:w-40 sm:h-40 mb-2'} />
       <div className="text-center">
         <Kicker a={a} className="mb-2" />
         {meta && <div className="text-[11px] text-[#8a8fa8] mb-1">{meta}</div>}
