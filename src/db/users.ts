@@ -26,6 +26,8 @@ export function profilePatch(fields:any,allowRoleChange=false) {
   if(fields.walletV2===true)out.walletV2=true;
   // EXP tuần/tháng của bảng xếp hạng (chỉ máy chủ tính, xem periodXp) và tuỳ chọn ẩn khỏi bảng.
   for(const key of ['wxp','mxp'])if(fields[key]&&typeof fields[key]==='object'){const m:any={};for(const [k,v] of Object.entries(fields[key]))if(/^\d{4}-(W\d{2}|\d{2})$/.test(k)&&Number.isFinite(v))m[k]=Math.max(0,Number(v));out[key]=m;}
+  // EXP học trong lúc thử thách EXP chạy (chỉ máy chủ tính, xem addChallengeXp).
+  if(fields.cxp&&typeof fields.cxp==='object'){const m:any={};for(const [k,v] of Object.entries(fields.cxp))if(/^[\w-]{1,40}$/.test(k)&&Number.isFinite(v))m[k]=Math.max(0,Math.round(Number(v)));out.cxp=m;}
   if(typeof fields.lastStudyDay==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(fields.lastStudyDay))out.lastStudyDay=fields.lastStudyDay;
   if(typeof fields.hideFromLeaderboard==='boolean')out.hideFromLeaderboard=fields.hideFromLeaderboard;
   if(typeof fields.yenRoadmapDay==='string')out.yenRoadmapDay=fields.yenRoadmapDay.slice(0,10);
@@ -117,7 +119,7 @@ export async function importBrowserProfile(uid:string,fields:any){
   const importedDays=(()=>{try{return JSON.parse(patch.studyDays||'[]').length;}catch{return 0;}})();
   if(patch.xp!==undefined)patch.xp=Math.min(patch.xp,IMPORT_MAX_XP);
   // Yên là tiền nạp thật: hồ sơ khách trong trình duyệt không được mang Yên, lượt đóng băng hay mốc thưởng vào tài khoản.
-  delete patch.coins;delete patch.streakFreezes;delete patch.yenLevel;delete patch.yenRoadmapDay;delete patch.xpPoints;delete patch.hints;delete patch.walletV2;delete patch.wxp;delete patch.mxp;delete patch.lastStudyDay;
+  delete patch.coins;delete patch.streakFreezes;delete patch.yenLevel;delete patch.yenRoadmapDay;delete patch.xpPoints;delete patch.hints;delete patch.walletV2;delete patch.wxp;delete patch.mxp;delete patch.cxp;delete patch.lastStudyDay;
   if(patch.streak!==undefined)patch.streak=Math.min(patch.streak,importedDays);
   delete patch.xpToday;
   return firebaseDb().runTransaction(async tx=>{const snapshot=await tx.get(ref);const previous=snapshot.data();if(!previous)throw new Error('USER_NOT_FOUND');if(previous.profileMigrationVersion>=1)return previous;

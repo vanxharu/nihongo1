@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronRight, History, Rocket, Users } from 'lucide-react';
 import type { UserProfile } from '../../types';
 import AnnouncementFeed from '../announcements/AnnouncementFeed';
+import Challenges from './Challenges';
 import { getExamHistory } from '../../utils/examHistoryStorage';
 import { buildStudyLog } from '../../utils/studyLog';
 import { CHANGELOG, CHANGE_KIND } from '../../data/changelog';
@@ -97,9 +98,11 @@ function UpdateLog() {
 export default function HomePage({ userProfile }: { userProfile: UserProfile }) {
   return (
     <div className="w-full max-w-lg md:max-w-5xl mx-auto px-4 py-3 text-white pb-6">
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4 lg:items-start space-y-3 lg:space-y-0">
-        <div className="min-w-0"><AnnouncementFeed showEmpty /></div>
-        <div className="min-w-0 space-y-3 lg:sticky lg:top-3">
+      {/* Thử thách: trên điện thoại nằm trên bảng tin, trên máy tính nằm đầu cột phải. */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-4 lg:items-start space-y-3 lg:space-y-0">
+        <Challenges className="min-w-0 lg:col-start-2 lg:row-start-1 lg:mb-3" />
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:row-span-2"><AnnouncementFeed showEmpty /></div>
+        <div className="min-w-0 space-y-3 lg:sticky lg:top-3 lg:col-start-2 lg:row-start-2">
           <StudyLog userProfile={userProfile} />
           <CommunityLog uid={userProfile.uid} />
           <UpdateLog />

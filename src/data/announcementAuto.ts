@@ -2,7 +2,16 @@
 // - Mẫu Khuyến mãi VIP: bật giảm giá VIP thật theo % và hạn đã nhập; hết hạn thì giá tự về cũ, bài tự bỏ ghim, tắt cửa sổ.
 // - Gửi mail cho học viên (khuyến mãi: mail mở bán + đếm ngược của hệ thống mail khuyến mãi; mẫu khác: mail "Thông báo mới").
 // - Tự kết thúc bài lúc nào đó (sự kiện, bảo trì): bỏ ghim, tắt cửa sổ, thêm "(Đã kết thúc)".
-export type AutoValue = { sale?: { percent: number; until: string }; mail: boolean; endsAt?: string };
+// - Mẫu Bảo trì: bật chế độ bảo trì thật trong khung giờ đã chọn; bài tự xong khi hết bảo trì.
+// - Mẫu Sự kiện / thử thách: tạo thử thách thật (mục tiêu, thời gian, khung thưởng); bài tự kết thúc khi hết thử thách.
+import { cleanMaintenance } from './maintenance';
+import { cleanChallenge, type ChallengeInput } from './challenges';
+
+export type AutoValue = {
+  sale?: { percent: number; until: string }; mail: boolean; endsAt?: string;
+  maintenance?: { startsAt: string; endsAt: string; message: string };
+  challenge?: ChallengeInput;
+};
 
 /** Hạn xa nhất của đợt giảm giá / mốc tự kết thúc. */
 export const MAX_AUTO_DAYS = 62;
@@ -25,6 +34,16 @@ export function cleanAuto(raw: any, now = new Date()): { error: string } | { val
     if (typeof until !== 'string') return until;
     out.sale = { percent, until };
     out.endsAt = until;
+  } else if (raw?.maintenance) {
+    const m = cleanMaintenance(raw.maintenance, now);
+    if ('error' in m) return m;
+    out.maintenance = m.value;
+    out.endsAt = m.value.endsAt;
+  } else if (raw?.challenge) {
+    const c = cleanChallenge(raw.challenge, now);
+    if ('error' in c) return c;
+    out.challenge = c.value;
+    out.endsAt = c.value.endsAt;
   } else if (raw?.endsAt) {
     const ends = future(raw.endsAt, 'giờ tự kết thúc');
     if (typeof ends !== 'string') return ends;
@@ -33,7 +52,7 @@ export function cleanAuto(raw: any, now = new Date()): { error: string } | { val
   return { value: out };
 }
 
-export const hasAuto = (a: AutoValue) => !!(a.sale || a.mail || a.endsAt);
+export const hasAuto = (a: AutoValue) => !!(a.sale || a.mail || a.endsAt || a.maintenance || a.challenge);
 
 /** Tiêu đề bài khi tự kết thúc. */
 export function endedTitle(title: string, templateId?: string) {

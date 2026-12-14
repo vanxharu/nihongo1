@@ -529,6 +529,8 @@ export interface UserProfile {
   unlockedBadges?: string[];
   /** Huy hiệu bảng xếp hạng (top 1-3 tuần/tháng), máy chủ thêm khi phát thưởng. */
   rankBadges?: import('./data/leaderboard').RankBadge[];
+  /** Huy hiệu thử thách đã hoàn thành (máy chủ phát). */
+  challengeBadges?: import('./data/challenges').ChallengeBadge[];
   role?: UserRole;
   isVip?: boolean;
   vipUntil?: string; // ISO; '9999-12-31…' = trọn đời; không có = VIP cũ do admin bật (vĩnh viễn)

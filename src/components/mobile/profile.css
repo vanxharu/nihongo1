@@ -81,3 +81,4 @@
 .profile-rank-list li.rank-3{border-color:#c27a3a;background:color-mix(in srgb,#e8a46a 14%,var(--ui-raised))}
 .profile-rank-list li.month{box-shadow:0 0 0 2px color-mix(in srgb,#facc15 25%,transparent)}
 .profile-rank-badges .profile-section-heading:last-child{margin-bottom:0}
+.profile-rank-list li.challenge{border-color:#ec6f9c;background:color-mix(in srgb,#f472b6 12%,var(--ui-raised))}

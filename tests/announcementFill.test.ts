@@ -14,8 +14,12 @@ test('điền {{khoá}}: có số liệu thì thay, không có thì dùng chữ 
   assert.equal(unfilled(fillTokens(honor.body, { ky: 'tuần qua', ky_next: 'Tuần này', top_list: '- 🥇 **A** – 100 EXP' })).length, 0);
 });
 
-test('mẫu không còn chữ XP cũ, mọi khoá trong mẫu đều có số liệu từ dateVars hoặc máy chủ', () => {
-  const known = new Set([...Object.keys(dateVars(new Date())), 'feature', 'percent', 'sale_until', 'sale_end_day', 'sale_prices', 'coupon', 'coupon_offer', 'ky', 'ky_next', 'top_list']);
+test('mẫu không còn chữ XP cũ, mọi khoá trong mẫu đều có số liệu từ dateVars hoặc máy chủ', async () => {
+  // Bảo trì / thử thách: số liệu từ lịch bảo trì và thử thách thật (maintFillVars, challengeFillVars).
+  const { maintFillVars } = await import('../src/data/maintenance');
+  const { challengeFillVars } = await import('../src/data/challenges');
+  const modes = [...Object.keys(maintFillVars({ startsAt: '2026-12-15T16:00:00Z', endsAt: '2026-12-15T18:00:00Z' })), ...Object.keys(challengeFillVars({ metric: 'days', goal: 3, startsAt: '2026-12-15T16:00:00Z', endsAt: '2026-12-20T16:00:00Z', frame: 'frame_event_star' }))];
+  const known = new Set([...Object.keys(dateVars(new Date())), ...modes, 'feature', 'percent', 'sale_until', 'sale_end_day', 'sale_prices', 'coupon', 'coupon_offer', 'ky', 'ky_next', 'top_list']);
   for (const t of ANNOUNCEMENT_TEMPLATES) {
     assert.doesNotMatch(t.body, /\bXP\b/, t.id);
     for (const m of `${t.title}\n${t.body}`.matchAll(/\{\{(\w+)/g)) assert.ok(known.has(m[1]), `${t.id}: ${m[1]}`);

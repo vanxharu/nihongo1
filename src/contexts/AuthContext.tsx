@@ -177,6 +177,7 @@ const parseDbUser = (dbData: any): UserProfile => {
       shadowingStats: dbData.shadowingStats,
       unlockedBadges: dbData.unlockedBadges,
       rankBadges: Array.isArray(dbData.rankBadges) ? dbData.rankBadges : [],
+      challengeBadges: Array.isArray(dbData.challengeBadges) ? dbData.challengeBadges : [],
       savedWords: dbData.savedWords,
       savedVocab: dbData.savedVocab,
       lastPosition: safeJson(dbData.lastPosition, undefined),

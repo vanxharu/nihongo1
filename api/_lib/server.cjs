@@ -93993,6 +93993,10 @@ var init_shop = __esm({
       { id: "frame_month_1", name: "Qu\xE1n qu\xE2n th\xE1ng", xp: null, vnd: null, kind: "frame", icon: "\u{1F3C6}", reward: "Top 1 th\xE1ng" },
       { id: "frame_month_2", name: "\xC1 qu\xE2n th\xE1ng", xp: null, vnd: null, kind: "frame", icon: "\u{1F3C6}", reward: "Top 2 th\xE1ng" },
       { id: "frame_month_3", name: "H\u1EA1ng 3 th\xE1ng", xp: null, vnd: null, kind: "frame", icon: "\u{1F3C6}", reward: "Top 3 th\xE1ng" },
+      // Khung thưởng thử thách (không bán, xem CHALLENGE_FRAMES)
+      { id: "frame_event_sakura", name: "Hoa th\u1EED th\xE1ch", xp: null, vnd: null, kind: "frame", icon: "\u{1F338}", reward: "Ho\xE0n th\xE0nh th\u1EED th\xE1ch" },
+      { id: "frame_event_star", name: "Sao th\u1EED th\xE1ch", xp: null, vnd: null, kind: "frame", icon: "\u2B50", reward: "Ho\xE0n th\xE0nh th\u1EED th\xE1ch" },
+      { id: "frame_event_fire", name: "L\u1EEDa th\u1EED th\xE1ch", xp: null, vnd: null, kind: "frame", icon: "\u{1F525}", reward: "Ho\xE0n th\xE0nh th\u1EED th\xE1ch" },
       // Màu nhấn toàn app
       { id: "accent_matcha", name: "M\xE0u Matcha", xp: null, vnd: 1e4, kind: "accent", icon: "\u{1F7E9}" },
       { id: "accent_ocean", name: "M\xE0u Bi\u1EC3n", xp: null, vnd: 1e4, kind: "accent", icon: "\u{1F7E6}" },
@@ -94196,6 +94200,11 @@ function profilePatch(fields, allowRoleChange = false) {
     for (const [k, v] of Object.entries(fields[key])) if (/^\d{4}-(W\d{2}|\d{2})$/.test(k) && Number.isFinite(v)) m[k] = Math.max(0, Number(v));
     out[key] = m;
   }
+  if (fields.cxp && typeof fields.cxp === "object") {
+    const m = {};
+    for (const [k, v] of Object.entries(fields.cxp)) if (/^[\w-]{1,40}$/.test(k) && Number.isFinite(v)) m[k] = Math.max(0, Math.round(Number(v)));
+    out.cxp = m;
+  }
   if (typeof fields.lastStudyDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fields.lastStudyDay)) out.lastStudyDay = fields.lastStudyDay;
   if (typeof fields.hideFromLeaderboard === "boolean") out.hideFromLeaderboard = fields.hideFromLeaderboard;
   if (typeof fields.yenRoadmapDay === "string") out.yenRoadmapDay = fields.yenRoadmapDay.slice(0, 10);
@@ -94300,9 +94309,9 @@ async function mergeUserExp(uid) {
   });
 }
 async function getAllUsers() {
-  const users10 = (await collection().get()).docs.map((d) => d.data());
-  for (const u of users10) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
-  return users10;
+  const users11 = (await collection().get()).docs.map((d) => d.data());
+  for (const u of users11) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
+  return users11;
 }
 async function deleteUserByUid(uid) {
   const ref = collection().doc(uid);
@@ -94354,6 +94363,7 @@ async function importBrowserProfile(uid, fields) {
   delete patch.walletV2;
   delete patch.wxp;
   delete patch.mxp;
+  delete patch.cxp;
   delete patch.lastStudyDay;
   if (patch.streak !== void 0) patch.streak = Math.min(patch.streak, importedDays);
   delete patch.xpToday;
@@ -96292,11 +96302,11 @@ async function runPromoMail(deadline) {
       const used = t.coupon ? new Set((await redemptions().where("code", "==", t.coupon).get()).docs.map((d) => d.data().uid)) : /* @__PURE__ */ new Set();
       const todo = all.filter((d) => wantsPromo(t, d.data(), used.has(d.id)));
       const batch = new MailBatch();
-      batch.unfinished = await runPool(todo, 5, deadline, async (doc3) => {
-        const u = doc3.data();
+      batch.unfinished = await runPool(todo, 5, deadline, async (doc4) => {
+        const u = doc4.data();
         try {
-          const r = await sendTemplateResult(t.key, { ...u, uid: doc3.id }, { ...t.vars, balance: balanceText(u.coins, rate) }, MAIL_DEFS[t.key].path);
-          if (batch.add(u, t.label, r)) await doc3.ref.update({ [`promoLog.${t.id}`]: (/* @__PURE__ */ new Date()).toISOString() });
+          const r = await sendTemplateResult(t.key, { ...u, uid: doc4.id }, { ...t.vars, balance: balanceText(u.coins, rate) }, MAIL_DEFS[t.key].path);
+          if (batch.add(u, t.label, r)) await doc4.ref.update({ [`promoLog.${t.id}`]: (/* @__PURE__ */ new Date()).toISOString() });
         } catch (e) {
           batch.add(u, t.label, { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
         }
@@ -96367,6 +96377,7 @@ var CHANGELOG;
 var init_changelog = __esm({
   "src/data/changelog.ts"() {
     CHANGELOG = [
+      { date: "2026-12-14", kind: "new", text: "Th\u1EED th\xE1ch: xem ti\u1EBFn \u0111\u1ED9 \u1EDF trang ch\u1EE7, ho\xE0n th\xE0nh nh\u1EADn khung avatar ri\xEAng v\xE0 huy hi\u1EC7u", path: "/" },
       { date: "2026-12-14", kind: "better", text: "Th\u01B0\u1EDFng top b\u1EA3ng x\u1EBFp h\u1EA1ng tu\u1EA7n/th\xE1ng \u0111\u1ED5i th\xE0nh khung avatar ri\xEAng v\xE0 huy hi\u1EC7u (kh\xF4ng c\xF2n c\u1ED9ng EXP hay ng\xE0y VIP)", path: "/xep-hang" },
       { date: "2026-12-14", kind: "new", text: "M\xE0n ch\xFAc m\u1EEBng to\xE0n m\xE0n h\xECnh m\u1ED7i khi b\u1EA1n l\xEAn level m\u1EDBi" },
       { date: "2026-12-14", kind: "new", text: "B\u1EA3ng tin t\u1EF1 \u0111\u0103ng vinh danh top h\u1ECDc vi\xEAn tu\u1EA7n/th\xE1ng v\xE0 khuy\u1EBFn m\xE3i \u0111\u1ECBnh k\u1EF3" },
@@ -96391,6 +96402,276 @@ var init_changelog = __esm({
   }
 });
 
+// src/data/announcementFill.ts
+function fillTokens(text2, vars) {
+  const DROP = "\0";
+  const out = text2.replace(TOKEN, (_m, key, fallback) => {
+    const v = vars[key];
+    if (v === void 0) return fallback ?? `[${key}]`;
+    return v === "" ? DROP : v;
+  });
+  return out.split("\n").filter((line) => !line.includes(DROP)).join("\n");
+}
+function nextJlpt(today) {
+  const firstSunday = (y2, m) => {
+    const d = new Date(Date.UTC(y2, m - 1, 1));
+    d.setUTCDate(1 + (7 - d.getUTCDay()) % 7);
+    return ymd(d);
+  };
+  const y = Number(today.slice(0, 4));
+  return [firstSunday(y, 7), firstSunday(y, 12), firstSunday(y + 1, 7)].find((d) => d >= today);
+}
+function nextHoliday(today) {
+  const y = Number(today.slice(0, 4));
+  const all = [
+    ...[y, y + 1].flatMap((yy) => SOLAR.map(([md, name, greet]) => ({ day: `${yy}-${md}`, name, greet }))),
+    ...TET.map((day) => ({ day, name: `T\u1EBFt Nguy\xEAn \u0111\xE1n ${day.slice(0, 4)}`, greet: "\u660E\u3051\u307E\u3057\u3066\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01" }))
+  ].filter((h) => h.day >= today).sort((a, b) => a.day.localeCompare(b.day));
+  return all[0];
+}
+function dateVars(now) {
+  const today = ymd(vnClock(now));
+  const jlpt = nextJlpt(today), h = nextHoliday(today);
+  const time = vnClock(now).toISOString().slice(11, 16);
+  return {
+    today: dmy(today),
+    now: `${time}, ${dmy(today)}`,
+    tomorrow: dmy(plus(today, 1)),
+    jlpt_date: dmy(jlpt),
+    jlpt_days: String(Math.round((Date.parse(jlpt) - Date.parse(today)) / DAY3)),
+    holiday: h.name,
+    holiday_greet: h.greet,
+    event_start: dm(today),
+    event_end: dmy(plus(today, 6))
+  };
+}
+function dueNow(r, now) {
+  const vn = vnClock(now);
+  if (vn.getUTCHours() !== r.hour) return null;
+  if (r.freq === "weekly") return vn.getUTCDay() === r.at ? ymd(vn) : null;
+  return vn.getUTCDate() === monthDay(vn.getUTCFullYear(), vn.getUTCMonth() + 1, r.at) ? ymd(vn) : null;
+}
+function windowEnd(r, start) {
+  const end = r.until ?? r.at;
+  let day;
+  if (r.freq === "weekly") {
+    const dow = (/* @__PURE__ */ new Date(`${start}T00:00:00Z`)).getUTCDay();
+    day = plus(start, (end - dow + 7) % 7);
+  } else {
+    let y = Number(start.slice(0, 4)), m = Number(start.slice(5, 7));
+    const sd = Number(start.slice(8, 10));
+    if (monthDay(y, m, end) < sd) {
+      m++;
+      if (m > 12) {
+        m = 1;
+        y++;
+      }
+    }
+    day = `${y}-${String(m).padStart(2, "0")}-${String(monthDay(y, m, end)).padStart(2, "0")}`;
+  }
+  return (/* @__PURE__ */ new Date(`${day}T23:59:59+07:00`)).toISOString();
+}
+function nextRun(r, now) {
+  const base = Math.floor(now.getTime() / 36e5) * 36e5;
+  for (let i = 1; i <= 24 * 32; i++) {
+    const t = new Date(base + i * 36e5);
+    if (dueNow(r, t)) return t.toISOString();
+  }
+  return "";
+}
+function describeRule(r) {
+  const when = r.freq === "weekly" ? `${WEEKDAYS[r.at]} h\xE0ng tu\u1EA7n` : `ng\xE0y ${r.at} h\xE0ng th\xE1ng`;
+  const end = r.until === void 0 ? "" : r.freq === "weekly" ? ` \u0111\u1EBFn h\u1EBFt ${WEEKDAYS[r.until]}` : ` \u0111\u1EBFn h\u1EBFt ng\xE0y ${r.until}`;
+  return `${when[0].toUpperCase()}${when.slice(1)}, ${r.hour}h${end}`;
+}
+function cleanRule(raw, withEnd) {
+  const freq = raw?.freq === "weekly" || raw?.freq === "monthly" ? raw.freq : null;
+  if (!freq) return null;
+  const max = freq === "weekly" ? 6 : 31, min = freq === "weekly" ? 0 : 1;
+  const int = (v, lo, hi) => Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi ? Number(v) : null;
+  const at = int(raw.at, min, max), hour = int(raw.hour, 0, 23), until = withEnd ? int(raw.until, min, max) : null;
+  if (at === null || hour === null || withEnd && until === null) return null;
+  return { freq, at, hour, ...withEnd && { until } };
+}
+function saleFillVars(sale, now = /* @__PURE__ */ new Date()) {
+  const s = activeSale(sale, now);
+  if (!s) return {};
+  return {
+    percent: String(s.percent),
+    sale_until: saleUntilText(s.until),
+    sale_end_day: dmy(ymd(vnClock(new Date(s.until)))),
+    sale_prices: VIP_PLANS.map((p) => `- VIP ${p.label}: ${vndText(p.priceVnd)} \u2192 **${vndText(salePlan(p, s, now).priceVnd)}**`).join("\n")
+  };
+}
+var TOKEN, unfilled, DAY3, vnClock, ymd, dm, dmy, plus, daysInMonth, WEEKDAYS, SOLAR, TET, monthDay, vndText;
+var init_announcementFill = __esm({
+  "src/data/announcementFill.ts"() {
+    init_vip();
+    TOKEN = /\{\{(\w+)(?:\|([^}]*))?\}\}/g;
+    unfilled = (text2) => [...text2.matchAll(/\[[^\]\n]{1,40}\]/g)].map((m) => m[0]);
+    DAY3 = 864e5;
+    vnClock = (now) => new Date(now.getTime() + 7 * 36e5);
+    ymd = (d) => d.toISOString().slice(0, 10);
+    dm = (day) => `${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}`;
+    dmy = (day) => `${dm(day)}/${day.slice(0, 4)}`;
+    plus = (day, n) => ymd(new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY3));
+    daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+    WEEKDAYS = ["Ch\u1EE7 nh\u1EADt", "Th\u1EE9 2", "Th\u1EE9 3", "Th\u1EE9 4", "Th\u1EE9 5", "Th\u1EE9 6", "Th\u1EE9 7"];
+    SOLAR = [
+      ["01-01", "T\u1EBFt D\u01B0\u01A1ng l\u1ECBch", "\u660E\u3051\u307E\u3057\u3066\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
+      ["02-14", "L\u1EC5 T\xECnh nh\xE2n", "\u30CF\u30C3\u30D4\u30FC\u30D0\u30EC\u30F3\u30BF\u30A4\u30F3\uFF01"],
+      ["03-08", "Qu\u1ED1c t\u1EBF Ph\u1EE5 n\u1EEF 8/3", "\u3044\u3064\u3082\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
+      ["04-30", "ng\xE0y Gi\u1EA3i ph\xF3ng mi\u1EC1n Nam 30/4", "\u3088\u3044\u9023\u4F11\u3092\uFF01"],
+      ["05-01", "Qu\u1ED1c t\u1EBF Lao \u0111\u1ED9ng 1/5", "\u304A\u75B2\u308C\u3055\u307E\u3067\u3059\uFF01"],
+      ["06-01", "Qu\u1ED1c t\u1EBF Thi\u1EBFu nhi 1/6", "\u3053\u3069\u3082\u306E\u65E5\u304A\u3081\u3067\u3068\u3046\uFF01"],
+      ["09-02", "Qu\u1ED1c kh\xE1nh 2/9", "\u3088\u3044\u9023\u4F11\u3092\uFF01"],
+      ["10-20", "Ph\u1EE5 n\u1EEF Vi\u1EC7t Nam 20/10", "\u3044\u3064\u3082\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
+      ["11-20", "Nh\xE0 gi\xE1o Vi\u1EC7t Nam 20/11", "\u5148\u751F\u3001\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
+      ["12-25", "Gi\xE1ng sinh", "\u30E1\u30EA\u30FC\u30AF\u30EA\u30B9\u30DE\u30B9\uFF01"]
+    ];
+    TET = ["2027-02-06", "2028-01-26", "2029-02-13", "2030-02-03", "2031-01-23"];
+    monthDay = (y, m, d) => Math.min(d, daysInMonth(y, m));
+    vndText = (n) => `${Math.round(n).toLocaleString("vi-VN")} \u20AB`;
+  }
+});
+
+// src/data/maintenance.ts
+function maintenanceState(m, now = /* @__PURE__ */ new Date()) {
+  if (!m?.on) return "off";
+  const s = Date.parse(m.startsAt), e = Date.parse(m.endsAt), t = now.getTime();
+  if (!Number.isFinite(s) || !Number.isFinite(e) || t >= e) return "off";
+  return t >= s ? "active" : "scheduled";
+}
+function cleanMaintenance(raw, now = /* @__PURE__ */ new Date()) {
+  const t = now.getTime();
+  const s0 = raw?.startsAt ? Date.parse(String(raw.startsAt)) : t;
+  if (!Number.isFinite(s0)) return { error: "Gi\u1EDD b\u1EAFt \u0111\u1EA7u b\u1EA3o tr\xEC kh\xF4ng h\u1EE3p l\u1EC7." };
+  const s = Math.max(s0, t);
+  if (s > t + MAX_MAINT_AHEAD_DAYS * 864e5) return { error: `Ch\u1EC9 h\u1EB9n b\u1EA3o tr\xEC trong ${MAX_MAINT_AHEAD_DAYS} ng\xE0y t\u1EDBi.` };
+  const e = Date.parse(String(raw?.endsAt || ""));
+  if (!Number.isFinite(e)) return { error: "Ch\u1ECDn gi\u1EDD k\u1EBFt th\xFAc b\u1EA3o tr\xEC." };
+  if (e < s + 5 * 6e4) return { error: "Gi\u1EDD k\u1EBFt th\xFAc b\u1EA3o tr\xEC ph\u1EA3i sau gi\u1EDD b\u1EAFt \u0111\u1EA7u \xEDt nh\u1EA5t 5 ph\xFAt." };
+  if (e > s + MAX_MAINT_HOURS * 36e5) return { error: `B\u1EA3o tr\xEC t\u1ED1i \u0111a ${MAX_MAINT_HOURS} gi\u1EDD.` };
+  const message = typeof raw?.message === "string" ? raw.message.trim().slice(0, MAX_MAINT_MESSAGE) : "";
+  return { value: { startsAt: new Date(s).toISOString(), endsAt: new Date(e).toISOString(), message } };
+}
+function maintFillVars(m) {
+  if (!m || !Number.isFinite(Date.parse(m.startsAt)) || !Number.isFinite(Date.parse(m.endsAt))) return {};
+  const sd = vnDay(m.startsAt), ed = vnDay(m.endsAt);
+  return { maint_start: vnHM(m.startsAt), maint_end: sd === ed ? vnHM(m.endsAt) : `${vnHM(m.endsAt)} ng\xE0y ${dm(ed)}`, maint_day: dmy(sd) };
+}
+function vnWhen(iso, now = /* @__PURE__ */ new Date()) {
+  const day = vnDay(iso);
+  return day === vnDay(now.toISOString()) ? vnHM(iso) : `${vnHM(iso)} ng\xE0y ${dm(day)}`;
+}
+var MAX_MAINT_HOURS, MAX_MAINT_AHEAD_DAYS, MAX_MAINT_MESSAGE, vnHM, vnDay;
+var init_maintenance = __esm({
+  "src/data/maintenance.ts"() {
+    init_announcementFill();
+    MAX_MAINT_HOURS = 72;
+    MAX_MAINT_AHEAD_DAYS = 62;
+    MAX_MAINT_MESSAGE = 200;
+    vnHM = (iso) => vnClock(new Date(iso)).toISOString().slice(11, 16);
+    vnDay = (iso) => ymd(vnClock(new Date(iso)));
+  }
+});
+
+// src/data/challenges.ts
+function challengeState(c, now = /* @__PURE__ */ new Date()) {
+  const t = now.getTime();
+  if (t < Date.parse(c.startsAt)) return "upcoming";
+  return t < Date.parse(c.endsAt) ? "active" : "ended";
+}
+function cleanChallenge(raw, now = /* @__PURE__ */ new Date()) {
+  if (!isMetric(raw?.metric)) return { error: "Ch\u1ECDn lo\u1EA1i m\u1EE5c ti\xEAu." };
+  const metric = raw.metric, M = CHALLENGE_METRICS[metric];
+  const goal = Math.round(Number(raw?.goal));
+  if (!(goal >= 1 && goal <= M.max)) return { error: `M\u1EE5c ti\xEAu t\u1EEB 1 \u0111\u1EBFn ${M.max.toLocaleString("vi-VN")} ${M.unit}.` };
+  const t = now.getTime();
+  const s0 = raw?.startsAt ? Date.parse(String(raw.startsAt)) : t;
+  if (!Number.isFinite(s0)) return { error: "Gi\u1EDD b\u1EAFt \u0111\u1EA7u kh\xF4ng h\u1EE3p l\u1EC7." };
+  const s = Math.max(s0, t);
+  if (s > t + MAX_CHALLENGE_DAYS * DAY4) return { error: `Ch\u1EC9 h\u1EB9n tr\u01B0\u1EDBc t\u1ED1i \u0111a ${MAX_CHALLENGE_DAYS} ng\xE0y.` };
+  const e = Date.parse(String(raw?.endsAt || ""));
+  if (!Number.isFinite(e)) return { error: "Ch\u1ECDn gi\u1EDD k\u1EBFt th\xFAc th\u1EED th\xE1ch." };
+  if (e < s + 36e5) return { error: "Th\u1EED th\xE1ch ph\u1EA3i d\xE0i \xEDt nh\u1EA5t 1 gi\u1EDD." };
+  if (e > s + MAX_CHALLENGE_DAYS * DAY4) return { error: `Th\u1EED th\xE1ch d\xE0i t\u1ED1i \u0111a ${MAX_CHALLENGE_DAYS} ng\xE0y.` };
+  const startsAt = new Date(s).toISOString(), endsAt = new Date(e).toISOString();
+  const days = windowDays(startsAt, endsAt);
+  if ((metric === "days" || metric === "streak") && goal > days) return { error: `Th\u1EED th\xE1ch ch\u1EC9 c\xF3 ${days} ng\xE0y, kh\xF4ng th\u1EC3 ${M.goal(goal)}.` };
+  const frame = CHALLENGE_FRAMES.includes(raw?.frame) ? String(raw.frame) : CHALLENGE_FRAMES[0];
+  const title = (typeof raw?.title === "string" ? raw.title.trim().slice(0, 60) : "") || defaultTitle({ metric, goal });
+  const emoji = typeof raw?.emoji === "string" && raw.emoji.trim() ? [...raw.emoji.trim()].slice(0, 2).join("") : "\u{1F3C6}";
+  return { value: { title, emoji, metric, goal, startsAt, endsAt, frame } };
+}
+function challengeProgress(c, user, now = /* @__PURE__ */ new Date()) {
+  if (c.metric === "xp") return Math.max(0, Number(user?.cxp?.[c.id]) || 0);
+  if (now.getTime() < Date.parse(c.startsAt)) return 0;
+  const from = vnDayOf(c.startsAt);
+  const to = vnDayOf(new Date(Math.min(now.getTime(), Date.parse(c.endsAt) - 1)).toISOString());
+  const inWindow = (d) => typeof d === "string" && d >= from && d <= to;
+  if (c.metric === "exams") {
+    return parseList(user?.dailyTestResults).filter((r) => inWindow(r?.date) && Number(r.total) > 0 && Number(r.score) >= 0 && Number(r.score) <= Number(r.total)).length;
+  }
+  const days = [...new Set(parseList(user?.studyDays).filter(inWindow))].sort();
+  if (c.metric === "days") return days.length;
+  let best = 0, run = 0, prev = "";
+  for (const d of days) {
+    run = prev && addDays(prev, 1) === d ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = d;
+  }
+  return best;
+}
+function addChallengeXp(cxp, gain, activeIds, keepIds) {
+  if (!(gain > 0) || !activeIds.length) return void 0;
+  const old = cxp && typeof cxp === "object" ? cxp : {};
+  const out = {};
+  for (const id of keepIds) if (Number(old[id]) > 0) out[id] = Number(old[id]);
+  for (const id of activeIds) out[id] = (out[id] || 0) + Math.round(gain);
+  return out;
+}
+function challengeFillVars(c) {
+  if (!c) return {};
+  const end = vnDayOf(new Date(Date.parse(c.endsAt) - 1).toISOString());
+  return { event_start: dm(vnDayOf(c.startsAt)), event_end: dmy(end), challenge_goal: goalText(c), challenge_reward: rewardLine(c.frame) };
+}
+var CHALLENGE_METRICS, isMetric, CHALLENGE_FRAMES, frameName, rewardLine, MAX_CHALLENGE_DAYS, DAY4, vnDayOf, windowDays, goalText, defaultTitle, parseList;
+var init_challenges = __esm({
+  "src/data/challenges.ts"() {
+    init_announcementFill();
+    init_shop();
+    init_streak();
+    CHALLENGE_METRICS = {
+      xp: { label: "\u0110\u1EA1t s\u1ED1 EXP", unit: "EXP", def: 1e3, max: 1e5, goal: (n) => `\u0111\u1EA1t ${n.toLocaleString("vi-VN")} EXP` },
+      days: { label: "S\u1ED1 ng\xE0y c\xF3 h\u1ECDc", unit: "ng\xE0y", def: 5, max: 62, goal: (n) => `h\u1ECDc \u0111\u1EE7 ${n} ng\xE0y` },
+      streak: { label: "H\u1ECDc li\xEAn ti\u1EBFp", unit: "ng\xE0y li\xEAn ti\u1EBFp", def: 7, max: 62, goal: (n) => `h\u1ECDc ${n} ng\xE0y li\xEAn ti\u1EBFp` },
+      exams: { label: "S\u1ED1 \u0111\u1EC1 thi l\xE0m", unit: "\u0111\u1EC1", def: 5, max: 500, goal: (n) => `l\xE0m ${n} \u0111\u1EC1 thi` }
+    };
+    isMetric = (v) => typeof v === "string" && v in CHALLENGE_METRICS;
+    CHALLENGE_FRAMES = ["frame_event_sakura", "frame_event_star", "frame_event_fire"];
+    frameName = (id) => SHOP_ITEMS.find((i) => i.id === id)?.name || id;
+    rewardLine = (frame) => `khung avatar "${frameName(frame)}" + huy hi\u1EC7u th\u1EED th\xE1ch`;
+    MAX_CHALLENGE_DAYS = 62;
+    DAY4 = 864e5;
+    vnDayOf = (iso) => ymd(vnClock(new Date(iso)));
+    windowDays = (startsAt, endsAt) => Math.round((Date.parse(vnDayOf(new Date(Date.parse(endsAt) - 1).toISOString())) - Date.parse(vnDayOf(startsAt))) / DAY4) + 1;
+    goalText = (c) => CHALLENGE_METRICS[c.metric].goal(c.goal);
+    defaultTitle = (c) => {
+      const g = goalText(c);
+      return g[0].toUpperCase() + g.slice(1);
+    };
+    parseList = (v) => {
+      try {
+        const a = typeof v === "string" ? JSON.parse(v) : v;
+        return Array.isArray(a) ? a : [];
+      } catch {
+        return [];
+      }
+    };
+  }
+});
+
 // src/data/announcementAuto.ts
 function cleanAuto(raw, now = /* @__PURE__ */ new Date()) {
   const out = { mail: raw?.mail === true };
@@ -96398,7 +96679,7 @@ function cleanAuto(raw, now = /* @__PURE__ */ new Date()) {
     const t = Date.parse(String(v || ""));
     if (!Number.isFinite(t)) return { error: `Ch\u1ECDn ${what}.` };
     if (t <= now.getTime() + 5 * 6e4) return { error: `${what[0].toUpperCase()}${what.slice(1)} ph\u1EA3i \u1EDF t\u01B0\u01A1ng lai.` };
-    if (t > now.getTime() + MAX_AUTO_DAYS * DAY3) return { error: `${what[0].toUpperCase()}${what.slice(1)} t\u1ED1i \u0111a ${MAX_AUTO_DAYS} ng\xE0y t\u1EDBi.` };
+    if (t > now.getTime() + MAX_AUTO_DAYS * DAY5) return { error: `${what[0].toUpperCase()}${what.slice(1)} t\u1ED1i \u0111a ${MAX_AUTO_DAYS} ng\xE0y t\u1EDBi.` };
     return new Date(t).toISOString();
   };
   if (raw?.sale) {
@@ -96408,6 +96689,16 @@ function cleanAuto(raw, now = /* @__PURE__ */ new Date()) {
     if (typeof until !== "string") return until;
     out.sale = { percent, until };
     out.endsAt = until;
+  } else if (raw?.maintenance) {
+    const m = cleanMaintenance(raw.maintenance, now);
+    if ("error" in m) return m;
+    out.maintenance = m.value;
+    out.endsAt = m.value.endsAt;
+  } else if (raw?.challenge) {
+    const c = cleanChallenge(raw.challenge, now);
+    if ("error" in c) return c;
+    out.challenge = c.value;
+    out.endsAt = c.value.endsAt;
   } else if (raw?.endsAt) {
     const ends = future(raw.endsAt, "gi\u1EDD t\u1EF1 k\u1EBFt th\xFAc");
     if (typeof ends !== "string") return ends;
@@ -96419,12 +96710,14 @@ function endedTitle(title, templateId) {
   const tag = templateId === "maintenance" ? "(\u0110\xE3 xong)" : "(\u0110\xE3 k\u1EBFt th\xFAc)";
   return title.startsWith(tag) ? title : `${tag} ${title}`.slice(0, 120);
 }
-var MAX_AUTO_DAYS, DAY3, hasAuto, mailPath;
+var MAX_AUTO_DAYS, DAY5, hasAuto, mailPath;
 var init_announcementAuto = __esm({
   "src/data/announcementAuto.ts"() {
+    init_maintenance();
+    init_challenges();
     MAX_AUTO_DAYS = 62;
-    DAY3 = 864e5;
-    hasAuto = (a) => !!(a.sale || a.mail || a.endsAt);
+    DAY5 = 864e5;
+    hasAuto = (a) => !!(a.sale || a.mail || a.endsAt || a.maintenance || a.challenge);
     mailPath = (linkUrl) => linkUrl && /^\/(?!\/)/.test(linkUrl) ? linkUrl : "/";
   }
 });
@@ -96469,11 +96762,12 @@ var init_announcementTemplates = __esm({
         kicker: "B\u1EA2O TR\xCC",
         tone: "yellow",
         emoji: "\u{1F6E0}\uFE0F",
-        title: "App b\u1EA3o tr\xEC l\xFAc [gi\u1EDD] ng\xE0y {{tomorrow|[ng\xE0y]}}",
-        body: "Poko c\u1EA7n n\u1EB1m ngh\u1EC9 m\u1ED9t ch\xFAt \u0111\u1EC3 n\xE2ng c\u1EA5p m\xE1y ch\u1EE7.\n\n- Th\u1EDDi gian: **[gi\u1EDD b\u1EAFt \u0111\u1EA7u] \u2013 [gi\u1EDD k\u1EBFt th\xFAc]**, ng\xE0y {{tomorrow|[ng\xE0y]}}\n- Trong l\xFAc n\xE0y app c\xF3 th\u1EC3 kh\xF4ng v\xE0o \u0111\u01B0\u1EE3c ho\u1EB7c kh\xF4ng l\u01B0u ti\u1EBFn \u0111\u1ED9\n\nB\u1EA1n \xF4n b\xE0i tr\u01B0\u1EDBc gi\u1EDD b\u1EA3o tr\xEC nh\xE9. Xin l\u1ED7i v\xEC s\u1EF1 b\u1EA5t ti\u1EC7n!",
+        title: "App b\u1EA3o tr\xEC l\xFAc {{maint_start|[gi\u1EDD]}} ng\xE0y {{maint_day|[ng\xE0y]}}",
+        body: "Poko c\u1EA7n n\u1EB1m ngh\u1EC9 m\u1ED9t ch\xFAt \u0111\u1EC3 n\xE2ng c\u1EA5p m\xE1y ch\u1EE7.\n\n- Th\u1EDDi gian: **{{maint_start|[gi\u1EDD b\u1EAFt \u0111\u1EA7u]}} \u2013 {{maint_end|[gi\u1EDD k\u1EBFt th\xFAc]}}**, ng\xE0y {{maint_day|[ng\xE0y]}}\n- Trong l\xFAc n\xE0y app t\u1EA1m \u0111\xF3ng, Poko s\u1EBD m\u1EDF l\u1EA1i ngay khi xong\n\nB\u1EA1n \xF4n b\xE0i tr\u01B0\u1EDBc gi\u1EDD b\u1EA3o tr\xEC nh\xE9. Xin l\u1ED7i v\xEC s\u1EF1 b\u1EA5t ti\u1EC7n!",
         pinned: true,
         mail: true,
-        ends: true
+        ends: true,
+        maintenance: true
       },
       {
         id: "event",
@@ -96482,13 +96776,14 @@ var init_announcementTemplates = __esm({
         kicker: "S\u1EF0 KI\u1EC6N",
         tone: "red",
         emoji: "\u{1F3C6}",
-        title: "Th\u1EED th\xE1ch [7] ng\xE0y h\u1ECDc li\xEAn t\u1EE5c b\u1EAFt \u0111\u1EA7u!",
-        body: 'T\u1EEB **{{event_start|[ng\xE0y b\u1EAFt \u0111\u1EA7u]}}** \u0111\u1EBFn **{{event_end|[ng\xE0y k\u1EBFt th\xFAc]}}**, h\u1ECDc m\u1ED7i ng\xE0y \u0111\u1EC3 gi\u1EEF chu\u1ED7i.\n\n- Ho\xE0n th\xE0nh \u0111\u1EE7 [7] ng\xE0y: nh\u1EADn **[ph\u1EA7n th\u01B0\u1EDFng]**\n- Top b\u1EA3ng x\u1EBFp h\u1EA1ng tu\u1EA7n: th\xEAm **[ph\u1EA7n th\u01B0\u1EDFng]**\n\nB\xECnh lu\u1EADn "Ikuzo!" \u0111\u1EC3 Poko bi\u1EBFt b\u1EA1n tham gia nh\xE9.',
+        title: "Th\u1EED th\xE1ch m\u1EDBi: {{challenge_goal|[h\u1ECDc 7 ng\xE0y li\xEAn ti\u1EBFp]}}!",
+        body: 'T\u1EEB **{{event_start|[ng\xE0y b\u1EAFt \u0111\u1EA7u]}}** \u0111\u1EBFn **{{event_end|[ng\xE0y k\u1EBFt th\xFAc]}}**, {{challenge_goal|[h\u1ECDc 7 ng\xE0y li\xEAn ti\u1EBFp]}} \u0111\u1EC3 ho\xE0n th\xE0nh th\u1EED th\xE1ch.\n\n- Ph\u1EA7n th\u01B0\u1EDFng: **{{challenge_reward|[ph\u1EA7n th\u01B0\u1EDFng]}}**\n- Ti\u1EBFn \u0111\u1ED9 c\u1EE7a b\u1EA1n hi\u1EC7n \u1EDF trang ch\u1EE7, m\u1EE5c Th\u1EED th\xE1ch\n\nB\xECnh lu\u1EADn "Ikuzo!" \u0111\u1EC3 Poko bi\u1EBFt b\u1EA1n tham gia nh\xE9.',
         linkUrl: "/",
-        linkLabel: "Tham gia ngay",
+        linkLabel: "Xem ti\u1EBFn \u0111\u1ED9",
         pinned: true,
         mail: true,
-        ends: true
+        ends: true,
+        challenge: true
       },
       {
         id: "tip",
@@ -96564,139 +96859,6 @@ var init_announcementTemplates = __esm({
   }
 });
 
-// src/data/announcementFill.ts
-function fillTokens(text2, vars) {
-  const DROP = "\0";
-  const out = text2.replace(TOKEN, (_m, key, fallback) => {
-    const v = vars[key];
-    if (v === void 0) return fallback ?? `[${key}]`;
-    return v === "" ? DROP : v;
-  });
-  return out.split("\n").filter((line) => !line.includes(DROP)).join("\n");
-}
-function nextJlpt(today) {
-  const firstSunday = (y2, m) => {
-    const d = new Date(Date.UTC(y2, m - 1, 1));
-    d.setUTCDate(1 + (7 - d.getUTCDay()) % 7);
-    return ymd(d);
-  };
-  const y = Number(today.slice(0, 4));
-  return [firstSunday(y, 7), firstSunday(y, 12), firstSunday(y + 1, 7)].find((d) => d >= today);
-}
-function nextHoliday(today) {
-  const y = Number(today.slice(0, 4));
-  const all = [
-    ...[y, y + 1].flatMap((yy) => SOLAR.map(([md, name, greet]) => ({ day: `${yy}-${md}`, name, greet }))),
-    ...TET.map((day) => ({ day, name: `T\u1EBFt Nguy\xEAn \u0111\xE1n ${day.slice(0, 4)}`, greet: "\u660E\u3051\u307E\u3057\u3066\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01" }))
-  ].filter((h) => h.day >= today).sort((a, b) => a.day.localeCompare(b.day));
-  return all[0];
-}
-function dateVars(now) {
-  const today = ymd(vnClock(now));
-  const jlpt = nextJlpt(today), h = nextHoliday(today);
-  const time = vnClock(now).toISOString().slice(11, 16);
-  return {
-    today: dmy(today),
-    now: `${time}, ${dmy(today)}`,
-    tomorrow: dmy(plus(today, 1)),
-    jlpt_date: dmy(jlpt),
-    jlpt_days: String(Math.round((Date.parse(jlpt) - Date.parse(today)) / DAY4)),
-    holiday: h.name,
-    holiday_greet: h.greet,
-    event_start: dm(today),
-    event_end: dmy(plus(today, 6))
-  };
-}
-function dueNow(r, now) {
-  const vn = vnClock(now);
-  if (vn.getUTCHours() !== r.hour) return null;
-  if (r.freq === "weekly") return vn.getUTCDay() === r.at ? ymd(vn) : null;
-  return vn.getUTCDate() === monthDay(vn.getUTCFullYear(), vn.getUTCMonth() + 1, r.at) ? ymd(vn) : null;
-}
-function windowEnd(r, start) {
-  const end = r.until ?? r.at;
-  let day;
-  if (r.freq === "weekly") {
-    const dow = (/* @__PURE__ */ new Date(`${start}T00:00:00Z`)).getUTCDay();
-    day = plus(start, (end - dow + 7) % 7);
-  } else {
-    let y = Number(start.slice(0, 4)), m = Number(start.slice(5, 7));
-    const sd = Number(start.slice(8, 10));
-    if (monthDay(y, m, end) < sd) {
-      m++;
-      if (m > 12) {
-        m = 1;
-        y++;
-      }
-    }
-    day = `${y}-${String(m).padStart(2, "0")}-${String(monthDay(y, m, end)).padStart(2, "0")}`;
-  }
-  return (/* @__PURE__ */ new Date(`${day}T23:59:59+07:00`)).toISOString();
-}
-function nextRun(r, now) {
-  const base = Math.floor(now.getTime() / 36e5) * 36e5;
-  for (let i = 1; i <= 24 * 32; i++) {
-    const t = new Date(base + i * 36e5);
-    if (dueNow(r, t)) return t.toISOString();
-  }
-  return "";
-}
-function describeRule(r) {
-  const when = r.freq === "weekly" ? `${WEEKDAYS[r.at]} h\xE0ng tu\u1EA7n` : `ng\xE0y ${r.at} h\xE0ng th\xE1ng`;
-  const end = r.until === void 0 ? "" : r.freq === "weekly" ? ` \u0111\u1EBFn h\u1EBFt ${WEEKDAYS[r.until]}` : ` \u0111\u1EBFn h\u1EBFt ng\xE0y ${r.until}`;
-  return `${when[0].toUpperCase()}${when.slice(1)}, ${r.hour}h${end}`;
-}
-function cleanRule(raw, withEnd) {
-  const freq = raw?.freq === "weekly" || raw?.freq === "monthly" ? raw.freq : null;
-  if (!freq) return null;
-  const max = freq === "weekly" ? 6 : 31, min = freq === "weekly" ? 0 : 1;
-  const int = (v, lo, hi) => Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi ? Number(v) : null;
-  const at = int(raw.at, min, max), hour = int(raw.hour, 0, 23), until = withEnd ? int(raw.until, min, max) : null;
-  if (at === null || hour === null || withEnd && until === null) return null;
-  return { freq, at, hour, ...withEnd && { until } };
-}
-function saleFillVars(sale, now = /* @__PURE__ */ new Date()) {
-  const s = activeSale(sale, now);
-  if (!s) return {};
-  return {
-    percent: String(s.percent),
-    sale_until: saleUntilText(s.until),
-    sale_end_day: dmy(ymd(vnClock(new Date(s.until)))),
-    sale_prices: VIP_PLANS.map((p) => `- VIP ${p.label}: ${vndText(p.priceVnd)} \u2192 **${vndText(salePlan(p, s, now).priceVnd)}**`).join("\n")
-  };
-}
-var TOKEN, unfilled, DAY4, vnClock, ymd, dm, dmy, plus, daysInMonth, WEEKDAYS, SOLAR, TET, monthDay, vndText;
-var init_announcementFill = __esm({
-  "src/data/announcementFill.ts"() {
-    init_vip();
-    TOKEN = /\{\{(\w+)(?:\|([^}]*))?\}\}/g;
-    unfilled = (text2) => [...text2.matchAll(/\[[^\]\n]{1,40}\]/g)].map((m) => m[0]);
-    DAY4 = 864e5;
-    vnClock = (now) => new Date(now.getTime() + 7 * 36e5);
-    ymd = (d) => d.toISOString().slice(0, 10);
-    dm = (day) => `${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}`;
-    dmy = (day) => `${dm(day)}/${day.slice(0, 4)}`;
-    plus = (day, n) => ymd(new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY4));
-    daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
-    WEEKDAYS = ["Ch\u1EE7 nh\u1EADt", "Th\u1EE9 2", "Th\u1EE9 3", "Th\u1EE9 4", "Th\u1EE9 5", "Th\u1EE9 6", "Th\u1EE9 7"];
-    SOLAR = [
-      ["01-01", "T\u1EBFt D\u01B0\u01A1ng l\u1ECBch", "\u660E\u3051\u307E\u3057\u3066\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
-      ["02-14", "L\u1EC5 T\xECnh nh\xE2n", "\u30CF\u30C3\u30D4\u30FC\u30D0\u30EC\u30F3\u30BF\u30A4\u30F3\uFF01"],
-      ["03-08", "Qu\u1ED1c t\u1EBF Ph\u1EE5 n\u1EEF 8/3", "\u3044\u3064\u3082\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
-      ["04-30", "ng\xE0y Gi\u1EA3i ph\xF3ng mi\u1EC1n Nam 30/4", "\u3088\u3044\u9023\u4F11\u3092\uFF01"],
-      ["05-01", "Qu\u1ED1c t\u1EBF Lao \u0111\u1ED9ng 1/5", "\u304A\u75B2\u308C\u3055\u307E\u3067\u3059\uFF01"],
-      ["06-01", "Qu\u1ED1c t\u1EBF Thi\u1EBFu nhi 1/6", "\u3053\u3069\u3082\u306E\u65E5\u304A\u3081\u3067\u3068\u3046\uFF01"],
-      ["09-02", "Qu\u1ED1c kh\xE1nh 2/9", "\u3088\u3044\u9023\u4F11\u3092\uFF01"],
-      ["10-20", "Ph\u1EE5 n\u1EEF Vi\u1EC7t Nam 20/10", "\u3044\u3064\u3082\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
-      ["11-20", "Nh\xE0 gi\xE1o Vi\u1EC7t Nam 20/11", "\u5148\u751F\u3001\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01"],
-      ["12-25", "Gi\xE1ng sinh", "\u30E1\u30EA\u30FC\u30AF\u30EA\u30B9\u30DE\u30B9\uFF01"]
-    ];
-    TET = ["2027-02-06", "2028-01-26", "2029-02-13", "2030-02-03", "2031-01-23"];
-    monthDay = (y, m, d) => Math.min(d, daysInMonth(y, m));
-    vndText = (n) => `${Math.round(n).toLocaleString("vi-VN")} \u20AB`;
-  }
-});
-
 // src/server/announcementSchedules.ts
 async function boardVars(board, today) {
   const prev = board === "week" ? previousWeekKey(today) : previousMonthKey(today);
@@ -96733,8 +96895,8 @@ async function runAnnouncementSchedules(now = /* @__PURE__ */ new Date()) {
     const label = `${templateName(s.templateId)} \xB7 ${describeRule(s.rule)}`;
     if (s.lastPostId && s.saleUntil && !s.ended && Date.parse(s.saleUntil) <= now.getTime()) {
       try {
-        const ref2 = firebaseDb().collection("announcements").doc(s.lastPostId), doc3 = await ref2.get();
-        if (doc3.exists && !doc3.data()?.auto?.ended) await ref2.update({ pinned: false, popup: false, title: endedTitle(String(doc3.data()?.title || ""), s.templateId), "auto.ended": true, updatedAt: Date.now() });
+        const ref2 = firebaseDb().collection("announcements").doc(s.lastPostId), doc4 = await ref2.get();
+        if (doc4.exists && !doc4.data()?.auto?.ended) await ref2.update({ pinned: false, popup: false, title: endedTitle(String(doc4.data()?.title || ""), s.templateId), "auto.ended": true, updatedAt: Date.now() });
         await schedules().doc(s.id).update({ ended: true });
         dropAnnouncementCache();
         out[s.id] = "h\u1EBFt \u0111\u1EE3t: \u0111\xE3 b\u1ECF ghim";
@@ -96884,6 +97046,289 @@ var init_announcementSchedules = __esm({
   }
 });
 
+// src/server/maintenance.ts
+async function getMaintenance() {
+  if (!cache4 || Date.now() - cache4.at > 1e4) cache4 = { at: Date.now(), value: (await doc3().get()).data() || null };
+  return cache4.value;
+}
+function publicMaintenance(m, now = /* @__PURE__ */ new Date()) {
+  const state = maintenanceState(m, now);
+  if (state === "off" || !m) return null;
+  return { state, startsAt: m.startsAt, endsAt: m.endsAt, ...m.message && { message: m.message } };
+}
+async function setMaintenance(m, by) {
+  const prev = (await doc3().get()).data();
+  const next = { on: true, startsAt: m.startsAt, endsAt: m.endsAt, ...m.message && { message: m.message }, ...m.announcementId && { announcementId: m.announcementId }, by, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+  await doc3().set(next);
+  cache4 = null;
+  if (prev?.announcementId && prev.announcementId !== m.announcementId && maintenanceState(prev) !== "off") {
+    await endAnnouncement(prev.announcementId, "l\u1ECBch b\u1EA3o tr\xEC m\u1EDBi thay l\u1ECBch c\u0169").catch(() => {
+    });
+  }
+  await notifyAdmin("\u{1F6E0}\uFE0F \u0110\xE3 h\u1EB9n b\u1EA3o tr\xEC", { Admin: by, "T\u1EEB": vnWhen(next.startsAt), "\u0110\u1EBFn": vnWhen(next.endsAt), "Th\xF4ng b\xE1o": next.announcementId ? "c\xF3 b\xE0i \u0111i k\xE8m" : "kh\xF4ng" }).catch(() => {
+  });
+  return next;
+}
+async function stopMaintenance(by, reason, opts = {}) {
+  const prev = (await doc3().get()).data();
+  if (!prev?.on) return false;
+  await doc3().set({ ...prev, on: false, by, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+  cache4 = null;
+  if (prev.announcementId && !opts.keepAnnouncement) await endAnnouncement(prev.announcementId, reason).catch(() => {
+  });
+  await notifyAdmin("\u2705 T\u1EAFt b\u1EA3o tr\xEC", { Admin: by, "L\xFD do": reason }).catch(() => {
+  });
+  return true;
+}
+async function onMaintenanceAnnouncementDeleted(id, by) {
+  const m = (await doc3().get()).data();
+  if (!m?.on || m.announcementId !== id || maintenanceState(m) === "off") return false;
+  return stopMaintenance(by, "xo\xE1 th\xF4ng b\xE1o b\u1EA3o tr\xEC", { keepAnnouncement: true });
+}
+async function runMaintenanceAuto(now = /* @__PURE__ */ new Date()) {
+  const m = (await doc3().get()).data();
+  if (!m?.on || Date.parse(m.endsAt) > now.getTime()) return null;
+  await doc3().set({ ...m, on: false, updatedAt: now.toISOString() });
+  cache4 = null;
+  await notifyAdmin("\u2705 H\u1EBFt gi\u1EDD b\u1EA3o tr\xEC, app \u0111\xE3 m\u1EDF l\u1EA1i", { "T\u1EEB": vnWhen(m.startsAt, now), "\u0110\u1EBFn": vnWhen(m.endsAt, now) }).catch(() => {
+  });
+  return "\u0111\xE3 h\u1EBFt b\u1EA3o tr\xEC";
+}
+function registerMaintenance(app2) {
+  app2.get("/api/maintenance", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      res.json({ success: true, maintenance: publicMaintenance(await getMaintenance()), now: (/* @__PURE__ */ new Date()).toISOString() });
+    } catch {
+      res.json({ success: true, maintenance: null });
+    }
+  });
+  app2.get("/api/admin/maintenance", requireAuth, requireAdmin, async (_req, res) => {
+    cache4 = null;
+    const m = await getMaintenance();
+    res.json({ success: true, maintenance: m, state: maintenanceState(m) });
+  });
+  app2.post("/api/admin/maintenance", requireAuth, requireAdmin, async (req, res) => {
+    const by = req.dbUser.email || req.dbUser.uid;
+    try {
+      if (req.body?.on === false) return res.json({ success: true, stopped: await stopMaintenance(by, "admin t\u1EAFt s\u1EDBm") });
+      const parsed = cleanMaintenance(req.body);
+      if ("error" in parsed) return fail5(res, 400, parsed.error);
+      const m = parsed.value;
+      let announcementId, warn;
+      if (req.body?.announce === true) {
+        const r = await postModeAnnouncement("maintenance", maintFillVars(m), { mail: req.body?.mail === true, endsAt: m.endsAt }, by);
+        if ("error" in r) warn = r.error;
+        else announcementId = r.id;
+      }
+      const saved2 = await setMaintenance({ ...m, announcementId }, by);
+      res.json({ success: true, maintenance: saved2, state: maintenanceState(saved2), ...announcementId && { announcementId }, ...warn && { warn } });
+    } catch (e) {
+      console.error("[admin maintenance]", e);
+      fail5(res, 503, `Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c b\u1EA3o tr\xEC: ${String(e?.message || e).slice(0, 120)}`);
+    }
+  });
+}
+var doc3, fail5, cache4;
+var init_maintenance2 = __esm({
+  "src/server/maintenance.ts"() {
+    init_firebaseStore();
+    init_auth();
+    init_telegram();
+    init_announcementAuto2();
+    init_maintenance();
+    doc3 = () => firebaseDb().collection("server_settings").doc("maintenance");
+    fail5 = (res, status, error) => res.status(status).json({ success: false, error });
+    cache4 = null;
+  }
+});
+
+// src/server/challenges.ts
+async function recentChallenges() {
+  if (!cache5 || Date.now() - cache5.at > 3e4) {
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    cache5 = { at: Date.now(), value: (await col2().where("endsAt", ">=", since).get()).docs.map(toChallenge).sort((a, b) => a.startsAt.localeCompare(b.startsAt)) };
+  }
+  return cache5.value;
+}
+async function challengeIdsForXp(now = /* @__PURE__ */ new Date()) {
+  const list = await recentChallenges();
+  const shown = list.filter((c) => Date.parse(c.endsAt) + SHOW_AFTER > now.getTime());
+  return { active: shown.filter((c) => c.metric === "xp" && challengeState(c, now) === "active").map((c) => c.id), keep: shown.map((c) => c.id) };
+}
+async function createChallenge(input, by, announcementId) {
+  const ref = col2().doc();
+  const row = { ...input, by, createdAt: (/* @__PURE__ */ new Date()).toISOString(), done: 0, ...announcementId && { announcementId } };
+  await ref.set(row);
+  dropCache();
+  await notifyAdmin("\u{1F3C6} \u0110\xE3 t\u1EA1o th\u1EED th\xE1ch", { Admin: by, "Th\u1EED th\xE1ch": `${input.emoji} ${input.title}`, "M\u1EE5c ti\xEAu": goalText(input), "T\u1EEB": vnWhen(input.startsAt), "\u0110\u1EBFn": vnWhen(input.endsAt), "Th\u01B0\u1EDFng": rewardLine(input.frame) }).catch(() => {
+  });
+  return { id: ref.id, ...row };
+}
+async function endChallenge(id, by) {
+  const ref = col2().doc(id), snap = await ref.get();
+  if (!snap.exists) return null;
+  const c = toChallenge(snap), now = /* @__PURE__ */ new Date();
+  let out;
+  if (challengeState(c, now) === "upcoming") {
+    await ref.delete();
+    out = "deleted";
+  } else if (challengeState(c, now) === "active") {
+    await ref.update({ endsAt: now.toISOString() });
+    out = "ended";
+  } else return null;
+  dropCache();
+  if (c.announcementId) await endAnnouncement(c.announcementId, out === "deleted" ? "admin hu\u1EF7 th\u1EED th\xE1ch" : "admin k\u1EBFt th\xFAc th\u1EED th\xE1ch s\u1EDBm").catch(() => {
+  });
+  await notifyAdmin(out === "deleted" ? "\u{1F5D1}\uFE0F Hu\u1EF7 th\u1EED th\xE1ch" : "\u23F9\uFE0F K\u1EBFt th\xFAc th\u1EED th\xE1ch s\u1EDBm", { Admin: by, "Th\u1EED th\xE1ch": c.title, "\u0110\xE3 ho\xE0n th\xE0nh": `${c.done || 0} h\u1ECDc vi\xEAn` }).catch(() => {
+  });
+  return out;
+}
+async function unlinkChallengeAnnouncement(id) {
+  const snap = await col2().where("announcementId", "==", id).get();
+  if (snap.empty) return false;
+  await Promise.all(snap.docs.map((d) => d.ref.update({ announcementId: import_firestore6.FieldValue.delete() })));
+  dropCache();
+  return snap.docs.some((d) => challengeState(toChallenge(d)) !== "ended");
+}
+async function myChallenges(uid, now = /* @__PURE__ */ new Date()) {
+  const shown = (await recentChallenges()).filter((c) => Date.parse(c.startsAt) - SHOW_BEFORE <= now.getTime() && Date.parse(c.endsAt) + SHOW_AFTER > now.getTime());
+  if (!shown.length) return { list: [], earned: [] };
+  const userRef = users5().doc(uid);
+  let u = (await userRef.get()).data() || {};
+  const fresh = /* @__PURE__ */ new Set();
+  for (const c of shown) {
+    if (u.challengeDone?.[c.id] || challengeState(c, now) === "upcoming" || challengeProgress(c, u, now) < c.goal) continue;
+    const at = now.toISOString();
+    const won = await firebaseDb().runTransaction(async (tx) => {
+      const s = await tx.get(userRef), v = s.data();
+      if (!v || v.challengeDone?.[c.id] || challengeProgress(c, v, now) < c.goal) return false;
+      tx.update(userRef, {
+        [`challengeDone.${c.id}`]: at,
+        ownedItems: import_firestore6.FieldValue.arrayUnion(c.frame),
+        challengeBadges: import_firestore6.FieldValue.arrayUnion({ id: c.id, title: c.title, icon: c.emoji, at }),
+        ...!v.equipped?.frame && { "equipped.frame": c.frame }
+      });
+      tx.update(col2().doc(c.id), { done: import_firestore6.FieldValue.increment(1) });
+      return true;
+    });
+    if (won) {
+      u = { ...u, challengeDone: { ...u.challengeDone || {}, [c.id]: at } };
+      fresh.add(c.id);
+      dropCache();
+    }
+  }
+  const list = shown.map((c) => {
+    const doneAt = u.challengeDone?.[c.id];
+    return { ...c, by: void 0, announcementId: void 0, state: challengeState(c, now), progress: challengeProgress(c, u, now), ...doneAt && { doneAt: String(doneAt) } };
+  });
+  return { list, earned: list.filter((c) => fresh.has(c.id)) };
+}
+async function runChallengeAuto(now = /* @__PURE__ */ new Date()) {
+  const out = {};
+  for (const c of await recentChallenges()) {
+    if (c.closed || Date.parse(c.endsAt) > now.getTime()) continue;
+    try {
+      await col2().doc(c.id).update({ closed: true });
+      out[c.id] = `\u0111\xE3 ch\u1ED1t: ${c.done || 0} ng\u01B0\u1EDDi ho\xE0n th\xE0nh`;
+      await notifyAdmin("\u{1F3C1} Th\u1EED th\xE1ch \u0111\xE3 k\u1EBFt th\xFAc", { "Th\u1EED th\xE1ch": `${c.emoji} ${c.title}`, "M\u1EE5c ti\xEAu": goalText(c), "Ho\xE0n th\xE0nh": `${c.done || 0} h\u1ECDc vi\xEAn` }).catch(() => {
+      });
+    } catch (e) {
+      out[c.id] = `l\u1ED7i: ${String(e?.message || e).slice(0, 80)}`;
+    }
+  }
+  if (Object.keys(out).length) dropCache();
+  return out;
+}
+function registerChallenges(app2) {
+  app2.get("/api/challenges", requireAuth, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      const r = await myChallenges(req.dbUser.uid);
+      res.json({ success: true, challenges: r.list, earned: r.earned.map((c) => c.id) });
+    } catch (e) {
+      console.error("[challenges]", e);
+      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\u1EED th\xE1ch.");
+    }
+  });
+  app2.get("/api/admin/challenges", requireAuth, requireAdmin, async (_req, res) => {
+    dropCache();
+    try {
+      res.json({ success: true, challenges: (await recentChallenges()).map((c) => ({ ...c, state: challengeState(c) })) });
+    } catch (e) {
+      console.error("[admin challenges]", e);
+      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\u1EED th\xE1ch.");
+    }
+  });
+  app2.post("/api/admin/challenges", requireAuth, requireAdmin, async (req, res) => {
+    const by = req.dbUser.email || req.dbUser.uid;
+    try {
+      const parsed = cleanChallenge(req.body);
+      if ("error" in parsed) return fail6(res, 400, parsed.error);
+      let announcementId, warn;
+      if (req.body?.announce === true) {
+        const r = await postModeAnnouncement("event", challengeFillVars(parsed.value), { mail: req.body?.mail === true, endsAt: parsed.value.endsAt }, by);
+        if ("error" in r) warn = r.error;
+        else announcementId = r.id;
+      }
+      const c = await createChallenge(parsed.value, by, announcementId);
+      res.json({ success: true, challenge: { ...c, state: challengeState(c) }, ...warn && { warn } });
+    } catch (e) {
+      console.error("[admin challenges create]", e);
+      fail6(res, 503, `Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c th\u1EED th\xE1ch: ${String(e?.message || e).slice(0, 120)}`);
+    }
+  });
+  app2.post("/api/admin/challenges/:id/end", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const r = await endChallenge(String(req.params.id), req.dbUser.email || req.dbUser.uid);
+      if (!r) return fail6(res, 404, "Th\u1EED th\xE1ch \u0111\xE3 k\u1EBFt th\xFAc ho\u1EB7c kh\xF4ng c\xF2n.");
+      res.json({ success: true, result: r });
+    } catch (e) {
+      console.error("[admin challenges end]", e);
+      fail6(res, 503, "Kh\xF4ng k\u1EBFt th\xFAc \u0111\u01B0\u1EE3c th\u1EED th\xE1ch.");
+    }
+  });
+}
+var import_firestore6, col2, users5, fail6, SHOW_AFTER, SHOW_BEFORE, toChallenge, cache5, dropCache;
+var init_challenges2 = __esm({
+  "src/server/challenges.ts"() {
+    import_firestore6 = require("firebase-admin/firestore");
+    init_firebaseStore();
+    init_auth();
+    init_telegram();
+    init_announcementAuto2();
+    init_maintenance();
+    init_challenges();
+    col2 = () => firebaseDb().collection("challenges");
+    users5 = () => firebaseDb().collection("app_users");
+    fail6 = (res, status, error) => res.status(status).json({ success: false, error });
+    SHOW_AFTER = 3 * 864e5;
+    SHOW_BEFORE = 7 * 864e5;
+    toChallenge = (d) => {
+      const v = d.data();
+      return {
+        id: d.id,
+        title: String(v.title || ""),
+        emoji: String(v.emoji || "\u{1F3C6}"),
+        metric: v.metric,
+        goal: Number(v.goal) || 1,
+        startsAt: String(v.startsAt),
+        endsAt: String(v.endsAt),
+        frame: String(v.frame || ""),
+        ...v.announcementId && { announcementId: String(v.announcementId) },
+        ...v.createdAt && { createdAt: String(v.createdAt) },
+        ...v.by && { by: String(v.by) },
+        done: Number(v.done) || 0,
+        ...v.closed && { closed: true }
+      };
+    };
+    cache5 = null;
+    dropCache = () => {
+      cache5 = null;
+    };
+  }
+});
+
 // src/server/mailEvents.ts
 function deviceLabel(ua) {
   const browser = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Tr\xECnh duy\u1EC7t kh\xE1c";
@@ -97015,7 +97460,7 @@ async function pendingJobs(day) {
   return JOBS.filter((j) => runs[`pending-${j}`] === day);
 }
 async function useAiQuota(uid) {
-  const ref = users5().doc(uid), today = vnDate();
+  const ref = users6().doc(uid), today = vnDate();
   return firebaseDb().runTransaction(async (tx) => {
     const u = (await tx.get(ref)).data();
     if (!u) return { ok: false, left: 0 };
@@ -97027,7 +97472,7 @@ async function useAiQuota(uid) {
   });
 }
 async function claimToday(uid, field) {
-  const ref = users5().doc(uid), today = vnDate();
+  const ref = users6().doc(uid), today = vnDate();
   return firebaseDb().runTransaction(async (tx) => {
     const u = (await tx.get(ref)).data();
     if (!u || u.mailLog?.[field] === today) return null;
@@ -97073,7 +97518,7 @@ function registerMailEvents(app2, wordLabel) {
   labelOf = wordLabel;
   app2.post("/api/user/login-event", requireAuth, async (req, res) => {
     try {
-      const ref = users5().doc(req.dbUser.uid);
+      const ref = users6().doc(req.dbUser.uid);
       const label2 = deviceLabel(String(req.headers["user-agent"] || ""));
       const key = import_node_crypto8.default.createHash("sha256").update(label2).digest("hex").slice(0, 16);
       const action = await firebaseDb().runTransaction(async (tx) => {
@@ -97127,19 +97572,19 @@ function registerMailEvents(app2, wordLabel) {
   const runNag = async (batch = new MailBatch(), deadline = Date.now() + 5e4) => {
     const today = vnDate();
     let sent = 0;
-    const snap = await users5().where("mailLog.daily", "==", today).get();
+    const snap = await users6().where("mailLog.daily", "==", today).get();
     const todo = snap.docs.filter((d) => needsNag(d.data()));
-    const skipped = await runPool(todo, MAIL_CONCURRENCY2, deadline, async (doc3) => {
-      const u = doc3.data();
-      const key = `nag_${weeklyVariant(doc3.id, today)}`;
+    const skipped = await runPool(todo, MAIL_CONCURRENCY2, deadline, async (doc4) => {
+      const u = doc4.data();
+      const key = `nag_${weeklyVariant(doc4.id, today)}`;
       try {
-        if (batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc3.id }, {}))) {
+        if (batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc4.id }, {}))) {
           sent++;
-          await doc3.ref.update({ "mailLog.nag": today });
+          await doc4.ref.update({ "mailLog.nag": today });
         }
       } catch (e) {
         batch.add(u, label(key), { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
-        console.error("[cron nag]", doc3.id, String(e?.message || e).slice(0, 120));
+        console.error("[cron nag]", doc4.id, String(e?.message || e).slice(0, 120));
       }
     });
     batch.unfinished += skipped;
@@ -97152,9 +97597,9 @@ function registerMailEvents(app2, wordLabel) {
     const add = (k) => {
       counts[k] = (counts[k] || 0) + 1;
     };
-    const snap = await users5().get();
-    const unfinished = await runPool(snap.docs, MAIL_CONCURRENCY2, deadline, async (doc3) => {
-      const u = doc3.data();
+    const snap = await users6().get();
+    const unfinished = await runPool(snap.docs, MAIL_CONCURRENCY2, deadline, async (doc4) => {
+      const u = doc4.data();
       const plan = planDaily(u, /* @__PURE__ */ new Date(), slot);
       const patch = {};
       const balance = balanceText(u.coins, rate);
@@ -97175,10 +97620,10 @@ function registerMailEvents(app2, wordLabel) {
         if (plan.learning) {
           const kind = plan.learning;
           const vars = kind === "winback" || kind === "absent" ? { days: plan.inactiveDays } : kind === "streak_lost" ? { streak: plan.lostStreak } : kind === "streak" || kind === "skipped" ? { streak: plan.streak, due: plan.due.length } : { due: plan.due.length, words: plan.due.map(wordLabel).filter(Boolean).slice(0, 4).join(" \xB7 ") || "\u2014" };
-          const key = kind === "review" ? `remind_${weeklyVariant(doc3.id, today)}` : kind;
+          const key = kind === "review" ? `remind_${weeklyVariant(doc4.id, today)}` : kind;
           current = label(key);
           recorded = false;
-          if (record(await sendTemplateResult(key, { ...u, uid: doc3.id }, vars))) {
+          if (record(await sendTemplateResult(key, { ...u, uid: doc4.id }, vars))) {
             add(key);
             const last = parse(u.studyDays, []).sort().pop();
             patch.mailLog = {
@@ -97197,16 +97642,16 @@ function registerMailEvents(app2, wordLabel) {
           const learned = Object.keys(parse(u.vocabStatus, {}) || {}).length;
           current = label("weekly");
           recorded = false;
-          if (record(await sendTemplateResult("weekly", { ...u, uid: doc3.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance }))) {
+          if (record(await sendTemplateResult("weekly", { ...u, uid: doc4.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance }))) {
             add("weekly");
             patch.mailLog = { ...u.mailLog || {}, ...patch.mailLog, weekly: today };
           }
         }
-        if (Object.keys(patch).length) await doc3.ref.update(patch);
+        if (Object.keys(patch).length) await doc4.ref.update(patch);
       } catch (e) {
         add("errors");
         if (current && !recorded) record({ ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
-        console.error("[cron mail]", doc3.id, String(e?.message || e).slice(0, 120));
+        console.error("[cron mail]", doc4.id, String(e?.message || e).slice(0, 120));
       }
     });
     if (unfinished) {
@@ -97223,17 +97668,17 @@ function registerMailEvents(app2, wordLabel) {
     const sale = key === "vip_sale" ? saleMailVars(await getVipSale()) : {};
     if (key === "vip_sale" && !sale.percent) return res.status(400).json({ success: false, error: "Ch\u01B0a b\u1EADt gi\u1EA3m gi\xE1 VIP (G\u1EEDi khuy\u1EBFn m\xE3i \u2192 Gi\u1EA3m gi\xE1 VIP), mail s\u1EBD h\u1EE9a sai." });
     const { rate } = await jpyToVnd();
-    const docs = uids.length ? (await Promise.all(uids.map((id) => users5().doc(id).get()))).filter((d) => d.exists) : (await users5().get()).docs;
+    const docs = uids.length ? (await Promise.all(uids.map((id) => users6().doc(id).get()))).filter((d) => d.exists) : (await users6().get()).docs;
     let sent = 0, skipped = 0;
     const batch = new MailBatch();
-    const unfinished = await runPool(docs, MAIL_CONCURRENCY2, started + 5e4, async (doc3) => {
-      const u = doc3.data();
+    const unfinished = await runPool(docs, MAIL_CONCURRENCY2, started + 5e4, async (doc4) => {
+      const u = doc4.data();
       try {
-        batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc3.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path)) ? sent++ : skipped++;
+        batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc4.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path)) ? sent++ : skipped++;
       } catch (e) {
         skipped++;
         batch.add(u, label(key), { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
-        console.error("[send now]", doc3.id, String(e?.message || e).slice(0, 120));
+        console.error("[send now]", doc4.id, String(e?.message || e).slice(0, 120));
       }
     });
     batch.unfinished = unfinished;
@@ -97302,6 +97747,18 @@ function registerMailEvents(app2, wordLabel) {
     } catch (e) {
       out.announcementAuto = { error: String(e?.message || e).slice(0, 120) };
     }
+    try {
+      const m = await runMaintenanceAuto();
+      if (m) out.maintenance = m;
+    } catch (e) {
+      out.maintenance = { error: String(e?.message || e).slice(0, 120) };
+    }
+    try {
+      const c = await runChallengeAuto();
+      if (Object.keys(c).length) out.challenges = c;
+    } catch (e) {
+      out.challenges = { error: String(e?.message || e).slice(0, 120) };
+    }
     if (ran.length) await notifyMailBatch(`\u{1F4EC} Mail t\u1EF1 \u0111\u1ED9ng khung ${(h + 7) % 24}h (gi\u1EDD VN)`, { "\u0110\u1EE3t": ran.join(", "), ...crashed, ...left && { "C\xF2n l\u1EA1i": "s\u1EBD g\u1EEDi ti\u1EBFp \u1EDF l\u01B0\u1EE3t cron k\u1EBF ti\u1EBFp" } }, batch);
     res.json({ success: true, jobs, ...out });
   });
@@ -97344,7 +97801,7 @@ function dueJobs(schedule, now) {
     return true;
   });
 }
-var import_node_crypto8, users5, vnTime2, parse, MAIL_CONCURRENCY2, JOB_LABEL, labelOf, fmtResult, MILESTONES, DEFAULT_SCHEDULE, JOBS, scheduleCache;
+var import_node_crypto8, users6, vnTime2, parse, MAIL_CONCURRENCY2, JOB_LABEL, labelOf, fmtResult, MILESTONES, DEFAULT_SCHEDULE, JOBS, scheduleCache;
 var init_mailEvents = __esm({
   "src/server/mailEvents.ts"() {
     init_leaderboard2();
@@ -97362,7 +97819,9 @@ var init_mailEvents = __esm({
     init_promoMail();
     init_announcementSchedules();
     init_announcementAuto2();
-    users5 = () => firebaseDb().collection("app_users");
+    init_maintenance2();
+    init_challenges2();
+    users6 = () => firebaseDb().collection("app_users");
     vnTime2 = (d = /* @__PURE__ */ new Date()) => d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
     parse = (v, fallback) => {
       if (typeof v !== "string") return v ?? fallback;
@@ -97396,7 +97855,7 @@ function wantsAnnouncementMail(u, id) {
 async function runAnnouncementMail(id, deadline) {
   const ref = anns().doc(id);
   const post = await firebaseDb().runTransaction(async (tx) => {
-    const doc3 = await tx.get(ref), v = doc3.data();
+    const doc4 = await tx.get(ref), v = doc4.data();
     if (!v || v.auto?.mail !== "running" || Date.now() - (Number(v.auto?.mailLease) || 0) < LEASE_MS2) return null;
     tx.update(ref, { "auto.mailLease": Date.now() });
     return v;
@@ -97405,21 +97864,21 @@ async function runAnnouncementMail(id, deadline) {
   const batch = new MailBatch();
   let total = 0;
   try {
-    const todo = (await users6().get()).docs.filter((d) => wantsAnnouncementMail(d.data(), id));
+    const todo = (await users7().get()).docs.filter((d) => wantsAnnouncementMail(d.data(), id));
     total = todo.length;
     const vars = { subject: String(post.title || ""), content: String(post.body || ""), button: String(post.linkLabel || "") || "M\u1EDF app" };
     const path5 = mailPath(post.linkUrl);
-    batch.unfinished = await runPool(todo, 5, deadline, async (doc3) => {
-      const u = doc3.data();
+    batch.unfinished = await runPool(todo, 5, deadline, async (doc4) => {
+      const u = doc4.data();
       try {
-        const r = await sendTemplateResult("announcement", { ...u, uid: doc3.id }, vars, path5);
-        if (batch.add(u, MAIL_LABEL2, r)) await doc3.ref.update({ [`promoLog.${logId(id)}`]: (/* @__PURE__ */ new Date()).toISOString() });
+        const r = await sendTemplateResult("announcement", { ...u, uid: doc4.id }, vars, path5);
+        if (batch.add(u, MAIL_LABEL2, r)) await doc4.ref.update({ [`promoLog.${logId(id)}`]: (/* @__PURE__ */ new Date()).toISOString() });
       } catch (e) {
         batch.add(u, MAIL_LABEL2, { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
       }
     });
     const pending = batch.unfinished > 0;
-    await ref.update({ "auto.mail": pending ? "running" : "done", "auto.mailSent": import_firestore6.FieldValue.increment(batch.sent), "auto.mailLease": 0 });
+    await ref.update({ "auto.mail": pending ? "running" : "done", "auto.mailSent": import_firestore7.FieldValue.increment(batch.sent), "auto.mailLease": 0 });
     await notifyMailBatch("\u{1F4E2} Mail th\xF4ng b\xE1o m\u1EDBi", { "B\xE0i": String(post.title || ""), "Ng\u01B0\u1EDDi nh\u1EADn": `${total} h\u1ECDc vi\xEAn`, ...pending && { "C\xF2n l\u1EA1i": "g\u1EEDi ti\u1EBFp \u1EDF l\u01B0\u1EE3t cron k\u1EBF ti\u1EBFp" } }, batch).catch(() => {
     });
     return { sent: batch.sent, total, pending };
@@ -97430,7 +97889,7 @@ async function runAnnouncementMail(id, deadline) {
   }
 }
 async function endAnnouncement(id, reason) {
-  const ref = anns().doc(id), doc3 = await ref.get(), v = doc3.data();
+  const ref = anns().doc(id), doc4 = await ref.get(), v = doc4.data();
   if (!v || v.auto?.ended) return false;
   await ref.update({ pinned: false, popup: false, title: endedTitle(String(v.title || ""), v.auto?.templateId), "auto.ended": true, "auto.endsAt": v.auto?.endsAt || (/* @__PURE__ */ new Date()).toISOString(), updatedAt: Date.now() });
   dropAnnouncementCache();
@@ -97459,6 +97918,14 @@ async function applyAuto(id, templateId, auto, by, runNow) {
     await notifyAdmin("\u{1F3F7}\uFE0F B\u1EADt gi\u1EA3m gi\xE1 VIP (\u0111\u0103ng th\xF4ng b\xE1o)", { Admin: by, "Gi\u1EA3m": `${auto.sale.percent}%`, "\u0110\u1EBFn": saleUntilText(auto.sale.until), "Mail": auto.mail ? "m\u1EDF b\xE1n + \u0111\u1EBFm ng\u01B0\u1EE3c t\u1EF1 g\u1EEDi" : "kh\xF4ng g\u1EEDi" }).catch(() => {
     });
   }
+  if (auto.maintenance) {
+    await setMaintenance({ ...auto.maintenance, announcementId: id }, by);
+    out.maintenance = { startsAt: auto.maintenance.startsAt, endsAt: auto.maintenance.endsAt };
+  }
+  if (auto.challenge) {
+    const c = await createChallenge(auto.challenge, by, id);
+    out.challenge = { id: c.id, title: c.title };
+  }
   if (auto.mail && auto.sale) {
     out.mail = "sale";
     if (runNow) await runPromoMail(Date.now() + 4e4).catch((e) => console.error("[announcement auto promo]", e?.message || e));
@@ -97470,6 +97937,18 @@ async function applyAuto(id, templateId, auto, by, runNow) {
     }) || out.mail;
   }
   return out;
+}
+async function postModeAnnouncement(templateId, extra, opts, by) {
+  const t = ANNOUNCEMENT_TEMPLATES.find((x) => x.id === templateId);
+  const vars = { ...await announcementVars(), ...extra };
+  const title = fillTokens(t.title, vars), body = fillTokens(t.body, vars);
+  const holes = unfilled(`${title}
+${body}`);
+  if (holes.length) return { error: `M\u1EABu "${t.name}" c\xF2n ch\u1ED7 ch\u01B0a \u0111i\u1EC1n (${[...new Set(holes)].join(", ")}), ch\u01B0a \u0111\u0103ng th\xF4ng b\xE1o.` };
+  const id = await postAnnouncement({ title, body, emoji: t.emoji, pose: t.pose, kicker: t.kicker, tone: t.tone, linkUrl: t.linkUrl, linkLabel: t.linkLabel, pinned: !!t.pinned, popup: true }, by);
+  await applyAuto(id, templateId, { mail: opts.mail, endsAt: opts.endsAt }, by, true);
+  dropAnnouncementCache();
+  return { id };
 }
 async function postSaleAnnouncement(sale, by) {
   const t = ANNOUNCEMENT_TEMPLATES.find((x) => x.id === "sale");
@@ -97544,10 +98023,10 @@ async function runAnnouncementAuto(deadline, now = /* @__PURE__ */ new Date()) {
   }
   return out;
 }
-var import_firestore6, anns, users6, MAIL_LABEL2, LEASE_MS2, logId;
+var import_firestore7, anns, users7, MAIL_LABEL2, LEASE_MS2, logId;
 var init_announcementAuto2 = __esm({
   "src/server/announcementAuto.ts"() {
-    import_firestore6 = require("firebase-admin/firestore");
+    import_firestore7 = require("firebase-admin/firestore");
     init_firebaseStore();
     init_telegram();
     init_mailTemplateStore();
@@ -97560,8 +98039,10 @@ var init_announcementAuto2 = __esm({
     init_announcementTemplates();
     init_announcementFill();
     init_vip();
+    init_maintenance2();
+    init_challenges2();
     anns = () => firebaseDb().collection("announcements");
-    users6 = () => firebaseDb().collection("app_users");
+    users7 = () => firebaseDb().collection("app_users");
     MAIL_LABEL2 = "Th\xF4ng b\xE1o m\u1EDBi";
     LEASE_MS2 = 7e4;
     logId = (id) => `ann_${id}`;
@@ -97609,7 +98090,7 @@ async function createAnnouncement(input, author) {
   if ("error" in parsed) return parsed;
   const now = Date.now();
   const ref = await anns2().add({ ...parsed.value, createdAt: now, popupAt: now, reactions: {}, commentCount: 0, author });
-  dropCache();
+  dropCache2();
   return { id: ref.id };
 }
 async function postAnnouncement(input, author) {
@@ -97626,30 +98107,30 @@ function registerAnnouncements(app2) {
       res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map((a) => ({ ...forPublic(a), ...mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null } })) });
     } catch (e) {
       console.error("[announcements]", e);
-      fail5(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/announcements/:id/react", requireAuth, async (req, res) => {
     const uid = req.dbUser.uid, id = String(req.params.id);
     const type = isReaction(req.body?.type) ? req.body.type : null;
-    if (tooFast(`ann-react:${uid}`, 40)) return fail5(res, 429, "B\u1EA1n thao t\xE1c qu\xE1 nhanh.");
+    if (tooFast(`ann-react:${uid}`, 40)) return fail7(res, 429, "B\u1EA1n thao t\xE1c qu\xE1 nhanh.");
     try {
       const out = await firebaseDb().runTransaction(async (tx) => {
         const ref = anns2().doc(id), mineRef = myReactionsDoc(uid);
-        const [doc3, mineDoc] = await Promise.all([tx.get(ref), tx.get(mineRef)]);
-        if (!doc3.exists) return null;
+        const [doc4, mineDoc] = await Promise.all([tx.get(ref), tx.get(mineRef)]);
+        if (!doc4.exists) return null;
         const before = isReaction(mineDoc.data()?.[id]) ? mineDoc.data()[id] : null;
-        const reactions = applyReaction(toAnn(doc3).reactions, before, type);
+        const reactions = applyReaction(toAnn(doc4).reactions, before, type);
         tx.update(ref, { reactions });
-        tx.set(mineRef, { [id]: type ?? import_firestore7.FieldValue.delete() }, { merge: true });
-        return { reactions: addCounts(reactions, toAnn(doc3).boost), myReaction: type };
+        tx.set(mineRef, { [id]: type ?? import_firestore8.FieldValue.delete() }, { merge: true });
+        return { reactions: addCounts(reactions, toAnn(doc4).boost), myReaction: type };
       });
-      if (!out) return fail5(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
-      dropCache();
+      if (!out) return fail7(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
+      dropCache2();
       res.json({ success: true, ...out });
     } catch (e) {
       console.error("[announcements react]", e);
-      fail5(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA3m x\xFAc.");
+      fail7(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA3m x\xFAc.");
     }
   });
   app2.get("/api/announcements/:id/comments", async (req, res) => {
@@ -97660,36 +98141,36 @@ function registerAnnouncements(app2) {
       res.json({ success: true, comments: snap.docs.map((d) => toComment(d, token?.uid)).reverse() });
     } catch (e) {
       console.error("[announcements comments]", e);
-      fail5(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
     }
   });
   app2.post("/api/announcements/:id/comments", requireAuth, async (req, res) => {
     const u = req.dbUser, id = String(req.params.id);
     const text2 = cleanText(req.body?.text, MAX_COMMENT);
-    if (!text2) return fail5(res, 400, "B\xECnh lu\u1EADn \u0111ang tr\u1ED1ng.");
-    if (tooFast(`ann-comment:${u.uid}`, 6)) return fail5(res, 429, "B\u1EA1n b\xECnh lu\u1EADn nhanh qu\xE1, \u0111\u1EE3i m\u1ED9t ch\xFAt nh\xE9.");
+    if (!text2) return fail7(res, 400, "B\xECnh lu\u1EADn \u0111ang tr\u1ED1ng.");
+    if (tooFast(`ann-comment:${u.uid}`, 6)) return fail7(res, 429, "B\u1EA1n b\xECnh lu\u1EADn nhanh qu\xE1, \u0111\u1EE3i m\u1ED9t ch\xFAt nh\xE9.");
     try {
       const s = await getSettings();
       const isAdmin = u.role === "admin";
-      if (!s.commentsEnabled && !isAdmin) return fail5(res, 403, "B\xECnh lu\u1EADn \u0111ang t\u1EA1m t\u1EAFt.");
+      if (!s.commentsEnabled && !isAdmin) return fail7(res, 403, "B\xECnh lu\u1EADn \u0111ang t\u1EA1m t\u1EAFt.");
       const ref = anns2().doc(id);
-      const doc3 = await ref.get();
-      if (!doc3.exists) return fail5(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
+      const doc4 = await ref.get();
+      if (!doc4.exists) return fail7(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
       const row = { uid: u.uid, name: isAdmin ? "Poko (Admin)" : displayName(u), avatar: shortAvatar(u.avatar), text: text2, at: Date.now(), isAdmin };
       const cRef = ref.collection("comments").doc();
       const batch = firebaseDb().batch();
       batch.set(cRef, row);
-      batch.update(ref, { commentCount: import_firestore7.FieldValue.increment(1) });
+      batch.update(ref, { commentCount: import_firestore8.FieldValue.increment(1) });
       await batch.commit();
-      dropCache();
+      dropCache2();
       if (s.notifyComments && !isAdmin) {
-        void notifyAdmin("\u{1F4AC} B\xECnh lu\u1EADn m\u1EDBi \u1EDF th\xF4ng b\xE1o", { "Th\xF4ng b\xE1o": toAnn(doc3).title, "H\u1ECDc vi\xEAn": row.name, Email: u.email || "", "N\u1ED9i dung": text2.slice(0, 500) }, { "Xo\xE1 / tr\u1EA3 l\u1EDDi": "Qu\u1EA3n tr\u1ECB \u2192 Th\xF4ng b\xE1o" }).catch(() => {
+        void notifyAdmin("\u{1F4AC} B\xECnh lu\u1EADn m\u1EDBi \u1EDF th\xF4ng b\xE1o", { "Th\xF4ng b\xE1o": toAnn(doc4).title, "H\u1ECDc vi\xEAn": row.name, Email: u.email || "", "N\u1ED9i dung": text2.slice(0, 500) }, { "Xo\xE1 / tr\u1EA3 l\u1EDDi": "Qu\u1EA3n tr\u1ECB \u2192 Th\xF4ng b\xE1o" }).catch(() => {
         });
       }
       res.json({ success: true, comment: toComment({ id: cRef.id, data: () => row }, u.uid) });
     } catch (e) {
       console.error("[announcements comment]", e);
-      fail5(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+      fail7(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
     }
   });
   app2.post("/api/announcements/:id/comments/:cid/delete", requireAuth, async (req, res) => {
@@ -97698,16 +98179,16 @@ function registerAnnouncements(app2) {
       const ref = anns2().doc(String(req.params.id)), cRef = ref.collection("comments").doc(String(req.params.cid));
       const c = await cRef.get();
       if (!c.exists) return res.json({ success: true });
-      if (c.data()?.uid !== u.uid && u.role !== "admin") return fail5(res, 403, "B\u1EA1n ch\u1EC9 xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn c\u1EE7a m\xECnh.");
+      if (c.data()?.uid !== u.uid && u.role !== "admin") return fail7(res, 403, "B\u1EA1n ch\u1EC9 xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn c\u1EE7a m\xECnh.");
       const batch = firebaseDb().batch();
       batch.delete(cRef);
-      batch.update(ref, { commentCount: import_firestore7.FieldValue.increment(-1) });
+      batch.update(ref, { commentCount: import_firestore8.FieldValue.increment(-1) });
       await batch.commit();
-      dropCache();
+      dropCache2();
       res.json({ success: true });
     } catch (e) {
       console.error("[announcements delete comment]", e);
-      fail5(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+      fail7(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
     }
   });
   app2.get("/api/admin/announcements", requireAuth, requireAdmin, async (_req, res) => {
@@ -97716,32 +98197,32 @@ function registerAnnouncements(app2) {
       res.json({ success: true, settings, announcements: sortAnnouncements(snap.docs.map(toAnn)) });
     } catch (e) {
       console.error("[admin announcements]", e);
-      fail5(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/admin/announcements", requireAuth, requireAdmin, async (req, res) => {
     const parsed = parseAnnouncementInput(req.body);
-    if ("error" in parsed) return fail5(res, 400, parsed.error);
+    if ("error" in parsed) return fail7(res, 400, parsed.error);
     try {
       const id = typeof req.body?.id === "string" && req.body.id ? req.body.id : "";
       const now = Date.now();
       if (id) {
         const ref = anns2().doc(id);
-        if (!(await ref.get()).exists) return fail5(res, 404, "Kh\xF4ng t\xECm th\u1EA5y th\xF4ng b\xE1o.");
+        if (!(await ref.get()).exists) return fail7(res, 404, "Kh\xF4ng t\xECm th\u1EA5y th\xF4ng b\xE1o.");
         await ref.update({ ...parsed.value, updatedAt: now, ...req.body?.repopup === true && { popupAt: now } });
-        dropCache();
+        dropCache2();
         return res.json({ success: true });
       }
       const by = req.dbUser.email || req.dbUser.uid;
       const auto = cleanAuto(req.body?.auto);
-      if ("error" in auto) return fail5(res, 400, auto.error);
+      if ("error" in auto) return fail7(res, 400, auto.error);
       const created = await createAnnouncement(req.body, by);
-      if ("error" in created) return fail5(res, 400, created.error);
-      dropCache();
+      if ("error" in created) return fail7(res, 400, created.error);
+      dropCache2();
       if (!hasAuto(auto.value)) return res.json({ success: true, id: created.id });
       try {
         const r = await applyAuto(created.id, String(req.body?.templateId || "").slice(0, 40), auto.value, by, true);
-        dropCache();
+        dropCache2();
         res.json({ success: true, id: created.id, auto: r });
       } catch (e) {
         console.error("[admin announcements auto]", e);
@@ -97749,19 +98230,22 @@ function registerAnnouncements(app2) {
       }
     } catch (e) {
       console.error("[admin announcements save]", e);
-      fail5(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail7(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/admin/announcements/:id/delete", requireAuth, requireAdmin, async (req, res) => {
     try {
       const id = String(req.params.id);
       await firebaseDb().recursiveDelete(anns2().doc(id));
-      dropCache();
-      const saleOff = await onAnnouncementDeleted(id, req.dbUser?.email || req.dbUser?.uid || "admin").catch(() => false);
-      res.json({ success: true, saleOff });
+      dropCache2();
+      const by = req.dbUser?.email || req.dbUser?.uid || "admin";
+      const saleOff = await onAnnouncementDeleted(id, by).catch(() => false);
+      const maintenanceOff = await onMaintenanceAnnouncementDeleted(id, by).catch(() => false);
+      const challengeKept = await unlinkChallengeAnnouncement(id).catch(() => false);
+      res.json({ success: true, saleOff, maintenanceOff, challengeKept });
     } catch (e) {
       console.error("[admin announcements delete]", e);
-      fail5(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail7(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/admin/announcements-settings", requireAuth, requireAdmin, async (req, res) => {
@@ -97771,25 +98255,27 @@ function registerAnnouncements(app2) {
       settingsCache2 = null;
       res.json({ success: true, settings });
     } catch {
-      fail5(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+      fail7(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
     }
   });
 }
-var import_firestore7, anns2, myReactionsDoc, settingsDoc3, fail5, LIST_LIMIT, COMMENT_LIMIT, toAnn, toComment, forPublic, settingsCache2, listCache, dropCache, dropAnnouncementCache, shortAvatar, displayName;
+var import_firestore8, anns2, myReactionsDoc, settingsDoc3, fail7, LIST_LIMIT, COMMENT_LIMIT, toAnn, toComment, forPublic, settingsCache2, listCache, dropCache2, dropAnnouncementCache, shortAvatar, displayName;
 var init_announcements2 = __esm({
   "src/server/announcements.ts"() {
-    import_firestore7 = require("firebase-admin/firestore");
+    import_firestore8 = require("firebase-admin/firestore");
     init_firebaseStore();
     init_auth();
     init_rateLimit();
     init_telegram();
     init_announcementAuto2();
+    init_maintenance2();
+    init_challenges2();
     init_announcementAuto();
     init_announcements();
     anns2 = () => firebaseDb().collection("announcements");
     myReactionsDoc = (uid) => firebaseDb().collection("announcement_reactions").doc(uid);
     settingsDoc3 = () => firebaseDb().collection("server_settings").doc("announcements");
-    fail5 = (res, status, error) => res.status(status).json({ success: false, error });
+    fail7 = (res, status, error) => res.status(status).json({ success: false, error });
     LIST_LIMIT = 50;
     COMMENT_LIMIT = 200;
     toAnn = (d) => {
@@ -97829,10 +98315,10 @@ var init_announcements2 = __esm({
     forPublic = ({ boost, auto: _auto, ...a }) => ({ ...a, reactions: addCounts(a.reactions, boost) });
     settingsCache2 = null;
     listCache = null;
-    dropCache = () => {
+    dropCache2 = () => {
       listCache = null;
     };
-    dropAnnouncementCache = dropCache;
+    dropAnnouncementCache = dropCache2;
     shortAvatar = (a) => {
       const s = String(a || "");
       return s.length <= 500 && /^(https:\/\/|\/avatars\/)/.test(s) ? s : "";
@@ -97965,19 +98451,19 @@ ${supportTag(u.uid)} \xB7 \u21A9\uFE0F <i>B\u1EA5m Tr\u1EA3 l\u1EDDi (Reply) tin
 \u{1F552} ${esc3(vnNow())}`.slice(0, 4e3);
 }
 async function listMessages(uid, after) {
-  const col2 = chats().doc(uid).collection("messages");
-  const snap = after > 0 ? await col2.where("at", ">", after).orderBy("at").limit(100).get() : await col2.orderBy("at", "desc").limit(60).get();
+  const col3 = chats().doc(uid).collection("messages");
+  const snap = after > 0 ? await col3.where("at", ">", after).orderBy("at").limit(100).get() : await col3.orderBy("at", "desc").limit(60).get();
   const out = snap.docs.map(toMsg);
   return after > 0 ? out : out.reverse();
 }
 async function saveAdminReply(uid, text2, by) {
   const ref = chats().doc(uid);
-  const doc3 = await ref.get();
-  if (!doc3.exists) return null;
+  const doc4 = await ref.get();
+  if (!doc4.exists) return null;
   const at = Date.now();
   await ref.collection("messages").add({ from: "admin", text: text2.slice(0, 4e3), at, by });
-  await ref.set({ updatedAt: at, lastFrom: "admin", lastText: text2.slice(0, 200), userUnread: (Number(doc3.data()?.userUnread) || 0) + 1 }, { merge: true });
-  return String(doc3.data()?.name || doc3.data()?.email || uid);
+  await ref.set({ updatedAt: at, lastFrom: "admin", lastText: text2.slice(0, 200), userUnread: (Number(doc4.data()?.userUnread) || 0) + 1 }, { merge: true });
+  return String(doc4.data()?.name || doc4.data()?.email || uid);
 }
 async function lastWebhookChatId() {
   try {
@@ -98052,11 +98538,11 @@ function registerSupportChat(app2) {
     try {
       const ref = chats().doc(u.uid);
       const at = Date.now();
-      const doc3 = await ref.collection("messages").add({ from: "user", text: text2, at });
+      const doc4 = await ref.collection("messages").add({ from: "user", text: text2, at });
       await ref.set({ uid: u.uid, name: u.name || u.username || "", email: u.email || "", updatedAt: at, lastFrom: "user", lastText: text2.slice(0, 200) }, { merge: true });
       const sent = await sendTelegram(formatSupportForAdmin(u, text2, page));
       if (!sent) console.warn("[support] Telegram kh\xF4ng nh\u1EADn tin c\u1EE7a", u.uid);
-      res.json({ message: { id: doc3.id, from: "user", text: text2, at }, delivered: sent });
+      res.json({ message: { id: doc4.id, from: "user", text: text2, at }, delivered: sent });
     } catch (e) {
       console.error("[support]", e);
       res.status(500).json({ error: "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c tin nh\u1EAFn. Vui l\xF2ng th\u1EED l\u1EA1i." });
@@ -98200,7 +98686,7 @@ async function decideTopup(id, approve, by) {
       tx.update(ref, decided);
       return { t: t2, user: null, vipPlan: null };
     }
-    const uref = users7().doc(t2.uid);
+    const uref = users8().doc(t2.uid);
     const u = (await tx.get(uref)).data();
     if (!u) return { error: "T\xE0i kho\u1EA3n \u0111\xE3 b\u1ECB xo\xE1." };
     const cp = t2.couponCode ? await readCoupon(t2.couponCode, t2.uid, tx) : null;
@@ -98248,12 +98734,12 @@ function registerBilling(app2) {
   });
   app2.get("/api/billing/topups", requireAuth, async (req, res) => {
     try {
-      const [snap, me] = await Promise.all([topups2().where("uid", "==", req.dbUser.uid).limit(50).get(), users7().doc(req.dbUser.uid).get()]);
+      const [snap, me] = await Promise.all([topups2().where("uid", "==", req.dbUser.uid).limit(50).get(), users8().doc(req.dbUser.uid).get()]);
       const list = snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 10);
       const u = me.data();
       res.json({ success: true, topups: list.map((t) => ({ ...t, qr: t.status === "pending" ? qrUrl(t.amountVnd, t.code) : null })), ...u && { user: { coins: u.coins, isVip: u.isVip, vipUntil: u.vipUntil } } });
     } catch {
-      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED n\u1EA1p ti\u1EC1n.");
+      fail8(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED n\u1EA1p ti\u1EC1n.");
     }
   });
   app2.get("/api/billing/qr", async (req, res) => {
@@ -98273,17 +98759,17 @@ function registerBilling(app2) {
     const purpose = req.body?.purpose === "vip" ? "vip" : "yen";
     const base = purpose === "vip" ? VIP_PLANS.find((p) => p.id === req.body?.plan) : void 0;
     const pack = purpose === "yen" ? findYenPack(req.body?.yen) : void 0;
-    if (purpose === "vip" && !base) return fail6(res, 400, "G\xF3i VIP kh\xF4ng h\u1EE3p l\u1EC7.");
-    if (purpose === "yen" && !pack) return fail6(res, 400, "G\xF3i Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
-    if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail6(res, 400, "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi.");
-    if (!bankConfig()) return fail6(res, 503, "Ch\u01B0a c\u1EA5u h\xECnh t\xE0i kho\u1EA3n nh\u1EADn ti\u1EC1n. H\xE3y b\xE1o admin.");
+    if (purpose === "vip" && !base) return fail8(res, 400, "G\xF3i VIP kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (purpose === "yen" && !pack) return fail8(res, 400, "G\xF3i Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail8(res, 400, "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi.");
+    if (!bankConfig()) return fail8(res, 503, "Ch\u01B0a c\u1EA5u h\xECnh t\xE0i kho\u1EA3n nh\u1EADn ti\u1EC1n. H\xE3y b\xE1o admin.");
     try {
       const couponCode = base ? normalizeCode(req.body?.coupon) : "";
       let cp = null;
       if (couponCode) {
         cp = await readCoupon(couponCode, req.dbUser.uid);
         const err = couponError(cp.coupon, { user: req.dbUser, redeemed: cp.redeemed, planId: base.id }) || (cp.coupon.kind !== "discount" ? "\u0110\xE2y l\xE0 m\xE3 qu\xE0 t\u1EB7ng: b\u1EA5m \xC1p d\u1EE5ng \u1EDF \xF4 nh\u1EADp m\xE3 \u0111\u1EC3 nh\u1EADn qu\xE0." : null);
-        if (err) return fail6(res, 400, err);
+        if (err) return fail8(res, 400, err);
       }
       const refPct = base ? refereeDiscount(req.dbUser, await getAffiliateSettings()) : 0;
       const best = base && bestPlan(base, await getVipSale(), cp?.coupon, /* @__PURE__ */ new Date(), refPct);
@@ -98293,13 +98779,13 @@ function registerBilling(app2) {
       let amountVnd;
       if (plan) {
         amountVnd = Math.round(Number(req.body?.amountVnd)) || plan.priceVnd;
-        if (!validVipAmount(amountVnd, plan.priceVnd)) return fail6(res, 400, `S\u1ED1 ti\u1EC1n t\u1EEB ${vnd2(plan.priceVnd)} (gi\xE1 g\xF3i) \u0111\u1EBFn ${vnd2(TOPUP_MAX_VND)}, ch\u1EB5n ngh\xECn.`);
+        if (!validVipAmount(amountVnd, plan.priceVnd)) return fail8(res, 400, `S\u1ED1 ti\u1EC1n t\u1EEB ${vnd2(plan.priceVnd)} (gi\xE1 g\xF3i) \u0111\u1EBFn ${vnd2(TOPUP_MAX_VND)}, ch\u1EB5n ngh\xECn.`);
       } else amountVnd = yenPackPriceVnd(pack.yen, (await jpyToVnd()).rate);
       const pending = await topups2().where("uid", "==", req.dbUser.uid).where("status", "==", "pending").limit(5).get();
       const same = pending.docs.map((d) => d.data()).find((t) => (t.purpose || "yen") === purpose && (plan ? t.plan === plan.id && t.amountVnd === amountVnd && (t.couponCode || "") === usedCoupon : t.yen === pack.yen));
       if (same) return res.json({ success: true, topup: { ...same, qr: qrUrl(same.amountVnd, same.code) } });
-      if (usedCoupon && pending.docs.some((d) => d.data().couponCode === usedCoupon)) return fail6(res, 400, "B\u1EA1n \u0111ang c\xF3 m\u1ED9t m\xE3 chuy\u1EC3n kho\u1EA3n kh\xE1c d\xF9ng m\xE3 gi\u1EA3m gi\xE1 n\xE0y. Hu\u1EF7 m\xE3 \u0111\xF3 tr\u01B0\u1EDBc nh\xE9.");
-      if (pending.size >= 3) return fail6(res, 429, "B\u1EA1n \u0111ang c\xF3 3 y\xEAu c\u1EA7u ch\u1EDD duy\u1EC7t. Hu\u1EF7 b\u1EDBt ho\u1EB7c \u0111\u1EE3i admin duy\u1EC7t r\u1ED3i n\u1EA1p ti\u1EBFp nh\xE9.");
+      if (usedCoupon && pending.docs.some((d) => d.data().couponCode === usedCoupon)) return fail8(res, 400, "B\u1EA1n \u0111ang c\xF3 m\u1ED9t m\xE3 chuy\u1EC3n kho\u1EA3n kh\xE1c d\xF9ng m\xE3 gi\u1EA3m gi\xE1 n\xE0y. Hu\u1EF7 m\xE3 \u0111\xF3 tr\u01B0\u1EDBc nh\xE9.");
+      if (pending.size >= 3) return fail8(res, 429, "B\u1EA1n \u0111ang c\xF3 3 y\xEAu c\u1EA7u ch\u1EDD duy\u1EC7t. Hu\u1EF7 b\u1EDBt ho\u1EB7c \u0111\u1EE3i admin duy\u1EC7t r\u1ED3i n\u1EA1p ti\u1EBFp nh\xE9.");
       const ref = topups2().doc();
       const row = {
         id: ref.id,
@@ -98322,7 +98808,7 @@ function registerBilling(app2) {
       await sendTelegram(formatAdminMessage("\u{1F4B8} Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n m\u1EDBi (ch\u1EDD duy\u1EC7t)", { "S\u1ED1 ti\u1EC1n": vnd2(amountVnd), "M\u1EE5c \u0111\xEDch": what, "M\xE3 chuy\u1EC3n kho\u1EA3n": row.code, "M\xE3 y\xEAu c\u1EA7u": row.id, "Y\xEAu c\u1EA7u \u0111ang ch\u1EDD c\u1EE7a h\u1ECDc vi\xEAn": pending.size + 1 }, userLines(req.dbUser), { "Vi\u1EC7c c\u1EA7n l\xE0m": "Ki\u1EC3m tra t\xE0i kho\u1EA3n ng\xE2n h\xE0ng c\xF3 kho\u1EA3n \u0111\xFAng s\u1ED1 ti\u1EC1n v\xE0 n\u1ED9i dung, r\u1ED3i b\u1EA5m Duy\u1EC7t ngay d\u01B0\u1EDBi tin n\xE0y (ho\u1EB7c Qu\u1EA3n tr\u1ECB \u2192 N\u1EA1p ti\u1EC1n)" }), { reply_markup: topupButtons(row.id) });
       res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
     } catch {
-      fail6(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
+      fail8(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
     }
   });
   app2.post("/api/billing/topups/:id/cancel", requireAuth, async (req, res) => {
@@ -98335,19 +98821,19 @@ function registerBilling(app2) {
         tx.update(ref, { status: "cancelled", decidedAt: (/* @__PURE__ */ new Date()).toISOString(), decidedBy: "h\u1ECDc vi\xEAn" });
         return { t };
       });
-      if ("error" in result) return fail6(res, 400, result.error);
+      if ("error" in result) return fail8(res, 400, result.error);
       res.json({ success: true });
     } catch {
-      fail6(res, 503, "Kh\xF4ng hu\u1EF7 \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
+      fail8(res, 503, "Kh\xF4ng hu\u1EF7 \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
   });
   app2.post("/api/billing/buy-vip", requireAuth, async (req, res) => {
     const base = VIP_PLANS.find((p) => p.id === req.body?.plan);
-    if (!base) return fail6(res, 400, "G\xF3i kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (!base) return fail8(res, 400, "G\xF3i kh\xF4ng h\u1EE3p l\u1EC7.");
     const couponCode = normalizeCode(req.body?.coupon);
     try {
       const [sale, { rate }, aff] = await Promise.all([getVipSale(), jpyToVnd(), getAffiliateSettings()]);
-      const ref = users7().doc(req.dbUser.uid);
+      const ref = users8().doc(req.dbUser.uid);
       let plan = salePlan(base, sale), usedCoupon = "", couponDesc = "", referralPct = 0;
       const result = await firebaseDb().runTransaction(async (tx) => {
         const [u, cp] = await Promise.all([tx.get(ref).then((d) => d.data()), couponCode ? readCoupon(couponCode, req.dbUser.uid, tx) : null]);
@@ -98373,21 +98859,21 @@ function registerBilling(app2) {
         if (usedCoupon) recordRedemption(tx, usedCoupon, u, { kind: "discount", plan: plan.id, priceVnd: plan.priceVnd, listVnd: base.priceVnd, wallet: true });
         return { user: { ...u, ...patch } };
       });
-      if ("error" in result) return fail6(res, 400, result.error);
+      if ("error" in result) return fail8(res, 400, result.error);
       await recordActivity({ ...result.user, uid: req.dbUser.uid }, { kind: "vip", plan: plan.label });
       const mailed = await sendTemplate("vip_activated", result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
       await notifyAdmin("\u{1F451} H\u1ECDc vi\xEAn mua VIP", { "G\xF3i": plan.label, "Gi\xE1": vnd2(plan.priceVnd), ...plan.priceVnd !== base.priceVnd && { "Gi\xE1 g\u1ED1c": vnd2(base.priceVnd) }, ...usedCoupon && { "M\xE3 gi\u1EA3m gi\xE1": `${usedCoupon} (${couponDesc})` }, ...referralPct && { "\u01AFu \u0111\xE3i": `gi\u1EA3m ${referralPct}% ng\u01B0\u1EDDi \u0111\u01B0\u1EE3c gi\u1EDBi thi\u1EC7u` }, "S\u1ED1 d\u01B0 c\xF2n": balanceText(result.user.coins, rate), "Mail k\xEDch ho\u1EA1t": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" }, userLines(result.user));
       res.json({ success: true, user: result.user, priceVnd: plan.priceVnd, coupon: usedCoupon || null });
     } catch {
-      fail6(res, 503, "Kh\xF4ng mua \u0111\u01B0\u1EE3c g\xF3i, th\u1EED l\u1EA1i sau.");
+      fail8(res, 503, "Kh\xF4ng mua \u0111\u01B0\u1EE3c g\xF3i, th\u1EED l\u1EA1i sau.");
     }
   });
   app2.get("/api/email/unsubscribe", async (req, res) => {
     const uid = String(req.query.u || ""), token = String(req.query.t || "");
     if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send("Link kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      await users7().doc(uid).update({ emailOptOut: true });
-      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", {}, userLines((await users7().doc(uid).get()).data()));
+      await users8().doc(uid).update({ emailOptOut: true });
+      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", {}, userLines((await users8().doc(uid).get()).data()));
       res.type("html").send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">\u0110\xE3 hu\u1EF7 nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i. B\u1EA1n c\xF3 th\u1EC3 b\u1EADt l\u1EA1i trong C\xE0i \u0111\u1EB7t c\u1EE7a app.</p>');
     } catch {
       res.status(503).send("Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c, th\u1EED l\u1EA1i sau.");
@@ -98396,11 +98882,11 @@ function registerBilling(app2) {
   app2.post("/api/user/email-prefs", requireAuth, async (req, res) => {
     try {
       const optOut = req.body?.optOut === true;
-      await users7().doc(req.dbUser.uid).update({ emailOptOut: optOut });
+      await users8().doc(req.dbUser.uid).update({ emailOptOut: optOut });
       if (optOut !== !!req.dbUser.emailOptOut) await notifyAdmin(optOut ? "\u{1F4ED} H\u1ECDc vi\xEAn t\u1EAFt mail nh\u1EAFc h\u1ECDc" : "\u{1F4EC} H\u1ECDc vi\xEAn b\u1EADt l\u1EA1i mail nh\u1EAFc h\u1ECDc", userLines(req.dbUser));
       res.json({ success: true });
     } catch {
-      fail6(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail.");
+      fail8(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail.");
     }
   });
   app2.get("/api/admin/topups", requireAuth, requireAdmin, async (req, res) => {
@@ -98409,26 +98895,26 @@ function registerBilling(app2) {
       const snap = await topups2().where("status", "==", status).limit(200).get();
       res.json({ success: true, topups: snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) });
     } catch {
-      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
+      fail8(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
     }
   });
   app2.post("/api/admin/topups/:id/decide", requireAuth, requireAdmin, async (req, res) => {
     try {
       const r = await decideTopup(String(req.params.id), req.body?.approve === true, req.dbUser.email || req.dbUser.uid);
-      if ("error" in r) return fail6(res, 400, r.error);
+      if ("error" in r) return fail8(res, 400, r.error);
       res.json({ success: true, ...r });
     } catch {
-      fail6(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
+      fail8(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
   });
   app2.post("/api/admin/users/vip", requireAuth, requireAdmin, async (req, res) => {
     const uid = String(req.body?.uid || ""), days = Math.round(Number(req.body?.days) || 0);
     const lifetime = req.body?.lifetime === true, off = req.body?.off === true;
     const fromToday = req.body?.fromToday === true;
-    if (fromToday && days <= 0) return fail6(res, 400, "S\u1ED1 ng\xE0y ph\u1EA3i l\u1EDBn h\u01A1n 0.");
-    if (!uid || !off && !lifetime && (!days || Math.abs(days) > 36500)) return fail6(res, 400, "S\u1ED1 ng\xE0y kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (fromToday && days <= 0) return fail8(res, 400, "S\u1ED1 ng\xE0y ph\u1EA3i l\u1EDBn h\u01A1n 0.");
+    if (!uid || !off && !lifetime && (!days || Math.abs(days) > 36500)) return fail8(res, 400, "S\u1ED1 ng\xE0y kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const ref = users7().doc(uid);
+      const ref = users8().doc(uid);
       const user = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(ref)).data();
         if (!u) return null;
@@ -98441,7 +98927,7 @@ function registerBilling(app2) {
         tx.update(ref, patch);
         return { ...u, ...patch };
       });
-      if (!user) return fail6(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      if (!user) return fail8(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
       await notifyAdmin("\u{1F39B}\uFE0F Admin ch\u1EC9nh VIP h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": off ? "h\u1EE7y VIP" : fromToday ? `\u0111\u1ED5i sang ${days} ng\xE0y t\u1EEB h\xF4m nay` : lifetime ? "VIP tr\u1ECDn \u0111\u1EDDi" : `${days > 0 ? "+" : ""}${days} ng\xE0y` }, userLines(user));
       if (!off && user.isVip && (lifetime || days > 0)) {
         const { rate } = await jpyToVnd();
@@ -98449,14 +98935,14 @@ function registerBilling(app2) {
       }
       res.json({ success: true, user: { uid: user.uid, isVip: user.isVip, vipUntil: user.vipUntil } });
     } catch {
-      fail6(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c VIP.");
+      fail8(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c VIP.");
     }
   });
   app2.post("/api/admin/users/coins", requireAuth, requireAdmin, async (req, res) => {
     const uid = String(req.body?.uid || ""), amount = Math.round(Number(req.body?.amount) || 0);
-    if (!uid || !amount || Math.abs(amount) > 1e6) return fail6(res, 400, "S\u1ED1 Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (!uid || !amount || Math.abs(amount) > 1e6) return fail8(res, 400, "S\u1ED1 Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const ref = users7().doc(uid);
+      const ref = users8().doc(uid);
       const result = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(ref)).data();
         if (!u) return null;
@@ -98466,24 +98952,24 @@ function registerBilling(app2) {
         tx.set(ledger3().doc(), { uid, type: "admin", amountYen: amount, by: req.dbUser.email || req.dbUser.uid, at: (/* @__PURE__ */ new Date()).toISOString() });
         return { user: { ...u, coins } };
       });
-      if (!result) return fail6(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
-      if ("error" in result) return fail6(res, 400, result.error);
+      if (!result) return fail8(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      if ("error" in result) return fail8(res, 400, result.error);
       await notifyAdmin("\u{1F4B4} Admin ch\u1EC9nh v\xED Y\xEAn h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": `${amount > 0 ? "+" : "-"}\xA5${Math.abs(amount)}`, "S\u1ED1 d\u01B0 m\u1EDBi": `\xA5${result.user.coins}` }, userLines(result.user));
       res.json({ success: true, coins: result.user.coins });
     } catch {
-      fail6(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c v\xED.");
+      fail8(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c v\xED.");
     }
   });
   app2.get("/api/admin/vip-sale", requireAuth, requireAdmin, async (_req, res) => {
     try {
       res.json({ success: true, sale: (await saleDoc().get()).data() || null });
     } catch {
-      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
+      fail8(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
     }
   });
   app2.post("/api/admin/vip-sale", requireAuth, requireAdmin, async (req, res) => {
     const percent = Math.round(Number(req.body?.percent) || 0), until = new Date(String(req.body?.until || ""));
-    if (percent && (percent < 1 || percent > 90 || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now())) return fail6(res, 400, "C\u1EA7n % t\u1EEB 1 \u0111\u1EBFn 90 v\xE0 gi\u1EDD k\u1EBFt th\xFAc \u1EDF t\u01B0\u01A1ng lai.");
+    if (percent && (percent < 1 || percent > 90 || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now())) return fail8(res, 400, "C\u1EA7n % t\u1EEB 1 \u0111\u1EBFn 90 v\xE0 gi\u1EDD k\u1EBFt th\xFAc \u1EDF t\u01B0\u01A1ng lai.");
     try {
       const by = req.dbUser.email || req.dbUser.uid;
       const prev = activeSale(await rawVipSale());
@@ -98504,12 +98990,12 @@ function registerBilling(app2) {
       if (percent) await runPromoMail(Date.now() + 4e4).catch((e) => console.error("[vip-sale promo mail]", e?.message || e));
       res.json({ success: true, sale, announced });
     } catch {
-      fail6(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
+      fail8(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
     }
   });
   app2.post("/api/admin/email/promo", requireAuth, requireAdmin, async (req, res) => {
     const subject = String(req.body?.subject || "").trim().slice(0, 150), content = String(req.body?.content || "").trim().slice(0, 5e3);
-    if (!subject || !content) return fail6(res, 400, "C\u1EA7n ti\xEAu \u0111\u1EC1 v\xE0 n\u1ED9i dung.");
+    if (!subject || !content) return fail8(res, 400, "C\u1EA7n ti\xEAu \u0111\u1EC1 v\xE0 n\u1ED9i dung.");
     try {
       const { rate } = await jpyToVnd();
       const vars = (u) => {
@@ -98521,7 +99007,7 @@ function registerBilling(app2) {
         const ok = await sendTemplate("promo", { ...req.dbUser, emailOptOut: false }, vars(req.dbUser));
         return res.json({ success: ok, sent: ok ? 1 : 0, total: 1, ...!ok && { error: 'G\u1EEDi th\u1EED kh\xF4ng \u0111\u01B0\u1EE3c: ki\u1EC3m tra SMTP ho\u1EB7c m\u1EABu "Khuy\u1EBFn m\xE3i" \u0111ang t\u1EAFt.' } });
       }
-      const snap = await users7().select("uid", "email", "name", "emailOptOut", "coins").get();
+      const snap = await users8().select("uid", "email", "name", "emailOptOut", "coins").get();
       const targets = snap.docs.map((d) => d.data()).filter((u) => u.email && !u.emailOptOut).sort((a, b) => String(a.uid).localeCompare(String(b.uid)));
       const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
       const batch = targets.slice(offset, offset + 300);
@@ -98539,11 +99025,11 @@ function registerBilling(app2) {
       await notifyMailBatch("\u{1F4E3} Admin g\u1EEDi mail khuy\u1EBFn m\xE3i", { Admin: req.dbUser.email, "Ti\xEAu \u0111\u1EC1": subject, "Ph\u1EA1m vi": `t\u1EEB v\u1ECB tr\xED ${offset}, ${batch.length}/${targets.length} h\u1ECDc vi\xEAn` }, report);
       res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null, announced });
     } catch {
-      fail6(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
+      fail8(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
     }
   });
 }
-var import_node_crypto10, users7, topups2, ledger3, nameOf2, vnd2, untilText, untilVi, balanceText, fail6, newCode, saleDoc, saleCache;
+var import_node_crypto10, users8, topups2, ledger3, nameOf2, vnd2, untilText, untilVi, balanceText, fail8, newCode, saleDoc, saleCache;
 var init_billing = __esm({
   "src/server/billing.ts"() {
     import_node_crypto10 = __toESM(require("node:crypto"), 1);
@@ -98564,7 +99050,7 @@ var init_billing = __esm({
     init_affiliate();
     init_coupon();
     init_vip();
-    users7 = () => firebaseDb().collection("app_users");
+    users8 = () => firebaseDb().collection("app_users");
     topups2 = () => firebaseDb().collection("topup_requests");
     ledger3 = () => firebaseDb().collection("wallet_tx");
     nameOf2 = (u) => u?.name || String(u?.email || "").split("@")[0] || "b\u1EA1n";
@@ -98575,7 +99061,7 @@ var init_billing = __esm({
       return typeof v === "string" ? v : v.vi;
     };
     balanceText = (yen, rate) => `${(Math.round((Number(yen) || 0) * rate / 100) * 100).toLocaleString("vi-VN")} \u20AB`;
-    fail6 = (res, status, error) => res.status(status).json({ success: false, error });
+    fail8 = (res, status, error) => res.status(status).json({ success: false, error });
     newCode = () => "NH" + import_node_crypto10.default.randomBytes(4).toString("hex").toUpperCase().slice(0, 6);
     saleDoc = () => firebaseDb().collection("server_settings").doc("vip-sale");
     saleCache = null;
@@ -98591,7 +99077,7 @@ async function getSettings2() {
   return settingsCache3.value;
 }
 async function realVipCount() {
-  return (await users8().where("isVip", "==", true).count().get()).data().count;
+  return (await users9().where("isVip", "==", true).count().get()).data().count;
 }
 async function recordActivity(user, event) {
   try {
@@ -98644,16 +99130,16 @@ function registerActivityFeed(app2) {
       res.json({ success: true, vipCount, showVipCount: s.showVipCount, promo, events: events.map(({ uid, ...e }) => ({ ...e, ...me && uid === me && { mine: true } })) });
     } catch (e) {
       console.error("[activity feed]", e);
-      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail9(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/user/activity-prefs", requireAuth, async (req, res) => {
     try {
       const hide = req.body?.hide === true;
-      await users8().doc(req.dbUser.uid).update({ hideActivity: hide });
+      await users9().doc(req.dbUser.uid).update({ hideActivity: hide });
       res.json({ success: true, hideActivity: hide });
     } catch {
-      fail7(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+      fail9(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
     }
   });
   app2.get("/api/admin/activity", requireAuth, requireAdmin, async (_req, res) => {
@@ -98661,16 +99147,16 @@ function registerActivityFeed(app2) {
       const [settings, realCount] = await Promise.all([getSettings2(), realVipCount()]);
       res.json({ success: true, settings, realCount, promo: await readPromo(settings).catch(() => ({})) });
     } catch {
-      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+      fail9(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
     }
   });
   app2.post("/api/admin/activity", requireAuth, requireAdmin, async (req, res) => {
     const b = req.body || {};
     const offset = Math.round(Number(b.vipCountOffset) || 0), levelMin = Math.round(Number(b.levelMin) || 1);
-    if (Math.abs(offset) > 1e6 || levelMin < 1 || levelMin > 1e3) return fail7(res, 400, "S\u1ED1 kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (Math.abs(offset) > 1e6 || levelMin < 1 || levelMin > 1e3) return fail9(res, 400, "S\u1ED1 kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
       const promoCoupon = normalizeCode(b.promoCoupon);
-      if (promoCoupon && !(await coupons().doc(promoCoupon).get()).exists) return fail7(res, 400, `Kh\xF4ng c\xF3 m\xE3 ${promoCoupon}.`);
+      if (promoCoupon && !(await coupons().doc(promoCoupon).get()).exists) return fail9(res, 400, `Kh\xF4ng c\xF3 m\xE3 ${promoCoupon}.`);
       const settings = { vipCountOffset: offset, showVipCount: b.showVipCount !== false, vipToasts: b.vipToasts !== false, levelToasts: b.levelToasts !== false, levelMin, rankToasts: b.rankToasts !== false, overtakeAlerts: b.overtakeAlerts !== false, saleToasts: b.saleToasts !== false, promoCoupon };
       const before = await getSettings2();
       await settingsDoc4().set(settings);
@@ -98679,11 +99165,11 @@ function registerActivityFeed(app2) {
       if (before.vipCountOffset !== offset) await notifyAdmin("\u{1F39B}\uFE0F Admin ch\u1EC9nh s\u1ED1 VIP hi\u1EC3n th\u1ECB", { Admin: req.dbUser.email || req.dbUser.uid, "C\u1ED9ng th\xEAm": `${offset > 0 ? "+" : ""}${offset}` });
       res.json({ success: true, settings, realCount: await realVipCount(), promo: await readPromo(settings).catch(() => ({})) });
     } catch {
-      fail7(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+      fail9(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
     }
   });
 }
-var users8, feed, settingsDoc4, fail7, FEED_WINDOW_MS, settingsCache3, feedCache;
+var users9, feed, settingsDoc4, fail9, FEED_WINDOW_MS, settingsCache3, feedCache;
 var init_activityFeed = __esm({
   "src/server/activityFeed.ts"() {
     init_firebaseStore();
@@ -98693,10 +99179,10 @@ var init_activityFeed = __esm({
     init_billing();
     init_coupons();
     init_coupon();
-    users8 = () => firebaseDb().collection("app_users");
+    users9 = () => firebaseDb().collection("app_users");
     feed = () => firebaseDb().collection("activity_feed");
     settingsDoc4 = () => firebaseDb().collection("server_settings").doc("activity");
-    fail7 = (res, status, error) => res.status(status).json({ success: false, error });
+    fail9 = (res, status, error) => res.status(status).json({ success: false, error });
     FEED_WINDOW_MS = 24 * 36e5;
     settingsCache3 = null;
     feedCache = null;
@@ -98736,8 +99222,8 @@ function settledLines(settled) {
   return out;
 }
 function boardField(tab, day = vnDate()) {
-  if (tab === "week") return new import_firestore8.FieldPath("wxp", weekKey(day));
-  if (tab === "month") return new import_firestore8.FieldPath("mxp", monthKey(day));
+  if (tab === "week") return new import_firestore9.FieldPath("wxp", weekKey(day));
+  if (tab === "month") return new import_firestore9.FieldPath("mxp", monthKey(day));
   return tab === "streak" ? "streak" : "xp";
 }
 function scoreOf(u, tab, day = vnDate()) {
@@ -98747,7 +99233,7 @@ function scoreOf(u, tab, day = vnDate()) {
   return Number(u.xp) || 0;
 }
 async function topOf(tab, day, limit = TOP) {
-  const snap = await users9().orderBy(boardField(tab, day), "desc").limit(limit + 30).select(...FIELDS).get();
+  const snap = await users10().orderBy(boardField(tab, day), "desc").limit(limit + 30).select(...FIELDS).get();
   return snap.docs.map((d) => ({ ...d.data(), uid: d.data().uid || d.id })).filter((u) => !u.hideFromLeaderboard && scoreOf(u, tab, day) > 0).sort((a, b) => scoreOf(b, tab, day) - scoreOf(a, tab, day)).slice(0, limit);
 }
 async function lastChampions(day) {
@@ -98756,14 +99242,14 @@ async function lastChampions(day) {
     firebaseDb().collection("leaderboard_rewards").doc(`month-${previousMonthKey(day)}`),
     firebaseDb().collection("leaderboard_rewards").doc(`week-${previousWeekKey(day)}`)
   ).catch(() => []);
-  for (const doc3 of docs) for (const w of doc3.data()?.winners || []) out[w.uid] = `${RANK_TITLE[w.rank - 1]} ${doc3.id.startsWith("week") ? "tu\u1EA7n tr\u01B0\u1EDBc" : "th\xE1ng tr\u01B0\u1EDBc"}`;
+  for (const doc4 of docs) for (const w of doc4.data()?.winners || []) out[w.uid] = `${RANK_TITLE[w.rank - 1]} ${doc4.id.startsWith("week") ? "tu\u1EA7n tr\u01B0\u1EDBc" : "th\xE1ng tr\u01B0\u1EDBc"}`;
   return out;
 }
 async function cached(key, load) {
-  const hit = cache4.get(key);
+  const hit = cache6.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.value;
   const value = await load();
-  cache4.set(key, { at: Date.now(), value });
+  cache6.set(key, { at: Date.now(), value });
   return value;
 }
 async function settleLeaderboardRewards(today = vnDate()) {
@@ -98777,7 +99263,7 @@ async function settleLeaderboardRewards(today = vnDate()) {
     const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || "", reward: rewardText(kind, i + 1, period) }));
     const claimed = await firebaseDb().runTransaction(async (tx) => {
       if ((await tx.get(ref)).exists) return false;
-      const snaps = await Promise.all(winners.map((w) => tx.get(users9().doc(w.uid))));
+      const snaps = await Promise.all(winners.map((w) => tx.get(users10().doc(w.uid))));
       tx.create(ref, { kind, period, winners: winners.map(({ email, ...w }) => w), at: (/* @__PURE__ */ new Date()).toISOString() });
       snaps.forEach((s, i) => {
         const u = s.data();
@@ -98786,8 +99272,8 @@ async function settleLeaderboardRewards(today = vnDate()) {
         const frame = RANK_REWARD_FRAMES[kind][w.rank - 1];
         const patch = {
           rankReward: { kind, period, rank: w.rank, frame, at: (/* @__PURE__ */ new Date()).toISOString(), seen: false },
-          ownedItems: import_firestore8.FieldValue.arrayUnion(frame),
-          rankBadges: import_firestore8.FieldValue.arrayUnion({ kind, period, rank: w.rank })
+          ownedItems: import_firestore9.FieldValue.arrayUnion(frame),
+          rankBadges: import_firestore9.FieldValue.arrayUnion({ kind, period, rank: w.rank })
         };
         if (!u.equipped?.frame) patch["equipped.frame"] = frame;
         tx.update(s.ref, patch);
@@ -98837,24 +99323,24 @@ function registerLeaderboard(app2) {
       let me = null;
       const token = await verifiedToken(req).catch(() => null);
       if (token?.uid) {
-        const u = (await users9().doc(token.uid).get()).data();
+        const u = (await users10().doc(token.uid).get()).data();
         if (u) {
           const score = scoreOf(u, tab, day);
           const inTop = board.find((e) => e.id === token.uid);
-          const ahead = inTop || !score || tab === "streak" ? null : (await users9().where(boardField(tab, day), ">", score).count().get()).data().count;
+          const ahead = inTop || !score || tab === "streak" ? null : (await users10().where(boardField(tab, day), ">", score).count().get()).data().count;
           me = { score, rank: inTop?.rank ?? (ahead === null ? null : ahead + 1), hidden: !!u.hideFromLeaderboard, reward: u.rankReward || null };
         }
       }
       const period = tab === "week" ? weekKey(day) : tab === "month" ? monthKey(day) : null;
       res.setHeader("Cache-Control", "no-store");
-      res.json({ success: true, tab, period, endsAt: periodEnd(tab, day), rewards: { week: RANK_REWARD_FRAMES.week.map(frameName), month: RANK_REWARD_FRAMES.month.map(frameName) }, leaderboard: board, me });
+      res.json({ success: true, tab, period, endsAt: periodEnd(tab, day), rewards: { week: RANK_REWARD_FRAMES.week.map(frameName2), month: RANK_REWARD_FRAMES.month.map(frameName2) }, leaderboard: board, me });
     } catch (e) {
       console.error("[leaderboard]", String(e?.message || e).slice(0, 200));
       res.status(503).json({ success: false, error: "Ch\u01B0a t\u1EA3i \u0111\u01B0\u1EE3c b\u1EA3ng x\u1EBFp h\u1EA1ng, h\xE3y th\u1EED l\u1EA1i." });
     }
   });
   app2.get("/api/leaderboard/avatar/:uid", async (req, res) => {
-    const u = (await users9().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
+    const u = (await users10().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
     const m = typeof u?.avatar === "string" && !u.hideFromLeaderboard ? /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(u.avatar) : null;
     if (!m) return res.status(404).end();
     res.setHeader("Content-Type", m[1]);
@@ -98864,7 +99350,7 @@ function registerLeaderboard(app2) {
   });
   app2.post("/api/leaderboard/visibility", requireAuth, async (req, res) => {
     if (typeof req.body?.hidden !== "boolean") return res.status(400).json({ success: false });
-    await users9().doc(req.dbUser.uid).update({ hideFromLeaderboard: req.body.hidden });
+    await users10().doc(req.dbUser.uid).update({ hideFromLeaderboard: req.body.hidden });
     clearLeaderboardCache();
     res.json({ success: true, hidden: req.body.hidden });
   });
@@ -98877,13 +99363,13 @@ function registerLeaderboard(app2) {
     }
   });
   app2.post("/api/leaderboard/reward-seen", requireAuth, async (req, res) => {
-    await users9().doc(req.dbUser.uid).update({ "rankReward.seen": true }).catch(() => {
+    await users10().doc(req.dbUser.uid).update({ "rankReward.seen": true }).catch(() => {
     });
     res.json({ success: true });
   });
   app2.get("/api/admin/leaderboard", requireAuth, requireAdmin, async (_req, res) => {
     const day = vnDate();
-    const snap = await users9().select(...FIELDS).get();
+    const snap = await users10().select(...FIELDS).get();
     res.json({ success: true, week: weekKey(day), month: monthKey(day), users: snap.docs.map((d) => {
       const u = { ...d.data(), uid: d.data().uid || d.id };
       return { uid: u.uid, name: publicName(u), email: u.email || "", avatar: u.avatar || "", xp: Number(u.xp) || 0, weekXp: scoreOf(u, "week", day), monthXp: scoreOf(u, "month", day), streak: liveStreak(u, day), lastSeenAt: u.lastSeenAt || null, hidden: !!u.hideFromLeaderboard };
@@ -98895,7 +99381,7 @@ function registerLeaderboard(app2) {
     const patch = bulkPatch(req.body?.set);
     if (!patch) return res.status(400).json({ success: false, error: "Gi\xE1 tr\u1ECB kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c ch\u01B0a nh\u1EADp g\xEC \u0111\u1EC3 s\u1EEDa." });
     const batch = firebaseDb().batch();
-    const refs = await firebaseDb().getAll(...uids.map((uid) => users9().doc(uid)));
+    const refs = await firebaseDb().getAll(...uids.map((uid) => users10().doc(uid)));
     let updated = 0;
     for (const ref of refs) if (ref.exists) {
       batch.update(ref.ref, patch);
@@ -98928,17 +99414,17 @@ async function onWeekGain(user, before, after, day = vnDate()) {
     const field = boardField("week", day);
     const settings = await getSettings2();
     const [aboveOld, aboveNew] = await Promise.all([
-      users9().where(field, ">", before).count().get(),
-      users9().where(field, ">", after).count().get()
+      users10().where(field, ">", before).count().get(),
+      users10().where(field, ">", after).count().get()
     ]);
     const oldRank = before > 0 ? aboveOld.data().count : Infinity;
     const newRank = aboveNew.data().count + 1;
     if (shouldToastRank(oldRank, newRank, user.lastRankToast)) {
       await recordActivity(user, { kind: "rank", rank: newRank });
-      await users9().doc(user.uid).update({ lastRankToast: { rank: newRank, at: (/* @__PURE__ */ new Date()).toISOString() } });
+      await users10().doc(user.uid).update({ lastRankToast: { rank: newRank, at: (/* @__PURE__ */ new Date()).toISOString() } });
     }
     if (!settings.overtakeAlerts || before <= 0) return;
-    const passed = (await users9().where(field, ">=", before).where(field, "<", after).limit(MAX_OVERTAKEN + 10).select("uid", "hideFromLeaderboard").get()).docs.filter((d) => d.id !== user.uid && !d.data().hideFromLeaderboard).slice(0, MAX_OVERTAKEN);
+    const passed = (await users10().where(field, ">=", before).where(field, "<", after).limit(MAX_OVERTAKEN + 10).select("uid", "hideFromLeaderboard").get()).docs.filter((d) => d.id !== user.uid && !d.data().hideFromLeaderboard).slice(0, MAX_OVERTAKEN);
     if (!passed.length) return;
     const by = user.hideActivity ? "" : maskName(user.name || String(user.email || "").split("@")[0]);
     const at = (/* @__PURE__ */ new Date()).toISOString();
@@ -98960,15 +99446,15 @@ async function takeOvertakeAlert(uid, day = vnDate()) {
   const a = (await ref.get()).data();
   if (!a || a.seen) return null;
   await ref.update({ seen: true });
-  const me = (await users9().doc(uid).get()).data();
+  const me = (await users10().doc(uid).get()).data();
   const score = me ? scoreOf(me, "week", day) : 0;
-  const rank = score > 0 ? (await users9().where(boardField("week", day), ">", score).count().get()).data().count + 1 : null;
+  const rank = score > 0 ? (await users10().where(boardField("week", day), ">", score).count().get()).data().count + 1 : null;
   return { at: a.at, by: a.by || "", count: Number(a.count) || 1, rank };
 }
-var import_firestore8, users9, FIRST_WEEK, FIRST_MONTH, frameName, rewardText, TOP, FIELDS, liveStreak, liveTop3, toEntry, listAvatar, cache4, TTL, clearLeaderboardCache, BULK_FIELDS, alerts, RANK_TOAST_COOLDOWN_MS, MAX_OVERTAKEN;
+var import_firestore9, users10, FIRST_WEEK, FIRST_MONTH, frameName2, rewardText, TOP, FIELDS, liveStreak, liveTop3, toEntry, listAvatar, cache6, TTL, clearLeaderboardCache, BULK_FIELDS, alerts, RANK_TOAST_COOLDOWN_MS, MAX_OVERTAKEN;
 var init_leaderboard2 = __esm({
   "src/server/leaderboard.ts"() {
-    import_firestore8 = require("firebase-admin/firestore");
+    import_firestore9 = require("firebase-admin/firestore");
     init_firebaseStore();
     init_auth();
     init_streak();
@@ -98977,11 +99463,11 @@ var init_leaderboard2 = __esm({
     init_activity();
     init_activityFeed();
     init_leaderboard();
-    users9 = () => firebaseDb().collection("app_users");
+    users10 = () => firebaseDb().collection("app_users");
     FIRST_WEEK = "2026-W50";
     FIRST_MONTH = "2026-12";
-    frameName = (id) => SHOP_ITEMS.find((i) => i.id === id)?.name || id;
-    rewardText = (kind, rank, period) => `khung "${frameName(RANK_REWARD_FRAMES[kind][rank - 1])}" + huy hi\u1EC7u ${RANK_TITLE[rank - 1]}${period ? ` ${periodLabel(kind, period)}` : ` ${kind === "week" ? "tu\u1EA7n" : "th\xE1ng"}`}`;
+    frameName2 = (id) => SHOP_ITEMS.find((i) => i.id === id)?.name || id;
+    rewardText = (kind, rank, period) => `khung "${frameName2(RANK_REWARD_FRAMES[kind][rank - 1])}" + huy hi\u1EC7u ${RANK_TITLE[rank - 1]}${period ? ` ${periodLabel(kind, period)}` : ` ${kind === "week" ? "tu\u1EA7n" : "th\xE1ng"}`}`;
     TOP = 50;
     FIELDS = ["uid", "email", "name", "avatar", "targetLevel", "xp", "streak", "isVip", "wxp", "mxp", "lastStudyDay", "lastSeenAt", "hideFromLeaderboard", "equipped", "rankBadges"];
     liveStreak = (u, day = vnDate()) => u.lastStudyDay && u.lastStudyDay >= addDays(day, -1) ? Number(u.streak) || 0 : 0;
@@ -99002,9 +99488,9 @@ var init_leaderboard2 = __esm({
       ...Array.isArray(u.rankBadges) && u.rankBadges.length && { badges: u.rankBadges.length }
     });
     listAvatar = (u) => typeof u.avatar === "string" && u.avatar.startsWith("data:image/") ? `/api/leaderboard/avatar/${encodeURIComponent(u.uid)}` : u.avatar || "\u{1F393}";
-    cache4 = /* @__PURE__ */ new Map();
+    cache6 = /* @__PURE__ */ new Map();
     TTL = 6e4;
-    clearLeaderboardCache = () => cache4.clear();
+    clearLeaderboardCache = () => cache6.clear();
     BULK_FIELDS = ["weekXp", "monthXp", "xp", "lastSeenAt", "hideFromLeaderboard"];
     alerts = () => firebaseDb().collection("user_alerts");
     RANK_TOAST_COOLDOWN_MS = 6 * 36e5;
@@ -99603,6 +100089,9 @@ init_progressGuard();
 init_activityFeed();
 init_announcements2();
 init_announcementSchedules();
+init_maintenance2();
+init_challenges2();
+init_challenges();
 init_gifts2();
 init_xpSystem();
 init_exchangeRate();
@@ -100102,12 +100591,12 @@ async function voiceGet(req, res) {
     const db = firebaseDb();
     const own = await db.collection(AUDIO).doc(voiceKey(t, g)).get();
     const other = own.exists ? null : await db.collection(AUDIO).doc(voiceKey(t, g === "f" ? "m" : "f")).get();
-    const doc3 = own.exists ? own : other?.exists ? other : null;
-    if (!doc3) {
+    const doc4 = own.exists ? own : other?.exists ? other : null;
+    if (!doc4) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(404).end();
     }
-    const data = doc3.data();
+    const data = doc4.data();
     const body = Buffer.from(data.base64, "base64");
     if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value);
     memo.set(memoKey, { mime: data.mime || "audio/mpeg", body, own: own.exists });
@@ -100169,9 +100658,9 @@ async function voiceUpload(req, res) {
 }
 async function voiceCreditGet(_req, res) {
   try {
-    const doc3 = await firebaseDb().collection("server_settings").doc("voice-credit").get();
+    const doc4 = await firebaseDb().collection("server_settings").doc("voice-credit").get();
     res.setHeader("Cache-Control", "public, max-age=600");
-    res.json({ credits: doc3.data()?.credits || [] });
+    res.json({ credits: doc4.data()?.credits || [] });
   } catch {
     res.json({ credits: [] });
   }
@@ -100877,16 +101366,16 @@ var COLLECTION = "shadowing_catalog";
 var MAX_INSPECT = 20;
 var catalog = () => shadowingDatabase().collection(COLLECTION);
 var builtinIds = () => new Set(SHADOWING_VIDEOS.map((v) => v.youtube_video_id));
-var cache5 = null;
+var cache7 = null;
 async function allEntries(fresh = false) {
-  if (!fresh && cache5 && Date.now() - cache5.at < 6e4) return cache5.entries;
+  if (!fresh && cache7 && Date.now() - cache7.at < 6e4) return cache7.entries;
   const snap = await catalog().limit(1e3).get();
   const entries = snap.docs.map((d) => d.data());
-  cache5 = { at: Date.now(), entries };
+  cache7 = { at: Date.now(), entries };
   return entries;
 }
 var invalidate = () => {
-  cache5 = null;
+  cache7 = null;
 };
 async function shadowingCatalogList(_req, res) {
   try {
@@ -100943,8 +101432,8 @@ async function adminCatalogInspect(req, res) {
   if (!videoId) return res.status(400).json({ error: "ID video kh\xF4ng h\u1EE3p l\u1EC7." });
   let existing = false;
   try {
-    const doc3 = await catalog().doc(videoId).get();
-    existing = doc3.exists && !doc3.data()?.builtin;
+    const doc4 = await catalog().doc(videoId).get();
+    existing = doc4.exists && !doc4.data()?.builtin;
   } catch {
   }
   if (builtinIds().has(videoId) || existing) return res.json({ videoId, status: "duplicate", reason: "Video \u0111\xE3 c\xF3 trong th\u01B0 vi\u1EC7n." });
@@ -101019,9 +101508,9 @@ async function adminCatalogUpdate(req, res) {
   }
   try {
     const ref = catalog().doc(videoId);
-    const doc3 = await ref.get();
+    const doc4 = await ref.get();
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    if (doc3.exists) await ref.update({ ...patch, updatedAt: now });
+    if (doc4.exists) await ref.update({ ...patch, updatedAt: now });
     else {
       const v = SHADOWING_VIDEOS.find((x) => x.youtube_video_id === videoId);
       if (!v) return res.status(404).json({ error: "Kh\xF4ng t\xECm th\u1EA5y video." });
@@ -101044,9 +101533,9 @@ async function adminCatalogCaptions(req, res) {
   }
   try {
     const ref = catalog().doc(videoId);
-    const doc3 = await ref.get();
-    if (!doc3.exists) return res.status(404).json({ error: "Kh\xF4ng t\xECm th\u1EA5y video." });
-    await writeVideo(shadowingDatabase().collection("shadowing_videos").doc(videoId), doc3.data().title, cues, void 0, "catalog");
+    const doc4 = await ref.get();
+    if (!doc4.exists) return res.status(404).json({ error: "Kh\xF4ng t\xECm th\u1EA5y video." });
+    await writeVideo(shadowingDatabase().collection("shadowing_videos").doc(videoId), doc4.data().title, cues, void 0, "catalog");
     await ref.update({ cueCount: cues.length, durationSeconds: Math.ceil(cues[cues.length - 1].end), updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
     invalidate();
     return res.json({ ok: true, cueCount: cues.length });
@@ -106884,10 +107373,13 @@ app.post("/api/user/profile", requireAuth, async (req, res) => {
     }
     try {
       const today = vnDate();
+      const challengeIds = await challengeIdsForXp().catch(() => ({ active: [], keep: [] }));
       const updatedUser = await updateUserProfile(dbUser.uid, (current) => {
         const guarded = guardProgress(current, { xp, xpGain, studyDays }, today);
+        const cxp = addChallengeXp(current.cxp, Math.max(0, (guarded.xp ?? (Number(current.xp) || 0)) - (Number(current.xp) || 0)), challengeIds.active, challengeIds.keep);
         return {
           ...guarded,
+          ...cxp && { cxp },
           ...earnedPoints(current, guarded, today, roadmapDone),
           ...periodXp(current, guarded, today),
           ...guarded.studyDays && { streak: computeStreak(guarded.studyDays) },
@@ -106940,6 +107432,8 @@ registerBilling(app);
 registerActivityFeed(app);
 registerAnnouncements(app);
 registerAnnouncementSchedules(app);
+registerMaintenance(app);
+registerChallenges(app);
 registerGifts(app);
 registerSupportChat(app);
 registerMailTemplates(app);
@@ -106977,29 +107471,29 @@ app.put("/api/admin/runtime-config", requireAuth, requireAdmin, async (req, res)
 });
 app.post("/api/admin/telegram/test", requireAuth, requireAdmin, async (req, res) => {
   const by = req.user?.email || "admin";
-  const fail8 = (error) => res.json({ success: false, error, items: runtimeConfigView() });
+  const fail10 = (error) => res.json({ success: false, error, items: runtimeConfigView() });
   try {
     const draft = Object.fromEntries(["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"].filter((k) => typeof req.body?.[k] === "string" && req.body[k].trim()).map((k) => [k, req.body[k].trim()]));
     if (Object.keys(draft).length) await saveRuntimeConfig(draft, by);
     await refreshRuntimeConfig(true);
-    if (!process.env.TELEGRAM_BOT_TOKEN) return fail8("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
+    if (!process.env.TELEGRAM_BOT_TOKEN) return fail10("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
     let found = "";
     if (!process.env.TELEGRAM_CHAT_ID) {
       found = await latestChatId() || await lastWebhookChatId() || "";
       if (!found) {
         const err = telegramLastError();
-        return fail8(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
+        return fail10(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
       }
       await saveRuntimeConfig({ TELEGRAM_CHAT_ID: found }, by);
     }
     const ok = telegramConfigured() && await sendTelegram(formatAdminMessage("\u2705 PokoNihongo: th\xF4ng b\xE1o admin \u0111\xE3 ho\u1EA1t \u0111\u1ED9ng", { Admin: req.user?.email, "Chat id": process.env.TELEGRAM_CHAT_ID }));
     if (!ok) {
       const err = telegramLastError();
-      return fail8(/unauthorized/i.test(err) ? "Bot token sai (Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : /chat not found|blocked|kicked/i.test(err) ? `Chat id kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c tin (${err}). B\u1EA5m Start v\u1EDBi bot, ho\u1EB7c xo\xE1 Chat id r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED \u0111\u1EC3 l\u1EA5y l\u1EA1i.` : `Telegram kh\xF4ng nh\u1EADn tin: ${err || "kh\xF4ng r\xF5 l\u1ED7i"}`);
+      return fail10(/unauthorized/i.test(err) ? "Bot token sai (Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : /chat not found|blocked|kicked/i.test(err) ? `Chat id kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c tin (${err}). B\u1EA5m Start v\u1EDBi bot, ho\u1EB7c xo\xE1 Chat id r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED \u0111\u1EC3 l\u1EA5y l\u1EA1i.` : `Telegram kh\xF4ng nh\u1EADn tin: ${err || "kh\xF4ng r\xF5 l\u1ED7i"}`);
     }
     res.json({ success: true, chatId: found || void 0, items: runtimeConfigView() });
   } catch (e) {
-    fail8(String(e?.message || e).slice(0, 160));
+    fail10(String(e?.message || e).slice(0, 160));
   }
 });
 app.get("/api/admin/system-status", requireAuth, requireAdmin, async (_req, res) => {

@@ -11,11 +11,15 @@ import { type AutoValue, endedTitle, mailPath } from '../data/announcementAuto';
 import { ANNOUNCEMENT_TEMPLATES } from '../data/announcementTemplates';
 import { fillTokens, unfilled } from '../data/announcementFill';
 import { saleUntilText, type VipSale } from '../data/vip';
+import { setMaintenance } from './maintenance';
+import { createChallenge } from './challenges';
 
 // Việc tự động đi kèm thông báo, liên kết hai chiều với giảm giá VIP và mail:
 // - Đăng thông báo (mẫu Khuyến mãi VIP) → bật giảm giá VIP thật, mail mở bán / đếm ngược (promoMail); hết hạn → bài tự bỏ ghim, tắt cửa sổ.
 // - Bật giảm giá ở trang Gửi khuyến mãi → tự đăng bài từ mẫu Khuyến mãi VIP; tắt đợt → bài tự kết thúc; xoá bài → tắt đợt.
 // - Mẫu khác (bảo trì, sự kiện…) → mail "Thông báo mới" cho học viên; tự kết thúc lúc admin chọn.
+// - Mẫu Bảo trì → bật chế độ bảo trì thật (maintenance.ts); mẫu Sự kiện → tạo thử thách thật (challenges.ts). Ngược lại,
+//   bật bảo trì / tạo thử thách ở trang Quản trị cũng tự đăng bài từ mẫu (postModeAnnouncement).
 // Firestore announcements/{id}.auto = { templateId, sale?, endsAt?, ended?, mail?: 'running'|'done'|'sale', mailSent?, mailLease? }.
 // Học viên đã nhận mail bài nào thì ghi app_users.promoLog.ann_<id> (gửi tiếp / gọi lại không trùng).
 const anns = () => firebaseDb().collection('announcements');
@@ -29,7 +33,10 @@ export function wantsAnnouncementMail(u: any, id: string) {
   return !!u?.email && !u.emailOptOut && !u.disabled && !u.promoLog?.[logId(id)];
 }
 
-export type AutoResult = { sale?: { percent: number; until: string }; mail?: { sent: number; total: number; pending: boolean } | 'sale'; endsAt?: string };
+export type AutoResult = {
+  sale?: { percent: number; until: string }; mail?: { sent: number; total: number; pending: boolean } | 'sale'; endsAt?: string;
+  maintenance?: { startsAt: string; endsAt: string }; challenge?: { id: string; title: string };
+};
 
 /** Gửi (hoặc gửi tiếp) mail của một bài tới `deadline`. null = bài không cần gửi / đang có lượt khác gửi. */
 export async function runAnnouncementMail(id: string, deadline: number): Promise<{ sent: number; total: number; pending: boolean } | null> {
@@ -67,7 +74,7 @@ export async function runAnnouncementMail(id: string, deadline: number): Promise
 }
 
 /** Bài tự kết thúc: bỏ ghim, tắt cửa sổ, thêm "(Đã kết thúc)". */
-async function endAnnouncement(id: string, reason: string) {
+export async function endAnnouncement(id: string, reason: string) {
   const ref = anns().doc(id), doc = await ref.get(), v = doc.data();
   if (!v || v.auto?.ended) return false;
   await ref.update({ pinned: false, popup: false, title: endedTitle(String(v.title || ''), v.auto?.templateId), 'auto.ended': true, 'auto.endsAt': v.auto?.endsAt || new Date().toISOString(), updatedAt: Date.now() });
@@ -93,6 +100,14 @@ export async function applyAuto(id: string, templateId: string, auto: AutoValue,
     if (prev?.announcementId && prev.announcementId !== id) await endAnnouncement(prev.announcementId, 'đợt giảm giá mới thay đợt cũ').catch(() => {});
     await notifyAdmin('🏷️ Bật giảm giá VIP (đăng thông báo)', { Admin: by, 'Giảm': `${auto.sale.percent}%`, 'Đến': saleUntilText(auto.sale.until), 'Mail': auto.mail ? 'mở bán + đếm ngược tự gửi' : 'không gửi' }).catch(() => {});
   }
+  if (auto.maintenance) {
+    await setMaintenance({ ...auto.maintenance, announcementId: id }, by);
+    out.maintenance = { startsAt: auto.maintenance.startsAt, endsAt: auto.maintenance.endsAt };
+  }
+  if (auto.challenge) {
+    const c = await createChallenge(auto.challenge, by, id);
+    out.challenge = { id: c.id, title: c.title };
+  }
   if (auto.mail && auto.sale) {
     out.mail = 'sale';
     if (runNow) await runPromoMail(Date.now() + 40_000).catch(e => console.error('[announcement auto promo]', e?.message || e));
@@ -101,6 +116,22 @@ export async function applyAuto(id: string, templateId: string, auto: AutoValue,
     if (runNow) out.mail = (await runAnnouncementMail(id, Date.now() + 40_000).catch(e => { console.error('[announcement mail]', e?.message || e); return null; })) || out.mail;
   }
   return out;
+}
+
+/**
+ * Bật bảo trì / tạo thử thách ở trang Quản trị → tự đăng bài từ mẫu tương ứng, điền số liệu thật (giờ bảo trì, mục tiêu…),
+ * kèm mail (tuỳ chọn) và tự kết thúc lúc endsAt. Mẫu còn [chỗ trống] thì không đăng (trả lỗi để admin biết).
+ */
+export async function postModeAnnouncement(templateId: 'maintenance' | 'event', extra: Record<string, string>, opts: { mail: boolean; endsAt: string }, by: string): Promise<{ id: string } | { error: string }> {
+  const t = ANNOUNCEMENT_TEMPLATES.find(x => x.id === templateId)!;
+  const vars = { ...(await announcementVars()), ...extra };
+  const title = fillTokens(t.title, vars), body = fillTokens(t.body, vars);
+  const holes = unfilled(`${title}\n${body}`);
+  if (holes.length) return { error: `Mẫu "${t.name}" còn chỗ chưa điền (${[...new Set(holes)].join(', ')}), chưa đăng thông báo.` };
+  const id = await postAnnouncement({ title, body, emoji: t.emoji, pose: t.pose, kicker: t.kicker, tone: t.tone, linkUrl: t.linkUrl, linkLabel: t.linkLabel, pinned: !!t.pinned, popup: true }, by);
+  await applyAuto(id, templateId, { mail: opts.mail, endsAt: opts.endsAt }, by, true);
+  dropAnnouncementCache();
+  return { id };
 }
 
 /** Bài đăng từ mẫu Khuyến mãi VIP cho một đợt giảm giá (admin bật ở trang Gửi khuyến mãi). Trả id bài. */

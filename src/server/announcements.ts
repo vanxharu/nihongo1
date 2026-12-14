@@ -5,6 +5,8 @@ import { requireAuth, requireAdmin, verifiedToken } from '../middleware/auth';
 import { tooFast } from './rateLimit';
 import { notifyAdmin } from './telegram';
 import { applyAuto, onAnnouncementDeleted } from './announcementAuto';
+import { onMaintenanceAnnouncementDeleted } from './maintenance';
+import { unlinkChallengeAnnouncement } from './challenges';
 import { cleanAuto, hasAuto } from '../data/announcementAuto';
 import {
   type Announcement, type AnnouncementComment, type AnnouncementSettings, type ReactionId,
@@ -232,8 +234,12 @@ export function registerAnnouncements(app: Express) {
       await firebaseDb().recursiveDelete(anns().doc(id));
       dropCache();
       // Bài đang giữ đợt giảm giá VIP: xoá bài thì tắt luôn đợt.
-      const saleOff = await onAnnouncementDeleted(id, req.dbUser?.email || req.dbUser?.uid || 'admin').catch(() => false);
-      res.json({ success: true, saleOff });
+      const by = req.dbUser?.email || req.dbUser?.uid || 'admin';
+      const saleOff = await onAnnouncementDeleted(id, by).catch(() => false);
+      // Bài đang giữ lịch bảo trì: xoá bài thì huỷ bảo trì. Thử thách thì vẫn chạy (chỉ bỏ liên kết), kết thúc ở trang Bảo trì & thử thách.
+      const maintenanceOff = await onMaintenanceAnnouncementDeleted(id, by).catch(() => false);
+      const challengeKept = await unlinkChallengeAnnouncement(id).catch(() => false);
+      res.json({ success: true, saleOff, maintenanceOff, challengeKept });
     } catch (e) { console.error('[admin announcements delete]', e); fail(res, 503, 'Không xoá được thông báo.'); }
   });
 
