@@ -80,7 +80,7 @@ function UpdateLog() {
       <ul className="space-y-2">
         {CHANGELOG.slice(0, shown).map((c, i) => (
           <li key={i} className="flex items-start gap-2 text-xs">
-            <span className="shrink-0 mt-0.5 w-12 text-center rounded-full py-px text-[9px] font-black text-white" style={{ background: CHANGE_KIND[c.kind].color }}>{CHANGE_KIND[c.kind].label}</span>
+            <span className="shrink-0 mt-0.5 w-12 text-center rounded-full py-px text-[9px] font-black text-[#ffffff]" style={{ background: CHANGE_KIND[c.kind].color }}>{CHANGE_KIND[c.kind].label}</span>
             <span className="min-w-0">
               <button type="button" disabled={!c.path} onClick={() => c.path && navigate(c.path)} className="text-left text-slate-200 enabled:hover:text-white enabled:cursor-pointer">{c.text}</button>
               <span className="block text-[10px] text-slate-500">{dmy(c.date)}</span>
