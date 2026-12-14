@@ -9,7 +9,7 @@ import {
 import { deleteComment, fetchComments, postComment } from '../announcements/api';
 import { PokoLetter } from '../announcements/PokoCard';
 import { ANNOUNCEMENT_TEMPLATES, type AnnouncementTemplate } from '../../data/announcementTemplates';
-import { fillTokens, nextRun, saleFillVars, unfilled, windowEnd, vnClock, ymd, WEEKDAYS, type FillVars, type ScheduleFreq, type ScheduleRule } from '../../data/announcementFill';
+import { fillTokens, fillHole, holeKind, holeText, nextRun, saleFillVars, unfilled, type HoleKind, windowEnd, vnClock, ymd, WEEKDAYS, type FillVars, type ScheduleFreq, type ScheduleRule } from '../../data/announcementFill';
 
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40';
 const input = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm';
@@ -65,6 +65,41 @@ function ScheduleBox({ sched, setSched, sale }: { sched: Sched; setSched: (s: Sc
           : 'Tới giờ Poko tự điền số liệu mới nhất (top học viên, ngày, giá…) rồi đăng. Nếu còn chỗ [ngoặc vuông] chưa điền được thì không đăng và báo Telegram.'}
         {' '}Giờ Việt Nam; tháng không có ngày đã chọn thì lấy ngày cuối tháng.
       </p>}
+    </div>
+  );
+}
+
+/** Mỗi chỗ [ngoặc vuông] còn trong tiêu đề / nội dung thành một ô nhập: điền một lần là thay ở mọi chỗ (cả xem trước). */
+function HolesBox({ holes, onFill }: { holes: string[]; onFill: (hole: string, value: string) => void }) {
+  const [vals, setVals] = useState<Record<string, string>>({});
+  if (!holes.length) return null;
+  const field = 'px-2 py-1.5 border border-slate-200 rounded-lg text-sm bg-white';
+  const type: Record<HoleKind, string> = { number: 'number', date: 'date', time: 'time', datetime: 'datetime-local', text: 'text' };
+  const commit = (h: string, raw = vals[h] || '') => {
+    const v = holeText(holeKind(h), raw);
+    if (!v) return;
+    onFill(h, v);
+    setVals(x => { const { [h]: _drop, ...rest } = x; return rest; });
+  };
+  return (
+    <div className="rounded-xl border border-amber-300 bg-amber-50/60 p-3 space-y-2">
+      <div className="text-xs font-bold text-amber-700">Điền nhanh chỗ trống ({holes.length}): nhập ở đây là tự thay vào tiêu đề, nội dung và xem trước</div>
+      <div className="grid sm:grid-cols-2 gap-2">
+        {holes.map(h => {
+          const k = holeKind(h), pick = k === 'date' || k === 'time' || k === 'datetime';
+          return (
+            <label key={h} className="flex items-center gap-2 text-sm">
+              <span className="shrink-0 min-w-24 font-mono text-xs font-bold text-slate-600">{h}</span>
+              <input aria-label={h} type={type[k]} className={`${field} flex-1 min-w-0`} placeholder={k === 'text' ? 'Gõ rồi Enter' : k === 'number' ? h.slice(1, -1) : ''}
+                value={vals[h] || ''}
+                onChange={e => { const v = e.target.value; setVals(x => ({ ...x, [h]: v })); if (pick && v) commit(h, v); }}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(h); } }}
+                onBlur={() => commit(h)} />
+            </label>
+          );
+        })}
+      </div>
+      <p className="text-[11px] text-slate-500">Chọn ngày / giờ là điền ngay; ô chữ và ô số thì gõ xong bấm Enter hoặc bấm ra ngoài. Muốn viết khác vẫn sửa tay trong nội dung được.</p>
     </div>
   );
 }
@@ -260,6 +295,11 @@ export default function AnnouncementAdminPanel() {
     if (r.success) toast('Đã lưu ✓'); else toast(r.error || 'Lỗi');
   };
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft(d => ({ ...d, [k]: v }));
+  // Điền một chỗ [ngoặc vuông]: thay ở bài đang soạn và cả chữ gốc của mẫu (lịch định kỳ vẫn tự điền số liệu mới mỗi lần đăng).
+  const fillAllHoles = (hole: string, value: string) => {
+    const f = <T extends { title: string; body: string }>(x: T): T => ({ ...x, title: fillHole(x.title, hole, value), body: fillHole(x.body, hole, value) });
+    setDraft(d => f(d)); setRaw(r => r && f(r)); setFilled(x => x && f(x));
+  };
 
   return (
     <div className="space-y-4 max-w-5xl">
@@ -294,6 +334,7 @@ export default function AnnouncementAdminPanel() {
             )}
             <input className={input} placeholder="Tiêu đề" maxLength={MAX_TITLE} value={draft.title} onChange={e => set('title', e.target.value)} />
             <textarea className={`${input} min-h-40`} placeholder="Nội dung: dòng trống = đoạn mới, **chữ đậm**, dòng bắt đầu '- ' = gạch đầu dòng, link https:// tự bấm được" maxLength={MAX_BODY} value={draft.body} onChange={e => set('body', e.target.value)} />
+            <HolesBox holes={[...new Set(unfilled(`${draft.title}\n${draft.body}`))]} onFill={fillAllHoles} />
             <div className="flex flex-wrap gap-2 items-center">
               <input className={`${input} !w-44`} placeholder="Nhãn, vd: ƯU ĐÃI" maxLength={24} value={draft.kicker} onChange={e => set('kicker', e.target.value.toUpperCase())} />
               {(Object.keys(TONES) as Tone[]).map(t => (
@@ -331,9 +372,7 @@ export default function AnnouncementAdminPanel() {
             {!draft.id && <AutoBox auto={auto} sale={!!template?.sale} once={sched.freq === 'none'}
               running={vars.week?.percent ? `Đang có đợt giảm ${vars.week.percent}% đến ${vars.week.sale_until}` : undefined}
               setAuto={au => { setAuto(au); refill(board, schedSale(template, sched, au)); }} />}
-            {!draft.id && sched.freq === 'none' && unfilled(`${draft.title}\n${draft.body}`).length > 0 && (
-              <p className="text-xs font-bold text-amber-600">Còn chỗ chưa điền: {[...new Set(unfilled(`${draft.title}\n${draft.body}`))].join(', ')}</p>
-            )}
+
             {sched.freq !== 'none' && !draft.id
               ? <button type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={() => void saveSchedule()} className={`${btn} bg-indigo-600 text-white`}>{busy ? 'Đang lưu…' : 'Lưu lịch đăng tự động'}</button>
               : <button type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={async () => { if (await save(draft)) resetComposer(); }} className={`${btn} bg-indigo-600 text-white`}>

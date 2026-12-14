@@ -66,3 +66,18 @@ test('bài tự kết thúc: thêm nhãn một lần, bảo trì ghi "Đã xong"
   assert.equal(endedTitle('(Đã kết thúc) Giảm 30%', 'sale'), '(Đã kết thúc) Giảm 30%');
   assert.equal(endedTitle('App bảo trì', 'maintenance'), '(Đã xong) App bảo trì');
 });
+
+test('ô điền chỗ trống: đoán kiểu theo chữ trong ngoặc, đổi ngày giờ sang kiểu Việt Nam, thay mọi chỗ', async () => {
+  const { holeKind, holeText, fillHole } = await import('../src/data/announcementFill');
+  assert.equal(holeKind('[30]'), 'number');
+  assert.equal(holeKind('[ngày]'), 'date');
+  assert.equal(holeKind('[ngày kết thúc]'), 'date');
+  assert.equal(holeKind('[giờ bắt đầu]'), 'time');
+  assert.equal(holeKind('[giờ, ngày]'), 'datetime');
+  assert.equal(holeKind('[ngày lễ]'), 'text');
+  assert.equal(holeKind('[tên lỗi]'), 'text');
+  assert.equal(holeText('date', '2026-12-15'), '15/12/2026');
+  assert.equal(holeText('datetime', '2026-12-15T23:59'), '23:59 15/12/2026');
+  assert.equal(holeText('time', '22:00'), '22:00');
+  assert.equal(fillHole('Giảm [30]% … **giảm [30]%**', '[30]', '25'), 'Giảm 25% … **giảm 25%**');
+});
