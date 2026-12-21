@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { MessageCircle, Pin, Send, ThumbsUp, Trash2, Loader2 } from 'lucide-react';
+import { MessageCircle, Pin, Send, ShieldCheck, ThumbsUp, Trash2, Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import UserAvatar from '../UserAvatar';
 import { toast } from '../ui/Toasts';
 import {
   type Announcement, type AnnouncementComment, type ReactionId,
-  REACTIONS, MAX_COMMENT, applyReaction, poseUrl, reactionOf, reactionTotal, timeAgo, topReactions,
+  REACTIONS, MAX_COMMENT, applyReaction, excerpt, poseUrl, reactionOf, reactionTotal, timeAgo, topReactions,
 } from '../../data/announcements';
 import { Kicker, MailText, PokoButton } from './PokoCard';
 import ReactionIcon from './ReactionIcon';
@@ -106,34 +106,55 @@ export function ReactionSummary({ a, onComments }: { a: Announcement; onComments
   );
 }
 
-function Comment({ c, canDelete, onDelete }: { c: AnnouncementComment; canDelete: boolean; onDelete: () => void }) {
+function Comment({ c, canDelete, onDelete, onReply, highlight, small }: {
+  c: AnnouncementComment; canDelete: boolean; onDelete: () => void; onReply?: () => void; highlight?: boolean; small?: boolean;
+}) {
+  const size = small ? 'w-6 h-6' : 'w-8 h-8';
+  // Bình luận cũ của admin từng lưu tên "Poko (Admin)": bỏ phần "(Admin)" vì đã có huy hiệu.
+  const clean = (n: string) => n.replace(/\s*\(Admin\)$/, '');
   return (
-    <li className="flex gap-2 group">
+    <div id={`cmt-${c.id}`} className="flex gap-2 group scroll-mt-24">
       {c.isAdmin
-        ? <span className="shrink-0 w-8 h-8 poko-ink rounded-full bg-[#262a4f] text-white font-black text-[10px] flex items-center justify-center">Poko</span>
-        : <UserAvatar avatar={c.avatar} name={c.name} className="shrink-0 w-8 h-8 rounded-full" />}
+        ? <span className={`relative shrink-0 ${size}`}>
+            <UserAvatar avatar={c.avatar} name={c.name} className={`${size} rounded-full ring-2 ring-[#f5b301] ring-offset-1 ring-offset-transparent`} />
+            <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#e5383b] flex items-center justify-center ring-2 ring-white" style={{ color: "#fff" }}><ShieldCheck className="w-2.5 h-2.5" /></span>
+          </span>
+        : <UserAvatar avatar={c.avatar} name={c.name} className={`shrink-0 ${size} rounded-full`} />}
       <div className="min-w-0">
-        <div className="rounded-2xl bg-[#eef0fa] px-3 py-1.5">
-          <div className="text-xs font-bold text-[#262a4f] flex items-center gap-1">{c.name}{c.isAdmin && <span className="text-[10px] font-semibold text-[#e5383b]">✓ Admin</span>}</div>
-          <RichText text={c.text} className="text-sm text-[#3b3f5c]" />
+        <div className={`rounded-2xl px-3 py-1.5 transition-shadow ${c.isAdmin ? 'bg-[#eef0fa] border border-[#f5b301]/60' : 'bg-[#eef0fa]'} ${highlight ? 'ring-2 ring-[#e5383b]' : ''}`}>
+          <div className="text-xs font-bold text-[#262a4f] flex flex-wrap items-center gap-1.5">
+            {c.isAdmin ? clean(c.name) : c.name}
+            {c.isAdmin && <span className="inline-flex items-center gap-0.5 rounded-full bg-[#e5383b] px-2 py-0.5 text-[10px] font-black tracking-wide leading-none shadow-sm" style={{ color: "#fff" }}><ShieldCheck className="w-3 h-3" />ADMIN</span>}
+          </div>
+          <div className="text-sm text-[#3b3f5c]">
+            {/* Trả lời một câu trả lời khác: ghi tên người được trả lời như thẻ tên của Facebook. */}
+            {c.replyToName && c.replyToId !== c.parentId && <span className="font-bold text-[#e5383b] mr-1">{clean(c.replyToName)}</span>}
+            <RichText text={c.text} className="inline" />
+          </div>
         </div>
         <div className="flex gap-3 px-3 pt-0.5 text-[11px] text-[#8a8fa8]">
           <span>{timeAgo(c.at)}</span>
+          {onReply && <button type="button" onClick={onReply} className="font-bold hover:underline cursor-pointer">Trả lời</button>}
           {canDelete && <button type="button" onClick={onDelete} className="hover:text-rose-400 cursor-pointer inline-flex items-center gap-0.5"><Trash2 className="w-3 h-3" />Xoá</button>}
         </div>
       </div>
-    </li>
+    </div>
   );
 }
 
-/** Danh sách bình luận + ô viết bình luận. */
-export function CommentSection({ a, enabled, onCount, autoFocus }: { a: Announcement; enabled: boolean; onCount: (n: number) => void; autoFocus?: boolean }) {
+/** Danh sách bình luận (trả lời lồng một tầng dưới bình luận gốc) + ô viết bình luận. */
+export function CommentSection({ a, enabled, onCount, autoFocus, focusComment }: {
+  a: Announcement; enabled: boolean; onCount: (n: number) => void; autoFocus?: boolean; focusComment?: string;
+}) {
   const { user, dbUser } = useAuth();
   const [comments, setComments] = useState<AnnouncementComment[] | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [replyTo, setReplyTo] = useState<AnnouncementComment | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isAdmin = dbUser?.role === 'admin';
+  const canWrite = !!user && (enabled || isAdmin);
 
   useEffect(() => {
     let live = true;
@@ -141,15 +162,27 @@ export function CommentSection({ a, enabled, onCount, autoFocus }: { a: Announce
     return () => { live = false; };
   }, [a.id, user?.uid]);
   useEffect(() => { if (autoFocus && user) inputRef.current?.focus(); }, [autoFocus, user]);
+  // Mở từ chuông thông báo: cuộn tới bình luận đó và nháy viền.
+  useEffect(() => {
+    if (!focusComment || !comments) return;
+    const el = document.getElementById(`cmt-${focusComment}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setFlash(focusComment);
+    const t = window.setTimeout(() => setFlash(null), 2500);
+    return () => window.clearTimeout(t);
+  }, [focusComment, comments]);
 
+  const startReply = (c: AnnouncementComment) => { setReplyTo(c); window.setTimeout(() => inputRef.current?.focus(), 0); };
   const send = async () => {
     const t = text.trim();
     if (!t || sending) return;
     setSending(true);
-    const r = await postComment(a.id, t);
+    const r = await postComment(a.id, t, replyTo?.id);
     setSending(false);
     if (!r.success || !r.comment) { toast(r.error || 'Không gửi được bình luận.'); return; }
     setText('');
+    setReplyTo(null);
     setComments(list => [...(list || []), r.comment!]);
     onCount(a.commentCount + 1);
   };
@@ -160,29 +193,54 @@ export function CommentSection({ a, enabled, onCount, autoFocus }: { a: Announce
     onCount(Math.max(0, a.commentCount - 1));
   };
 
+  const ids = new Set((comments || []).map(c => c.id));
+  const roots = (comments || []).filter(c => !c.parentId || !ids.has(c.parentId));
+  const repliesOf = (id: string) => (comments || []).filter(c => c.parentId === id);
+  const item = (c: AnnouncementComment, small?: boolean) => (
+    <Comment key={c.id} c={c} small={small} highlight={flash === c.id} canDelete={!!c.mine || isAdmin} onDelete={() => void remove(c)}
+      onReply={canWrite ? () => startReply(c) : undefined} />
+  );
+
   return (
     <div className="pt-2 border-t-2 border-dashed border-[#f1e3d0] space-y-2">
       {comments === null
         ? <div className="flex justify-center py-2"><Loader2 className="w-4 h-4 animate-spin text-[#8a8fa8]" /></div>
         : comments.length > 0 && (
-          <ul className="space-y-2 max-h-80 overflow-y-auto pr-1">
-            {comments.map(c => <Comment key={c.id} c={c} canDelete={!!c.mine || isAdmin} onDelete={() => void remove(c)} />)}
+          <ul className="space-y-2 max-h-96 overflow-y-auto pr-1">
+            {roots.map(c => (
+              <li key={c.id} className="space-y-1.5">
+                {item(c)}
+                {repliesOf(c.id).length > 0 && <div className="ml-10 space-y-1.5">{repliesOf(c.id).map(r => item(r, true))}</div>}
+              </li>
+            ))}
           </ul>
         )}
       {!user ? <p className="text-xs text-[#8a8fa8] text-center py-1">Đăng nhập để bình luận.</p>
-        : !enabled && !isAdmin ? <p className="text-xs text-[#8a8fa8] text-center py-1">Bình luận đang tạm tắt.</p>
+        : !canWrite ? <p className="text-xs text-[#8a8fa8] text-center py-1">Bình luận đang tạm tắt.</p>
         : (
-          <div className="flex items-end gap-2">
-            <UserAvatar avatar={dbUser?.avatar} name={dbUser?.name} className="shrink-0 w-8 h-8 rounded-full" />
-            <div className="flex-1 flex items-end rounded-2xl bg-[#eef0fa] pl-3 pr-1 py-1">
-              <textarea ref={inputRef} rows={1} value={text} maxLength={MAX_COMMENT} placeholder="Viết bình luận…"
-                onChange={e => setText(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
-                className="flex-1 bg-transparent resize-none outline-none text-sm text-[#262a4f] placeholder:text-[#8a8fa8] py-1 max-h-28" />
-              <button type="button" aria-label="Gửi bình luận" disabled={!text.trim() || sending} onClick={() => void send()}
-                className="shrink-0 p-1.5 rounded-full text-[#e5383b] disabled:text-slate-300 cursor-pointer">
-                {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              </button>
+          <div>
+            {replyTo && (
+              <div className="flex items-center gap-1.5 pl-10 pb-1 text-[11px] text-[#8a8fa8]">
+                <span>Đang trả lời <b className="text-[#262a4f]">{replyTo.name.replace(/\s*\(Admin\)$/, '')}</b></span>
+                <span>·</span>
+                <button type="button" onClick={() => setReplyTo(null)} className="font-bold hover:underline cursor-pointer">Huỷ</button>
+              </div>
+            )}
+            <div className="flex items-end gap-2">
+              <UserAvatar avatar={dbUser?.avatar} name={dbUser?.name} className="shrink-0 w-8 h-8 rounded-full" />
+              <div className="flex-1 flex items-end rounded-2xl bg-[#eef0fa] pl-3 pr-1 py-1">
+                <textarea ref={inputRef} rows={1} value={text} maxLength={MAX_COMMENT} placeholder={replyTo ? 'Viết câu trả lời…' : 'Viết bình luận…'}
+                  onChange={e => setText(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
+                    else if (e.key === 'Escape' && replyTo) setReplyTo(null);
+                  }}
+                  className="flex-1 bg-transparent resize-none outline-none text-sm text-[#262a4f] placeholder:text-[#8a8fa8] py-1 max-h-28" />
+                <button type="button" aria-label="Gửi bình luận" disabled={!text.trim() || sending} onClick={() => void send()}
+                  className="shrink-0 p-1.5 rounded-full text-[#e5383b] disabled:text-slate-300 cursor-pointer">
+                  {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -191,8 +249,8 @@ export function CommentSection({ a, enabled, onCount, autoFocus }: { a: Announce
 }
 
 /** Một bài trên bảng tin: nội dung, cảm xúc, bình luận. */
-export default function AnnouncementPost({ a, commentsEnabled, onChange, defaultOpen }: {
-  a: Announcement; commentsEnabled: boolean; onChange: (patch: Partial<Announcement>) => void; defaultOpen?: boolean;
+export default function AnnouncementPost({ a, commentsEnabled, onChange, defaultOpen, focusComment }: {
+  a: Announcement; commentsEnabled: boolean; onChange: (patch: Partial<Announcement>) => void; defaultOpen?: boolean; focusComment?: string;
 }) {
   const [showComments, setShowComments] = useState(!!defaultOpen);
   const [focus, setFocus] = useState(false);
@@ -212,7 +270,7 @@ export default function AnnouncementPost({ a, commentsEnabled, onChange, default
           <div className="text-[11px] text-[#8a8fa8]">Poko · {timeAgo(a.createdAt)}</div>
         </div>
       </header>
-      <MailText text={expanded ? a.body : `${a.body.slice(0, 260).trimEnd()}…`} className="text-sm leading-relaxed" />
+      <MailText text={expanded ? a.body : excerpt(a.body, 260)} className="text-sm leading-relaxed" />
       {!expanded && <button type="button" onClick={() => setExpanded(true)} className="text-xs font-bold text-[#262a4f] hover:underline cursor-pointer">Xem thêm</button>}
       {a.imageUrl && <img src={a.imageUrl} alt="" loading="lazy" className="mt-2 w-full max-h-80 object-cover rounded-2xl" />}
       {a.linkUrl && <div className="mt-3"><PokoButton a={a} small /></div>}
@@ -225,7 +283,7 @@ export default function AnnouncementPost({ a, commentsEnabled, onChange, default
           <MessageCircle className="w-4 h-4" />Bình luận
         </button>
       </div>
-      {showComments && <CommentSection a={a} enabled={commentsEnabled} onCount={setCount} autoFocus={focus} />}
+      {showComments && <CommentSection a={a} enabled={commentsEnabled} onCount={setCount} autoFocus={focus} focusComment={focusComment} />}
     </article>
   );
 }
