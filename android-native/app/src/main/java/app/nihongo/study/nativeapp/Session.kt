@@ -1,0 +1,89 @@
+package app.nihongo.study.nativeapp
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+class AuthException(message: String) : Exception(message)
+
+/**
+ * Sign-in with the site's accounts through Firebase Auth's REST API (no Firebase SDK: smaller APK,
+ * faster start). Usernames are turned into the account email by the site, like the web login does.
+ * The refresh token is kept in private SharedPreferences; ID tokens are refreshed when they expire.
+ */
+class Session(context: Context) {
+    private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
+
+    val signedIn: Boolean get() = prefs.getString("refresh", null) != null
+    val displayName: String get() = prefs.getString("name", null).orEmpty()
+
+    suspend fun signIn(identifier: String, password: String) = withContext(Dispatchers.IO) {
+        val id = identifier.trim()
+        if (id.isEmpty() || password.isEmpty()) throw AuthException("Vui lòng nhập tên đăng nhập và mật khẩu.")
+        val email = if ('@' in id) id.lowercase() else {
+            val r = post("${BuildConfig.SITE}/api/auth/resolve-identifier",
+                buildJsonObject { put("identifier", id); put("password", password) }.toString(), json = true)
+            r["email"]?.jsonPrimitive?.content ?: throw AuthException(error(r) ?: "Sai tên đăng nhập hoặc mật khẩu.")
+        }
+        val r = post("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${BuildConfig.FIREBASE_KEY}",
+            buildJsonObject { put("email", email); put("password", password); put("returnSecureToken", true) }.toString(), json = true)
+        val token = r["idToken"]?.jsonPrimitive?.content ?: throw AuthException("Sai tên đăng nhập hoặc mật khẩu.")
+        save(token, r["refreshToken"]!!.jsonPrimitive.content, r["expiresIn"]?.jsonPrimitive?.content)
+        prefs.edit().putString("name", r["displayName"]?.jsonPrimitive?.content?.ifEmpty { null } ?: email.substringBefore('@')).apply()
+    }
+
+    fun signOut() = prefs.edit().clear().apply()
+
+    /** A valid ID token for `Authorization: Bearer`, refreshed when it is about to expire. */
+    suspend fun idToken(): String = withContext(Dispatchers.IO) {
+        val refresh = prefs.getString("refresh", null) ?: throw AuthException("Chưa đăng nhập.")
+        val token = prefs.getString("token", null)
+        if (token != null && System.currentTimeMillis() < prefs.getLong("expires", 0)) return@withContext token
+        val r = post("https://securetoken.googleapis.com/v1/token?key=${BuildConfig.FIREBASE_KEY}",
+            "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(refresh, "UTF-8"), json = false)
+        val fresh = r["id_token"]?.jsonPrimitive?.content ?: run { signOut(); throw AuthException("Phiên đăng nhập đã hết hạn.") }
+        save(fresh, r["refresh_token"]?.jsonPrimitive?.content ?: refresh, r["expires_in"]?.jsonPrimitive?.content)
+        fresh
+    }
+
+    private fun save(token: String, refresh: String, expiresIn: String?) {
+        val ttl = (expiresIn?.toLongOrNull() ?: 3600L) - 300 // refresh 5 minutes early
+        prefs.edit().putString("token", token).putString("refresh", refresh)
+            .putLong("expires", System.currentTimeMillis() + ttl * 1000).apply()
+    }
+
+    private fun error(o: JsonObject): String? = o["error"]?.let { e ->
+        runCatching { e.jsonPrimitive.content }.getOrNull()
+    }
+
+    private fun post(url: String, body: String, json: Boolean): JsonObject {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.connectTimeout = 15_000; c.readTimeout = 20_000
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", if (json) "application/json" else "application/x-www-form-urlencoded")
+            // The site's web key only accepts requests from the site.
+            c.setRequestProperty("Origin", BuildConfig.SITE)
+            c.setRequestProperty("Referer", BuildConfig.SITE + "/")
+            c.outputStream.use { it.write(body.toByteArray()) }
+            val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
+            val text = stream?.use { it.readBytes().decodeToString() }.orEmpty()
+            return runCatching { Json.parseToJsonElement(text).jsonObject }.getOrDefault(JsonObject(emptyMap()))
+        } catch (e: IOException) {
+            throw AuthException("Không kết nối được. Kiểm tra mạng rồi thử lại.")
+        } finally {
+            c.disconnect()
+        }
+    }
+}

@@ -1,0 +1,11 @@
+<resources>
+    <!-- Window background = app background, so the first frame has no colour flash. -->
+    <style name="Theme.Poko" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/cream</item>
+        <item name="android:statusBarColor">@color/cream</item>
+        <item name="android:navigationBarColor">@color/cream</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <color name="cream">#FFFBF5EE</color>
+    <color name="brand">#FFF36A78</color>
+</resources>

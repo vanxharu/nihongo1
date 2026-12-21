@@ -1,0 +1,110 @@
+name: Android native APK
+on:
+  push:
+    branches: [main]
+    paths: ['android-native/**', 'android/overlay/app/src/main/assets/words.json', 'firebase-applet-config.json', '.github/workflows/android-native.yml']
+  pull_request:
+    paths: ['android-native/**', 'android/overlay/app/src/main/assets/words.json', '.github/workflows/android-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            android-native/
+            android/overlay/app/src/main/assets/
+            firebase-applet-config.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests and release build
+        working-directory: android-native
+        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+      - name: Sign
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=android-native/app/build/outputs/apk/release/app-release.apk
+          VERSION=$(grep -m1 'versionName' android-native/app/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          mkdir -p out
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > key.jks
+            "$BT/zipalign" -f -p 4 "$APK" aligned.apk
+            "$BT/apksigner" sign --ks key.jks --ks-key-alias nihongo --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
+              --out "out/PokoNihongo-native-${VERSION}.apk" aligned.apk
+            rm key.jks
+          else
+            echo "::warning::ANDROID_KEYSTORE_* secrets not set: APK signed with the debug key."
+            cp "$APK" "out/PokoNihongo-native-${VERSION}-debugkey.apk"
+          fi
+          "$BT/apksigner" verify out/*.apk && ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PokoNihongo-native-apk
+          path: out/*.apk
+          retention-days: 14
+      - name: Publish to release android-native-latest
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view android-native-latest -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create android-native-latest -R "$GITHUB_REPOSITORY" --title "PokoNihongo native (APK thử nghiệm)" --target "$GITHUB_SHA" --prerelease \
+              --notes "Bản app Android viết native (đang phát triển). Cài được song song với app hiện tại."
+          gh release upload android-native-latest out/*.apk -R "$GITHUB_REPOSITORY" --clobber
+
+  # Installs the APK on an Android 13 emulator, checks it starts without a crash and takes screenshots.
+  emulator-smoke:
+    needs: apk
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PokoNihongo-native-apk
+          path: apk
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb install -r apk/*.apk
+            mkdir -p shots
+            adb logcat -c
+            adb shell am start -W -n app.nihongo.study.nativeapp/.MainActivity | tee start.txt
+            sleep 5
+            adb exec-out screencap -p > shots/login.png
+            adb shell pidof app.nihongo.study.nativeapp
+            ! adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime: Process: app.nihongo"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-screenshots
+          path: |
+            shots/*.png
+            start.txt

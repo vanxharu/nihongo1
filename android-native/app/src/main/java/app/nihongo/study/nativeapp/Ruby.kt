@@ -1,0 +1,50 @@
+package app.nihongo.study.nativeapp
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+
+/** Japanese locale, so kanji use Japanese glyph shapes on Vietnamese phones. */
+val JaLocale = LocaleList("ja")
+
+/**
+ * Text with furigana above the kanji. Plain parts are split per character so long sentences wrap;
+ * each kanji group stays together with its reading.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RubyText(
+    parts: List<Ruby>,
+    modifier: Modifier = Modifier,
+    size: TextUnit = 18.sp,
+    color: Color = Poko.ink,
+    rubyColor: Color = Poko.brandDeep,
+    bold: Boolean = false,
+    furigana: Boolean = true,
+) {
+    val cells = remember(parts) {
+        parts.flatMap { p -> if (p.reading == null) p.base.map { Ruby(it.toString(), null) } else listOf(p) }
+    }
+    val base = TextStyle(fontSize = size, color = color, localeList = JaLocale,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = size * 1.25f)
+    val top = TextStyle(fontSize = size * 0.45f, color = rubyColor, localeList = JaLocale, lineHeight = size * 0.5f)
+    FlowRow(modifier) {
+        for (c in cells) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (furigana) Text(c.reading ?: "", style = top, maxLines = 1)
+                Text(c.base, style = base)
+            }
+        }
+    }
+}
