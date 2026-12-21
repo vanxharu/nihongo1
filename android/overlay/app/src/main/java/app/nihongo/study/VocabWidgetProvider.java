@@ -55,16 +55,17 @@ public class VocabWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        String action = intent.getAction();
-        if (ACTION_NEXT.equals(action)) {
-            renderAll(context, AppWidgetManager.getInstance(context), ids(context), WordRepository.next(context));
-            return;
-        }
-        if (ACTION_ROTATE.equals(action)) {
-            refreshAll(context);
-            return;
-        }
-        super.onReceive(context, intent);
+        // Every widget broadcast (update, resize, next, rotate) is handled on the background thread.
+        Bg.run(this, () -> {
+            String action = intent.getAction();
+            if (ACTION_NEXT.equals(action)) {
+                renderAll(context, AppWidgetManager.getInstance(context), ids(context), WordRepository.next(context));
+            } else if (ACTION_ROTATE.equals(action)) {
+                refreshAll(context);
+            } else {
+                VocabWidgetProvider.super.onReceive(context, intent);
+            }
+        });
     }
 
     private static int[] ids(Context context) {

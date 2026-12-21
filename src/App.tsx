@@ -253,15 +253,25 @@ export default function App() {
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | undefined;
     let cancelled = false;
-    import('./utils/notifications').then(({ checkAndTriggerReminder, getDefaultReminderSettings }) => {
+    // Not needed for the first paint: wait until the browser is idle so ~330 KB of dictionaries do not
+    // compete with startup on slow phones (the Android app opens this page).
+    const load = () => import('./utils/notifications').then(({ checkAndTriggerReminder, getDefaultReminderSettings }) => {
       if (cancelled) return;
       checkAndTriggerReminder(getDefaultReminderSettings());
       interval = setInterval(() => {
         checkAndTriggerReminder(getDefaultReminderSettings());
       }, 30000);
     }).catch(() => { /* reminders are optional */ });
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    const idle = w.requestIdleCallback ? w.requestIdleCallback(load, { timeout: 10000 }) : undefined;
+    const timer = idle === undefined ? setTimeout(load, 5000) : undefined;
 
-    return () => { cancelled = true; if (interval) clearInterval(interval); };
+    return () => {
+      cancelled = true;
+      if (idle !== undefined) w.cancelIdleCallback?.(idle);
+      if (timer) clearTimeout(timer);
+      if (interval) clearInterval(interval);
+    };
   }, []);
 
   // Save profile to localStorage whenever it updates

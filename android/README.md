@@ -37,5 +37,7 @@ project, then registers the components in `AndroidManifest.xml`:
 - **Settings** (`SettingsActivity`, also the widget's configuration screen): live preview, display options,
   levels, interval, reminder times. Japanese text is drawn with the Japanese locale so kanji use Japanese
   glyph shapes on Vietnamese phones.
+- Performance: widget/notification broadcasts, settings saves and the start-up alarm scheduling run on one
+  background thread (`Bg`), so parsing `words.json` and rendering the widget never block the main thread.
 - Words: `overlay/app/src/main/assets/words.json` — Tango N5/N4/N3 (3,702 words), generated from
   `src/data/tangoN*Vocab.ts` as `[word, reading, meaning, level, example, exampleVi]`.

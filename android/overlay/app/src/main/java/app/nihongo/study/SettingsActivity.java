@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.TimePickerDialog;
 import android.appwidget.AppWidgetManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -454,9 +455,12 @@ public class SettingsActivity extends Activity {
 
     private void save() {
         Prefs.save(this, levels, interval, notify, times, style);
-        DailyWord.ensureScheduled(this);
-        VocabWidgetProvider.ensureRotation(this);
-        VocabWidgetProvider.refreshAll(this);
+        Context app = getApplicationContext();
+        Bg.run(() -> {
+            DailyWord.ensureScheduled(app);
+            VocabWidgetProvider.ensureRotation(app);
+            VocabWidgetProvider.refreshAll(app);
+        });
         String when = notify && !times.isEmpty() ? " · nhắc lúc " + TextUtils.join(", ", formatted()) : "";
         Toast.makeText(this, "Đã lưu" + when, Toast.LENGTH_SHORT).show();
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) setResult(RESULT_OK, resultIntent());

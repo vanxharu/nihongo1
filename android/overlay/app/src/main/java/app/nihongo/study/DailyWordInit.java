@@ -11,7 +11,9 @@ import android.net.Uri;
  */
 public class DailyWordInit extends ContentProvider {
     @Override public boolean onCreate() {
-        if (getContext() != null) DailyWord.ensureScheduled(getContext());
+        android.content.Context context = getContext();
+        // Off the main thread so the app's cold start (and the web page) is not delayed by alarm IPC.
+        if (context != null) Bg.run(() -> DailyWord.ensureScheduled(context));
         return true;
     }
     @Override public Cursor query(Uri uri, String[] p, String s, String[] a, String o) { return null; }

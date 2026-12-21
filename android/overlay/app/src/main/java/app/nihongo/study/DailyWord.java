@@ -28,15 +28,17 @@ public class DailyWord extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        String action = intent.getAction();
-        if (ACTION_FIRE.equals(action)) {
-            if (Prefs.notifyEnabled(context)) notifyWord(context, intent.getIntExtra("slot", 0));
-        } else {
-            // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIMEZONE_CHANGED
-            ensureScheduled(context);
-            VocabWidgetProvider.ensureRotation(context);
-            VocabWidgetProvider.refreshAll(context);
-        }
+        Bg.run(this, () -> {
+            String action = intent.getAction();
+            if (ACTION_FIRE.equals(action)) {
+                if (Prefs.notifyEnabled(context)) notifyWord(context, intent.getIntExtra("slot", 0));
+            } else {
+                // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIMEZONE_CHANGED
+                ensureScheduled(context);
+                VocabWidgetProvider.ensureRotation(context);
+                VocabWidgetProvider.refreshAll(context);
+            }
+        });
     }
 
     static void ensureChannel(Context context) {
