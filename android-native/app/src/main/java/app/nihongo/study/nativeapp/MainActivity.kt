@@ -17,6 +17,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +59,9 @@ fun MainScreen(session: Session, onSignOut: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     val context = LocalContext.current
     val speech = remember { Speech(context) }
+    val api = remember { Api(context.applicationContext, session) }
     DisposableEffect(Unit) { onDispose { speech.close() } }
+    CompositionLocalProvider(LocalApi provides api, LocalSpeech provides speech) {
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = Poko.card) {
@@ -78,8 +81,11 @@ fun MainScreen(session: Session, onSignOut: () -> Unit) {
         when (tab) {
             Tab.Home -> HomeScreen(session, speech, m, openVocab = { tab = Tab.Vocab }, onSignOut = onSignOut)
             Tab.Vocab -> VocabScreen(speech, m)
+            Tab.Grammar -> GrammarScreen(m)
+            Tab.Kanji -> KanjiScreen(m)
             else -> WebOnly(tab, m)
         }
+    }
     }
 }
 

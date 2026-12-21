@@ -1,0 +1,35 @@
+# Native rewrite progress
+
+Goal (Văn, 2026-12-21): every section of the web app native before the native app replaces the TWA.
+Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallbacks are exported by
+`scripts/export-data.ts`.
+
+| Section | Web route | Native | Notes |
+|---|---|---|---|
+| Đăng nhập | — | ✅ basic | email/username + password; Google sign-in todo |
+| Hôm nay | `/` | 🟡 | word of the day; week strip, streak, challenges todo |
+| Từ vựng (Tango) | `/tango` | 🟡 | list, search, flashcards; practice modes, SRS todo |
+| Ngữ pháp | `/bunpo` | 🟡 | levels, lessons, points with AI content; practice todo |
+| Kanji | `/kanji` | 🟡 | Kanji Master chapters/lessons/detail; practice todo |
+| Từ của tôi | `/tu-cua-toi` | ⬜ | |
+| Chợ | `/cho` | ⬜ | |
+| Shadowing | `/shadowing` | ⬜ | |
+| Nghe chép | `/nghe-chep` | ⬜ | |
+| Luyện dịch | `/luyen-dich` | ⬜ | |
+| Kính ngữ | `/kinh-ngu` | ⬜ | |
+| JLPT | `/jlpt` | ⬜ | |
+| Đọc hiểu | `/doc-hieu` | ⬜ | |
+| Chat AI | `/chat-ai` | ⬜ | |
+| Cộng đồng | `/cong-dong` | ⬜ | |
+| Sổ tay | `/so-tay` | ⬜ | |
+| Thành tích | `/thanh-tich` | ⬜ | |
+| Xếp hạng | `/xep-hang` | ⬜ | |
+| Từ điển | `/tu-dien` | ⬜ | |
+| Luyện viết | `/luyen-viet` | ⬜ | |
+| Sách | `/sach` | ⬜ | |
+| Tài khoản | `/tai-khoan` | ⬜ | |
+| Cài đặt | `/cai-dat` | ⬜ | |
+| Nâng cấp / Nạp tiền | `/nang-cap`, `/nap-tien` | ⬜ | |
+| Admin | `/admin` | ⬜ | |
+| Tiến độ học (sync) | `/api/user/learning-state` | ⬜ | shared with the web |
+| Widget + thông báo | `android/overlay` | ⬜ | port, then take over the TWA's package id |
