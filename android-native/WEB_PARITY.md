@@ -53,11 +53,12 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Luyện viết | components/HandwritingPractice.tsx | HandwritingScreen.kt | Đủ: khung tiêu đề với 3 tab (Luyện viết / Lịch sử / Tạo Đề Mới), thẻ đề "Đề bài cần viết", hộp chấm điểm như web; lịch sử 30 bài, bút lông/bút mực/tẩy, 4 màu, 4 cỡ nét, ô 田/十/trắng, chữ mẫu mờ, hoàn tác/làm lại, bài trước/sau. Chưa so bằng ảnh |
 | Sách | — | BooksScreen.kt | Đủ |
 | Cá nhân | components/mobile/MobileProfileView.tsx, upgrade/AccountSecurity.tsx | MoreScreen.kt (PersonalScreen) | Đủ: hồ sơ, Hành trình EXP, chuỗi ngày, huy hiệu xếp hạng, thành tích, Âm thanh học tập, các dòng AccountSecurity (VIP, Nạp Yên, Giới thiệu, Mail nhắc học, Hiện tên, Mật khẩu), huy hiệu thử thách, vùng nguy hiểm; đăng xuất / đặt lại qua hộp ConfirmModal với chữ của web |
-| Tài khoản · Cài đặt | components/Account* | AccountScreen.kt, AvatarCropper.kt | Đủ: ảnh đại diện có "📷 Tải ảnh từ máy" + khung cắt vuông 192 px JPEG như AvatarCropper, "Dùng ảnh đại diện tài khoản" (ảnh Google; chỉ biết sau lần đăng nhập Google kế tiếp vì phiên cũ không lưu ảnh). Khác web: chọn ảnh/biểu tượng là lưu ngay, web chờ nút Lưu trong hộp hồ sơ (app giữ cách cũ, không đổi luồng) |
+| Tài khoản · Cài đặt | components/Account* | AccountScreen.kt, AvatarCropper.kt | Đủ: ảnh đại diện có "📷 Tải ảnh từ máy" + khung cắt vuông 192 px JPEG như AvatarCropper, "Dùng ảnh đại diện tài khoản" (ảnh Google; chỉ biết sau lần đăng nhập Google kế tiếp vì phiên cũ không lưu ảnh). Khác web: chọn ảnh/biểu tượng là lưu ngay, web chờ nút Lưu trong hộp hồ sơ (app giữ cách cũ, không đổi luồng). Có dòng tên đăng nhập "Dùng để đăng nhập" và 3 ô tổng kết như web |
 | Nâng cấp VIP / Nạp tiền | components/upgrade/* (UpgradePage, VipPricing, TopupPage, payment) | VipScreen.kt | Đủ: ví + link Nạp tiền / Giới thiệu, mã giảm giá, "Đã có n học viên nâng cấp VIP", công tắc Ngắn hạn / Dài hạn (Tiết kiệm %), thẻ gói Phổ biến / Tốt nhất, quyền lợi, nút mua / chuyển khoản. Nạp tiền: tab "Nạp để nâng VIP / ¥ Nạp Yên", lưới gói, ô "Số tiền chuyển", khung QR có dòng Ngân hàng, Lịch sử nạp thu gọn |
 | Giới thiệu bạn bè | components/Affiliate* | AffiliateScreen.kt | Đủ |
 | Quản trị | components/AdminPanel.tsx, components/admin/* | Admin*.kt | Khác: nhập Excel/đề/kanji, xem trước mail HTML, tạo giọng đọc để trên web (cần đọc file / máy tính) |
 | Cửa hàng Yên | components/shop/YenShop.tsx, data/shop.ts | ShopScreen.kt | Đủ: đóng băng chuỗi, gói gợi ý, khung, màu, phụ kiện; mua/dùng/tháo qua /api/user/shop/buy; mở từ ví ở Cá nhân và "Đổi khung". Có nút ¥/₫ như money.ts; phụ kiện Poko hiện trên linh vật Poko (Chat AI, Kaiwa, Trắc nghiệm sổ tay) |
+| Bảo trì | components/MaintenanceGate.tsx | Maintenance.kt | Đủ: màn "Poko đang nâng cấp app một chút" (giờ mở lại, thanh tiến độ, còn khoảng n phút, Thử vào lại), dải báo trước 24 giờ, admin vẫn vào được và thấy dải "Quản lý"; hỏi /api/maintenance mỗi 60 giây, dùng giờ máy chủ. Khác: khách chưa đăng nhập thấy màn này sau khi đăng nhập (màn đăng nhập của app nằm trước app chính) |
 | Trò chơi | — (chỉ có trên app) | Games*.kt | Chỉ app có, giữ lại |
 | Widget từ vựng, thông báo hằng ngày | — (thông báo web) | VocabWidgetProvider, DailyWord | Chỉ app có, giữ lại |
 
@@ -68,7 +69,7 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - EXP theo đúng web (handleEarnXp): nhân chuỗi ngày (≥3 ngày ×1.1, ≥7 ×1.25, ≥14 ×1.4, ≥30 ×1.5), câu trắc nghiệm đúng = answerXp theo cấp (10 → 20) + 5 mỗi 5 câu liên tiếp, mỗi ngày tối đa 400 hoạt động có thưởng. "+EXP / Combo ×5 🔥 / Câu này đã tính EXP hôm nay" bay lên ở giữa màn hình (web: tại chỗ vừa bấm). Màn chúc mừng chuỗi ngày, lên cấp (chỉ khi vượt cấp cao nhất từng đạt), pháo hoa khi đủ 50 EXP/ngày, chuông mốc. Hộp "Bạn vừa nhận quà! 🎁" khi admin tặng quà. Hiệu ứng chưa so bằng ảnh (Paparazzi không chạy được hoạt ảnh theo sự kiện).
 - Thanh dưới: icon Lucide vẽ lại bằng ImageVector (không thêm thư viện), màu chọn = --ui-primary trên nền --ui-tint.
 - Âm đúng/sai: Web Audio → AudioTrack phát PCM tổng hợp cùng tần số, độ dài, âm lượng (Sfx.kt).
-- Phân tích AI (✨): có ở Ngữ pháp, Từ vựng (từ + câu ví dụ), Đề thi (bài đọc, câu hỏi), cùng thứ tự lấy như web (file tĩnh → lookup → tạo mới). Khác: chưa tô màu từ/cụm trên câu (analysisHighlights cần tách từ tiếng Nhật), hiện các mục dạng danh sách.
+- Phân tích AI (✨): có ở Ngữ pháp, Từ vựng (từ + câu ví dụ), Đề thi (bài đọc, câu hỏi), cùng thứ tự lấy như web (file tĩnh → lookup → tạo mới). Hộp phân tích tô màu cụm / từ vựng / ngữ pháp trên câu như analysisHighlights (AnalysisHighlights.kt), có chú thích màu và thẻ mục đang chọn.
 - Giọng đọc: cùng thứ tự web (utils/audio.ts). Khác: hội thoại chưa tách 2 giọng; không gửi /api/voice/miss; máy thiếu giọng Nhật thì báo bằng Toast một lần.
 - Lưu trữ: localStorage → SharedPreferences / file trong máy (theme, âm thanh, lịch sử luyện viết).
 - Đăng nhập: modal trên web → màn hình riêng, giữ thẻ, thứ tự và chữ của web; mắt hiện mật khẩu dùng chữ "Hiện/Ẩn".
@@ -85,6 +86,7 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - Thanh đầu trang web (Header) chỉ hiện ở màn ≥1280px; điện thoại không có, nên app không có thanh đầu trang tương ứng.
 
 ## 5. Lỗi web không chép sang app
+- App (không phải web): phép tính ngày dùng java.time làm app dừng trên Android 7 (minSdk 24); đã thay bằng phép tính ngày riêng (lint NewApi). Thư mục cache API của test bị đưa vào git; đã bỏ theo dõi.
 - Phiếu luyện viết Kanji (KanjiWorksheetModal) không được trang nào dùng; bảng Chi tiết Kanji (KanjiDetailModal) chỉ mở từ hai hàm vẽ chữ của Từ vựng mà web không gọi tới (chỗ gọi đều tắt bấm), và khung vẽ nét KanjiStrokeCanvas chỉ nằm trong JlptWordDetailModal (không mở được). App không làm các phần này.
 - Lời nhắn của Poko khi nhận EXP ("Lên cấp …", "Đủ 50 EXP hôm nay!…", "Có thêm n EXP thưởng chuỗi ngày") chỉ có ShibaAssistantFloating nghe, mà thành phần này không được vẽ, nên app không hiện.
 - Bảng chia động từ (ConjugationCheatSheet) chỉ được GrammarMindmapOverview dùng, mà màn này được import nhưng không bao giờ vẽ, nên app không làm.
