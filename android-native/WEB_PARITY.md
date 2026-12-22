@@ -44,7 +44,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Luyện dịch | components/Translate* | TranslateScreen.kt | Đủ |
 | Đề thi JLPT | components/exam/* | ExamScreen.kt | Có: thư viện đề, luyện/thi thử, SRS câu sai, ✨ phân tích AI, JLPT Builder Studio (AI soạn đề, lưu 20 đề mới nhất trên máy). Thiếu: luyện trên đề PDF (PdfExamBookletViewer: xem PDF + ghi chú tay) |
 | Đọc hiểu & Tin tức | components/Reading* | ReadingScreen.kt | Đủ |
-| Chat AI | components/Chat* | ChatScreen.kt | Thiếu: gọi thoại |
+| Chat AI | components/Chat* | ChatScreen.kt | Đủ. Khác: "Gọi thoại Live" dùng màn nhận giọng nói của Android mỗi lượt (không cần quyền micro cho app), AI đọc xong thì tự nghe tiếp |
 | Kaiwa | components/Kaiwa* | KaiwaScreen.kt | Đủ |
 | Sổ tay / Từ của tôi | MyNotebookPage.tsx, NotebookManager.tsx, MyVocabulary | NotebookScreen.kt | Khác: có Danh sách, Trắc nghiệm, Thêm từ thủ công, Học từ của tôi (thay Flashcard 3D). Chưa có: tạo/xóa sổ tay riêng (web chỉ lưu trong trình duyệt, không đồng bộ), Bộ từ mẫu (web lỗi: chỉ tạo sổ rỗng) |
 | Thành tích | components/achievements | AchievementsScreen.kt | Đủ |

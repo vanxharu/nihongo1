@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -100,6 +101,9 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
     LaunchedEffect(messages.size) { if (messages.isNotEmpty()) list.animateScrollToItem(messages.size - 1) }
     fun store(m: List<JsonObject>) { messages = m; prefs(context).edit().putString(threadKey, JsonArray(m.takeLast(60)).toString()).apply() }
 
+    // Web "Gọi thoại Live": listen → AI answers aloud → listen again, until the learner closes the recognizer or ends the call.
+    var calling by rememberSaveable { mutableStateOf(false) }
+    val listenRef = remember { arrayOfNulls<() -> Unit>(1) }
     fun send(text: String = input.trim()) {
         if (text.isEmpty() || busy) return
         val quote = replyTo
@@ -118,10 +122,10 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
                     store(history + msg("ai", reply, mapOf("furigana" to d.str("furiganaText"), "vietnameseTranslation" to d.str("vietnameseTranslation"),
                         "correctionAdvice" to d.str("correctionAdvice"), "explanation" to d.str("japaneseExplanation"))))
                     d.strs("hints").takeIf { it.isNotEmpty() }?.let { hints = it }
-                    speech.say(reply)
+                    speech.say(reply) { if (calling) listenRef[0]?.invoke() }
                 }
                 // Never keep a made-up answer: the unsent text goes back to the box.
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không thể kết nối với dịch vụ AI. Vui lòng thử gửi lại."; store(messages.dropLast(1)); input = text; replyTo = quote }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; calling = false; error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không thể kết nối với dịch vụ AI. Vui lòng thử gửi lại."; store(messages.dropLast(1)); input = text; replyTo = quote }
             busy = false
         }
     }
@@ -163,6 +167,17 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
             items(LEVELS) { l -> FilterChip(level == l, { level = l; prefs(context).edit().putString("level", l).apply() }, { Text(l) }, colors = chip) }
             item { TextButton({ stop(); saveArchive(archiveThread(archive, persona.str("id"), level, messages)); store(fresh()); hints = greeting.strs("hints"); replyTo = null }) { Text("Cuộc trò chuyện mới") } }
             item { TextButton({ showHistory = true }) { Text("🕘 Lịch sử (${archive.size})") } }
+        }
+        val listen = rememberVoiceInput(onCancel = { calling = false }) { send(it) }
+        listenRef[0] = listen
+        if (listen != null) {
+            if (calling) Row(Modifier.fillMaxWidth().padding(16.dp, 4.dp).clip(RoundedCornerShape(14.dp)).background(Poko.successSoft).padding(12.dp, 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                PokoMascot(0, 28.dp)
+                Text(if (busy) "Đang xử lý hội thoại..." else "Đang gọi thoại với ${persona.str("japaneseName")}", fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp))
+                TextButton({ calling = false; speech.say("") }) { Text("Kết thúc", color = Poko.error, fontWeight = FontWeight.Bold) }
+            } else TextButton({ calling = true; listen() }, Modifier.padding(horizontal = 8.dp)) { Text("📞 Gọi thoại Live với AI") }
         }
         LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(messages) { m -> Bubble(m) { replyTo = m.str("text") } }

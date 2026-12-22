@@ -23,11 +23,19 @@ class Speech(context: Context) {
     private var warned = false
     private var player: MediaPlayer? = null
     private var azureDownUntil = 0L
+    /** Called once when the current speech ends or fails (Chat AI voice call listens again then); dropped by stop(). */
+    private var onDone: (() -> Unit)? = null
+    private fun done() { val d = onDone; onDone = null; d?.let { main.post(it) } }
     private val tts: TextToSpeech = TextToSpeech(app) { status ->
         ready = status == TextToSpeech.SUCCESS
         if (ready) {
             val r = tts.setLanguage(Locale.JAPAN)
             hasJapanese = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
+            tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) = done()
+                @Deprecated("Deprecated in Java") override fun onError(id: String?) = done()
+            })
         }
     }
 
@@ -53,10 +61,11 @@ class Speech(context: Context) {
         play("${BuildConfig.SITE}/audio/tango/${c[0]}$part.mp3", 10000) { say(text) }
     }
 
-    fun say(text: String) {
+    fun say(text: String, then: (() -> Unit)? = null) {
         val clean = cleanForSpeech(text)
         stop()
-        if (clean.isEmpty()) return
+        onDone = then
+        if (clean.isEmpty()) { done(); return }
         val q = URLEncoder.encode(clean, "UTF-8").replace("+", "%20")
         val male = Math.random() < 0.5
         val voice = if (male) "ja-JP-KeitaNeural" else "ja-JP-NanamiNeural"
@@ -83,7 +92,7 @@ class Speech(context: Context) {
             p.setDataSource(url)
             p.setOnPreparedListener { if (player === p) { main.removeCallbacks(stall); it.start() } }
             p.setOnErrorListener { _, _, _ -> main.removeCallbacks(stall); fail(); true }
-            p.setOnCompletionListener { if (player === p) { player = null; p.release() } }
+            p.setOnCompletionListener { if (player === p) { player = null; p.release(); done() } }
             main.postDelayed(stall, stallMs)
             p.prepareAsync()
         } catch (_: Exception) { main.removeCallbacks(stall); fail() }
@@ -91,10 +100,12 @@ class Speech(context: Context) {
 
     private fun device(text: String) {
         if (ready && hasJapanese) { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, text); return }
+        done()
         if (!warned) { warned = true; Toast.makeText(app, "Không tìm thấy giọng tiếng Nhật trên thiết bị.", Toast.LENGTH_SHORT).show() }
     }
 
     private fun stop() {
+        onDone = null
         main.removeCallbacksAndMessages(null)
         player?.let { player = null; it.release() }
         if (ready) tts.stop()

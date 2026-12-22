@@ -11,18 +11,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 
-/** 🎤: speak Japanese with the phone's own speech recognizer; shows nothing on phones without one. */
+/** Opens the phone's Japanese speech recognizer; null when the phone has none (or in previews). onCancel: closed without speech. */
 @Composable
-internal fun MicButton(onText: (String) -> Unit) {
+internal fun rememberVoiceInput(onCancel: () -> Unit = {}, onText: (String) -> Unit): (() -> Unit)? {
     val context = LocalContext.current
     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ja-JP")
         .putExtra(RecognizerIntent.EXTRA_PROMPT, "Nói tiếng Nhật…")
-    // No recognizer on the phone (or no activity, as in previews): no button.
-    if (intent.resolveActivity(context.packageManager) == null || androidx.activity.compose.LocalActivityResultRegistryOwner.current == null) return
+    if (intent.resolveActivity(context.packageManager) == null || androidx.activity.compose.LocalActivityResultRegistryOwner.current == null) return null
     val launch = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onText)
+        val text = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (r.resultCode == Activity.RESULT_OK && !text.isNullOrEmpty()) onText(text) else onCancel()
     }
-    TextButton({ runCatching { launch.launch(intent) } }) { Text("🎤", fontSize = 20.sp) }
+    return { runCatching { launch.launch(intent) }.onFailure { onCancel() } }
+}
+
+/** 🎤: speak Japanese with the phone's own speech recognizer; shows nothing on phones without one. */
+@Composable
+internal fun MicButton(onText: (String) -> Unit) {
+    val listen = rememberVoiceInput(onText = onText) ?: return
+    TextButton({ listen() }) { Text("🎤", fontSize = 20.sp, modifier = androidx.compose.ui.Modifier.a11y("Nói bằng giọng")) }
 }
