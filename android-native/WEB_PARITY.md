@@ -48,7 +48,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Kaiwa | components/Kaiwa* | KaiwaScreen.kt | Đủ |
 | Sổ tay / Từ của tôi | MyNotebookPage.tsx, NotebookManager.tsx, MyVocabulary | NotebookScreen.kt | Khác: có Danh sách, Trắc nghiệm, Thêm từ thủ công, Học từ của tôi (thay Flashcard 3D). Chưa có: tạo/xóa sổ tay riêng (web chỉ lưu trong trình duyệt, không đồng bộ), Bộ từ mẫu (web lỗi: chỉ tạo sổ rỗng) |
 | Thành tích | components/achievements | AchievementsScreen.kt | Đủ |
-| Xếp hạng | components/leaderboard/LeaderboardPage.tsx | LeaderboardScreen.kt | Đủ (dòng thưởng, đếm ngược, băng rôn phần thưởng). Khác: nút "Đổi khung" chưa có vì app chưa có cửa hàng Yên |
+| Xếp hạng | components/leaderboard/LeaderboardPage.tsx | LeaderboardScreen.kt | Đủ (dòng thưởng, đếm ngược, băng rôn phần thưởng, "Đổi khung" mở Cửa hàng) |
 | Từ điển | components/DictionaryLookup.tsx | DictionaryScreen.kt | Đủ |
 | Luyện viết | components/HandwritingPractice.tsx | HandwritingScreen.kt | Đủ (lịch sử 30 bài trong máy như web) |
 | Sách | — | BooksScreen.kt | Đủ |
@@ -57,7 +57,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Nâng cấp VIP / Nạp tiền | components/Vip*, Wallet* | VipScreen.kt | Thiếu: tự nhập số tiền chuyển khoản |
 | Giới thiệu bạn bè | components/Affiliate* | AffiliateScreen.kt | Đủ |
 | Quản trị | components/AdminPanel.tsx, components/admin/* | Admin*.kt | Khác: nhập Excel/đề/kanji, xem trước mail HTML, tạo giọng đọc để trên web (cần đọc file / máy tính) |
-| Cửa hàng Yên | components/shop/YenShop.tsx, data/shop.ts | ShopScreen.kt | Đủ: đóng băng chuỗi, gói gợi ý, khung, màu, phụ kiện; mua/dùng/tháo qua /api/user/shop/buy; mở từ ví ở Cá nhân và "Đổi khung". Khác: chưa đổi ¥/₫; phụ kiện Poko chưa hiện trên linh vật vì app chưa có linh vật Poko ở trang chủ |
+| Cửa hàng Yên | components/shop/YenShop.tsx, data/shop.ts | ShopScreen.kt | Đủ: đóng băng chuỗi, gói gợi ý, khung, màu, phụ kiện; mua/dùng/tháo qua /api/user/shop/buy; mở từ ví ở Cá nhân và "Đổi khung". Có nút ¥/₫ như money.ts; phụ kiện Poko hiện trên linh vật Poko (Chat AI, Kaiwa, Trắc nghiệm sổ tay) |
 | Trò chơi | — (chỉ có trên app) | Games*.kt | Chỉ app có, giữ lại |
 | Widget từ vựng, thông báo hằng ngày | — (thông báo web) | VocabWidgetProvider, DailyWord | Chỉ app có, giữ lại |
 

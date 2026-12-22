@@ -189,7 +189,8 @@ private fun NotebookQuiz(words: List<JsonObject>, modifier: Modifier) {
     val qs = remember(round) { notebookQuiz(words) }
     var index by rememberSaveable(round) { mutableStateOf(0) }
     var score by rememberSaveable(round) { mutableStateOf(0) }
-    var picked by rememberSaveable(round, index) { mutableStateOf<Int?>(null) }
+    // The chosen meaning, not its position: options are reshuffled after rotation.
+    var picked by rememberSaveable(round, index) { mutableStateOf<String?>(null) }
     var inRow by remember { mutableStateOf(0) }
     Column(modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
@@ -220,13 +221,13 @@ private fun NotebookQuiz(words: List<JsonObject>, modifier: Modifier) {
                 Text("【${w.str("furigana")}】", color = Poko.info, fontSize = 14.sp, fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale))
             TextButton({ speech.say(w.str("kanji")) }) { Icon(Lucide.Volume2, "Nghe", tint = Poko.muted) }
         }
-        options.forEachIndexed { i, o ->
+        options.forEach { o ->
             val right = o == w.str("meaning")
-            val bg = when { picked == null -> Poko.card; right -> Poko.successSoft; picked == i -> Poko.errorSoft; else -> Poko.card }
+            val bg = when { picked == null -> Poko.card; right -> Poko.successSoft; picked == o -> Poko.errorSoft; else -> Poko.card }
             Text(o, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(bg)
                 .border(1.dp, if (picked != null && right) Poko.success else Poko.line, RoundedCornerShape(16.dp))
                 .clickable(enabled = picked == null) {
-                    picked = i
+                    picked = o
                     if (right) score++
                     Sfx.play(right)
                     if (right) { inRow++; profile.earnOnce("answer:notebook-quiz:${w.str("id")}", 10 + if (inRow % 5 == 0) 5 else 0) } else inRow = 0

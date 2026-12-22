@@ -143,7 +143,7 @@ fun ShopScreen(modifier: Modifier) {
                 listOf(false to "¥", true to "₫").forEach { (v, l) ->
                     Text(l, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (Money.vnd == v) Poko.onBrand else Poko.ink,
                         modifier = Modifier.background(if (Money.vnd == v) Poko.brand else Color.Transparent).clickable { Money.set(context, v) }
-                            .semantics { contentDescription = if (v) "Hiện bằng đồng" else "Hiện bằng Yên" }.padding(horizontal = 14.dp, vertical = 8.dp))
+                            .semantics { contentDescription = if (v) "Hiện bằng đồng" else "Hiện bằng Yên" }.padding(horizontal = 16.dp, vertical = 14.dp))
                 }
             }
         }

@@ -273,7 +273,9 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
     val profile = LocalProfile.current
     val settings = remember(mode) { ModeSettings(prefs, mode) }
     var shuffle by rememberSaveable { mutableStateOf(false) }
-    val order = remember(deck, shuffle) { if (shuffle) deck.shuffled() else deck }
+    // The shuffled order is saved by id: reshuffling after rotation would put another word under the saved index.
+    val orderIds = rememberSaveable(deck.size, deck.firstOrNull()?.id, shuffle) { ArrayList(if (shuffle) deck.shuffled().map { it.id } else emptyList()) }
+    val order = remember(deck, orderIds) { if (orderIds.isEmpty()) deck else deck.associateBy { it.id }.let { m -> orderIds.mapNotNull { m[it] } } }
     var index by rememberSaveable { mutableIntStateOf(startAt.coerceIn(0, (deck.size - 1).coerceAtLeast(0))) }
     var options by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf<String?>(null) }
