@@ -404,3 +404,20 @@ class ActivityToastsTest {
         org.junit.Assert.assertEquals("2 giờ trước", Activity.ago(0, 2 * 3_600_000L))
     }
 }
+
+class WordLinksTest {
+    @org.junit.Test fun matchesLikeWeb() {
+        org.junit.Assert.assertEquals("verb", WordLinks.wordPos("食べる"))
+        org.junit.Assert.assertEquals("iadj", WordLinks.wordPos("高い"))
+        val t = "昨日パンを食べました。"
+        val r = WordLinks.highlightRange("食べる", "たべる", t)!!
+        org.junit.Assert.assertEquals("食べました", t.substring(r.first, r.last + 1))
+        // 雨 must not light up inside 雨季.
+        org.junit.Assert.assertNull(WordLinks.highlightRange("雨", "あめ", "雨季です"))
+        org.junit.Assert.assertEquals(listOf("学", "校"), WordLinks.kanjiChars("学校"))
+        org.junit.Assert.assertEquals(listOf("お茶", "茶"), WordLinks.surfaceForms("(お)茶"))
+        val d = WordLinks.parse(java.io.File("src/main/assets/data/wordLinks.json").readText())
+        org.junit.Assert.assertEquals(10, WordLinks.entryOf(d, "tango_n5_1", 'r').first)
+        org.junit.Assert.assertEquals("theory:grammar", pathTarget("/bunpo/47?cap=N4"))
+    }
+}

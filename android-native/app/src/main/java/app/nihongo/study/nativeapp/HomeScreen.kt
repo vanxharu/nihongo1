@@ -87,7 +87,7 @@ internal fun isoMs(s: String): Long = Srs.parseIso(s) ?: runCatching {
 internal fun dmy(ymd: String) = ymd.split('-').let { if (it.size == 3) "${it[2]}/${it[1]}/${it[0]}" else ymd }
 
 /** A web path ("/xep-hang", "/tango"…) as a place in the app: "tab:<Tab>", "theory:<part>", a section id, or null. */
-internal fun pathTarget(path: String): String? = when (path.substringBefore('?').substringBefore('#').trimEnd('/').ifEmpty { "/" }) {
+internal fun pathTarget(path: String): String? = when (path.substringBefore('?').substringBefore('#').trimEnd('/').ifEmpty { "/" }.replace(Regex("^/bunpo/.*"), "/bunpo")) {
     "/" -> "tab:Home"
     "/shadowing", "/listening" -> "tab:Shadowing"
     "/tango", "/vocabulary" -> "theory:vocab"

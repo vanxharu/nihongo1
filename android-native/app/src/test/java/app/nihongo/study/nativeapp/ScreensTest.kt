@@ -126,6 +126,11 @@ class ScreensTest {
         val s = Srs.parseIso("2026-12-22T16:00:00Z")!!
         paparazzi.snapshot { App { MaintenanceScreen(MaintInfo(s, s + 80 * 60_000L, "Nâng cấp máy chủ đề thi."), s + 30 * 60_000L) {} } }
     }
+    @Test fun wordLinksMap() {
+        val d = WordLinks.parse(File("src/main/assets/data/wordLinks.json").readText())
+        val w = Word("tango_n5_4", "学校", "がっこう", "trường học", "N5", "", "", listOf(Ruby("学校", "がっこう")), emptyList(), null)
+        paparazzi.snapshot { PokoTheme { WordLinksMapCard(w, d, mapOf('k' to 2, 'g' to WordLinks.entryOf(d, w.id, 'g').first, 'r' to WordLinks.entryOf(d, w.id, 'r').first, 'd' to WordLinks.entryOf(d, w.id, 'd').first), {}, {}) {} } }
+    }
     @Test fun saveToNotebook() = paparazzi.snapshot { App { SaveToNotebookDialog(mapOf("kanji" to "勉強", "furigana" to "べんきょう", "meaning" to "học tập; sự chăm chỉ", "hanViet" to "miễn cường", "level" to "N5")) {} } }
     @Test fun activityToasts() {
         val now = System.currentTimeMillis()

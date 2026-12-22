@@ -252,6 +252,7 @@ private fun LessonPicker(lessons: List<TangoLesson>, all: List<Word>, status: Js
 
 @Composable
 private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, onOpen: (Int) -> Unit) {
+    val go = LocalGo.current
     var q by rememberSaveable { mutableStateOf("") }
     val k = q.trim().lowercase()
     val shown = items.withIndex().filter { k.isEmpty() || k in it.value.searchKey }
@@ -260,7 +261,8 @@ private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, 
             shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(shown, key = { it.value.id }) { (i, w) ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card).clickable { onOpen(i) }.padding(12.dp),
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card)) {
+                Row(Modifier.fillMaxWidth().clickable { onOpen(i) }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (w.image != null) AsyncImage(w.image, null, contentScale = ContentScale.Crop,
                         modifier = Modifier.padding(end = 12.dp).heightIn(max = 52.dp).aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(Poko.cream))
@@ -272,6 +274,9 @@ private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, 
                         status[w.id].isMastered() -> Text("✓", color = Poko.success, fontWeight = FontWeight.Bold)
                         Srs.isDue(status[w.id] as? JsonObject) -> Text("ôn", color = Poko.brandDeep, fontSize = 12.sp)
                     }
+                }
+                // web VocabListItemCard: the word's links to kanji, grammar, reading and dictation lessons.
+                WordLinksBar(w) { go("/kanji") }
                 }
             }
         }
