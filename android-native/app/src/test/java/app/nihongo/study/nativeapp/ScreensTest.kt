@@ -128,4 +128,6 @@ class ScreensTest {
     }
 
     @Test fun adminCoupons() = paparazzi.snapshot { App { AdminCoupons(Modifier) } }
+
+    @Test fun adminModes() = paparazzi.snapshot { App { AdminModes(Modifier) } }
 }

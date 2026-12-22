@@ -136,3 +136,8 @@ write('shadowing.json', (SHADOWING_VIDEOS as any[]).map((v) => ({ id: v.youtube_
 // Admin → Tặng quà: decorations that can be gifted.
 import { GIFTABLE_ITEMS } from '../../src/data/gifts';
 write('gift-items.json', GIFTABLE_ITEMS.map((i) => ({ id: i.id, name: i.name, icon: i.icon })));
+
+// Admin → Thông báo & bảng tin: post templates and daily-post topics.
+import { ANNOUNCEMENT_TEMPLATES } from '../../src/data/announcementTemplates';
+import { DAILY_TOPICS } from '../../src/data/dailyPosts';
+write('announcement-templates.json', { templates: ANNOUNCEMENT_TEMPLATES, daily: DAILY_TOPICS.map(({ id, name, hint, emoji }) => ({ id, name, hint, emoji })) });

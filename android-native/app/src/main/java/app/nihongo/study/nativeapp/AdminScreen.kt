@@ -64,6 +64,11 @@ private val ADMIN_PANELS: Map<String, @Composable (Modifier) -> Unit> = mapOf(
     "gifts" to { m -> AdminGifts(m) },
     "topups" to { m -> AdminTopups(m) },
     "coupons" to { m -> AdminCoupons(m) },
+    "activity" to { m -> AdminActivity(m) },
+    "leaderboard" to { m -> AdminLeaderboard(m) },
+    "affiliate" to { m -> AdminAffiliate(m) },
+    "announcements" to { m -> AdminAnnouncements(m) },
+    "modes" to { m -> AdminModes(m) },
 )
 
 @Composable

@@ -385,3 +385,367 @@ internal fun AdminTopups(modifier: Modifier) {
         }
     }
 }
+
+// ── Shared bits for settings panels ─────────────────────────────────────────
+
+@Composable
+private fun Check(label: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
+    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(on, onChange, enabled = enabled); Text(label, fontSize = 13.sp) }
+
+private fun JsonObject.bool(key: String, default: Boolean = false) = str(key).let { if (it.isEmpty()) default else it == "true" }
+private fun JsonObject.with(key: String, value: Any?) = JsonObject(this + (key to p(value)))
+
+@Composable
+private fun NumField(label: String, value: Int?, modifier: Modifier = Modifier.fillMaxWidth(), negative: Boolean = false, onChange: (Int) -> Unit) {
+    var text by remember(value) { mutableStateOf(value?.toString() ?: "") }
+    OutlinedTextField(text, { v -> text = v.filterIndexed { i, c -> c.isDigit() || (negative && i == 0 && c == '-') }; text.toIntOrNull()?.let(onChange) },
+        label = { Text(label) }, singleLine = true, keyboardOptions = digits, modifier = modifier)
+}
+
+// ── Số VIP & thông báo nổi ──────────────────────────────────────────────────
+
+private val ACTIVITY_DEFAULTS = JsonObject(body("vipCountOffset" to 0, "showVipCount" to true, "vipToasts" to true, "levelToasts" to true, "levelMin" to 5,
+    "rankToasts" to true, "overtakeAlerts" to true, "saleToasts" to true, "promoCoupon" to ""))
+
+/** Admin: the VIP count shown on Nâng cấp and the floating notifications (ActivityAdminPanel). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AdminActivity(modifier: Modifier) {
+    val api = LocalApi.current
+    val toast = rememberToast()
+    val scope = rememberCoroutineScope()
+    var s by remember { mutableStateOf(ACTIVITY_DEFAULTS) }
+    var real by remember { mutableStateOf<Int?>(null) }
+    var promo by remember { mutableStateOf<JsonObject?>(null) }
+    var coupons by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    fun apply(r: JsonObject) { s = JsonObject(ACTIVITY_DEFAULTS + (r["settings"].obj() ?: JsonObject(emptyMap()))); real = r.int("realCount"); promo = r["promo"].obj() }
+    LaunchedEffect(Unit) {
+        runCatching { api.admin("/api/admin/activity") }.onSuccess(::apply).onFailure { toast(it.friendly()) }
+        runCatching { api.admin("/api/admin/coupons") }.onSuccess { coupons = it["coupons"].arr().mapNotNull { c -> c.obj() } }
+    }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Section("Số học viên VIP") {
+            Text("Số VIP thật (đang còn hạn): ${real ?: "…"}", fontSize = 14.sp)
+            NumField("Cộng thêm khi hiển thị (số âm để trừ)", s.int("vipCountOffset"), negative = true) { s = s.with("vipCountOffset", it) }
+            Text("Học viên sẽ thấy: \"Đã có ${maxOf(0, (real ?: 0) + (s.int("vipCountOffset") ?: 0))} học viên nâng cấp VIP\"", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Check("Hiện dòng này trên tab Nâng cấp VIP", s.bool("showVipCount")) { s = s.with("showVipCount", it) }
+        }
+        Section("Thông báo nổi") {
+            Text("Tên được che bớt (vd \"Minh T***\"). Học viên tắt \"Hiện tên tôi trong thông báo\" thì hiện \"Một học viên\".", color = Poko.muted, fontSize = 12.sp)
+            Check("Báo khi có người nâng cấp VIP", s.bool("vipToasts")) { s = s.with("vipToasts", it) }
+            Check("Báo khi có người lên cấp", s.bool("levelToasts")) { s = s.with("levelToasts", it) }
+            NumField("Chỉ báo từ cấp", s.int("levelMin")) { s = s.with("levelMin", maxOf(1, it)) }
+            Check("Báo khi có người lên top 1-3 bảng xếp hạng tuần", s.bool("rankToasts")) { s = s.with("rankToasts", it) }
+            Check("Báo riêng cho học viên khi bị vượt trên bảng tuần", s.bool("overtakeAlerts")) { s = s.with("overtakeAlerts", it) }
+        }
+        Section("Thông báo khuyến mãi") {
+            Text("Chỉ dùng số liệu thật, không có gì đang chạy thì không hiện. Mỗi khuyến mãi nhắc lại tối đa 15 phút một lần, người có VIP trọn đời không thấy.", color = Poko.muted, fontSize = 12.sp)
+            Check("Đếm ngược khi đang có đợt giảm giá VIP", s.bool("saleToasts")) { s = s.with("saleToasts", it) }
+            val sale = promo?.get("sale").obj()
+            Text(if (sale != null) "Đang chạy: giảm ${sale.int("percent")}% đến ${vnDateTime(sale.str("until"))}" else "Hiện không có đợt giảm giá (bật ở Gửi khuyến mãi).", fontSize = 12.sp)
+            Text("Quảng bá mã coupon", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            val chosen = s.str("promoCoupon")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(chosen.isEmpty(), { s = s.with("promoCoupon", "") }, { Text("Không") })
+                coupons.filter { it.str("code") == chosen || (it.str("active") != "false" && it.int("maxUses") != null) }.forEach { c ->
+                    val max = c.int("maxUses") ?: 0
+                    FilterChip(c.str("code") == chosen, { s = s.with("promoCoupon", c.str("code")) }, { Text("${c.str("code")} (${maxOf(0, max - (c.int("used") ?: 0))}/$max suất)") })
+                }
+            }
+            val pc = promo?.get("coupon").obj()
+            Text(if (pc != null) "Đang hiện: mã ${pc.str("code")}, còn ${pc.int("left")} suất" else if (chosen.isNotEmpty()) "Mã này đã hết suất, hết hạn hoặc đang tắt nên không hiện (bấm Lưu để cập nhật)." else "Chỉ chọn được mã đang bật và có giới hạn lượt. Mã sẽ hiện công khai cho mọi người.", color = Poko.muted, fontSize = 12.sp)
+        }
+        Button({ busy = true; scope.launch { runCatching { api.admin("/api/admin/activity", s) }.onSuccess { apply(it); toast("Đã lưu ✓") }.onFailure { toast(it.friendly()) }; busy = false } },
+            enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text(if (busy) "Đang lưu…" else "Lưu") }
+    }
+}
+
+// ── Bảng xếp hạng ───────────────────────────────────────────────────────────
+
+private val BOARD_SORT = listOf("weekXp" to "EXP tuần", "monthXp" to "EXP tháng", "xp" to "Tổng EXP", "streak" to "Streak", "lastSeenAt" to "Online gần nhất")
+
+/** Admin: pick students and set week/month/total EXP, last online time, hide/show at once (LeaderboardAdminPanel). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AdminLeaderboard(modifier: Modifier) {
+    val api = LocalApi.current
+    val toast = rememberToast()
+    val scope = rememberCoroutineScope()
+    var rows by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var period by remember { mutableStateOf("") }
+    var reload by remember { mutableIntStateOf(0) }
+    val picked = remember { mutableStateListOf<String>() }
+    var query by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf("weekXp") }
+    var week by remember { mutableStateOf("") }
+    var month by remember { mutableStateOf("") }
+    var total by remember { mutableStateOf("") }
+    var seen by remember { mutableStateOf("") }
+    var hide by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(reload) { runCatching { api.admin("/api/admin/leaderboard") }.onSuccess { rows = it["users"].arr().mapNotNull { u -> u.obj() }; period = "Tuần ${it.str("week")} · Tháng ${it.str("month")}" }.onFailure { toast(it.friendly()) } }
+    val q = query.trim().lowercase()
+    val shown = rows.filter { q.isEmpty() || "${it.str("name")} ${it.str("email")}".lowercase().contains(q) }
+        .sortedWith(if (sort == "lastSeenAt") compareByDescending { it.str("lastSeenAt") } else compareByDescending { it.int(sort) ?: 0 })
+    val badSeen = seen.isNotBlank() && vnToIso(seen) == null
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("$period. Thưởng top được phát tự động khi kỳ kết thúc. Streak không sửa ở đây vì nó luôn tính lại từ ngày học.", color = Poko.muted, fontSize = 12.sp)
+        Section("Sửa ${picked.size} người đã chọn") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(week, { week = it.filter(Char::isDigit) }, label = { Text("EXP tuần") }, singleLine = true, keyboardOptions = digits, modifier = Modifier.weight(1f))
+                OutlinedTextField(month, { month = it.filter(Char::isDigit) }, label = { Text("EXP tháng") }, singleLine = true, keyboardOptions = digits, modifier = Modifier.weight(1f))
+                OutlinedTextField(total, { total = it.filter(Char::isDigit) }, label = { Text("Tổng") }, singleLine = true, keyboardOptions = digits, modifier = Modifier.weight(1f))
+            }
+            OutlinedTextField(seen, { seen = it }, label = { Text("Online gần nhất (dd/MM/yyyy HH:mm)") }, isError = badSeen, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("" to "Giữ nguyên", "hide" to "Ẩn khỏi bảng", "show" to "Hiện trên bảng").forEach { (v, l) -> FilterChip(hide == v, { hide = v }, { Text(l) }) }
+            }
+            Text("Ô để trống thì giữ nguyên.", color = Poko.muted, fontSize = 12.sp)
+            Button({
+                val set = buildMap<String, JsonElement> {
+                    week.toIntOrNull()?.let { put("weekXp", JsonPrimitive(it)) }; month.toIntOrNull()?.let { put("monthXp", JsonPrimitive(it)) }; total.toIntOrNull()?.let { put("xp", JsonPrimitive(it)) }
+                    vnToIso(seen)?.let { put("lastSeenAt", JsonPrimitive(it)) }; if (hide.isNotEmpty()) put("hideFromLeaderboard", JsonPrimitive(hide == "hide"))
+                }
+                if (set.isEmpty()) { toast("Nhập ít nhất một giá trị để sửa."); return@Button }
+                busy = true
+                scope.launch {
+                    runCatching { api.admin("/api/admin/leaderboard/bulk", body("uids" to JsonArray(picked.map(::JsonPrimitive)), "set" to JsonObject(set))) }
+                        .onSuccess { toast("Đã cập nhật ${it.int("updated") ?: 0} học viên"); week = ""; month = ""; total = ""; seen = ""; hide = ""; reload++ }
+                        .onFailure { toast(it.friendly()) }
+                    busy = false
+                }
+            }, enabled = !busy && picked.isNotEmpty() && !badSeen, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Áp dụng cho ${picked.size} người") }
+        }
+        OutlinedTextField(query, { query = it }, placeholder = { Text("Tìm tên / email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { BOARD_SORT.forEach { (k, l) -> FilterChip(sort == k, { sort = k }, { Text(l) }) } }
+        val allPicked = shown.isNotEmpty() && shown.all { it.str("uid") in picked }
+        Check("Chọn tất cả (${shown.size})", allPicked) { on -> shown.forEach { val id = it.str("uid"); if (on) { if (id !in picked) picked.add(id) } else picked.remove(id) } }
+        shown.forEach { r ->
+            val id = r.str("uid")
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { if (id in picked) picked.remove(id) else picked.add(id) }) {
+                Checkbox(id in picked, { if (it) picked.add(id) else picked.remove(id) })
+                Column(Modifier.weight(1f)) {
+                    Text(r.str("name") + if (r.str("hidden") == "true") " · Ẩn" else "", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(r.str("email"), color = Poko.muted, fontSize = 11.sp)
+                    Text("Tuần ${r.int("weekXp") ?: 0} · Tháng ${r.int("monthXp") ?: 0} · Tổng ${r.int("xp") ?: 0} · 🔥 ${r.int("streak") ?: 0} · ${lastSeen(r.str("lastSeenAt"))}", fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+// ── Affiliate ───────────────────────────────────────────────────────────────
+
+private val PAYOUT_STATUS = listOf("pending" to "Chờ chuyển", "paid" to "Đã trả", "rejected" to "Từ chối", "cancelled" to "Học viên huỷ")
+
+/** Admin: referral settings, commission withdrawals, top referrers (AffiliateAdminPanel). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AdminAffiliate(modifier: Modifier) {
+    val api = LocalApi.current
+    val toast = rememberToast()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var status by remember { mutableStateOf("pending") }
+    var settings by remember { mutableStateOf<JsonObject?>(null) }
+    var rows by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var top by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var reload by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf("") }
+    val notes = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    var qr by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(status, reload) {
+        runCatching { api.admin("/api/admin/affiliate?status=$status") }.onSuccess { r ->
+            if (settings == null) settings = r["settings"].obj(); rows = r["payouts"].arr().mapNotNull { it.obj() }; top = r["affiliates"].arr().mapNotNull { it.obj() }
+        }.onFailure { toast(it.friendly()) }
+    }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Section("Cấu hình giới thiệu bạn bè") {
+            Text("Mọi học viên có link /?ref=MÃ ở tab Giới thiệu bạn bè. Chỉ tài khoản mới (tạo trong 7 ngày, chưa từng có VIP hay thanh toán) gắn được link. Hoa hồng cộng khi bạn duyệt một khoản chuyển khoản của người được mời.", color = Poko.muted, fontSize = 12.sp)
+            val st = settings
+            if (st == null) Text("Đang tải…", color = Poko.muted) else {
+                Check("Đang chạy", st.bool("enabled")) { settings = st.with("enabled", it) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NumField("Hoa hồng %", st.int("percent"), Modifier.weight(1f)) { settings = settings?.with("percent", it) }
+                    NumField("Trong (tháng)", st.int("months"), Modifier.weight(1f)) { settings = settings?.with("months", it) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NumField("Rút tối thiểu (₫)", st.int("minWithdrawVnd"), Modifier.weight(1f)) { settings = settings?.with("minWithdrawVnd", it) }
+                    NumField("Người được mời giảm %", st.int("refereePercent"), Modifier.weight(1f)) { settings = settings?.with("refereePercent", it) }
+                }
+                Button({ busy = "settings"; scope.launch { runCatching { api.admin("/api/admin/affiliate/settings", st) }.onSuccess { settings = it["settings"].obj() ?: st; toast("Đã lưu cấu hình") }.onFailure { toast(it.friendly()) }; busy = "" } },
+                    enabled = busy.isEmpty(), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text(if (busy == "settings") "Đang lưu…" else "Lưu") }
+            }
+        }
+        Section("Yêu cầu rút hoa hồng") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { PAYOUT_STATUS.forEach { (s, l) -> FilterChip(status == s, { status = s }, { Text(l) }) } }
+            if (rows.isEmpty()) Text("Không có yêu cầu.", color = Poko.muted)
+            rows.forEach { r ->
+                val id = r.str("id")
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    Text("${vnd(r.int("amountVnd") ?: 0)} · ${r.str("name")}", fontWeight = FontWeight.Bold)
+                    Text("${r.str("email")} · ${vnDateTime(r.str("createdAt"))}", color = Poko.muted, fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${r.str("bankName")} · ", fontSize = 13.sp)
+                        Text(r.str("bankAccount"), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Poko.brandDeep, fontSize = 13.sp, modifier = Modifier.clickable {
+                            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("account", r.str("bankAccount"))); toast("Đã chép số tài khoản")
+                        })
+                        Text(" · ${r.str("accountName")}", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (status == "pending") {
+                        val bin = r.str("bankBin")
+                        if (bin.isNotEmpty()) {
+                            TextButton({ qr = if (qr == id) null else id }) { Text(if (qr == id) "Ẩn QR" else "QR chuyển khoản") }
+                            if (qr == id) coil3.compose.AsyncImage("https://img.vietqr.io/image/$bin-${java.net.URLEncoder.encode(r.str("bankAccount"), "UTF-8")}-compact2.png?amount=${r.int("amountVnd") ?: 0}&addInfo=${java.net.URLEncoder.encode("NihonGo hoa hong", "UTF-8")}&accountName=${java.net.URLEncoder.encode(r.str("accountName"), "UTF-8")}",
+                                "QR chuyển khoản", Modifier.padding(4.dp).fillMaxWidth(0.6f))
+                        }
+                        OutlinedTextField(notes[id] ?: "", { notes[id] = it.take(200) }, placeholder = { Text("Ghi chú cho học viên (không bắt buộc)") }, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(true, false).forEach { approve ->
+                                Button({
+                                    busy = id
+                                    scope.launch {
+                                        runCatching { api.admin("/api/admin/affiliate/payouts/${java.net.URLEncoder.encode(id, "UTF-8")}/decide", body("approve" to approve, "note" to (notes[id] ?: ""))) }
+                                            .onSuccess { toast(if (approve) "Đã đánh dấu đã trả" else "Đã từ chối, hoàn số dư cho học viên") }.onFailure { toast(it.friendly()) }
+                                        busy = ""; reload++
+                                    }
+                                }, enabled = busy != id, colors = ButtonDefaults.buttonColors(containerColor = if (approve) Poko.brand else Poko.muted)) { Text(if (approve) "Đã chuyển khoản" else "Từ chối") }
+                            }
+                        }
+                    } else Text(listOf(vnDateTime(r.str("decidedAt")), r.str("decidedBy"), r.str("note")).filter { it.isNotEmpty() }.joinToString(" · "), color = Poko.muted, fontSize = 12.sp)
+                }
+            }
+        }
+        Section("Người giới thiệu có hoa hồng (${top.size})") {
+            if (top.isEmpty()) Text("Chưa có ai nhận hoa hồng.", color = Poko.muted)
+            top.forEach { a ->
+                Text("${a.str("name")} · ${a.str("refCode")}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Tổng nhận ${vnd(a.int("affEarnedVnd") ?: 0)} · Đã rút ${vnd(a.int("affPaidVnd") ?: 0)} · Số dư ${vnd(a.int("affBalanceVnd") ?: 0)}", fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+            }
+        }
+    }
+}
+
+// ── Bảo trì & thử thách ─────────────────────────────────────────────────────
+
+/** "dd/MM/yyyy HH:mm" (VN time) `days` days from today at hour:minute, the defaults of the web's localAt. */
+internal fun vnAt(days: Int, hour: Int, minute: Int = 0): String {
+    val vn = java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    val c = java.util.Calendar.getInstance(vn).apply { add(java.util.Calendar.DAY_OF_YEAR, days); set(java.util.Calendar.HOUR_OF_DAY, hour); set(java.util.Calendar.MINUTE, minute) }
+    return java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.ROOT).apply { timeZone = vn }.format(c.time)
+}
+
+private val METRICS = listOf(
+    listOf("xp", "Đạt số EXP", "EXP", 1000, 100_000), listOf("days", "Số ngày có học", "ngày", 5, 62),
+    listOf("streak", "Học liên tiếp", "ngày liên tiếp", 7, 62), listOf("exams", "Số đề thi làm", "đề", 5, 500))
+private val CHALLENGE_FRAMES = listOf("frame_event_sakura" to "🌸 Hoa thử thách", "frame_event_star" to "⭐ Sao thử thách", "frame_event_fire" to "🔥 Lửa thử thách")
+internal fun goalText(metric: String, n: Int) = when (metric) { "xp" -> "đạt ${"%,d".format(n).replace(',', '.')} EXP"; "days" -> "học đủ $n ngày"; "streak" -> "học $n ngày liên tiếp"; else -> "làm $n đề thi" }
+
+/** Admin: turn on / schedule maintenance, create / end challenges (MaintenanceChallengeAdminPanel). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AdminModes(modifier: Modifier) {
+    val api = LocalApi.current
+    val toast = rememberToast()
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var reload by remember { mutableIntStateOf(0) }
+    var maint by remember { mutableStateOf<JsonObject?>(null) }
+    var list by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var mStart by remember { mutableStateOf(vnAt(1, 23)) }
+    var mEnd by remember { mutableStateOf(vnAt(2, 1)) }
+    var mMsg by remember { mutableStateOf("") }
+    var mAnnounce by remember { mutableStateOf(true) }
+    var mMail by remember { mutableStateOf(true) }
+    var cMetric by remember { mutableStateOf("streak") }
+    var cGoal by remember { mutableStateOf("7") }
+    var cStart by remember { mutableStateOf("") }
+    var cEnd by remember { mutableStateOf(vnAt(6, 23, 59)) }
+    var cFrame by remember { mutableStateOf(CHALLENGE_FRAMES[0].first) }
+    var cEmoji by remember { mutableStateOf("🏆") }
+    var cTitle by remember { mutableStateOf("") }
+    var cAnnounce by remember { mutableStateOf(true) }
+    var cMail by remember { mutableStateOf(true) }
+    var sure by remember { mutableStateOf("") }
+    LaunchedEffect(reload) {
+        runCatching { api.admin("/api/admin/maintenance") }.onSuccess { maint = it }
+        runCatching { api.admin("/api/admin/challenges") }.onSuccess { list = it["challenges"].arr().mapNotNull { c -> c.obj() } }
+    }
+    fun go(key: String, block: suspend () -> Unit) {
+        if (sure != key) { sure = key; return }
+        sure = ""; busy = true
+        scope.launch { runCatching { block() }.onFailure { toast(it.friendly()) }; busy = false; reload++ }
+    }
+    val state = maint.str("state").ifEmpty { "off" }
+    val m = maint?.get("maintenance").obj()
+    val badM = (mStart.isNotBlank() && vnToIso(mStart) == null) || vnToIso(mEnd) == null
+    val metric = METRICS.first { it[0] == cMetric }
+    val goal = (cGoal.toIntOrNull() ?: 0).coerceIn(1, metric[4] as Int)
+    val badC = (cStart.isNotBlank() && vnToIso(cStart) == null) || vnToIso(cEnd) == null
+    val primary = ButtonDefaults.buttonColors(containerColor = Poko.brand)
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Section("🛠️ Chế độ bảo trì · ${when (state) { "active" -> "Đang bảo trì"; "scheduled" -> "Đã hẹn"; else -> "Đang tắt" }}") {
+            if (m != null && state != "off") {
+                Text("${if (state == "active") "Học viên đang thấy màn hình bảo trì" else "Sẽ bảo trì"} từ ${vnDateTime(m.str("startsAt"))} đến ${vnDateTime(m.str("endsAt"))}${if (m.str("announcementId").isNotEmpty()) " · có bài thông báo đi kèm" else ""}", fontSize = 13.sp)
+                Button({ go("stop") { api.admin("/api/admin/maintenance", body("on" to false)); toast("Đã tắt bảo trì ✓") } }, enabled = !busy, colors = primary) {
+                    Text(if (sure == "stop") "Bấm lần nữa: app mở lại cho mọi học viên" else if (state == "active") "Tắt bảo trì ngay" else "Huỷ lịch bảo trì")
+                }
+            }
+            Text("Trong giờ bảo trì học viên chỉ thấy màn hình Poko đang bảo trì (có đếm ngược), admin vẫn dùng app bình thường. Hết giờ app tự mở lại.", color = Poko.muted, fontSize = 12.sp)
+            OutlinedTextField(mStart, { mStart = it }, label = { Text("Từ (dd/MM/yyyy HH:mm, trống = ngay)") }, singleLine = true, isError = mStart.isNotBlank() && vnToIso(mStart) == null, modifier = Modifier.fillMaxWidth())
+            if (mStart.isBlank()) Text("Bỏ trống giờ bắt đầu = bảo trì ngay khi lưu.", color = Poko.brandDeep, fontSize = 12.sp) else TextButton({ mStart = "" }) { Text("Bắt đầu ngay") }
+            OutlinedTextField(mEnd, { mEnd = it }, label = { Text("Đến") }, singleLine = true, isError = vnToIso(mEnd) == null, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(mMsg, { mMsg = it.take(200) }, placeholder = { Text("Lời nhắn thêm trên màn hình bảo trì (không bắt buộc)") }, modifier = Modifier.fillMaxWidth())
+            Check("Đăng thông báo từ mẫu \"Bảo trì hệ thống\"", mAnnounce) { mAnnounce = it; if (!it) mMail = false }
+            Check("Gửi mail cho học viên", mMail, enabled = mAnnounce) { mMail = it }
+            Button({
+                go("maint") {
+                    val r = api.admin("/api/admin/maintenance", body("startsAt" to (vnToIso(mStart) ?: ""), "endsAt" to vnToIso(mEnd), "message" to mMsg.trim(), "announce" to mAnnounce, "mail" to mMail))
+                    toast("Đã ${if (r.str("state") == "active") "bật" else "hẹn"} bảo trì ✓${if (r.str("announcementId").isNotEmpty()) " · đã đăng thông báo" else ""}")
+                    r.str("warn").takeIf { it.isNotEmpty() }?.let(toast)
+                }
+            }, enabled = !busy && !badM, colors = primary) {
+                Text(if (sure == "maint") "Xác nhận: bảo trì ${if (mStart.isBlank()) "ngay" else "từ $mStart"} đến $mEnd" else if (state == "off") (if (mStart.isBlank()) "Bật bảo trì ngay" else "Hẹn bảo trì") else "Thay lịch bảo trì")
+            }
+        }
+        Section("🏆 Thử thách") {
+            if (list.isEmpty()) Text("Chưa có thử thách nào trong 30 ngày qua.", color = Poko.muted)
+            list.forEach { c ->
+                val st = c.str("state")
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    Text("${c.str("emoji")} ${c.str("title")} · ${when (st) { "upcoming" -> "Sắp bắt đầu"; "active" -> "Đang chạy"; else -> "Đã kết thúc" }}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("${goalText(c.str("metric"), c.int("goal") ?: 0)} · ${vnDateTime(c.str("startsAt"))} → ${vnDateTime(c.str("endsAt"))} · khung \"${CHALLENGE_FRAMES.firstOrNull { it.first == c.str("frame") }?.second ?: c.str("frame")}\" · ${c.int("done") ?: 0} người hoàn thành", color = Poko.muted, fontSize = 12.sp)
+                    if (st != "ended") TextButton({
+                        go("end:${c.str("id")}") { val r = api.admin("/api/admin/challenges/${java.net.URLEncoder.encode(c.str("id"), "UTF-8")}/end", emptyMap()); toast(if (r.str("result") == "deleted") "Đã huỷ ✓" else "Đã kết thúc ✓") }
+                    }) { Text(if (sure == "end:${c.str("id")}") "Bấm lần nữa để xác nhận" else if (st == "upcoming") "Huỷ" else "Kết thúc sớm", color = Poko.brandDeep) }
+                }
+            }
+        }
+        Section("Tạo thử thách mới") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { METRICS.forEach { mm -> FilterChip(cMetric == mm[0], { cMetric = mm[0] as String; cGoal = mm[3].toString() }, { Text(mm[1] as String) }) } }
+            OutlinedTextField(cGoal, { cGoal = it.filter(Char::isDigit) }, label = { Text("Mục tiêu (${metric[2]}, tối đa ${metric[4]})") }, singleLine = true, keyboardOptions = digits, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(cStart, { cStart = it }, label = { Text("Từ (dd/MM/yyyy HH:mm, trống = ngay)") }, singleLine = true, isError = cStart.isNotBlank() && vnToIso(cStart) == null, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(cEnd, { cEnd = it }, label = { Text("Đến") }, singleLine = true, isError = vnToIso(cEnd) == null, modifier = Modifier.fillMaxWidth())
+            Text("Thưởng khung (+ huy hiệu thử thách, không cộng EXP)", color = Poko.muted, fontSize = 12.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { CHALLENGE_FRAMES.forEach { (id, l) -> FilterChip(cFrame == id, { cFrame = id }, { Text(l) }) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(cEmoji, { cEmoji = it.take(4) }, label = { Text("Biểu tượng") }, singleLine = true, modifier = Modifier.weight(0.3f))
+                OutlinedTextField(cTitle, { cTitle = it.take(60) }, label = { Text("Tên thử thách") }, placeholder = { Text(goalText(cMetric, goal).replaceFirstChar { it.uppercase() }) }, singleLine = true, modifier = Modifier.weight(0.7f))
+            }
+            Text("EXP chỉ tính phần học được trong lúc thử thách chạy; ngày học và số đề tính theo giờ Việt Nam. Đủ mục tiêu là tự nhận khung + huy hiệu.", color = Poko.muted, fontSize = 12.sp)
+            Check("Đăng thông báo từ mẫu \"Sự kiện / thử thách\"", cAnnounce) { cAnnounce = it; if (!it) cMail = false }
+            Check("Gửi mail cho học viên", cMail, enabled = cAnnounce) { cMail = it }
+            Button({
+                go("chal") {
+                    val r = api.admin("/api/admin/challenges", body("title" to cTitle.trim(), "emoji" to cEmoji, "metric" to cMetric, "goal" to goal, "startsAt" to (vnToIso(cStart) ?: ""),
+                        "endsAt" to vnToIso(cEnd), "frame" to cFrame, "announce" to cAnnounce, "mail" to cMail))
+                    toast("Đã tạo thử thách ✓${if (r["challenge"].obj().str("announcementId").isNotEmpty()) " · đã đăng thông báo" else ""}")
+                    r.str("warn").takeIf { it.isNotEmpty() }?.let(toast)
+                    cTitle = ""; cStart = ""
+                }
+            }, enabled = !busy && !badC, colors = primary) { Text(if (sure == "chal") "Xác nhận: ${goalText(cMetric, goal)} đến $cEnd" else "Tạo thử thách") }
+        }
+    }
+}
