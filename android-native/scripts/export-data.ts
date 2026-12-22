@@ -171,3 +171,22 @@ write('home.json', {
   changelog: CHANGELOG,
   frames: Object.fromEntries(SHOP_ITEMS.filter((i) => i.kind === 'frame').map((i) => [i.id, i.name])),
 });
+
+// Luyện tập ngữ pháp: bài tập dịch và sắp xếp ★ dựng sẵn như web (generator không ngẫu nhiên), theo id mẫu; thêm khóa theo cấu trúc cho mẫu tải từ máy chủ.
+import { generateVietToJapExercises, generateOrderingExercises } from '../../src/utils/grammarExerciseGenerator';
+{
+  const practice: Record<string, unknown> = {};
+  for (const g of deduplicateGrammars(localGrammars as any) as any[]) {
+    const ai = (GRAMMAR_AI as any)[g.id] || (GRAMMAR_AI as any)[g.structure] || (GRAMMAR_AI as any)[String(g.structure).replace(/[〜~]/g, '')];
+    // The web takes wordsToReorder's order as the answer, but the data lists the pieces shuffled: sort them by where they sit in correctSentence.
+    const pieces: string[] = (g.wordsToReorder || []).filter(Boolean);
+    const sentence = String(g.correctSentence || '').replace(/\s/g, '');
+    const at = pieces.map((t) => sentence.indexOf(t.replace(/\s/g, '')));
+    const ordered = at.every((i) => i >= 0) ? pieces.map((t, i) => [t, at[i]] as const).sort((a, b) => a[1] - b[1]).map((x) => x[0]) : pieces;
+    const set = { v2j: generateVietToJapExercises(g, ai), ord: generateOrderingExercises({ ...g, wordsToReorder: ordered }, ai) };
+    if (!set.v2j.length && !set.ord.length) continue;
+    practice[g.id] = set;
+    practice[`s:${g.structure}`] ??= set;
+  }
+  write('grammar-practice.json', practice);
+}

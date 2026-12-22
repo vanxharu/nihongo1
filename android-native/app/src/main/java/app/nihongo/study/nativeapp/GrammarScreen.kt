@@ -71,10 +71,11 @@ fun GrammarScreen(modifier: Modifier) {
     var lesson by rememberSaveable { mutableStateOf(-1) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
 
+    var practice by rememberSaveable { mutableStateOf(false) }
     val open = all.firstOrNull { it.id == openId }
     if (open != null) {
-        BackHandler { openId = null }
-        GrammarDetail(open, open.aiIn(ai), modifier)
+        BackHandler { if (practice) practice = false else openId = null }
+        if (practice) GrammarPractice(open, modifier) else GrammarDetail(open, open.aiIn(ai), modifier) { practice = true }
         return
     }
     val ofLevel = all.filter { it.level == level }
@@ -119,13 +120,14 @@ fun Card(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun GrammarDetail(g: Grammar, ai: JsonObject?, modifier: Modifier) {
+internal fun GrammarDetail(g: Grammar, ai: JsonObject?, modifier: Modifier, onPractice: (() -> Unit)? = null) {
     val speech = LocalSpeech.current
     val ja = TextStyle(localeList = JaLocale)
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("${g.level} · Bài ${g.lesson}", color = Poko.brandDeep, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         Text(g.structure, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, style = ja)
         Text(g.meaning, fontSize = 17.sp)
+        onPractice?.let { androidx.compose.material3.Button(it, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("✍️ Luyện tập mẫu này", fontWeight = FontWeight.Bold) } }
         val overview = ai.str("overview")
         Section("Giải thích") { Text(overview.ifEmpty { g.explanation }, fontSize = 15.sp, lineHeight = 22.sp) }
         ai?.get("formationRules").arr().mapNotNull { it.obj() }.takeIf { it.isNotEmpty() }?.let { rules ->
