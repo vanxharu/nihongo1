@@ -444,7 +444,7 @@ public class SettingsActivity extends Activity {
         try {
             View v = rv.apply(this, preview);
             v.setClickable(false);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(width), ViewGroup.LayoutParams.WRAP_CONTENT);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(width), dp(210));
             lp.gravity = Gravity.CENTER_HORIZONTAL;
             preview.addView(v, lp);
         } catch (RuntimeException e) {
