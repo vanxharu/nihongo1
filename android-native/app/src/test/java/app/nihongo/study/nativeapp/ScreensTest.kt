@@ -1,5 +1,6 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -61,6 +62,12 @@ class ScreensTest {
     @Test fun more() = paparazzi.snapshot { App { MenuScreen(Modifier, {}, {}) } }
     @Test fun vocabList() = paparazzi.snapshot { App { WordDeck(words, listOf("N5", "N4", "N3"), { it }, Speech(LocalContext.current), Modifier) } }
 
+    @Test fun vipPricing() {
+        val plans = Json.parseToJsonElement("""[{"id":"month","label":"1 tháng","priceVnd":49000,"days":30},{"id":"half","label":"6 tháng","priceVnd":239000,"days":182},
+            {"id":"year","label":"1 năm","priceVnd":399000,"days":365},{"id":"lifetime","label":"Trọn đời","priceVnd":999000,"days":"lifetime"}]""").jsonArray.map { it as JsonObject }
+        paparazzi.snapshot { App { Column(Modifier.padding(16.dp)) { VipPricing(plans, { (it.int("priceVnd") ?: 0) * 9 / 10 }, false, false, false,
+            "Mã TET: Giảm 10%", null, { false }, null, {}, {}) } } }
+    }
     @Test fun theoryHub() {
         val all = parseGrammars(json("data/grammars.json")); val themes = json("data/grammar-themes.json") as JsonObject
         val theme: (String, Int) -> String = { l, n -> (themes[l] as JsonObject)[n.toString()]?.jsonPrimitive?.content ?: "Bài $n" }
