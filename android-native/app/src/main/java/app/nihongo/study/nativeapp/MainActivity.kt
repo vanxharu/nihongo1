@@ -156,6 +156,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     }
     RewardOverlay()
     GiftPopup(hidden = section == "admin")
+    AnnouncementPopup(hidden = section == "admin") { id -> tab = Tab.Home; section = null; announcementFocus.value = id to "" }
     }
     }
 }

@@ -1,5 +1,10 @@
 package app.nihongo.study.nativeapp
 
+import kotlinx.serialization.json.JsonArray
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -382,3 +387,100 @@ internal fun NotificationBell(onOpen: (Pair<String, String>) -> Unit) {
 }
 
 @Suppress("unused") private fun JsonElement?.unused() = Unit
+
+/** A post to open in the feed with its comments (from the "Thông báo mới" window); the second value is a comment id or "". */
+internal val announcementFocus = mutableStateOf<Pair<String, String>?>(null)
+
+private const val POPUP_MAX_AGE_MS = 14L * 24 * 3600_000
+internal fun popupKey(a: JsonObject) = "${a.str("id")}@${a.str("popupAt")}"
+/** web pickPopup: the newest popup announcement this phone has not shown, at most 14 days old. */
+internal fun pickPopup(list: List<JsonObject>, seen: Set<String>, now: Long = System.currentTimeMillis()) =
+    list.filter { it.str("popup") == "true" && popupKey(it) !in seen && now - (it.str("popupAt").toLongOrNull() ?: 0L) < POPUP_MAX_AGE_MS }
+        .maxByOrNull { it.str("popupAt").toLongOrNull() ?: 0L }
+
+/** web AnnouncementPopup: a new announcement shown once per phone, 1.5 s after the app opens, as a "Thư của Poko" letter. */
+@Composable
+internal fun AnnouncementPopup(hidden: Boolean, onComments: (String) -> Unit) {
+    val api = LocalApi.current
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE) }
+    var a by remember { mutableStateOf<JsonObject?>(null) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1500)
+        val list = runCatching { Json.parseToJsonElement(api.get("/api/announcements")).obj()?.get("announcements").arr().mapNotNull { it.obj() } }.getOrNull() ?: return@LaunchedEffect
+        val seen = runCatching { Json.parseToJsonElement(prefs.getString("ann_seen", "[]")!!).arr().mapNotNull { (it as? JsonPrimitive)?.content } }.getOrDefault(emptyList())
+        pickPopup(list, seen.toSet())?.let { next ->
+            prefs.edit().putString("ann_seen", JsonArray((seen + popupKey(next)).takeLast(200).map(::JsonPrimitive)).toString()).apply()
+            a = next
+        }
+    }
+    val post = a ?: return
+    if (hidden) return
+    Dialog({ a = null }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { PopupLetter(post, { a = it }, { a = null }, onComments) }
+}
+
+@Composable
+internal fun PopupLetter(post: JsonObject, onChange: (JsonObject) -> Unit, close: () -> Unit, onComments: (String) -> Unit) {
+    val api = LocalApi.current
+    val go = rememberGo(LocalGo.current)
+    val toast = rememberToast()
+    val scope = rememberCoroutineScope()
+    val counts = post.counts()
+    val mine = post.str("myReaction").ifEmpty { null }
+    run {
+        Column(Modifier.padding(16.dp).widthIn(max = 460.dp).clip(RoundedCornerShape(30.dp)).background(Color(0xFFFFF8EC)).padding(10.dp)) {
+            Box(Modifier.weight(1f, fill = false)) {
+                Column(Modifier.verticalScroll(rememberScrollState()).clip(RoundedCornerShape(26.dp)).background(Color.White).border(2.dp, Color(0xFF262A4F), RoundedCornerShape(26.dp))
+                    .padding(horizontal = 20.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    AsyncImage(BuildConfig.SITE + "/mail/poko/logo.png", "PokoNihongo", Modifier.width(104.dp))
+                    Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(2.dp).background(Color(0xFFF1E3D0)))
+                    val img = post.str("imageUrl")
+                    if (img.isNotEmpty()) AsyncImage(if (img.startsWith("/")) BuildConfig.SITE + img else img, null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp).clip(RoundedCornerShape(16.dp)))
+                    else AsyncImage(BuildConfig.SITE + "/mail/poko/${post.str("pose").takeIf { it in POSES } ?: "hero"}.png", null, Modifier.size(100.dp))
+                    if (post.str("kicker").isNotEmpty()) {
+                        val (bg, fg) = TONES[post.str("tone")] ?: TONES.getValue("red")
+                        Text(post.str("kicker"), color = fg, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp,
+                            modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(bg).padding(horizontal = 12.dp, vertical = 4.dp))
+                    }
+                    Text("Thông báo mới · ${timeAgo(post.str("createdAt").toLongOrNull() ?: 0L)}", color = Color(0xFF8A8FA8), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text(post.str("title"), color = Color(0xFF262A4F), fontSize = 21.sp, fontWeight = FontWeight.Black, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 8.dp))
+                    Box(Modifier.fillMaxWidth()) { MailText(post.str("body"), 15) }
+                    post.str("linkUrl").takeIf { it.isNotEmpty() }?.let { link ->
+                        Button({ close(); go(link) }, Modifier.padding(top = 16.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF262A4F))) {
+                            Text("${post.str("linkLabel").ifEmpty { "Xem ngay" }} →", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    val total = counts.values.sum(); val comments = post.int("commentCount") ?: 0
+                    if (total > 0 || comments > 0) Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        if (total > 0) Text(REACTIONS.filter { (counts[it.first] ?: 0) > 0 }.sortedByDescending { counts[it.first] }.take(3).joinToString("") { it.second } + " $total", color = SOFT, fontSize = 12.sp)
+                        Box(Modifier.weight(1f))
+                        if (comments > 0) Text("$comments bình luận", color = SOFT, fontSize = 12.sp, modifier = Modifier.clickable { close(); onComments(post.str("id")) })
+                    }
+                    Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(2.dp).background(Color(0xFFF1E3D0)))
+                    Row(Modifier.fillMaxWidth()) {
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
+                            val type = if (mine != null) null else "like"; val before = post
+                            onChange(JsonObject(post + ("reactions" to JsonObject(applyReaction(counts, mine, type).mapValues { JsonPrimitive(it.value) })) + ("myReaction" to JsonPrimitive(type))))
+                            scope.launch {
+                                runCatching { api.post("/api/announcements/${Uri.encode(post.str("id"))}/react", buildJsonObject { put("type", type) }.toString()) }
+                                    .onFailure { onChange(before); toast(it.friendly("Không lưu được cảm xúc.")) }
+                            }
+                        }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(mine?.let { m -> "${REACTIONS.firstOrNull { it.first == m }?.second ?: "👍"} ${REACTION_LABEL[m] ?: "Thích"}" } ?: "👍 Thích",
+                                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (mine != null) RED else Color(0xFF3B3F5C))
+                        }
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { close(); onComments(post.str("id")) }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text("💬 Bình luận", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF3B3F5C))
+                        }
+                    }
+                }
+                Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(32.dp).clip(CircleShape).background(Color(0xFF262A4F)).clickable(onClick = close).a11y("Đóng thông báo"),
+                    contentAlignment = Alignment.Center) { Text("✕", color = Color.White, fontSize = 14.sp) }
+            }
+            Text("Học tiếng Nhật mỗi ngày 🐧", color = Color(0xFF8A8FA8), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        }
+    }
+}

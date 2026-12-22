@@ -149,6 +149,7 @@ fun HomeScreen(session: Session, speech: Speech, modifier: Modifier, openVocab: 
     val home = rememberData(null, "data/home.json") { it.obj() }
     // A tapped notification opens that post's comments in the feed.
     var focus by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(announcementFocus.value) { announcementFocus.value?.let { focus = it; announcementFocus.value = null } }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HomeGreeting(session) { focus = it }

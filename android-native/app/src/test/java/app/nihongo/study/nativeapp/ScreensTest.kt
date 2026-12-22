@@ -116,6 +116,10 @@ class ScreensTest {
         val answers = exam.questions.take(20).associate { it.id to if (it.id.hashCode() % 3 == 0) (it.correct + 1) % it.options.size else it.correct }
         paparazzi.snapshot { App { Results(exam, exam.questions, answers, Modifier, {}, {}, true, "ALL") {} } }
     }
+    @Test fun announcementPopup() {
+        val post = Json.parseToJsonElement("""{"id":"a1","title":"Ra mắt Đề thi thử N4 mới","body":"Chào bạn,\n\nPoko vừa thêm **13 đề N4** theo năm.\n\n- Làm từng câu có giờ\n- Có lời giải","kicker":"MỚI","tone":"red","pose":"yatta","linkUrl":"/jlpt","linkLabel":"Làm đề ngay","createdAt":"0","reactions":{"like":12,"haha":3},"commentCount":3}""") as JsonObject
+        paparazzi.snapshot { App { PopupLetter(post, {}, {}, {}) } }
+    }
     @Test fun examSubmitConfirm() = paparazzi.snapshot { App { SubmitConfirm(3, 30, {}, {}) } }
     @Test fun examCards() { val exam = parseExams(json("data/exams.json")).first(); paparazzi.snapshot { PokoTheme { ExamCardsDialog(examCards(exam.questions)) {} } } }
     @Test fun examPalette() {
