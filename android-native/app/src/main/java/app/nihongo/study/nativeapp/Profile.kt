@@ -91,7 +91,7 @@ class Profile(context: Context, private val api: Api) {
     fun refresh() = scope.launch {
         if (dirty.isNotEmpty() || pendingXp > 0) startSave()
         runCatching { api.post("/api/user/sync", "{}") }.getOrNull()?.let { text ->
-            (Json.parseToJsonElement(text) as? JsonObject)?.get("user")?.obj()?.let { if (dirty.isEmpty()) set(it) }
+            (runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject)?.get("user")?.obj()?.let { if (dirty.isEmpty()) set(it) }
         }
     }
 
@@ -147,7 +147,8 @@ class Profile(context: Context, private val api: Api) {
             // A field changed again while this was on the way stays unsent.
             dirty.removeAll(keys.filter { user[it] == sent[it] }.toSet()); pendingXp -= gain
             prefs.edit().putStringSet("dirty", dirty.toSet()).putInt("pendingXp", pendingXp).apply()
-            (Json.parseToJsonElement(ok) as? JsonObject)?.get("user")?.obj()?.let { server ->
+            // A reply that isn't JSON (proxy page, maintenance) must not crash the app: the save itself went through.
+            (runCatching { Json.parseToJsonElement(ok) }.getOrNull() as? JsonObject)?.get("user")?.obj()?.let { server ->
                 // XP, Yên and hints always come from the server; unsent local changes stay.
                 set(JsonObject(user + listOfNotNull("xp", "coins", "hints", "streak").mapNotNull { k -> server[k]?.let { k to it } }))
             }
