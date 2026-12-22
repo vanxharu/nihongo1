@@ -29,6 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,11 +63,11 @@ private fun JsonElement?.mastered() = (this as? JsonPrimitive)?.content == "mast
 private fun JsonElement?.practiced() = this != null
 
 @Composable
-fun VocabScreen(speech: Speech, modifier: Modifier) {
+fun VocabScreen(speech: Speech, modifier: Modifier, focus: String? = null, onFocused: () -> Unit = {}) {
     val context = LocalContext.current
     var all by remember { mutableStateOf<List<Word>>(emptyList()) }
     LaunchedEffect(Unit) { all = Words.all(context) }
-    WordDeck(all, LEVELS, { it }, speech, modifier)
+    WordDeck(all, LEVELS, { it }, speech, modifier, focus, onFocused)
 }
 
 /**
@@ -73,22 +75,33 @@ fun VocabScreen(speech: Speech, modifier: Modifier) {
  * Progress is the account's vocabStatus, like the web.
  */
 @Composable
-fun WordDeck(all: List<Word>, groups: List<String>, chip: (String) -> String, speech: Speech, modifier: Modifier) {
+fun WordDeck(all: List<Word>, groups: List<String>, chip: (String) -> String, speech: Speech, modifier: Modifier,
+             focus: String? = null, onFocused: () -> Unit = {}) {
     var level by rememberSaveable { mutableStateOf(groups.first()) }
     var query by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf(-1) }
     var dueOnly by rememberSaveable { mutableStateOf(false) }
     val status = LocalProfile.current.map("vocabStatus")
+    var opened by remember { mutableIntStateOf(0) }
+    // Opened from the widget or a notification: show that word's card.
+    LaunchedEffect(focus, all) {
+        val w = all.firstOrNull { it.id == focus } ?: return@LaunchedEffect
+        if (w.level !in groups) return@LaunchedEffect onFocused()
+        level = w.level; query = ""; dueOnly = false
+        open = all.filter { it.level == w.level }.indexOf(w)
+        opened++
+        onFocused()
+    }
     val q = query.trim().lowercase()
     val list = remember(all, level, q, dueOnly, status) {
         all.filter { it.level == level && (q.isEmpty() || q in it.searchKey) && (!dueOnly || Srs.isDue(status[it.id] as? JsonObject)) }
     }
 
     // The pager keeps the list it opened with: answering a card can drop it from "Đến hạn ôn", which must not move the pager.
-    val pagerList = remember(open >= 0) { list }
+    val pagerList = remember(open >= 0, opened) { list }
     if (open in pagerList.indices) {
         BackHandler { open = -1 }
-        WordPager(pagerList, open, speech, modifier)
+        key(opened) { WordPager(pagerList, open, speech, modifier) }
         return
     }
     Column(modifier.fillMaxSize()) {

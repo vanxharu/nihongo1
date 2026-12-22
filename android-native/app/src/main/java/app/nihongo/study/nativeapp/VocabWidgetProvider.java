@@ -224,7 +224,7 @@ public class VocabWidgetProvider extends AppWidgetProvider {
             v.setViewVisibility(R.id.widget_example_vi, showVi ? View.VISIBLE : View.GONE);
         }
 
-        v.setOnClickPendingIntent(R.id.widget_root, DailyWord.openApp(context, "/tango", 1));
+        v.setOnClickPendingIntent(R.id.widget_root, DailyWord.openWord(context, w, 1));
         Intent next = new Intent(context, VocabWidgetProvider.class).setAction(ACTION_NEXT);
         v.setOnClickPendingIntent(R.id.widget_next, PendingIntent.getBroadcast(context, 2, next,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));

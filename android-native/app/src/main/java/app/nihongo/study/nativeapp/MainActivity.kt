@@ -36,9 +36,12 @@ import androidx.compose.ui.unit.sp
 class MainActivity : ComponentActivity() {
     /** Tab asked for by the widget or a notification ("/tango" → Từ vựng). */
     private val openTab = mutableStateOf<Tab?>(null)
+    /** Word id the widget or a notification was showing: Từ vựng opens its card. */
+    private val openWord = mutableStateOf<String?>(null)
 
     private fun handle(intent: Intent?) {
         if (intent?.getStringExtra("path") == "/tango") openTab.value = Tab.Vocab
+        intent?.getStringExtra("word")?.let { openWord.value = it }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -67,7 +70,7 @@ class MainActivity : ComponentActivity() {
                     session.onSignedOut = { runOnUiThread { signedIn = false } }
                     onDispose { session.onSignedOut = null }
                 }
-                if (signedIn) MainScreen(session, openTab, onSignOut = { session.signOut() })
+                if (signedIn) MainScreen(session, openTab, openWord, onSignOut = { session.signOut() })
                 else LoginScreen(session, onSignedIn = { signedIn = true })
             }
         }
@@ -83,7 +86,7 @@ enum class Tab(val label: String, val icon: String, val webPath: String?) {
 }
 
 @Composable
-fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<Tab?>, onSignOut: () -> Unit) {
+fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<Tab?>, openWord: androidx.compose.runtime.MutableState<String?>, onSignOut: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     androidx.compose.runtime.LaunchedEffect(openTab.value) { openTab.value?.let { tab = it; openTab.value = null } }
     val context = LocalContext.current
@@ -111,7 +114,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
         val m = Modifier.padding(pad).consumeWindowInsets(pad).imePadding()
         when (tab) {
             Tab.Home -> HomeScreen(session, speech, m, openVocab = { tab = Tab.Vocab }, onSignOut = onSignOut)
-            Tab.Vocab -> VocabScreen(speech, m)
+            Tab.Vocab -> VocabScreen(speech, m, openWord.value) { openWord.value = null }
             Tab.Grammar -> GrammarScreen(m)
             Tab.Kanji -> KanjiScreen(m)
             Tab.More -> MoreScreen(m)

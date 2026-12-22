@@ -119,8 +119,16 @@ public class DailyWord extends BroadcastReceiver {
                 .setColor(0xFFF36A78)
                 .setLargeIcon(w.image(context))
                 .setAutoCancel(true)
-                .setContentIntent(openApp(context, "/tango", 3));
+                .setContentIntent(openWord(context, w, 3 + slot * 10));
         nm.notify(NOTIFICATION_ID + slot, b.build());
+    }
+
+    /** Opens Từ vựng at this word's card (the general list when there is no word). */
+    static PendingIntent openWord(Context context, WordRepository.Word w, int requestCode) {
+        Intent open = new Intent(context, MainActivity.class).putExtra("path", "/tango");
+        if (w != null) open.putExtra("word", w.id);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(context, requestCode, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     /** Opens the app on a tab ("/tango" opens Từ vựng). */
