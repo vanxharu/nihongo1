@@ -79,6 +79,10 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
   });
   const [editName, setEditName] = useState('');
   const [editRole, setEditRole] = useState<'user' | 'admin'>('user');
+  const [editEmail, setEditEmail] = useState('');
+  const [editUsername, setEditUsername] = useState('');
+  const [editPassword, setEditPassword] = useState('');
+  const [saving, setSaving] = useState(false);
   const [editXp, setEditXp] = useState(0);
   const [editStreak, setEditStreak] = useState(0);
   const [vipDays, setVipDays] = useState(30);
@@ -148,6 +152,22 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
     else setError('Không xóa được ảnh đại diện.');
   };
 
+  // Email / tên đăng nhập / mật khẩu: chỉ gửi ô đã đổi; máy chủ tự gửi mail báo cho học viên. Trả về câu kết quả, null khi lỗi.
+  const saveAccount = async (): Promise<string | null> => {
+    const body = {
+      ...(editEmail.trim() !== (editingUser.email || '') && { email: editEmail.trim() }),
+      ...(editUsername.trim() !== (editingUser.username || '') && { username: editUsername.trim() }),
+      ...(editPassword && { password: editPassword }),
+    };
+    if (!Object.keys(body).length) return '';
+    const r = await fetch('/api/admin/users/account', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ uid: editingUser.uid, ...body }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.success) { setError(data.error || 'Không đổi được thông tin đăng nhập.'); return null; }
+    // Đã lưu: phần hồ sơ phía sau có lỗi thì bấm lại cũng không đổi / gửi mail lần hai.
+    setEditingUser({ ...editingUser, ...data.user }); setEditEmail(data.user.email || ''); setEditUsername(data.user.username || ''); setEditPassword('');
+    return ' ' + (data.mails.length ? data.mails.map((m: any) => m.ok ? `Đã gửi mail báo tới ${m.to}.` : `Chưa gửi được mail tới ${m.to} (${m.reason}).`).join(' ') : 'Học viên không có email nên không gửi mail báo.');
+  };
+
   // Handle Edit User Submit
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,7 +175,10 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
 
     setError('');
     setSuccess('');
+    setSaving(true);
     try {
+      const accountNote = await saveAccount();
+      if (accountNote === null) return;
       const response = await fetch('/api/admin/users/update', {
         method: 'POST',
         headers: {
@@ -174,7 +197,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
       if (response.ok) {
         const data = await response.json();
         if (data.success) {
-          setSuccess(`Đã cập nhật tài khoản ${editName} thành công!`);
+          setSuccess(`Đã cập nhật tài khoản ${editName} thành công!${accountNote}`);
           setEditingUser(null);
           fetchUsers();
         } else {
@@ -185,6 +208,8 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
       }
     } catch (err: any) {
       setError('Lỗi kết nối khi cập nhật.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -229,6 +254,10 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
     setEditingUser(user);
     setEditName(user.name || '');
     setEditRole(user.role || 'user');
+    setEditEmail(user.email || '');
+    setEditUsername(user.username || '');
+    setEditPassword('');
+    setError('');
     setEditXp(user.xp || 0);
     setEditStreak(user.streak || 0);
     setVipDays(30);
@@ -612,6 +641,22 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                   />
                 </div>
 
+                <div>
+                  <label htmlFor="edit-email" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Email đăng nhập</label>
+                  <input id="edit-email" type="email" autoComplete="off" value={editEmail} onChange={e => setEditEmail(e.target.value)} required={!!editingUser.email} className="w-full px-3 py-2 border border-slate-100 rounded-xl text-sm bg-slate-50/50" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="edit-username" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Tên đăng nhập</label>
+                    <input id="edit-username" type="text" autoComplete="off" spellCheck={false} value={editUsername} onChange={e => setEditUsername(e.target.value)} className="w-full px-3 py-2 border border-slate-100 rounded-xl text-sm bg-slate-50/50" />
+                  </div>
+                  <div>
+                    <label htmlFor="edit-password" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Mật khẩu mới</label>
+                    <input id="edit-password" type="text" autoComplete="off" spellCheck={false} minLength={6} maxLength={128} placeholder="Để trống nếu giữ nguyên" value={editPassword} onChange={e => setEditPassword(e.target.value)} className="w-full px-3 py-2 border border-slate-100 rounded-xl text-sm bg-slate-50/50" />
+                  </div>
+                </div>
+                <p className="text-xs text-slate-500">Đổi email, tên đăng nhập hoặc mật khẩu: học viên nhận mail báo (đổi email thì gửi cả địa chỉ cũ và mới). Mail không ghi mật khẩu mới, bạn tự báo cho học viên.</p>
+
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Tích lũy EXP</label>
@@ -685,6 +730,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                     </div>
                   </div>
                 </div>
+                {error && <p role="alert" className="text-xs font-semibold text-rose-600">{error}</p>}
                 <div className="pt-2 flex gap-3">
                   <button
                     type="button"
@@ -695,9 +741,10 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 py-2.5 bg-slate-600 hover:bg-slate-500 text-white font-bold text-sm rounded-xl transition-colors cursor-pointer shadow-md shadow-slate-600/10"
+                    disabled={saving}
+                    className="flex-1 py-2.5 bg-slate-600 hover:bg-slate-500 text-white font-bold text-sm rounded-xl transition-colors cursor-pointer disabled:opacity-50 shadow-md shadow-slate-600/10"
                   >
-                    Cập nhật
+                    {saving ? 'Đang lưu…' : 'Cập nhật'}
                   </button>
                 </div>
               </form>

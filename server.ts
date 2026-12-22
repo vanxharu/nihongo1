@@ -21,6 +21,7 @@ import { getPlayerLevelInfo } from './src/utils/xpSystem';
 import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
 import { registerBilling } from './src/server/billing';
+import { registerAdminAccount } from './src/server/adminAccount';
 import { registerSupportChat, lastWebhookChatId } from './src/server/supportChat';
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
 import { teaseWordOfDay } from './src/data/mailWords';
@@ -3158,6 +3159,7 @@ app.get('/api/exchange-rate', async (_req, res) => {
 });
 
 registerBilling(app);
+registerAdminAccount(app);
 registerActivityFeed(app);
 registerAnnouncements(app);
 registerAnnouncementSchedules(app);
