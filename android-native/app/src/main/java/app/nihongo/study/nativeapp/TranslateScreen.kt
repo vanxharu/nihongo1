@@ -308,8 +308,9 @@ fun TranslateScreen(modifier: Modifier) {
                 }
             }
         }
-        if (history.isNotEmpty()) Card {
+        Card {
             Text("Lịch sử gần đây", fontWeight = FontWeight.Bold)
+            if (history.isEmpty()) Text("Các câu bạn đã dịch sẽ hiện ở đây kèm điểm.", color = Poko.muted, fontSize = 13.sp)
             var open by remember { mutableStateOf(-1L) }
             history.take(6).forEach { h ->
                 val at = h.str("at").toLongOrNull() ?: 0L
@@ -322,7 +323,7 @@ fun TranslateScreen(modifier: Modifier) {
                     }
                     if (open == at) {
                         Text("Bạn: ${h.str("answer")}", fontSize = 13.sp, style = TextStyle(localeList = if (toJa) JaLocale else androidx.compose.ui.text.intl.LocaleList.current))
-                        Text("Đáp án mẫu: ${if (toJa) h.str("ja") else h.str("vi")}", color = Poko.muted, fontSize = 13.sp,
+                        Text("Mẫu: ${if (toJa) h.str("ja") else h.str("vi")}", color = Poko.muted, fontSize = 13.sp,
                             style = TextStyle(localeList = if (toJa) JaLocale else androidx.compose.ui.text.intl.LocaleList.current))
                         Text(timeAgo(at), color = Poko.muted, fontSize = 11.sp)
                     }
