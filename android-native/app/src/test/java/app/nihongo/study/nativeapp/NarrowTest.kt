@@ -42,6 +42,11 @@ class NarrowTest {
 
     @Test fun conjugate() = paparazzi.snapshot { App { ConjugateMode(BASIC_VERBS, Modifier) } }
     @Test fun menu() = paparazzi.snapshot { App { MenuScreen(Modifier, {}, {}) } }
+    private val words by lazy { Json.parseToJsonElement(File("../../android/overlay/app/src/main/assets/words.json").readText()).jsonArray.take(10).map { Words.parse(it.jsonArray) } }
+    private val lessons by lazy { parseLessons(File("src/main/assets/data/tango-lessons.json").readText()) }
+    @Test fun quiz() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "quiz") } }
+    @Test fun cram() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "cram") } }
+    @Test fun dokkai() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "dokkai") } }
     @Test fun flashcard() {
         val words = Json.parseToJsonElement(File("../../android/overlay/app/src/main/assets/words.json").readText()).jsonArray.take(10).map { Words.parse(it.jsonArray) }
         paparazzi.snapshot { App { TangoDeck(words, parseLessons(File("src/main/assets/data/tango-lessons.json").readText()), Speech(LocalContext.current), Modifier, initialMode = "flashcard") } }

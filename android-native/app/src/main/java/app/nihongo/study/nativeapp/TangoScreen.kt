@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -198,7 +199,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
 
 @Composable
 private fun TangoChip(selected: Boolean, label: String, onClick: () -> Unit) =
-    FilterChip(selected, onClick, { Text(label) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+    FilterChip(selected, onClick, { Text(label, maxLines = 1, softWrap = false) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
 
 /** Lessons of a level grouped by chapter, with progress, like the web's lesson selector. */
 @Composable
@@ -296,9 +297,9 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
             if (mode != "cram" && mode != "sentence" && mode != "build") TextButton({ settings.viJp = !settings.viJp; settings.save() }, contentPadding = PaddingValues(6.dp)) {
                 Text(if (settings.viJp) "Việt→Nhật" else "Nhật→Việt", fontSize = 12.sp, maxLines = 1)
             }
-            TextButton({ index = 0 }, contentPadding = PaddingValues(6.dp)) { Text("↺", fontSize = 18.sp) }
-            TextButton({ shuffle = !shuffle; index = 0 }, contentPadding = PaddingValues(6.dp)) { Text("🔀", fontSize = 16.sp, color = if (shuffle) Poko.brandDeep else Poko.muted) }
-            TextButton({ options = !options }, contentPadding = PaddingValues(6.dp)) { Text("⚙", fontSize = 18.sp, color = if (options) Poko.brandDeep else Poko.muted) }
+            TextButton({ index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("↺", fontSize = 18.sp) }
+            TextButton({ shuffle = !shuffle; index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("🔀", fontSize = 16.sp, color = if (shuffle) Poko.brandDeep else Poko.muted) }
+            TextButton({ options = !options }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("⚙", fontSize = 18.sp, color = if (options) Poko.brandDeep else Poko.muted) }
         }
         androidx.compose.material3.LinearProgressIndicator({ (index + 1f) / order.size }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             color = Poko.brand, trackColor = Poko.line)
@@ -404,12 +405,12 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val pad = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-            OutlinedButton(prev, shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("‹") }
+            OutlinedButton(prev, Modifier.defaultMinSize(40.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("‹") }
             Button({ mark(false) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad,
                 colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("✗ Chưa thuộc", textAlign = TextAlign.Center) }
             Button({ mark(true) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))) { Text("✓ Đã thuộc", textAlign = TextAlign.Center) }
-            OutlinedButton(next, shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("›") }
+            OutlinedButton(next, Modifier.defaultMinSize(40.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("›") }
         }
         if (!flipped) TextButton({ speech.say(if (view == "example" && w.example.isNotEmpty()) w.example else w.word) }) { Text("🔊 Nghe") }
     }
@@ -454,6 +455,7 @@ private fun Feedback(ok: Boolean?, auto: Boolean, next: () -> Unit) {
 }
 
 /** Trắc nghiệm: Nghĩa / Cách đọc / Chữ Hán, in either direction, like the web. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Quiz(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, answer: (Boolean, String) -> Unit, next: () -> Unit, preset: String? = null) {
     var type by rememberSaveable { mutableStateOf("meaning") }
@@ -464,7 +466,7 @@ internal fun Quiz(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, an
     var picked by remember(w.id, type, s.viJp) { mutableStateOf(preset) }
     val right = value(w)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             listOf("meaning" to "Nghĩa", "reading" to "Cách đọc", "kanji" to "Chữ Hán").forEach { (id, l) -> TangoChip(type == id, l) { type = id } }
         }
         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -543,9 +545,9 @@ private fun Cram(w: Word, s: ModeSettings, speech: Speech, answer: (Boolean) -> 
         Text(w.meaning, color = Poko.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 12.dp))
         KanaField(text, { text = it; if (ok == false) ok = null }, !done, ok, "Cách đọc (gõ romaji hoặc kana)") { if (done) next() else check() }
         if (!done) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ shown = true; answer(false) }, shape = RoundedCornerShape(14.dp)) { Text("Xem đáp án") }
-            Button(check, Modifier.weight(1f), enabled = text.isNotBlank(), shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706))) { Text("Kiểm tra") }
+            OutlinedButton({ shown = true; answer(false) }, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(10.dp, 8.dp)) { Text("Xem đáp án", maxLines = 1, softWrap = false) }
+            Button(check, Modifier.weight(1f), enabled = text.isNotBlank(), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(10.dp, 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706))) { Text("Kiểm tra", maxLines = 1, softWrap = false) }
         }
         if (ok == false && !shown) Text("Chưa đúng, thử lại hoặc xem đáp án.", color = Poko.brandDeep, modifier = Modifier.padding(top = 8.dp))
         if (done) {
@@ -592,9 +594,9 @@ private fun Sentence(w: Word, speech: Speech, answer: (Boolean) -> Unit, next: (
             }
             Button(next, Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text("Từ tiếp") }
         } else Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ res = "shown"; answer(false) }, shape = RoundedCornerShape(14.dp)) { Text("Xem đáp án") }
-            Button(check, Modifier.weight(1f), enabled = text.isNotBlank(), shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706))) { Text("Kiểm tra") }
+            OutlinedButton({ res = "shown"; answer(false) }, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(10.dp, 8.dp)) { Text("Xem đáp án", maxLines = 1, softWrap = false) }
+            Button(check, Modifier.weight(1f), enabled = text.isNotBlank(), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(10.dp, 8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706))) { Text("Kiểm tra", maxLines = 1, softWrap = false) }
         }
         if (!done) TextButton(next) { Text("Bỏ qua", color = Poko.muted) }
     }
