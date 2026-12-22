@@ -16,8 +16,10 @@ android {
         applicationId = "app.nihongo.study.nativeapp"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Version = date (VN time) + build of the day: yy.MM.dd.NN, shown as v26.12.22.01. Change only versionName;
+        // versionCode is the same digits (26122201), so every later version installs over the earlier one.
+        versionName = "26.12.22.01"
+        versionCode = versionName!!.replace(".", "").toInt()
         buildConfigField("String", "SITE", "\"https://nihongojlpt.vercel.app\"")
         // Public Firebase web key of the site (sign-in goes through Firebase Auth's REST API, no Firebase SDK).
         val firebase = groovy.json.JsonSlurper().parse(rootProject.file("../firebase-applet-config.json")) as Map<*, *>

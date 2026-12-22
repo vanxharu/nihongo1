@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -69,5 +70,6 @@ fun MoreScreen(modifier: Modifier) {
                 if (s.screen == null) Text("Đang viết lại bản native · tạm mở trên web", color = Poko.muted, fontSize = 12.sp)
             }
         }
+        item { Text("PokoNihongo v${BuildConfig.VERSION_NAME}", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
     }
 }

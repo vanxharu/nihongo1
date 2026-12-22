@@ -63,13 +63,45 @@ class Session(private val context: Context) {
         reportLogin(token)
     }
 
+    /** Creates an account like the web's sign-up: Firebase account, display name, then the username on the site's profile. */
+    suspend fun register(username: String, displayName: String, email: String, password: String) = withContext(Dispatchers.IO) {
+        val user = username.trim().lowercase().replace(Regex("[^a-z0-9_]"), "")
+        val mail = email.trim()
+        when {
+            user.length < 3 -> throw AuthException("Tên đăng nhập cần ít nhất 3 ký tự (a-z, 0-9, _).")
+            !Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$").matches(mail) -> throw AuthException("Đây chưa phải email · vd: ten@example.com")
+            password.length < 6 -> throw AuthException("Mật khẩu cần ít nhất 6 ký tự.")
+        }
+        val key = BuildConfig.FIREBASE_KEY
+        val r = post("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$key",
+            buildJsonObject { put("email", mail); put("password", password); put("returnSecureToken", true) }.toString(), json = true)
+        val token = r["idToken"]?.jsonPrimitive?.content ?: throw AuthException(when ((r["error"] as? JsonObject)?.get("message")?.jsonPrimitive?.content.orEmpty().substringBefore(' ')) {
+            "EMAIL_EXISTS" -> "Email này đã có tài khoản. Hãy đăng nhập."
+            "INVALID_EMAIL" -> "Đây chưa phải email · vd: ten@example.com"
+            "WEAK_PASSWORD" -> "Mật khẩu cần ít nhất 6 ký tự."
+            "TOO_MANY_ATTEMPTS_TRY_LATER" -> "Thử quá nhiều lần. Đợi một lát rồi thử lại."
+            else -> "Không tạo được tài khoản. Thử lại sau."
+        })
+        val name = displayName.trim().ifEmpty { user }
+        val u = post("https://identitytoolkit.googleapis.com/v1/accounts:update?key=$key",
+            buildJsonObject { put("idToken", token); put("displayName", name); put("returnSecureToken", true) }.toString(), json = true)
+        save(u["idToken"]?.jsonPrimitive?.content ?: token, u["refreshToken"]?.jsonPrimitive?.content ?: r["refreshToken"]!!.jsonPrimitive.content,
+            u["expiresIn"]?.jsonPrimitive?.content ?: r["expiresIn"]?.jsonPrimitive?.content)
+        prefs.edit().putString("name", name).apply()
+        // Like the web, a taken username does not undo the account: the student still signs in with the email.
+        site("/api/user/profile", token, buildJsonObject { put("name", name); put("username", user) }.toString())
+        reportLogin(token)
+    }
+
     // Like the web: welcome mail on the first sign-in, warning on a new device. Never blocks signing in.
-    private fun reportLogin(token: String) = runCatching {
-        val c = URL("${BuildConfig.SITE}/api/user/login-event").openConnection() as HttpURLConnection
+    private fun reportLogin(token: String) = site("/api/user/login-event", token, "{}")
+
+    private fun site(path: String, token: String, body: String) = runCatching {
+        val c = URL(BuildConfig.SITE + path).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"; c.connectTimeout = 10_000; c.readTimeout = 10_000
-            c.setRequestProperty("Authorization", "Bearer $token"); c.doOutput = true
-            c.outputStream.close(); c.responseCode
+            c.setRequestProperty("Authorization", "Bearer $token"); c.setRequestProperty("Content-Type", "application/json")
+            c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) }; c.responseCode
         } finally { c.disconnect() }
     }
 

@@ -6,7 +6,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 
 | Section | Web route | Native | Notes |
 |---|---|---|---|
-| Đăng nhập | — | ✅ | email/username + password, Google (Credential Manager + Firebase signInWithIdp) |
+| Đăng nhập | — | ✅ | email/username + password, Google (Credential Manager + Firebase signInWithIdp), sign-up like the web (username, name, email, password) |
 | Hôm nay | `/` | 🟡 | word of the day; week strip, streak, challenges todo |
 | Từ vựng (Tango) | `/tango` | 🟡 | list, search, flashcards with SRS (vocabStatus) + EXP; other practice modes todo |
 | Ngữ pháp | `/bunpo` | 🟡 | levels, lessons, points with AI content; practice todo |
