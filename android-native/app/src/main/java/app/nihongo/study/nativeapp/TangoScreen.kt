@@ -77,7 +77,7 @@ internal val TANGO_LEVELS = listOf("N5", "N4", "N3")
 /** Practice modes, named and grouped like the web's Từ vựng page. */
 private val TANGO_MODES = listOf(
     "flashcard" to "Lật thẻ", "quiz" to "Trắc nghiệm", "dokkai" to "Đọc hiểu",
-    "cram" to "Gõ cách đọc", "sentence" to "Điền từ", "list" to "Danh sách",
+    "cram" to "Gõ cách đọc", "conjugate" to "Chia từ", "sentence" to "Điền từ", "build" to "Ghép câu", "list" to "Danh sách",
 )
 
 /** Per-mode display settings (web: VOCAB_MODE_DEFAULTS): hide what gives the answer away, show what helps. */
@@ -123,6 +123,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
     val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
     val profile = LocalProfile.current
     val status = profile.map("vocabStatus")
+    val verbs = rememberData(null, "data/verbs.json") { it.obj() }
     var level by rememberSaveable { mutableStateOf(prefs.getString("${key}_level", null)?.takeIf { it in levels } ?: levels.first()) }
     var mode by rememberSaveable { mutableStateOf(initialMode ?: prefs.getString("${key}_mode", null) ?: "flashcard") }
     var lessonId by rememberSaveable(level) { mutableStateOf(prefs.getString("${key}_lesson_$level", null)) }
@@ -188,6 +189,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
         key(session, mode) {
             when (mode) {
                 "list" -> WordList(deck, status, Modifier.weight(1f)) { startAt = it; mode = "flashcard"; session++ }
+                "conjugate" -> ConjugateMode(if (review) emptyList() else parseVerbs(verbs?.get(lesson?.id)), Modifier.weight(1f))
                 else -> Practice(mode, deck, startAt, deckName, onFinished, speech, prefs, Modifier.weight(1f))
             }
         }
@@ -290,7 +292,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${index + 1} / ${order.size}", color = Poko.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            if (mode != "cram" && mode != "sentence") TextButton({ settings.viJp = !settings.viJp; settings.save() }) {
+            if (mode != "cram" && mode != "sentence" && mode != "build") TextButton({ settings.viJp = !settings.viJp; settings.save() }) {
                 Text(if (settings.viJp) "Việt → Nhật" else "Nhật → Việt", fontSize = 13.sp)
             }
             TextButton({ index = 0 }) { Text("↺", fontSize = 18.sp) }
@@ -315,6 +317,8 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
                         profile.setStatus("vocabStatus", w.id, Srs.review(profile.map("vocabStatus")[w.id] as? JsonObject, ok))
                         if (ok) profile.earnXp(20)
                     }, next)
+                    // Web: Ghép câu gives 25 EXP when the pieces make the example sentence.
+                    "build" -> BuildSentence(w, speech, { if (it) profile.earnXp(25) }, next)
                     else -> Sentence(w, speech, {}, next)
                 }
             }
@@ -580,5 +584,57 @@ private fun Sentence(w: Word, speech: Speech, answer: (Boolean) -> Unit, next: (
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706))) { Text("Kiểm tra") }
         }
         if (!done) TextButton(next) { Text("Bỏ qua", color = Poko.muted) }
+    }
+}
+
+/** The web's splitJapaneseSentence: pieces end after a particle or punctuation; short sentences are cut in three. */
+internal fun splitSentence(sentence: String): List<String> {
+    val clean = sentence.trim()
+    var parts = clean.split(Regex("(?<=は|が|を|に|で|と|も|から|まで|、|。)")).map { it.trim() }.filter { it.isNotEmpty() }
+    if (parts.size < 2) parts = clean.chunked(maxOf(3, (clean.length + 2) / 3))
+    return parts
+}
+
+private fun bare(s: String) = s.replace(Regex("[、。！？\\s]"), "")
+
+/** Ghép câu: listen to the example sentence and put its shuffled pieces back in order. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun BuildSentence(w: Word, speech: Speech, onResult: (Boolean) -> Unit, next: () -> Unit) {
+    val chips = remember(w.id) { splitSentence(w.example).shuffled() }
+    var picked by remember(w.id) { mutableStateOf(listOf<Int>()) }
+    var result by remember(w.id) { mutableStateOf<Boolean?>(null) }
+    val ja = TextStyle(localeList = JaLocale)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Nghe rồi ghép các mảnh thành câu ví dụ hoàn chỉnh", color = Poko.muted, fontSize = 13.sp)
+        Button({ speech.say(w.example) }, colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text("🔊 Nghe câu") }
+        Text(w.exampleVi, fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(picked.joinToString("") { chips[it] }.ifEmpty { "…" }, style = ja, fontSize = 20.sp,
+            modifier = Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(14.dp))
+                .border(2.dp, when (result) { true -> Color(0xFF0F9F8F); false -> Color(0xFFDC2626); null -> Poko.line }, RoundedCornerShape(14.dp)).padding(14.dp))
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            chips.forEachIndexed { i, c ->
+                val used = i in picked
+                Text("${i + 1}. $c", style = ja, fontSize = 17.sp, color = if (used) Poko.muted else Poko.ink,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(if (used) Poko.line else Poko.card)
+                        .clickable(enabled = !used && result == null) {
+                            picked = picked + i
+                            if (picked.size == chips.size) {
+                                val ok = bare(picked.joinToString("") { chips[it] }) == bare(w.example)
+                                result = ok; onResult(ok)
+                            }
+                        }.padding(horizontal = 12.dp, vertical = 10.dp))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (result == null && picked.isNotEmpty()) TextButton({ picked = picked.dropLast(1) }) { Text("⌫ Bỏ mảnh cuối") }
+            if (result == false) TextButton({ picked = emptyList(); result = null }) { Text("Làm lại") }
+        }
+        result?.let { ok ->
+            Text(if (ok) "✓ Tuyệt vời! +25 EXP" else "✗ Chưa đúng", color = if (ok) Color(0xFF0F9F8F) else Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+            if (!ok) RubyText(w.exampleRuby, size = 17.sp)
+            Button(next, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Câu tiếp ›") }
+        }
     }
 }

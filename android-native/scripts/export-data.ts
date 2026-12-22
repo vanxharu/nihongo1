@@ -190,3 +190,21 @@ import { generateVietToJapExercises, generateOrderingExercises } from '../../src
   }
   write('grammar-practice.json', practice);
 }
+
+// Chia từ: động từ của từng bài Từ vựng (như verbsFromItems của web), [kanji, kana, nhóm, nghĩa].
+import { verbsFromItems } from '../../src/data/verbConjugation';
+import { TANGO_N5_VOCABULARY } from '../../src/data/tangoN5Vocab';
+import { TANGO_N4_VOCABULARY } from '../../src/data/tangoN4Vocab';
+import { TANGO_N3_VOCABULARY } from '../../src/data/tangoN3Vocab';
+{
+  const byLesson = new Map<string, any[]>();
+  for (const v of [...TANGO_N5_VOCABULARY, ...TANGO_N4_VOCABULARY, ...TANGO_N3_VOCABULARY] as any[]) {
+    if (v.lessonId) byLesson.set(v.lessonId, [...(byLesson.get(v.lessonId) || []), v]);
+  }
+  const verbs: Record<string, unknown[]> = {};
+  for (const [id, items] of byLesson) {
+    const list = verbsFromItems(items).map((x) => [x.kanji, x.kana, x.g, x.vi]);
+    if (list.length) verbs[id] = list;
+  }
+  write('verbs.json', verbs);
+}
