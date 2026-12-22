@@ -94,6 +94,7 @@ internal object ExamSrs {
         for (q in qs) {
             val k = key(exam, q)
             val prev = m[k].obj()
+            if (answers[q.id] == null) continue // web: a blank is not a wrong answer
             if (answers[q.id] != q.correct) m[k] = Srs.review(prev, false, now)
             else if (prev != null) { val next = Srs.review(prev, true, now); if ((next.int("repetitions") ?: 0) >= 4) m.remove(k) else m[k] = next }
         }

@@ -63,6 +63,10 @@ class ExamSrsTest {
         repeat(4) { m = ExamSrs.update(m, review, review.questions, mapOf("e1|1" to 0), now = t); t += 400 * day }
         assertTrue(m.isEmpty())
     }
+
+    @Test fun blanksAreNotWrong() {
+        assertTrue(ExamSrs.update(JsonObject(emptyMap()), exam, exam.questions, emptyMap()).isEmpty())
+    }
 }
 
 class LeaderboardRewardTest {
