@@ -7,6 +7,7 @@ import { notifyAdmin } from './telegram';
 import { applyAuto, onAnnouncementDeleted } from './announcementAuto';
 import { onMaintenanceAnnouncementDeleted } from './maintenance';
 import { unlinkChallengeAnnouncement } from './challenges';
+import { pushNotification } from './userNotifications';
 import { cleanAuto, hasAuto } from '../data/announcementAuto';
 import {
   type Announcement, type AnnouncementComment, type AnnouncementSettings, type ReactionId,
@@ -41,7 +42,8 @@ const toAnn = (d: any): Announcement => {
 };
 const toComment = (d: any, me?: string): AnnouncementComment => {
   const v = d.data() || {};
-  return { id: d.id, name: String(v.name || 'Học viên'), ...(v.avatar && { avatar: String(v.avatar) }), text: String(v.text || ''), at: Number(v.at) || 0, ...(v.isAdmin && { isAdmin: true }), ...(me && v.uid === me && { mine: true }) };
+  return { id: d.id, name: String(v.name || 'Học viên'), ...(v.avatar && { avatar: String(v.avatar) }), text: String(v.text || ''), at: Number(v.at) || 0, ...(v.isAdmin && { isAdmin: true }),
+    ...(v.parentId && { parentId: String(v.parentId) }), ...(v.replyToId && { replyToId: String(v.replyToId), replyToName: String(v.replyToName || '') }), ...(me && v.uid === me && { mine: true }) };
 };
 
 /** Học viên thấy số cảm xúc đã cộng phần admin thêm, không thấy riêng phần thêm. */
@@ -70,6 +72,23 @@ export const dropAnnouncementCache = dropCache;
 
 /** Chỉ giữ ảnh đại diện dạng link ngắn; ảnh base64 trong hồ sơ rất nặng, không chép vào từng bình luận. */
 const shortAvatar = (a: unknown) => { const s = String(a || ''); return s.length <= 500 && /^(https:\/\/|\/avatars\/)/.test(s) ? s : ''; };
+/** Ảnh đại diện lưu kèm bình luận: link ngắn hoặc emoji; ảnh tải lên (data URL) của admin trỏ tới /api/announcements/avatar/:uid. */
+const commentAvatar = (u: any) => {
+  const a = String(u?.avatar || '').trim();
+  if (u?.role === 'admin' && a.startsWith('data:image/')) return `/api/announcements/avatar/${encodeURIComponent(u.uid)}`;
+  return shortAvatar(a) || (a.length <= 6 ? a : '');
+};
+const users = () => firebaseDb().collection('app_users');
+const profileCache = new Map<string, { at: number; value: { name: string; avatar: string } | null }>();
+/** Tên + ảnh hiện tại của admin (nhớ 5 phút). Không phải admin nữa thì null (giữ tên đã lưu). */
+async function adminProfile(uid: string) {
+  const hit = profileCache.get(uid);
+  if (hit && Date.now() - hit.at < 300_000) return hit.value;
+  const u = (await users().doc(uid).get().catch(() => null))?.data();
+  const value = u && u.role === 'admin' ? { name: displayName(u), avatar: commentAvatar({ ...u, uid }) } : null;
+  profileCache.set(uid, { at: Date.now(), value });
+  return value;
+}
 const displayName = (u: any) => cleanText(u?.name || String(u?.email || '').split('@')[0] || 'Học viên', 60) || 'Học viên';
 
 /** Đọc nội dung thông báo admin gửi lên. Lỗi → chuỗi báo lỗi. */
@@ -142,7 +161,17 @@ export function registerAnnouncements(app: Express) {
       const token = await verifiedToken(req);
       const snap = await anns().doc(String(req.params.id)).collection('comments').orderBy('at', 'desc').limit(COMMENT_LIMIT).get();
       res.set('Cache-Control', 'no-store');
-      res.json({ success: true, comments: snap.docs.map(d => toComment(d, token?.uid)).reverse() });
+      const comments = snap.docs.map(d => toComment(d, token?.uid)).reverse();
+      // Bình luận của admin luôn hiện tên + ảnh hiện tại (cả bình luận cũ từng lưu tên "Poko (Admin)").
+      const adminUids = [...new Set(snap.docs.filter(d => d.data()?.isAdmin && d.data()?.uid).map(d => String(d.data().uid)))];
+      if (adminUids.length) {
+        const live = new Map((await Promise.all(adminUids.map(adminProfile))).map((p, i) => [adminUids[i], p]));
+        snap.docs.forEach(d => {
+          const p = live.get(String(d.data()?.uid || '')), c = comments.find(x => x.id === d.id);
+          if (p && c) { c.name = p.name; if (p.avatar) c.avatar = p.avatar; else delete c.avatar; }
+        });
+      }
+      res.json({ success: true, comments });
     } catch (e) { console.error('[announcements comments]', e); fail(res, 503, 'Không tải được bình luận.'); }
   });
 
@@ -158,7 +187,13 @@ export function registerAnnouncements(app: Express) {
       const ref = anns().doc(id);
       const doc = await ref.get();
       if (!doc.exists) return fail(res, 404, 'Thông báo không còn nữa.');
-      const row = { uid: u.uid, name: isAdmin ? 'Poko (Admin)' : displayName(u), avatar: shortAvatar(u.avatar), text, at: Date.now(), isAdmin };
+      // Trả lời: gắn vào bình luận gốc (một tầng như Facebook), nhớ người được trả lời để báo cho họ.
+      const replyId = typeof req.body?.replyTo === 'string' ? req.body.replyTo.slice(0, 128) : '';
+      const parent = replyId ? await ref.collection('comments').doc(replyId).get() : null;
+      if (replyId && !parent?.exists) return fail(res, 404, 'Bình luận bạn trả lời không còn nữa.');
+      const pv = parent?.data() || {};
+      const reply = parent ? { parentId: String(pv.parentId || parent.id), replyToId: parent.id, replyToUid: String(pv.uid || ''), replyToName: String(pv.name || 'Học viên') } : {};
+      const row = { uid: u.uid, name: displayName(u), avatar: commentAvatar(u), text, at: Date.now(), isAdmin, ...reply };
       const cRef = ref.collection('comments').doc();
       const batch = firebaseDb().batch();
       batch.set(cRef, row);
@@ -168,8 +203,25 @@ export function registerAnnouncements(app: Express) {
       if (s.notifyComments && !isAdmin) {
         void notifyAdmin('💬 Bình luận mới ở thông báo', { 'Thông báo': toAnn(doc).title, 'Học viên': row.name, Email: u.email || '', 'Nội dung': text.slice(0, 500) }, { 'Xoá / trả lời': 'Quản trị → Thông báo' }).catch(() => {});
       }
+      if ('replyToUid' in reply && reply.replyToUid && reply.replyToUid !== u.uid) {
+        void pushNotification(reply.replyToUid, {
+          type: 'comment_reply', annId: id, annTitle: toAnn(doc).title, commentId: cRef.id,
+          fromName: row.name, ...(row.avatar && { fromAvatar: row.avatar }), ...(isAdmin && { fromAdmin: true }), text: text.slice(0, 200), at: row.at,
+        });
+      }
       res.json({ success: true, comment: toComment({ id: cRef.id, data: () => row }, u.uid) });
     } catch (e) { console.error('[announcements comment]', e); fail(res, 503, 'Không gửi được bình luận.'); }
+  });
+
+  // Ảnh tải lên của admin trong bình luận (chỉ trả về ảnh của tài khoản admin).
+  app.get('/api/announcements/avatar/:uid', async (req, res) => {
+    const u = (await users().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
+    const m = u?.role === 'admin' && typeof u.avatar === 'string' ? /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(u.avatar) : null;
+    if (!m) return res.status(404).end();
+    res.setHeader('Content-Type', m[1]);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.end(Buffer.from(m[2], 'base64'));
   });
 
   // Người viết hoặc admin xoá bình luận.

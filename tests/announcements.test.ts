@@ -79,3 +79,11 @@ test('splitBoost chia đủ tổng, nhiều Thích nhất', async () => {
   assert.equal(reactionTotal(splitBoost(1e9)), 100_000);
   assert.deepEqual(addCounts({ like: 1 }, { like: 2, love: 1 }), { like: 3, love: 1 });
 });
+
+test('excerpt đóng **đậm** bị cắt giữa chừng', async () => {
+  const { excerpt } = await import('../src/data/announcements');
+  assert.equal(excerpt('Kết thúc lúc **23:59 17/12/2026** nhé', 22), 'Kết thúc lúc **23:59 1**…');
+  assert.equal(excerpt('abc **đậm** xyz', 8), 'abc **đậ**…');
+  assert.equal(excerpt('abc **đậm** xyz', 6), 'abc…');
+  assert.equal(excerpt('abc **đậm** xyz', 11), 'abc **đậm**…');
+});
