@@ -466,10 +466,13 @@ private fun OptionButtons(opts: List<String>, right: String, picked: String?, ja
 @Composable
 private fun Feedback(ok: Boolean?, auto: Boolean, next: () -> Unit) {
     if (ok == null) return
-    LaunchedEffect(ok) { if (ok && auto) { delay(900); next() } }
+    // web: with Tự chuyển câu on, any answer (right, wrong or given up) moves on after 1.5 s.
+    LaunchedEffect(ok) { if (auto) { delay(1500); next() } }
     Text(if (ok) "🎉 Chính xác!" else "😅 Chưa đúng, xem đáp án bên dưới.", color = if (ok) Poko.success else Poko.brandDeep,
         fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-    Button(next, Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text("Câu tiếp") }
+    Button(next, Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C975))) {
+        Text(if (auto) "⏳ Tự chuyển sau 1.5s... hoặc Bấm Tiếp tục ›" else "Tiếp tục ›", fontWeight = FontWeight.Bold)
+    }
 }
 
 /** Trắc nghiệm: Nghĩa / Cách đọc / Chữ Hán, in either direction, like the web. */
