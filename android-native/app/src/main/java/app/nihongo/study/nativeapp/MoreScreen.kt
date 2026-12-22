@@ -41,7 +41,7 @@ private const val MINE = "Của tôi"
 
 /** Same entries, names and order as the web's menu (sidebar and phone menu sheet), plus the app-only tools. */
 val SECTIONS = listOf(
-    AppSection("games", "Trò chơi", "Học mà chơi", PRACTICE) { GamesPlaceholder(it) },
+    AppSection("games", "Trò chơi", "Học mà chơi", PRACTICE) { GamesScreen(it) },
     AppSection("jlpt", "Luyện thi JLPT", "Đề thi thật, chấm điểm", PRACTICE) { ExamScreen(it) },
     AppSection("dictation", "Nghe chép", "Nghe & điền từ", PRACTICE) { DictationScreen(it) },
     AppSection("translate", "Dịch câu", "AI chấm bài dịch", PRACTICE) { TranslateScreen(it) },
@@ -60,9 +60,6 @@ val SECTIONS = listOf(
     AppSection("profile", "Tài khoản · Cài đặt", "Hồ sơ, mật khẩu, thông báo", MINE) { AccountScreen(it) },
     AppSection("admin", "Quản trị", "Cài đặt hệ thống", MINE) { AdminScreen(it) },
 )
-
-@Composable
-private fun GamesPlaceholder(modifier: Modifier) = Text("Trò chơi sắp có trong bản tới.", color = Poko.muted, modifier = modifier.padding(24.dp))
 
 /** Web player level: level k+1 once 50k² + 50k EXP is reached. */
 internal fun playerLevel(xp: Int): Int = maxOf(1, ((Math.sqrt(1 + maxOf(0, xp) / 12.5) - 1) / 2).toInt() + 1)
