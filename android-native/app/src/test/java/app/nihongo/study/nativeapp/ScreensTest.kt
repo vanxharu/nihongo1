@@ -65,4 +65,12 @@ class ScreensTest {
           {"id":"b","kanji":"日本語","furigana":"にほんご","meaning":"Tiếng Nhật","level":"N5","notebookId":"default_news","mastered":true}]""").jsonArray.map { it as JsonObject }
         paparazzi.snapshot { App { NotebookList(words, Modifier, {}, {}) } }
     }
+
+    @Test fun translateGrade() {
+        val g = Json.parseToJsonElement("""{"score":72,"verdict":"Đúng ý chính, sai trợ từ.","corrected":"友達と約束があります。","reference":"友達と約束があります。",
+          "referenceReading":"ともだちとやくそくがあります。","criteria":{"meaning":90,"grammar":60,"vocab":80,"natural":65},
+          "errors":[{"wrong":"友達に","fix":"友達と","why":"Hẹn VỚI ai dùng と.","type":"Trợ từ"}],
+          "keywords":[{"word":"約束","reading":"やくそく","meaning":"cuộc hẹn"}],"tip":"約束がある = có hẹn."}""") as JsonObject
+        paparazzi.snapshot { App { Card { GradeView(g, "友達に約束があります。", true) } } }
+    }
 }

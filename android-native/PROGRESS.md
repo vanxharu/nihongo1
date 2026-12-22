@@ -15,7 +15,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Chợ | `/cho` | ⬜ | |
 | Shadowing | `/shadowing` | ⬜ | |
 | Nghe chép | `/nghe-chep` | ⬜ | |
-| Luyện dịch | `/luyen-dich` | ⬜ | |
+| Luyện dịch | `/luyen-dich` | 🟡 | N5–N3 example sentences + AI topic sentences, AI grading, sentenceSrs, free 10/day; N2/N1/Công sở decks and history list todo |
 | Kính ngữ | `/kinh-ngu` | 🟡 | deck (SRS), theory, verb table, situations, furigana, Vi toggle; AI assistant + VIP limit todo |
 | JLPT | `/jlpt` | 🟡 | library (bundled + /api/custom-exams), practice / timed test, audio, images, results → dailyTestResults + EXP; SRS of wrong answers, PDF booklet, AI exam builder todo |
 | Đọc hiểu | `/doc-hieu` | ⬜ | |

@@ -47,6 +47,16 @@ class Profile(context: Context, private val api: Api) {
     val coins get() = user.int("coins") ?: 0
     val name get() = user.str("name")
 
+    /** Same rule as the web's hasVipAccess: admin, or isVip and not past vipUntil (no date = forever). */
+    val vip get() = user.str("role") == "admin" || user.str("isVip") == "true" &&
+        user.str("vipUntil").let { it.isEmpty() || (Srs.parseIso(it) ?: 0L) > System.currentTimeMillis() }
+
+    /** Free users get FREE_PER_DAY AI uses per feature per (VN) day, counted on this device like the web. */
+    fun freeLocked(feature: String) = !vip && freeUsed(feature) >= FREE_PER_DAY
+    fun useFree(feature: String) { if (!vip) prefs.edit().putString("free_$feature", "${vnDate()}:${freeUsed(feature) + 1}").apply() }
+    private fun freeUsed(feature: String) = prefs.getString("free_$feature", null)?.split(":")
+        ?.takeIf { it.size == 2 && it[0] == vnDate() }?.get(1)?.toIntOrNull() ?: 0
+
     /** Status maps may be stored as JSON text by the server. */
     fun map(key: String): JsonObject = when (val v = user[key]) {
         is JsonObject -> v
@@ -121,6 +131,7 @@ class Profile(context: Context, private val api: Api) {
     }
 
     companion object {
+        const val FREE_PER_DAY = 10
         fun vnDate(date: Date = Date()): String = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             .apply { timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh") }.format(date)
     }
@@ -157,5 +168,5 @@ object Srs {
 
     fun now(): String = iso(Date())
     private fun iso(d: Date) = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(d)
-    private fun parseIso(s: String): Long? = runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(s)?.time }.getOrNull()
+    fun parseIso(s: String): Long? = runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(s)?.time }.getOrNull()
 }

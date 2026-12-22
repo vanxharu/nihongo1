@@ -1,0 +1,27 @@
+package app.nihongo.study.nativeapp
+
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SentenceSrsTest {
+    private val s = Sentence("友達と約束があります。", "Tôi có hẹn với bạn.", "w1")
+
+    @Test fun failedSentenceIsDueTomorrowAndQueuedFirst() {
+        val map = SentenceSrs.record(JsonObject(emptyMap()), s, 40, "N4")
+        assertEquals("N4", map["w1"].obj().str("level"))
+        assertEquals(1, map["w1"].obj()?.get("srs").obj().int("interval"))
+        val tomorrow = System.currentTimeMillis() + 2 * 86_400_000L
+        assertTrue(Srs.isDue(map["w1"].obj()?.get("srs").obj(), tomorrow))
+        assertEquals(0, SentenceSrs.due(map, "N4").size) // not due yet today
+    }
+
+    @Test fun aiSentencesKeyByText() = assertEquals("ai:こんにちは", Sentence("こんにちは", "Xin chào").key)
+
+    @Test fun keepsAtMost500() {
+        var map = JsonObject(emptyMap())
+        repeat(501) { map = SentenceSrs.record(map, Sentence("$it", "$it", "w$it"), 90, "N5") }
+        assertEquals(500, map.size)
+    }
+}

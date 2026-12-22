@@ -30,7 +30,7 @@ val SECTIONS = listOf(
     AppSection("jlpt", "Đề thi JLPT", "/jlpt") { ExamScreen(it) },
     AppSection("dictation", "Nghe chép", "/nghe-chep", null),
     AppSection("shadowing", "Shadowing", "/shadowing", null),
-    AppSection("translate", "Luyện dịch", "/luyen-dich", null),
+    AppSection("translate", "Luyện dịch", "/luyen-dich") { TranslateScreen(it) },
     AppSection("handwriting", "Luyện viết", "/luyen-viet", null),
     AppSection("chat", "Chat AI", "/chat-ai", null),
     AppSection("dictionary", "Từ điển", "/tu-dien") { DictionaryScreen(it) },

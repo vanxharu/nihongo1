@@ -1,0 +1,274 @@
+package app.nihongo.study.nativeapp
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/** A sentence to translate; [wordId] ties a deck sentence to its word (the web's sentenceKey). */
+data class Sentence(val ja: String, val vi: String, val wordId: String? = null, val reading: String = "",
+                    val context: String = "", val topic: String = "", val grammar: String = "", val ai: Boolean = false) {
+    val key get() = wordId ?: "ai:$ja"
+}
+
+/** Web's src/utils/dailyReview.ts: sentence SRS kept in the profile's sentenceSrs, at most 500 records. */
+object SentenceSrs {
+    const val PASS = 70
+    private const val MAX = 500
+
+    fun record(map: JsonObject, s: Sentence, score: Int, level: String): JsonObject {
+        val rec = JsonObject(buildMap {
+            put("ja", JsonPrimitive(s.ja)); put("vi", JsonPrimitive(s.vi)); s.wordId?.let { put("wordId", JsonPrimitive(it)) }
+            put("level", JsonPrimitive(level)); put("srs", Srs.review(map[s.key].obj()?.get("srs").obj(), score >= PASS))
+        })
+        val next = map + (s.key to rec)
+        if (next.size <= MAX) return JsonObject(next)
+        // Drop the longest-known sentences first, as the web does.
+        val drop = next.entries.sortedByDescending { it.value.obj()?.get("srs").obj().int("interval") ?: 0 }.take(next.size - MAX).map { it.key }.toSet()
+        return JsonObject(next - drop)
+    }
+
+    fun due(map: JsonObject, level: String) = map.values.mapNotNull { it.obj() }
+        .filter { it.str("level") == level && Srs.isDue(it["srs"].obj()) }
+        .map { Sentence(it.str("ja"), it.str("vi"), it.str("wordId").ifEmpty { null }) }
+
+    /** Due sentences of the level first, then every example of the deck in random order. */
+    fun queue(deck: List<Word>, map: JsonObject, level: String): List<Sentence> {
+        val due = due(map, level)
+        val dueKeys = due.map { it.key }.toSet()
+        return due + deck.filter { it.level == level && it.example.isNotEmpty() && it.exampleVi.isNotEmpty() && it.example != it.word && it.id !in dueKeys }
+            .shuffled().map { Sentence(it.example, it.exampleVi, it.id) }
+    }
+}
+
+private val TOPICS = listOf("daily" to "Đời sống", "food" to "Ăn uống", "shopping" to "Mua sắm", "travel" to "Đi lại & du lịch",
+    "school" to "Trường học", "work" to "Công việc", "health" to "Sức khoẻ", "friends" to "Bạn bè & gia đình", "weather" to "Thời tiết & mùa")
+
+private fun prefs(c: Context) = c.getSharedPreferences("translate", Context.MODE_PRIVATE)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TranslateScreen(modifier: Modifier) {
+    val api = LocalApi.current
+    val profile = LocalProfile.current
+    val speech = LocalSpeech.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f))
+    var level by rememberSaveable { mutableStateOf(profile.user.str("targetLevel").takeIf { it in listOf("N5", "N4", "N3") } ?: "N5") }
+    var jaToVi by rememberSaveable { mutableStateOf(prefs(context).getBoolean("jaToVi", false)) }
+    var aiSource by rememberSaveable { mutableStateOf(prefs(context).getBoolean("ai", false)) }
+    var topic by rememberSaveable { mutableStateOf(prefs(context).getString("topic", "")!!) }
+    var deck by remember { mutableStateOf<List<Word>>(emptyList()) }
+    LaunchedEffect(Unit) { deck = Words.load(context, "words.json") }
+    val map = profile.map("sentenceSrs")
+    // The queue is fixed per deck/level so grading does not reshuffle the sentence being worked on.
+    val queue = remember(deck, level) { SentenceSrs.queue(deck, map, level) }
+    var pos by remember(queue) { mutableIntStateOf(0) }
+    var sentence by remember { mutableStateOf<Sentence?>(null) }
+    var answer by remember { mutableStateOf("") }
+    var grade by remember { mutableStateOf<JsonObject?>(null) }
+    var revealed by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var locked by remember { mutableStateOf(profile.freeLocked("translate")) }
+    val reset = { answer = ""; grade = null; revealed = false; error = null }
+
+    fun loadAi() {
+        reset(); busy = "load"
+        scope.launch {
+            val word = if (topic.isEmpty()) queue.getOrNull((Math.random() * queue.size).toInt())?.wordId?.let { id -> deck.firstOrNull { it.id == id } } else null
+            val body = JsonObject(buildMap {
+                put("level", JsonPrimitive(level)); if (topic.isNotEmpty()) put("topic", JsonPrimitive(topic))
+                word?.let { put("word", JsonObject(mapOf("word" to JsonPrimitive(it.word), "reading" to JsonPrimitive(it.reading), "meaning" to JsonPrimitive(it.meaning)))) }
+            })
+            runCatching { Json.parseToJsonElement(api.post("/api/ai/translate-sentence", body.toString())).obj() }
+                .onSuccess { s -> sentence = Sentence(s.str("ja"), s.str("vi"), null, s.str("reading"), s.str("context"), s.str("topic"),
+                    s?.get("grammar").obj().let { g -> listOf(g.str("pattern"), g.str("meaning")).filter { it.isNotEmpty() }.joinToString(" · ") }, ai = true) }
+                .onFailure { error = it.message ?: "AI đang bận, thử lại sau." }
+            busy = ""
+        }
+    }
+    LaunchedEffect(queue, aiSource, topic) {
+        reset(); pos = 0
+        if (!aiSource) sentence = queue.firstOrNull() else if (deck.isNotEmpty()) loadAi()
+    }
+    fun next() { if (aiSource) loadAi() else { reset(); pos++; sentence = queue.getOrNull(pos % queue.size.coerceAtLeast(1)) } }
+    fun submit() {
+        val s = sentence ?: return
+        if (answer.isBlank() || busy.isNotEmpty()) return
+        busy = "grade"; error = null
+        scope.launch {
+            val body = JsonObject(mapOf("dir" to JsonPrimitive(if (jaToVi) "ja-vi" else "vi-ja"), "level" to JsonPrimitive(level),
+                "source" to JsonPrimitive(if (jaToVi) s.ja else s.vi), "reference" to JsonPrimitive(if (jaToVi) s.vi else s.ja), "answer" to JsonPrimitive(answer.trim())))
+            runCatching { Json.parseToJsonElement(api.post("/api/ai/translate-grade", body.toString())).obj()!! }
+                .onSuccess { g ->
+                    grade = g
+                    profile.setField("sentenceSrs", SentenceSrs.record(map, s, g.int("score") ?: 0, level))
+                    profile.useFree("translate"); locked = profile.freeLocked("translate")
+                }
+                .onFailure { error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "AI đang bận, thử lại sau." }
+            busy = ""
+        }
+    }
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("N5", "N4", "N3").forEach { l -> FilterChip(level == l, { level = l }, { Text(l) }, colors = chip) }
+            FilterChip(true, { jaToVi = !jaToVi; prefs(context).edit().putBoolean("jaToVi", jaToVi).apply(); reset() },
+                { Text(if (jaToVi) "Nhật → Việt" else "Việt → Nhật") }, colors = chip)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!aiSource, { aiSource = false; prefs(context).edit().putBoolean("ai", false).apply() }, { Text("Câu mẫu") }, colors = chip)
+            FilterChip(aiSource, { aiSource = true; prefs(context).edit().putBoolean("ai", true).apply() }, { Text("AI theo chủ đề") }, colors = chip)
+        }
+        if (aiSource) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (listOf("" to "Theo từ đang học") + TOPICS).forEach { (id, label) ->
+                FilterChip(topic == id, { topic = id; prefs(context).edit().putString("topic", id).apply() }, { Text(label) }, colors = chip)
+            }
+        }
+        Text("Đến hạn ôn ${SentenceSrs.due(map, level).size} câu", color = Poko.muted, fontSize = 12.sp)
+        val s = sentence
+        when {
+            locked && grade == null -> VipLimit("Luyện dịch")
+            busy == "load" || deck.isEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(color = Poko.brand); Text("  AI đang soạn câu…", color = Poko.muted)
+            }
+            s == null -> Text(error ?: "Bộ từ này chưa có câu mẫu.", color = Poko.muted)
+            else -> Card {
+                val tags = listOfNotNull(if (s.ai) "Câu AI" + if (s.topic.isNotEmpty()) " · ${s.topic}" else "" else "Câu mẫu $level")
+                Text(tags.joinToString(), color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (s.context.isNotEmpty()) Text(s.context, color = Poko.muted, fontSize = 13.sp)
+                Text(if (jaToVi) s.ja else s.vi, fontSize = 20.sp, lineHeight = 28.sp, style = TextStyle(localeList = if (jaToVi) JaLocale else androidx.compose.ui.text.intl.LocaleList.current),
+                    modifier = Modifier.padding(vertical = 8.dp))
+                if (jaToVi) TextButton({ speech.say(s.ja) }) { Text("🔊 Nghe câu") }
+                if (grade == null && !revealed) {
+                    OutlinedTextField(answer, { answer = it }, minLines = 3, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+                        placeholder = { Text(if (jaToVi) "Dịch sang tiếng Việt…" else "Viết câu tiếng Nhật…") })
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                        Button(::submit, enabled = busy.isEmpty() && answer.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) {
+                            Text(if (busy == "grade") "Đang chấm…" else "Chấm điểm")
+                        }
+                        // Showing the answer counts as a miss: the sentence comes back tomorrow, without spending an AI use.
+                        OutlinedButton({ revealed = true; profile.setField("sentenceSrs", SentenceSrs.record(map, s, 0, level)) }) { Text("Xem đáp án") }
+                        TextButton(::next) { Text("Bỏ qua") }
+                    }
+                } else {
+                    grade?.let { GradeView(it, answer.trim(), !jaToVi) } ?: Column {
+                        Text("Đáp án", color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(if (jaToVi) s.vi else s.ja, fontSize = 18.sp, style = TextStyle(localeList = JaLocale))
+                        if (!jaToVi && s.reading.isNotEmpty()) Text(s.reading, color = Poko.muted, fontSize = 13.sp, style = TextStyle(localeList = JaLocale))
+                        Text("Câu này sẽ quay lại trong phần ôn ngày mai.", color = Poko.muted, fontSize = 13.sp)
+                    }
+                    Row(Modifier.padding(top = 8.dp)) {
+                        TextButton(reset) { Text("Làm lại câu này") }
+                        Button(::next, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Câu tiếp ›") }
+                    }
+                }
+                if (s.grammar.isNotEmpty() && (grade != null || revealed)) Text("Ngữ pháp: ${s.grammar}", color = Poko.muted, fontSize = 13.sp)
+                error?.let { Text(it, color = Poko.brandDeep, modifier = Modifier.padding(top = 6.dp)) }
+            }
+        }
+    }
+}
+
+private fun scoreColor(n: Int) = when { n >= 80 -> Color(0xFF16A34A); n >= 50 -> Color(0xFFD97706); else -> Color(0xFFE11D48) }
+private fun rank(n: Int) = when { n >= 90 -> "Xuất sắc"; n >= 75 -> "Tốt"; n >= 50 -> "Khá"; n >= 25 -> "Cần luyện thêm"; else -> "Chưa đạt" }
+
+/** AI grading result (/api/ai/translate-grade): score, criteria, answer vs corrected vs model, errors, keywords, tip. */
+@Composable
+internal fun GradeView(g: JsonObject, answer: String, ja: Boolean) {
+    val speech = LocalSpeech.current
+    val score = g.int("score") ?: 0
+    val jaStyle = TextStyle(localeList = JaLocale)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("$score", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = scoreColor(score))
+            Column(Modifier.padding(start = 12.dp)) {
+                Text(rank(score), fontWeight = FontWeight.Bold, color = scoreColor(score))
+                Text(g.str("verdict"), fontSize = 14.sp)
+            }
+        }
+        val c = g["criteria"].obj()
+        listOf("meaning" to "Đúng nghĩa", "grammar" to "Ngữ pháp", "vocab" to "Từ vựng", "natural" to "Tự nhiên").forEach { (k, label) ->
+            val v = c.int(k) ?: score
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, fontSize = 12.sp, color = Poko.muted, modifier = Modifier.width(84.dp))
+                LinearProgressIndicator({ v / 100f }, color = scoreColor(v), trackColor = Poko.cream, modifier = Modifier.weight(1f))
+                Text(" $v", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = scoreColor(v))
+            }
+        }
+        Labeled("Bài của bạn") { Text(answer, style = jaStyle) }
+        if (g.str("corrected").isNotEmpty() && g.str("corrected") != answer) Labeled("Đã sửa") { Text(g.str("corrected"), style = jaStyle) }
+        Labeled("Câu mẫu") {
+            Text(g.str("reference"), fontWeight = FontWeight.Bold, style = jaStyle)
+            if (g.str("referenceReading").isNotEmpty()) Text(g.str("referenceReading"), color = Poko.muted, fontSize = 12.sp, style = jaStyle)
+            if (ja) TextButton({ speech.say(g.str("reference")) }) { Text("🔊 Nghe câu mẫu") }
+        }
+        g["errors"].arr().mapNotNull { it.obj() }.forEach { e ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                if (e.str("wrong").isNotEmpty() || e.str("fix").isNotEmpty())
+                    Text("${e.str("type").ifEmpty { "Lỗi" }}: ${e.str("wrong")} → ${e.str("fix")}", fontWeight = FontWeight.Bold, fontSize = 14.sp, style = jaStyle)
+                Text(e.str("why"), fontSize = 13.sp, color = Poko.muted)
+            }
+        }
+        g["keywords"].arr().mapNotNull { it.obj() }.takeIf { it.isNotEmpty() }?.let { ks ->
+            Labeled("Từ khoá") { ks.forEach { k -> Text("${k.str("word")} ${k.str("reading")} · ${k.str("meaning")}", fontSize = 14.sp, style = jaStyle) } }
+        }
+        if (g.str("tip").isNotEmpty()) Labeled("Mẹo") { Text(g.str("tip"), fontSize = 14.sp) }
+    }
+}
+
+@Composable
+private fun Labeled(label: String, content: @Composable () -> Unit) = Column {
+    Text(label, color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    content()
+}
+
+/** Shown when a free user has used today's AI allowance (web's VipLimitCard). */
+@Composable
+fun VipLimit(feature: String) = Card {
+    Text("Hết lượt miễn phí hôm nay", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+    Text("$feature: tài khoản miễn phí dùng ${Profile.FREE_PER_DAY} lượt AI mỗi ngày. Nâng cấp VIP để dùng không giới hạn, hoặc quay lại vào ngày mai.",
+        color = Poko.muted, fontSize = 14.sp)
+}
