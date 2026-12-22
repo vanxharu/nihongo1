@@ -83,4 +83,18 @@ class ScreensTest {
         val personas = json("data/chat-personas.json").jsonArray.map { it as JsonObject }
         paparazzi.snapshot { App { ChatRoom(personas, Modifier) } }
     }
+
+    @Test fun achievements() {
+        val items = json("data/achievements.json").jsonArray.map { it as JsonObject }
+        val m = mapOf("days" to 12, "streak" to 4, "vocab" to 60, "kanji" to 8, "grammar" to 3, "tests" to 2, "perfect" to 0, "roadmap" to 0, "notebook" to 2, "xp" to 1563)
+        paparazzi.snapshot { App { Achievements(items, m, emptySet(), Modifier) } }
+    }
+
+    @Test fun leaderboard() {
+        val d = Json.parseToJsonElement("""{"tab":"total","leaderboard":[
+          {"id":"a","rank":1,"name":"Văn Văn","avatar":"🦊","level":"N4","score":1563,"isVip":true,"badge":"Quán quân tuần trước"},
+          {"id":"b","rank":2,"name":"Học viên vo***","avatar":"🎓","level":"N4","score":330},
+          {"id":"c","rank":4,"name":"Học viên s***","avatar":"","level":"N5","score":15}]}""") as JsonObject
+        paparazzi.snapshot { App { Board(d, "total", "a", Modifier) } }
+    }
 }

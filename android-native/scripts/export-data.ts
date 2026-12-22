@@ -98,3 +98,8 @@ write('dictation.json', dictation);
   write('chat-personas.json', personas.map(({ id, name, japaneseName, role, roleJapanese, description, speakingStyle, greeting }) =>
     ({ id, name, japaneseName, role, roleJapanese, description, speakingStyle, greeting })));
 }
+
+// Thành tích: the 100 badges (the app works out the metrics from the profile like achievementMetrics).
+import { ACHIEVEMENTS_LIST } from '../../src/data/achievementsData';
+write('achievements.json', ACHIEVEMENTS_LIST.map(({ id, number, title, description, category, categoryName, metric, threshold }) =>
+  ({ id, number, title, description, category, categoryName, metric, threshold })));

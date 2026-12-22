@@ -22,8 +22,8 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Chat AI | `/chat-ai` | 🟡 | VIP only like the web; 4 partners × 5 levels, thread per partner/level, hints, translation/correction, TTS; voice call, history list, reply-to todo |
 | Cộng đồng | `/cong-dong` | ⬜ | |
 | Sổ tay | `/so-tay` | 🟡 | profile `myWords`: folders, mastered, delete; custom folders (local on web) todo |
-| Thành tích | `/thanh-tich` | ⬜ | |
-| Xếp hạng | `/xep-hang` | ⬜ | |
+| Thành tích | `/thanh-tich` | 🟡 | 100 badges from the profile (same metrics), next goal, categories; mascot art, study stats chart todo |
+| Xếp hạng | `/xep-hang` | ✅ | week/month/total/streak, my rank, hide me; top reward banner todo |
 | Từ điển | `/tu-dien` | ✅ | AI lookup (`/api/reading/lookup-word`), history, save to Sổ tay |
 | Luyện viết | `/luyen-viet` | ⬜ | |
 | Sách | `/sach` | ⬜ | |
