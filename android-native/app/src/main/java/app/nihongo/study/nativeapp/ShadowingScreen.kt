@@ -1,5 +1,6 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.border
@@ -149,6 +150,10 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
         cues = runCatching { parseCues(Json.parseToJsonElement(api.get("/api/shadowing/video?videoId=$id"))) }.getOrNull()?.takeIf { it.isNotEmpty() }
             ?: runCatching { parseCues(Json.parseToJsonElement(api.get("/shadowing-captions/$id.json"))) }.getOrNull().orEmpty()
     }
+    // Shared sentence analysis of this video (web /api/shadowing/analysis-file); optional.
+    var analysis by remember(id) { mutableStateOf<Map<String, JsonObject>>(emptyMap()) }
+    LaunchedEffect(id) { analysis = runCatching { parseAnalysisFile(Json.parseToJsonElement(api.get("/api/shadowing/analysis-file?videoId=$id")), id) }.getOrDefault(emptyMap()) }
+    var insight by remember(id) { mutableStateOf<Cue?>(null) }
     // Auto pause at the end of the sentence being repeated.
     LaunchedEffect(time) { stopAt?.let { if (time >= it) { yt.pause(); stopAt = null } } }
     // Web watch progress: save every 5 s of movement; offer "Xem tiếp" when reopened.
@@ -197,7 +202,7 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
         val profile = LocalProfile.current
         Row(Modifier.fillMaxWidth().padding(4.dp, 0.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onBack, contentPadding = PaddingValues(4.dp)) { Text("‹", fontSize = 22.sp, modifier = Modifier.a11y("Về thư viện")) }
-            listOf("shadowing" to "Bắt chước", "dictation" to "Chính tả").forEach { (m, label) ->
+            listOf("shadowing" to "Bắt chước", "dictation" to "Chính tả", "analysis" to "Phân tích").forEach { (m, label) ->
                 FilterChip(mode == m, { mode = m; revealed = false; if (m == "dictation") { yt.pause(); stopAt = null } }, { Text(label, fontWeight = FontWeight.Bold) })
             }
             Spacer(Modifier.weight(1f))
@@ -218,13 +223,21 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
                 onCorrect = { profile.earnOnce("dictation:$id:${jsNum(c.start)}:${c.text}", 20) },
                 modifier = if (revealed) Modifier.fillMaxWidth().heightIn(max = 420.dp) else Modifier.weight(1f))
             if (revealed) CueList(list, time, title, Modifier.weight(1f), onRepeat = { x -> stopAt = x.end; yt.play(x.start) }, onSeek = { x -> stopAt = null; yt.play(x.start) })
-        } else CueList(cues, time, title, Modifier.weight(1f), onRepeat = { c -> stopAt = c.end; yt.play(c.start) }, onSeek = { c -> stopAt = null; yt.play(c.start) })
+        } else if (mode == "analysis" && !list.isNullOrEmpty()) {
+            val shown = list.indexOfLast { time >= it.start }.coerceAtLeast(0)
+            insight?.let { c -> SentenceInsights(c.text, analysis[c.text]) { insight = null } }
+            VideoLearning(id, list, shown, time, analysis, true, true, Modifier.weight(1f)) { insight = it }
+        } else {
+            insight?.let { c -> Box(Modifier.padding(12.dp, 6.dp)) { SentenceInsights(c.text, analysis[c.text]) { insight = null } } }
+            CueList(cues, time, title, Modifier.weight(1f), onRepeat = { c -> stopAt = c.end; yt.play(c.start) }, onSeek = { c -> stopAt = null; yt.play(c.start) },
+                onInsight = { insight = it })
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CueList(cues: List<Cue>?, time: Double, title: String, modifier: Modifier, onRepeat: (Cue) -> Unit, onSeek: (Cue) -> Unit) {
+internal fun CueList(cues: List<Cue>?, time: Double, title: String, modifier: Modifier, onRepeat: (Cue) -> Unit, onSeek: (Cue) -> Unit, onInsight: ((Cue) -> Unit)? = null) {
     var furi by rememberSaveable { mutableStateOf(true) }
     var vi by rememberSaveable { mutableStateOf(true) }
     val active = cues?.indexOfLast { time >= it.start && time < it.end + 0.4 } ?: -1
@@ -243,7 +256,8 @@ internal fun CueList(cues: List<Cue>?, time: Double, title: String, modifier: Mo
                 itemsIndexed(cues) { i, c ->
                     val on = i == active
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Poko.brand.copy(alpha = 0.14f) else Poko.card)
-                        .clickable { onSeek(c) }.padding(12.dp)) {
+                        // Web: tapping the playing line opens its meaning and analysis; other lines jump there.
+                        .clickable { if (on && onInsight != null) onInsight(c) else onSeek(c) }.padding(12.dp)) {
                         RubyText(c.parts, size = if (on) 20.sp else 16.sp, bold = on, furigana = furi)
                         if (vi && c.translation.isNotEmpty()) Text(c.translation, color = Poko.muted, fontSize = 13.sp)
                         if (on) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {

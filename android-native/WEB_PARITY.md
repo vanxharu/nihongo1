@@ -39,7 +39,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Lý thuyết: Từ vựng (Tango, 11 chế độ) | components/Tango*, VocabularyPractice.tsx, VocabConjugateMode.tsx | TangoScreen.kt, Conjugate.kt | Đủ (Trắc nghiệm có 50/50 và "Câu này bó tay"; Chia động từ có Gợi ý 50/50 / Nửa đáp án, "Xem đáp án") |
 | Lý thuyết: Kanji | components/Kanji* | KanjiScreen.kt | Đủ |
 | Lý thuyết: Kính ngữ | components/keigo/* | KeigoScreen.kt, KeigoAssistant.kt | Đủ: "Hỏi AI thêm ví dụ" ở cặp dễ nhầm và "Hỏi AI" ở tình huống mở trợ lý kèm "Đang hỏi về:", nguồn 文化庁 + PDF gốc. Lý thuyết là các tab trên màn hình thay cho ngăn kéo bên phải của web (màn hình điện thoại hẹp) |
-| Shadowing | components/shadowing | ShadowingScreen.kt, ShadowingDictation.kt | Có: Bắt chước, Chính tả (gõ + ghép câu, gợi ý từng từ, +20 EXP). Thiếu: Phân tích AI, video riêng, sửa phụ đề |
+| Shadowing | components/shadowing | ShadowingScreen.kt, ShadowingLibrary.kt, ShadowingAnalysis.kt, ShadowingDictation.kt | Có: thư viện như web (banner, chủ đề, tìm, lọc cấp, Gợi ý hôm nay, Video của tôi + mở link YouTube), tiến độ xem (Xem tiếp / Đã xem, lưu trên máy), tốc độ, Mở trên YouTube; Bắt chước, Chính tả, Phân tích (từ vựng / kanji / ngữ pháp từ file phân tích chung, flashcard và kiểm tra riêng từng video), chạm câu đang phát để xem Nghĩa & phân tích. Thiếu: Soạn phụ đề (ghi vào database thật, cần người duyệt), câu karaoke tô màu từng chữ, chọn nghĩa theo ngữ cảnh bằng AI (SenseMeaning) |
 | Nghe chép | components/dictation/DictationPage.tsx | DictationScreen.kt | Đủ: tốc độ, "Bấm vào câu là phát câu đó", "Tự phát câu tiếp theo", gợi ý mức ẩn, câu đệm, câu hỏi đề thi (+10 EXP như web). Khác: các câu xếp dọc (web hiện từng câu + dải sóng) |
 | Luyện dịch | components/Translate* | TranslateScreen.kt | Đủ |
 | Đề thi JLPT | components/DailyExamQuiz.tsx, components/exam/* | ExamScreen.kt, N4Paper.kt | Đủ: Kho đề luyện, "Luyện theo", tìm + lọc cấp/loại, công tắc SRS, ôn SRS, 13 đề N4 theo năm làm từng câu (giờ, phần, hình phóng to, file nghe, lời giải, bảng câu, nộp bài), Gợi ý loại 2 đáp án, "Hiện đáp án", Tiếp tục bài dở, Lịch sử (xem lại, xóa + hoàn tác), nguồn N4 bên ngoài, ✨ phân tích AI. Đã bỏ JLPT Builder Studio (web không còn đường vào). Khác: Lịch sử không có "In PDF"; mở "Đề gốc"/đáp án gốc bằng trình duyệt |
@@ -78,6 +78,7 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - SRS đề thi: web không tính câu bỏ trống là sai; app trước đây tính sai → đã sửa theo web.
 - Lộ trình JLPT (JlptRoadmapView, RoadmapClassroom) và JLPT Builder Studio trên web không có đường vào (route chuyển về trang chủ, tab ẩn) nên app không làm.
 - Luyện viết: chỗ trống của Lịch sử web bảo bấm "Chấm Điểm Bằng AI" nhưng nút thật tên "Chấm Điểm Nét Chữ"; app ghi đúng tên nút.
+- Shadowing: khung "Phân tích bằng file Claude" (AnalysisFilePanel) không được trang nào dùng nên app không làm.
 - Chat AI: hộp "Chủ Đề Hội Thoại Gợi Ý" và bảng tra từ JlptWordDetailModal có code nhưng web không có chỗ nào mở ra, nên app không làm.
 - Từ vựng: form "Góp ý" trên web không gửi đi đâu (chỉ báo đã gửi) nên app không làm.
 - Thẻ đề thi web tính phút sai (chia 60 hai lần) nhưng không hiện ra; app không chép.

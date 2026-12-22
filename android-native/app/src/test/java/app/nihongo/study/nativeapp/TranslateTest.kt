@@ -231,3 +231,29 @@ class PaperTest {
         org.junit.Assert.assertEquals("Khác", ExamHistory.group(null, now))
     }
 }
+
+class ShadowingLibraryTest {
+    @Test fun videoIdFromLinks() {
+        assertEquals("2Qk4Hq1WqUA", parseVideoId("2Qk4Hq1WqUA"))
+        assertEquals("2Qk4Hq1WqUA", parseVideoId("https://www.youtube.com/watch?v=2Qk4Hq1WqUA&t=3"))
+        assertEquals("2Qk4Hq1WqUA", parseVideoId("https://youtu.be/2Qk4Hq1WqUA"))
+        assertEquals(null, parseVideoId("not a video"))
+    }
+    @Test fun resumeOnlyMidVideo() {
+        assertEquals(0.0, WatchProgress.resumeAt(WatchProgress.Entry(5.0, 600.0, false)), 0.0)
+        assertEquals(300.0, WatchProgress.resumeAt(WatchProgress.Entry(300.0, 600.0, false)), 0.0)
+        assertEquals(0.0, WatchProgress.resumeAt(WatchProgress.Entry(590.0, 600.0, false)), 0.0)
+        assertEquals(0.0, WatchProgress.resumeAt(WatchProgress.Entry(300.0, 600.0, true)), 0.0)
+    }
+    @Test fun cardReviewDoubles() {
+        val c = VideoCards.Card("a", "a", "x", 0, 0, 0)
+        val r1 = VideoCards.review(c, true, now = 0); assertEquals(1, r1.interval)
+        val r2 = VideoCards.review(r1, true, now = 0); assertEquals(2, r2.interval); assertEquals(2 * 86_400_000L, r2.due)
+        assertEquals(1, VideoCards.review(r2, false, now = 0).interval)
+    }
+    @Test fun analysisFileForThisVideoOnly() {
+        val f = kotlinx.serialization.json.Json.parseToJsonElement("""{"version":1,"videoId":"v","sentences":[{"id":"1","text":"こんにちは","analysis":{"translation":"Xin chào","vocabulary":[],"kanji":[],"grammar":[]}},{"id":"2","text":"x","analysis":{"translation":""}}]}""")
+        assertEquals(setOf("こんにちは"), parseAnalysisFile(f, "v").keys)
+        assertTrue(parseAnalysisFile(f, "other").isEmpty())
+    }
+}
