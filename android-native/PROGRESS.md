@@ -7,22 +7,22 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Section | Web route | Native | Notes |
 |---|---|---|---|
 | Đăng nhập | — | ✅ | email/username + password, Google (Credential Manager + Firebase signInWithIdp), sign-up like the web (username, name, email, password) |
-| Hôm nay | `/` | 🟡 | word of the day; week strip, streak, challenges todo |
-| Từ vựng (Tango) | `/tango` | 🟡 | like the web: level, lesson picker (Phần → Sec), Ôn tập SRS, modes Lật thẻ (Từ/Câu ví dụ, direction, auto flip, shuffle), Trắc nghiệm (nghĩa/đọc/chữ Hán), Đọc hiểu, Gõ cách đọc, Điền từ, Danh sách; per-mode settings; +50 EXP per lesson. Todo: Viết Hán, Chia từ, Ghép câu |
-| Ngữ pháp | `/bunpo` | 🟡 | levels, lessons, points with AI content; practice todo |
-| Kanji | `/kanji` | 🟡 | Kanji Master chapters/lessons/detail; practice todo |
+| Hôm nay | `/` | ✅ | like the web: greeting + bell (notifications), Từ của ngày, Câu đố hôm nay (`/api/daily-quiz`, +10 EXP), Kotowaza, Bảng tin (reactions, comments, replies), Thử thách, Nhật ký học, Cộng đồng (`/api/activity/feed`), Cập nhật; data from `home.json` |
+| Từ vựng (Tango) | `/tango` | ✅ | like the web: level, lesson picker (Phần → Sec), Ôn tập SRS, modes Lật thẻ (Từ/Câu ví dụ, direction, auto flip, shuffle, ★ save to Sổ tay), Trắc nghiệm (nghĩa/đọc/chữ Hán), Đọc hiểu, Gõ cách đọc, Chia từ (`verbs.json`, port of verbConjugation.ts), Điền từ, Ghép câu, Danh sách; per-mode settings; +50 EXP per lesson. Viết Hán stays on the web |
+| Ngữ pháp | `/bunpo` | ✅ | levels, lessons, points with AI content; Luyện tập per point (Việt→Nhật, Nhật→Việt, Sắp xếp ★, AI grading, SM-2 grammarStatus) from `grammar-practice.json` |
+| Kanji | `/kanji` | ✅ | learned by lesson in the Tango deck (all modes); 📋 Bảng chữ Hán opens the chapter chart and detail |
 | Từ của tôi | `/tu-cua-toi` | ✅ | same screen as Sổ tay (web redirects too) |
 | Chợ | `/cho` | ✅ | the web redirects it to `/jlpt` (covered by JLPT) |
 | Shadowing | `/shadowing` | 🟡 | VIP; 70 built-in videos, YouTube IFrame player in a WebView, sentence captions (site) with furigana/translation following the video, repeat one sentence; dictation mode, AI analysis, own videos, caption editor, automatic YouTube captions todo |
 | Nghe chép | `/nghe-chep` | ✅ | 95 lessons, words/blanks precomputed by export-data.ts (server kuromoji + web chunkTokens), recordings or voice files, romaji typing, hint/reveal, EXP once a day, exam question; free 10/day |
-| Luyện dịch | `/luyen-dich` | 🟡 | N5–N3 example sentences + AI topic sentences, AI grading, sentence SRS (on device: the server drops sentenceSrs), free 10/day; N2/N1/Công sở decks and history list todo |
+| Luyện dịch | `/luyen-dich` | 🟡 | N5–N3 example sentences + AI topic sentences, AI grading, sentence SRS (on device: the server drops sentenceSrs), free 10/day, session stats, history (last 30 on device); N2/N1/Công sở decks todo |
 | Kính ngữ | `/kinh-ngu` | 🟡 | deck (SRS), theory, verb table, situations, furigana, Vi toggle; AI assistant + VIP limit todo |
 | JLPT | `/jlpt` | 🟡 | library (bundled + /api/custom-exams), practice / timed test, audio, images, results → dailyTestResults + EXP; SRS of wrong answers, PDF booklet, AI exam builder todo |
 | Đọc hiểu | `/doc-hieu` | ✅ | 32+ tests with covers, furigana switch, translation, answers + explanations, best score on device; N4 resource links todo |
 | Chat AI | `/chat-ai` | 🟡 | VIP only like the web; 4 partners × 5 levels, thread per partner/level, hints, translation/correction, TTS; voice call, history list, reply-to todo |
 | Cộng đồng | `/cong-dong` | 🟡 | Kaiwa (VIP): 5 situations × N5–N3 × characters, situation vocab, translation, corrections, hints, TTS; voice input todo |
-| Sổ tay | `/so-tay` | 🟡 | profile `myWords`: folders, mastered, delete; custom folders (local on web) todo |
-| Thành tích | `/thanh-tich` | 🟡 | 100 badges from the profile (same metrics), next goal, categories; mascot art, study stats chart todo |
+| Sổ tay | `/so-tay` | ✅ | profile `myWords`: folders, mastered, delete; tab Học từ của tôi turns notebooks into a Tango deck |
+| Thành tích | `/thanh-tich` | ✅ | week strip, study summary (due words, links), 100 badges from the profile (same metrics), next goal, categories |
 | Xếp hạng | `/xep-hang` | ✅ | week/month/total/streak, my rank, hide me; top reward banner todo |
 | Từ điển | `/tu-dien` | ✅ | AI lookup (`/api/reading/lookup-word`), history, save to Sổ tay |
 | Luyện viết | `/luyen-viet` | ✅ | preset exercises per level, finger writing grid, undo/clear, AI grading from the drawing (+EXP), AI-generated exercises; history list todo |
