@@ -33,6 +33,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 
 @Composable
 fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
@@ -71,41 +79,66 @@ fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
     // Centred when it fits, scrolls when it does not (sign-up form, small screen, large text).
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(28.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(16.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("PokoNihongo", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Poko.ink)
-        Text(if (signup) "Tạo tài khoản mới để bắt đầu học." else "Đăng nhập để vào trang học.", color = Poko.muted, modifier = Modifier.padding(top = 4.dp, bottom = 24.dp))
-        if (signup) {
-            OutlinedTextField(user, { user = it.lowercase().replace(Regex("[^a-z0-9_]"), "") }, label = { Text("Tên đăng nhập") },
-                supportingText = { Text("Viết liền không dấu, số và gạch dưới") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
-                shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(name, { name = it }, label = { Text("Tên hiển thị (không bắt buộc)") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
-        }
-        OutlinedTextField(id, { id = it }, label = { Text(if (signup) "Email" else "Tên đăng nhập hoặc Email") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-            shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(pw, { pw = it }, label = { Text("Mật khẩu") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }),
-            shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-        error?.let { Text(it, color = Poko.error, modifier = Modifier.padding(top = 12.dp)) }
-        Button(onClick = { submit() }, enabled = !busy, shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Poko.ink),
-            modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 54.dp)) {
-            if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.height(22.dp))
-            else Text(if (signup) "Tạo tài khoản" else "Đăng nhập", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
-        androidx.compose.material3.OutlinedButton(onClick = { google() }, enabled = !busy, shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 54.dp)) {
-            Text("Đăng nhập bằng Google", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Poko.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        }
-        androidx.compose.material3.TextButton({ signup = !signup; error = null }, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Text(if (signup) "Đã có tài khoản? Đăng nhập" else "Chưa có tài khoản? Tạo tài khoản", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Poko.brandDeep)
+        // Web AuthModal order: logo, tabs, Google, "hoặc dùng email", labelled fields, ink button.
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Poko.card).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.poko_logo), "Poko", Modifier.size(52.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                Text("PokoNihongo", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Poko.ink)
+                Text("日本語", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 6.dp).background(Color(0xFFDC2626), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
+            }
+            Text(if (signup) "Tạo tài khoản để lưu từ vựng, ngữ pháp và tiến độ học." else "Đăng nhập để vào trang học.", color = Poko.muted, fontSize = 13.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Poko.soft).padding(3.dp)) {
+                listOf(false to "Đăng nhập", true to "Đăng ký").forEach { (v, label) ->
+                    Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+                        .then(if (signup == v) Modifier.background(Poko.card).border(1.5.dp, Poko.accent, RoundedCornerShape(12.dp)) else Modifier)
+                        .clickable(enabled = !busy) { signup = v; error = null }, contentAlignment = Alignment.Center) {
+                        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (signup == v) Poko.ink else Poko.muted)
+                    }
+                }
+            }
+            androidx.compose.material3.OutlinedButton(onClick = { google() }, enabled = !busy, shape = RoundedCornerShape(14.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Poko.line),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 50.dp)) {
+                Text("G", color = Color(0xFF4285F4), fontWeight = FontWeight.Black, fontSize = 18.sp, modifier = Modifier.padding(end = 10.dp))
+                Text("Tiếp tục với Google", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Poko.ink, modifier = Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).height(1.dp).background(Poko.line))
+                Text("hoặc dùng email", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp))
+                Box(Modifier.weight(1f).height(1.dp).background(Poko.line))
+            }
+            @Composable fun Field(label: String, value: String, onChange: (String) -> Unit, placeholder: String, type: KeyboardType, last: Boolean = false,
+                                  password: Boolean = false, hint: String? = null) {
+                var show by remember { mutableStateOf(false) }
+                Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.ink, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
+                OutlinedTextField(value, onChange, placeholder = { Text(placeholder, color = Poko.muted) }, singleLine = true,
+                    visualTransformation = if (password && !show) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+                    trailingIcon = if (password) ({ androidx.compose.material3.TextButton({ show = !show }) { Text(if (show) "Ẩn" else "Hiện", color = Poko.muted, fontSize = 12.sp) } }) else null,
+                    supportingText = hint?.let { { Text(it) } },
+                    keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = if (last) ImeAction.Done else ImeAction.Next),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Poko.cream, focusedContainerColor = Poko.cream,
+                        unfocusedBorderColor = Poko.line, focusedBorderColor = Poko.accent),
+                    shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
+            }
+            if (signup) {
+                Field("Tên đăng nhập", user, { user = it.lowercase().replace(Regex("[^a-z0-9_]"), "") }, "vd: van_hoc", KeyboardType.Ascii, hint = "Viết liền không dấu, số và gạch dưới")
+                Field("Tên hiển thị (không bắt buộc)", name, { name = it }, "Tên của bạn", KeyboardType.Text)
+            }
+            Field(if (signup) "Email" else "Tên đăng nhập hoặc Email", id, { id = it }, if (signup) "email@vidu.com" else "username hoặc email", KeyboardType.Email)
+            Field("Mật khẩu", pw, { pw = it }, "Nhập mật khẩu", KeyboardType.Password, last = true, password = true)
+            error?.let { Text(it, color = Poko.error, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) }
+            Button(onClick = { submit() }, enabled = !busy, shape = RoundedCornerShape(17.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Poko.ink, contentColor = Poko.cream),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 54.dp)) {
+                if (busy) CircularProgressIndicator(color = Poko.cream, strokeWidth = 2.dp, modifier = Modifier.height(22.dp))
+                else Text(if (signup) "Tạo tài khoản" else "Đăng nhập", fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
