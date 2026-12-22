@@ -1,5 +1,8 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -104,7 +107,16 @@ fun LeaderboardScreen(modifier: Modifier) {
     var tab by rememberSaveable { mutableStateOf("week") }
     val path = "/api/leaderboard?tab=$tab"
     var fresh by remember(tab) { mutableStateOf<JsonObject?>(null) }
-    val data = fresh ?: rememberData(path) { e: JsonElement -> e.obj() }
+    var error by remember(tab) { mutableStateOf<String?>(null) }
+    var reload by remember { mutableStateOf(0) }
+    // Cached board first, then the server; a failure shows the web's error with "Thử lại" instead of retrying silently.
+    LaunchedEffect(tab, reload) {
+        error = null
+        if (fresh == null) fresh = withContext(Dispatchers.IO) { api.cached(path) }?.let { runCatching { kotlinx.serialization.json.Json.parseToJsonElement(it).obj() }.getOrNull() }
+        runCatching { kotlinx.serialization.json.Json.parseToJsonElement(api.get(path)).obj()!! }
+            .onSuccess { fresh = it }.onFailure { error = it.friendly("Không tải được bảng xếp hạng.") }
+    }
+    val data = fresh
     Column(modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(TABS) { (k, label) -> FilterChip(tab == k, { tab = k }, { Text(label) },
@@ -125,6 +137,14 @@ fun LeaderboardScreen(modifier: Modifier) {
                         modifier = Modifier.clickable { go("/shop") }.padding(vertical = 6.dp)) } } }
             TextButton({ seen = true; scope.launch { runCatching { api.post("/api/leaderboard/reward-seen", "{}") } } },
                 colors = androidx.compose.material3.ButtonDefaults.textButtonColors(containerColor = Poko.accent, contentColor = Poko.onBrand)) { Text("Tuyệt!", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        }
+        error?.let { e ->
+            Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, Poko.line, RoundedCornerShape(16.dp)).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(e, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text("↻ Thử lại", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { reload++ }.padding(start = 12.dp))
+            }
         }
         Board(data, tab, profile.user.str("uid"), Modifier.weight(1f))
         if (me == null) Text("Đang tải hạng của bạn…", color = Poko.muted, fontSize = 13.sp,
