@@ -391,3 +391,16 @@ class SupportChatTest {
         org.junit.Assert.assertEquals("07:00", Support.time(1766361600000L)) // 2025-12-22 00:00 UTC
     }
 }
+
+class ActivityToastsTest {
+    @org.junit.Test fun textsLikeWeb() {
+        val e = kotlinx.serialization.json.Json.parseToJsonElement("""{"kind":"level","name":"","level":12}""").obj()!!
+        org.junit.Assert.assertEquals("Một học viên vừa lên cấp 12", Activity.text(e))
+        val a = kotlinx.serialization.json.Json.parseToJsonElement("""{"by":"Lan***","count":3,"rank":4}""").obj()!!
+        org.junit.Assert.assertEquals("Lan*** và 2 người khác vừa vượt mặt bạn trên bảng xếp hạng tuần, bạn đang hạng #4", Activity.overtake(a))
+        org.junit.Assert.assertEquals("2 ngày 3:14:05", Activity.countdown(((2 * 86400 + 3 * 3600 + 14 * 60 + 5) * 1000L), 0))
+        org.junit.Assert.assertEquals("0:00:00", Activity.countdown(0, 5))
+        org.junit.Assert.assertEquals("vừa xong", Activity.ago(1000, 1000))
+        org.junit.Assert.assertEquals("2 giờ trước", Activity.ago(0, 2 * 3_600_000L))
+    }
+}

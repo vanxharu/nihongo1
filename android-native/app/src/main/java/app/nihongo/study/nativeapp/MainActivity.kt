@@ -160,6 +160,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     }
     if (maint != null && ((Maint.state(maint, maintNow) == "active" && admin) || (Maint.state(maint, maintNow) == "scheduled" && maint.startsAt - maintNow < 86_400_000L)))
         MaintenanceStrip(maint, maintNow, admin) { section = "admin" }
+    ActivityToasts(hidden = section == "admin")
     SupportChat(hidden = section == "admin", page = section?.let { "/$it" } ?: "/${tab.name.lowercase()}")
     RewardOverlay()
     GiftPopup(hidden = section == "admin")

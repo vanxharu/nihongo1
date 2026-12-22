@@ -1,6 +1,8 @@
 package app.nihongo.study.nativeapp
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -123,6 +125,15 @@ class ScreensTest {
     @Test fun maintenance() {
         val s = Srs.parseIso("2026-12-22T16:00:00Z")!!
         paparazzi.snapshot { App { MaintenanceScreen(MaintInfo(s, s + 80 * 60_000L, "Nâng cấp máy chủ đề thi."), s + 30 * 60_000L) {} } }
+    }
+    @Test fun activityToasts() {
+        val now = System.currentTimeMillis()
+        paparazzi.snapshot { PokoTheme { Column(Modifier.background(Poko.cream).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ToastCard(ActToast("1", now - 3 * 60_000L, "vip", "Minh T*** vừa nâng cấp VIP 1 năm")) {}
+            ToastCard(ActToast("2", now, "overtaken", "Lan*** vừa vượt mặt bạn trên bảng xếp hạng tuần, bạn đang hạng #4. Học thêm để giành lại nhé!")) {}
+            ToastCard(ActToast("3", now, "sale", percent = 30, until = now + 3 * 3_600_000L)) {}
+            ToastCard(ActToast("4", now, "coupon", "Giảm thêm 10%", code = "TET2027", left = 1200, until = now + 2 * 86_400_000L)) {}
+        } } }
     }
     @Test fun examSubmitConfirm() = paparazzi.snapshot { App { SubmitConfirm(3, 30, {}, {}) } }
     @Test fun examCards() { val exam = parseExams(json("data/exams.json")).first(); paparazzi.snapshot { PokoTheme { ExamCardsDialog(examCards(exam.questions)) {} } } }
