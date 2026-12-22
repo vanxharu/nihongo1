@@ -87,6 +87,13 @@ internal fun isoMs(s: String): Long = Srs.parseIso(s) ?: runCatching {
 internal fun dmy(ymd: String) = ymd.split('-').let { if (it.size == 3) "${it[2]}/${it[1]}/${it[0]}" else ymd }
 
 /** A web path ("/xep-hang", "/tango"…) as a place in the app: "tab:<Tab>", "theory:<part>", a section id, or null. */
+/** The last web path opened with LocalGo, so the screen it opens can pick its ?bai= or lesson number up. */
+internal val deepLink = mutableStateOf("")
+/** Takes the pending path once, if it starts with [prefix]. */
+internal fun takeDeep(prefix: String): String? = deepLink.value.takeIf { it.startsWith(prefix) }?.also { deepLink.value = "" }
+internal fun queryParam(path: String, key: String): String? = path.substringAfter('?', "").substringBefore('#').split('&')
+    .firstOrNull { it.substringBefore('=') == key }?.substringAfter('=', "")?.let { java.net.URLDecoder.decode(it, "UTF-8") }?.ifEmpty { null }
+
 internal fun pathTarget(path: String): String? = when (path.substringBefore('?').substringBefore('#').trimEnd('/').ifEmpty { "/" }.replace(Regex("^/bunpo/.*"), "/bunpo")) {
     "/" -> "tab:Home"
     "/shadowing", "/listening" -> "tab:Shadowing"

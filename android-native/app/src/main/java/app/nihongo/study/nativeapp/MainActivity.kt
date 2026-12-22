@@ -109,6 +109,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     // A web path from an announcement, the study log or the update log.
     val go: (String) -> Unit = { path ->
         val t = pathTarget(path)
+        deepLink.value = path
         when {
             t == null -> {}
             t.startsWith("tab:") -> { tab = Tab.valueOf(t.removePrefix("tab:")); section = null }

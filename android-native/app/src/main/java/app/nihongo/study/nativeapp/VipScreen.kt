@@ -103,6 +103,8 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
     var topups by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var shown by remember { mutableStateOf<String?>(null) }
     var couponInput by remember { mutableStateOf("") }
+    // web /nang-cap?ma=<code> (the coupon toast's "Dùng ngay") fills the code in.
+    LaunchedEffect(deepLink.value) { takeDeep("/nang-cap")?.let { queryParam(it, "ma") }?.let { couponInput = it.uppercase().filterNot(Char::isWhitespace).take(24) } }
     var coupon by remember { mutableStateOf<JsonObject?>(null) }
     var busy by remember { mutableStateOf("") }
     var refPct by remember { mutableIntStateOf(0) }

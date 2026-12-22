@@ -126,6 +126,13 @@ fun GrammarScreen(modifier: Modifier) {
     var lesson by rememberSaveable { mutableStateOf(-1) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var practice by rememberSaveable { mutableStateOf(false) }
+    // web /bunpo/3?cap=N3: lesson 3 of N3; without cap, lessons from 26 are N4 and the rest N5.
+    LaunchedEffect(deepLink.value) {
+        takeDeep("/bunpo/")?.let { p -> p.removePrefix("/bunpo/").substringBefore('?').toIntOrNull()?.let { n ->
+            level = queryParam(p, "cap")?.takeIf { it in listOf("N5", "N4", "N3", "N2", "N1") } ?: if (n >= 26) "N4" else "N5"
+            openId = null; lesson = n
+        } }
+    }
     val ui = remember { context.getSharedPreferences("ui", 0) }
     var furigana by remember { mutableStateOf(ui.getBoolean("jlpt_mindmap_furigana", true)) }
     val toggleFurigana = { furigana = !furigana; ui.edit().putBoolean("jlpt_mindmap_furigana", furigana).apply() }

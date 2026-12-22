@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,8 @@ fun ReadingScreen(modifier: Modifier) {
     val exams = rememberData(null, "data/reading.json") { e: JsonElement -> e.arr().mapNotNull { it.obj() } } ?: return
     val context = LocalContext.current
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    // web ?bai=<id>: opens one article (links from the vocabulary tab).
+    LaunchedEffect(deepLink.value) { takeDeep("/doc-hieu")?.let { queryParam(it, "bai") }?.takeIf { id -> exams.any { it.str("id") == id } }?.let { open = it } }
     var tab by rememberSaveable { mutableStateOf("library") }
     var query by rememberSaveable { mutableStateOf("") }
     val scores = remember(open) { prefs(context).all.mapValues { it.value as? Int } }

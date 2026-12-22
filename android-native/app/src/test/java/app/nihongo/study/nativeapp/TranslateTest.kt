@@ -419,5 +419,12 @@ class WordLinksTest {
         val d = WordLinks.parse(java.io.File("src/main/assets/data/wordLinks.json").readText())
         org.junit.Assert.assertEquals(10, WordLinks.entryOf(d, "tango_n5_1", 'r').first)
         org.junit.Assert.assertEquals("theory:grammar", pathTarget("/bunpo/47?cap=N4"))
+        org.junit.Assert.assertEquals("N4", queryParam("/bunpo/47?cap=N4", "cap"))
+        org.junit.Assert.assertEquals("long_n4_05", queryParam("/nghe-chep?x=1&bai=long_n4_05#top", "bai"))
+        org.junit.Assert.assertNull(queryParam("/doc-hieu", "bai"))
+        deepLink.value = "/doc-hieu?bai=a"
+        org.junit.Assert.assertNull(takeDeep("/nghe-chep"))
+        org.junit.Assert.assertEquals("/doc-hieu?bai=a", takeDeep("/doc-hieu"))
+        org.junit.Assert.assertNull(takeDeep("/doc-hieu"))
     }
 }

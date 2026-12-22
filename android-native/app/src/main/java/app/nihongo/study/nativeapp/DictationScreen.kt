@@ -155,6 +155,7 @@ fun DictationScreen(modifier: Modifier) {
     val lessons = rememberData(null, "data/dictation.json", ::parseDictation) ?: return
     val context = LocalContext.current
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(deepLink.value) { takeDeep("/nghe-chep")?.let { queryParam(it, "bai") }?.takeIf { id -> lessons.any { it.id == id } }?.let { open = it } }
     var level by rememberSaveable { mutableStateOf(prefs(context).getString("level", "N4")!!) }
     var progress by remember { mutableStateOf(readProgress(context)) }
     val lesson = lessons.firstOrNull { it.id == open }
