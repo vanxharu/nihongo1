@@ -77,7 +77,7 @@ fun DictionaryScreen(modifier: Modifier) {
                 .onSuccess { text ->
                     val body = runCatching { Json.parseToJsonElement(text).obj() }.getOrNull()
                     val data = body?.get("data").obj() ?: body
-                    if (data.str("word").isNotEmpty()) result = data else error = "Không tìm thấy từ vựng này. Vui lòng thử từ khoá khác."
+                    if (data.str("word").isNotEmpty()) result = data else error = "Không tìm thấy từ vựng này. Vui lòng thử từ khóa khác."
                 }
                 // Never invent a meaning: an error is shown as an error.
                 .onFailure { error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Chưa tra được từ này (lỗi kết nối hoặc máy chủ đang bận). Vui lòng thử lại sau." }
@@ -86,7 +86,7 @@ fun DictionaryScreen(modifier: Modifier) {
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(query, { query = it }, placeholder = { Text("Nhập từ tiếng Nhật hoặc tiếng Việt…") }, singleLine = true,
+        OutlinedTextField(query, { query = it }, placeholder = { Text("Kanji, kana, romaji, tiếng Việt") }, singleLine = true,
             shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }))
         if (result == null && !loading) DictHistoryChips(history) { search(it) }
@@ -108,7 +108,7 @@ fun DictionaryScreen(modifier: Modifier) {
                         "kanji" to r.str("word"), "furigana" to r.str("reading"), "meaning" to r.strs("meanings").joinToString("; "),
                         "hanViet" to r.str("hanViet"), "level" to r.str("jlpt").ifEmpty { "N5" }, "example" to ex.str("japanese"),
                         "exampleMeaning" to ex.str("vietnamese"), "source" to "dictionary", "romaji" to "", "note" to "",
-                    ))) "Đã lưu vào sổ tay" else "Từ này đã có trong sổ tay rồi"
+                    ))) "✓ Đã lưu!" else "Từ này đã có trong sổ tay rồi"
             }, onSearch = { search(it) })
         }
     }
@@ -138,7 +138,7 @@ internal fun DictResult(r: JsonObject, saved: String?, onSave: () -> Unit, onSea
                 color = Poko.brandDeep, fontSize = 14.sp, style = ja)
             r.strs("meanings").forEachIndexed { i, m -> Text("${i + 1}. $m", fontSize = 16.sp, modifier = Modifier.padding(top = 4.dp)) }
             Button(onSave, enabled = saved == null, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand),
-                modifier = Modifier.padding(top = 8.dp)) { Text(saved ?: "Lưu vào sổ tay") }
+                modifier = Modifier.padding(top = 8.dp)) { Text(saved ?: "🔖 Lưu vào Sổ tay") }
         }
         r.str("explanation").takeIf { it.isNotEmpty() }?.let { Section("Giải thích") { Text(it, fontSize = 15.sp, lineHeight = 22.sp) } }
         r["kanjis"].arr().mapNotNull { it.obj() }.takeIf { it.isNotEmpty() }?.let { ks ->
