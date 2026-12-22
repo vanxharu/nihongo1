@@ -89,7 +89,7 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
     <div className="max-w-3xl mx-auto p-4 space-y-4">
       <div className="rounded-2xl p-4 flex flex-wrap items-center gap-3" style={card}>
         <Wallet className="w-6 h-6" style={{ color: 'var(--ui-success)' }} />
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 !min-w-max">
           <div className="text-xs" style={muted}>Số dư ví</div>
           <div className="text-xl font-black">{format(dbUser.coins || 0)}</div>
         </div>

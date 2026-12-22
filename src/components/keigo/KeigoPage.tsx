@@ -359,7 +359,7 @@ export default function KeigoPage({ userProfile, updateProfile, onEarnXp }: {
     <KeigoAssistantProvider card={card}>
       <div className="mx-auto flex w-full max-w-5xl items-center gap-1.5 px-3 pt-3 sm:gap-2 sm:px-4">
         <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--ui-tint)] text-[var(--ui-primary)]"><HandHeart className="h-4 w-4" /></span>
-        <h1 className="mr-auto min-w-0 whitespace-nowrap text-base font-bold"><span className="hidden sm:inline">Kính ngữ </span><span lang="ja" className="font-jp">敬語</span></h1>
+        <h1 className="mr-auto min-w-0 truncate text-base font-bold max-[419px]:sr-only"><span className="hidden sm:inline">Kính ngữ </span><span lang="ja" className="font-jp">敬語</span></h1>
         <button type="button" onClick={() => setGuide('ly-thuyet')} className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full border border-[var(--ui-line)] px-2.5 py-1.5 text-xs font-bold hover:border-[var(--ui-primary)]"><BookOpen className="h-3.5 w-3.5" /> Lý thuyết</button>
         <button type="button" onClick={() => setGuide('tinh-huong')} className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full border border-[var(--ui-line)] px-2.5 py-1.5 text-xs font-bold hover:border-[var(--ui-primary)]"><MessagesSquare className="h-3.5 w-3.5" /> Tình huống</button>
         <AskKeigoAiButton draft="" label="Hỏi AI" solid />

@@ -113,8 +113,13 @@ public class DailyWord extends BroadcastReceiver {
                 .setColor(0xFFF36A78)
                 .setLargeIcon(w.image(context))
                 .setAutoCancel(true)
-                .setContentIntent(openApp(context, "/tango", 3));
+                .setContentIntent(openWord(context, w, 3 + slot * 10));
         nm.notify(NOTIFICATION_ID + slot, b.build());
+    }
+
+    /** Opens the dictionary at this word, or the vocabulary page when there is no word. */
+    static PendingIntent openWord(Context context, WordRepository.Word w, int requestCode) {
+        return openApp(context, w == null ? "/tango" : "/tu-dien?q=" + Uri.encode(w.word), requestCode);
     }
 
     /** Opens the Trusted Web Activity at a path of the site. */

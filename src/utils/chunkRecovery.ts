@@ -27,6 +27,8 @@ export async function newBuildAvailable(): Promise<boolean> {
 
 /** Xoá index.html đã lưu trong service worker, nhờ nó kiểm tra bản mới, rồi nạp lại trang bỏ qua bộ nhớ đệm. */
 export async function hardReload(): Promise<void> {
+  // Mất mạng: xoá index.html đã lưu sẽ làm app không mở lại được cho tới khi có mạng.
+  if (navigator.onLine === false) { window.location.reload(); return; }
   try {
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
@@ -50,6 +52,7 @@ export async function hardReload(): Promise<void> {
 const RELOAD_KEY = 'chunk-reload-at';
 /** Tự nạp lại một lần; nếu vừa nạp lại (< 30 giây) mà vẫn lỗi thì thôi, để người dùng bấm nút. */
 export function reloadOnce(): boolean {
+  if (navigator.onLine === false) return false; // nạp lại lúc mất mạng không lấy được bản mới
   try {
     const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
     if (Date.now() - last < 30000) return false;

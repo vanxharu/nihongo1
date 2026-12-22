@@ -84,7 +84,7 @@ export default function ReadingExam() {
             {[['library', 'Thư viện'], ['mine', 'Bài của bạn'], ...['N5', 'N4', 'N3', 'N2', 'N1'].map(l => [l, l])].map(([id, label]) =>
               <AnimatedButton type="button" key={id} aria-current={libraryTab === id ? 'page' : undefined} onClick={() => { setLibraryTab(id); setRowPages({}); }} className={libraryTab === id ? 'is-active' : ''}>{label}</AnimatedButton>)}
           </nav>
-          <label className="reading-library-search"><Search size={16} /><input aria-label="Tìm bài đọc" placeholder="Tìm bài đọc…" value={librarySearch} onChange={e => { setLibrarySearch(e.target.value); setRowPages({}); }} /></label>
+          <label className="reading-library-search"><Search size={16} /><input aria-label="Tìm bài đọc" className="search-bare" placeholder="Tìm bài đọc…" value={librarySearch} onChange={e => { setLibrarySearch(e.target.value); setRowPages({}); }} /></label>
         </div>
         {groups.length === 0 && <div className="reading-library-empty"><BookOpen size={32} /><h2>{libraryTab === 'mine' ? 'Chưa có bài đã làm' : 'Chưa có bài đọc phù hợp'}</h2><p>{libraryTab === 'mine' ? 'Hoàn thành một bài đọc để xem lại kết quả tại đây.' : query ? 'Thử tìm bằng từ khóa khác.' : 'Hiện thư viện có bài đọc N4. Các cấp độ khác sẽ được bổ sung sau.'}</p><AnimatedButton type="button" onClick={() => { setLibraryTab('library'); setLibrarySearch(''); }}>Về thư viện</AnimatedButton></div>}
         {groups.map(group => {

@@ -14,9 +14,9 @@ export function WalletChip({ yen, points, className = '', compact = false }: { y
   return (
     <button type="button" onClick={openShop} title={`Cửa hàng: ${full}`} aria-label={`Cửa hàng: ${full}`}
       className={`inline-flex items-center gap-1 min-w-0 max-w-full px-2 py-0.5 rounded-full text-[11px] font-bold leading-5 whitespace-nowrap cursor-pointer ${className}`}
-      style={{ background: 'rgba(52,211,153,0.12)', color: '#6ee7b7' }}>
+      style={{ background: 'var(--ui-success-soft)', color: 'var(--ui-success)' }}>
       <span aria-hidden="true">💴</span><span className="tabular-nums">{format(yen || 0, compact)}</span>
-      {points !== undefined && <span className="inline-flex items-center gap-1 whitespace-nowrap" style={{ color: '#a5b4fc' }}><span aria-hidden="true">·</span><span aria-hidden="true">✨</span><span className="tabular-nums">{compact ? compactNumber(points || 0) : (points || 0).toLocaleString('vi-VN')}</span> EXP</span>}
+      {points !== undefined && <span className="inline-flex items-center gap-1 whitespace-nowrap" style={{ color: 'var(--ui-info)' }}><span aria-hidden="true">·</span><span aria-hidden="true">✨</span><span className="tabular-nums">{compact ? compactNumber(points || 0) : (points || 0).toLocaleString('vi-VN')}</span> EXP</span>}
     </button>
   );
 }

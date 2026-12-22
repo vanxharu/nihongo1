@@ -111,7 +111,7 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
               <button type="button" aria-label="Bỏ mã" onClick={() => { setCoupon(null); setCouponInput(''); }} className="ml-auto p-1 rounded-lg cursor-pointer" style={{ background: 'var(--ui-soft)' }}><X className="w-4 h-4" /></button></span>
           : <>
               <input id="coupon" value={couponInput} onChange={e => setCouponInput(e.target.value.toUpperCase())} placeholder="Nhập mã" autoComplete="off" maxLength={24}
-                className="flex-1 min-w-[8rem] px-3 py-2 rounded-lg text-sm font-bold uppercase" style={{ background: 'var(--ui-soft)', border: '1px solid var(--ui-line)', color: 'var(--ui-ink)' }} />
+                className="flex-1 !min-w-[8rem] px-3 py-2 rounded-lg text-sm font-bold uppercase" style={{ background: 'var(--ui-soft)', border: '1px solid var(--ui-line)', color: 'var(--ui-ink)' }} />
               <button type="submit" disabled={!!busy || !couponInput.trim()} className="px-3 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40" style={primary}>{busy === 'coupon' ? 'Đang kiểm tra…' : 'Áp dụng'}</button>
             </>}
       </form>

@@ -1292,7 +1292,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
               <div className="study-filter-panel">
                 <label className="study-search">
                   <Search size={16} aria-hidden="true" />
-                  <input aria-label="Tìm đề thi" type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Tìm đề theo tên, năm, kỳ thi…" />
+                  <input aria-label="Tìm đề thi" className="search-bare" type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Tìm đề theo tên, năm, kỳ thi…" />
                   {searchQuery && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setSearchQuery('')}>✕</button>}
                 </label>
                 <div className="study-chip-row" role="group" aria-label="Trình độ">

@@ -60,6 +60,13 @@ final class Prefs {
         return st;
     }
 
+    /** True once, on the first app start: the reminders are on by default but Android 13+ needs the user's permission. */
+    static boolean takeNotificationQuestion(Context c) {
+        if (!notifyEnabled(c) || p(c).getBoolean("askedNotify", false)) return false;
+        p(c).edit().putBoolean("askedNotify", true).apply();
+        return true;
+    }
+
     // ── Words ───────────────────────────────────────────────────────────────
     static Set<String> levels(Context c) {
         Set<String> s = p(c).getStringSet("levels", null);

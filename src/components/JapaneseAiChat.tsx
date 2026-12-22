@@ -1987,7 +1987,10 @@ export default function JapaneseAiChat({ onBack }: JapaneseAiChatProps = {}) {
                   <button
                     type="button"
                     onClick={() => setAutoSpeech(!autoSpeech)}
-                    className={`w-11 h-6 rounded-full transition-colors cursor-pointer relative p-0.5 ${
+                    role="switch"
+                    aria-checked={autoSpeech}
+                    aria-label="Tự động phát âm"
+                    className={`w-11 h-6 !min-h-6 shrink-0 rounded-full transition-colors cursor-pointer relative p-0.5 ${
                       autoSpeech ? 'bg-emerald-500' : 'bg-slate-700'
                     }`}
                   >

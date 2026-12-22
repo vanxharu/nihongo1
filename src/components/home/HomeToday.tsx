@@ -36,7 +36,7 @@ export function WeekStrip({ userProfile }: { userProfile: UserProfile }) {
             <span
               title={d.done ? 'Đã học' : d.future ? '' : 'Chưa học'}
               className={`w-7 h-7 rounded-full flex items-center justify-center border ${
-                d.done ? 'bg-[#2dd4bf] border-[#2dd4bf] text-slate-900'
+                d.done ? 'bg-[#2dd4bf] border-[#2dd4bf] text-[#06231f]'
                 : d.isToday ? 'border-[#2dd4bf] border-dashed text-[#2dd4bf]'
                 : 'border-[#1b253b] text-transparent'}`}
             >

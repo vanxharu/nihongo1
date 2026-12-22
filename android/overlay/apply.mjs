@@ -39,6 +39,32 @@ const pkgDir = path.join(project, 'app/src/main/java', ...twa.packageId.split('.
 const hostFile = path.join(pkgDir, 'BuildConfigHost.java');
 fs.writeFileSync(hostFile, fs.readFileSync(hostFile, 'utf8').replace('__TWA_HOST__', twa.host));
 
+// First start on Android 13+: ask for the notification permission before the web page opens (it would cover the question).
+const launcherFile = path.join(pkgDir, 'LauncherActivity.java');
+const launcher = fs.readFileSync(launcherFile, 'utf8');
+if (!launcher.includes('takeNotificationQuestion')) {
+  const patched = launcher.replace(/(public class LauncherActivity\s+extends [\w.]+\s*\{)/, `$1
+    private boolean waitingForAnswer;
+
+    @Override
+    protected boolean shouldLaunchImmediately() {
+        waitingForAnswer = Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                && Prefs.takeNotificationQuestion(this);
+        if (waitingForAnswer) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7);
+        return !waitingForAnswer;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (waitingForAnswer) { waitingForAnswer = false; launchTwa(); }
+    }
+`);
+  if (patched === launcher) throw new Error('LauncherActivity.java: class declaration not found');
+  fs.writeFileSync(launcherFile, patched);
+}
+
 const manifestPath = path.join(project, 'app/src/main/AndroidManifest.xml');
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 if (manifest.includes('VocabWidgetProvider')) {
@@ -67,6 +93,7 @@ if (manifest.includes('VocabWidgetProvider')) {
         </receiver>
         <!-- PokoNihongo: widget + notification settings (also the widget's configuration screen) -->
         <activity android:name=".SettingsActivity" android:exported="true" android:label="@string/settings_title"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />

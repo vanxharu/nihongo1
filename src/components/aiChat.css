@@ -32,3 +32,5 @@ html[data-theme] #app-root-container .ai-messenger .ai-composer input{border-rad
 html[data-theme] #app-root-container .ai-messenger .ai-message-feed{background:var(--ui-canvas)!important}
 html[data-theme] #app-root-container .ai-messenger .ai-composer,
 html[data-theme] #app-root-container .ai-messenger header{background:var(--ui-surface)!important}
+/* Máy hẹp: 5 nút bên phải thu lại để còn chỗ cho tên người đối thoại (vùng chạm vẫn mở rộng ẩn 44px). */
+@media(max-width:479px){#app-root-container .ai-messenger header>div:last-child>button{width:34px;height:34px;min-width:34px!important;min-height:34px!important;padding:0;justify-content:center}}
