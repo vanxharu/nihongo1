@@ -88,6 +88,8 @@ private val Bad = Color(0xFFDC2626)
 
 @Composable
 fun ExamScreen(modifier: Modifier) {
+    // Web: /jlpt sits behind VipGate("Đề thi JLPT").
+    if (!LocalProfile.current.vip) { VipOnly("Đề thi JLPT dành cho VIP", "Nâng cấp VIP để luyện đề thi JLPT thật, chấm điểm và xem giải thích.", modifier); return }
     val bundled = rememberData(null, "data/exams.json", ::parseExams)
     val custom = rememberData("/api/custom-exams", null, ::parseExams)
     val all = remember(bundled, custom) { (bundled.orEmpty() + custom.orEmpty()).filter { it.category == "mock_daily" || it.questions.size >= 10 } }
