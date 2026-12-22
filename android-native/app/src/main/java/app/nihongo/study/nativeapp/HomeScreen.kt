@@ -54,6 +54,12 @@ private val VN = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
 internal fun dayNumber(ymd: String): Long = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     .apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(ymd)!!.time / 86_400_000L
 
+internal fun pickWordOfDay(deck: List<Word>, ymd: String): Word? {
+    val usable = deck.filter { it.word.isNotEmpty() && it.meaning.isNotEmpty() }
+    val pool = usable.filter { it.image != null }.ifEmpty { usable }
+    return if (pool.isEmpty()) null else pool[((dayNumber(ymd) % pool.size + pool.size) % pool.size).toInt()]
+}
+
 internal fun quizIndex(ymd: String, n: Int) = (((dayNumber(ymd) * 17) % n + n) % n).toInt()
 internal fun kotowazaIndex(ymd: String, n: Int) = ((dayNumber(ymd) % n + n) % n).toInt()
 
@@ -195,11 +201,13 @@ private fun HomeGreeting(session: Session, onNotification: (Pair<String, String>
 private fun WordOfDay(speech: Speech, openWord: (String) -> Unit, openVocab: () -> Unit) {
     val context = LocalContext.current
     var today by remember { mutableStateOf<Word?>(null) }
-    LaunchedEffect(Unit) {
-        val all = Words.all(context).ifEmpty { return@LaunchedEffect }
-        val c = Calendar.getInstance()
-        val day = c.get(Calendar.YEAR) * 1000L + c.get(Calendar.DAY_OF_YEAR)
-        today = all[(((day * 7 + 3) * 2654435761L) and 0x7fffffffL).rem(all.size).toInt()]
+    val user = LocalProfile.current.user
+    // Same word as the web's Từ của ngày: the learner's deck (Công sở for the business track), pictured words first.
+    val level = if (user.str("studyTrack") == "business") "BIZ" else user.str("targetLevel").ifEmpty { "N4" }
+    LaunchedEffect(level) {
+        val deck = if (level == "BIZ") runCatching { parseBusiness(context.assets.open("data/business.json").bufferedReader().readText()) }.getOrDefault(emptyList())
+            else Words.all(context).filter { it.level == deckLevel(level) }
+        today = pickWordOfDay(deck, Profile.vnDate()) ?: return@LaunchedEffect
     }
     val w = today ?: return
     HomeCard("📖 Từ của ngày · ${w.level}") {

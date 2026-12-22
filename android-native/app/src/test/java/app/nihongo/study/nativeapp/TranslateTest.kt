@@ -34,3 +34,15 @@ class ChatArchiveTest {
         assertEquals("24", a.first().str("id"))
     }
 }
+
+class WordOfDayTest {
+    private val all = kotlinx.serialization.json.Json.parseToJsonElement(File("../../android/overlay/app/src/main/assets/words.json").readText())
+        .let { it as kotlinx.serialization.json.JsonArray }.map { Words.parse(it as kotlinx.serialization.json.JsonArray) }
+
+    // Ids computed with the web's pickWordOfDay on the same days.
+    @Test fun sameWordAsTheWeb() {
+        assertEquals("tango_n4_248", pickWordOfDay(all.filter { it.level == "N4" }, "2026-12-22")?.id)
+        assertEquals("tango_n4_249", pickWordOfDay(all.filter { it.level == "N4" }, "2026-12-23")?.id)
+        assertEquals("tango_n5_936", pickWordOfDay(all.filter { it.level == "N5" }, "2026-12-22")?.id)
+    }
+}

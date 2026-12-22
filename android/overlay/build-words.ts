@@ -43,8 +43,9 @@ for (const v of all) {
   const word = clean(v.kanji) || clean(v.hiragana);
   const reading = clean(v.hiragana);
   const meaning = clean(v.meaning);
-  if (!v.id || !word || !meaning || seen.has(v.level + word)) continue;
-  seen.add(v.level + word);
+  // By id like the web's decks: same-kanji words with another reading (開く ひらく / あく) are separate cards there too.
+  if (!v.id || !word || !meaning || seen.has(v.id)) continue;
+  seen.add(v.id);
   let ex = clean(v.exampleSentence), exVi = clean(v.exampleTranslation);
   if (ex.length > 60) { ex = ''; exVi = ''; }
   const wordRuby = reading && reading !== word ? ruby(alignWordFurigana(word, reading)) : [word];
