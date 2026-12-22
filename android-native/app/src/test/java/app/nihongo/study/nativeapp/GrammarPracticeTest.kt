@@ -38,3 +38,21 @@ class GrammarPracticeTest {
         }
     }
 }
+
+class KanjiDeckTest {
+    private fun row(kanji: String, word: String, sentence: String, lesson: Int = 1) =
+        KanjiRow(1, "Cơ bản", lesson, "Người", kanji, "ジン、ニン", "ひと", "NHÂN", "người", 2, "", word, "ひと", "người", sentence, "Người kia", "N5")
+
+    @Test fun deck() {
+        val (words, lessons) = kanjiDeck(listOf(row("人", "人", "あの人{ひと}は先生です"), row("人", "日本人", "日本人です")))
+        assertEquals(1, words.size)
+        assertEquals("kj_c1_s1", words[0].lessonId)
+        assertEquals("N5", words[0].level)
+        assertEquals("あの人は先生です", words[0].example)
+        assertEquals(Ruby("人", "ひと"), words[0].exampleRuby[1])
+        assertEquals(listOf(TangoLesson("kj_c1_s1", "N5", "Chương 1 · Cơ bản", "Bài 1-1: Người")), lessons)
+        // 人 is followed by { in the raw sentence, so On first; "ひと" accepted too.
+        assertTrue(Kana.isCorrect("じん", "人", words[0].reading))
+        assertTrue(Kana.isCorrect("ひと", "人", words[0].reading))
+    }
+}

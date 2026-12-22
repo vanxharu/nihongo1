@@ -63,6 +63,7 @@ object Kana {
         val alts = listOfNotNull(
             reading.takeIf { it.startsWith("なんで") }?.replaceFirst("なんで", "なにで"),
             reading.takeIf { it.startsWith("なにで") }?.replaceFirst("なにで", "なんで"))
-        return (listOf(reading, text) + alts).any { norm(it) == v }
+        // Kanji cards list every reading as "a / b": any one of them is right.
+        return (reading.split(" / ") + text + alts).any { norm(it) == v }
     }
 }

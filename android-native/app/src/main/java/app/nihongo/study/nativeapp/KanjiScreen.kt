@@ -41,18 +41,83 @@ data class KanjiRow(
     val chapter: Int, val chapterTitle: String, val lesson: Int, val lessonTitle: String,
     val kanji: String, val onyomi: String, val kunyomi: String, val hanViet: String, val meaning: String,
     val strokes: Int, val mnemonic: String, val word: String, val wordReading: String, val wordMeaning: String,
-    val sentence: String, val sentenceVi: String,
+    val sentence: String, val sentenceVi: String, val level: String = "",
 )
 
 private fun parseKanji(e: JsonElement) = e.arr().mapNotNull { it.obj() }.map { o ->
     KanjiRow(o.int("chapter") ?: 0, o.str("chapterTitle"), o.int("lesson") ?: 0, o.str("lessonTitle"),
         o.str("kanji"), o.str("onyomi"), o.str("kunyomi"), o.str("hanViet"), o.str("meaning"), o.int("strokes") ?: 0,
-        o.str("mnemonic"), o.str("word"), o.str("wordReading"), o.str("wordMeaning"), o.str("sentence"), o.str("sentenceVi"))
+        o.str("mnemonic"), o.str("word"), o.str("wordReading"), o.str("wordMeaning"), o.str("sentence"), o.str("sentenceVi"), o.str("level"))
 }.sortedWith(compareBy({ it.chapter }, { it.lesson }))
 
+private fun toHira(t: String) = t.map { if (it in '\u30a1'..'\u30f6') it - 0x60 else it }.joinToString("")
+private fun splitList(s: String) = s.split(Regex("""[,、;；・/／]+""")).map { it.trim() }.filter { it.isNotEmpty() }
+
+/** Every reading in hiragana, Kun first when the kanji is followed by kana in the sentence (the web's readingsOf). */
+internal fun kanjiReadings(r: KanjiRow, sentence: String = r.sentence): List<String> {
+    val on = splitList(r.onyomi).map { toHira(it.replace(Regex("[.\\-]"), "")) }
+    val kun = splitList(r.kunyomi)
+    val stem = kun.map { it.substringBefore('.').replace("-", "") }
+    val full = kun.map { it.replace(Regex("[.\\-]"), "") }
+    val i = sentence.indexOf(r.kanji)
+    val next = if (i >= 0) sentence.getOrNull(i + r.kanji.length) else null
+    val preferKun = next != null && next in '\u3041'..'\u3096'
+    return (if (preferKun) stem + full + on else on + stem + full).filter { it.isNotEmpty() }.distinct()
+}
+
+/** 私{わたし}は → ruby parts (manual furigana in Kanji Master sentences). */
+internal fun braceRuby(text: String): List<Ruby> {
+    val out = mutableListOf<Ruby>(); var last = 0
+    for (m in Regex("""([\u3400-\u9fff々]+)\{([^}]+)\}""").findAll(text)) {
+        if (m.range.first > last) out += Ruby(text.substring(last, m.range.first), null)
+        out += Ruby(m.groupValues[1], m.groupValues[2]); last = m.range.last + 1
+    }
+    if (last < text.length) out += Ruby(text.substring(last), null)
+    return out
+}
+
+/** One card per kanji of a lesson, like the web's kanjiRowsToVocab, plus the lessons for the Tango deck. */
+internal fun kanjiDeck(rows: List<KanjiRow>): Pair<List<Word>, List<TangoLesson>> {
+    val groups = rows.groupBy { "${it.chapter}-${it.lesson}_${it.kanji}" }
+    val words = groups.map { (key, g) ->
+        val r = g.firstOrNull { it.onyomi.isNotEmpty() || it.kunyomi.isNotEmpty() || it.meaning.isNotEmpty() } ?: g.first()
+        val w0 = g.firstOrNull { it.word.isNotEmpty() || it.sentence.isNotEmpty() }
+        val first = g.firstOrNull { it.sentence.isNotEmpty() } ?: r
+        val level = r.level.uppercase().takeIf { Regex("N[1-5]").matches(it) } ?: "N4"
+        val example = w0?.sentence?.ifEmpty { null } ?: w0?.word?.ifEmpty { null } ?: r.kanji
+        val wordsLine = g.filter { it.word.isNotEmpty() }.joinToString(" ・ ") { "${it.word}${if (it.wordReading.isNotEmpty()) "(${it.wordReading})" else ""}=${it.wordMeaning}" }
+        Word("kj_$key", r.kanji, kanjiReadings(r, first.sentence).joinToString(" / "), r.meaning, level,
+            example.replace(Regex("""\{[^}]*\}"""), ""), if (w0?.sentence?.isNotEmpty() == true) w0.sentenceVi else w0?.wordMeaning ?: r.meaning,
+            listOf(Ruby(r.kanji, null)), braceRuby(example), null, notes = listOf(r.mnemonic, wordsLine).filter { it.isNotEmpty() }.joinToString("\n"),
+            lessonId = "kj_c${r.chapter}_s${r.lesson}", hanViet = r.hanViet)
+    }
+    val lessons = rows.distinctBy { "${it.chapter}-${it.lesson}" }.map { r ->
+        val level = words.firstOrNull { it.lessonId == "kj_c${r.chapter}_s${r.lesson}" }?.level ?: "N4"
+        TangoLesson("kj_c${r.chapter}_s${r.lesson}", level, "Chương ${r.chapter} · ${r.chapterTitle}", "Bài ${r.chapter}-${r.lesson}${if (r.lessonTitle.isNotEmpty()) ": ${r.lessonTitle}" else ""}")
+    }
+    return words to lessons
+}
+
+/** Kanji like the web: the Tango practice on the Kanji Master list, plus the chart with each kanji's details. */
 @Composable
 fun KanjiScreen(modifier: Modifier) {
     val rows = rememberData("/api/kanji-master", null, ::parseKanji)
+    var chart by rememberSaveable { mutableStateOf(false) }
+    val deck = androidx.compose.runtime.remember(rows) { rows?.let(::kanjiDeck) }
+    if (deck != null && deck.first.isNotEmpty() && !chart) {
+        Column(modifier.fillMaxSize()) {
+            TextButton({ chart = true }, Modifier.padding(horizontal = 8.dp)) { Text("📋 Bảng chữ Hán · tra từng chữ") }
+            TangoDeck(deck.first, deck.second, LocalSpeech.current, Modifier.weight(1f), key = "kanji",
+                levels = TANGO_LEVELS.filter { l -> deck.first.any { it.level == l } }.ifEmpty { listOf("N4") })
+        }
+        return
+    }
+    if (chart) BackHandler { chart = false }
+    KanjiChart(rows, modifier)
+}
+
+@Composable
+private fun KanjiChart(rows: List<KanjiRow>?, modifier: Modifier) {
     var lessonKey by rememberSaveable { mutableStateOf<String?>(null) }
     var openKanji by rememberSaveable { mutableStateOf<String?>(null) }
     if (rows == null) {

@@ -72,7 +72,7 @@ internal fun parseLessons(text: String) = kotlinx.serialization.json.Json.parseT
     val a = r.jsonArray.map { it.jsonPrimitive.content }; TangoLesson(a[0], a[1], a[2], a[3])
 }
 
-private val TANGO_LEVELS = listOf("N5", "N4", "N3")
+internal val TANGO_LEVELS = listOf("N5", "N4", "N3")
 
 /** Practice modes, named and grouped like the web's Từ vựng page. */
 private val TANGO_MODES = listOf(
@@ -117,14 +117,15 @@ fun VocabScreen(speech: Speech, modifier: Modifier, focus: String? = null, onFoc
 
 @Composable
 internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Speech, modifier: Modifier, focus: String? = null,
-                       onFocused: () -> Unit = {}, initialMode: String? = null, initialPicker: Boolean = false) {
+                       onFocused: () -> Unit = {}, initialMode: String? = null, initialPicker: Boolean = false,
+                       key: String = "tango", levels: List<String> = TANGO_LEVELS) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
     val profile = LocalProfile.current
     val status = profile.map("vocabStatus")
-    var level by rememberSaveable { mutableStateOf(prefs.getString("tango_level", null) ?: "N5") }
-    var mode by rememberSaveable { mutableStateOf(initialMode ?: prefs.getString("tango_mode", null) ?: "flashcard") }
-    var lessonId by rememberSaveable(level) { mutableStateOf(prefs.getString("tango_lesson_$level", null)) }
+    var level by rememberSaveable { mutableStateOf(prefs.getString("${key}_level", null)?.takeIf { it in levels } ?: levels.first()) }
+    var mode by rememberSaveable { mutableStateOf(initialMode ?: prefs.getString("${key}_mode", null) ?: "flashcard") }
+    var lessonId by rememberSaveable(level) { mutableStateOf(prefs.getString("${key}_lesson_$level", null)) }
     var review by rememberSaveable { mutableStateOf(false) }
     var picker by remember { mutableStateOf(initialPicker) }
     var startAt by remember { mutableIntStateOf(0) }
@@ -144,7 +145,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
     val reviewDeck = remember(review, session) { due }
     val deck = remember(all, lesson, review, reviewDeck) { if (review) reviewDeck else all.filter { it.lessonId == lesson?.id } }
     fun savePos(l: String, m: String, id: String?) =
-        prefs.edit().putString("tango_level", l).putString("tango_mode", m).apply { if (id != null) putString("tango_lesson_$l", id) }.apply()
+        prefs.edit().putString("${key}_level", l).putString("${key}_mode", m).apply { if (id != null) putString("${key}_lesson_$l", id) }.apply()
 
     if (picker) {
         BackHandler { picker = false }
@@ -153,7 +154,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
     }
     Column(modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(12.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(TANGO_LEVELS) { l ->
+            items(levels) { l ->
                 TangoChip(level == l && !review, l) { level = l; review = false; startAt = 0; session++; savePos(l, mode, null) }
             }
             item { TangoChip(review, "Ôn tập SRS (${due.size})") { if (due.isNotEmpty() || review) { review = !review; startAt = 0; session++ } } }
