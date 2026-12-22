@@ -61,5 +61,13 @@ class TangoTest {
     }
     @Test fun lessonPicker() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialPicker = true) } }
     @Test fun wordList() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "list") } }
+    @Test fun conjugate() = paparazzi.snapshot { App { ConjugateMode(BASIC_VERBS, Modifier) } }
+    @Test fun build() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "build") } }
+    @Test fun kanjiDeck() {
+        val rows = listOf(KanjiRow(1, "Con người", 1, "Người", "人", "ジン、ニン", "ひと", "NHÂN", "người", 2, "Hình người đứng", "日本人", "にほんじん", "người Nhật", "私{わたし}は日本人{にほんじん}です。", "Tôi là người Nhật.", "N4"),
+            KanjiRow(1, "Con người", 1, "Người", "大", "ダイ、タイ", "おお.きい", "ĐẠI", "to", 3, "", "大きい", "おおきい", "to lớn", "大きい犬です。", "Con chó to.", "N4"))
+        val (w, l) = kanjiDeck(rows)
+        paparazzi.snapshot { App { TangoDeck(w, l, Speech(LocalContext.current), Modifier, initialMode = "flashcard", key = "kanji", levels = listOf("N4")) } }
+    }
     @Test fun cram() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "cram") } }
 }

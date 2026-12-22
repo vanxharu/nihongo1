@@ -46,6 +46,9 @@ class ScreensTest {
             UpdateLog(h["changelog"]!!.jsonArray.map { it.jsonObject }.take(3)) {}
         } } }
     }
+    @Test fun grammarPractice() = paparazzi.snapshot { App {
+        GrammarPractice(Grammar("local_N5_1_0", "N5", 1, "Bài 1", "N1 は N2 です", "N1 là N2", "", "", ""), Modifier)
+    } }
     @Test fun more() = paparazzi.snapshot { App { MenuScreen(Modifier, {}, {}) } }
     @Test fun vocabList() = paparazzi.snapshot { App { WordDeck(words, listOf("N5", "N4", "N3"), { it }, Speech(LocalContext.current), Modifier) } }
 

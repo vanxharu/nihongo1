@@ -26,7 +26,7 @@ class ConjugateTest {
     }
 
     @Test fun split() {
-        assertEquals(listOf("私は", "学生で", "す。"), splitSentence("私は学生です。")) // same as the web
+        assertEquals(listOf("私は", "学生です。"), splitSentence("私は学生です。"))
         assertEquals("ありがとう", splitSentence("ありがとう").joinToString(""))
     }
 }

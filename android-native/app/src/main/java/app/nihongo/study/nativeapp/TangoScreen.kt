@@ -167,7 +167,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
                 TextButton({ levelLessons.getOrNull(i - 1)?.let { lessonId = it.id; startAt = 0; session++; savePos(level, mode, it.id) } }, enabled = i > 0) { Text("‹", fontSize = 22.sp) }
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { picker = true }.padding(6.dp)) {
                     Text(lessonTitle(lesson.name), fontWeight = FontWeight.Bold, fontSize = 15.sp, style = TextStyle(localeList = JaLocale))
-                    Text("${lesson.chapter.substringBefore(" (")} · ${deck.size} từ · đã thuộc $done ▾", color = Poko.muted, fontSize = 12.sp, style = TextStyle(localeList = JaLocale))
+                    Text("${lesson.chapter.substringBefore(" (")} · ${deck.size} ${if (key == "kanji") "chữ" else "từ"} · đã thuộc $done ▾", color = Poko.muted, fontSize = 12.sp, style = TextStyle(localeList = JaLocale))
                 }
                 TextButton({ levelLessons.getOrNull(i + 1)?.let { lessonId = it.id; startAt = 0; session++; savePos(level, mode, it.id) } }, enabled = i < levelLessons.size - 1) { Text("›", fontSize = 22.sp) }
             }
@@ -587,10 +587,10 @@ private fun Sentence(w: Word, speech: Speech, answer: (Boolean) -> Unit, next: (
     }
 }
 
-/** The web's splitJapaneseSentence: pieces end after a particle or punctuation; short sentences are cut in three. */
+/** The web's splitJapaneseSentence: pieces end after a particle or punctuation (not で|す, で|した: the copula), short sentences are cut in three. */
 internal fun splitSentence(sentence: String): List<String> {
     val clean = sentence.trim()
-    var parts = clean.split(Regex("(?<=は|が|を|に|で|と|も|から|まで|、|。)")).map { it.trim() }.filter { it.isNotEmpty() }
+    var parts = clean.split(Regex("(?<=は|が|を|に|で|と|も|から|まで|、|。)(?![すしょ])")).map { it.trim() }.filter { it.isNotEmpty() }
     if (parts.size < 2) parts = clean.chunked(maxOf(3, (clean.length + 2) / 3))
     return parts
 }

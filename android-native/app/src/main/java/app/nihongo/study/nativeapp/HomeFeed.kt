@@ -269,7 +269,7 @@ private fun Comments(a: JsonObject, enabled: Boolean, focusComment: String?, onF
     LaunchedEffect(id) {
         comments = runCatching { Json.parseToJsonElement(api.get("/api/announcements/$id/comments")).obj()?.get("comments").arr().mapNotNull { it.obj() } }
             .onFailure { toast(it.friendly("Không tải được bình luận.")) }.getOrDefault(emptyList())
-        if (focusComment != null) onFocused()
+        if (focusComment != null) { kotlinx.coroutines.delay(2500); onFocused() } // the tapped comment stays outlined a moment
     }
     val count = a.int("commentCount") ?: 0
     val clean = { n: String -> n.replace(Regex("""\s*\(Admin\)$"""), "") }
