@@ -25,3 +25,11 @@ class SentenceSrsTest {
         assertEquals(500, map.size)
     }
 }
+
+class SalePriceTest {
+    private fun sale(pct: Int, until: String) = kotlinx.serialization.json.Json.parseToJsonElement("""{"percent":$pct,"until":"$until"}""") as kotlinx.serialization.json.JsonObject
+
+    @Test fun roundsToThousand() = assertEquals(39_000, salePrice(49_000, sale(20, "2999-01-01T00:00:00.000Z")))
+    @Test fun endedSaleIsFullPrice() = assertEquals(49_000, salePrice(49_000, sale(20, "2001-01-01T00:00:00.000Z")))
+    @Test fun noSale() = assertEquals(49_000, salePrice(49_000, null))
+}

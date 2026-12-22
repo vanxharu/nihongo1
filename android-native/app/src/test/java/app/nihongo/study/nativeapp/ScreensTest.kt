@@ -12,6 +12,8 @@ import kotlinx.serialization.json.jsonArray
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 
 /** Screenshots on the JVM: ./gradlew recordPaparazziDebug (images in app/src/test/snapshots). */
 class ScreensTest {
@@ -96,5 +98,11 @@ class ScreensTest {
           {"id":"b","rank":2,"name":"Học viên vo***","avatar":"🎓","level":"N4","score":330},
           {"id":"c","rank":4,"name":"Học viên s***","avatar":"","level":"N5","score":15}]}""") as JsonObject
         paparazzi.snapshot { App { Board(d, "total", "a", Modifier) } }
+    }
+
+    @Test fun payment() {
+        val t = Json.parseToJsonElement("""{"id":"x","status":"pending","code":"NH1A2B3C","amountVnd":49000,"purpose":"vip","planLabel":"1 tháng"}""") as JsonObject
+        val bank = Json.parseToJsonElement("""{"bankId":"970416","account":"83301","accountName":"NGUYEN VAN A"}""") as JsonObject
+        paparazzi.snapshot { App { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { PaymentBox(t, bank) {} } } }
     }
 }

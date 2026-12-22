@@ -29,7 +29,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Sách | `/sach` | ⬜ | |
 | Tài khoản | `/tai-khoan` | ⬜ | |
 | Cài đặt | `/cai-dat` | ⬜ | |
-| Nâng cấp / Nạp tiền | `/nang-cap`, `/nap-tien` | ⬜ | |
+| Nâng cấp / Nạp tiền | `/nang-cap`, `/nap-tien` | ✅ | one screen: wallet, coupon/gift code, plans (sale/coupon price), buy with wallet, VietQR transfer for VIP or Yên packs, live status, history; referral discount shown only at payment, custom transfer amount todo |
 | Admin | `/admin` | ⬜ | |
 | Hồ sơ học (XP, streak, status) | `/api/user/sync`, `/api/user/profile` | ✅ | `Profile.kt`, same fields as the web |
 | Dữ liệu học khác (localStorage keys) | `/api/user/learning-state` | ⬜ | starred words, exam history, … |

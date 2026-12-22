@@ -41,8 +41,7 @@ val SECTIONS = listOf(
     AppSection("leaderboard", "Xếp hạng", "/xep-hang") { LeaderboardScreen(it) },
     AppSection("profile", "Tài khoản", "/tai-khoan", null),
     AppSection("settings", "Cài đặt", "/cai-dat", null),
-    AppSection("upgrade", "Nâng cấp VIP", "/nang-cap", null),
-    AppSection("topup", "Nạp tiền", "/nap-tien", null),
+    AppSection("upgrade", "Nâng cấp VIP · Nạp tiền", "/nang-cap") { VipScreen(it) },
 )
 
 @Composable
