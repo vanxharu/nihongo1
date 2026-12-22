@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -78,7 +79,7 @@ internal val TANGO_LEVELS = listOf("N5", "N4", "N3")
 /** Practice modes, named and grouped like the web's Từ vựng page. */
 private val TANGO_MODES = listOf(
     "flashcard" to "Lật thẻ", "quiz" to "Trắc nghiệm", "dokkai" to "Đọc hiểu",
-    "cram" to "Gõ cách đọc", "conjugate" to "Chia từ", "sentence" to "Điền từ", "build" to "Ghép câu", "list" to "Danh sách",
+    "cram" to "Gõ cách đọc", "write" to "Viết Hán", "conjugate" to "Chia từ", "sentence" to "Điền từ", "build" to "Ghép câu", "list" to "Danh sách",
 )
 
 /** Per-mode display settings (web: VOCAB_MODE_DEFAULTS): hide what gives the answer away, show what helps. */
@@ -174,8 +175,10 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
             }
         } else if (review) Text("Ôn tập các từ $level đến hạn theo lịch SRS · ${reviewDeck.size} từ", color = Poko.muted, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 16.dp))
-        LazyRow(contentPadding = PaddingValues(12.dp, 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(if (key == "kanji") TANGO_MODES.filter { it.first != "conjugate" } else TANGO_MODES) { (id, label) -> TangoChip(mode == id, label) { mode = id; startAt = 0; session++; savePos(level, id, null) } }
+        val modes = TANGO_MODES.filter { it.first != (if (key == "kanji") "conjugate" else "write") }
+        // Start scrolled so the chosen mode is in view (a saved later mode would be off-screen otherwise).
+        LazyRow(state = rememberLazyListState(maxOf(0, modes.indexOfFirst { it.first == mode } - 1)), contentPadding = PaddingValues(12.dp, 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(modes) { (id, label) -> TangoChip(mode == id, label) { mode = id; startAt = 0; session++; savePos(level, id, null) } }
         }
         if (deck.isEmpty()) {
             Text(if (review) "Không còn từ nào đến hạn ôn. Giỏi lắm!" else "Đang tải từ vựng…", color = Poko.muted, modifier = Modifier.padding(24.dp))
@@ -294,7 +297,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${index + 1} / ${order.size}", color = Poko.muted, fontSize = 13.sp, maxLines = 1, softWrap = false)
             Box(Modifier.weight(1f))
-            if (mode != "cram" && mode != "sentence" && mode != "build") TextButton({ settings.viJp = !settings.viJp; settings.save() }, contentPadding = PaddingValues(6.dp)) {
+            if (mode !in setOf("cram", "write", "sentence", "build")) TextButton({ settings.viJp = !settings.viJp; settings.save() }, contentPadding = PaddingValues(6.dp)) {
                 Text(if (settings.viJp) "Việt→Nhật" else "Nhật→Việt", fontSize = 12.sp, maxLines = 1)
             }
             TextButton({ index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("↺", fontSize = 18.sp) }
@@ -321,6 +324,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
                     }, next)
                     // Web: Ghép câu gives 25 EXP when the pieces make the example sentence.
                     "build" -> BuildSentence(w, speech, { if (it) profile.earnXp(25) }, next)
+                    "write" -> KanjiWrite(w, next)
                     else -> Sentence(w, speech, {}, next)
                 }
             }
@@ -532,6 +536,43 @@ private fun KanaField(text: String, onText: (String) -> Unit, enabled: Boolean, 
         shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
 
 /** Gõ cách đọc: see the word (or its meaning), type the reading; 20 EXP when right. */
+/** Words to write for a kanji card: "家族(かぞく)=gia đình ・ 家(いえ)=nhà" from the notes, else the kanji itself (web: KanjiWriteMode). */
+internal fun writeWords(w: Word): List<Triple<String, String, String>> {
+    val re = Regex("""^([^(（=]+)\s*[(（]([^)）]+)[)）]\s*=?\s*(.*)$""")
+    val line = w.notes.split('\n').lastOrNull { " ・ " in it || re.matches(it.trim()) }.orEmpty()
+    return line.split(" ・ ").mapNotNull { re.find(it.trim()) }.map { m -> Triple(m.groupValues[1].trim(), m.groupValues[2].trim(), m.groupValues[3].trim()) }
+        .ifEmpty { listOf(Triple(w.word, w.reading.substringBefore(" / "), w.meaning)) }
+}
+
+private fun normWrite(s: String) = s.replace(Regex("[\\s。、．，,.]"), "")
+
+/** Viết Hán: the reading and meaning are shown, the learner types the word in kanji (like 書きましょう). Practice only, as on the web. */
+@Composable
+private fun KanjiWrite(w: Word, next: () -> Unit) {
+    val words = remember(w.id) { writeWords(w) }
+    var i by remember(w.id) { mutableIntStateOf(0) }
+    var text by remember(w.id) { mutableStateOf("") }
+    var res by remember(w.id) { mutableStateOf<Boolean?>(null) }
+    val (word, reading, meaning) = words[i.coerceAtMost(words.size - 1)]
+    fun check() { if (text.isNotBlank()) res = normWrite(text) == normWrite(word) }
+    fun advance() { text = ""; res = null; if (i + 1 < words.size) i++ else next() }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Viết chữ Hán (${i + 1}/${words.size}):", color = Poko.muted, fontSize = 13.sp)
+        Text(reading, fontSize = 32.sp, fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(vertical = 8.dp))
+        Text(meaning, color = Poko.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 12.dp))
+        OutlinedTextField(text, { text = it; if (res == false) res = null }, Modifier.fillMaxWidth(), label = { Text("Gõ chữ Hán…") }, singleLine = true,
+            enabled = res != true, isError = res == false, textStyle = TextStyle(fontSize = 22.sp, textAlign = TextAlign.Center, localeList = JaLocale),
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (res != null) advance() else check() }))
+        when (res) {
+            true -> Text("Đúng!", color = Color(0xFF059669), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            false -> Text("Chưa đúng. Đáp án: $word", color = Color(0xFFE11D48), fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(top = 8.dp))
+            null -> {}
+        }
+        Button({ if (res != null) advance() else check() }, Modifier.fillMaxWidth().padding(top = 10.dp), enabled = res != null || text.isNotBlank(), shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text(if (res != null) "Tiếp" else "Kiểm tra") }
+    }
+}
+
 @Composable
 private fun Cram(w: Word, s: ModeSettings, speech: Speech, answer: (Boolean) -> Unit, next: () -> Unit) {
     var text by remember(w.id) { mutableStateOf("") }

@@ -54,5 +54,8 @@ class KanjiDeckTest {
         // 人 is followed by { in the raw sentence, so On first; "ひと" accepted too.
         assertTrue(Kana.isCorrect("じん", "人", words[0].reading))
         assertTrue(Kana.isCorrect("ひと", "人", words[0].reading))
+        // Viết Hán writes the lesson's words; their reading in () and meaning after =.
+        assertEquals(listOf("人", "日本人"), writeWords(words[0]).map { it.first })
+        assertEquals(Triple(words[0].word, words[0].reading.substringBefore(" / "), words[0].meaning), writeWords(words[0].copy(notes = "")).single())
     }
 }

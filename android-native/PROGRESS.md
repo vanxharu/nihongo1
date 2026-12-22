@@ -8,7 +8,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 |---|---|---|---|
 | Đăng nhập | — | ✅ | email/username + password, Google (Credential Manager + Firebase signInWithIdp), sign-up like the web (username, name, email, password) |
 | Hôm nay | `/` | ✅ | like the web: greeting + bell (notifications), Từ của ngày, Câu đố hôm nay (`/api/daily-quiz`, +10 EXP), Kotowaza, Bảng tin (reactions, comments, replies), Thử thách, Nhật ký học, Cộng đồng (`/api/activity/feed`), Cập nhật; data from `home.json` |
-| Từ vựng (Tango) | `/tango` | ✅ | like the web: level, lesson picker (Phần → Sec), Ôn tập SRS, modes Lật thẻ (Từ/Câu ví dụ, direction, auto flip, shuffle, ★ save to Sổ tay), Trắc nghiệm (nghĩa/đọc/chữ Hán), Đọc hiểu, Gõ cách đọc, Chia từ (`verbs.json`, port of verbConjugation.ts), Điền từ, Ghép câu, Danh sách; per-mode settings; +50 EXP per lesson. Viết Hán stays on the web |
+| Từ vựng (Tango) | `/tango` | ✅ | like the web: level, lesson picker (Phần → Sec), Ôn tập SRS, modes Lật thẻ (Từ/Câu ví dụ, direction, auto flip, shuffle, ★ save to Sổ tay), Trắc nghiệm (nghĩa/đọc/chữ Hán), Đọc hiểu, Gõ cách đọc, Chia từ (`verbs.json`, port of verbConjugation.ts), Điền từ, Ghép câu, Danh sách; per-mode settings; +50 EXP per lesson. Viết Hán (Kanji only) types the lesson words in kanji |
 | Ngữ pháp | `/bunpo` | ✅ | levels, lessons, points with AI content; Luyện tập per point (Việt→Nhật, Nhật→Việt, Sắp xếp ★, AI grading, SM-2 grammarStatus) from `grammar-practice.json` |
 | Kanji | `/kanji` | ✅ | learned by lesson in the Tango deck (all modes); 📋 Bảng chữ Hán opens the chapter chart and detail |
 | Từ của tôi | `/tu-cua-toi` | ✅ | same screen as Sổ tay (web redirects too) |
