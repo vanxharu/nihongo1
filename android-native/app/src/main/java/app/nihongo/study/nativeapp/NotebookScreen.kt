@@ -126,6 +126,7 @@ internal fun NotebookList(words: List<JsonObject>, modifier: Modifier, onToggle:
     val speech = LocalSpeech.current
     var folder by rememberSaveable { mutableStateOf("") }
     var todo by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     val name = { w: JsonObject -> NOTEBOOKS[w.str("notebookId")] ?: "Khác" }
     val folders = words.map(name).distinct()
     val list = words.filter { (folder.isEmpty() || name(it) == folder) && (!todo || !it.isMastered()) }
@@ -135,7 +136,9 @@ internal fun NotebookList(words: List<JsonObject>, modifier: Modifier, onToggle:
             item { FilterChip(folder.isEmpty(), { folder = "" }, { Text("Tất cả") }, colors = chip) }
             items(folders) { f -> FilterChip(folder == f, { folder = f }, { Text(f) }, colors = chip) }
             item { FilterChip(todo, { todo = !todo }, { Text("Chưa thuộc") }, colors = chip) }
+            item { FilterChip(false, { adding = true }, { Text("+ Thêm từ vựng") }, colors = chip) }
         }
+        if (adding) AddWordDialog(NOTEBOOKS.entries.firstOrNull { it.value == folder }?.key ?: "default_fav") { adding = false }
         Text("${list.size} từ · đã thuộc ${list.count { it.isMastered() }}", color = Poko.muted, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 16.dp))
         if (words.isEmpty()) Text("Chưa có từ nào. Tra từ trong Từ điển rồi bấm \"Lưu vào sổ tay\".", color = Poko.muted,
@@ -234,4 +237,41 @@ private fun NotebookQuiz(words: List<JsonObject>, modifier: Modifier) {
             Text(if (index < qs.size - 1) "Câu tiếp theo" else "Xem kết quả")
         }
     }
+}
+
+/** Web "Thêm từ vựng thủ công" (NotebookManager handleCreateWord): same fields, saved with source "manual". */
+@Composable
+private fun AddWordDialog(notebookId: String, close: () -> Unit) {
+    val profile = LocalProfile.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val f = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    var level by rememberSaveable { mutableStateOf("N5") }
+    val fields = listOf(Triple("kanji", "Từ (Kanji/Kana) *", "Ví dụ: 食べる hoặc たべる"), Triple("furigana", "Furigana / Hiragana", "Ví dụ: たべる"),
+        Triple("meaning", "Nghĩa tiếng Việt *", "Ví dụ: ăn, dùng bữa"), Triple("hanViet", "Âm Hán Việt", "Ví dụ: THỰC"),
+        Triple("note", "Ghi chú cá nhân", "Động từ nhóm 2..."), Triple("example", "Câu ví dụ tiếng Nhật", "Ví dụ: 朝ごはんを食べます。"),
+        Triple("exampleMeaning", "Dịch nghĩa câu ví dụ", "Ví dụ: Tôi ăn bữa sáng."))
+    val ok = f["kanji"].orEmpty().isNotBlank() && f["meaning"].orEmpty().isNotBlank()
+    androidx.compose.material3.AlertDialog(close, title = { Text("Thêm từ vựng thủ công") },
+        dismissButton = { TextButton(close) { Text("Hủy") } },
+        confirmButton = { TextButton({
+            val k = f["kanji"].orEmpty().trim()
+            val saved = MyWords.add(profile, mapOf("kanji" to k, "furigana" to f["furigana"].orEmpty().trim().ifEmpty { k }, "meaning" to f["meaning"].orEmpty().trim(),
+                "hanViet" to f["hanViet"].orEmpty().trim(), "example" to f["example"].orEmpty().trim(), "exampleMeaning" to f["exampleMeaning"].orEmpty().trim(),
+                "level" to level, "note" to f["note"].orEmpty().trim(), "source" to "manual"), notebookId)
+            android.widget.Toast.makeText(context, if (saved) "Đã lưu từ \"$k\" vào sổ tay thành công!" else "Từ \"$k\" đã có trong sổ tay này rồi!", android.widget.Toast.LENGTH_SHORT).show()
+            close()
+        }, enabled = ok) { Text("Lưu từ vựng", fontWeight = FontWeight.Bold) } },
+        text = { Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            fields.forEach { (key, label, hint) ->
+                androidx.compose.material3.OutlinedTextField(f[key].orEmpty(), { f[key] = it }, label = { Text(label) }, placeholder = { Text(hint) },
+                    singleLine = key != "example" && key != "exampleMeaning", modifier = Modifier.fillMaxWidth())
+                if (key == "hanViet") {
+                    Text("Cấp độ JLPT", fontSize = 12.sp, color = Poko.muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("N5", "N4", "N3", "N2", "N1").forEach { l -> FilterChip(level == l, { level = l }, { Text(l) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f))) }
+                    }
+                }
+            }
+        } })
 }

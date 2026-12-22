@@ -46,7 +46,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Đọc hiểu & Tin tức | components/Reading* | ReadingScreen.kt | Đủ |
 | Chat AI | components/Chat* | ChatScreen.kt | Thiếu: gọi thoại |
 | Kaiwa | components/Kaiwa* | KaiwaScreen.kt | Đủ |
-| Sổ tay / Từ của tôi | components/MyWords* | NotebookScreen.kt | Đủ |
+| Sổ tay / Từ của tôi | MyNotebookPage.tsx, NotebookManager.tsx, MyVocabulary | NotebookScreen.kt | Khác: có Danh sách, Trắc nghiệm, Thêm từ thủ công, Học từ của tôi (thay Flashcard 3D). Chưa có: tạo/xóa sổ tay riêng (web chỉ lưu trong trình duyệt, không đồng bộ), Bộ từ mẫu (web lỗi: chỉ tạo sổ rỗng) |
 | Thành tích | components/achievements | AchievementsScreen.kt | Đủ |
 | Xếp hạng | components/leaderboard/LeaderboardPage.tsx | LeaderboardScreen.kt | Đủ (dòng thưởng, đếm ngược, băng rôn phần thưởng). Khác: nút "Đổi khung" chưa có vì app chưa có cửa hàng Yên |
 | Từ điển | components/DictionaryLookup.tsx | DictionaryScreen.kt | Đủ |
