@@ -8,7 +8,7 @@ import { SHADOWING_VIDEOS } from '../data/shadowingVideos.js';
 import { normalizeShadowingTimeline, validShadowingTimings } from '../utils/shadowing.js';
 import type { ShadowingCue, ShadowingAnalysis } from '../utils/shadowing.js';
 
-export function shadowingDatabase() {
+function serviceApp() {
   const name = 'shadowing-storage';
   let app = getApps().find(a => a.name === name);
   if (!app) {
@@ -16,8 +16,11 @@ export function shadowingDatabase() {
     if (!account) throw new Error('DATABASE_NOT_CONFIGURED');
     app = initializeApp({ credential: cert(JSON.parse(account)), projectId: 'nihongo-fd01e' }, name);
   }
-  return getFirestore(app);
+  return app;
 }
+export function shadowingDatabase() { return getFirestore(serviceApp()); }
+/** Firebase Auth bằng service account: sửa được email/mật khẩu (adminAuth ở lib/firebase-admin chỉ kiểm token). */
+export function serviceAuth() { return getAuth(serviceApp()); }
 
 export async function shadowingOwner(req: Request) {
   const token = req.headers.authorization?.replace(/^Bearer /, '');

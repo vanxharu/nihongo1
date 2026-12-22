@@ -2,7 +2,7 @@ import { test } from 'node:test';import assert from 'node:assert/strict';import 
 const records=new Map<string,any>();const copy=(v:any)=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
 const snap=(path:string):any=>({ref:ref(path),exists:records.has(path),data:()=>copy(records.get(path))});
 const ref=(path:string):any=>({path,collection:(name:string)=>collection(path+'/'+name),get:async()=>snap(path),set:async(v:any)=>records.set(path,copy(v)),update:async(v:any)=>records.set(path,{...records.get(path),...copy(v)})});
-const collection=(path:string):any=>({doc:(id:string)=>ref(path+'/'+id),get:async()=>({docs:[...records.keys()].filter(p=>p.startsWith(path+'/')&&!p.slice(path.length+1).includes('/')).map(snap)})});
+const collection=(path:string):any=>({doc:(id:string)=>ref(path+'/'+id),get:async()=>({docs:[...records.keys()].filter(p=>p.startsWith(path+'/')&&!p.slice(path.length+1).includes('/')).map(snap)}),where:(field:string,_op:string,value:any)=>({limit:()=>({get:async()=>({docs:(await collection(path).get()).docs.filter((d:any)=>d.data()[field]===value).map((d:any)=>({...d,id:d.ref.path.split('/').pop()}))})})})});
 const database:any={collection,getAll:async(...refs:any[])=>refs.map(r=>snap(r.path)),batch:()=>{const work:any[]=[];return {set:(r:any,v:any)=>work.push([r.path,copy(v)]),commit:async()=>{for(const [p,v]of work)records.set(p,v);}};},recursiveDelete:async(r:any)=>{for(const p of records.keys())if(p===r.path||p.startsWith(r.path+'/'))records.delete(p);},runTransaction:async(fn:any)=>{const writes:any[]=[];const tx={get:async(r:any)=>snap(r.path),getAll:async(...refs:any[])=>refs.map(r=>snap(r.path)),set:(r:any,v:any)=>writes.push([r.path,copy(v)]),create:(r:any,v:any)=>writes.push([r.path,copy(v)]),update:(r:any,v:any)=>writes.push([r.path,{...records.get(r.path),...copy(v)}])};const result=await fn(tx);for(const [p,v]of writes)records.set(p,v);return result;}};
 (globalThis as any).__apiFirebase=database;
 const shadowingSource=fs.readFileSync('src/server/shadowingStore.ts','utf8');const exports=[...shadowingSource.matchAll(/export (?:async )?function (\w+)/g)].map(m=>m[1]);
@@ -11,7 +11,7 @@ const out='node_modules/.cache/firebase-api-test.cjs';fs.mkdirSync('node_modules
 await build({entryPoints:['server.ts'],outfile:out,bundle:true,platform:'node',format:'cjs',packages:'external',plugins:[{name:'external-services',setup(b){
  b.onResolve({filter:/shadowingStore(?:\.js)?$/},()=>({path:'firestore',namespace:'fixture'}));
  b.onResolve({filter:/lib\/firebase-admin$/},()=>({path:'auth',namespace:'fixture'}));
- b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:args.path==='auth'?`export const adminAuth={verifyIdToken:async token=>{if(!token.startsWith('fixture:'))throw Error('Invalid');return JSON.parse(token.slice(8));}};`:`export const shadowingDatabase=()=>globalThis.__apiFirebase;${exports.filter(n=>n!=='shadowingDatabase').map(n=>`export const ${n}=()=>{};`).join('')}`}));
+ b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:args.path==='auth'?`export const adminAuth={verifyIdToken:async token=>{if(!token.startsWith('fixture:'))throw Error('Invalid');return JSON.parse(token.slice(8));}};`:`export const shadowingDatabase=()=>globalThis.__apiFirebase;export const serviceAuth=()=>globalThis.__apiAuth;${exports.filter(n=>n!=='shadowingDatabase'&&n!=='serviceAuth').map(n=>`export const ${n}=()=>{};`).join('')}`}));
 }}]});
 const app=createRequire(import.meta.url)('../'+out).default;
 test('authenticated API flow persists to Firebase and preserves response contracts',async()=>{
@@ -38,5 +38,16 @@ test('authenticated API flow persists to Firebase and preserves response contrac
   const first=await fetch(base+'/api/exam-media/custom_t/a.mp3',{headers:{Range:'bytes=0-'}});assert.equal(first.status,206);assert.equal(first.headers.get('content-range'),`bytes 0-${C-1}/${C+100}`);
   const rest=await fetch(base+'/api/exam-media/custom_t/a.mp3',{headers:{Range:`bytes=${C}-`}});assert.equal(rest.status,206);assert.deepEqual(Buffer.concat([Buffer.from(await first.arrayBuffer()),Buffer.from(await rest.arrayBuffer())]),bytes);
   assert.equal((await fetch(base+'/api/exam-media/custom_t/a.mp3',{headers:{Range:`bytes=${C+100}-`}})).status,416);
+  // Admin đổi thông tin đăng nhập: chỉ admin, kiểm tra dữ liệu trước khi đụng Firebase Auth, mail tới cả địa chỉ cũ và mới.
+  const authCalls:any[]=[];(globalThis as any).__apiAuth={updateUser:async(uid:string,v:any)=>{if(v.email==='taken@example.com')throw Object.assign(Error('x'),{code:'auth/email-already-exists'});authCalls.push([uid,v]);}};
+  const account=(body:any,auth=token)=>request('/api/admin/users/account',{uid:'normal',...body},auth);
+  assert.equal((await account({password:'matkhau1'},normal)).status,403);
+  for(const bad of [{},{email:'NORMAL@example.com'},{email:'khong-phai-email'},{password:'12345'},{username:'ab'}])assert.equal((await account(bad)).status,400,JSON.stringify(bad));
+  assert.equal((await account({username:records.get('app_users/api-owner').username})).status,409);assert.equal((await account({uid:'khong-co',password:'matkhau1'})).status,404);assert.equal(authCalls.length,0);
+  assert.equal((await account({email:'taken@example.com'})).status,409);assert.equal(records.get('app_users/normal').email,'normal@example.com');
+  const changed=await account({email:' New@Example.com ',password:'matkhau1',username:'hocvien_1'});assert.equal(changed.status,200);const result=await changed.json();
+  assert.deepEqual(authCalls,[['normal',{email:'new@example.com',emailVerified:false,password:'matkhau1'}]]);
+  assert.deepEqual(result.user,{uid:'normal',email:'new@example.com',username:'hocvien_1'});assert.deepEqual(result.mails.map((m:any)=>m.to),['normal@example.com','new@example.com']);
+  assert.equal(records.get('app_users/normal').username,'hocvien_1');assert(!JSON.stringify([...records.values()]).includes('matkhau1'));
  }finally{await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });

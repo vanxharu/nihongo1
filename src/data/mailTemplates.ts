@@ -5,7 +5,7 @@ export const LANGS: { id: Lang; label: string }[] = [{ id: 'vi', label: 'Tiếng
 export type MailText = { subject: string; title: string; body: string; cta?: string };
 export const VARIANTS = 7;
 type N = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-export type MailKey = 'welcome' | `remind_${N}` | `nag_${N}` | 'streak' | 'streak_up' | 'daily_hello' | 'skipped' | 'streak_lost' | 'absent' | 'weekly' | 'winback' | 'login' | 'password' | 'promo' | 'vip_sale'
+export type MailKey = 'welcome' | `remind_${N}` | `nag_${N}` | 'streak' | 'streak_up' | 'daily_hello' | 'skipped' | 'streak_lost' | 'absent' | 'weekly' | 'winback' | 'login' | 'password' | 'account_changed' | 'promo' | 'vip_sale'
   | 'sale_start' | 'sale_ending' | 'coupon_low'
   | 'vip_soon' | 'vip_today' | 'vip_expired' | 'vip_activated' | 'topup' | 'topup_rejected' | 'gift' | 'announcement';
 export type MailTemplate = {
@@ -156,6 +156,10 @@ export const MAIL_DEFS: Record<MailKey, Def> = {
     vi: { subject: 'Mật khẩu PokoNihongo của bạn vừa được đổi', title: 'Mật khẩu đã thay đổi', cta: 'Mở Cài đặt', body: 'Chào {user}, mật khẩu tài khoản PokoNihongo đã được đổi lúc **{time}**.\n\nNếu là bạn, mọi thứ đã ổn. Nếu không phải, hãy dùng "Quên mật khẩu" để lấy lại tài khoản và trả lời mail này để báo cho chúng tôi.' },
     en: { subject: 'Your PokoNihongo password was just changed', title: 'Password changed', cta: 'Open Settings', body: 'Hi {user}, your PokoNihongo password was changed at **{time}**.\n\nIf this was you, you\'re all set. If not, use "Forgot password" to recover your account and reply to this email to let us know.' },
     ja: { subject: 'PokoNihongoのパスワードが変更されました', title: 'パスワードが変更されました', cta: '設定を開く', body: '{user}さん、PokoNihongoのパスワードが**{time}**に変更されました。\n\nご本人の操作であれば問題ありません。心当たりがない場合は「パスワードを忘れた」からアカウントを復旧し、このメールに返信してお知らせください。' } } },
+  account_changed: { label: 'Admin đổi thông tin tài khoản', group: 'Tài khoản', path: '/', vars: [...COMMON, 'change', 'details', 'time'], text: {
+    vi: { subject: 'Yêu cầu đổi {change} PokoNihongo của bạn đã thành công', title: 'Đổi {change} thành công', cta: 'Mở PokoNihongo', body: 'Chào {user}, yêu cầu đổi **{change}** cho tài khoản PokoNihongo của bạn đã được thực hiện thành công:\n\n{details}\n\nNếu bạn đã yêu cầu thay đổi này, bạn không cần làm gì thêm.\n\n**Nếu không phải bạn, hãy liên hệ admin ngay** bằng cách trả lời mail này để được hỗ trợ lấy lại tài khoản.' },
+    en: { subject: 'Your PokoNihongo {change} change was successful', title: 'Your {change} was changed', cta: 'Open PokoNihongo', body: 'Hi {user}, the request to change the **{change}** of your PokoNihongo account was completed:\n\n{details}\n\nIf you asked for this, there is nothing else to do.\n\n**If this wasn\'t you, contact the admin right away** by replying to this email and we\'ll help you recover your account.' },
+    ja: { subject: 'PokoNihongoの{change}変更が完了しました', title: '{change}の変更が完了しました', cta: 'PokoNihongoを開く', body: '{user}さん、PokoNihongoアカウントの**{change}**の変更リクエストが完了しました。\n\n{details}\n\nご本人のリクエストであれば、何もする必要はありません。\n\n**心当たりがない場合は、すぐに管理者へご連絡ください。**このメールに返信していただければ、アカウントの復旧をお手伝いします。' } } },
   promo: { label: 'Khuyến mãi (admin gửi)', group: 'Khuyến mãi', path: '/nang-cap', vars: [...COMMON, 'subject', 'content', 'balance'], text: {
     vi: { subject: '{subject}', title: '{subject}', cta: 'Xem ưu đãi', body: 'Chào {user},\n\n{content}' },
     en: { subject: '{subject}', title: '{subject}', cta: 'See the offer', body: 'Hi {user},\n\n{content}' },
@@ -213,11 +217,11 @@ export const MAIL_KEYS = Object.keys(MAIL_DEFS) as MailKey[];
 // Sticker Poko (PNG cắt từ bộ sticker, public/mail/poko) hợp với tâm trạng từng mail.
 const POSE: Record<string, string> = {
   welcome: 'hero', streak_up: 'yatta', daily_hello: 'music', remind: 'ganbaru', nag: 'ikuzo', streak: 'eh', streak_lost: 'muri', skipped: 'flat', absent: 'question', winback: 'back', weekly: 'reading',
-  login: 'eh', password: 'question', promo: 'fish', vip_sale: 'yatta', sale_start: 'yatta', sale_ending: 'ikuzo', coupon_low: 'eh', vip_soon: 'eh', vip_today: 'muri', vip_expired: 'flat', vip_activated: 'yatta', topup: 'fish', topup_rejected: 'muri', gift: 'yatta', announcement: 'hero',
+  login: 'eh', password: 'question', account_changed: 'question', promo: 'fish', vip_sale: 'yatta', sale_start: 'yatta', sale_ending: 'ikuzo', coupon_low: 'eh', vip_soon: 'eh', vip_today: 'muri', vip_expired: 'flat', vip_activated: 'yatta', topup: 'fish', topup_rejected: 'muri', gift: 'yatta', announcement: 'hero',
 };
 for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split('_')[0]];
 /** Mẫu admin gửi ngay được: số liệu lấy từ hồ sơ học viên. Mail giao dịch / bảo mật cần sự kiện thật; khuyến mãi có trang riêng. */
-export const SEND_NOW_KEYS = MAIL_KEYS.filter(k => !['login', 'password', 'topup', 'topup_rejected', 'vip_activated', 'promo', 'gift', 'announcement'].includes(k));
+export const SEND_NOW_KEYS = MAIL_KEYS.filter(k => !['login', 'password', 'account_changed', 'topup', 'topup_rejected', 'vip_activated', 'promo', 'gift', 'announcement'].includes(k));
 export const defaultTemplate = (key: MailKey): MailTemplate => ({ langs: ['vi'], mode: 'text', text: MAIL_DEFS[key].text, enabled: true });
 /** Mail học tập / khuyến mãi tôn trọng "huỷ nhận mail"; mail tài khoản, ví, VIP luôn gửi. */
 export const OPT_OUT_KEYS: MailKey[] = [...(Object.keys(MAIL_DEFS) as MailKey[]).filter(k => /^(remind|nag)_/.test(k)), 'streak', 'streak_up', 'daily_hello', 'skipped', 'streak_lost', 'absent', 'weekly', 'winback', 'promo', 'vip_sale', 'sale_start', 'sale_ending', 'coupon_low', 'announcement'];

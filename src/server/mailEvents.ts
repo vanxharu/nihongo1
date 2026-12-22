@@ -20,7 +20,7 @@ import { runChallengeAuto } from './challenges';
 
 // Mail theo sự kiện (chào mừng, đăng nhập lạ, đổi mật khẩu), lịch gửi hằng ngày (cron Vercel) và hạn mức AI miễn phí.
 const users = () => firebaseDb().collection('app_users');
-const vnTime = (d = new Date()) => d.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+export const vnTime = (d = new Date()) => d.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 const parse = (v: unknown, fallback: any) => { if (typeof v !== 'string') return v ?? fallback; try { return JSON.parse(v); } catch { return fallback; } };
 
 /** "Chrome · Android" từ User-Agent: đủ để nhận ra thiết bị mới mà không lưu UA đầy đủ. */
