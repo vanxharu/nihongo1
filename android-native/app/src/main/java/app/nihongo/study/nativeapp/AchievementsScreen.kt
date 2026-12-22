@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,8 +79,10 @@ fun AchievementsScreen(modifier: Modifier) {
         // Web StudyStats (phone order): Ôn hôm nay, tuần này, lịch sử, từ vựng mỗi ngày.
         DailyReview()
         WeekStrip(profile)
+        ProgressSkills(profile)
         StudyHistory(profile)
         WordOfDay()
+        StudyRhythm(profile)
     }
 }
 
@@ -257,6 +260,119 @@ internal fun Achievements(items: List<JsonObject>, metrics: Map<String, Int>, un
                         modifier = Modifier.fillMaxWidth()) { Text("Cùng Poko tiếp tục hành trình") }
                 }
             }
+        }
+    }
+}
+
+/** Web catalogProgress: items of one level (deduped) and how many have a practiced status under any alias. */
+internal fun catalogProgress(items: List<JsonObject>, status: Map<String, JsonElement>, level: String, kind: String): Triple<Int, Int, Int> {
+    val unique = LinkedHashMap<String, JsonObject>()
+    for (item in items) {
+        if (item.str("level").uppercase() != level) continue
+        val key = listOf("id", "character", "kanji", "word").map(item::str).firstOrNull { it.isNotEmpty() } ?: continue
+        unique[key] = item
+    }
+    val practicedCount = unique.count { (id, item) ->
+        val aliases = if (kind == "kanji") listOf(id, "k_" + id.removePrefix("k_"), id.removePrefix("k_"), item.str("character"), item.str("kanji"))
+            else listOf(id, item.str("grammarId"), item.str("sourceGrammarId"))
+        aliases.any { it.isNotEmpty() && practiced(status[it]) }
+    }
+    return Triple(unique.size, practicedCount, if (unique.isEmpty()) 0 else Math.round(practicedCount * 100f / unique.size))
+}
+
+private val SKILL_COLORS = listOf(Color(0xFF87C9E3), Color(0xFFB89BEF), Color(0xFFF0BC86))
+
+/** Web ProgressDashboard part="skills": a ring per skill for the target level, with "Tiếp tục". */
+@Composable
+internal fun ProgressSkills(profile: Profile) {
+    val go = LocalGo.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val level = profile.user.str("targetLevel").ifEmpty { "N5" }
+    val list = { e: JsonElement -> e.arr().mapNotNull { it.obj() }.takeIf { it.isNotEmpty() } }
+    // Server catalog first (?view=progress); offline, the bundled decks like the web's fallback.
+    val vocab = rememberData("/api/vocabularies?view=progress", null, list)
+    var bundled by remember { androidx.compose.runtime.mutableStateOf<List<JsonObject>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        bundled = Words.all(context).map { JsonObject(mapOf("id" to JsonPrimitive(it.id), "level" to JsonPrimitive(it.level))) }
+    }
+    val grammar = rememberData("/api/grammars?view=progress", "data/grammars.json", list)
+    val kanji = rememberData("/api/kanjis?view=progress", null, list)
+    val skills = listOf(
+        Triple("Từ vựng", catalogProgress(vocab ?: bundled.orEmpty(), profile.map("vocabStatus"), level, "vocab"), "/tango"),
+        Triple("Ngữ pháp", catalogProgress(grammar.orEmpty(), profile.map("grammarStatus"), level, "grammar"), "/grammar"),
+        Triple("Kanji", catalogProgress(kanji.orEmpty(), profile.map("kanjiStatus"), level, "kanji"), "/kanji"),
+    )
+    Card {
+        skills.forEachIndexed { i, (name, p, path) ->
+            val color = SKILL_COLORS[i]
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ProgressRing(p.third, color)
+                androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                    Text(name, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.lerp(color, Poko.ink, 0.55f),
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.13f)).padding(horizontal = 8.dp, vertical = 2.dp))
+                    Text("${p.second}/${p.first}", color = Poko.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                }
+                Text("Tiếp tục →", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Poko.accent, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { go(path) }.padding(6.dp))
+            }
+        }
+    }
+}
+
+/** Web ui/ProgressRing: 56 px, 6 px stroke, percent in the middle. */
+@Composable
+internal fun ProgressRing(percent: Int, color: Color, size: androidx.compose.ui.unit.Dp = 56.dp) {
+    val track = Poko.ink.copy(alpha = 0.15f)
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.size(size)) {
+            val stroke = 6.dp.toPx(); val inset = 4.dp.toPx()
+            val arc = androidx.compose.ui.geometry.Size(this.size.width - inset * 2, this.size.height - inset * 2)
+            val tl = androidx.compose.ui.geometry.Offset(inset, inset)
+            drawArc(track, 0f, 360f, false, tl, arc, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            drawArc(color, -90f, 360f * percent.coerceIn(0, 100) / 100f, false, tl, arc,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        Text("$percent%", fontSize = 11.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+/** Web studyCalendar: the last [length] VN days, oldest first. */
+internal fun studyCalendar(days: Set<String>, today: String, length: Int): List<Pair<String, Boolean>> {
+    val d0 = java.time.LocalDate.parse(today)
+    return (0 until length).map { i -> d0.minusDays((length - 1 - i).toLong()).toString().let { it to (it in days) } }
+}
+
+/** Web ProgressDashboard part="rhythm": "Nhịp học", 28 / 91 days, columns of weeks from Monday. */
+@Composable
+internal fun StudyRhythm(profile: Profile) {
+    var range by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(91) }
+    val cal = studyCalendar(profile.list("studyDays").mapNotNull { (it as? JsonPrimitive)?.content }.toSet(), Profile.vnDate(), range)
+    val pad = (java.time.LocalDate.parse(cal.first().first).dayOfWeek.value - 1) // Monday = 0
+    val cells: List<Pair<String, Boolean>?> = List(pad) { null } + cal
+    Card {
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Nhịp học", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            listOf(28, 91).forEach { n ->
+                val on = range == n
+                Text("$n ngày", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (on) Poko.accent else Poko.muted,
+                    modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(50)).background(if (on) Poko.accent.copy(alpha = .1f) else Color.Transparent)
+                        .border(1.dp, if (on) Poko.accent.copy(alpha = .25f) else Poko.line, RoundedCornerShape(50)).clickable { range = n }.padding(horizontal = 8.dp, vertical = 2.dp))
+            }
+        }
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            items(cells.chunked(7).size) { w ->
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    cells.chunked(7)[w].forEach { c ->
+                        Box(Modifier.size(22.dp).then(if (c == null) Modifier else Modifier.clip(RoundedCornerShape(7.dp))
+                            .background(if (c.second) Poko.accent.copy(alpha = .18f) else Poko.cream.copy(alpha = .6f))
+                            .border(1.dp, if (c.second) Poko.accent.copy(alpha = .4f) else Poko.line.copy(alpha = .3f), RoundedCornerShape(7.dp))
+                            .semantics { contentDescription = "${c.first}: ${if (c.second) "đã học" else "chưa ghi nhận"}" }))
+                    }
+                }
+            }
+        }
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background(Poko.accent.copy(alpha = .5f)))
+            Text("Ngày có hoạt động đã lưu · giờ Việt Nam", color = Poko.muted, fontSize = 9.sp)
         }
     }
 }

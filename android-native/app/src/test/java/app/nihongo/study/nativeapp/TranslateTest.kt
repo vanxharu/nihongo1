@@ -313,3 +313,21 @@ class DailyReviewTest {
         assertTrue(s.none { it.wordId == "b" })
     }
 }
+
+class CatalogProgressTest {
+    private fun o(vararg kv: Pair<String, String>) = JsonObject(kv.associate { it.first to kotlinx.serialization.json.JsonPrimitive(it.second) })
+    @Test fun kanjiAliasesAndLevel() {
+        val items = listOf(o("id" to "k_1", "character" to "日", "level" to "N5"), o("id" to "k_2", "character" to "月", "level" to "N5"), o("id" to "k_3", "level" to "N4"))
+        val status = mapOf("日" to kotlinx.serialization.json.JsonPrimitive(true))
+        assertEquals(Triple(2, 1, 50), catalogProgress(items, status, "N5", "kanji"))
+    }
+    @Test fun grammarMergedId() {
+        val items = listOf(o("id" to "g_9", "grammarId" to "g_1", "level" to "N5"), o("id" to "g_9", "level" to "N5"))
+        val status = mapOf("g_1" to JsonObject(mapOf("srsStage" to kotlinx.serialization.json.JsonPrimitive(2))))
+        assertEquals(Triple(1, 0, 0), catalogProgress(items, status, "N5", "grammar")) // later duplicate wins, like the web Map
+    }
+    @Test fun calendarEndsToday() {
+        val c = studyCalendar(setOf("2026-12-20"), "2026-12-22", 28)
+        assertEquals(28, c.size); assertEquals("2026-12-22", c.last().first); assertTrue(c.single { it.second }.first == "2026-12-20")
+    }
+}
