@@ -126,6 +126,7 @@ class ScreensTest {
         val s = Srs.parseIso("2026-12-22T16:00:00Z")!!
         paparazzi.snapshot { App { MaintenanceScreen(MaintInfo(s, s + 80 * 60_000L, "Nâng cấp máy chủ đề thi."), s + 30 * 60_000L) {} } }
     }
+    @Test fun saveToNotebook() = paparazzi.snapshot { App { SaveToNotebookDialog(mapOf("kanji" to "勉強", "furigana" to "べんきょう", "meaning" to "học tập; sự chăm chỉ", "hanViet" to "miễn cường", "level" to "N5")) {} } }
     @Test fun activityToasts() {
         val now = System.currentTimeMillis()
         paparazzi.snapshot { PokoTheme { Column(Modifier.background(Poko.cream).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -169,7 +170,7 @@ class ScreensTest {
                     {"character":"束","hanViet":"THÚC","on":"ソク","kun":"たば","meaning":"bó","strokes":7}],
           "examples":[{"japanese":"友達と約束があります。","furigana":"ともだちとやくそくがあります。","vietnamese":"Tôi có hẹn với bạn."}],
           "relatedWords":[{"word":"予約","reading":"よやく","meaning":"Đặt trước"}]}""") as JsonObject
-        paparazzi.snapshot { App { DictResult(r, null, {}, {}) } }
+        paparazzi.snapshot { App { DictResult(r, {}, {}) } }
     }
 
     @Test fun notebook() {

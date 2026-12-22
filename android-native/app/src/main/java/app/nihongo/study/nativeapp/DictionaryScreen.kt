@@ -88,13 +88,14 @@ fun DictionaryScreen(modifier: Modifier) {
     var result by remember { mutableStateOf<JsonObject?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    var saved by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf<Map<String, String>?>(null) }
+    saving?.let { w -> SaveToNotebookDialog(w) { saving = null } }
     // The same word from the app's own N5–N3 list: shown at once, and the only answer when offline.
     var local by remember { mutableStateOf<Word?>(null) }
 
     fun search(term: String = query.trim()) {
         if (term.isEmpty() || loading) return
-        query = term; loading = true; error = null; result = null; saved = null
+        query = term; loading = true; error = null; result = null
         history = DictHistory.add(context, term)
         local = null
         scope.launch { local = Words.all(context).firstOrNull { it.word == term || it.reading == term } }
@@ -151,13 +152,13 @@ fun DictionaryScreen(modifier: Modifier) {
         }
         error?.let { Text("⚠ $it", color = Poko.error, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.errorSoft).padding(16.dp)) }
         result?.let { r ->
-            DictResult(r, saved, onSave = {
+            DictResult(r, onSave = {
                 val ex = r["examples"].arr().firstOrNull().obj()
-                saved = if (MyWords.add(profile, mapOf(
-                        "kanji" to r.str("word"), "furigana" to r.str("reading"), "meaning" to r.strs("meanings").joinToString("; "),
-                        "hanViet" to r.str("hanViet"), "level" to r.str("jlpt").ifEmpty { "N5" }, "example" to ex.str("japanese"),
-                        "exampleMeaning" to ex.str("vietnamese"), "source" to "dictionary", "romaji" to "", "note" to "",
-                    ))) "✓ Đã lưu!" else "Từ này đã có trong sổ tay rồi"
+                saving = mapOf(
+                    "kanji" to r.str("word"), "furigana" to r.str("reading"), "meaning" to r.strs("meanings").joinToString("; "),
+                    "hanViet" to r.str("hanViet"), "level" to r.str("jlpt").ifEmpty { "N5" }, "example" to ex.str("japanese"),
+                    "exampleMeaning" to ex.str("vietnamese"), "source" to "dictionary",
+                )
             }, onSearch = { search(it) })
         }
         // Web: with a result, error or loading, the keywords and history move to the bottom (order-last).
@@ -201,7 +202,7 @@ private fun DictHistoryChips(history: List<String>, onClear: () -> Unit, onPick:
 private fun Label(t: String) = Text(t, color = Slate, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
 
 @Composable
-internal fun DictResult(r: JsonObject, saved: String?, onSave: () -> Unit, onSearch: (String) -> Unit) {
+internal fun DictResult(r: JsonObject, onSave: () -> Unit, onSearch: (String) -> Unit) {
     val speech = LocalSpeech.current
     val ja = TextStyle(localeList = JaLocale)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -223,10 +224,10 @@ internal fun DictResult(r: JsonObject, saved: String?, onSave: () -> Unit, onSea
                 Text("🔊 Phát âm", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Indigo,
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Indigo.copy(alpha = 0.1f))
                         .clickable(role = Role.Button) { speech.say(r.str("word")) }.padding(14.dp, 8.dp).a11y("Phát âm chuẩn tiếng Nhật"))
-                Text(saved ?: "🔖 Lưu vào Sổ tay", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                Text("🔖 Lưu vào Sổ tay", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
                     modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                        .background(if (saved != null) Brush.linearGradient(listOf(Color(0xFF059669), Color(0xFF059669))) else Brush.horizontalGradient(listOf(Indigo, Violet)))
-                        .clickable(enabled = saved == null, role = Role.Button, onClick = onSave).padding(16.dp, 8.dp))
+                        .background(Brush.horizontalGradient(listOf(Indigo, Violet)))
+                        .clickable(role = Role.Button, onClick = onSave).padding(16.dp, 8.dp))
             }
             HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Poko.line)
             Label("ĐỊNH NGHĨA & Ý NGHĨA:")
