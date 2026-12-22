@@ -391,7 +391,6 @@ private fun NotebookQuiz(words: List<JsonObject>, modifier: Modifier, pool: List
     var score by rememberSaveable(round) { mutableStateOf(0) }
     // The chosen meaning, not its position: options are reshuffled after rotation.
     var picked by rememberSaveable(round, index) { mutableStateOf<String?>(null) }
-    var inRow by remember { mutableStateOf(0) }
     Column(modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (qs.isEmpty()) {
@@ -430,7 +429,7 @@ private fun NotebookQuiz(words: List<JsonObject>, modifier: Modifier, pool: List
                     picked = o
                     if (right) score++
                     Sfx.play(right)
-                    if (right) { inRow++; profile.earnOnce("answer:notebook-quiz:${w.str("id")}", 10 + if (inRow % 5 == 0) 5 else 0) } else inRow = 0
+                    profile.rewardAnswer("notebook-quiz:${w.str("id")}", right)
                 }.padding(14.dp))
         }
         if (picked != null) androidx.compose.material3.Button({ index++ }, Modifier.fillMaxWidth(),

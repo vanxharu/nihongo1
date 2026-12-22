@@ -291,7 +291,6 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
     var index by rememberSaveable { mutableIntStateOf(startAt.coerceIn(0, (deck.size - 1).coerceAtLeast(0))) }
     var options by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf<String?>(null) }
-    var inRow by remember { mutableIntStateOf(0) }
     val w = order.getOrNull(index) ?: return
     val next: () -> Unit = {
         if (index < order.size - 1) index++ else {
@@ -310,7 +309,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
     val answer: (Boolean, String) -> Unit = { correct, key ->
         Sfx.play(correct)
         profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, correct))
-        if (correct) { inRow++; profile.earnOnce("answer:$key", 10 + if (inRow % 5 == 0) 5 else 0) } else inRow = 0
+        profile.rewardAnswer(key, correct)
     }
     finished?.let { msg ->
         AlertDialog({ finished = null }, confirmButton = { TextButton({ finished = null }) { Text("Học tiếp") } }, text = { Text(msg, fontSize = 16.sp) })

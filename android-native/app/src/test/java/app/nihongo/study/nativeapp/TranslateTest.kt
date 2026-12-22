@@ -331,3 +331,20 @@ class CatalogProgressTest {
         assertEquals(28, c.size); assertEquals("2026-12-22", c.last().first); assertTrue(c.single { it.second }.first == "2026-12-20")
     }
 }
+
+class XpRulesTest {
+    @Test fun streakMultiplier() {
+        assertEquals(listOf(10, 11, 13, 14, 15), listOf(0, 3, 7, 14, 30).map { Profile.earnedXp(10, it) })
+        assertEquals(1, Profile.earnedXp(0, 0)) // web: at least 1
+    }
+    @Test fun answerXpByLevelAndCombo() {
+        assertEquals(10, Profile.answerXp(1)); assertEquals(12, Profile.answerXp(6)); assertEquals(20, Profile.answerXp(60))
+        assertEquals(15, Profile.answerXp(1, 5)); assertEquals(10, Profile.answerXp(1, 6))
+    }
+    @Test fun streakFromDays() {
+        val d = setOf("2026-12-20", "2026-12-21", "2026-12-22")
+        assertEquals(3, Profile.computeStreak(d, "2026-12-22"))
+        assertEquals(3, Profile.computeStreak(d, "2026-12-23")) // today not studied yet
+        assertEquals(0, Profile.computeStreak(d, "2026-12-25"))
+    }
+}

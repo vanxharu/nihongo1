@@ -65,6 +65,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự phòng đóng gói), nên mất mạng vẫn mở được nội dung đã có. Chi tiết kiểm ở vòng 3 (AUDIT_REPORT.md).
 
 ## 4. Khác web có lý do (Android bắt buộc)
+- EXP theo đúng web (handleEarnXp): nhân chuỗi ngày (≥3 ngày ×1.1, ≥7 ×1.25, ≥14 ×1.4, ≥30 ×1.5), câu trắc nghiệm đúng = answerXp theo cấp (10 → 20) + 5 mỗi 5 câu liên tiếp, mỗi ngày tối đa 400 hoạt động có thưởng. "+EXP / Combo ×5 🔥 / Câu này đã tính EXP hôm nay" bay lên ở giữa màn hình (web: tại chỗ vừa bấm). Màn chúc mừng chuỗi ngày, lên cấp (chỉ khi vượt cấp cao nhất từng đạt), pháo hoa khi đủ 50 EXP/ngày, chuông mốc. Hộp "Bạn vừa nhận quà! 🎁" khi admin tặng quà. Hiệu ứng chưa so bằng ảnh (Paparazzi không chạy được hoạt ảnh theo sự kiện).
 - Thanh dưới: icon Lucide vẽ lại bằng ImageVector (không thêm thư viện), màu chọn = --ui-primary trên nền --ui-tint.
 - Âm đúng/sai: Web Audio → AudioTrack phát PCM tổng hợp cùng tần số, độ dài, âm lượng (Sfx.kt).
 - Phân tích AI (✨): có ở Ngữ pháp, Từ vựng (từ + câu ví dụ), Đề thi (bài đọc, câu hỏi), cùng thứ tự lấy như web (file tĩnh → lookup → tạo mới). Khác: chưa tô màu từ/cụm trên câu (analysisHighlights cần tách từ tiếng Nhật), hiện các mục dạng danh sách.
@@ -84,6 +85,8 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - Thanh đầu trang web (Header) chỉ hiện ở màn ≥1280px; điện thoại không có, nên app không có thanh đầu trang tương ứng.
 
 ## 5. Lỗi web không chép sang app
+- Phiếu luyện viết Kanji (KanjiWorksheetModal) không được trang nào dùng; bảng Chi tiết Kanji (KanjiDetailModal) chỉ mở từ hai hàm vẽ chữ của Từ vựng mà web không gọi tới (chỗ gọi đều tắt bấm), và khung vẽ nét KanjiStrokeCanvas chỉ nằm trong JlptWordDetailModal (không mở được). App không làm các phần này.
+- Lời nhắn của Poko khi nhận EXP ("Lên cấp …", "Đủ 50 EXP hôm nay!…", "Có thêm n EXP thưởng chuỗi ngày") chỉ có ShibaAssistantFloating nghe, mà thành phần này không được vẽ, nên app không hiện.
 - Bảng chia động từ (ConjugationCheatSheet) chỉ được GrammarMindmapOverview dùng, mà màn này được import nhưng không bao giờ vẽ, nên app không làm.
 - SRS đề thi: web không tính câu bỏ trống là sai; app trước đây tính sai → đã sửa theo web.
 - Lộ trình JLPT (JlptRoadmapView, RoadmapClassroom) và JLPT Builder Studio trên web không có đường vào (route chuyển về trang chủ, tab ẩn) nên app không làm.

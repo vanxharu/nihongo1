@@ -63,12 +63,25 @@ class Profile(context: Context, private val api: Api) {
     fun earnOnce(activity: String, amount: Int): Boolean {
         val key = "rewards_${vnDate()}"
         val claimed = prefs.getStringSet(key, emptySet())!!
-        if (activity in claimed) return false
+        if (activity in claimed || claimed.size >= 400) return false // web caps a day at 400 rewarded activities
         prefs.edit().apply { prefs.all.keys.filter { it.startsWith("rewards_") && it != key }.forEach(::remove) }
             .putStringSet(key, claimed + activity).apply()
         earnXp(amount)
         return true
     }
+
+    private var inRow = 0
+    /** Web rewardAnswer: a right quiz answer earns answerXp (by level, combo every 5 in a row) once a day, shown as "+EXP". */
+    fun rewardAnswer(key: String, correct: Boolean) {
+        if (!correct) { inRow = 0; return }
+        inRow++
+        val amount = answerXp(playerLevel(xp), inRow)
+        if (earnOnce("answer:$key", amount)) rewards.tryEmit(Reward.Burst(earnedXp(amount, streak), amount > answerXp(playerLevel(xp), 1)))
+        else rewards.tryEmit(Reward.Burst(0, false, "Câu này đã tính EXP hôm nay"))
+    }
+
+    /** Celebrations the app shows over every screen (web RewardBurst, StreakCelebration, LevelUpCelebration, 50 EXP goal). */
+    val rewards = kotlinx.coroutines.flow.MutableSharedFlow<Reward>(extraBufferCapacity = 8)
 
     /** Free users get FREE_PER_DAY AI uses per feature per (VN) day, counted on this device like the web. */
     fun freeLocked(feature: String) = !vip && freeUsed(feature) >= FREE_PER_DAY
@@ -130,13 +143,32 @@ class Profile(context: Context, private val api: Api) {
     /** EXP for study: counted locally and sent as xpGain, with today added to the study days. */
     fun earnXp(amount: Int) {
         if (amount <= 0) return
-        pendingXp += amount
+        // Web handleEarnXp: the streak multiplier applies to every study EXP.
+        val total = earnedXp(amount, streak)
+        pendingXp += total
         val days = list("studyDays").mapNotNull { (it as? JsonPrimitive)?.content }
         val today = vnDate()
         val newDays = if (today in days) days else days + today
-        set(JsonObject(user + ("xp" to JsonPrimitive(xp + amount)) + ("studyDays" to JsonArray(newDays.map(::JsonPrimitive)))))
+        val oldXp = xp; val oldStreak = streak
+        val newStreak = computeStreak(newDays.toSet(), today)
+        // streak is the server's to compute from studyDays; set here only so the screen shows it at once.
+        set(JsonObject(user + ("xp" to JsonPrimitive(oldXp + total)) + ("studyDays" to JsonArray(newDays.map(::JsonPrimitive))) + ("streak" to JsonPrimitive(newStreak))))
         dirty += "studyDays"
         scheduleSave()
+        val todayKey = "todayXp_$today"
+        val todayXp = prefs.getInt(todayKey, 0) + total
+        val goal = todayXp >= 50 && !prefs.getBoolean("goal_$today", false)
+        prefs.edit().apply { prefs.all.keys.filter { (it.startsWith("todayXp_") || it.startsWith("goal_")) && !it.endsWith(today) }.forEach(::remove) }
+            .putInt(todayKey, todayXp).apply { if (goal) putBoolean("goal_$today", true) }.apply()
+        if (goal) rewards.tryEmit(Reward.Goal)
+        if (newStreak > oldStreak) rewards.tryEmit(Reward.StreakUp(newStreak))
+        val from = playerLevel(oldXp); val to = playerLevel(oldXp + total)
+        // Celebrate only above the best level reached (EXP can drop after buying hints).
+        val best = maxOf(prefs.getInt("bestLevel", 0), from)
+        if (to > best) {
+            prefs.edit().putInt("bestLevel", to).apply()
+            rewards.tryEmit(Reward.LevelUp(from, to, (from + 1..to).sumOf { 20 * it }))
+        }
     }
 
     private fun scheduleSave() {
@@ -170,9 +202,30 @@ class Profile(context: Context, private val api: Api) {
 
     companion object {
         const val FREE_PER_DAY = 10
+        /** Web getStreakBonusInfo + calculateEarnedXp. */
+        fun earnedXp(base: Int, streak: Int): Int {
+            val m = when { streak >= 30 -> 1.5; streak >= 14 -> 1.4; streak >= 7 -> 1.25; streak >= 3 -> 1.1; else -> 1.0 }
+            return Math.round(maxOf(1, base) * m).toInt()
+        }
+        /** Web answerXp: 10 EXP, +2 every 5 levels up to 20, +5 on every 5th right answer in a row. */
+        fun answerXp(level: Int, inRow: Int = 1) = minOf(20, 10 + 2 * (maxOf(0, level - 1) / 5)) + if (inRow > 0 && inRow % 5 == 0) 5 else 0
+        /** Web computeStreak: days in a row ending today (or yesterday when today has nothing yet). */
+        fun computeStreak(days: Set<String>, today: String): Int {
+            var d = java.time.LocalDate.parse(today).let { if (today in days) it else it.minusDays(1) }
+            var n = 0
+            while (d.toString() in days) { n++; d = d.minusDays(1) }
+            return n
+        }
         fun vnDate(date: Date = Date()): String = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             .apply { timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh") }.format(date)
     }
+}
+
+sealed interface Reward {
+    data class Burst(val xp: Int, val combo: Boolean, val note: String? = null) : Reward
+    data class StreakUp(val streak: Int) : Reward
+    data class LevelUp(val from: Int, val to: Int, val bonus: Int) : Reward
+    data object Goal : Reward
 }
 
 val LocalProfile = staticCompositionLocalOf<Profile> { error("Profile not provided") }

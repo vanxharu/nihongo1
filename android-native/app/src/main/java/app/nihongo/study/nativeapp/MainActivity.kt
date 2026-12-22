@@ -117,6 +117,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
         }
     }
     CompositionLocalProvider(LocalApi provides api, LocalSpeech provides speech, LocalProfile provides profile, LocalGo provides go) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = Poko.card) {
@@ -152,6 +153,9 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
             Tab.Personal -> PersonalScreen(m, open, onSignOut)
             Tab.Menu -> MenuScreen(m, open, onSignOut)
         }
+    }
+    RewardOverlay()
+    GiftPopup(hidden = section == "admin")
     }
     }
 }

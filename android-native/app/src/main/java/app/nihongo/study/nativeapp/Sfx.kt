@@ -23,9 +23,19 @@ object Sfx {
         get() = prefs?.getBoolean("sound", true) ?: false
         set(v) { prefs?.edit()?.putBoolean("sound", v)?.apply() }
 
+    // Web playMilestoneChime: C major arpeggio C5–G6.
+    private val milestone by lazy {
+        notes(listOf(523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98).zip(listOf(0.0, 0.08, 0.16, 0.24, 0.32, 0.40)).zip(listOf(0.08, 0.08, 0.08, 0.1, 0.12, 0.12))
+            .map { (fd, v) -> Triple(fd.first, fd.second, v) }, listOf(0.6, 0.6, 0.8, 1.0, 1.2, 1.5))
+    }
+    fun milestone() { if (enabled) out(milestone) }
+
     fun play(correct: Boolean) {
         if (!enabled) return
-        val pcm = if (correct) right else wrong
+        out(if (correct) right else wrong)
+    }
+
+    private fun out(pcm: ShortArray) {
         Thread {
             runCatching {
                 val t = AudioTrack.Builder()
