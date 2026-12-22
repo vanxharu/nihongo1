@@ -52,9 +52,9 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Từ điển | components/DictionaryLookup.tsx | DictionaryScreen.kt | Đủ: khung tiêu đề Todaii, nút Tra từ, từ khóa thịnh hành, lịch sử gần đây có nút xóa, thẻ kết quả theo bố cục web. Thêm của app: thẻ từ trong bộ N5–N3 của app hiện ngay và khi mất mạng |
 | Luyện viết | components/HandwritingPractice.tsx | HandwritingScreen.kt | Đủ: khung tiêu đề với 3 tab (Luyện viết / Lịch sử / Tạo Đề Mới), thẻ đề "Đề bài cần viết", hộp chấm điểm như web; lịch sử 30 bài, bút lông/bút mực/tẩy, 4 màu, 4 cỡ nét, ô 田/十/trắng, chữ mẫu mờ, hoàn tác/làm lại, bài trước/sau. Chưa so bằng ảnh |
 | Sách | — | BooksScreen.kt | Đủ |
-| Cá nhân | components/mobile/MobileProfileView.tsx | MoreScreen.kt (PersonalScreen) | Đủ: hồ sơ, Hành trình EXP, chuỗi ngày, huy hiệu xếp hạng, thành tích, Âm thanh học tập, vùng nguy hiểm |
+| Cá nhân | components/mobile/MobileProfileView.tsx, upgrade/AccountSecurity.tsx | MoreScreen.kt (PersonalScreen) | Đủ: hồ sơ, Hành trình EXP, chuỗi ngày, huy hiệu xếp hạng, thành tích, Âm thanh học tập, các dòng AccountSecurity (VIP, Nạp Yên, Giới thiệu, Mail nhắc học, Hiện tên, Mật khẩu), vùng nguy hiểm |
 | Tài khoản · Cài đặt | components/Account* | AccountScreen.kt | Đủ |
-| Nâng cấp VIP / Nạp tiền | components/Vip*, Wallet* | VipScreen.kt | Đủ (có ô "Số tiền chuyển" cho mã VIP, phần dư vào ví Yên) |
+| Nâng cấp VIP / Nạp tiền | components/upgrade/* (UpgradePage, VipPricing, TopupPage, payment) | VipScreen.kt | Đủ: ví + link Nạp tiền / Giới thiệu, mã giảm giá, "Đã có n học viên nâng cấp VIP", công tắc Ngắn hạn / Dài hạn (Tiết kiệm %), thẻ gói Phổ biến / Tốt nhất, quyền lợi, nút mua / chuyển khoản. Nạp tiền: tab "Nạp để nâng VIP / ¥ Nạp Yên", lưới gói, ô "Số tiền chuyển", khung QR có dòng Ngân hàng, Lịch sử nạp thu gọn |
 | Giới thiệu bạn bè | components/Affiliate* | AffiliateScreen.kt | Đủ |
 | Quản trị | components/AdminPanel.tsx, components/admin/* | Admin*.kt | Khác: nhập Excel/đề/kanji, xem trước mail HTML, tạo giọng đọc để trên web (cần đọc file / máy tính) |
 | Cửa hàng Yên | components/shop/YenShop.tsx, data/shop.ts | ShopScreen.kt | Đủ: đóng băng chuỗi, gói gợi ý, khung, màu, phụ kiện; mua/dùng/tháo qua /api/user/shop/buy; mở từ ví ở Cá nhân và "Đổi khung". Có nút ¥/₫ như money.ts; phụ kiện Poko hiện trên linh vật Poko (Chat AI, Kaiwa, Trắc nghiệm sổ tay) |
@@ -74,7 +74,13 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - Gợi ý (💡): cùng cách web (lượt trong gói, hết thì trừ 50 EXP qua /api/user/shop/buy hint_auto, hỏi lại một lần). Chưa thử trên máy chủ thật (không ghi dữ liệu thử lên server).
 - Lịch sử đề thi lưu gọn (điểm, đáp án đã chọn, đề nào) thay vì cả bản sao đề như web; xem lại mở đúng đề N4 trên máy.
 
+- Nâng cấp VIP, "Hoặc thanh toán bằng chuyển khoản": web chuyển sang tab Nạp tiền rồi tạo mã; app tạo mã và hiện QR ngay dưới bảng gói (màn hình app không nhận tham số ?goi=). Mã VIP cũ đang chờ thì app hiện dòng "⏳ … Mở tab Nạp tiền để xem QR →" như web.
+- Mua VIP bằng ví: app hỏi bấm lần nữa ("Bấm lần nữa để mua bằng ví") vì chạm nhầm trên điện thoại trừ tiền ngay; web mua ngay một lần bấm.
+- Khung QR: dòng Ngân hàng chỉ hiện tên (web có logo từ cdn.vietqr.io; app không tải ảnh từ host lạ). Không có nút "Lưu ảnh QR" (web tải file qua /api/billing/qr); người dùng giữ ảnh QR hoặc chép từng dòng.
+- Thông báo trình duyệt (NotificationSettingsModal, Windows/Chrome): Android dùng nhắc học và widget riêng trong Cài đặt app (SettingsActivity).
+
 ## 5. Lỗi web không chép sang app
+- Bảng chia động từ (ConjugationCheatSheet) chỉ được GrammarMindmapOverview dùng, mà màn này được import nhưng không bao giờ vẽ, nên app không làm.
 - SRS đề thi: web không tính câu bỏ trống là sai; app trước đây tính sai → đã sửa theo web.
 - Lộ trình JLPT (JlptRoadmapView, RoadmapClassroom) và JLPT Builder Studio trên web không có đường vào (route chuyển về trang chủ, tab ẩn) nên app không làm.
 - Luyện viết: chỗ trống của Lịch sử web bảo bấm "Chấm Điểm Bằng AI" nhưng nút thật tên "Chấm Điểm Nét Chữ"; app ghi đúng tên nút.
