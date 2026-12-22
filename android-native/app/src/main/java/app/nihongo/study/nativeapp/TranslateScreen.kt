@@ -1,5 +1,6 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.foundation.background
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,7 +50,9 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /** A sentence to translate; [wordId] ties a deck sentence to its word (the web's sentenceKey). */
 data class Sentence(val ja: String, val vi: String, val wordId: String? = null, val reading: String = "",
-                    val context: String = "", val topic: String = "", val grammar: String = "", val ai: Boolean = false) {
+                    val context: String = "", val topic: String = "", val grammar: String = "", val ai: Boolean = false,
+                    /** Web SentenceHint: word, reading, meaning (AI hints, else the deck word). */
+                    val hints: List<Triple<String, String, String>> = emptyList()) {
     val key get() = wordId ?: "ai:$ja"
 }
 
@@ -150,7 +153,8 @@ fun TranslateScreen(modifier: Modifier) {
             })
             runCatching { Json.parseToJsonElement(api.post("/api/ai/translate-sentence", body.toString())).obj() }
                 .onSuccess { s -> sentence = Sentence(s.str("ja"), s.str("vi"), null, s.str("reading"), s.str("context"), s.str("topic"),
-                    s?.get("grammar").obj().let { g -> listOf(g.str("pattern"), g.str("meaning")).filter { it.isNotEmpty() }.joinToString(" · ") }, ai = true) }
+                    s?.get("grammar").obj().let { g -> listOf(g.str("pattern"), g.str("meaning")).filter { it.isNotEmpty() }.joinToString(" · ") }, ai = true,
+                    hints = s?.get("hints").arr().mapNotNull { it.obj() }.map { Triple(it.str("word"), it.str("reading"), it.str("meaning")) }.filter { it.first.isNotEmpty() }) }
                 .onFailure { error = it.message ?: "AI đang bận, thử lại sau." }
             busy = ""
         }
@@ -185,38 +189,77 @@ fun TranslateScreen(modifier: Modifier) {
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val dueList = SentenceSrs.due(map, level)
+        val todayStart = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+        Text("LUYỆN TẬP · DỊCH CÂU", color = Poko.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("Luyện dịch câu", fontSize = 24.sp, fontWeight = FontWeight.Black)
+        Text("Dịch câu đúng trình độ, AI chấm điểm và chỉ ra từng lỗi để sửa.", color = Poko.muted, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Đến hạn ôn" to "↺ ${dueList.size}", "Hôm nay" to "${history.count { (it.str("at").toLongOrNull() ?: 0L) >= todayStart }} câu",
+                "Điểm TB" to (if (sessionN > 0) "${sessionSum / sessionN}" else "—")).forEach { (l, v) ->
+                Column(Modifier.weight(1f).background(Poko.card, RoundedCornerShape(14.dp)).padding(10.dp)) {
+                    Text(l, color = Poko.muted, fontSize = 11.sp); Text(v, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                }
+            }
+        }
+        Text("Trình độ", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TRANSLATE_LEVELS.forEach { l -> FilterChip(level == l, { level = l }, { Text(if (l == "BIZ") "Công sở" else l) }, colors = chip) }
-            FilterChip(true, { jaToVi = !jaToVi; prefs(context).edit().putBoolean("jaToVi", jaToVi).apply(); reset() },
-                { Text(if (jaToVi) "Nhật → Việt" else "Việt → Nhật") }, colors = chip)
         }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Chiều dịch", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            OutlinedButton({ jaToVi = !jaToVi; prefs(context).edit().putBoolean("jaToVi", jaToVi).apply(); reset() }, modifier = Modifier.a11y("Đổi chiều dịch")) {
+                Text(if (jaToVi) "Nhật ⇄ Việt" else "Việt ⇄ Nhật", fontWeight = FontWeight.Bold)
+            }
+        }
+        Text("Nguồn câu", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!aiSource, { aiSource = false; prefs(context).edit().putBoolean("ai", false).apply() }, { Text("Câu mẫu") }, colors = chip)
             FilterChip(aiSource, { aiSource = true; prefs(context).edit().putBoolean("ai", true).apply() }, { Text("AI theo chủ đề") }, colors = chip)
         }
+        if (aiSource && level != "BIZ") Text("Chủ đề", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         if (aiSource && level != "BIZ") FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (listOf("" to "Theo từ đang học") + TOPICS).forEach { (id, label) ->
                 FilterChip(topic == id, { topic = id; prefs(context).edit().putString("topic", id).apply() }, { Text(label) }, colors = chip)
             }
         }
-        Text("Đến hạn ôn ${SentenceSrs.due(map, level).size} câu", color = Poko.muted, fontSize = 12.sp)
         val s = sentence
         when {
             locked && grade == null -> VipLimit("Luyện dịch")
             busy == "load" || deck.isEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(color = Poko.brand); Text("  AI đang soạn câu…", color = Poko.muted)
+                CircularProgressIndicator(color = Poko.brand); Text(if (busy == "load") "  AI đang soạn câu đúng trình độ…" else "  Đang tải câu…", color = Poko.muted)
             }
-            s == null -> Text(error ?: "Bộ từ này chưa có câu mẫu.", color = Poko.muted)
+            s == null -> Column {
+                Text(error ?: "Bộ từ này chưa có câu mẫu.", color = Poko.muted)
+                Button({ if (aiSource) loadAi() else { aiSource = true; prefs(context).edit().putBoolean("ai", true).apply() } },
+                    colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("✨ Cho AI soạn câu") }
+            }
             else -> Card {
                 val tags = listOfNotNull(if (s.ai) "Câu AI" + if (s.topic.isNotEmpty()) " · ${s.topic}" else "" else "Câu mẫu ${if (level == "BIZ") "Công sở" else level}")
-                Text(tags.joinToString(), color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                val dueNow = map[s.key].obj()?.let { Srs.isDue(it["srs"].obj()) } == true
+                Text((if (dueNow) "↺ Ôn lại · " else "") + tags.joinToString(), color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (s.context.isNotEmpty()) Text(s.context, color = Poko.muted, fontSize = 13.sp)
                 Text(if (jaToVi) s.ja else s.vi, fontSize = 20.sp, lineHeight = 28.sp, style = TextStyle(localeList = if (jaToVi) JaLocale else androidx.compose.ui.text.intl.LocaleList.current),
                     modifier = Modifier.padding(vertical = 8.dp))
                 if (jaToVi) TextButton({ speech.say(s.ja) }) { Text("🔊 Nghe câu") }
+                val hints = s.hints.ifEmpty { s.wordId?.let { id -> deck.firstOrNull { it.id == id } }?.let { listOf(Triple(it.word, it.reading, it.meaning)) }.orEmpty() }
+                var showWords by remember(s) { mutableStateOf(false) }
+                var showGrammar by remember(s) { mutableStateOf(false) }
+                if (hints.isNotEmpty() || s.grammar.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (hints.isNotEmpty()) FilterChip(showWords, { showWords = !showWords }, { Text("💡 Gợi ý từ") }, colors = chip)
+                    if (s.grammar.isNotEmpty()) FilterChip(showGrammar, { showGrammar = !showGrammar }, { Text("📖 Gợi ý ngữ pháp") }, colors = chip)
+                }
+                if (showWords) hints.forEach { (w, r, m) ->
+                    Row(Modifier.fillMaxWidth().clickable { speech.say(r.ifEmpty { w }) }.padding(vertical = 4.dp).a11y("Nghe $w"), verticalAlignment = Alignment.CenterVertically) {
+                        Text(w, fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale))
+                        if (r.isNotEmpty() && r != w) Text(" $r", color = Poko.muted, fontSize = 12.sp, style = TextStyle(localeList = JaLocale))
+                        Text("  $m", color = Poko.muted, fontSize = 13.sp)
+                    }
+                }
+                if (showGrammar && s.grammar.isNotEmpty()) Text(s.grammar, fontSize = 14.sp, style = TextStyle(localeList = JaLocale))
                 if (grade == null && !revealed) {
                     OutlinedTextField(answer, { answer = it }, minLines = 3, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-                        placeholder = { Text(if (jaToVi) "Dịch sang tiếng Việt…" else "Viết câu tiếng Nhật…") })
+                        placeholder = { Text(if (jaToVi) "Dịch sang tiếng Việt…" else "Viết câu tiếng Nhật… (gõ bằng bộ gõ tiếng Nhật)") })
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                         Button(::submit, enabled = busy.isEmpty() && answer.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) {
                             Text(if (busy == "grade") "Đang chấm…" else "Chấm điểm")
@@ -230,6 +273,7 @@ fun TranslateScreen(modifier: Modifier) {
                         Text("Đáp án", color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text(if (jaToVi) s.vi else s.ja, fontSize = 18.sp, style = TextStyle(localeList = JaLocale))
                         if (!jaToVi && s.reading.isNotEmpty()) Text(s.reading, color = Poko.muted, fontSize = 13.sp, style = TextStyle(localeList = JaLocale))
+                        if (!jaToVi) TextButton({ speech.say(s.ja) }) { Text("🔊", modifier = Modifier.a11y("Nghe đáp án")) }
                         Text("Câu này sẽ quay lại trong phần ôn ngày mai.", color = Poko.muted, fontSize = 13.sp)
                     }
                     Row(Modifier.padding(top = 8.dp)) {
@@ -244,10 +288,19 @@ fun TranslateScreen(modifier: Modifier) {
         Card {
             Text("Phiên này", fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                listOf("$sessionN" to "đã chấm", (if (sessionN > 0) "${sessionSum / sessionN}" else "—") to "điểm TB", "$sessionPass" to "đạt ≥$PASS_SCORE").forEach { (v, l) ->
+                listOf("$sessionN" to "câu đã chấm", (if (sessionN > 0) "${sessionSum / sessionN}" else "—") to "điểm TB", "$sessionPass" to "đạt ≥$PASS_SCORE").forEach { (v, l) ->
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(v, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp); Text(l, color = Poko.muted, fontSize = 11.sp)
                     }
+                }
+            }
+        }
+        Card {
+            Text("↺ Câu đến hạn ôn  ${dueList.size}", fontWeight = FontWeight.Bold)
+            if (dueList.isEmpty()) Text("Chưa có câu nào đến hạn. Câu dịch dưới $PASS_SCORE điểm sẽ quay lại vào ngày mai.", color = Poko.muted, fontSize = 13.sp)
+            dueList.take(4).forEach { d ->
+                Row(Modifier.fillMaxWidth().clickable { reset(); sentence = d }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (jaToVi) d.ja else d.vi, maxLines = 1, fontSize = 14.sp, modifier = Modifier.weight(1f)); Text("›", color = Poko.muted)
                 }
             }
         }
