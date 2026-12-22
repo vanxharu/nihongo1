@@ -346,7 +346,9 @@ internal fun NotificationBell(onOpen: (Pair<String, String>) -> Unit) {
     var list by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var unread by remember { mutableIntStateOf(0) }
     var open by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    val uid = LocalProfile.current.user.str("uid")
+    LaunchedEffect(uid) {
+        if (uid.isEmpty()) { list = emptyList(); unread = 0; return@LaunchedEffect }
         runCatching { Json.parseToJsonElement(api.get("/api/notifications")).obj() }.getOrNull()?.let { d ->
             list = d["notifications"].arr().mapNotNull { it.obj() }; unread = d.int("unread") ?: 0
         }

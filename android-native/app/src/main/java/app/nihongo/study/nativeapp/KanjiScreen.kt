@@ -77,7 +77,8 @@ internal fun braceRuby(text: String): List<Ruby> {
 }
 
 /** One card per kanji of a lesson, like the web's kanjiRowsToVocab, plus the lessons for the Tango deck. */
-internal fun kanjiDeck(rows: List<KanjiRow>): Pair<List<Word>, List<TangoLesson>> {
+internal fun kanjiDeck(unsorted: List<KanjiRow>): Pair<List<Word>, List<TangoLesson>> {
+    val rows = unsorted.sortedWith(compareBy({ it.chapter }, { it.lesson })) // web sorts too; the admin's list comes in edit order
     val groups = rows.groupBy { "${it.chapter}-${it.lesson}_${it.kanji}" }
     val words = groups.map { (key, g) ->
         val r = g.firstOrNull { it.onyomi.isNotEmpty() || it.kunyomi.isNotEmpty() || it.meaning.isNotEmpty() } ?: g.first()
