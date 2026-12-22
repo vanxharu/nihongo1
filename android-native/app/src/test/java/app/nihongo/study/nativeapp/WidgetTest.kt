@@ -53,6 +53,12 @@ class WidgetTest {
     @Test fun sizes() = shoot("sizes",
         Triple(word(police), 372 to 178, {}), Triple(word(police), 372 to 282, dark), Triple(word(police), 260 to 110, {}))
 
+    /** The picture that was once cropped at the top and sides (ある日). */
+    @Test fun wholePicture() {
+        val w = (0 until rows.length()).map { WordRepository.Word(it, rows.getJSONArray(it)) }.first { it.word == "ある日" }
+        shoot("whole", Triple(w, 372 to 178, {}), Triple(w, 372 to 210, dark), Triple(w, 372 to 282, {}))
+    }
+
     @Test fun options() = shoot("options",
         Triple(word(police), 372 to 178) { image = false; size = Prefs.SIZE_SMALL }, Triple(word(police), 372 to 178) { size = Prefs.SIZE_LARGE; furigana = false },
         Triple(word(police), 372 to 210, dark))

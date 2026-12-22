@@ -9,13 +9,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -156,7 +154,7 @@ public class VocabWidgetProvider extends AppWidgetProvider {
         v.setTextColor(R.id.widget_meaning, c.accent);
         v.setTextColor(R.id.widget_example_vi, c.muted);
 
-        int picW = !style.image ? 0 : (int) (tall ? Math.min(widthDp * 0.46f, 170) : Math.min(widthDp * 0.38f, 142));
+        int picW = !style.image ? 0 : (int) (tall ? Math.min(widthDp * 0.46f, 170) : Math.min(widthDp * 0.42f, heightDp));
         int picH = tall ? picW : heightDp;
         v.setViewVisibility(R.id.widget_picture, style.image ? View.VISIBLE : View.GONE);
         if (!tall) {
@@ -245,7 +243,7 @@ public class VocabWidgetProvider extends AppWidgetProvider {
     }
 
     /**
-     * The picture panel: the illustration cropped to w x h with the widget's rounded outer corners and a
+     * The picture panel: the whole illustration (never cropped) centred on white, with the widget's rounded outer corners and a
      * line on the inner edge. Words without an illustration show their first character instead.
      */
     private static Bitmap picture(WordRepository.Word word, Bitmap img, int w, int h, boolean tall, float d, Palette pal) {
@@ -256,15 +254,21 @@ public class VocabWidgetProvider extends AppWidgetProvider {
         clip.addRoundRect(new RectF(0, 0, w, h), new float[]{r, r, 0, 0, 0, 0, tall ? 0 : r, tall ? 0 : r}, Path.Direction.CW);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         if (img != null) {
-            float s = Math.max((float) w / img.getWidth(), (float) h / img.getHeight());
+            // The illustrations are drawn on white, so the space left around them blends in.
+            p.setColor(0xFFFFFFFF);
+            c.drawPath(clip, p);
+            c.save();
+            c.clipPath(clip);
+            float s = Math.min((w - 2 * d) / img.getWidth(), (float) h / img.getHeight());
             Matrix m = new Matrix();
             m.setScale(s, s);
-            m.postTranslate((w - img.getWidth() * s) / 2, (h - img.getHeight() * s) / 2);
-            BitmapShader shader = new BitmapShader(img, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            shader.setLocalMatrix(m);
-            p.setShader(shader);
-        } else p.setColor(pal.tile);
-        c.drawPath(clip, p);
+            m.postTranslate((w - 2 * d - img.getWidth() * s) / 2, (h - img.getHeight() * s) / 2);
+            c.drawBitmap(img, m, p);
+            c.restore();
+        } else {
+            p.setColor(pal.tile);
+            c.drawPath(clip, p);
+        }
         if (img == null) drawFirstLetter(c, word.word, w, h);
         Paint line = new Paint();
         line.setColor(pal.divider);
