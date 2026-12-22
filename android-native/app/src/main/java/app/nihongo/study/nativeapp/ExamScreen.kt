@@ -436,6 +436,7 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
     var palette by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     var cardsOpen by remember { mutableStateOf(false) }
+    var keywords by remember { mutableStateOf(false) }
     val exit = { if (!submitted && answers.isNotEmpty()) askExit = true else onExit() }
     BackHandler(onBack = exit)
     if (askExit) androidx.compose.material3.AlertDialog(onDismissRequest = { askExit = false },
@@ -458,21 +459,23 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
     if (cardsOpen) ExamCardsDialog(remember(exam) { examCards(exam.questions) }) { cardsOpen = false }
     Column(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().background(Poko.card).padding(12.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick = exit, Modifier.a11y("Thoát bài thi về trang danh sách"), contentPadding = PaddingValues(6.dp)) { Text("←", fontSize = 18.sp, color = Poko.ink) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("←", fontSize = 18.sp, color = Poko.ink, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = exit).a11y("Thoát bài thi về trang danh sách").padding(8.dp, 4.dp))
                 if (timed && !submitted) TimerPill(left)
                 Spacer(Modifier.weight(1f))
                 if (timed && !submitted) BarChip("Hiện đáp án", instant) { instant = !instant; uiPrefs.edit().putBoolean("instant", instant).apply() }
+                BarChip("Từ khóa", keywords, Color(0xFFF59E0B)) { keywords = !keywords }
                 BarChip("Thẻ nhớ") { cardsOpen = true }
-                Text("$answered/${qs.size}", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.a11y("Số câu đã làm $answered/${qs.size}"))
+                Text("$answered/${qs.size}", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, softWrap = false, modifier = Modifier.a11y("Số câu đã làm $answered/${qs.size}"))
                 if (submitted) BarChip("📜 Kết quả") { index = qs.size }
             }
             ExamProgressBar(answered, qs.size)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (q.passage.isNotEmpty()) Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(16.dp)).border(1.dp, Poko.line, RoundedCornerShape(16.dp)).padding(16.dp)) {
-                Text(q.passage, fontSize = 16.sp, lineHeight = 26.sp, style = TextStyle(localeList = JaLocale))
+                TappableJa(q.passage, keywords, passageMarks(q.passage, q.id, reveal))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { AiAnalyzeButton("reading", q.passage) }
+                ReadingHelper(q.id, q.passage, reveal)
             }
             Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(16.dp)).border(1.dp, Poko.line, RoundedCornerShape(16.dp)).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -484,7 +487,8 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
                     Text("Câu ${index + 1}/${qs.size}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Poko.muted, fontFamily = FontFamily.Monospace)
                 }
                 if (q.heading.isNotEmpty()) Text(q.heading, color = Poko.muted, fontSize = 13.sp, style = TextStyle(localeList = JaLocale))
-                Text(formatQuestion(q.question), fontSize = 18.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale))
+                if (q.section == "dokkai") TappableJa(q.question, keywords, fontSize = 18.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+                else Text(formatQuestion(q.question), fontSize = 18.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale))
                 q.imageUrl?.let { AsyncImage(BuildConfig.SITE + it, "Hình minh họa câu hỏi", contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(12.dp))) }
                 if (q.hint.isNotEmpty()) Text(q.hint, color = Poko.muted, fontSize = 13.sp)
                 q.options.forEachIndexed { i, opt ->
@@ -519,6 +523,7 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
                     Text("Đáp án đúng: ${q.correct + 1}. ${q.options.getOrElse(q.correct) { "" }}", color = Good, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = TextStyle(localeList = JaLocale))
                     if (q.explanation.isNotEmpty()) Text(q.explanation, fontSize = 14.sp, lineHeight = 21.sp)
                     q.optionExplanations.forEachIndexed { i, e -> if (e.isNotEmpty()) Text("${i + 1}. $e", fontSize = 13.sp) }
+                    if (q.section != "choukai") WordsIn("${q.question} ${q.options.joinToString(" ")}")
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Phân tích bằng AI", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         AiAnalyzeButton("question", (listOf(q.audioScript, q.question) + q.options.mapIndexed { k, o -> "${k + 1}. $o" }).filter { it.isNotEmpty() }.joinToString("\n").take(3000),
