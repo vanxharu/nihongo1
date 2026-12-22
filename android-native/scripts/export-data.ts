@@ -117,3 +117,11 @@ import READING_COVERS from '../../src/data/readingIllustrations.json';
 import { SHADOWING_VIDEOS } from '../../src/data/shadowingVideos';
 write('shadowing.json', (SHADOWING_VIDEOS as any[]).map((v) => ({ id: v.youtube_video_id, title: v.title, code: v.code, level: v.level, category: v.category,
   source: v.source, duration: v.duration })));
+
+// Luyện viết: the preset exercises of HandwritingPractice (module-private there, read from its source).
+{
+  const src = fs.readFileSync(new URL('../../src/components/HandwritingPractice.tsx', import.meta.url), 'utf8');
+  const start = src.indexOf('{', src.indexOf('const PRESET_EXERCISES'));
+  const body = src.slice(start, src.indexOf('\n};', start) + 2);
+  write('handwriting.json', new Function(`return ${body};`)());
+}

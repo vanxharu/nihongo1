@@ -25,7 +25,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Thành tích | `/thanh-tich` | 🟡 | 100 badges from the profile (same metrics), next goal, categories; mascot art, study stats chart todo |
 | Xếp hạng | `/xep-hang` | ✅ | week/month/total/streak, my rank, hide me; top reward banner todo |
 | Từ điển | `/tu-dien` | ✅ | AI lookup (`/api/reading/lookup-word`), history, save to Sổ tay |
-| Luyện viết | `/luyen-viet` | ⬜ | |
+| Luyện viết | `/luyen-viet` | ✅ | preset exercises per level, finger writing grid, undo/clear, AI grading from the drawing (+EXP), AI-generated exercises; history list todo |
 | Sách | `/sach` | ✅ | PDFs picked from the phone (kept on device), Android PdfRenderer viewer |
 | Tài khoản | `/tai-khoan` | ✅ | with Cài đặt (one page on the web): name, avatar, goal, mail/notification switches, password change (Firebase REST), reset progress; Google photo avatar, sound switch todo |
 | Cài đặt | `/cai-dat` | ✅ | same screen as Tài khoản |
