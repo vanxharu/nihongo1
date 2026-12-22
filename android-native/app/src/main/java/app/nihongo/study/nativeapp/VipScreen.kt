@@ -126,7 +126,7 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card {
             Text("Số dư ví", color = Poko.muted, fontSize = 12.sp)
-            Text(yen(profile.coins), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Text(Money.format(profile.coins), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
             Text(if (active) "👑 VIP " + if (u.str("vipUntil") == LIFETIME) "trọn đời" else u.str("vipUntil").take(10).split("-").reversed().joinToString("/").let { if (it.isEmpty()) "" else "đến $it" }
                 else "Tài khoản thường", color = if (active) Poko.accent else Poko.muted, fontWeight = FontWeight.Bold)
         }

@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent)
         val app = applicationContext
-        Sfx.init(app)
+        Money.load(this); Sfx.init(app)
         Thread { DailyWord.ensureScheduled(app) }.start()
         // Reminders are on by default, but Android 13+ shows none until allowed: ask once, on the first start.
         val ui = getSharedPreferences("ui", MODE_PRIVATE)

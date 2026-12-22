@@ -3,6 +3,8 @@ package app.nihongo.study.nativeapp
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +75,18 @@ internal val SHOP_ITEMS = listOf(
 )
 private val SLOTS = listOf("frame" to "Khung avatar", "accent" to "Màu giao diện", "shiba" to "Phụ kiện Poko")
 /** web itemYen / yenFromVnd. */
+/** web utils/money.ts: money is stored in Yên; the learner shows it as ¥ or ₫ (pref "ui"/"currency", like nihon_currency_v1). */
+object Money {
+    var vnd by mutableStateOf(false)
+    var rate = 170.0
+    fun load(context: android.content.Context) { vnd = context.getSharedPreferences("ui", 0).getString("currency", null) == "VND" }
+    fun set(context: android.content.Context, v: Boolean) { vnd = v; context.getSharedPreferences("ui", 0).edit().putString("currency", if (v) "VND" else "JPY").apply() }
+    /** formatMoney: ₫ rounded to 100, vi-VN grouping; ¥ with ja-JP grouping. */
+    fun format(yen: Int, vnd: Boolean = this.vnd, rate: Double = this.rate): String =
+        if (vnd) java.text.NumberFormat.getInstance(java.util.Locale.forLanguageTag("vi-VN")).format(Math.round(yen * rate / 100) * 100) + " ₫"
+        else "¥" + java.text.NumberFormat.getInstance(java.util.Locale.JAPAN).format(yen)
+}
+
 internal fun itemYen(item: ShopItem, rate: Double) = item.vnd?.let { maxOf(1, Math.round(it / rate).toInt()) }
 
 /** Cửa hàng (web shop/YenShop.tsx): cosmetics, streak freeze and hint packs; the server checks and charges (/api/user/shop/buy). */
@@ -86,6 +100,7 @@ fun ShopScreen(modifier: Modifier) {
     val u = profile.user
     // Web: the cached live rate, else 170.
     val rate = rememberData("/api/exchange-rate") { e: JsonElement -> (e.obj()?.get("rate") as? JsonPrimitive)?.doubleOrNull }?.takeIf { it > 0 } ?: 170.0
+    Money.rate = rate
     var tab by remember { mutableStateOf("frame") }
     var busy by remember { mutableStateOf("") }
     val coins = profile.coins; val points = profile.xp
@@ -116,15 +131,24 @@ fun ShopScreen(modifier: Modifier) {
         }
         itemYen(item, rate)?.let { y ->
             val on = busy.isEmpty() && !blocked && coins >= y
-            Text("💴 ¥$y", color = Poko.onBrand, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            Text("💴 ${Money.format(y)}", color = Poko.onBrand, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.alpha(if (on) 1f else 0.4f).clip(RoundedCornerShape(8.dp)).background(Poko.brand)
                     .clickable(enabled = on) { run(item.id, pay = "yen") }.padding(horizontal = 10.dp, vertical = 8.dp))
         }
     }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Cửa hàng", fontWeight = FontWeight.Black, fontSize = 18.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Cửa hàng", fontWeight = FontWeight.Black, fontSize = 18.sp, modifier = Modifier.weight(1f))
+            Row(Modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, Poko.line, RoundedCornerShape(8.dp))) {
+                listOf(false to "¥", true to "₫").forEach { (v, l) ->
+                    Text(l, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (Money.vnd == v) Poko.onBrand else Poko.ink,
+                        modifier = Modifier.background(if (Money.vnd == v) Poko.brand else Color.Transparent).clickable { Money.set(context, v) }
+                            .semantics { contentDescription = if (v) "Hiện bằng đồng" else "Hiện bằng Yên" }.padding(horizontal = 14.dp, vertical = 8.dp))
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(Triple("EXP", "✨ ${"%,d".format(points).replace(',', '.')}", Color(0xFF6366F1)), Triple("Ví Yên (nạp)", "💴 ¥$coins", Poko.success)).forEach { (l, v, c) ->
+            listOf(Triple("EXP", "✨ ${"%,d".format(points).replace(',', '.')}", Color(0xFF6366F1)), Triple("Ví Yên (nạp)", "💴 ${Money.format(coins)}", Poko.success)).forEach { (l, v, c) ->
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Poko.soft).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(l, color = Poko.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text(v, color = c, fontSize = 15.sp, fontWeight = FontWeight.Black)
                 }

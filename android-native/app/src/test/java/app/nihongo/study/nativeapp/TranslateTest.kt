@@ -130,3 +130,11 @@ class SpeechCleanTest {
         org.junit.Assert.assertEquals("いく", Speech.cleanForSpeech("～いく"))
     }
 }
+
+class MoneyTest {
+    @org.junit.Test fun formatsLikeWeb() {
+        org.junit.Assert.assertEquals("17.000 ₫", Money.format(100, true, 170.0))
+        org.junit.Assert.assertEquals("1.700 ₫", Money.format(10, true, 170.37))
+        org.junit.Assert.assertEquals("¥1,234", Money.format(1234, false))
+    }
+}

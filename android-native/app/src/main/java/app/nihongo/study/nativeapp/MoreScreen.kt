@@ -192,7 +192,7 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
                     Text(profile.name.ifEmpty { "Bạn học tiếng Nhật" }, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
                     Text("Mục tiêu ${if (u.str("studyTrack") == "business") "Công sở" else "JLPT " + u.str("targetLevel").ifEmpty { "N5" }} · Cấp ${info.level}", color = Poko.muted, fontSize = 13.sp)
                     // Web WalletChip: tap opens the shop.
-                    Text("💴 ¥${profile.coins}", color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                    Text("💴 ${Money.format(profile.coins)}", color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 12.sp,
                         modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(Poko.successSoft).clickable { open("shop") }.padding(horizontal = 8.dp, vertical = 2.dp))
                 }
             }
