@@ -103,3 +103,12 @@ write('dictation.json', dictation);
 import { ACHIEVEMENTS_LIST } from '../../src/data/achievementsData';
 write('achievements.json', ACHIEVEMENTS_LIST.map(({ id, number, title, description, category, categoryName, metric, threshold }) =>
   ({ id, number, title, description, category, categoryName, metric, threshold })));
+
+// Đọc hiểu: the reading library of ReadingExam (furigana stays as "[漢字](かな)"), with cover images.
+import READING from '../../src/data/readingExams.json';
+import READING_PRACTICE from '../../src/data/readingPracticeN4.json';
+import READING_COVERS from '../../src/data/readingIllustrations.json';
+{
+  const covers = new Map((READING_COVERS as any[]).map((c) => [c.id, c.src]));
+  write('reading.json', [...(READING_PRACTICE as any[]), ...(READING as any[])].map((e) => ({ ...e, cover: covers.get(e.id) || '' })));
+}

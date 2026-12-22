@@ -105,4 +105,9 @@ class ScreensTest {
         val bank = Json.parseToJsonElement("""{"bankId":"970416","account":"83301","accountName":"NGUYEN VAN A"}""") as JsonObject
         paparazzi.snapshot { App { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { PaymentBox(t, bank) {} } } }
     }
+
+    @Test fun reading() {
+        val e = json("data/reading.json").jsonArray.first() as JsonObject
+        paparazzi.snapshot { App { ReadingTest(e, Modifier) {} } }
+    }
 }

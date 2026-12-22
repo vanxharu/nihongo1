@@ -28,6 +28,7 @@ class AppSection(val id: String, val title: String, val path: String, val screen
 val SECTIONS = listOf(
     AppSection("keigo", "Kính ngữ", "/kinh-ngu") { KeigoScreen(it) },
     AppSection("jlpt", "Đề thi JLPT", "/jlpt") { ExamScreen(it) },
+    AppSection("reading", "Đọc hiểu", "/doc-hieu") { ReadingScreen(it) },
     AppSection("dictation", "Nghe chép", "/nghe-chep") { DictationScreen(it) },
     AppSection("shadowing", "Shadowing", "/shadowing", null),
     AppSection("translate", "Luyện dịch", "/luyen-dich") { TranslateScreen(it) },
