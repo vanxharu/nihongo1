@@ -316,7 +316,7 @@ html[data-theme=dark] #app-root-container .kmn4-light p{color:#334155!important}
 /* Hàng nút cuộn ngang: nút giữ đủ bề rộng, không bị bóp cho vừa màn hình. */
 #app-main-view :where(.overflow-x-auto)>button{flex-shrink:0}
 /* Nút chỉ có biểu tượng được nới lên 44px: giữ biểu tượng ở giữa. */
-@media(pointer:coarse),(max-width:1023px){#app-root-container button:has(>svg:only-child)>svg:where(:not(.absolute)){margin-inline:auto}}
+@media(pointer:coarse),(max-width:1023px){#app-root-container button:where(:has(>svg:only-child)){justify-content:center}#app-root-container button:is([aria-label],[title]):not(.flex,.inline-flex):has(>svg:only-child)>svg:where(:not(.absolute)){margin-inline:auto}}
 /* Công tắc trong hồ sơ: giữ hình viên thuốc, vùng chạm nới ẩn ra 44px. */
 #app-root-container button.profile-switch{min-height:0;position:relative}
 #app-root-container button.profile-switch::after{content:"";position:absolute;inset:-11px -4px}

@@ -105,4 +105,5 @@ html[data-theme] #app-root-container .poko-popup :is(.poko-ink,.poko-close){colo
 html[data-theme] #app-root-container :is(.bg-black\/40,.bg-black\/50,.bg-slate-900\/40,.bg-slate-900\/50,.bg-slate-900\/60,.bg-slate-900\/70,.bg-slate-900\/80,.bg-slate-950\/40,.bg-slate-950\/60,.bg-slate-950\/80):not(.fixed,.absolute){background-color:var(--ui-soft)!important}
 /* Chữ trắng trên dải màu đậm giữ màu trắng; dải màu nhạt (vàng, trời) vẫn dùng chữ màu mực. */
 html[data-theme] #app-root-container .text-white[class*="bg-gradient-to"]:is([class*="from-indigo-"],[class*="from-purple-"],[class*="from-rose-"],[class*="from-red-"],[class*="from-blue-"],[class*="from-emerald-6"],[class*="from-emerald-7"],[class*="from-slate-9"],[class*="from-[#D82B3A]"]),
+html[data-theme] #app-root-container .text-white.bg-\[\#00c975\]{color:var(--ui-on-primary)!important}
 html[data-theme] #app-root-container .text-white[class*="bg-gradient-to"][class*="from-slate-9"] :is(h1,p){color:#fff!important}

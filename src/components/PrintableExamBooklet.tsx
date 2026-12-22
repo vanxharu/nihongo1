@@ -48,7 +48,7 @@ export const PrintableExamBooklet: React.FC<PrintableExamBookletProps> = ({
             <span>In / Lưu PDF ngay</span>
           </button>
           {onClose && (
-            <button
+            <button aria-label="Đóng"
               onClick={onClose}
               className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer"
             >

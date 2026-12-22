@@ -221,7 +221,7 @@ export default function JlptRoadmapView({
         </>)}
 
         {practiceOpen && (<>
-        <button className="journey-back" onClick={() => setPracticeOpen(false)}><ArrowLeft size={16} /> Bản đồ lộ trình</button>
+        <button className="journey-back" data-back onClick={() => setPracticeOpen(false)}><ArrowLeft size={16} /> Bản đồ lộ trình</button>
         <div ref={classroomRef} style={{ scrollMarginTop: 90 }}>
           {/* Chấm xong câu cuối thì tự hoàn thành ngày; không cần nút riêng. */}
           <RoadmapClassroom key={assessmentKey} level={level} day={selected.day} storageKey={`${accountPlan}:${plan.durationDays}`} onComplete={() => void finishDay()} />

@@ -725,7 +725,7 @@ export default function HandwritingPractice({
           </div>
 
           {/* Tab Switcher */}
-          <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <div className="flex flex-wrap [&>button]:whitespace-nowrap bg-slate-950 p-1 rounded-xl border border-slate-800">
             <button
               onClick={() => setActiveTab('practice')}
               className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${

@@ -33,7 +33,7 @@ export default function ConjugationCheatSheet({ isOpen, onClose }: ConjugationCh
                   <Bookmark className="w-5 h-5 text-amber-500 fill-amber-500" /> Bảng Chia Thể Động Từ & Tính Từ
                 </h2>
               </div>
-              <button
+              <button aria-label="Đóng"
                 onClick={onClose}
                 className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
               >

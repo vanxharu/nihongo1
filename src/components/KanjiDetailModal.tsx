@@ -160,7 +160,7 @@ export default function KanjiDetailModal({ kanjiChar, isOpen, onClose, onSelectW
           <div className={`h-1.5 w-full ${category.bg}`} />
 
           {/* Close button */}
-          <button
+          <button aria-label="Đóng"
             onClick={onClose}
             className="absolute top-4 right-4 p-2 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-all cursor-pointer active:scale-95 z-50"
             id="close-kanji-modal-btn"

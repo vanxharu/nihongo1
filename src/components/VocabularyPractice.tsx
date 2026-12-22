@@ -2803,7 +2803,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
   }, [filteredVocab, userProfile.vocabStatus]);
 
 if (loading) {
-    return <div className="flex items-center justify-center h-full"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div></div>;
+    return <div className="flex items-center justify-center min-h-[60vh]"><div role="status" aria-label="Đang tải" className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--ui-primary)]"></div></div>;
   }
 
   if (loadError && lessonItems.length === 0) {

@@ -1290,7 +1290,7 @@ export default function JapaneseAiChat({ onBack }: JapaneseAiChatProps = {}) {
               <button
                 type="button"
                 onClick={() => setIsPersonaDrawerOpen(true)}
-                className="text-left min-w-0 cursor-pointer group"
+                className="text-left min-w-0 overflow-hidden cursor-pointer group"
               >
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-xs sm:text-sm font-bold text-white truncate font-jp group-hover:text-blue-400 transition">
@@ -1826,7 +1826,7 @@ export default function JapaneseAiChat({ onBack }: JapaneseAiChatProps = {}) {
                   <User className="w-4 h-4 text-blue-400" />
                   <h3 className="text-sm font-bold text-white">Đổi Đối Tác & Cấp Độ JLPT</h3>
                 </div>
-                <button
+                <button aria-label="Đóng"
                   type="button"
                   onClick={() => setIsPersonaDrawerOpen(false)}
                   className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
@@ -1923,7 +1923,7 @@ export default function JapaneseAiChat({ onBack }: JapaneseAiChatProps = {}) {
                   <Sliders className="w-4 h-4 text-blue-400" />
                   <h3 className="text-sm font-bold text-white">Cài Đặt Trò Chuyện & Giọng Đọc</h3>
                 </div>
-                <button
+                <button aria-label="Đóng"
                   type="button"
                   onClick={() => setIsSettingsModalOpen(false)}
                   className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
@@ -2037,7 +2037,7 @@ export default function JapaneseAiChat({ onBack }: JapaneseAiChatProps = {}) {
                   <Lightbulb className="w-4 h-4 text-amber-400" />
                   <h3 className="text-xs sm:text-sm font-bold text-white">Chủ Đề Hội Thoại Gợi Ý</h3>
                 </div>
-                <button
+                <button aria-label="Đóng"
                   type="button"
                   onClick={() => setIsTopicModalOpen(false)}
                   className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"

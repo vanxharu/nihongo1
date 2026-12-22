@@ -428,7 +428,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
                 aria-label="Lọc theo cấp độ"
                 value={filterLevel}
                 onChange={e => setFilterLevel(e.target.value)}
-                className="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="shrink-0 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="all">Tất cả cấp độ</option>
                 <option value="N5">JLPT N5</option>
@@ -1031,7 +1031,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
           <div role="dialog" aria-modal="true" aria-label="Tạo thư mục mới" className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">Tạo Sổ tay mới</h3>
-              <button onClick={() => setIsFolderModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button aria-label="Đóng" onClick={() => setIsFolderModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1101,7 +1101,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
           <div role="dialog" aria-modal="true" aria-label="Thêm từ tùy chỉnh" className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">Thêm từ vựng thủ công</h3>
-              <button onClick={() => setIsWordModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button aria-label="Đóng" onClick={() => setIsWordModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
             </div>

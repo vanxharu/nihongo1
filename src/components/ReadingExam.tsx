@@ -121,7 +121,7 @@ export default function ReadingExam() {
   return (
     <div id="ai-reading-container" className="w-full max-w-3xl mx-auto space-y-5 pb-24 p-1">
       <div className="flex items-center justify-between gap-2">
-        <AnimatedButton type="button" onClick={() => setExamId(null)} className="px-3 py-1.5 rounded-xl reading-soft border border-[var(--ui-line)] text-sm font-bold cursor-pointer">← Danh sách đề</AnimatedButton>
+        <AnimatedButton type="button" data-back="" onClick={() => setExamId(null)} className="px-3 py-1.5 rounded-xl reading-soft border border-[var(--ui-line)] text-sm font-bold cursor-pointer">← Danh sách đề</AnimatedButton>
         <label className="flex items-center gap-2 text-xs text-[var(--ui-muted)] cursor-pointer"><input type="checkbox" checked={furi} onChange={e => setFuri(e.target.checked)} /> Furigana</label>
       </div>
       <h1 className="text-lg font-bold text-[var(--ui-ink)]">{exam.title}</h1>
