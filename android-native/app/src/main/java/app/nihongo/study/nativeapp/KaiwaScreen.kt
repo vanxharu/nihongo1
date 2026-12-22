@@ -140,6 +140,7 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
             items(hints) { h -> AssistChip({ send(h.substringBefore(" (").trim()) }, { Text(h, style = TextStyle(localeList = JaLocale)) }) }
         }
         Row(Modifier.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            MicButton { input = if (input.isBlank()) it else "$input $it" }
             OutlinedTextField(input, { input = it }, placeholder = { Text("Trả lời bằng tiếng Nhật…") }, maxLines = 4, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f))
             Button({ send() }, enabled = !busy && input.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand),
                 modifier = Modifier.padding(start = 8.dp)) { Text("Gửi") }
