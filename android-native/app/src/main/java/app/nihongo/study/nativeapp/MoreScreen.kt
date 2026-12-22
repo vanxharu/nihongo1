@@ -22,6 +22,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
@@ -246,8 +250,28 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
                 androidx.compose.material3.Switch(sound, { sound = it; Sfx.enabled = it }, Modifier.semantics { contentDescription = "Âm thanh học tập" })
             }
             SettingRow("👤", "Tài khoản đã kết nối", u.str("email").ifEmpty { "Đã đăng nhập" }, { open("profile") })
-            SettingRow("🏆", "Bảng xếp hạng", "Top tuần · tháng · streak", { open("leaderboard") })
-            SettingRow("👑", "Nâng cấp VIP", "Gói VIP, mã giảm giá", { open("upgrade") })
+            // Web AccountSecurity rows, in its order.
+            val vipUntil = u.str("vipUntil")
+            val vip = u.str("isVip") == "true" && (vipUntil.isEmpty() || (Srs.parseIso(vipUntil) ?: 0L) > System.currentTimeMillis())
+            SettingRow("👑", if (vip) "Tài khoản VIP" else "Nâng cấp VIP",
+                if (!vip) "Gói tháng / năm / trọn đời" else if (vipUntil.startsWith("9999")) "Trọn đời" else if (vipUntil.isNotEmpty()) "Đến ${dmy(vipUntil.take(10))}" else "Đang hoạt động", { open("upgrade") })
+            SettingRow("👛", "Nạp Yên", "Gói Yên dùng trong cửa hàng, gói lớn tặng thêm", { open("topup") })
+            SettingRow("🎁", "Giới thiệu bạn bè", "Nhận hoa hồng khi bạn bè thanh toán, rút về ngân hàng", { open("affiliate") })
+            val api = LocalApi.current; val scope = rememberCoroutineScope(); val ctx = LocalContext.current
+            var optOut by remember { mutableStateOf((u["emailOptOut"] as? JsonPrimitive)?.booleanOrNull == true) }
+            var hideName by remember { mutableStateOf((u["hideActivity"] as? JsonPrimitive)?.booleanOrNull == true) }
+            fun pref(path: String, field: String, value: Boolean, undo: () -> Unit) = scope.launch {
+                runCatching { api.post(path, JsonObject(mapOf(field to JsonPrimitive(value))).toString()) }
+                    .onFailure { undo(); android.widget.Toast.makeText(ctx, it.message ?: "Không lưu được.", android.widget.Toast.LENGTH_SHORT).show() }
+            }
+            SettingRow("✉️", "Mail nhắc học", "Nhắc ôn bài, giữ chuỗi, tổng kết tuần, khuyến mãi", { optOut = !optOut; pref("/api/user/email-prefs", "optOut", optOut) { optOut = !optOut } }) {
+                androidx.compose.material3.Switch(!optOut, { on -> optOut = !on; pref("/api/user/email-prefs", "optOut", !on) { optOut = on } }, Modifier.semantics { contentDescription = "Mail nhắc học" })
+            }
+            SettingRow("📣", "Hiện tên tôi trong thông báo", "Khi bạn lên VIP hoặc lên cấp, mọi người thấy tên đã che bớt (vd \"Minh T***\"). Tắt thì hiện \"Một học viên\".",
+                { hideName = !hideName; pref("/api/user/activity-prefs", "hide", hideName) { hideName = !hideName } }) {
+                androidx.compose.material3.Switch(!hideName, { on -> hideName = !on; pref("/api/user/activity-prefs", "hide", !on) { hideName = on } }, Modifier.semantics { contentDescription = "Hiện tên tôi trong thông báo" })
+            }
+            if (u.str("email").isNotEmpty()) SettingRow("🔑", "Mật khẩu", "Đổi mật khẩu đăng nhập", { open("profile") }) { Text("Đổi", color = Poko.brand, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
             if (u.str("role") == "admin") SettingRow("🛡", "Quản trị", "Quản lý nội dung và học viên", { open("admin") })
         } }
         item { Block {
