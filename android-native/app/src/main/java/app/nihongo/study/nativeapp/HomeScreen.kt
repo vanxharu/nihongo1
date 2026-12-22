@@ -226,8 +226,8 @@ private fun WordOfDay(speech: Speech, openWord: (String) -> Unit, openVocab: () 
     }
 }
 
-private val RIGHT = Color(0xFF0F9F8F)
-private val WRONG = Color(0xFFDC2626)
+private val RIGHT get() = Poko.success
+private val WRONG get() = Poko.error
 
 /** "Poko đố hôm nay": one question for everyone each (VN) day; after answering, the share each option got. */
 @Composable
@@ -400,7 +400,7 @@ private fun Challenges(frames: JsonObject?) {
                     }
                     Text(if (done) "Đã hoàn thành · đã nhận khung \"${frameName(c.str("frame"))}\" + huy hiệu"
                         else "Thưởng: khung \"${frameName(c.str("frame"))}\" + huy hiệu",
-                        color = if (done) Color(0xFFB45309) else Poko.muted, fontSize = 11.sp, fontWeight = if (done) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (done) Poko.accent else Poko.muted, fontSize = 11.sp, fontWeight = if (done) FontWeight.SemiBold else FontWeight.Normal,
                         modifier = Modifier.padding(top = 4.dp))
                 }
             }

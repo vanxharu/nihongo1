@@ -230,7 +230,7 @@ private fun LessonPicker(lessons: List<TangoLesson>, all: List<Word>, status: Js
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (l.id == current) Poko.brand.copy(alpha = 0.12f) else Poko.card)
                         .clickable { onPick(l.id) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(lessonTitle(l.name), Modifier.weight(1f), fontSize = 15.sp, style = TextStyle(localeList = JaLocale))
-                        Text(if (n > 0 && m == n) "✓ $n" else "$m/$n", color = if (n > 0 && m == n) Color(0xFF16A34A) else Poko.muted, fontSize = 12.sp)
+                        Text(if (n > 0 && m == n) "✓ $n" else "$m/$n", color = if (n > 0 && m == n) Poko.success else Poko.muted, fontSize = 12.sp)
                     }
                 }
             }
@@ -257,7 +257,7 @@ private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, 
                         Text(listOf(w.hanViet, w.meaning).filter { it.isNotEmpty() }.joinToString(" · "), color = Poko.muted, fontSize = 14.sp, maxLines = 2)
                     }
                     when {
-                        status[w.id].isMastered() -> Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+                        status[w.id].isMastered() -> Text("✓", color = Poko.success, fontWeight = FontWeight.Bold)
                         Srs.isDue(status[w.id] as? JsonObject) -> Text("ôn", color = Poko.brandDeep, fontSize = 12.sp)
                     }
                 }
@@ -359,8 +359,8 @@ private fun ModeOptions(mode: String, s: ModeSettings) = Column(Modifier.fillMax
 @Composable
 private fun AnswerFace(w: Word, s: ModeSettings, speech: Speech) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
     RubyText(w.wordRuby, size = 34.sp, bold = true)
-    if (w.hanViet.isNotEmpty()) Text(w.hanViet, color = Color(0xFF059669), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    Text(w.meaning, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFF047857), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+    if (w.hanViet.isNotEmpty()) Text(w.hanViet, color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Text(w.meaning, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Poko.success, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
     TextButton({ speech.say(w.word) }) { Text("🔊 Nghe từ") }
     if (w.exampleRuby.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 4.dp).background(Poko.cream, RoundedCornerShape(16.dp)).padding(14.dp)) {
         RubyText(w.exampleRuby, size = 17.sp, rubyColor = Poko.muted, furigana = s.exampleFurigana)
@@ -424,7 +424,7 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
             Button({ mark(false) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad,
                 colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("✗ Chưa thuộc", textAlign = TextAlign.Center) }
             Button({ mark(true) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))) { Text("✓ Đã thuộc", textAlign = TextAlign.Center) }
+                colors = ButtonDefaults.buttonColors(containerColor = Poko.success)) { Text("✓ Đã thuộc", textAlign = TextAlign.Center) }
             OutlinedButton(next, Modifier.defaultMinSize(40.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("›") }
         }
     }
@@ -448,8 +448,8 @@ private fun OptionButtons(opts: List<String>, right: String, picked: String?, ja
         opts.forEach { o ->
             val color = when {
                 picked == null -> Poko.card
-                o == right -> Color(0xFFD1FAE5)
-                o == picked -> Color(0xFFFFE4E6)
+                o == right -> Poko.successSoft
+                o == picked -> Poko.errorSoft
                 else -> Poko.card
             }
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(color).border(1.dp, Poko.line, RoundedCornerShape(14.dp))
@@ -463,7 +463,7 @@ private fun OptionButtons(opts: List<String>, right: String, picked: String?, ja
 private fun Feedback(ok: Boolean?, auto: Boolean, next: () -> Unit) {
     if (ok == null) return
     LaunchedEffect(ok) { if (ok && auto) { delay(900); next() } }
-    Text(if (ok) "🎉 Chính xác!" else "😅 Chưa đúng, xem đáp án bên dưới.", color = if (ok) Color(0xFF047857) else Poko.brandDeep,
+    Text(if (ok) "🎉 Chính xác!" else "😅 Chưa đúng, xem đáp án bên dưới.", color = if (ok) Poko.success else Poko.brandDeep,
         fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
     Button(next, Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text("Câu tiếp") }
 }
@@ -574,8 +574,8 @@ private fun KanjiWrite(w: Word, next: () -> Unit) {
             enabled = res != true, isError = res == false, textStyle = TextStyle(fontSize = 22.sp, textAlign = TextAlign.Center, localeList = JaLocale),
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (res != null) advance() else check() }))
         when (res) {
-            true -> Text("Đúng!", color = Color(0xFF059669), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-            false -> Text("Chưa đúng. Đáp án: $word", color = Color(0xFFE11D48), fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(top = 8.dp))
+            true -> Text("Đúng!", color = Poko.success, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            false -> Text("Chưa đúng. Đáp án: $word", color = Poko.error, fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(top = 8.dp))
             null -> {}
         }
         Button({ if (res != null) advance() else check() }, Modifier.fillMaxWidth().padding(top = 10.dp), enabled = res != null || text.isNotBlank(), shape = RoundedCornerShape(14.dp),
@@ -598,7 +598,7 @@ private fun Cram(w: Word, s: ModeSettings, speech: Speech, answer: (Boolean) -> 
         if (!done) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ shown = true; answer(false) }, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(10.dp, 8.dp)) { Text("Xem đáp án", maxLines = 1, softWrap = false) }
             Button(check, Modifier.weight(1f), enabled = text.isNotBlank(), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(10.dp, 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706))) { Text("Kiểm tra", maxLines = 1, softWrap = false) }
+                colors = ButtonDefaults.buttonColors(containerColor = Poko.accent)) { Text("Kiểm tra", maxLines = 1, softWrap = false) }
         }
         if (ok == false && !shown) Text("Chưa đúng, thử lại hoặc xem đáp án.", color = Poko.brandDeep, modifier = Modifier.padding(top = 8.dp))
         if (done) {
@@ -638,7 +638,7 @@ private fun Sentence(w: Word, speech: Speech, answer: (Boolean) -> Unit, next: (
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
         if (res == "bad") Text("Chưa đúng, thử lại hoặc xem đáp án.", color = Poko.brandDeep, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
         if (done) {
-            if (res == "ok") Text("Chính xác!", color = Color(0xFF047857), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            if (res == "ok") Text("Chính xác!", color = Poko.success, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
             Column(Modifier.fillMaxWidth().padding(top = 8.dp).background(Poko.cream, RoundedCornerShape(14.dp)).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 RubyText(w.exampleRuby, size = 18.sp, rubyColor = Poko.muted)
                 TextButton({ speech.say(w.example) }) { Text("🔊 Nghe câu") }
@@ -647,7 +647,7 @@ private fun Sentence(w: Word, speech: Speech, answer: (Boolean) -> Unit, next: (
         } else Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ res = "shown"; answer(false) }, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(10.dp, 8.dp)) { Text("Xem đáp án", maxLines = 1, softWrap = false) }
             Button(check, Modifier.weight(1f), enabled = text.isNotBlank(), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(10.dp, 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706))) { Text("Kiểm tra", maxLines = 1, softWrap = false) }
+                colors = ButtonDefaults.buttonColors(containerColor = Poko.accent)) { Text("Kiểm tra", maxLines = 1, softWrap = false) }
         }
         if (!done) TextButton(next) { Text("Bỏ qua", color = Poko.muted) }
     }
@@ -678,7 +678,7 @@ private fun BuildSentence(w: Word, speech: Speech, onResult: (Boolean) -> Unit, 
         Text(w.exampleVi, fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(picked.joinToString("") { chips[it] }.ifEmpty { "…" }, style = ja, fontSize = 20.sp,
             modifier = Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(14.dp))
-                .border(2.dp, when (result) { true -> Color(0xFF0F9F8F); false -> Color(0xFFDC2626); null -> Poko.line }, RoundedCornerShape(14.dp)).padding(14.dp))
+                .border(2.dp, when (result) { true -> Color(0xFF0F9F8F); false -> Poko.error; null -> Poko.line }, RoundedCornerShape(14.dp)).padding(14.dp))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             chips.forEachIndexed { i, c ->
                 val used = i in picked
@@ -698,7 +698,7 @@ private fun BuildSentence(w: Word, speech: Speech, onResult: (Boolean) -> Unit, 
             if (result == false) TextButton({ picked = emptyList(); result = null }) { Text("Làm lại") }
         }
         result?.let { ok ->
-            Text(if (ok) "✓ Tuyệt vời! +25 EXP" else "✗ Chưa đúng", color = if (ok) Color(0xFF0F9F8F) else Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+            Text(if (ok) "✓ Tuyệt vời! +25 EXP" else "✗ Chưa đúng", color = if (ok) Color(0xFF0F9F8F) else Poko.error, fontWeight = FontWeight.Bold)
             if (!ok) RubyText(w.exampleRuby, size = 17.sp)
             Button(next, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Câu tiếp ›") }
         }

@@ -109,8 +109,8 @@ internal object ExamSrs {
 }
 
 private val EXAM_PARTS = listOf("ALL" to "Cả đề", "moji-goi" to "Từ vựng", "bunpou" to "Ngữ pháp", "dokkai" to "Đọc hiểu", "choukai" to "Nghe hiểu")
-private val Good = Color(0xFF16A34A)
-private val Bad = Color(0xFFDC2626)
+private val Good get() = Poko.success
+private val Bad get() = Poko.error
 
 @Composable
 fun ExamScreen(modifier: Modifier) {

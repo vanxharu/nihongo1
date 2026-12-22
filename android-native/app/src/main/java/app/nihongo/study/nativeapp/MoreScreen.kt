@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /** A section of the app reached from "Thêm"; [screen] is null while it is still being rewritten. */
 /** A Menu entry. [group] heads its block in the Menu, as the web's sidebar does. */
@@ -80,11 +82,16 @@ fun MenuScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> Unit
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(profile.name.ifEmpty { "Học viên" }, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        if (admin) Text(" ADMIN", color = Color(0xFFD97706), fontWeight = FontWeight.Black, fontSize = 11.sp)
+                        if (admin) Text(" ADMIN", color = Poko.accent, fontWeight = FontWeight.Black, fontSize = 11.sp)
                     }
                     Text("Lv.${playerLevel(profile.xp)} · 🔥 ${profile.streak} ngày · ${profile.xp} EXP", color = Poko.muted, fontSize = 13.sp)
                 }
                 // Two taps: signing out also forgets this phone's copy of the account (and anything not yet synced).
+                // The web's header toggle (brand-theme-toggle): sáng ⇄ tối, remembered on this phone.
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                TextButton({ ThemePref.set(ctx, !Poko.dark) }, Modifier.semantics { contentDescription = if (Poko.dark) "Chuyển sang nền sáng" else "Chuyển sang nền tối" }) {
+                    Text(if (Poko.dark) "☀" else "☾", fontSize = 18.sp, color = Poko.accent)
+                }
                 TextButton({ if (sure) onSignOut() else sure = true }) { Text(if (sure) "Thoát thật?" else "Thoát", color = Poko.muted) }
             }
         }

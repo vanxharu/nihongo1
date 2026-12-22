@@ -38,8 +38,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /** Kính ngữ: the keigo deck (flashcards with SRS) and the 敬語の指針 theory, as on the web. */
-private val Good = Color(0xFF16A34A)
-private val Bad = Color(0xFFDC2626)
+private val Good get() = Poko.success
+private val Bad get() = Poko.error
 private val LocalFuri = compositionLocalOf<JsonObject?> { null }
 private val LocalShowVi = compositionLocalOf { true }
 

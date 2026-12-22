@@ -141,7 +141,7 @@ internal fun AdminData(kind: String, modifier: Modifier) {
                             runCatching { api.post("/api/admin/$name/delete", JsonObject(mapOf("id" to del)).toString()) }
                                 .onSuccess { toast("Đã xoá."); reload++ }.onFailure { toast(it.friendly("Xóa thất bại. Vui lòng kiểm tra quyền Admin.")) }
                         }
-                    }) { Text(if (sure == id) "Bấm lần nữa để xoá vĩnh viễn" else "Xoá", color = androidx.compose.ui.graphics.Color(0xFFE11D48)) }
+                    }) { Text(if (sure == id) "Bấm lần nữa để xoá vĩnh viễn" else "Xoá", color = Poko.error) }
                 }
             }
         }
@@ -298,7 +298,7 @@ internal fun AdminShadowing(modifier: Modifier) {
                 val ready = drafts.filter { it.editable }
                 if (ready.size > 1) Button({ scope.launch { ready.forEach { save(it) } } }, colors = ButtonDefaults.buttonColors(containerColor = Poko.brandDeep)) { Text("Lưu tất cả (${ready.size})") }
             }
-            notes.forEach { Text(it, color = androidx.compose.ui.graphics.Color(0xFFB45309), fontSize = 12.sp) }
+            notes.forEach { Text(it, color = Poko.accent, fontSize = 12.sp) }
         }
         drafts.forEach { d ->
             Card {
@@ -322,14 +322,14 @@ internal fun AdminShadowing(modifier: Modifier) {
                     Button({ scope.launch { save(d) } }, enabled = d.progress.isEmpty() || d.error.isNotEmpty()) { Text("Lưu vào thư viện") }
                 }
                 if (d.progress.isNotEmpty()) Text(d.progress, color = Poko.brandDeep, fontSize = 12.sp)
-                if (d.error.isNotEmpty()) Text(d.error, color = androidx.compose.ui.graphics.Color(0xFFE11D48), fontSize = 12.sp)
+                if (d.error.isNotEmpty()) Text(d.error, color = Poko.error, fontSize = 12.sp)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Thư viện Shadowing (${videos.size} video)", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             TextButton({ scope.launch { load() } }) { Text("Tải lại") }
         }
-        if (listError.isNotEmpty()) Text("$listError — đang hiện danh sách có sẵn trong app.", color = androidx.compose.ui.graphics.Color(0xFFE11D48), fontSize = 12.sp)
+        if (listError.isNotEmpty()) Text("$listError — đang hiện danh sách có sẵn trong app.", color = Poko.error, fontSize = 12.sp)
         videos.forEachIndexed { i, v ->
             val id = v.str("id")
             val hidden = v.str("status") == "hidden"
@@ -356,7 +356,7 @@ internal fun AdminShadowing(modifier: Modifier) {
                             runCatching { api.send("DELETE", "/api/admin/shadowing/catalog/${enc(id)}") }.onFailure { toast(it.friendly("Chưa xoá được.")) }
                             load(); busy = ""
                         }
-                    }, enabled = busy != id) { Text(if (sure == id) "Xoá cả phụ đề? Bấm lần nữa" else "Xoá", color = androidx.compose.ui.graphics.Color(0xFFE11D48)) }
+                    }, enabled = busy != id) { Text(if (sure == id) "Xoá cả phụ đề? Bấm lần nữa" else "Xoá", color = Poko.error) }
                 }
                 if (editing == id) ShadowingEdit(v, busy == id) { b -> update(id, b + body("level" to (b["level"] ?: JsonPrimitive(v.str("level"))))) { editing = null } }
             }
@@ -539,9 +539,9 @@ internal fun AdminMail(modifier: Modifier) {
                             r["template"]?.let { all = all!!.put(listOf(key), it) }; custom -= key; toast("Đã khôi phục mặc định")
                         }.onFailure { toast(it.friendly()) }
                     }
-                }) { Text(if (sure == "reset") "Bản đã sửa sẽ mất. Bấm lần nữa" else "Khôi phục mặc định", color = androidx.compose.ui.graphics.Color(0xFFE11D48)) }
+                }) { Text(if (sure == "reset") "Bản đã sửa sẽ mất. Bấm lần nữa" else "Khôi phục mặc định", color = Poko.error) }
             }
-            if (dirty) Text("Chưa lưu", color = androidx.compose.ui.graphics.Color(0xFFB45309), fontSize = 12.sp)
+            if (dirty) Text("Chưa lưu", color = Poko.accent, fontSize = 12.sp)
         }
         if (sending) MailSendNow(key, def.str("label")) { sending = false }
     }
@@ -651,7 +651,7 @@ internal fun AdminPromo(modifier: Modifier) {
         Section("Giảm giá VIP") {
             Text("Bật để trang Nâng cấp hiện giá giảm và tính tiền theo giá giảm cho mọi gói, tự hết lúc kết thúc.", color = Poko.muted, fontSize = 12.sp)
             Text(saleNow?.let { "Đang giảm ${it.str("percent")}% đến ${vnDateTime(it.str("until"))}" } ?: "Không có đợt giảm giá nào đang chạy.", fontWeight = FontWeight.Bold,
-                color = if (saleNow != null) androidx.compose.ui.graphics.Color(0xFFB45309) else Poko.muted)
+                color = if (saleNow != null) Poko.accent else Poko.muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NumField("Giảm %", percent, Modifier.weight(1f)) { percent = it.coerceIn(0, 90) }
                 Field("Đến (dd/MM/yyyy HH:mm)", until, Modifier.weight(2f)) { until = it }
@@ -753,7 +753,7 @@ internal fun AdminSystem(modifier: Modifier) {
     AdminColumn(modifier) {
         Section("Kết nối hạ tầng") {
             Text(checks?.let { "Kiểm tra lúc ${vnDateTime(it.str("checkedAt")).substringAfter(' ')}" } ?: "Máy chủ kiểm tra trực tiếp từng dịch vụ.", color = Poko.muted, fontSize = 12.sp)
-            if (checkError.isNotEmpty()) Text(checkError, color = androidx.compose.ui.graphics.Color(0xFFE11D48))
+            if (checkError.isNotEmpty()) Text(checkError, color = Poko.error)
             checks?.get("checks").arr().mapNotNull { it.obj() }.filter { it.str("id") in setOf("firestore", "tokenizer") }.forEach { c ->
                 val ok = c.str("ok") == "true"
                 Text("${if (ok) "🟢" else "🔴"} ${c.str("label")}: ${if (ok) "✓" else "✗"} ${c.str("detail")}", fontSize = 13.sp)
@@ -859,7 +859,7 @@ internal fun AdminCsp(modifier: Modifier) {
     LaunchedEffect(Unit) { runCatching { api.admin("/api/admin/csp-reports") }.onSuccess { rows = it["reports"].arr().mapNotNull { r -> r.obj() } }.onFailure { error = it.friendly("Chưa tải được báo cáo CSP.") } }
     AdminColumn(modifier) {
         Text("Trình duyệt báo lại các nguồn mà chính sách bảo mật nội dung sẽ chặn nếu bật chế độ chặn thật. Danh sách rỗng sau thời gian dùng đủ tính năng là điều kiện để bật chặn.", color = Poko.muted, fontSize = 12.sp)
-        if (error.isNotEmpty()) Text(error, color = androidx.compose.ui.graphics.Color(0xFFE11D48))
+        if (error.isNotEmpty()) Text(error, color = Poko.error)
         rows?.let { if (it.isEmpty()) Text("Chưa có vi phạm nào.", color = Poko.brandDeep) }
         rows.orEmpty().forEach { r ->
             Card {

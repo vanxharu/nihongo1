@@ -143,7 +143,7 @@ internal fun NotebookList(words: List<JsonObject>, modifier: Modifier, onToggle:
                     Text("${w.str("level")} · ${name(w)}", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                         TextButton({ onToggle(w.str("id")) }) {
-                            Text(if (w.isMastered()) "✓ Đã thuộc" else "Đánh dấu thuộc", color = if (w.isMastered()) Color(0xFF16A34A) else Poko.brandDeep)
+                            Text(if (w.isMastered()) "✓ Đã thuộc" else "Đánh dấu thuộc", color = if (w.isMastered()) Poko.success else Poko.brandDeep)
                         }
                         // Two taps: a stray tap must not lose a saved word.
                         var sure by remember(w.str("id")) { mutableStateOf(false) }

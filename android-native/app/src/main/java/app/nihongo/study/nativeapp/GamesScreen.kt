@@ -45,22 +45,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 
-internal val GameGreen = Color(0xFF047857)
-internal val GameGreenBg = Color(0xFFD1FAE5)
-internal val GameRedBg = Color(0xFFFFE4E6)
+internal val GameGreen get() = Poko.success
+internal val GameGreenBg get() = Poko.successSoft
+internal val GameRedBg get() = Poko.errorSoft
 
 /** [unit] is what the score counts; [exp] is the EXP per point, up to [MAX_EXP] a round. */
 class Game(val id: String, val icon: String, val color: Color, val title: String, val desc: String, val rules: String, val unit: String, val exp: Int)
 
 private const val MAX_EXP = 40
 internal val GAMES = listOf(
-    Game("match", "合", Color(0xFFF36A78), "Ghép cặp tốc độ", "Ghép từ với nghĩa hoặc hình trong 60 giây",
+    Game("match", "合", Poko.brand, "Ghép cặp tốc độ", "Ghép từ với nghĩa hoặc hình trong 60 giây",
         "Chạm một từ rồi chạm nghĩa hoặc hình của nó. Ghép càng nhiều cặp càng tốt trong 60 giây. Ghép sai bị trừ 2 giây.", "cặp", 2),
     Game("rain", "雨", Color(0xFF3B82F6), "Mưa từ vựng", "Chọn cách đọc trước khi từ chạm đất",
         "Từ rơi từ trên xuống, càng lúc càng nhanh. Chọn cách đọc của từ được tô đậm trước khi nó chạm đất. Sai hoặc để rơi 3 lần là hết lượt.", "từ", 2),
-    Game("shiritori", "し", Color(0xFFD97706), "Nối từ với Poko", "Shiritori: nối tiếp bằng âm cuối",
+    Game("shiritori", "し", Poko.accent, "Nối từ với Poko", "Shiritori: nối tiếp bằng âm cuối",
         "Nói một danh từ bắt đầu bằng âm cuối của từ trước, ví dụ さくら → らじお. Không dùng lại từ cũ. Từ kết thúc bằng ん là thua. か và が được coi như nhau, ー cuối từ được bỏ qua.", "từ", 2),
-    Game("sentence", "文", Color(0xFF059669), "Xếp câu", "Kéo các mảnh thành câu đúng",
+    Game("sentence", "文", Poko.success, "Xếp câu", "Kéo các mảnh thành câu đúng",
         "Đọc nghĩa tiếng Việt, rồi kéo hoặc chạm các mảnh để xếp thành câu tiếng Nhật. Mỗi lượt 8 câu.", "câu", 5),
 )
 

@@ -91,9 +91,9 @@ internal fun KeigoAssistant(modifier: Modifier) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
                     if (mine) Spacer(Modifier.width(40.dp))
                     Text(t.text, fontSize = 15.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale),
-                        color = when { mine -> Color.White; t.error -> Color(0xFFB91C1C); else -> Poko.ink },
+                        color = when { mine -> Poko.onBrand; t.error -> Poko.error; else -> Poko.ink },
                         modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(16.dp))
-                            .background(when { mine -> Poko.brand; t.error -> Color(0xFFFEE2E2); else -> Poko.card }).padding(12.dp, 8.dp))
+                            .background(when { mine -> Poko.brand; t.error -> Poko.errorSoft; else -> Poko.card }).padding(12.dp, 8.dp))
                     if (!mine) Spacer(Modifier.width(40.dp))
                 }
             }

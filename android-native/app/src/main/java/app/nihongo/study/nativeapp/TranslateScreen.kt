@@ -277,7 +277,7 @@ fun TranslateScreen(modifier: Modifier) {
 
 private const val PASS_SCORE = 70
 
-private fun scoreColor(n: Int) = when { n >= 80 -> Color(0xFF16A34A); n >= 50 -> Color(0xFFD97706); else -> Color(0xFFE11D48) }
+private fun scoreColor(n: Int) = when { n >= 80 -> Poko.success; n >= 50 -> Poko.accent; else -> Poko.error }
 private fun rank(n: Int) = when { n >= 90 -> "Xuất sắc"; n >= 75 -> "Tốt"; n >= 50 -> "Khá"; n >= 25 -> "Cần luyện thêm"; else -> "Chưa đạt" }
 
 /** AI grading result (/api/ai/translate-grade): score, criteria, answer vs corrected vs model, errors, keywords, tip. */

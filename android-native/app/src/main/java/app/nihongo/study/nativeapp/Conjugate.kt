@@ -228,7 +228,7 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
             options.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { o ->
-                        val tone = when { res == null -> Poko.line; o == kanaAns -> Color(0xFF0F9F8F); o == chosen -> Color(0xFFDC2626); else -> Poko.line }
+                        val tone = when { res == null -> Poko.line; o == kanaAns -> Color(0xFF0F9F8F); o == chosen -> Poko.error; else -> Poko.line }
                         Text(o, style = ja, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).border(2.dp, tone, RoundedCornerShape(12.dp))
                                 .clickable(enabled = res == null) { chosen = o; grade(o == kanaAns) }.padding(vertical = 14.dp))
@@ -242,7 +242,7 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
         }
         res?.let { right ->
             Text(if (right) "✓ Chính xác!" else "✗ Đáp án: $kanjiAns${if (kanjiAns != kanaAns) " ($kanaAns)" else ""}", style = ja,
-                color = if (right) Color(0xFF0F9F8F) else Color(0xFFDC2626), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                color = if (right) Color(0xFF0F9F8F) else Poko.error, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Button({ i++; text = ""; chosen = null; res = null }, colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text("Câu tiếp ›") }
         }
     }

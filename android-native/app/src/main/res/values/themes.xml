@@ -6,6 +6,6 @@
         <item name="android:navigationBarColor">@color/cream</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
-    <color name="cream">#FFFBF5EE</color>
-    <color name="brand">#FFF36A78</color>
+    <color name="cream">#FFFAF5ED</color>
+    <color name="brand">#FFC94553</color>
 </resources>

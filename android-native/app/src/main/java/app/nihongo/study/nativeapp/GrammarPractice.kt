@@ -85,8 +85,8 @@ internal fun grammarAttempt(raw: JsonObject?, id: String, correct: Boolean, now:
     return JsonObject(out)
 }
 
-private val OK = Color(0xFF0F9F8F)
-private val BAD = Color(0xFFDC2626)
+private val OK get() = Poko.success
+private val BAD get() = Poko.error
 
 /** Luyện tập of one grammar point, like the web: Việt → Nhật, Nhật → Việt and Sắp xếp ★. */
 @OptIn(ExperimentalLayoutApi::class)

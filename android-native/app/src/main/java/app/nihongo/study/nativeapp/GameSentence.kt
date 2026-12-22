@@ -100,7 +100,7 @@ internal fun SentencePuzzle(s: GameSentence, modifier: Modifier, start: List<Int
             .onGloballyPositioned { spots[i] = it.rect() }
             .zIndex(if (drag == i) 1f else 0f)
             .graphicsLayer { if (drag == i) { translationX = moved.x; translationY = moved.y; scaleX = 1.06f; scaleY = 1.06f } }
-            .background(when { done -> GameGreenBg; wrong -> GameRedBg; else -> Color.White }, shape).border(1.dp, if (drag == i) Poko.brand else Poko.line, shape)
+            .background(when { done -> GameGreenBg; wrong -> GameRedBg; else -> Poko.card }, shape).border(1.dp, if (drag == i) Poko.brand else Poko.line, shape)
             .pointerInput(i) {
                 detectDragGestures(onDragStart = { if (enabled) { drag = i; moved = Offset.Zero } }, onDragCancel = { drag = null },
                     onDragEnd = { if (drag == i) { if (enabled) drop(i); drag = null } }) { change, by -> change.consume(); moved += by }

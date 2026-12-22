@@ -90,8 +90,8 @@ internal val VIETQR_BANKS = listOf(
     "970434" to "Indovina Bank",
 )
 
-private val PAYOUT = mapOf("pending" to ("Chờ chuyển" to Color(0xFFD97706)), "paid" to ("Đã chuyển" to Color(0xFF16A34A)),
-    "rejected" to ("Từ chối, đã hoàn" to Color(0xFFE11D48)), "cancelled" to ("Đã huỷ" to Poko.muted))
+private val PAYOUT = mapOf("pending" to ("Chờ chuyển" to Poko.accent), "paid" to ("Đã chuyển" to Poko.success),
+    "rejected" to ("Từ chối, đã hoàn" to Poko.error), "cancelled" to ("Đã huỷ" to Poko.muted))
 
 /** Giới thiệu bạn bè (web /gioi-thieu): referral link, commission, withdrawal to a bank account. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -137,7 +137,7 @@ fun AffiliateScreen(modifier: Modifier) {
         Card {
             Text("🎁 Giới thiệu bạn bè", fontWeight = FontWeight.Black, fontSize = 18.sp)
             if (!enabled) Text("Chương trình đang tạm dừng: chưa cộng hoa hồng mới. Số dư hiện có vẫn rút được khi chương trình chạy lại.",
-                color = Color(0xFFD97706), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             val ref = s.int("refereePercent") ?: 0
             listOfNotNull(
                 "• Bạn nhận ${s.int("percent") ?: 0}% mọi khoản bạn bè nạp tiền hoặc mua VIP bằng chuyển khoản trong ${s.int("months") ?: 0} tháng kể từ khi họ đăng ký.",
@@ -155,7 +155,7 @@ fun AffiliateScreen(modifier: Modifier) {
             }
             Text("Mã giới thiệu: $code", color = Poko.muted, fontSize = 12.sp)
             (m.int("refereePercent") ?: 0).takeIf { it > 0 }?.let {
-                Text("Bạn được bạn bè giới thiệu: giảm $it% lần mua VIP đầu.", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Bạn được bạn bè giới thiệu: giảm $it% lần mua VIP đầu.", color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {

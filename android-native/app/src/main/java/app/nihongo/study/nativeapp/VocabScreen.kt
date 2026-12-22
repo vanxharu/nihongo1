@@ -136,7 +136,7 @@ private fun WordRow(w: Word, st: JsonElement?, onClick: () -> Unit) {
             Text(w.meaning, color = Poko.muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         when {
-            st.mastered() -> Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+            st.mastered() -> Text("✓", color = Poko.success, fontWeight = FontWeight.Bold)
             Srs.isDue(st as? JsonObject) -> Text("ôn", color = Poko.brandDeep, fontSize = 12.sp)
             st.practiced() -> Text("•", color = Poko.muted)
         }
@@ -191,7 +191,7 @@ private fun MarkButtons(w: Word, pager: androidx.compose.foundation.pager.PagerS
                 profile.setStatus("vocabStatus", w.id, Srs.review(st as? JsonObject, known))
                 profile.earnXp(if (known) 10 else 2)
                 scope.launch { pager.animateScrollToPage(minOf(pager.currentPage + 1, pager.pageCount - 1)) }
-            }, colors = ButtonDefaults.buttonColors(containerColor = if (known) Color(0xFF16A34A) else Poko.brand),
+            }, colors = ButtonDefaults.buttonColors(containerColor = if (known) Poko.success else Poko.brand),
                 shape = RoundedCornerShape(14.dp)) { Text(label) }
         }
     }

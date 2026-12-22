@@ -95,7 +95,7 @@ fun BooksScreen(modifier: Modifier) {
                     Text("📖 $name", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     var sure by remember(uri) { mutableStateOf(false) }
                     TextButton({ if (sure) { Books.remove(context, uri); books = Books.all(context) } else sure = true }) {
-                        Text(if (sure) "Xoá thật?" else "Xoá", color = Color(0xFFE11D48))
+                        Text(if (sure) "Xoá thật?" else "Xoá", color = Poko.error)
                     }
                 }
             }

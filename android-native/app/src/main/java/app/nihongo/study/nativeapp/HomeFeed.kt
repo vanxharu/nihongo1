@@ -62,11 +62,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-private val INK = Color(0xFF262A4F)
+private val INK get() = Poko.ink
 private val RED = Color(0xFFE5383B)
-private val SOFT = Color(0xFF8A8FA8)
-private val BUBBLE = Color(0xFFEEF0FA)
-private val TONES = mapOf("red" to (RED to Color.White), "ink" to (INK to Color.White), "yellow" to (Color(0xFFFFC83D) to INK), "soft" to (BUBBLE to INK))
+private val SOFT get() = Poko.muted
+private val BUBBLE get() = Poko.soft
+private val TONES get() = mapOf("red" to (RED to Color.White), "ink" to (INK to Poko.cream), "yellow" to (Color(0xFFFFC83D) to INK), "soft" to (BUBBLE to INK))
 internal val REACTIONS = listOf("like" to "👍", "love" to "❤️", "care" to "🥰", "haha" to "😆", "wow" to "😮", "sad" to "😢", "angry" to "😡")
 private val REACTION_LABEL = mapOf("like" to "Thích", "love" to "Yêu thích", "care" to "Thương thương", "haha" to "Haha", "wow" to "Wow", "sad" to "Buồn", "angry" to "Phẫn nộ")
 private val POSES = setOf("hero", "yatta", "music", "ganbaru", "ikuzo", "eh", "muri", "flat", "question", "back", "reading", "fish")
@@ -113,8 +113,8 @@ internal fun MailText(text: String, size: Int = 14) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (block in text.split(Regex("""\n{2,}"""))) {
             val lines = block.split('\n')
-            if (lines.all { it.startsWith("- ") }) Column { lines.forEach { Text(AnnotatedString("•  ") + inline(it.drop(2)), fontSize = size.sp, color = Color(0xFF3B3F5C)) } }
-            else Text(lines.map(::inline).reduce { a, b -> a + AnnotatedString("\n") + b }, fontSize = size.sp, color = Color(0xFF3B3F5C), lineHeight = (size * 1.45).sp)
+            if (lines.all { it.startsWith("- ") }) Column { lines.forEach { Text(AnnotatedString("•  ") + inline(it.drop(2)), fontSize = size.sp, color = Poko.ink) } }
+            else Text(lines.map(::inline).reduce { a, b -> a + AnnotatedString("\n") + b }, fontSize = size.sp, color = Poko.ink, lineHeight = (size * 1.45).sp)
         }
     }
 }
@@ -153,7 +153,7 @@ internal fun AnnouncementFeed(go: (String) -> Unit, focus: Pair<String, String>?
     val l = list ?: return
     Text("📣 Bảng tin", fontWeight = FontWeight.Bold, fontSize = 15.sp)
     if (l.isEmpty()) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).border(1.dp, INK, RoundedCornerShape(18.dp)).padding(20.dp),
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(18.dp)).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             AsyncImage(BuildConfig.SITE + "/mail/poko/question.png", null, Modifier.size(80.dp))
             Text("Chưa có thông báo nào", fontWeight = FontWeight.Bold, color = INK, fontSize = 14.sp)
@@ -200,7 +200,7 @@ internal fun AnnouncementPost(a: JsonObject, commentsEnabled: Boolean, open: (St
             busy = false
         }
     }
-    Column(Modifier.fillMaxWidth().bringIntoViewRequester(bring).clip(RoundedCornerShape(18.dp)).background(Color.White)
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(bring).clip(RoundedCornerShape(18.dp)).background(Poko.card)
         .border(1.dp, INK, RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AsyncImage(BuildConfig.SITE + "/mail/poko/${a.str("pose").takeIf { it in POSES } ?: "hero"}.png", null, Modifier.size(56.dp))
@@ -235,7 +235,7 @@ internal fun AnnouncementPost(a: JsonObject, commentsEnabled: Boolean, open: (St
             Box(Modifier.weight(1f))
             if (commentCount > 0) Text("$commentCount bình luận", color = SOFT, fontSize = 12.sp, modifier = Modifier.clickable { showComments = !showComments })
         }
-        if (picker) Row(Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).border(1.dp, Poko.line, RoundedCornerShape(24.dp)).padding(4.dp)) {
+        if (picker) Row(Modifier.clip(RoundedCornerShape(24.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(24.dp)).padding(4.dp)) {
             for ((rid, emoji) in REACTIONS) Text(emoji, fontSize = 26.sp, modifier = Modifier.clip(CircleShape).clickable { choose(rid) }.padding(6.dp))
         }
         Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
@@ -243,10 +243,10 @@ internal fun AnnouncementPost(a: JsonObject, commentsEnabled: Boolean, open: (St
             Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).combinedClickable(enabled = !busy, onLongClick = { picker = !picker }) {
                 if (picker) picker = false else choose(if (mine != null) null else "like")
             }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (mine != null) RED else Color(0xFF3B3F5C))
+                Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (mine != null) RED else Poko.ink)
             }
             Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { showComments = true }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                Text("💬 Bình luận", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF3B3F5C))
+                Text("💬 Bình luận", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Poko.ink)
             }
         }
         if (showComments) Comments(a, commentsEnabled, focusComment, onFocused) { n -> onChange(JsonObject(a + ("commentCount" to JsonPrimitive(n)))) }
@@ -286,7 +286,7 @@ private fun Comments(a: JsonObject, enabled: Boolean, focusComment: String?, onF
                 }
                 val reply = c.str("replyToName").takeIf { it.isNotEmpty() && c.str("replyToId") != c.str("parentId") }
                 Text((reply?.let { buildAnnotatedString { withStyle(SpanStyle(color = RED, fontWeight = FontWeight.Bold)) { append(clean(it) + " ") } } } ?: AnnotatedString("")) + inline(c.str("text")),
-                    fontSize = 14.sp, color = Color(0xFF3B3F5C))
+                    fontSize = 14.sp, color = Poko.ink)
             }
             Row(Modifier.padding(start = 12.dp)) {
                 Text(timeAgo(c.str("at").toLongOrNull() ?: 0L), color = SOFT, fontSize = 11.sp, modifier = Modifier.padding(vertical = 4.dp))

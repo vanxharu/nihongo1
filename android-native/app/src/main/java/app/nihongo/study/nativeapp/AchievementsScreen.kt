@@ -167,7 +167,7 @@ internal fun Achievements(items: List<JsonObject>, metrics: Map<String, Int>, un
                         if (!got) LinearProgressIndicator({ progress(a).coerceIn(0f, 1f) }, color = Poko.brand, trackColor = Poko.cream,
                             modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                     }
-                    if (got) Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+                    if (got) Text("✓", color = Poko.success, fontWeight = FontWeight.Bold)
                 }
             }
         }

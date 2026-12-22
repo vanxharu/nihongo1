@@ -111,7 +111,7 @@ internal fun Board(data: JsonObject?, tab: String, uid: String, modifier: Modifi
                     Text(e.str("name") + (if (mine) " (bạn)" else "") + (if ((e["isVip"] as? JsonPrimitive)?.booleanOrNull == true) " 👑" else ""),
                         fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(listOf(e.str("level"), e.str("badge"), if (seen == "Đang online") "● Đang online" else "Online $seen").filter { it.isNotEmpty() }.joinToString(" · "),
-                        color = if (seen == "Đang online") Color(0xFF16A34A) else Poko.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        color = if (seen == "Đang online") Poko.success else Poko.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text((if (tab == "streak") "🔥" else "") + fmt(e.int("score") ?: 0), fontWeight = FontWeight.ExtraBold)

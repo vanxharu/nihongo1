@@ -93,7 +93,7 @@ fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }),
             shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-        error?.let { Text(it, color = Color(0xFFDC2626), modifier = Modifier.padding(top = 12.dp)) }
+        error?.let { Text(it, color = Poko.error, modifier = Modifier.padding(top = 12.dp)) }
         Button(onClick = { submit() }, enabled = !busy, shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Poko.ink),
             modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 54.dp)) {

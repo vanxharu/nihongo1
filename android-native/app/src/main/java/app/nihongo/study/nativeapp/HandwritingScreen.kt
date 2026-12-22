@@ -145,7 +145,7 @@ fun HandwritingScreen(modifier: Modifier) {
             Section("Kết quả") {
                 val score = g.int("score") ?: 0
                 Text("$score điểm" + if ((g["isCorrect"] as? JsonPrimitive)?.booleanOrNull == true) " · Đúng" else "", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
-                    color = if (score >= 70) Color(0xFF16A34A) else Color(0xFFD97706))
+                    color = if (score >= 70) Poko.success else Poko.accent)
                 if (g.str("transcription").isNotEmpty()) Text("AI đọc được: " + g.str("transcription"), style = TextStyle(localeList = JaLocale))
                 listOf(g.str("strokeFeedback"), g.str("grammarFeedback"), g.str("overallComment"), g.str("correctionTip")).filter { it.isNotEmpty() }
                     .forEach { Text(it, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp)) }
@@ -154,7 +154,7 @@ fun HandwritingScreen(modifier: Modifier) {
                     modifier = Modifier.padding(top = 6.dp))
                 Text(g.str("standardMeaningVi").ifEmpty { ex.str("meaningVi") }, color = Poko.muted, fontSize = 13.sp)
                 TextButton({ speech.say(answer) }) { Text("🔊 Nghe") }
-                g.int("xpEarned")?.takeIf { it > 0 }?.let { Text("+$it EXP", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold) }
+                g.int("xpEarned")?.takeIf { it > 0 }?.let { Text("+$it EXP", color = Poko.success, fontWeight = FontWeight.Bold) }
             }
         }
         Section("Đề mới bằng AI") {

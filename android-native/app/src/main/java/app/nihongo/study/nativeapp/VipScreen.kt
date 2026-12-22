@@ -128,7 +128,7 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
             Text("Số dư ví", color = Poko.muted, fontSize = 12.sp)
             Text(yen(profile.coins), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
             Text(if (active) "👑 VIP " + if (u.str("vipUntil") == LIFETIME) "trọn đời" else u.str("vipUntil").take(10).split("-").reversed().joinToString("/").let { if (it.isEmpty()) "" else "đến $it" }
-                else "Tài khoản thường", color = if (active) Color(0xFFD97706) else Poko.muted, fontWeight = FontWeight.Bold)
+                else "Tài khoản thường", color = if (active) Poko.accent else Poko.muted, fontWeight = FontWeight.Bold)
         }
         if (vipPart) Card {
             Text("Mã giảm giá / quà tặng", fontWeight = FontWeight.Bold)
@@ -231,14 +231,14 @@ internal fun PaymentBox(t: JsonObject, bank: JsonObject?, onCancel: () -> Unit) 
         Toast.makeText(context, "Đã chép ${label.lowercase()}", Toast.LENGTH_SHORT).show()
     }
     Section("Chuyển khoản") {
-        if (bank == null) { Text("Admin chưa cài tài khoản nhận tiền.", color = Color(0xFFE11D48)); return@Section }
+        if (bank == null) { Text("Admin chưa cài tài khoản nhận tiền.", color = Poko.error); return@Section }
         if (t.str("status") == "approved") {
             Text(if ((t["vipActivated"] as? JsonPrimitive)?.booleanOrNull == true) "✓ Đã kích hoạt VIP ${t.str("planLabel")} 👑" else "✓ Đã cộng tiền vào ví 🎉",
-                color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+                color = Poko.success, fontWeight = FontWeight.Bold)
             return@Section
         }
         if (t.str("status") != "pending") { Text("Mã ${t.str("code")}: ${t.str("status")}", color = Poko.muted); return@Section }
-        Text("⏳ Đang chờ xác nhận chuyển khoản. Màn hình tự cập nhật.", color = Color(0xFFD97706), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text("⏳ Đang chờ xác nhận chuyển khoản. Màn hình tự cập nhật.", color = Poko.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         if (t.str("qr").isNotEmpty()) AsyncImage(t.str("qr"), "Mã VietQR chuyển khoản",
             modifier = Modifier.padding(vertical = 8.dp).size(220.dp).background(Color.White, RoundedCornerShape(12.dp)))
         listOf("Số tài khoản" to bank.str("account"), "Chủ tài khoản" to bank.str("accountName"), "Số tiền" to (t.int("amountVnd") ?: 0).toString(), "Nội dung" to t.str("code"))
@@ -253,6 +253,6 @@ internal fun PaymentBox(t: JsonObject, bank: JsonObject?, onCancel: () -> Unit) 
                 }
             }
         Text("Quét QR bằng app ngân hàng hoặc chép từng dòng. Ghi đúng nội dung để được cộng nhanh.", color = Poko.muted, fontSize = 11.sp)
-        TextButton(onCancel) { Text("Huỷ mã này", color = Color(0xFFE11D48)) }
+        TextButton(onCancel) { Text("Huỷ mã này", color = Poko.error) }
     }
 }

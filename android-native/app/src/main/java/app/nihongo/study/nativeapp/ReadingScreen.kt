@@ -97,7 +97,7 @@ fun ReadingScreen(modifier: Modifier) {
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(e.str("title"), fontWeight = FontWeight.Bold, maxLines = 2)
                     Text("${e.str("level")} · ${questions(e).size} câu" + (best?.let { " · đúng $it" } ?: ""),
-                        color = if (best != null) Color(0xFF16A34A) else Poko.muted, fontSize = 12.sp)
+                        color = if (best != null) Poko.success else Poko.muted, fontSize = 12.sp)
                 }
             }
         }
@@ -118,7 +118,7 @@ internal fun ReadingTest(exam: JsonObject, modifier: Modifier, onScore: (Int) ->
             Text(exam.str("title"), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (submitted) "Kết quả: $score/${all.size} câu đúng" else "Đã làm ${answers.size}/${all.size}",
-                    color = if (submitted) Color(0xFF16A34A) else Poko.muted, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    color = if (submitted) Poko.success else Poko.muted, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 FilterChip(furi, { furi = !furi }, { Text("Furigana") })
             }
         }
@@ -141,11 +141,11 @@ internal fun ReadingTest(exam: JsonObject, modifier: Modifier, onScore: (Int) ->
                             q.strs("options").forEachIndexed { oi, o ->
                                 val chosen = answers[n] == oi; val right = submitted && oi == q.int("answer"); val wrong = submitted && chosen && !right
                                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp))
-                                    .border(1.5.dp, when { right -> Color(0xFF16A34A); wrong -> Color(0xFFE11D48); chosen -> Poko.brand; else -> Poko.cream }, RoundedCornerShape(12.dp))
+                                    .border(1.5.dp, when { right -> Poko.success; wrong -> Poko.error; chosen -> Poko.brand; else -> Poko.cream }, RoundedCornerShape(12.dp))
                                     .clickable(enabled = !submitted) { answers[n] = oi }.padding(10.dp)) {
                                     Text("${oi + 1}. ")
                                     RubyText(bracketRuby(optsF.getOrNull(oi)?.ifEmpty { null } ?: o), size = 16.sp, furigana = furi)
-                                    if (right) Text(" ✓", color = Color(0xFF16A34A))
+                                    if (right) Text(" ✓", color = Poko.success)
                                 }
                             }
                             if (submitted) Text((if (answers[n] == null) "Chưa trả lời. " else if (answers[n] == q.int("answer")) "Đúng. " else "Sai. ") + q.str("exp"),

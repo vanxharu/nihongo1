@@ -107,4 +107,4 @@ private fun FallingWord(d: Drop, target: Boolean) = Text(d.w.word, fontSize = 24
         val p = m.measure(c.copy(minWidth = 0, minHeight = 0))
         // The position is read while placing, so a frame moves the word without recomposing or measuring it.
         layout(c.maxWidth, c.maxHeight) { p.place((d.x * (c.maxWidth - p.width)).toInt(), (d.y.floatValue * (c.maxHeight - p.height)).toInt()) }
-    }.background(if (target) Color(0xFF2563EB) else Color.White.copy(alpha = 0.85f), RoundedCornerShape(14.dp)).padding(14.dp, 8.dp))
+    }.background(if (target) Color(0xFF2563EB) else Poko.card.copy(alpha = 0.85f), RoundedCornerShape(14.dp)).padding(14.dp, 8.dp))

@@ -134,7 +134,7 @@ fun AccountScreen(modifier: Modifier) {
                 listOf("xp" to JsonPrimitive(0), "coins" to JsonPrimitive(0), "streakFreezes" to JsonPrimitive(0), "studyDays" to none, "completedLessons" to none,
                     "vocabStatus" to empty, "grammarStatus" to empty, "kanjiStatus" to empty, "dailyTestResults" to none).forEach { (k, v) -> profile.setField(k, v) }
                 sureReset = false; toast("Đã đặt lại tiến độ")
-            }) { Text(if (sureReset) "Bấm lần nữa để xoá thật" else "Đặt lại toàn bộ tiến độ", color = Color(0xFFE11D48)) }
+            }) { Text(if (sureReset) "Bấm lần nữa để xoá thật" else "Đặt lại toàn bộ tiến độ", color = Poko.error) }
         }
     }
 }

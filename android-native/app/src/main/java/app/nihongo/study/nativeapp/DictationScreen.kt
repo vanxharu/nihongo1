@@ -172,7 +172,7 @@ fun DictationScreen(modifier: Modifier) {
                 Text(l.q.ifEmpty { l.lines.firstOrNull()?.ja.orEmpty() }, fontWeight = FontWeight.Bold, maxLines = 1, style = TextStyle(localeList = JaLocale))
                 Text(listOfNotNull(l.level, "${l.lines.size} câu", l.source, if (l.quiz != null) "có câu hỏi đề thật" else null,
                     done?.let { "✓ đúng ${it.int("best")}% (mức ${((it["ratio"] as? JsonPrimitive)?.doubleOrNull ?: 0.0).times(100).toInt()}%)" })
-                    .joinToString(" · "), color = if (done != null) Color(0xFF16A34A) else Poko.muted, fontSize = 12.sp)
+                    .joinToString(" · "), color = if (done != null) Poko.success else Poko.muted, fontSize = 12.sp)
             }
         }
     }
@@ -288,7 +288,7 @@ internal fun DictationLesson(lesson: DLesson, modifier: Modifier, onDone: (Int, 
         }
         finished?.let { (pct, reward) ->
             Card {
-                Text("$pct%", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A))
+                Text("$pct%", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Poko.success)
                 Text("số ô đúng ngay lần đầu, không cần gợi ý" + if (reward) " · +${when (ratio) { "1" -> 30; "0.8" -> 25; else -> 20 }} EXP" else "", fontSize = 14.sp)
                 Row { TextButton({ blanks.clear(); heard.clear(); finished = null; current = 0; play(0) }) { Text("Làm lại") }
                     Button(onNext, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Bài tiếp ›") } }
@@ -308,12 +308,12 @@ internal fun DictationLesson(lesson: DLesson, modifier: Modifier, onDone: (Int, 
                             val k = key(i, idx); val b = get(k)
                             when {
                                 idx !in hidden[i] || b.finished || lineDone(i) -> RubyText(c.parts, size = 18.sp,
-                                    color = when { idx !in hidden[i] -> Poko.ink; b.status == "shown" -> Color(0xFFD97706); else -> Color(0xFF16A34A) })
+                                    color = when { idx !in hidden[i] -> Poko.ink; b.status == "shown" -> Poko.accent; else -> Poko.success })
                                 active -> BasicTextField(b.value, { v -> blanks[k] = b.copy(value = Kana.fromRomaji(v), status = "empty") },
-                                    singleLine = true, textStyle = TextStyle(fontSize = 18.sp, localeList = JaLocale, color = if (b.status == "bad") Color(0xFFE11D48) else Poko.ink),
+                                    singleLine = true, textStyle = TextStyle(fontSize = 18.sp, localeList = JaLocale, color = if (b.status == "bad") Poko.error else Poko.ink),
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { check() }),
                                     modifier = Modifier.padding(2.dp).width(IntrinsicSize.Min).widthIn(min = (c.reading.length * 18 + 16).dp)
-                                        .border(1.5.dp, if (b.status == "bad") Color(0xFFE11D48) else Poko.brand, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 4.dp))
+                                        .border(1.5.dp, if (b.status == "bad") Poko.error else Poko.brand, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 4.dp))
                                 else -> Text("＿".repeat(c.reading.length.coerceIn(2, 6)), color = Poko.muted, fontSize = 18.sp)
                             }
                         }
@@ -343,7 +343,7 @@ private fun DictationQuiz(q: JsonObject) = Section("Câu hỏi đề thật") {
     if (q.str("image").isNotEmpty()) AsyncImage(BuildConfig.SITE + q.str("image"), null, contentScale = ContentScale.FillWidth,
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
     q.strs("options").forEachIndexed { i, o ->
-        val tone = when { picked == null -> Poko.ink; i == correct -> Color(0xFF16A34A); i == picked -> Color(0xFFE11D48); else -> Poko.muted }
+        val tone = when { picked == null -> Poko.ink; i == correct -> Poko.success; i == picked -> Poko.error; else -> Poko.muted }
         Text("${i + 1}. $o", color = tone, fontSize = 16.sp, style = TextStyle(localeList = JaLocale),
             modifier = Modifier.fillMaxWidth().clickable(enabled = picked == null) { picked = i }.padding(vertical = 8.dp))
     }
