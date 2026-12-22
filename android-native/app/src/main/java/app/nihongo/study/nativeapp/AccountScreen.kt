@@ -1,6 +1,10 @@
 package app.nihongo.study.nativeapp
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -88,6 +93,19 @@ fun AccountScreen(modifier: Modifier) {
             OutlinedTextField(name, { name = it.take(30) }, label = { Text("Họ và tên / Biệt danh hiển thị") }, singleLine = true,
                 shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
             Text("Ảnh đại diện", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            val photo = api.session.photoUrl
+            if (photo.isNotEmpty()) OutlinedButton({ profile.setField("avatar", JsonPrimitive(photo)) }, Modifier.fillMaxWidth(),
+                border = BorderStroke(if (avatar == photo) 2.dp else 1.dp, if (avatar == photo) Poko.accent else Poko.line)) {
+                Avatar(photo, 24); Spacer(Modifier.width(10.dp)); Text("Dùng ảnh đại diện tài khoản", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            var crop by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+            val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                if (uri != null) crop = loadPicked(context, uri) ?: run { toast("Không đọc được ảnh này."); null }
+            }
+            OutlinedButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth()) {
+                Text("📷 Tải ảnh từ máy", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            crop?.let { b -> AvatarCropper(b, { profile.setField("avatar", JsonPrimitive(it)); crop = null }, { crop = null }) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 AVATARS.forEach { a -> FilterChip(avatar == a, { profile.setField("avatar", JsonPrimitive(a)) }, { Text(a, fontSize = 18.sp) }, colors = chip) }
             }

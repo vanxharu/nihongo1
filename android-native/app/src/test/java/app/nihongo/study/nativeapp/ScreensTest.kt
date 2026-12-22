@@ -13,6 +13,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Rule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import androidx.compose.foundation.layout.padding
@@ -72,6 +74,19 @@ class ScreensTest {
     @Test fun progressParts() = paparazzi.snapshot { App { val p = LocalProfile.current; Column(Modifier.padding(16.dp)) { ProgressSkills(p); StudyRhythm(p) } } }
     @Test fun signupSteps() = paparazzi.snapshot { PokoTheme { Column(Modifier.padding(16.dp)) { SignupSteps({ _, _, _, _ -> "" }) {} } } }
     @Test fun confirmModal() = paparazzi.snapshot { PokoTheme { ConfirmModal("Bạn có chắc chắn muốn đăng xuất tài khoản của mình? Bạn có thể đăng nhập lại bất cứ lúc nào.", {}, {}, "Đăng xuất tài khoản?", "Đăng xuất", "Ở lại") } }
+    @Test fun avatarCropper() {
+        // A wide picture, left half red: dragged fully right, the 192 px crop starts on red.
+        val src = android.graphics.Bitmap.createBitmap(400, 200, android.graphics.Bitmap.Config.ARGB_8888).apply {
+            android.graphics.Canvas(this).apply { drawColor(android.graphics.Color.BLUE); drawRect(0f, 0f, 200f, 200f, android.graphics.Paint().apply { color = android.graphics.Color.RED }) }
+        }
+        val data = cropAvatar(src, 1f, 120f, 0f)
+        assertTrue(data.startsWith("data:image/jpeg;base64,"))
+        val bytes = android.util.Base64.decode(data.substringAfter(','), 0)
+        val out = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        assertEquals(192, out.width); assertEquals(192, out.height)
+        assertTrue(android.graphics.Color.red(out.getPixel(10, 96)) > 200)
+        paparazzi.snapshot { PokoTheme { AvatarCropper(src, {}, {}) } }
+    }
     @Test fun theoryHub() {
         val all = parseGrammars(json("data/grammars.json")); val themes = json("data/grammar-themes.json") as JsonObject
         val theme: (String, Int) -> String = { l, n -> (themes[l] as JsonObject)[n.toString()]?.jsonPrimitive?.content ?: "Bài $n" }

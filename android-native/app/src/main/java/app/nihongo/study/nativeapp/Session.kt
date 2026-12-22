@@ -32,6 +32,8 @@ class Session(private val context: Context) {
 
     val signedIn: Boolean get() = prefs.getString("refresh", null) != null
     val displayName: String get() = prefs.getString("name", null).orEmpty()
+    /** The Google account photo (web accountAvatar): only known after a Google sign-in. */
+    val photoUrl: String get() = prefs.getString("photo", null).orEmpty()
 
     suspend fun signIn(identifier: String, password: String) = withContext(Dispatchers.IO) {
         val id = identifier.trim()
@@ -59,7 +61,7 @@ class Session(private val context: Context) {
         val token = r["idToken"]?.jsonPrimitive?.content ?: throw AuthException("Không đăng nhập được bằng Google. Thử lại hoặc dùng mật khẩu.")
         save(token, r["refreshToken"]!!.jsonPrimitive.content, r["expiresIn"]?.jsonPrimitive?.content)
         val email = r["email"]?.jsonPrimitive?.content.orEmpty()
-        prefs.edit().putString("name", r["displayName"]?.jsonPrimitive?.content?.ifEmpty { null } ?: email.substringBefore('@')).apply()
+        prefs.edit().putString("photo", r["photoUrl"]?.jsonPrimitive?.content).putString("name", r["displayName"]?.jsonPrimitive?.content?.ifEmpty { null } ?: email.substringBefore('@')).apply()
         reportLogin(token)
     }
 
