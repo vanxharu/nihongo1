@@ -116,7 +116,8 @@ import READING_COVERS from '../../src/data/readingIllustrations.json';
 // Shadowing: the built-in video library (captions come from the site per video).
 import { SHADOWING_VIDEOS } from '../../src/data/shadowingVideos';
 write('shadowing.json', (SHADOWING_VIDEOS as any[]).map((v) => ({ id: v.youtube_video_id, title: v.title, code: v.code, level: v.level, category: v.category,
-  source: v.source, duration: v.duration, order: v.order })));
+  source: v.source, duration: v.duration, order: v.order, description: v.description || '', durationSeconds: v.durationSeconds || 0,
+  hasAnswers: !!v.has_answers, cueCount: v.cueCount || 0, createdAt: v.createdAt || '' })));
 
 // Luyện viết: the preset exercises of HandwritingPractice (module-private there, read from its source).
 {

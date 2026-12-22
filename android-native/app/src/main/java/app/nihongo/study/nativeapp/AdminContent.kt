@@ -879,13 +879,16 @@ internal fun mergeShadowing(builtin: List<JsonObject>, entries: List<JsonObject>
         val o = byId[v.str("id")]
         fun pick(k: String, ok: String = k) = o?.str(ok)?.ifEmpty { null } ?: v.str(k)
         JsonObject(body("id" to v.str("id"), "title" to pick("title"), "level" to pick("level"), "category" to pick("category"), "source" to pick("source"),
-            "description" to (o?.str("description") ?: ""), "status" to (o?.str("status")?.ifEmpty { null } ?: "active"), "duration" to v.str("duration"), "code" to v.str("code"),
-            "order" to (o?.int("order") ?: v.int("order") ?: i), "added" to false))
+            "description" to pick("description"), "status" to (o?.str("status")?.ifEmpty { null } ?: "active"), "duration" to v.str("duration"), "code" to v.str("code"),
+            "order" to (o?.int("order") ?: v.int("order") ?: i), "added" to false, "durationSeconds" to v.int("durationSeconds"),
+            "hasAnswers" to (v.str("hasAnswers") == "true"), "cueCount" to v.int("cueCount")?.takeIf { it > 0 }, "createdAt" to v.str("createdAt")))
     }
     val added = entries.filter { it.str("videoId") !in codeIds && it.str("builtin") != "true" }.map { e ->
         JsonObject(body("id" to e.str("videoId"), "title" to e.str("title"), "level" to e.str("level"), "category" to e.str("category"),
-            "source" to e.str("source").ifEmpty { e.str("channel").ifEmpty { "Video Shadowing" } }, "description" to e.str("description"),
-            "status" to e.str("status"), "order" to (e.int("order") ?: 0), "duration" to (e.int("durationSeconds")?.let { "%d:%02d".format(it / 60, it % 60) } ?: ""), "cueCount" to e.int("cueCount"), "added" to true))
+            "source" to e.str("source").ifEmpty { e.str("channel").ifEmpty { "Video Shadowing" } },
+            "description" to e.str("description").ifEmpty { "Video luyện nghe ${e.str("level")}${e.str("channel").takeIf { it.isNotEmpty() }?.let { " của kênh $it" } ?: ""}, có phụ đề tiếng Nhật." },
+            "status" to e.str("status"), "order" to (e.int("order") ?: 0), "duration" to (e.int("durationSeconds")?.let { "%d:%02d".format(it / 60, it % 60) } ?: ""), "cueCount" to e.int("cueCount"), "added" to true,
+            "durationSeconds" to e.int("durationSeconds"), "createdAt" to e.str("createdAt"), "thumbnail" to e.str("thumbnail")))
     }
     return (fromCode + added).sortedBy { it.int("order") ?: 0 }
 }

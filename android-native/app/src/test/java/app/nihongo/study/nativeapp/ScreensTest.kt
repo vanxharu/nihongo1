@@ -74,6 +74,11 @@ class ScreensTest {
 
     @Test fun handwriting() = paparazzi.snapshot { App { HandwritingBody(json("data/handwriting.json") as JsonObject, Modifier) } }
 
+    @Test fun shadowingLibrary() {
+        val videos = (json("data/shadowing.json") as kotlinx.serialization.json.JsonArray).map { it as JsonObject }
+        paparazzi.snapshot { App { ShadowingLibrary(videos, emptyList(), mapOf(videos[0].str("id") to WatchProgress.Entry(600.0, 2112.0, false)), Modifier, { _, _ -> }) { null } } }
+    }
+
     @Test fun dictionary() {
         val r = Json.parseToJsonElement("""{"word":"約束","reading":"やくそく","hanViet":"ƯỚC THÚC","partOfSpeech":"Danh từ","jlpt":"N4",
           "meanings":["Lời hứa","Cuộc hẹn"],"explanation":"Dùng cho cả lời hứa lẫn cuộc hẹn đã định trước.",

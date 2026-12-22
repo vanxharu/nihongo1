@@ -1,5 +1,8 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.border
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
@@ -96,33 +99,20 @@ fun ShadowingScreen(modifier: Modifier) {
     // Videos added or hidden in Admin, like the web library.
     val entries = rememberData("/api/shadowing/catalog") { e: JsonElement -> e.obj()?.get("entries").arr().mapNotNull { it.obj() } }.orEmpty()
     val videos = remember(builtin, entries) { mergeShadowing(builtin, entries).filter { it.str("status") == "active" } }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    var level by rememberSaveable { mutableStateOf("all") }
+    var openMode by rememberSaveable { mutableStateOf("shadowing") }
+    var progress by remember { mutableStateOf(WatchProgress.all(context)) }
+    val personal = rememberData("/api/shadowing/video") { e: JsonElement -> e.obj()?.get("videos").arr().mapNotNull { it.obj() } }.orEmpty()
     open?.let { id ->
-        BackHandler { open = null }
-        ShadowingPlayer(id, videos.firstOrNull { it.str("id") == id }?.str("title").orEmpty(), modifier)
+        BackHandler { open = null; progress = WatchProgress.all(context) }
+        val v = videos.firstOrNull { it.str("id") == id }
+        ShadowingPlayer(id, v?.str("title") ?: personal.firstOrNull { it.str("videoId") == id }?.str("title").orEmpty(), v?.int("durationSeconds")?.toDouble() ?: 0.0,
+            openMode, modifier) { open = null; progress = WatchProgress.all(context) }
         return
     }
-    val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f))
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf("all") + videos.map { it.str("level") }.distinct().sorted().reversed()) { l ->
-                    FilterChip(level == l, { level = l }, { Text(if (l == "all") "Tất cả" else l) }, colors = chip)
-                }
-            }
-        }
-        items(videos.filter { level == "all" || it.str("level") == level }, key = { it.str("id") }) { v ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card).clickable { open = v.str("id") }.padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage("https://i.ytimg.com/vi/${v.str("id")}/mqdefault.jpg", null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(112.dp, 63.dp).clip(RoundedCornerShape(10.dp)).background(Poko.cream))
-                Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text(v.str("title"), fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text("${listOf(v.str("code"), v.str("level"), v.str("duration"), v.str("source")).filter { it.isNotEmpty() }.joinToString(" · ")}", color = Poko.muted, fontSize = 12.sp, maxLines = 1)
-                }
-            }
-        }
+    ShadowingLibrary(videos, personal, progress, modifier, onOpen = { id, m -> openMode = m; open = id }) { input ->
+        parseVideoId(input)?.let { openMode = "shadowing"; open = it; null } ?: "Nhập link YouTube hợp lệ hoặc ID video gồm 11 ký tự."
     }
 }
 
@@ -133,6 +123,8 @@ private class YouTube(private val onTime: (Double) -> Unit) {
     @JavascriptInterface fun time(t: Double) = main.post { onTime(t) }.let { }
     fun play(from: Double? = null) = web?.evaluateJavascript((from?.let { "p.seekTo($it,true);" } ?: "") + "p.playVideo();", null)
     fun pause() = web?.evaluateJavascript("p.pauseVideo();", null)
+    fun seek(t: Double) = web?.evaluateJavascript("p.seekTo($t,true);", null)
+    fun speed(v: Float) = web?.evaluateJavascript("p.setPlaybackRate($v);", null)
 }
 
 private fun playerHtml(id: String) = """
@@ -145,8 +137,9 @@ setInterval(function(){if(p&&p.getCurrentTime)Android.time(p.getCurrentTime())},
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface") // YouTube.time is annotated; lint sees remember's T
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ShadowingPlayer(id: String, title: String, modifier: Modifier) {
+private fun ShadowingPlayer(id: String, title: String, duration: Double, initialMode: String, modifier: Modifier, onBack: () -> Unit) {
     val api = LocalApi.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     var time by remember { mutableDoubleStateOf(0.0) }
     var stopAt by remember { mutableStateOf<Double?>(null) }
     val yt: YouTube = remember { YouTube { t -> time = t } }
@@ -158,6 +151,15 @@ private fun ShadowingPlayer(id: String, title: String, modifier: Modifier) {
     }
     // Auto pause at the end of the sentence being repeated.
     LaunchedEffect(time) { stopAt?.let { if (time >= it) { yt.pause(); stopAt = null } } }
+    // Web watch progress: save every 5 s of movement; offer "Xem tiếp" when reopened.
+    var resume by remember(id) { mutableDoubleStateOf(WatchProgress.resumeAt(WatchProgress.all(context)[id])) }
+    var watched by remember(id) { mutableStateOf(WatchProgress.all(context)[id]?.watched == true) }
+    var lastSaved by remember(id) { mutableDoubleStateOf(-1.0) }
+    val total = if (duration > 0) duration else cues?.lastOrNull()?.end ?: 0.0
+    LaunchedEffect(time) {
+        if (time > 1 && total > 0 && kotlin.math.abs(time - lastSaved) >= 5) { lastSaved = time; WatchProgress.save(context, id, time, total)
+            if (!watched && time >= total * 0.9) watched = true }
+    }
     DisposableEffect(Unit) { onDispose { yt.web?.destroy(); yt.web = null } }
     Column(modifier.fillMaxSize()) {
         AndroidView({ ctx ->
@@ -172,15 +174,40 @@ private fun ShadowingPlayer(id: String, title: String, modifier: Modifier) {
             }
         }, Modifier.fillMaxWidth().aspectRatio(16 / 9f))
         // Web ShadowingHub modes: Bắt chước (karaoke list) and Chính tả (DictationPanel, list hidden until revealed).
-        var mode by rememberSaveable(id) { mutableStateOf("shadowing") }
+        var mode by rememberSaveable(id) { mutableStateOf(initialMode) }
+        var showSettings by remember { mutableStateOf(false) }
+        var speed by rememberSaveable { mutableStateOf(1f) }
+        val uri = androidx.compose.ui.platform.LocalUriHandler.current
+        Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp, 12.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (resume > 0) {
+                Text("Đang xem dở tới ", fontSize = 12.sp)
+                Text(fmtDuration(resume), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                TextButton({ yt.play(resume); resume = 0.0 }) { Text("Xem tiếp", fontSize = 12.sp) }
+                TextButton({ resume = 0.0 }) { Text("Xem từ đầu", fontSize = 12.sp, color = Poko.muted) }
+            }
+            Spacer(Modifier.weight(1f))
+            Text(if (watched) "✓ Đã xem" else "Đánh dấu đã xem", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (watched) Poko.success else Poko.muted,
+                modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, if (watched) Poko.success else Poko.line, RoundedCornerShape(50))
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { watched = !watched; WatchProgress.setWatched(context, id, watched) }.padding(10.dp, 5.dp)
+                    .a11y(if (watched) "Bỏ đánh dấu đã xem" else "Đánh dấu video đã xem"))
+        }
         var selected by rememberSaveable(id) { mutableIntStateOf(0) }
         var revealed by remember(id, selected) { mutableStateOf(false) }
         var autoPause by rememberSaveable { mutableStateOf(true) }
         val profile = LocalProfile.current
-        Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(4.dp, 0.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onBack, contentPadding = PaddingValues(4.dp)) { Text("‹", fontSize = 22.sp, modifier = Modifier.a11y("Về thư viện")) }
             listOf("shadowing" to "Bắt chước", "dictation" to "Chính tả").forEach { (m, label) ->
                 FilterChip(mode == m, { mode = m; revealed = false; if (m == "dictation") { yt.pause(); stopAt = null } }, { Text(label, fontWeight = FontWeight.Bold) })
             }
+            Spacer(Modifier.weight(1f))
+            TextButton({ showSettings = !showSettings }, contentPadding = PaddingValues(4.dp)) { Text("⚙", fontSize = 18.sp, modifier = Modifier.a11y("Cài đặt")) }
+        }
+        if (showSettings) FlowRow(Modifier.fillMaxWidth().padding(12.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Tốc độ", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterVertically))
+            listOf(0.5f, 0.75f, 1f, 1.25f).forEach { n -> FilterChip(speed == n, { speed = n; yt.speed(n) }, { Text("${if (n == n.toInt().toFloat()) n.toInt().toString() else n.toString()}×", fontSize = 12.sp) }) }
+            Text("↗ Mở trên YouTube", color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.CenterVertically).clickable { runCatching { uri.openUri("https://www.youtube.com/watch?v=$id") } }.padding(6.dp))
         }
         val list = cues
         if (mode == "dictation" && !list.isNullOrEmpty()) {
