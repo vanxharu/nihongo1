@@ -52,6 +52,13 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handle(intent)
         val app = applicationContext
         Thread { DailyWord.ensureScheduled(app) }.start()
+        // Reminders are on by default, but Android 13+ shows none until allowed: ask once, on the first start.
+        val ui = getSharedPreferences("ui", MODE_PRIVATE)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && Prefs.notifyEnabled(this) && !ui.getBoolean("askedNotify", false) &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            ui.edit().putBoolean("askedNotify", true).apply()
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+        }
         val session = Session(applicationContext)
         setContent {
             PokoTheme {

@@ -119,9 +119,11 @@ private fun PdfPages(uri: Uri, modifier: Modifier, onFail: () -> Unit) {
         return
     }
     // Page sizes read off the main thread: a long book would otherwise freeze the screen while it opens.
-    val ratios = produceState<List<Float>?>(null, renderer) {
-        value = withContext(Dispatchers.IO) { lock.withLock { (0 until renderer.pageCount).map { i -> renderer.openPage(i).use { it.height.toFloat() / it.width } } } }
-    }.value ?: return
+    var sizes by remember(renderer) { mutableStateOf<List<Float>?>(null) }
+    LaunchedEffect(renderer) {
+        sizes = withContext(Dispatchers.IO) { lock.withLock { (0 until renderer.pageCount).map { i -> renderer.openPage(i).use { it.height.toFloat() / it.width } } } }
+    }
+    val ratios = sizes ?: return
     LazyColumn(modifier.fillMaxSize().background(Color(0xFF444444)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(ratios.size) { i ->
             val bitmap by produceState<Bitmap?>(null, i) {
