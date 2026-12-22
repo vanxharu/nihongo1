@@ -44,6 +44,23 @@ fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
             try { session.signIn(id, pw); onSignedIn() } catch (e: AuthException) { error = e.message } finally { busy = false }
         }
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val google = {
+        if (!busy) scope.launch {
+            busy = true; error = null
+            try {
+                val option = com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_CLIENT_ID).build()
+                val cred = androidx.credentials.CredentialManager.create(context)
+                    .getCredential(context, androidx.credentials.GetCredentialRequest.Builder().addCredentialOption(option).build()).credential
+                val idToken = com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(cred.data).idToken
+                session.signInWithGoogle(idToken); onSignedIn()
+            } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
+                // The student closed the account picker.
+            } catch (e: androidx.credentials.exceptions.GetCredentialException) {
+                error = "Không mở được đăng nhập Google trên máy này. Hãy dùng mật khẩu."
+            } catch (e: AuthException) { error = e.message } finally { busy = false }
+        }
+    }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(28.dp),
         verticalArrangement = Arrangement.Center,
@@ -64,6 +81,10 @@ fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(54.dp)) {
             if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.height(22.dp))
             else Text("Đăng nhập", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        androidx.compose.material3.OutlinedButton(onClick = { google() }, enabled = !busy, shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(54.dp)) {
+            Text("Đăng nhập bằng Google", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Poko.ink)
         }
     }
 }

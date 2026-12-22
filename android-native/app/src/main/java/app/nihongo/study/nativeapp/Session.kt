@@ -46,6 +46,31 @@ class Session(private val context: Context) {
         val token = r["idToken"]?.jsonPrimitive?.content ?: throw AuthException("Sai tên đăng nhập hoặc mật khẩu.")
         save(token, r["refreshToken"]!!.jsonPrimitive.content, r["expiresIn"]?.jsonPrimitive?.content)
         prefs.edit().putString("name", r["displayName"]?.jsonPrimitive?.content?.ifEmpty { null } ?: email.substringBefore('@')).apply()
+        reportLogin(token)
+    }
+
+    /** Signs in with a Google ID token from the account picker: the same Firebase account as "Đăng nhập bằng Google" on the web. */
+    suspend fun signInWithGoogle(googleIdToken: String) = withContext(Dispatchers.IO) {
+        val r = post("https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${BuildConfig.FIREBASE_KEY}",
+            buildJsonObject {
+                put("postBody", "id_token=" + URLEncoder.encode(googleIdToken, "UTF-8") + "&providerId=google.com")
+                put("requestUri", BuildConfig.SITE); put("returnSecureToken", true)
+            }.toString(), json = true)
+        val token = r["idToken"]?.jsonPrimitive?.content ?: throw AuthException("Không đăng nhập được bằng Google. Thử lại hoặc dùng mật khẩu.")
+        save(token, r["refreshToken"]!!.jsonPrimitive.content, r["expiresIn"]?.jsonPrimitive?.content)
+        val email = r["email"]?.jsonPrimitive?.content.orEmpty()
+        prefs.edit().putString("name", r["displayName"]?.jsonPrimitive?.content?.ifEmpty { null } ?: email.substringBefore('@')).apply()
+        reportLogin(token)
+    }
+
+    // Like the web: welcome mail on the first sign-in, warning on a new device. Never blocks signing in.
+    private fun reportLogin(token: String) = runCatching {
+        val c = URL("${BuildConfig.SITE}/api/user/login-event").openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"; c.connectTimeout = 10_000; c.readTimeout = 10_000
+            c.setRequestProperty("Authorization", "Bearer $token"); c.doOutput = true
+            c.outputStream.close(); c.responseCode
+        } finally { c.disconnect() }
     }
 
     /** Forgets the account and everything kept for it, so the next account on this phone starts clean. */

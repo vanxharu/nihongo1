@@ -22,6 +22,8 @@ android {
         // Public Firebase web key of the site (sign-in goes through Firebase Auth's REST API, no Firebase SDK).
         val firebase = groovy.json.JsonSlurper().parse(rootProject.file("../firebase-applet-config.json")) as Map<*, *>
         buildConfigField("String", "FIREBASE_KEY", "\"${firebase["apiKey"]}\"")
+        // The Firebase project's Google web client: the ID token from the phone's account picker is issued for it.
+        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"1062141512826-5382rugv3ktqqco6vt9uhap09ggi87av.apps.googleusercontent.com\"")
     }
 
     buildTypes {
@@ -56,6 +58,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
+    // Google sign-in through the system account picker (Credential Manager), then Firebase signInWithIdp over REST.
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0") // already shipped by Coil; used directly by Api
     testImplementation("junit:junit:4.13.2")
 }
