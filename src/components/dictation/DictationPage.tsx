@@ -389,7 +389,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
           <button key={r} type="button" onClick={() => changeRatio(r)} aria-pressed={ratio === r}
             className={`rounded-lg px-3.5 py-2 text-sm font-bold ${ratio === r ? 'bg-[var(--ui-primary)] text-[var(--ui-on-primary)]' : 'bg-[var(--ui-soft)] text-[var(--ui-muted)]'}`}>{Math.round(r * 100)}%</button>
         ))}
-        <p className="min-w-[12rem] flex-1 text-xs text-[var(--ui-muted)]">{ratioHint[ratio]}</p>
+        <p className="!min-w-[12rem] flex-1 text-xs text-[var(--ui-muted)]">{ratioHint[ratio]}</p>
         <button type="button" onClick={() => setPrefs({ showVi: !prefs.showVi })} aria-pressed={prefs.showVi}
           className={`rounded-lg px-3 py-2 text-xs font-bold ${prefs.showVi ? 'bg-[var(--ui-ink)] text-[var(--ui-surface)]' : 'bg-[var(--ui-soft)] text-[var(--ui-muted)]'}`}>
           {prefs.showVi ? 'Ẩn bản dịch' : 'Xem bản dịch'}

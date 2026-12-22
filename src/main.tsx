@@ -2,6 +2,7 @@ import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import './lib/authFetch';
+import { installBackCloses } from './utils/backCloses';
 import App from './App';
 import './index.css';
 import './brandTheme.css';
@@ -55,6 +56,8 @@ createRoot(document.getElementById('root')!).render(
     </AppErrorBoundary>
   </StrictMode>,
 );
+
+installBackCloses();
 
 // Register Service Worker for PWA / Background Notifications / Offline Support in production
 if ('serviceWorker' in navigator) {

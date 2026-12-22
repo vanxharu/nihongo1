@@ -797,6 +797,22 @@ async function trimCache(cache, maxEntries) {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
+  // Public word lists (the same for everyone): always fresh online, the last copy when offline.
+  if (request.method === 'GET' && url.origin === self.location.origin && /^\/api\/(?:vocabularies|kanji-master)$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(DATA_CACHE_NAME).catch(() => null);
+      try {
+        const response = await fetch(request);
+        if (cache && response.ok) event.waitUntil(cache.put(url.href, response.clone()).catch(() => {}));
+        return response;
+      } catch (error) {
+        const saved = await cache?.match(url.href).catch(() => undefined);
+        if (saved) return saved;
+        throw error;
+      }
+    })());
+    return;
+  }
   // Media bypasses the SW: Range/206 responses can't be cached and the SW hop only adds latency or breaks playback.
   if (request.method !== 'GET' || url.origin !== self.location.origin ||
       request.destination === 'audio' || request.destination === 'video' || /\.(?:mp3|m4a|wav|ogg|mp4)$/i.test(url.pathname) ||

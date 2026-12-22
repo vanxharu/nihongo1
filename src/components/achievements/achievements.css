@@ -415,4 +415,5 @@
 .shiba-collection .collection-hero-lite{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:0;padding:14px 18px;border-radius:18px;background:var(--ui-surface,#fff)}
 .shiba-collection .collection-hero-lite h1{font-size:20px;margin:0}
 .shiba-collection .collection-hero-lite .collection-total{display:flex;align-items:center;gap:12px;margin:0;flex:1;max-width:320px}
-.shiba-collection .collection-hero-lite .collection-meter{flex:1}
+.shiba-collection .collection-hero-lite .collection-meter{flex:1;margin:0;background:var(--ui-line)}
+.shiba-collection .collection-hero-lite strong{white-space:nowrap}

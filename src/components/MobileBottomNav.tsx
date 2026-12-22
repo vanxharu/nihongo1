@@ -195,7 +195,7 @@ export default function MobileBottomNav({
                 <Link to="/" onClick={() => setIsMoreOpen(false)} className="outline-hidden">
                   <JpStudyLogo size="sm" dark={true} showSubtitle={true} />
                 </Link>
-                <button
+                <button aria-label="Đóng"
                   type="button"
                   onClick={() => setIsMoreOpen(false)}
                   className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"

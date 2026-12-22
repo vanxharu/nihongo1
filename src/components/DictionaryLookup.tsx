@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Loader2
 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { speakJapanese } from '../utils/audio';
 import { JLPTLevel } from '../types';
 
@@ -162,6 +163,10 @@ export default function DictionaryLookup() {
     }
   };
 
+  // /tu-dien?q=<từ>: chạm vào widget hoặc thông báo của app Android mở đúng từ đó.
+  const linkedWord = useSearchParams()[0].get('q')?.trim().slice(0, 40) || '';
+  useEffect(() => { if (linkedWord) { setQuery(linkedWord); void handleSearch(linkedWord); } }, [linkedWord]);
+
   const handleSaveToNotebook = () => {
     if (!result) return;
     window.dispatchEvent(
@@ -183,7 +188,7 @@ export default function DictionaryLookup() {
   };
 
   return (
-    <div id="dictionary-lookup-container" className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+    <div id="dictionary-lookup-container" className="max-w-4xl mx-auto px-4 py-6 flex flex-col gap-6">
       {/* Header Banner */}
       <div className="p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-slate-800 shadow-xl">
         <div className="flex items-center gap-2 mb-2">
@@ -204,18 +209,19 @@ export default function DictionaryLookup() {
         {/* Search Bar Form */}
         <form 
           onSubmit={(e) => { e.preventDefault(); handleSearch(); }}
-          className="mt-5 relative flex items-center gap-2"
+          className="mt-5 relative flex max-sm:flex-col sm:items-center gap-2"
         >
           <div className="relative flex-1">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
             <input
               id="dictionary-search-input"
               type="text"
-              placeholder="Nhập Kanji, Hiragana, Romaji hoặc Tiếng Việt (vd: 日本, taberu, ăn, cảm ơn...)"
+              placeholder="Kanji, kana, romaji, tiếng Việt"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="w-full pl-12 pr-4 py-3 text-base rounded-xl border border-slate-700 bg-slate-800/90 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-inner"
-              autoFocus
+              // Trên điện thoại autoFocus bật bàn phím che nửa trang.
+              autoFocus={typeof window !== 'undefined' && window.matchMedia('(hover:hover)').matches}
             />
           </div>
           <button
@@ -240,7 +246,7 @@ export default function DictionaryLookup() {
       </div>
 
       {/* Trending & Recent History */}
-      <div className="space-y-3">
+      <div className={`space-y-3 ${result || isLoading || errorMsg ? 'order-last' : ''}`}>
         {/* Trending Keywords */}
         <div className="flex items-center gap-2 flex-wrap text-xs">
           <span className="font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1">

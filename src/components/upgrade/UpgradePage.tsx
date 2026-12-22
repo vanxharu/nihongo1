@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import VipPricing from './VipPricing';
 import { Crown, Wallet, Ticket, X, Users } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { ProfilePending } from './VipGate';
 import { useMoney } from '../../utils/money';
 import { toast } from '../ui/Toasts';
 import { VIP_PLANS, LIFETIME, vipActive, planPriceYen, PRICE_TOLERANCE, type VipPlan, type VipPlanId } from '../../data/vip';
@@ -21,7 +22,7 @@ const muted = { color: 'var(--ui-muted)' };
  * (tự điền gói + mã giảm giá, tạo mã chuyển khoản, số tiền sửa được). Admin duyệt xong gói tự kích hoạt.
  */
 export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void }) {
-  const { dbUser, billing } = useAuth();
+  const { user, dbUser, billing } = useAuth();
   const { format, rate } = useMoney();
   const [params] = useSearchParams();
   const config = useBillingConfig();
@@ -62,6 +63,7 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
     if (!quiet) toast(`Đã áp dụng mã ${code}`);
   }
 
+  if (user && !dbUser?.uid) return <ProfilePending />;
   if (!dbUser?.uid) return (
     <div className="max-w-xl mx-auto p-6 text-center space-y-3">
       <Crown className="w-10 h-10 mx-auto text-amber-500" />
@@ -92,7 +94,7 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
     <div className="max-w-3xl mx-auto p-4 space-y-4">
       <div className="rounded-2xl p-4 flex flex-wrap items-center gap-3" style={card}>
         <Wallet className="w-6 h-6" style={{ color: 'var(--ui-success)' }} />
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 !min-w-max">
           <div className="text-xs" style={muted}>Số dư ví</div>
           <div className="text-xl font-black">{format(coins)}</div>
         </div>
@@ -111,7 +113,7 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
               <button type="button" aria-label="Bỏ mã" onClick={() => { setCoupon(null); setCouponInput(''); }} className="ml-auto p-1 rounded-lg cursor-pointer" style={{ background: 'var(--ui-soft)' }}><X className="w-4 h-4" /></button></span>
           : <>
               <input id="coupon" value={couponInput} onChange={e => setCouponInput(e.target.value.toUpperCase())} placeholder="Nhập mã" autoComplete="off" maxLength={24}
-                className="flex-1 min-w-[8rem] px-3 py-2 rounded-lg text-sm font-bold uppercase" style={{ background: 'var(--ui-soft)', border: '1px solid var(--ui-line)', color: 'var(--ui-ink)' }} />
+                className="flex-1 !min-w-[8rem] px-3 py-2 rounded-lg text-sm font-bold uppercase" style={{ background: 'var(--ui-soft)', border: '1px solid var(--ui-line)', color: 'var(--ui-ink)' }} />
               <button type="submit" disabled={!!busy || !couponInput.trim()} className="px-3 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40" style={primary}>{busy === 'coupon' ? 'Đang kiểm tra…' : 'Áp dụng'}</button>
             </>}
       </form>

@@ -659,7 +659,7 @@ export default function AdminDataPanel({ initialOpenImportModal = false, onClose
               className="w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-5 md:p-7 relative max-h-[90vh] flex flex-col my-auto"
             >
               {/* Close Button */}
-              <button
+              <button aria-label="Đóng"
                 onClick={() => {
                   setIsImportModalOpen(false);
                   setParsedItems([]);

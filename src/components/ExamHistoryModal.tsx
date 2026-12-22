@@ -70,7 +70,7 @@ export const ExamHistoryModal: React.FC<ExamHistoryModalProps> = ({
               <p className="text-xs text-slate-400">Tự động lưu theo ngày • Mở xem lại bất kỳ lúc nào • Tải PDF</p>
             </div>
           </div>
-          <button
+          <button aria-label="Đóng"
             onClick={onClose}
             className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
           >

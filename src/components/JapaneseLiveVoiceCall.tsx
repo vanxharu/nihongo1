@@ -858,7 +858,7 @@ export default function JapaneseLiveVoiceCall({
                 >
                   <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
                     <span className="font-bold text-white">Tùy Chọn Hội Thoại</span>
-                    <button onClick={() => setIsTypeMenuOpen(false)} className="text-zinc-400 hover:text-white">
+                    <button aria-label="Đóng" onClick={() => setIsTypeMenuOpen(false)} className="text-zinc-400 hover:text-white">
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -1008,7 +1008,7 @@ export default function JapaneseLiveVoiceCall({
                 <BookOpen className="w-4 h-4" />
                 <span>Phân Tích &amp; Giải Thích Ngữ Pháp</span>
               </div>
-              <button onClick={() => setIsReasoningOpen(false)} className="text-zinc-400 hover:text-white">
+              <button aria-label="Đóng" onClick={() => setIsReasoningOpen(false)} className="text-zinc-400 hover:text-white">
                 <X className="w-4 h-4" />
               </button>
             </div>

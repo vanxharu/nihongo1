@@ -222,6 +222,7 @@ export const JlptModernExamView: React.FC<JlptModernExamViewProps> = ({
           {/* Left: Exam Identifier & Section */}
           <div className="flex items-center gap-2 sm:gap-3">
             <button
+              data-back
               onClick={() => (isSubmitted ? onExit() : setIsExitConfirmOpen(true))}
               className="p-1.5 rounded-lg text-[#1F2639]/70 hover:text-[#1F2639] hover:bg-[#F4EDE2] transition cursor-pointer"
               title="Thoát bài thi về trang danh sách"
@@ -395,7 +396,7 @@ export const JlptModernExamView: React.FC<JlptModernExamViewProps> = ({
                   </p>
                 </div>
               </div>
-              <button
+              <button aria-label="Đóng"
                 onClick={() => setIsPaletteOpen(false)}
                 className="p-1.5 rounded-lg text-[#786D5E] hover:text-[#1F2639] hover:bg-[#F4EDE2] transition cursor-pointer"
               >

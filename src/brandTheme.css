@@ -100,3 +100,10 @@ html[data-theme] #app-root-container :is(.poko-feed,.poko-feed *).poko-ink{color
 html[data-theme=dark] #app-root-container :is(.poko-feed,.poko-feed *).poko-ink{background-color:var(--ui-primary)!important;color:var(--ui-on-primary)!important}
 /* Cửa sổ thông báo nổi giữ giao diện thư Poko (thẻ trắng): nút mực và nút đóng luôn chữ trắng, kể cả nền sáng. */
 html[data-theme] #app-root-container .poko-popup :is(.poko-ink,.poko-close){color:#fff!important}
+/* Thẻ thường dùng màu tối trong suốt: theme đổi chữ sang màu mực nên nền cũng phải sáng theo.
+   Lớp phủ (fixed/absolute) giữ nền tối. brandUtilities.css bỏ qua các lớp này để không đổi màu lớp phủ. */
+html[data-theme] #app-root-container :is(.bg-black\/40,.bg-black\/50,.bg-slate-900\/40,.bg-slate-900\/50,.bg-slate-900\/60,.bg-slate-900\/70,.bg-slate-900\/80,.bg-slate-950\/40,.bg-slate-950\/60,.bg-slate-950\/80):not(.fixed,.absolute){background-color:var(--ui-soft)!important}
+/* Chữ trắng trên dải màu đậm giữ màu trắng; dải màu nhạt (vàng, trời) vẫn dùng chữ màu mực. */
+html[data-theme] #app-root-container .text-white[class*="bg-gradient-to"]:is([class*="from-indigo-"],[class*="from-purple-"],[class*="from-rose-"],[class*="from-red-"],[class*="from-blue-"],[class*="from-emerald-6"],[class*="from-emerald-7"],[class*="from-slate-9"],[class*="from-[#D82B3A]"]),
+html[data-theme] #app-root-container .text-white.bg-\[\#00c975\]{color:var(--ui-on-primary)!important}
+html[data-theme] #app-root-container .text-white[class*="bg-gradient-to"][class*="from-slate-9"] :is(h1,p){color:#fff!important}

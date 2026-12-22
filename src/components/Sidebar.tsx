@@ -105,7 +105,7 @@ function NavLink({ item, isActive, onClick, index }: { item: NavItem; isActive: 
         size={17}
         className={`shrink-0 transition-colors ${isActive ? item.color : 'text-slate-600 group-hover:text-slate-400'}`}
       />
-      <span style={{ '--i': index } as React.CSSProperties} className={`u040-lab text-[13px] leading-none font-semibold truncate flex-1 ${isActive ? 'text-white' : ''}`}>
+      <span style={{ '--i': index } as React.CSSProperties} className={`u040-lab text-[13px] leading-5 font-semibold truncate flex-1 ${isActive ? 'text-white' : ''}`}>
         {item.label}
       </span>
     </Link>
@@ -161,12 +161,12 @@ export default function Sidebar({ currentTab, setCurrentTab, isOpen, onClose, us
         </button>
 
         {/* ── Brand header ── */}
-        <div className="flex items-center justify-between px-4 h-14 shrink-0"
+        <div className="flex items-center justify-between px-3 h-14 shrink-0"
           style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
           <Link to="/" onClick={onClose} className="outline-none u040-fade">
-            <JpStudyLogo size="md" dark={true} showHanko={false} />
+            <JpStudyLogo size={wide ? 'md' : 'xs'} dark={true} showHanko={false} />
           </Link>
-          <span className="xl:hidden ml-auto mr-2"><ThemeToggle /></span>
+          <span className="xl:hidden ml-auto shrink-0"><ThemeToggle /></span>
           <button
             onClick={onClose}
             aria-label="Đóng menu"

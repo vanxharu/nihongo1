@@ -110,7 +110,7 @@ export default function SaveToNotebookModal() {
               </p>
             </div>
           </div>
-          <button 
+          <button aria-label="Đóng" 
             id="close-save-notebook-btn"
             onClick={() => setIsOpen(false)}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"

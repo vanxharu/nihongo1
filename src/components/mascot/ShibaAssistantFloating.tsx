@@ -270,7 +270,7 @@ export default function ShibaAssistantFloating({
                   </div>
                 </div>
 
-                <button
+                <button aria-label="Đóng"
                   type="button"
                   onClick={() => setIsOpen(false)}
                   className="w-7 h-7 rounded-full bg-[#1B223C] hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
