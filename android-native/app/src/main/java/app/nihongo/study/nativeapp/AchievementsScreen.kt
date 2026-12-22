@@ -3,6 +3,10 @@ package app.nihongo.study.nativeapp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -65,17 +69,74 @@ private val CATEGORIES = listOf("all" to "Tất cả", "onboarding" to "Hành tr
 fun AchievementsScreen(modifier: Modifier) {
     val items = rememberData(null, "data/achievements.json") { e: JsonElement -> e.arr().mapNotNull { it.obj() } } ?: return
     val profile = LocalProfile.current
-    Achievements(items, achievementMetrics(profile), profile.list("unlockedBadges").mapNotNull { (it as? JsonPrimitive)?.content }.toSet(), modifier)
+    Achievements(items, achievementMetrics(profile), profile.list("unlockedBadges").mapNotNull { (it as? JsonPrimitive)?.content }.toSet(), modifier) {
+        WeekStrip(profile)
+        StudySummary(profile)
+    }
+}
+
+private val WEEK = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+
+/** "Tuần này": Monday → Sunday (VN calendar) with the days studied, like the web's WeekStrip. */
+@Composable
+internal fun WeekStrip(profile: Profile) {
+    val today = Profile.vnDate()
+    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+    val day0 = dayNumber(today)
+    val weekday = ((day0 + 3) % 7).toInt() // 1970-01-01 was a Thursday; 0 = Monday
+    val studied = profile.list("studyDays").mapNotNull { (it as? JsonPrimitive)?.content }.toSet()
+    val days = (0 until 7).map { i -> fmt.format(java.util.Date((day0 - weekday + i) * 86_400_000L)) }
+    Card {
+        Row(Modifier.fillMaxWidth()) {
+            Text("Tuần này", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("${days.count { it in studied }}/7 ngày · chuỗi ${profile.streak} ngày 🔥", color = Poko.muted, fontSize = 12.sp)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            days.forEachIndexed { i, d ->
+                androidx.compose.foundation.layout.Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(WEEK[i], fontSize = 11.sp, color = if (d == today) Poko.ink else Poko.muted, fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal)
+                    val done = d in studied
+                    Text(if (done) "✓" else "·", color = if (done) Color.White else Poko.muted, fontWeight = FontWeight.Bold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.padding(top = 4.dp).size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (done) Color(0xFF2DD4BF) else Color.Transparent)
+                            .border(1.dp, if (d == today) Color(0xFF2DD4BF) else Poko.line, androidx.compose.foundation.shape.CircleShape).padding(top = 4.dp))
+                }
+            }
+        }
+    }
+}
+
+/** What has been studied and what is due today, with shortcuts to review. */
+@Composable
+private fun StudySummary(profile: Profile) {
+    val go = LocalGo.current
+    val vocab = profile.map("vocabStatus")
+    val due = vocab.values.count { Srs.isDue(it as? JsonObject) }
+    val grammarDue = profile.map("grammarStatus").values.count { s -> (s as? JsonObject).let { (it.int("srsStage") ?: 0) > 0 && (it.str("nextReview").toLongOrNull() ?: Long.MAX_VALUE) <= System.currentTimeMillis() } }
+    Card {
+        Text("Ôn hôm nay", fontWeight = FontWeight.Bold)
+        Text("Đã ôn ${vocab.size} từ · ${profile.map("kanjiStatus").values.count(::practiced)} kanji · ${profile.map("grammarStatus").size} mẫu ngữ pháp",
+            color = Poko.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.Button({ go("/tango") }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.brand)) {
+                Text(if (due > 0) "Ôn $due từ đến hạn" else "Học từ vựng")
+            }
+            androidx.compose.material3.OutlinedButton({ go("/luyen-dich") }) { Text("Dịch câu") }
+        }
+        if (grammarDue > 0) Text("$grammarDue mẫu ngữ pháp đến hạn ôn: mở Ngữ pháp và vào Luyện tập.", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+    }
 }
 
 @Composable
-internal fun Achievements(items: List<JsonObject>, metrics: Map<String, Int>, unlocked: Set<String>, modifier: Modifier) {
+internal fun Achievements(items: List<JsonObject>, metrics: Map<String, Int>, unlocked: Set<String>, modifier: Modifier, header: @Composable () -> Unit = {}) {
     var category by rememberSaveable { mutableStateOf("all") }
     val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f))
     val earned = items.filter { it.str("id") in unlocked || (metrics[it.str("metric")] ?: 0) >= (it.int("threshold") ?: 0) }.map { it.str("id") }.toSet()
     val progress = { a: JsonObject -> (metrics[a.str("metric")] ?: 0).toFloat() / (a.int("threshold") ?: 1).coerceAtLeast(1) }
     val next = items.filter { it.str("id") !in earned }.maxByOrNull(progress)
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { header() } }
         item {
             Text("${earned.size} / ${items.size} huy hiệu", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             LinearProgressIndicator({ earned.size / items.size.coerceAtLeast(1).toFloat() }, color = Poko.brand, trackColor = Poko.card,

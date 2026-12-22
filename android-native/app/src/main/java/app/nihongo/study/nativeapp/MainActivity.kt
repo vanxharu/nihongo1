@@ -112,7 +112,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
             else -> section = t
         }
     }
-    CompositionLocalProvider(LocalApi provides api, LocalSpeech provides speech, LocalProfile provides profile) {
+    CompositionLocalProvider(LocalApi provides api, LocalSpeech provides speech, LocalProfile provides profile, LocalGo provides go) {
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = Poko.card) {

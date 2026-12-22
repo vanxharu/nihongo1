@@ -104,7 +104,7 @@ class ScreensTest {
     @Test fun achievements() {
         val items = json("data/achievements.json").jsonArray.map { it as JsonObject }
         val m = mapOf("days" to 12, "streak" to 4, "vocab" to 60, "kanji" to 8, "grammar" to 3, "tests" to 2, "perfect" to 0, "roadmap" to 0, "notebook" to 2, "xp" to 1563)
-        paparazzi.snapshot { App { Achievements(items, m, emptySet(), Modifier) } }
+        paparazzi.snapshot { App { val p = LocalProfile.current; Achievements(items, m, emptySet(), Modifier) { WeekStrip(p) } } }
     }
 
     @Test fun leaderboard() {

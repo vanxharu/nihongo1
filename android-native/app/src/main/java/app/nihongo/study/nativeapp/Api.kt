@@ -72,6 +72,8 @@ private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).r
 
 val LocalApi = staticCompositionLocalOf<Api> { error("Api not provided") }
 val LocalSpeech = staticCompositionLocalOf<Speech> { error("Speech not provided") }
+/** Opens a web path ("/tango", "/xep-hang"…) as the matching app screen (see pathTarget). */
+val LocalGo = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 /**
  * Data for a screen: the bundled asset or the disk cache first (instant), then the site's latest.
