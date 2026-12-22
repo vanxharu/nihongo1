@@ -175,7 +175,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
         } else if (review) Text("Ôn tập các từ $level đến hạn theo lịch SRS · ${reviewDeck.size} từ", color = Poko.muted, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 16.dp))
         LazyRow(contentPadding = PaddingValues(12.dp, 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(TANGO_MODES) { (id, label) -> TangoChip(mode == id, label) { mode = id; startAt = 0; session++; savePos(level, id, null) } }
+            items(if (key == "kanji") TANGO_MODES.filter { it.first != "conjugate" } else TANGO_MODES) { (id, label) -> TangoChip(mode == id, label) { mode = id; startAt = 0; session++; savePos(level, id, null) } }
         }
         if (deck.isEmpty()) {
             Text(if (review) "Không còn từ nào đến hạn ôn. Giỏi lắm!" else "Đang tải từ vựng…", color = Poko.muted, modifier = Modifier.padding(24.dp))
