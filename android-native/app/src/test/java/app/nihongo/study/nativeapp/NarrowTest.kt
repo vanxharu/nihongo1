@@ -70,4 +70,8 @@ class NarrowTest {
         paparazzi.snapshot { App { TangoDeck(w, l, Speech(LocalContext.current), Modifier, key = "kanji", initialMode = "write") } }
     }
     @Test fun keigoAssistant() = paparazzi.snapshot { App { KeigoAssistant(Modifier) } }
+    @Test fun updateLog() {
+        val h = Json.parseToJsonElement(File("src/main/assets/data/home.json").readText()) as JsonObject
+        paparazzi.snapshot { App { Column(Modifier.padding(12.dp)) { UpdateLog(h["changelog"]!!.jsonArray.map { it.jsonObject }) {} } } }
+    }
 }

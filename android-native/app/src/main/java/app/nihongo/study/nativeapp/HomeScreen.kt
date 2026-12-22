@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -455,7 +456,7 @@ internal fun UpdateLog(all: List<JsonObject>, go: (String) -> Unit) {
             for (c in all.take(shown)) Row(Modifier.fillMaxWidth().then(c.str("path").let { p -> if (p.isNotEmpty()) Modifier.clickable { go(p) } else Modifier })) {
                 val (label, color) = KIND[c.str("kind")] ?: KIND.getValue("new")
                 Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1,
-                    modifier = Modifier.padding(top = 2.dp, end = 8.dp).width(52.dp).clip(RoundedCornerShape(10.dp)).background(color).padding(vertical = 1.dp),
+                    modifier = Modifier.padding(top = 2.dp, end = 8.dp).widthIn(min = 60.dp).clip(RoundedCornerShape(10.dp)).background(color).padding(horizontal = 4.dp, vertical = 1.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Column(Modifier.weight(1f)) {
                     Text(c.str("text"), fontSize = 12.sp)
