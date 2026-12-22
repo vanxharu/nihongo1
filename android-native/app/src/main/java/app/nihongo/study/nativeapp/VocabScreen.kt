@@ -56,19 +56,10 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-private val LEVELS = listOf("N5", "N4", "N3")
 
 /** Web formats: 'mastered' / 'learning' strings, or an SRS object with an optional status: 'mastered'. */
 private fun JsonElement?.mastered() = (this as? JsonPrimitive)?.content == "mastered" || (this as? JsonObject).str("status") == "mastered"
 private fun JsonElement?.practiced() = this != null
-
-@Composable
-fun VocabScreen(speech: Speech, modifier: Modifier, focus: String? = null, onFocused: () -> Unit = {}) {
-    val context = LocalContext.current
-    var all by remember { mutableStateOf<List<Word>>(emptyList()) }
-    LaunchedEffect(Unit) { all = Words.all(context) }
-    WordDeck(all, LEVELS, { it }, speech, modifier, focus, onFocused)
-}
 
 /**
  * A word deck: group chips (JLPT level, or lesson for Kính ngữ), search, due filter, list and flashcards.

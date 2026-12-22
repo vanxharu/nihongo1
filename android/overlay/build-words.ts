@@ -1,6 +1,9 @@
 // Regenerates overlay/app/src/main/assets/words.json from the web app's data.
 // Usage (repo root): bun android/overlay/build-words.ts
-// Row: [id, word, reading, meaning, level, example, exampleVi, wordRuby, exampleRuby, hasImage, imageSrc]
+// Row: [id, word, reading, meaning, level, example, exampleVi, wordRuby, exampleRuby, hasImage, imageSrc, notes, credit, lessonId, hanViet]
+// The widget reads columns 0-10; notes/credit (11-12) are only filled in other decks (Kính ngữ); the native app
+// also uses the lesson and Hán Việt (13-14). Lesson names go to
+// android-native/app/src/main/assets/data/tango-lessons.json as [id, level, chapter, section].
 // imageSrc: the file the web app shows (src/data/vocabularyIllustrations.json), e.g. n4/tango_n4_300-v1.webp.
 // *Ruby = parts array: plain text as a string, furigana as [base, reading]; made by the same functions the
 // web app uses (alignWordFurigana / getSentenceFuriganaParts).
@@ -9,7 +12,7 @@ import { TANGO_N5_VOCABULARY } from '../../src/data/tangoN5Vocab';
 import { TANGO_N4_VOCABULARY } from '../../src/data/tangoN4Vocab';
 import { TANGO_N3_VOCABULARY } from '../../src/data/tangoN3Vocab';
 import { EXAMPLE_FURIGANA } from '../../src/data/exampleFurigana';
-import { getSentenceFuriganaParts, alignWordFurigana } from '../../src/utils/japaneseUtils';
+import { getSentenceFuriganaParts, alignWordFurigana, getHanViet } from '../../src/utils/japaneseUtils';
 import ILLUSTRATIONS from '../../src/data/vocabularyIllustrations.json';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -17,7 +20,8 @@ const clean = (s: unknown) => (typeof s === 'string' ? s.replace(/<[^>]+>/g, '')
 // Optional parts are written [お]互いに in the data: show them as （お）互いに.
 const optional = (s: string) => s.replace(/\[([^\]]*)\]/g, '（$1）');
 const seen = new Set<string>();
-const rows: (string | number)[][] = [];
+const rows: unknown[][] = [];
+const lessons = new Map<string, string[]>();
 let images = 0, furigana = 0;
 // Same mapping as the web app. For N4 229-894 the plain tango_n4_<n>.webp files are old icon placeholders;
 // the real illustrations are the -v1 files listed here.
@@ -54,7 +58,11 @@ for (const v of all) {
   if (plain(wordRuby) !== word) throw new Error(`word ruby mismatch: ${word}`);
   const fix = (parts: (string | [string, string])[]) =>
     parts.map((p) => (typeof p === 'string' ? optional(p) : [optional(p[0]), p[1]] as [string, string]));
-  rows.push([v.id, optional(word), reading === word ? '' : reading, meaning, v.level, optional(ex), exVi, fix(wordRuby), fix(exFuri), img, img ? src : '']);
+  rows.push([v.id, optional(word), reading === word ? '' : reading, meaning, v.level, optional(ex), exVi, fix(wordRuby), fix(exFuri), img, img ? src : '', '', '',
+    v.lessonId ?? '', clean(v.hanViet) || getHanViet(clean(v.kanji))]);
+  if (v.lessonId && !lessons.has(v.lessonId)) lessons.set(v.lessonId, [v.lessonId, v.level, clean(v.chapter), clean(v.section) || clean(v.lessonName)]);
 }
 fs.writeFileSync(new URL('./app/src/main/assets/words.json', import.meta.url), JSON.stringify(rows));
+fs.mkdirSync(`${root}android-native/app/src/main/assets/data`, { recursive: true });
+fs.writeFileSync(`${root}android-native/app/src/main/assets/data/tango-lessons.json`, JSON.stringify([...lessons.values()]));
 console.log(`${rows.length} words, ${images} with image, ${furigana} examples with furigana`);

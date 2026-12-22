@@ -1,0 +1,583 @@
+package app.nihongo.study.nativeapp
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+
+/** A Tango lesson ("Sec 1: 時間 (Thời gian)") inside a chapter ("Phần 1: 私たちの毎日"), as on the web. */
+data class TangoLesson(val id: String, val level: String, val chapter: String, val name: String)
+
+internal fun parseLessons(text: String) = kotlinx.serialization.json.Json.parseToJsonElement(text).jsonArray.map { r ->
+    val a = r.jsonArray.map { it.jsonPrimitive.content }; TangoLesson(a[0], a[1], a[2], a[3])
+}
+
+private val TANGO_LEVELS = listOf("N5", "N4", "N3")
+
+/** Practice modes, named and grouped like the web's Từ vựng page. */
+private val TANGO_MODES = listOf(
+    "flashcard" to "Lật thẻ", "quiz" to "Trắc nghiệm", "dokkai" to "Đọc hiểu",
+    "cram" to "Gõ cách đọc", "sentence" to "Điền từ", "list" to "Danh sách",
+)
+
+/** Per-mode display settings (web: VOCAB_MODE_DEFAULTS): hide what gives the answer away, show what helps. */
+class ModeSettings(private val prefs: android.content.SharedPreferences, private val mode: String) {
+    private fun def(k: String) = when (k) {
+        "furigana" -> mode == "dokkai"
+        "exampleFurigana" -> mode in setOf("flashcard", "quiz", "dokkai")
+        else -> false
+    }
+    var furigana by mutableStateOf(prefs.getBoolean("vm_${mode}_furigana", def("furigana")))
+    var exampleFurigana by mutableStateOf(prefs.getBoolean("vm_${mode}_exampleFurigana", def("exampleFurigana")))
+    var autoAdvance by mutableStateOf(prefs.getBoolean("vm_${mode}_autoAdvance", mode == "cram"))
+    var viJp by mutableStateOf(prefs.getBoolean("vm_${mode}_viJp", false))
+    fun save() = prefs.edit().putBoolean("vm_${mode}_furigana", furigana).putBoolean("vm_${mode}_exampleFurigana", exampleFurigana)
+        .putBoolean("vm_${mode}_autoAdvance", autoAdvance).putBoolean("vm_${mode}_viJp", viJp).apply()
+}
+
+private fun JsonElement?.isMastered() = (this as? JsonPrimitive)?.content == "mastered" || (this as? JsonObject).str("status") == "mastered"
+
+/** Section title without the repeated chapter: "Sec 1: 時間 (Thời gian) · Phần 1: …" → "Sec 1: 時間 (Thời gian)". */
+internal fun lessonTitle(name: String) = name.substringBefore(" · ")
+
+/** The Từ vựng tab: level, lesson (chapter → section), practice mode, SRS review — the web's structure. */
+@Composable
+fun VocabScreen(speech: Speech, modifier: Modifier, focus: String? = null, onFocused: () -> Unit = {}) {
+    val context = LocalContext.current
+    var all by remember { mutableStateOf<List<Word>>(emptyList()) }
+    var lessons by remember { mutableStateOf<List<TangoLesson>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        all = Words.all(context)
+        lessons = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            parseLessons(context.assets.open("data/tango-lessons.json").use { it.readBytes().decodeToString() })
+        }
+    }
+    TangoDeck(all, lessons, speech, modifier, focus, onFocused)
+}
+
+@Composable
+internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Speech, modifier: Modifier, focus: String? = null,
+                       onFocused: () -> Unit = {}, initialMode: String? = null, initialPicker: Boolean = false) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
+    val profile = LocalProfile.current
+    val status = profile.map("vocabStatus")
+    var level by rememberSaveable { mutableStateOf(prefs.getString("tango_level", null) ?: "N5") }
+    var mode by rememberSaveable { mutableStateOf(initialMode ?: prefs.getString("tango_mode", null) ?: "flashcard") }
+    var lessonId by rememberSaveable(level) { mutableStateOf(prefs.getString("tango_lesson_$level", null)) }
+    var review by rememberSaveable { mutableStateOf(false) }
+    var picker by remember { mutableStateOf(initialPicker) }
+    var startAt by remember { mutableIntStateOf(0) }
+    var session by remember { mutableIntStateOf(0) } // a new deck (lesson, mode, review) restarts the practice
+
+    // Opened from the widget or a notification: that word's lesson, as a flashcard.
+    LaunchedEffect(focus, all) {
+        val w = all.firstOrNull { it.id == focus } ?: return@LaunchedEffect
+        level = w.level; lessonId = w.lessonId; mode = "flashcard"; review = false
+        startAt = all.filter { it.lessonId == w.lessonId }.indexOf(w).coerceAtLeast(0); session++
+        onFocused()
+    }
+    val levelLessons = remember(lessons, level) { lessons.filter { it.level == level } }
+    val lesson = levelLessons.firstOrNull { it.id == lessonId } ?: levelLessons.firstOrNull()
+    val due = remember(all, level, status) { all.filter { it.level == level && Srs.isDue(status[it.id] as? JsonObject) } }
+    // The review deck is fixed when it starts: answering removes words from "due", which must not reshuffle the session.
+    val reviewDeck = remember(review, session) { due }
+    val deck = remember(all, lesson, review, reviewDeck) { if (review) reviewDeck else all.filter { it.lessonId == lesson?.id } }
+    fun savePos(l: String, m: String, id: String?) =
+        prefs.edit().putString("tango_level", l).putString("tango_mode", m).apply { if (id != null) putString("tango_lesson_$l", id) }.apply()
+
+    if (picker) {
+        BackHandler { picker = false }
+        LessonPicker(levelLessons, all, status, lesson?.id, modifier) { id -> lessonId = id; review = false; startAt = 0; session++; picker = false; savePos(level, mode, id) }
+        return
+    }
+    Column(modifier.fillMaxSize()) {
+        LazyRow(contentPadding = PaddingValues(12.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(TANGO_LEVELS) { l ->
+                TangoChip(level == l && !review, l) { level = l; review = false; startAt = 0; session++; savePos(l, mode, null) }
+            }
+            item { TangoChip(review, "Ôn tập SRS (${due.size})") { if (due.isNotEmpty() || review) { review = !review; startAt = 0; session++ } } }
+        }
+        if (!review && lesson != null) {
+            val i = levelLessons.indexOf(lesson)
+            val done = deck.count { status[it.id].isMastered() }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ levelLessons.getOrNull(i - 1)?.let { lessonId = it.id; startAt = 0; session++; savePos(level, mode, it.id) } }, enabled = i > 0) { Text("‹", fontSize = 22.sp) }
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { picker = true }.padding(6.dp)) {
+                    Text(lessonTitle(lesson.name), fontWeight = FontWeight.Bold, fontSize = 15.sp, style = TextStyle(localeList = JaLocale))
+                    Text("${lesson.chapter.substringBefore(" (")} · ${deck.size} từ · đã thuộc $done ▾", color = Poko.muted, fontSize = 12.sp, style = TextStyle(localeList = JaLocale))
+                }
+                TextButton({ levelLessons.getOrNull(i + 1)?.let { lessonId = it.id; startAt = 0; session++; savePos(level, mode, it.id) } }, enabled = i < levelLessons.size - 1) { Text("›", fontSize = 22.sp) }
+            }
+        } else if (review) Text("Ôn tập các từ $level đến hạn theo lịch SRS · ${reviewDeck.size} từ", color = Poko.muted, fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 16.dp))
+        LazyRow(contentPadding = PaddingValues(12.dp, 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(TANGO_MODES) { (id, label) -> TangoChip(mode == id, label) { mode = id; startAt = 0; session++; savePos(level, id, null) } }
+        }
+        if (deck.isEmpty()) {
+            Text(if (review) "Không còn từ nào đến hạn ôn. Giỏi lắm!" else "Đang tải từ vựng…", color = Poko.muted, modifier = Modifier.padding(24.dp))
+            return@Column
+        }
+        val deckName = if (review) "Ôn tập SRS" else lesson?.let { lessonTitle(it.name) }.orEmpty()
+        val onFinished = {
+            val id = if (review) "SRS_REVIEW" else lesson?.id
+            if (review) { review = false; session++ }
+            id
+        }
+        key(session, mode) {
+            when (mode) {
+                "list" -> WordList(deck, status, Modifier.weight(1f)) { startAt = it; mode = "flashcard"; session++ }
+                else -> Practice(mode, deck, startAt, deckName, onFinished, speech, prefs, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TangoChip(selected: Boolean, label: String, onClick: () -> Unit) =
+    FilterChip(selected, onClick, { Text(label) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+
+/** Lessons of a level grouped by chapter, with progress, like the web's lesson selector. */
+@Composable
+private fun LessonPicker(lessons: List<TangoLesson>, all: List<Word>, status: JsonObject, current: String?, modifier: Modifier, onPick: (String) -> Unit) {
+    var q by remember { mutableStateOf("") }
+    val counts = remember(all, status) {
+        all.groupBy { it.lessonId }.mapValues { (_, ws) -> ws.size to ws.count { status[it.id].isMastered() } }
+    }
+    Column(modifier.fillMaxSize()) {
+        OutlinedTextField(q, { q = it }, placeholder = { Text("Tìm bài học…") }, singleLine = true, shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().padding(12.dp))
+        val shown = lessons.filter { q.isBlank() || it.name.contains(q.trim(), true) || it.chapter.contains(q.trim(), true) }
+        LazyColumn(contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            shown.groupBy { it.chapter }.forEach { (chapter, ls) ->
+                item(key = "c$chapter") { Text(chapter, fontWeight = FontWeight.Bold, color = Poko.brandDeep, fontSize = 13.sp, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(top = 10.dp)) }
+                items(ls, key = { it.id }) { l ->
+                    val (n, m) = counts[l.id] ?: (0 to 0)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (l.id == current) Poko.brand.copy(alpha = 0.12f) else Poko.card)
+                        .clickable { onPick(l.id) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(lessonTitle(l.name), Modifier.weight(1f), fontSize = 15.sp, style = TextStyle(localeList = JaLocale))
+                        Text(if (n > 0 && m == n) "✓ $n" else "$m/$n", color = if (n > 0 && m == n) Color(0xFF16A34A) else Poko.muted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, onOpen: (Int) -> Unit) {
+    var q by rememberSaveable { mutableStateOf("") }
+    val k = q.trim().lowercase()
+    val shown = items.withIndex().filter { k.isEmpty() || k in it.value.searchKey }
+    Column(modifier) {
+        OutlinedTextField(q, { q = it }, placeholder = { Text("Tìm từ, cách đọc, nghĩa…") }, singleLine = true,
+            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+        LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(shown, key = { it.value.id }) { (i, w) ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card).clickable { onOpen(i) }.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (w.image != null) AsyncImage(w.image, null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.padding(end = 12.dp).heightIn(max = 52.dp).aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(Poko.cream))
+                    Column(Modifier.weight(1f)) {
+                        RubyText(w.wordRuby, size = 19.sp, bold = true)
+                        Text(listOf(w.hanViet, w.meaning).filter { it.isNotEmpty() }.joinToString(" · "), color = Poko.muted, fontSize = 14.sp, maxLines = 2)
+                    }
+                    when {
+                        status[w.id].isMastered() -> Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+                        Srs.isDue(status[w.id] as? JsonObject) -> Text("ôn", color = Poko.brandDeep, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One practice run over a deck: the mode's view, a progress line, settings, and the end-of-lesson reward. */
+@Composable
+private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: String, onFinished: () -> String?, speech: Speech,
+                     prefs: android.content.SharedPreferences, modifier: Modifier) {
+    val profile = LocalProfile.current
+    val settings = remember(mode) { ModeSettings(prefs, mode) }
+    var shuffle by rememberSaveable { mutableStateOf(false) }
+    val order = remember(deck, shuffle) { if (shuffle) deck.shuffled() else deck }
+    var index by rememberSaveable { mutableIntStateOf(startAt.coerceIn(0, (deck.size - 1).coerceAtLeast(0))) }
+    var options by remember { mutableStateOf(false) }
+    var finished by remember { mutableStateOf<String?>(null) }
+    var inRow by remember { mutableIntStateOf(0) }
+    val w = order.getOrNull(index) ?: return
+    val next: () -> Unit = {
+        if (index < order.size - 1) index++ else {
+            // Web: +50 EXP the first time a lesson is finished; an SRS review always counts.
+            val id = onFinished()
+            val doneList = profile.list("completedLessons").mapNotNull { (it as? JsonPrimitive)?.content }
+            val first = id == "SRS_REVIEW" || (id != null && id !in doneList)
+            if (first) profile.earnXp(50)
+            if (id != null && id != "SRS_REVIEW" && id !in doneList)
+                profile.setField("completedLessons", JsonArray((doneList + id).map(::JsonPrimitive)))
+            finished = "🎉 Hoàn thành bài học: $deckName!" + if (first) " Thêm +50 EXP." else ""
+            index = 0
+        }
+    }
+    /** SM-2 review like the web, plus the per-question EXP (once per question per day). */
+    val answer: (Boolean, String) -> Unit = { correct, key ->
+        profile.setStatus("vocabStatus", w.id, Srs.review(profile.map("vocabStatus")[w.id] as? JsonObject, correct))
+        if (correct) { inRow++; profile.earnOnce("answer:$key", 10 + if (inRow % 5 == 0) 5 else 0) } else inRow = 0
+    }
+    finished?.let { msg ->
+        AlertDialog({ finished = null }, confirmButton = { TextButton({ finished = null }) { Text("Học tiếp") } }, text = { Text(msg, fontSize = 16.sp) })
+    }
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${index + 1} / ${order.size}", color = Poko.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            if (mode != "cram" && mode != "sentence") TextButton({ settings.viJp = !settings.viJp; settings.save() }) {
+                Text(if (settings.viJp) "Việt → Nhật" else "Nhật → Việt", fontSize = 13.sp)
+            }
+            TextButton({ index = 0 }) { Text("↺", fontSize = 18.sp) }
+            TextButton({ shuffle = !shuffle; index = 0 }) { Text("🔀", fontSize = 16.sp, color = if (shuffle) Poko.brandDeep else Poko.muted) }
+            TextButton({ options = !options }) { Text("⚙", fontSize = 18.sp, color = if (options) Poko.brandDeep else Poko.muted) }
+        }
+        androidx.compose.material3.LinearProgressIndicator({ (index + 1f) / order.size }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            color = Poko.brand, trackColor = Poko.line)
+        if (options) ModeOptions(mode, settings)
+        Box(Modifier.weight(1f)) {
+            key(w.id, index) {
+                when (mode) {
+                    "flashcard" -> Flashcard(w, settings, speech, { index = (index - 1).coerceAtLeast(0) }, next) { known ->
+                        profile.setStatus("vocabStatus", w.id, Srs.review(profile.map("vocabStatus")[w.id] as? JsonObject, known))
+                        profile.earnXp(if (known) 10 else 2)
+                        next()
+                    }
+                    "quiz" -> Quiz(w, order, settings, speech, answer, next)
+                    "dokkai" -> Dokkai(w, order, settings, speech, answer, next)
+                    // Web: typing the reading gives 20 EXP and an SM-2 review; Điền từ is practice only.
+                    "cram" -> Cram(w, settings, speech, { ok ->
+                        profile.setStatus("vocabStatus", w.id, Srs.review(profile.map("vocabStatus")[w.id] as? JsonObject, ok))
+                        if (ok) profile.earnXp(20)
+                    }, next)
+                    else -> Sentence(w, speech, {}, next)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeOptions(mode: String, s: ModeSettings) = Column(Modifier.fillMaxWidth().padding(12.dp, 4.dp)
+    .background(Poko.card, RoundedCornerShape(14.dp)).padding(12.dp, 4.dp)) {
+    @Composable fun Opt(label: String, on: Boolean, set: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), fontSize = 14.sp); Switch(on, { set(it); s.save() })
+    }
+    if (mode != "cram" && mode != "sentence") Opt("Furigana của từ", s.furigana) { s.furigana = it }
+    if (mode != "sentence") Opt("Furigana câu ví dụ", s.exampleFurigana) { s.exampleFurigana = it }
+    if (mode != "flashcard") Opt("Tự chuyển câu khi đúng", s.autoAdvance) { s.autoAdvance = it }
+    Text(when (mode) {
+        "flashcard" -> "💡 Bật Furigana để vừa nhìn chữ vừa nhớ cách đọc."
+        "quiz" -> "💡 Tắt Tự chuyển câu để thoải mái xem đáp án và giải thích."
+        else -> "💡 Gõ romaji, app tự đổi sang kana."
+    }, color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+}
+
+/** The answer side shared by the modes: word with reading, Hán Việt, meaning, example. */
+@Composable
+private fun AnswerFace(w: Word, s: ModeSettings, speech: Speech) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    RubyText(w.wordRuby, size = 34.sp, bold = true)
+    if (w.hanViet.isNotEmpty()) Text(w.hanViet, color = Color(0xFF059669), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Text(w.meaning, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFF047857), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+    TextButton({ speech.say(w.word) }) { Text("🔊 Nghe từ") }
+    if (w.exampleRuby.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 4.dp).background(Poko.cream, RoundedCornerShape(16.dp)).padding(14.dp)) {
+        RubyText(w.exampleRuby, size = 17.sp, rubyColor = Poko.muted, furigana = s.exampleFurigana)
+        if (w.exampleVi.isNotEmpty()) Text(w.exampleVi, color = Poko.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        TextButton({ speech.say(w.example) }) { Text("🔊 Nghe câu") }
+    }
+}
+
+/** Lật thẻ: tap to flip; tabs Từ / Câu ví dụ; Chưa thuộc / Đã thuộc rate the card (SM-2, 10 or 2 EXP) and move on. */
+@Composable
+internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Unit, next: () -> Unit, startFlipped: Boolean = false, mark: (Boolean) -> Unit) {
+    var flipped by remember { mutableStateOf(startFlipped) }
+    var view by rememberSaveable { mutableStateOf("word") }
+    var auto by rememberSaveable { mutableStateOf(false) }
+    // Tự động lật: show the front, flip, then go on.
+    LaunchedEffect(auto, flipped) {
+        if (!auto) return@LaunchedEffect
+        delay(2500)
+        if (!flipped) flipped = true else next()
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            TangoChip(view == "word", "Từ") { view = "word"; flipped = false }
+            TangoChip(view == "example", "Câu ví dụ") { view = "example"; flipped = false }
+            TangoChip(auto, if (auto) "⏸ Dừng tự lật" else "▶ Tự lật") { auto = !auto }
+        }
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 300.dp).clip(RoundedCornerShape(24.dp)).background(Poko.card)
+            .border(1.dp, Poko.line, RoundedCornerShape(24.dp)).clickable { flipped = !flipped }.padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            if (!flipped) {
+                if (view == "word" && w.image != null) AsyncImage(w.image, null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth(0.55f).aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Poko.cream))
+                when {
+                    view == "example" && w.exampleRuby.isNotEmpty() ->
+                        if (s.viJp) Text(w.exampleVi, fontSize = 20.sp, textAlign = TextAlign.Center)
+                        else RubyText(w.exampleRuby, size = 22.sp, rubyColor = Poko.muted, furigana = s.exampleFurigana)
+                    s.viJp -> Text(w.meaning, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+                    else -> RubyText(w.wordRuby, size = 42.sp, bold = true, furigana = s.furigana, modifier = Modifier.padding(top = 12.dp))
+                }
+                Text("Chạm để lật thẻ", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
+            } else AnswerFace(w, s, speech)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(prev, shape = RoundedCornerShape(14.dp)) { Text("‹") }
+            Button({ mark(false) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("✗ Chưa thuộc", textAlign = TextAlign.Center) }
+            Button({ mark(true) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))) { Text("✓ Đã thuộc", textAlign = TextAlign.Center) }
+            OutlinedButton(next, shape = RoundedCornerShape(14.dp)) { Text("›") }
+        }
+        if (!flipped) TextButton({ speech.say(if (view == "example" && w.example.isNotEmpty()) w.example else w.word) }) { Text("🔊 Nghe") }
+    }
+}
+
+/** Meaning without the "· thể từ điển: …" note, and its core sense, to keep two options with the same sense apart. */
+private fun quizMeaning(m: String) = m.replace(Regex("\\s*·\\s*thể từ điển:.*$"), "").trim()
+private fun meaningCore(m: String) = quizMeaning(m).split('(', '（')[0].trim().lowercase()
+
+/** Four options: the answer and three others from the deck with a different value (and sense). */
+internal fun quizOptions(w: Word, deck: List<Word>, value: (Word) -> String): List<String> {
+    val right = value(w)
+    val others = deck.asSequence().filter { it.id != w.id && value(it).isNotEmpty() && value(it) != right && meaningCore(it.meaning) != meaningCore(w.meaning) }
+        .map(value).distinct().toList().shuffled().take(3)
+    return (others + right).shuffled()
+}
+
+@Composable
+private fun OptionButtons(opts: List<String>, right: String, picked: String?, ja: Boolean, onPick: (String) -> Unit) =
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        opts.forEach { o ->
+            val color = when {
+                picked == null -> Poko.card
+                o == right -> Color(0xFFD1FAE5)
+                o == picked -> Color(0xFFFFE4E6)
+                else -> Poko.card
+            }
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(color).border(1.dp, Poko.line, RoundedCornerShape(14.dp))
+                .clickable(enabled = picked == null) { onPick(o) }.padding(14.dp)) {
+                Text(o, fontSize = if (ja) 20.sp else 16.sp, style = TextStyle(localeList = JaLocale))
+            }
+        }
+    }
+
+@Composable
+private fun Feedback(ok: Boolean?, auto: Boolean, next: () -> Unit) {
+    if (ok == null) return
+    LaunchedEffect(ok) { if (ok && auto) { delay(900); next() } }
+    Text(if (ok) "🎉 Chính xác!" else "😅 Chưa đúng, xem đáp án bên dưới.", color = if (ok) Color(0xFF047857) else Poko.brandDeep,
+        fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+    Button(next, Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text("Câu tiếp") }
+}
+
+/** Trắc nghiệm: Nghĩa / Cách đọc / Chữ Hán, in either direction, like the web. */
+@Composable
+internal fun Quiz(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, answer: (Boolean, String) -> Unit, next: () -> Unit, preset: String? = null) {
+    var type by rememberSaveable { mutableStateOf("meaning") }
+    val reading = w.reading.ifEmpty { w.word }
+    val value: (Word) -> String = if (s.viJp) { x -> if (type == "reading") x.reading.ifEmpty { x.word } else x.word }
+        else { x -> when (type) { "reading" -> x.reading.ifEmpty { x.word }; "kanji" -> x.word; else -> quizMeaning(x.meaning) } }
+    val opts = remember(w.id, type, s.viJp) { quizOptions(w, deck, value) }
+    var picked by remember(w.id, type, s.viJp) { mutableStateOf(preset) }
+    val right = value(w)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("meaning" to "Nghĩa", "reading" to "Cách đọc", "kanji" to "Chữ Hán").forEach { (id, l) -> TangoChip(type == id, l) { type = id } }
+        }
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (s.viJp || type == "kanji") Text(w.meaning, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            if (!s.viJp && type == "kanji") Text(reading, fontSize = 20.sp, color = Poko.muted, style = TextStyle(localeList = JaLocale))
+            if (!s.viJp && type != "kanji") RubyText(w.wordRuby, size = 38.sp, bold = true, furigana = s.furigana && type != "reading")
+            TextButton({ speech.say(w.word) }) { Text("🔊") }
+        }
+        OptionButtons(opts, right, picked, ja = s.viJp || type != "meaning") { o ->
+            picked = o; answer(o == right, "vocab:$type:${if (s.viJp) "VI_JP" else "JP_VI"}:${w.id}")
+        }
+        if (picked == null) TextButton({ picked = ""; answer(false, "") }) { Text("Đầu hàng · xem đáp án", color = Poko.muted) }
+        else {
+            Feedback(picked == right, s.autoAdvance, next)
+            Box(Modifier.padding(top = 10.dp)) { AnswerFace(w, s, speech) }
+        }
+    }
+}
+
+/** Đọc hiểu: the example sentence with the word blanked; pick the word that fits. */
+@Composable
+private fun Dokkai(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, answer: (Boolean, String) -> Unit, next: () -> Unit) {
+    val blank = remember(w.id) { findBlank(w.example, w) }
+    if (blank == null) { NoExample(next); return }
+    val opts = remember(w.id) { quizOptions(w, deck) { it.word } }
+    var picked by remember(w.id) { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Chọn từ điền vào chỗ trống:", color = Poko.muted, fontSize = 13.sp)
+        Text(blank.first + (if (picked == null) " ＿＿＿ " else " ${blank.second} ") + blank.third, fontSize = 22.sp, lineHeight = 34.sp,
+            textAlign = TextAlign.Center, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(vertical = 14.dp))
+        if (s.viJp || picked != null) Text(w.exampleVi, color = Poko.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 10.dp))
+        OptionButtons(opts, w.word, picked, ja = true) { o -> picked = o; answer(o == w.word, "dokkai:${w.id}") }
+        if (picked != null) {
+            Feedback(picked == w.word, s.autoAdvance, next)
+            Box(Modifier.padding(top = 10.dp)) { AnswerFace(w, s, speech) }
+        }
+    }
+}
+
+/** The word inside its example, as (before, word, after), when it appears unconjugated; else null (web: findBlank). */
+internal fun findBlank(sentence: String, w: Word): Triple<String, String, String>? {
+    fun clean(s: String) = s.replace("〈する〉", "").replace(Regex("[(（][^)）]*[)）]"), "").replace(Regex("[～〜~\\s]"), "")
+    for (x in listOf(clean(w.word), clean(w.reading))) {
+        if (x.isEmpty()) continue
+        val at = sentence.indexOf(x)
+        if (at >= 0 && x.length < sentence.length) return Triple(sentence.substring(0, at), x, sentence.substring(at + x.length))
+    }
+    return null
+}
+
+@Composable
+private fun NoExample(next: () -> Unit) = Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Text("Từ này chưa có câu ví dụ.", color = Poko.muted)
+    Button(next, Modifier.padding(top = 12.dp), colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text("Từ tiếp") }
+}
+
+/** A typing box: romaji turns into kana as it is typed (a Japanese keyboard works too). */
+@Composable
+private fun KanaField(text: String, onText: (String) -> Unit, enabled: Boolean, ok: Boolean?, label: String, onDone: () -> Unit) =
+    OutlinedTextField(text, { onText(Kana.fromRomaji(it)) }, label = { Text(label) }, singleLine = true, enabled = enabled,
+        isError = ok == false, textStyle = TextStyle(fontSize = 20.sp, localeList = JaLocale),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onDone() }),
+        shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+
+/** Gõ cách đọc: see the word (or its meaning), type the reading; 20 EXP when right. */
+@Composable
+private fun Cram(w: Word, s: ModeSettings, speech: Speech, answer: (Boolean) -> Unit, next: () -> Unit) {
+    var text by remember(w.id) { mutableStateOf("") }
+    var ok by remember(w.id) { mutableStateOf<Boolean?>(null) }
+    var shown by remember(w.id) { mutableStateOf(false) }
+    val done = ok == true || shown
+    val check = { if (text.isNotBlank() && !done) { ok = Kana.isCorrect(text, w.word, w.reading.ifEmpty { w.word }); answer(ok == true) } }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Gõ cách đọc của từ:", color = Poko.muted, fontSize = 13.sp)
+        Text(w.word, fontSize = 40.sp, fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(vertical = 8.dp))
+        Text(w.meaning, color = Poko.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 12.dp))
+        KanaField(text, { text = it; if (ok == false) ok = null }, !done, ok, "Cách đọc (gõ romaji hoặc kana)") { if (done) next() else check() }
+        if (!done) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({ shown = true; answer(false) }, shape = RoundedCornerShape(14.dp)) { Text("Xem đáp án") }
+            Button(check, Modifier.weight(1f), enabled = text.isNotBlank(), shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706))) { Text("Kiểm tra") }
+        }
+        if (ok == false && !shown) Text("Chưa đúng, thử lại hoặc xem đáp án.", color = Poko.brandDeep, modifier = Modifier.padding(top = 8.dp))
+        if (done) {
+            Feedback(ok == true, s.autoAdvance, next)
+            Box(Modifier.padding(top = 10.dp)) { AnswerFace(w, s, speech) }
+        }
+        if (!done) TextButton(next) { Text("Bỏ qua", color = Poko.muted) }
+    }
+}
+
+/** Điền từ: type the missing word into the example (or the whole sentence when the word is conjugated in it). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Sentence(w: Word, speech: Speech, answer: (Boolean) -> Unit, next: () -> Unit) {
+    if (w.example.isEmpty() || w.exampleVi.isEmpty()) { NoExample(next); return }
+    val blank = remember(w.id) { findBlank(w.example, w) }
+    var text by remember(w.id) { mutableStateOf("") }
+    var res by remember(w.id) { mutableStateOf<String?>(null) }
+    val done = res == "ok" || res == "shown"
+    val norm = { x: String -> x.replace(Regex("[\\s。、．，,.!！?？「」『』・〜~]"), "") }
+    val check = {
+        val t = norm(Kana.fromRomaji(text, true))
+        if (t.isNotEmpty() && !done) {
+            val good = if (blank != null) t == norm(blank.second) || Kana.isCorrect(text, w.word, w.reading.ifEmpty { w.word })
+                else t == norm(w.example)
+            res = if (good) "ok" else "bad"; answer(good)
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(if (blank != null) "Điền từ vào chỗ trống:" else "Viết câu tiếng Nhật:", color = Poko.muted, fontSize = 13.sp)
+        Text(w.exampleVi, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp))
+        if (blank != null) Text(blank.first + (if (done) " ${blank.second} " else " ＿＿＿ ") + blank.third, fontSize = 21.sp, lineHeight = 32.sp,
+            textAlign = TextAlign.Center, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(bottom = 10.dp))
+        if (!done) KanaField(text, { text = it; if (res == "bad") res = null }, true, if (res == "bad") false else null,
+            if (blank != null) "Từ còn thiếu" else "Cả câu (romaji hoặc kana)") { check() }
+        Text("Gợi ý: ${w.meaning}" + if (blank == null) " · dùng từ ${w.word}" else "", color = Poko.muted, fontSize = 14.sp,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+        if (res == "bad") Text("Chưa đúng, thử lại hoặc xem đáp án.", color = Poko.brandDeep, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+        if (done) {
+            if (res == "ok") Text("Chính xác!", color = Color(0xFF047857), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp).background(Poko.cream, RoundedCornerShape(14.dp)).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                RubyText(w.exampleRuby, size = 18.sp, rubyColor = Poko.muted)
+                TextButton({ speech.say(w.example) }) { Text("🔊 Nghe câu") }
+            }
+            Button(next, Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text("Từ tiếp") }
+        } else Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({ res = "shown"; answer(false) }, shape = RoundedCornerShape(14.dp)) { Text("Xem đáp án") }
+            Button(check, Modifier.weight(1f), enabled = text.isNotBlank(), shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706))) { Text("Kiểm tra") }
+        }
+        if (!done) TextButton(next) { Text("Bỏ qua", color = Poko.muted) }
+    }
+}

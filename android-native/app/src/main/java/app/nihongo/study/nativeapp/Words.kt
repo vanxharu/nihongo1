@@ -30,6 +30,8 @@ data class Word(
     val image: String?,
     val notes: String = "",
     val credit: String = "",
+    val lessonId: String = "",
+    val hanViet: String = "",
 ) {
     /** Lower-case text the search box matches against. */
     val searchKey: String = "$word $reading ${meaning.lowercase()}"
@@ -65,7 +67,7 @@ object Words {
             wordRuby = ruby(a.getOrNull(7)).ifEmpty { listOf(Ruby(word, null)) },
             exampleRuby = ruby(a.getOrNull(8)),
             image = if (hasImage) "${BuildConfig.SITE}/vocabulary-illustrations/${s(10)}" else null,
-            notes = s(11), credit = s(12),
+            notes = s(11), credit = s(12), lessonId = s(13), hanViet = s(14),
         )
     }
 }

@@ -8,7 +8,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 |---|---|---|---|
 | Đăng nhập | — | ✅ | email/username + password, Google (Credential Manager + Firebase signInWithIdp), sign-up like the web (username, name, email, password) |
 | Hôm nay | `/` | 🟡 | word of the day; week strip, streak, challenges todo |
-| Từ vựng (Tango) | `/tango` | 🟡 | list, search, flashcards with SRS (vocabStatus) + EXP; other practice modes todo |
+| Từ vựng (Tango) | `/tango` | 🟡 | like the web: level, lesson picker (Phần → Sec), Ôn tập SRS, modes Lật thẻ (Từ/Câu ví dụ, direction, auto flip, shuffle), Trắc nghiệm (nghĩa/đọc/chữ Hán), Đọc hiểu, Gõ cách đọc, Điền từ, Danh sách; per-mode settings; +50 EXP per lesson. Todo: Viết Hán, Chia từ, Ghép câu |
 | Ngữ pháp | `/bunpo` | 🟡 | levels, lessons, points with AI content; practice todo |
 | Kanji | `/kanji` | 🟡 | Kanji Master chapters/lessons/detail; practice todo |
 | Từ của tôi | `/tu-cua-toi` | ✅ | same screen as Sổ tay (web redirects too) |
