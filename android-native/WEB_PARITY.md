@@ -38,7 +38,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Lý thuyết: Ngữ pháp | components/grammar/* | GrammarScreen.kt, GrammarPractice.kt | Đủ |
 | Lý thuyết: Từ vựng (Tango, 11 chế độ) | components/Tango*, VocabularyPractice.tsx, VocabConjugateMode.tsx | TangoScreen.kt, Conjugate.kt | Đủ (Trắc nghiệm có 50/50 và "Câu này bó tay"; Chia động từ có Gợi ý 50/50 / Nửa đáp án, "Xem đáp án") |
 | Lý thuyết: Kanji | components/Kanji* | KanjiScreen.kt | Đủ |
-| Lý thuyết: Kính ngữ | components/keigo/* | KeigoScreen.kt, KeigoAssistant.kt | Đủ |
+| Lý thuyết: Kính ngữ | components/keigo/* | KeigoScreen.kt, KeigoAssistant.kt | Đủ: "Hỏi AI thêm ví dụ" ở cặp dễ nhầm và "Hỏi AI" ở tình huống mở trợ lý kèm "Đang hỏi về:", nguồn 文化庁 + PDF gốc. Lý thuyết là các tab trên màn hình thay cho ngăn kéo bên phải của web (màn hình điện thoại hẹp) |
 | Shadowing | components/shadowing | ShadowingScreen.kt, ShadowingDictation.kt | Có: Bắt chước, Chính tả (gõ + ghép câu, gợi ý từng từ, +20 EXP). Thiếu: Phân tích AI, video riêng, sửa phụ đề |
 | Nghe chép | components/dictation/DictationPage.tsx | DictationScreen.kt | Đủ: tốc độ, "Bấm vào câu là phát câu đó", "Tự phát câu tiếp theo", gợi ý mức ẩn, câu đệm, câu hỏi đề thi (+10 EXP như web). Khác: các câu xếp dọc (web hiện từng câu + dải sóng) |
 | Luyện dịch | components/Translate* | TranslateScreen.kt | Đủ |
@@ -49,8 +49,8 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Sổ tay / Từ của tôi | MyNotebookPage.tsx, NotebookManager.tsx, MyVocabulary | NotebookScreen.kt | Khác: có Danh sách, Trắc nghiệm, Thêm từ thủ công, Học từ của tôi (thay Flashcard 3D). Chưa có: tạo/xóa sổ tay riêng (web chỉ lưu trong trình duyệt, không đồng bộ), Bộ từ mẫu (web lỗi: chỉ tạo sổ rỗng) |
 | Thành tích | components/achievements | AchievementsScreen.kt, Badge.kt | Đủ: huy hiệu vẽ như web (10 bậc màu, 5 khung, 20 tư thế Poko, sao, mốc), lọc Đã nhận / Chưa nhận, nhóm có số, lưới 3 cột, hộp chi tiết. Khác: ký hiệu nhỏ ở góc huy hiệu dùng emoji thay hình SVG |
 | Xếp hạng | components/leaderboard/LeaderboardPage.tsx | LeaderboardScreen.kt | Đủ (dòng thưởng, đếm ngược, băng rôn phần thưởng, "Đổi khung" mở Cửa hàng) |
-| Từ điển | components/DictionaryLookup.tsx | DictionaryScreen.kt | Đủ |
-| Luyện viết | components/HandwritingPractice.tsx | HandwritingScreen.kt | Đủ: lịch sử 30 bài, bút lông/bút mực/tẩy, 4 màu, 4 cỡ nét, ô 田/十/trắng, chữ mẫu mờ, hoàn tác/làm lại, bài trước/sau. Chưa so bằng ảnh |
+| Từ điển | components/DictionaryLookup.tsx | DictionaryScreen.kt | Đủ: khung tiêu đề Todaii, nút Tra từ, từ khóa thịnh hành, lịch sử gần đây có nút xóa, thẻ kết quả theo bố cục web. Thêm của app: thẻ từ trong bộ N5–N3 của app hiện ngay và khi mất mạng |
+| Luyện viết | components/HandwritingPractice.tsx | HandwritingScreen.kt | Đủ: khung tiêu đề với 3 tab (Luyện viết / Lịch sử / Tạo Đề Mới), thẻ đề "Đề bài cần viết", hộp chấm điểm như web; lịch sử 30 bài, bút lông/bút mực/tẩy, 4 màu, 4 cỡ nét, ô 田/十/trắng, chữ mẫu mờ, hoàn tác/làm lại, bài trước/sau. Chưa so bằng ảnh |
 | Sách | — | BooksScreen.kt | Đủ |
 | Cá nhân | components/mobile/MobileProfileView.tsx | MoreScreen.kt (PersonalScreen) | Đủ: hồ sơ, Hành trình EXP, chuỗi ngày, huy hiệu xếp hạng, thành tích, Âm thanh học tập, vùng nguy hiểm |
 | Tài khoản · Cài đặt | components/Account* | AccountScreen.kt | Đủ |
@@ -77,4 +77,6 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 ## 5. Lỗi web không chép sang app
 - SRS đề thi: web không tính câu bỏ trống là sai; app trước đây tính sai → đã sửa theo web.
 - Lộ trình JLPT (JlptRoadmapView, RoadmapClassroom) và JLPT Builder Studio trên web không có đường vào (route chuyển về trang chủ, tab ẩn) nên app không làm.
+- Luyện viết: chỗ trống của Lịch sử web bảo bấm "Chấm Điểm Bằng AI" nhưng nút thật tên "Chấm Điểm Nét Chữ"; app ghi đúng tên nút.
+- Từ vựng: form "Góp ý" trên web không gửi đi đâu (chỉ báo đã gửi) nên app không làm.
 - Thẻ đề thi web tính phút sai (chia 60 hai lần) nhưng không hiện ra; app không chép.
