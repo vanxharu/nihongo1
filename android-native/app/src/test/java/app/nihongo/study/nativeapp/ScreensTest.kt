@@ -103,6 +103,20 @@ class ScreensTest {
         paparazzi.snapshot { App { GrammarDetail(g, ai["g_88"] as JsonObject, Modifier) } }
     }
 
+    @Test fun examTimed() {
+        val exam = parseExams(json("data/exams.json")).first()
+        paparazzi.snapshot { App { ExamPlayer(exam, "moji-goi", true, Modifier, resume = Json.parseToJsonElement("""{"answers":{"${exam.questions[0].id}":1},"index":0}""") as JsonObject) {} } }
+    }
+    @Test fun examListening() {
+        val exam = parseExams(json("data/exams.json")).first { e -> e.questions.any { it.section == "choukai" } }
+        paparazzi.snapshot { App { ExamPlayer(exam, "choukai", false, Modifier) {} } }
+    }
+    @Test fun examSubmitConfirm() = paparazzi.snapshot { App { SubmitConfirm(3, 30, {}, {}) } }
+    @Test fun examCards() { val exam = parseExams(json("data/exams.json")).first(); paparazzi.snapshot { PokoTheme { ExamCardsDialog(examCards(exam.questions)) {} } } }
+    @Test fun examPalette() {
+        val qs = parseExams(json("data/exams.json")).first().questions.take(20)
+        paparazzi.snapshot { PokoTheme { QuestionPalette(qs, mapOf(qs[0].id to qs[0].correct, qs[1].id to 9), 2, true, {}, {}) {} } }
+    }
     @Test fun examReading() {
         val exam = parseExams(json("data/exams.json")).first()
         paparazzi.snapshot { App { ExamPlayer(exam, "dokkai", false, Modifier) {} } }
