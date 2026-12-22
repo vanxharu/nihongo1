@@ -72,6 +72,8 @@ class ScreensTest {
     @Test fun keigoConfusions() = paparazzi.snapshot { App { KeigoTheory("nham", json("data/keigo.json") as JsonObject, true) } }
     @Test fun keigoVerbs() = paparazzi.snapshot { App { KeigoTheory("bang", json("data/keigo.json") as JsonObject, true) } }
 
+    @Test fun handwriting() = paparazzi.snapshot { App { HandwritingBody(json("data/handwriting.json") as JsonObject, Modifier) } }
+
     @Test fun dictionary() {
         val r = Json.parseToJsonElement("""{"word":"約束","reading":"やくそく","hanViet":"ƯỚC THÚC","partOfSpeech":"Danh từ","jlpt":"N4",
           "meanings":["Lời hứa","Cuộc hẹn"],"explanation":"Dùng cho cả lời hứa lẫn cuộc hẹn đã định trước.",
