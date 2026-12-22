@@ -89,7 +89,7 @@ internal fun SentenceInsights(text: String, data: JsonObject?, onClose: () -> Un
         when (tab) {
             "meaning" -> Text(data.str("translation").ifEmpty { "Chưa có bản dịch câu này. Bạn có thể xem nghĩa từng từ ở tab Từ vựng." }, fontSize = 14.sp)
             "vocabulary" -> data["vocabulary"].arr().mapNotNull { it.obj() }.ifEmpty { null }?.forEach { v ->
-                Item { WordTitle(v.str("word"), v.str("reading")); Text(v.str("meaning"), fontSize = 13.sp); if (v.str("type").isNotEmpty()) Text(v.str("type"), color = Poko.muted, fontSize = 11.sp) }
+                Item { WordTitle(v.str("word"), v.str("reading")); Text(SenseMeaning(v.str("word"), v.str("meaning"), text), fontSize = 13.sp); if (v.str("type").isNotEmpty()) Text(v.str("type"), color = Poko.muted, fontSize = 11.sp) }
             } ?: Empty("Chưa tìm thấy từ vựng trong câu này.")
             "kanji" -> data["kanji"].arr().mapNotNull { it.obj() }.ifEmpty { null }?.forEach { k ->
                 Item {
@@ -168,7 +168,7 @@ internal fun VideoLearning(videoId: String, cues: List<Cue>, selected: Int, time
                         Row(Modifier.weight(1f)) { WordTitle(v.str("word"), v.str("reading")) }
                         Text("＋ Thẻ", color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(role = Role.Button) { save(v.str("word"), v.str("meaning")) }.padding(6.dp))
                     }
-                    Text(v.str("meaning"), fontSize = 13.sp)
+                    Text(SenseMeaning(v.str("word"), v.str("meaning"), cue?.text.orEmpty()), fontSize = 13.sp)
                 }
             } ?: Empty("Chưa có dữ liệu từ vựng cho câu đang phát.")
             "kanji" -> a?.get("kanji").arr().mapNotNull { it.obj() }.distinctBy { it.str("character") }.ifEmpty { null }?.forEach { k ->
