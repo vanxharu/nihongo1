@@ -206,5 +206,9 @@ object Srs {
 
     fun now(): String = iso(Date())
     fun iso(d: Date) = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(d)
-    fun parseIso(s: String): Long? = runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(s)?.time }.getOrNull()
+    /** Like JS new Date(iso): with or without milliseconds, "Z" or an offset, or a bare date (UTC). */
+    fun parseIso(s: String): Long? = listOf("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mmXXX", "yyyy-MM-dd").firstNotNullOfOrNull { f ->
+        runCatching { SimpleDateFormat(f, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC"); isLenient = false }
+            .parse(s.trim(), java.text.ParsePosition(0))?.takeIf { f.length > 10 || s.trim().length == 10 }?.time }.getOrNull()
+    }
 }

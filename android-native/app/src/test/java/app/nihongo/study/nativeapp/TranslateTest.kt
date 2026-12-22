@@ -108,3 +108,15 @@ class ShopTest {
         org.junit.Assert.assertEquals(26, SHOP_ITEMS.size)
     }
 }
+
+class ParseIsoTest {
+    @org.junit.Test fun likeJsDate() {
+        val t = 1766361600000L // 2025-12-22T00:00:00.000Z
+        org.junit.Assert.assertEquals(t, Srs.parseIso("2025-12-22T00:00:00.000Z"))
+        org.junit.Assert.assertEquals(t, Srs.parseIso("2025-12-22T00:00:00Z"))
+        org.junit.Assert.assertEquals(t, Srs.parseIso("2025-12-22T07:00:00+07:00"))
+        org.junit.Assert.assertEquals(t, Srs.parseIso("2025-12-22"))
+        org.junit.Assert.assertEquals(null, Srs.parseIso("hôm qua"))
+        org.junit.Assert.assertTrue(Srs.isDue(kotlinx.serialization.json.JsonObject(mapOf("nextReviewDate" to kotlinx.serialization.json.JsonPrimitive("2025-12-22T00:00:00Z"))), t))
+    }
+}
