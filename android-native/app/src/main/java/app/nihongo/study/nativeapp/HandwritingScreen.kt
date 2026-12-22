@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas as ACanvas
 import android.graphics.Paint
 import android.util.Base64
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,6 +99,7 @@ fun HandwritingScreen(modifier: Modifier) {
     var busy by remember { mutableStateOf("") }
     var topic by rememberSaveable { mutableStateOf("") }
     val pen = 14f
+    var history by remember { mutableStateOf(HwHistory.all(context)) }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,7 +134,14 @@ fun HandwritingScreen(modifier: Modifier) {
                     val image = withContext(Dispatchers.Default) { pngDataUrl(strokes.toList(), size, pen) }
                     val body = JsonObject(mapOf("imageBase64" to JsonPrimitive(image), "exerciseType" to JsonPrimitive(ex.str("type")), "prompt" to JsonPrimitive(ex.str("instruction")),
                         "expectedAnswer" to JsonPrimitive(ex.str("expectedAnswer")), "level" to JsonPrimitive(level), "userContext" to JsonPrimitive(ex.str("hint"))))
-                    grade = runCatching { Json.parseToJsonElement(api.post("/api/handwriting/grade", body.toString())).obj() }.getOrNull()
+                    val graded = runCatching { Json.parseToJsonElement(api.post("/api/handwriting/grade", body.toString())).obj() }.getOrNull()
+                    // Web keeps the last 30 graded drawings on the device (nhai_kanji_hw_history_v1).
+                    if (graded != null) history = HwHistory.add(context, JsonObject(mapOf("id" to JsonPrimitive("hist-" + System.currentTimeMillis()),
+                        "exerciseTitle" to JsonPrimitive(ex.str("title")), "expectedAnswer" to JsonPrimitive(ex.str("expectedAnswer")),
+                        "transcription" to JsonPrimitive(graded.str("transcription")), "score" to JsonPrimitive(graded.int("score") ?: 0),
+                        "dateStr" to JsonPrimitive(java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale("vi", "VN")).format(java.util.Date())),
+                        "snapshotImg" to JsonPrimitive(image), "overallComment" to JsonPrimitive(graded.str("overallComment")))))
+                    grade = graded
                         // Never a pass or EXP for an ungraded drawing.
                         ?: JsonObject(mapOf("score" to JsonPrimitive(0), "overallComment" to JsonPrimitive("Chưa chấm được bài này (lỗi kết nối). Hãy thử gửi lại — bạn chưa được tính điểm hay EXP.")))
                     grade.int("xpEarned")?.takeIf { it > 0 }?.let { profile.earnXp(minOf(it, 50)) }
@@ -157,6 +168,27 @@ fun HandwritingScreen(modifier: Modifier) {
                 g.int("xpEarned")?.takeIf { it > 0 }?.let { Text("+$it EXP", color = Poko.success, fontWeight = FontWeight.Bold) }
             }
         }
+        Section("Lịch sử (${history.size})") {
+            if (history.isEmpty()) {
+                Text("Chưa có bài tập nào được chấm điểm", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Nhấn \"Chấm điểm AI\" để lưu kết quả nhé!", color = Poko.muted, fontSize = 12.sp)
+            } else {
+                TextButton({ history = HwHistory.clear(context) }) { Text("Xóa lịch sử", color = Poko.error, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                history.forEach { h ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val img = remember(h.str("id")) { runCatching { Base64.decode(h.str("snapshotImg").substringAfter(","), Base64.DEFAULT) }.getOrNull() }
+                        coil3.compose.AsyncImage(img, "Chữ viết tay", Modifier.size(72.dp, 46.dp).background(Color.White, RoundedCornerShape(8.dp)))
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text(h.str("exerciseTitle"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                            Text("Đáp án: ${h.str("expectedAnswer")} · AI đọc: ${h.str("transcription")}", fontSize = 12.sp, style = TextStyle(localeList = JaLocale))
+                            Text(h.str("dateStr"), color = Poko.muted, fontSize = 11.sp)
+                        }
+                        val sc = h.int("score") ?: 0
+                        Text("$sc / 100", fontWeight = FontWeight.Black, fontSize = 12.sp, color = if (sc >= 85) Poko.success else Poko.accent)
+                    }
+                }
+            }
+        }
         Section("Đề mới bằng AI") {
             OutlinedTextField(topic, { topic = it }, placeholder = { Text("Chủ đề (không bắt buộc), vd: gia đình") }, singleLine = true,
                 shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
@@ -175,4 +207,14 @@ fun HandwritingScreen(modifier: Modifier) {
             if (generated != null) TextButton({ generated = null }) { Text("Về đề mặc định") }
         }
     }
+}
+
+/** Graded drawings, newest first, max 30, in a file (snapshots are too big for prefs). */
+internal object HwHistory {
+    private fun file(c: android.content.Context) = java.io.File(c.filesDir, "handwriting_history.json")
+    fun all(c: android.content.Context): List<JsonObject> =
+        runCatching { Json.parseToJsonElement(file(c).readText()).arr().mapNotNull { it.obj() } }.getOrDefault(emptyList())
+    fun add(c: android.content.Context, item: JsonObject): List<JsonObject> =
+        (listOf(item) + all(c)).take(30).also { l -> runCatching { file(c).writeText(kotlinx.serialization.json.JsonArray(l).toString()) } }
+    fun clear(c: android.content.Context): List<JsonObject> { file(c).delete(); return emptyList() }
 }

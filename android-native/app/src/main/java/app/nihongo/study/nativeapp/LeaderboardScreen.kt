@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
@@ -49,6 +50,37 @@ private val TABS = listOf("week" to "Tuần", "month" to "Tháng", "total" to "T
 private val MEDAL = listOf("🥇", "🥈", "🥉")
 private fun fmt(n: Int) = NumberFormat.getInstance(Locale("vi", "VN")).format(n)
 
+/** Web's rewardLine. */
+internal fun rewardLine(tab: String) = if (tab == "week" || tab == "month")
+    "Top 1-3 cuối ${if (tab == "week") "tuần" else "tháng"} nhận khung avatar vàng/bạc/đồng${if (tab == "month") " có viền sáng" else ""} và huy hiệu, giữ mãi"
+    else "Top 1-3 có huy hiệu vàng, bạc, đồng"
+
+/** Web's countdown. */
+internal fun countdown(endsAt: String, now: Long = System.currentTimeMillis()): String {
+    val ms = (Srs.parseIso(endsAt) ?: return "") - now
+    if (ms <= 0) return "đang chốt kết quả"
+    val h = ms / 3_600_000
+    return if (h >= 24) "còn ${h / 24} ngày ${h % 24} giờ" else "còn $h giờ ${(ms % 3_600_000) / 60_000} phút"
+}
+
+/** Web's reward banner text (data/leaderboard.ts periodLabel, badgeLabel; shop frame names). */
+internal fun rewardText(r: JsonObject): Pair<String, String> {
+    val rank = r.int("rank") ?: 0
+    val kind = r.str("kind"); val period = r.str("period")
+    val (y, rest) = period.split("-").let { it[0] to it.getOrElse(1) { "" } }
+    val label = if (kind == "week") "tuần ${rest.removePrefix("W").toIntOrNull() ?: 0}/$y" else "tháng ${rest.toIntOrNull() ?: 0}/$y"
+    val title = "Chúc mừng! Bạn đạt hạng $rank ${if (kind == "week") "tuần" else "tháng"} $period."
+    val frame = r.str("frame")
+    val rankTitle = listOf("Quán quân", "Á quân", "Hạng 3").getOrElse(rank - 1) { "Hạng $rank" }
+    val body = when {
+        frame.isNotEmpty() -> "Bạn nhận khung avatar $rankTitle ${if (frame.startsWith("frame_week")) "tuần" else "tháng"} và huy hiệu " +
+            "${MEDAL.getOrElse(rank - 1) { "🏅" }} $rankTitle $label (xem ở trang Cá nhân)."
+        (r.int("points") ?: 0) > 0 -> "Đã cộng ${fmt(r.int("points")!!)} EXP vào tài khoản."
+        else -> "Đã cộng ${r.int("vipDays") ?: 0} ngày VIP."
+    }
+    return title to body
+}
+
 /** Web's lastSeenText. */
 internal fun lastSeen(iso: String, now: Long = System.currentTimeMillis()): String {
     val t = Srs.parseIso(iso) ?: return "chưa rõ"
@@ -77,8 +109,20 @@ fun LeaderboardScreen(modifier: Modifier) {
             items(TABS) { (k, label) -> FilterChip(tab == k, { tab = k }, { Text(label) },
                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f))) }
         }
-        Board(data, tab, profile.user.str("uid"), Modifier.weight(1f))
+        Text(rewardLine(tab) + (data?.str("endsAt")?.takeIf { it.isNotEmpty() }?.let { " · " + countdown(it) } ?: ""),
+            color = Poko.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp))
         val me = data?.get("me").obj()
+        var seen by remember { mutableStateOf(false) }
+        val reward = me?.get("reward").obj()?.takeIf { !seen && (it["seen"] as? JsonPrimitive)?.booleanOrNull != true }
+        if (reward != null) Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x1AFACC15))
+            .border(1.dp, Color(0x66FACC15), RoundedCornerShape(16.dp)).padding(14.dp), verticalAlignment = Alignment.Top) {
+            Text("🎁", fontSize = 22.sp, modifier = Modifier.padding(end = 10.dp))
+            Column(Modifier.weight(1f)) { rewardText(reward).let { (title, body) ->
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(body, color = Poko.muted, fontSize = 14.sp) } }
+            TextButton({ seen = true; scope.launch { runCatching { api.post("/api/leaderboard/reward-seen", "{}") } } },
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(containerColor = Poko.accent, contentColor = Poko.onBrand)) { Text("Tuyệt!", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        }
+        Board(data, tab, profile.user.str("uid"), Modifier.weight(1f))
         if (me != null) Row(Modifier.fillMaxWidth().background(Poko.card).padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
             val hidden = (me["hidden"] as? JsonPrimitive)?.booleanOrNull == true
             Text(if (hidden) "Bạn đang ẩn khỏi bảng xếp hạng (không nhận thưởng top)."

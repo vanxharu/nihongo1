@@ -64,3 +64,14 @@ class ExamSrsTest {
         assertTrue(m.isEmpty())
     }
 }
+
+class LeaderboardRewardTest {
+    @org.junit.Test fun webTexts() {
+        val r = kotlinx.serialization.json.Json.parseToJsonElement("""{"kind":"week","period":"2026-W50","rank":1,"frame":"frame_week_1"}""") as kotlinx.serialization.json.JsonObject
+        val (t, b) = rewardText(r)
+        org.junit.Assert.assertEquals("Chúc mừng! Bạn đạt hạng 1 tuần 2026-W50.", t)
+        org.junit.Assert.assertEquals("Bạn nhận khung avatar Quán quân tuần và huy hiệu 🥇 Quán quân tuần 50/2026 (xem ở trang Cá nhân).", b)
+        org.junit.Assert.assertEquals("còn 1 ngày 2 giờ", countdown("2026-01-02T02:00:00.000Z", Srs.parseIso("2026-01-01T00:00:00.000Z")!!))
+        org.junit.Assert.assertEquals("đang chốt kết quả", countdown("2026-01-01T00:00:00.000Z", Srs.parseIso("2026-01-01T00:00:01.000Z")!!))
+    }
+}
