@@ -237,6 +237,7 @@ internal fun DictationLesson(lesson: DLesson, modifier: Modifier, onDone: (Int, 
         val pct = if (all.isEmpty()) 100 else Math.round(clean * 100f / all.size)
         val amount = when (ratio) { "1" -> 30; "0.8" -> 25; else -> 20 }
         finished = pct to profile.earnOnce("dictation:${lesson.id}:$ratio", amount)
+        Sfx.play(true)
         onDone(pct, ratio)
     }
     fun advance() {
@@ -256,7 +257,8 @@ internal fun DictationLesson(lesson: DLesson, modifier: Modifier, onDone: (Int, 
             val c = lesson.lines[current].chunks[idx]
             blanks[k] = if (Kana.isCorrect(b.value, c.text, c.reading)) b.copy(status = "ok") else { wrong++; b.copy(status = "bad", missed = true) }
         }
-        if (wrong == 0 && empty == 0) advance()
+        if (wrong > 0) Sfx.play(false)
+        if (wrong == 0 && empty == 0) { if (hidden[current].isNotEmpty()) Sfx.play(true); advance() }
     }
     fun reveal() = hidden[current].forEach { idx ->
         val k = key(current, idx); val b = get(k)

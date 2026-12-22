@@ -35,6 +35,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import kotlinx.serialization.json.JsonObject
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
@@ -134,13 +138,128 @@ fun TheoryScreen(part: String, onPart: (String) -> Unit, speech: Speech, modifie
     }
 }
 
-/** Cá nhân: the account page, with Thành tựu and Bảng xếp hạng one tap away (the web's Cá nhân tab). */
+/** Web's player level (utils/xpSystem.ts getPlayerLevelInfo): level, title, xp of next level, percent. */
+internal data class LevelInfo(val level: Int, val title: String, val next: Int, val percent: Int)
+internal fun levelInfo(xp: Int): LevelInfo {
+    val safe = maxOf(0, xp); val level = playerLevel(safe)
+    fun need(l: Int) = 50 * (l - 1) * (l - 1) + 50 * (l - 1)
+    val start = need(level); val next = need(level + 1)
+    val title = when { level >= 36 -> "🌌 Huyền Thoại JLPT"; level >= 26 -> "👑 Bậc Thầy N1"; level >= 19 -> "⚡ Chinh Phục N2"
+        level >= 13 -> "🚀 Bứt Phá N3"; level >= 8 -> "🎯 Cao Thủ N5-N4"; level >= 4 -> "📘 Học Viên Chuyên Cần"; else -> "🌱 Tập Sự Tiếng Nhật" }
+    return LevelInfo(level, title, next, minOf(100, Math.round((safe - start) * 100f / maxOf(1, next - start))))
+}
+
+/** Cá nhân, in the order of the web's MobileProfileView: identity, EXP, streak, badges, achievements, settings, danger zone. */
 @Composable
-fun PersonalScreen(modifier: Modifier, open: (String) -> Unit) = Column(modifier.fillMaxSize()) {
-    Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("achievements" to "🏆 Thành tựu", "leaderboard" to "🥇 Xếp hạng", "upgrade" to "👑 VIP").forEach { (id, label) ->
-            androidx.compose.material3.OutlinedButton({ open(id) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(label, fontSize = 13.sp, maxLines = 1) }
+fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> Unit = {}) {
+    val profile = LocalProfile.current
+    val u = profile.user
+    val info = levelInfo(profile.xp)
+    val items = rememberData(null, "data/achievements.json") { e: kotlinx.serialization.json.JsonElement -> e.arr().mapNotNull { it.obj() } }.orEmpty()
+    val metrics = achievementMetrics(profile)
+    val unlocked = profile.list("unlockedBadges").mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.toSet()
+    val earned = items.filter { it.str("id") in unlocked || (metrics[it.str("metric")] ?: 0) >= (it.int("threshold") ?: 0) }.map { it.str("id") }.toSet()
+    var sound by remember { mutableStateOf(Sfx.enabled) }
+    var sure by remember { mutableStateOf(false) }
+    @Composable fun Block(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(20.dp)).padding(16.dp), content = content)
+    @Composable fun Heading(title: String, sub: String? = null, action: String? = null, onAction: () -> Unit = {}) = Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            if (sub != null) Text(sub, color = Poko.muted, fontSize = 13.sp)
         }
+        if (action != null) TextButton(onAction) { Text("$action ›", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
     }
-    AccountScreen(Modifier.weight(1f))
+    @Composable fun SettingRow(icon: String, title: String, sub: String, onClick: (() -> Unit)?, trailing: @Composable () -> Unit = { Text("›", color = Poko.muted, fontSize = 18.sp) }) =
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Poko.soft), contentAlignment = Alignment.Center) { Text(icon, fontSize = 18.sp) }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp); Text(sub, color = Poko.muted, fontSize = 12.sp) }
+            trailing()
+        }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text("GÓC HỌC TẬP CỦA BẠN", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+            Text("Cá nhân", fontWeight = FontWeight.Black, fontSize = 28.sp)
+            Text("Nhìn lại hành trình, giữ nhịp học theo cách của bạn.", color = Poko.muted, fontSize = 14.sp)
+        }
+        item { Block {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Avatar(u.str("avatar"), 60)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("HỒ SƠ HỌC VIÊN", color = Poko.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(profile.name.ifEmpty { "Bạn học tiếng Nhật" }, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
+                    Text("Mục tiêu ${if (u.str("studyTrack") == "business") "Công sở" else "JLPT " + u.str("targetLevel").ifEmpty { "N5" }} · Cấp ${info.level}", color = Poko.muted, fontSize = 13.sp)
+                    Text("¥ ${profile.coins}", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+            TextButton({ open("profile") }) { Text("Sửa hồ sơ ›", color = Poko.accent, fontWeight = FontWeight.Bold) }
+        } }
+        item { Block {
+            Heading("Hành trình EXP")
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("%,d".format(profile.xp).replace(',', '.'), fontWeight = FontWeight.Black, fontSize = 30.sp)
+                Text(" EXP", color = Poko.muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 5.dp))
+            }
+            Text(info.title, fontSize = 14.sp)
+            androidx.compose.material3.LinearProgressIndicator({ info.percent / 100f }, Modifier.fillMaxWidth().padding(vertical = 8.dp).height(8.dp).clip(RoundedCornerShape(8.dp)),
+                color = Poko.brand, trackColor = Poko.soft, drawStopIndicator = {})
+            Row { Text("Cấp ${info.level}", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text("Còn ${"%,d".format(maxOf(0, info.next - profile.xp)).replace(',', '.')} EXP đến cấp ${info.level + 1}", color = Poko.muted, fontSize = 12.sp) }
+            TextButton({ open("achievements") }) { Text("Xem tiến độ học ›", color = Poko.accent, fontWeight = FontWeight.Bold) }
+        } }
+        item { Block {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🔥", fontSize = 28.sp)
+                Text("${profile.streak}", fontWeight = FontWeight.Black, fontSize = 30.sp, modifier = Modifier.padding(start = 8.dp))
+                Text(" ngày liên tiếp", color = Poko.muted, fontSize = 14.sp)
+            }
+            Text(if (profile.streak > 0) "Một chút mỗi ngày, kiến thức ở lại lâu hơn." else "Bắt đầu một bài học để tạo chuỗi ngày của bạn.", fontSize = 14.sp)
+            Text("✓ ${profile.list("studyDays").distinct().size} ngày đã học", color = Poko.success, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+        } }
+        item { Block {
+            val rank = profile.list("rankBadges").mapNotNull { it.obj() }.filter { (it.str("kind") == "week" || it.str("kind") == "month") && (it.int("rank") ?: 0) in 1..3 }.reversed()
+            Heading("Huy hiệu bảng xếp hạng",
+                if (rank.isNotEmpty()) "${rank.size} huy hiệu · mỗi lần vào top 1-3 tuần hoặc tháng còn được tặng khung avatar riêng" else "Vào top 1-3 tuần hoặc tháng để nhận huy hiệu và khung avatar riêng",
+                if (rank.isEmpty()) "Xem bảng xếp hạng" else null) { open("leaderboard") }
+            rank.forEach { b -> Text(rewardBadgeLabel(b), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp)) }
+        } }
+        item { Block {
+            Heading("Thành tích của bạn", "${earned.size} / ${items.size} huy hiệu đã mở khóa", "Xem tất cả") { open("achievements") }
+            items.sortedByDescending { it.str("id") in earned }.take(4).forEach { a ->
+                Row(Modifier.fillMaxWidth().clickable { open("achievements") }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (a.str("id") in earned) "🏅" else "🔒", fontSize = 20.sp)
+                    Text(a.str("title"), fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+                    Text(if (a.str("id") in earned) "Đã mở khóa" else "Đang chờ bạn", color = Poko.muted, fontSize = 12.sp)
+                }
+            }
+        } }
+        item { Block {
+            Heading("Thiết lập học tập")
+            SettingRow("🔖", "Sổ tay của tôi", "Từ đã lưu và bộ từ tự tạo", { open("notebook") })
+            SettingRow(if (sound) "🔊" else "🔇", "Âm thanh học tập", "Âm phản hồi đúng/sai và phần thưởng", { sound = !sound; Sfx.enabled = sound }) {
+                androidx.compose.material3.Switch(sound, { sound = it; Sfx.enabled = it }, Modifier.semantics { contentDescription = "Âm thanh học tập" })
+            }
+            SettingRow("👤", "Tài khoản đã kết nối", u.str("email").ifEmpty { "Đã đăng nhập" }, { open("profile") })
+            SettingRow("🏆", "Bảng xếp hạng", "Top tuần · tháng · streak", { open("leaderboard") })
+            SettingRow("👑", "Nâng cấp VIP", "Gói VIP, mã giảm giá", { open("upgrade") })
+            if (u.str("role") == "admin") SettingRow("🛡", "Quản trị", "Quản lý nội dung và học viên", { open("admin") })
+        } }
+        item { Block {
+            Text("Vùng nguy hiểm", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Poko.error)
+            Text("Các thao tác này tách riêng khỏi phần học và cần xác nhận.", color = Poko.muted, fontSize = 13.sp)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton({ if (sure) onSignOut() else sure = true }) { Text(if (sure) "Đăng xuất thật?" else "Đăng xuất", color = Poko.error) }
+                androidx.compose.material3.Button({ open("profile") }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.error)) { Text("Đặt lại toàn bộ tiến độ") }
+            }
+        } }
+    }
+}
+
+/** Web's badgeIcon + badgeLabel. */
+internal fun rewardBadgeLabel(b: JsonObject): String {
+    val rank = b.int("rank") ?: 0
+    val (y, rest) = b.str("period").split("-").let { it[0] to it.getOrElse(1) { "" } }
+    val period = if (b.str("kind") == "week") "tuần ${rest.removePrefix("W").toIntOrNull() ?: 0}/$y" else "tháng ${rest.toIntOrNull() ?: 0}/$y"
+    return "${listOf("🥇", "🥈", "🥉").getOrElse(rank - 1) { "🏅" }} ${listOf("Quán quân", "Á quân", "Hạng 3").getOrElse(rank - 1) { "Hạng $rank" }} $period"
 }

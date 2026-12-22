@@ -1,0 +1,57 @@
+package app.nihongo.study.nativeapp
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import kotlin.math.PI
+import kotlin.math.sin
+
+/**
+ * The web's answer sounds (utils/audio.ts): a rising three-note chime when right, a soft falling pair when wrong.
+ * Same notes, lengths and volumes, synthesized once and played with AudioTrack. Off with "Âm thanh học tập".
+ */
+object Sfx {
+    private const val RATE = 22050
+    private var prefs: android.content.SharedPreferences? = null
+    private val right by lazy { notes(listOf(Triple(659.25, 0.0, 0.09), Triple(880.0, 0.075, 0.09), Triple(1108.73, 0.15, 0.09)), 0.23) }
+    private val wrong by lazy { notes(listOf(Triple(440.0, 0.0, 0.075), Triple(349.23, 0.11, 0.065)), listOf(0.18, 0.22)) }
+
+    fun init(context: Context) { prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
+    /** Web default: on (jlpt_sound_enabled !== 'false'). */
+    var enabled: Boolean
+        get() = prefs?.getBoolean("sound", true) ?: false
+        set(v) { prefs?.edit()?.putBoolean("sound", v)?.apply() }
+
+    fun play(correct: Boolean) {
+        if (!enabled) return
+        val pcm = if (correct) right else wrong
+        Thread {
+            runCatching {
+                val t = AudioTrack.Builder()
+                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build()
+                t.write(pcm, 0, pcm.size); t.play()
+                Thread.sleep(pcm.size * 1000L / RATE + 50); t.release()
+            }
+        }.start()
+    }
+
+    private fun notes(n: List<Triple<Double, Double, Double>>, duration: Double) = notes(n, n.map { duration })
+
+    /** Sine notes (frequency, start s, volume) with a 12 ms rise and an exponential fall, like playFeedbackNote. */
+    internal fun notes(n: List<Triple<Double, Double, Double>>, durations: List<Double>): ShortArray {
+        val end = n.indices.maxOf { n[it].second + durations[it] }
+        val out = DoubleArray((end * RATE).toInt() + 1)
+        n.forEachIndexed { k, (f, start, vol) ->
+            val d = durations[k]; val s0 = (start * RATE).toInt()
+            for (i in 0 until (d * RATE).toInt()) {
+                val t = i.toDouble() / RATE
+                val g = if (t < 0.012) vol * t / 0.012 else vol * Math.pow(0.0001 / vol, (t - 0.012) / (d - 0.032)).coerceAtMost(1.0)
+                if (s0 + i < out.size) out[s0 + i] += g * sin(2 * PI * f * t)
+            }
+        }
+        return ShortArray(out.size) { (out[it].coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort() }
+    }
+}

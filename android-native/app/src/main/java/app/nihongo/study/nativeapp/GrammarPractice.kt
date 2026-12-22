@@ -139,6 +139,7 @@ internal fun TranslateItem(g: Grammar, n: Int, q: JsonObject, toJa: Boolean) {
                 val ok = if (toJa) jaMatches(text, q.strs("acceptedAnswers")) else viMatches(text, q.str("vietnamese"))
                 if (result == null && ok) profile.earnXp(15)
                 if (result == null) record(ok)
+                Sfx.play(ok)
                 result = ok
             }, enabled = text.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Kiểm tra") }
             OutlinedButton({
@@ -150,6 +151,7 @@ internal fun TranslateItem(g: Grammar, n: Int, q: JsonObject, toJa: Boolean) {
                     val a = ai!!
                     val pass = a.str("isCorrect").let { if (it.isNotEmpty()) it == "true" else (a.str("score").toDoubleOrNull() ?: 0.0) >= 60 || a.str("isNatural") == "true" }
                     if (pass && result != true) profile.earnXp(20)
+                    Sfx.play(pass)
                     result = pass
                     aiBusy = false
                 }
@@ -208,6 +210,7 @@ internal fun OrderItem(g: Grammar, n: Int, q: JsonObject) {
                     if (ok) profile.earnXp(20)
                     profile.setStatus("grammarStatus", g.id, grammarAttempt(profile.map("grammarStatus")[g.id].obj(), g.id, ok))
                 }
+                Sfx.play(ok)
                 result = ok
             }, enabled = slots.size == options.size, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Kiểm tra") }
             TextButton({ slots.clear(); result = null }) { Text("Làm lại") }

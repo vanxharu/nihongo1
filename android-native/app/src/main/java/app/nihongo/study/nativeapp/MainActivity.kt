@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent)
         val app = applicationContext
+        Sfx.init(app)
         Thread { DailyWord.ensureScheduled(app) }.start()
         // Reminders are on by default, but Android 13+ shows none until allowed: ask once, on the first start.
         val ui = getSharedPreferences("ui", MODE_PRIVATE)
@@ -144,7 +145,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
             Tab.Home -> HomeScreen(session, speech, m, openVocab = { tab = Tab.Theory; theory = "vocab" }, onSignOut = onSignOut,
                 openWord = { openWord.value = it }, open = open, go = go)
             Tab.Theory -> TheoryScreen(theory, { theory = it }, speech, m, openWord.value) { openWord.value = null }
-            Tab.Personal -> PersonalScreen(m, open)
+            Tab.Personal -> PersonalScreen(m, open, onSignOut)
             Tab.Menu -> MenuScreen(m, open, onSignOut)
         }
     }

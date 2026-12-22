@@ -75,3 +75,15 @@ class LeaderboardRewardTest {
         org.junit.Assert.assertEquals("đang chốt kết quả", countdown("2026-01-01T00:00:00.000Z", Srs.parseIso("2026-01-01T00:00:01.000Z")!!))
     }
 }
+
+class LevelInfoTest {
+    @org.junit.Test fun matchesWebXpSystem() {
+        org.junit.Assert.assertEquals(LevelInfo(1, "🌱 Tập Sự Tiếng Nhật", 100, 0), levelInfo(0))
+        org.junit.Assert.assertEquals(6, levelInfo(1563).level)
+        org.junit.Assert.assertEquals(2100, levelInfo(1563).next) // 50*6*6+50*6
+        org.junit.Assert.assertEquals("📘 Học Viên Chuyên Cần", levelInfo(1563).title)
+        org.junit.Assert.assertEquals("🥈 Á quân tháng 12/2026", rewardBadgeLabel(kotlinx.serialization.json.Json.parseToJsonElement("""{"kind":"month","period":"2026-12","rank":2}""") as kotlinx.serialization.json.JsonObject))
+        val pcm = Sfx.notes(listOf(Triple(440.0, 0.0, 0.075), Triple(349.23, 0.11, 0.065)), listOf(0.18, 0.22))
+        org.junit.Assert.assertEquals((0.33 * 22050).toInt() + 1, pcm.size)
+    }
+}

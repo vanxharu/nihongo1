@@ -37,5 +37,7 @@ class DarkTest {
     @Test fun menuLight() = paparazzi.snapshot { App(false) { MenuScreen(Modifier, {}, {}) } }
     @Test fun flashcardDark() = paparazzi.snapshot { App(true) { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "flashcard") } }
     @Test fun quizDark() = paparazzi.snapshot { App(true) { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "quiz") } }
+    @Test fun personalDark() = paparazzi.snapshot { App(true) { PersonalScreen(Modifier, {}) } }
+    @Test fun personalLight() = paparazzi.snapshot { App(false) { PersonalScreen(Modifier, {}) } }
     @Test fun loginDark() = paparazzi.snapshot { App(true) { LoginScreen(Session(LocalContext.current)) {} } }
 }

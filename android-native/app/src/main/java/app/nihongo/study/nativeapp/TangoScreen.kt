@@ -294,6 +294,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
     }
     /** SM-2 review like the web, plus the per-question EXP (once per question per day). */
     val answer: (Boolean, String) -> Unit = { correct, key ->
+        Sfx.play(correct)
         profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, correct))
         if (correct) { inRow++; profile.earnOnce("answer:$key", 10 + if (inRow % 5 == 0) 5 else 0) } else inRow = 0
     }
@@ -688,7 +689,7 @@ private fun BuildSentence(w: Word, speech: Speech, onResult: (Boolean) -> Unit, 
                             picked = picked + i
                             if (picked.size == chips.size) {
                                 val ok = bare(picked.joinToString("") { chips[it] }) == bare(w.example)
-                                result = ok; onResult(ok)
+                                result = ok; Sfx.play(ok); onResult(ok)
                             }
                         }.padding(horizontal = 12.dp, vertical = 10.dp))
             }

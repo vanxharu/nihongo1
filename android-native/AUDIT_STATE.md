@@ -9,3 +9,5 @@
 - assembleRelease, testReleaseUnitTest, lintRelease: đạt (38b5210).
 
 ## Nhật ký vòng
+- 22:16–23:05 Vòng 1: theme màu web sáng/tối + nút đổi, font Plus Jakarta Sans; thay màu gõ cứng bằng token; Xếp hạng (dòng thưởng, đếm ngược, băng rôn phần thưởng); Luyện viết (lịch sử 30 bài); âm thanh đúng/sai như web (Tango, Ngữ pháp, Nghe chép) + công tắc "Âm thanh học tập"; trang Cá nhân theo MobileProfileView.
+- Việc tiếp theo: vòng 2 so từng màn hình (Trang chủ, Lý thuyết, Menu) với web, thử nút.
