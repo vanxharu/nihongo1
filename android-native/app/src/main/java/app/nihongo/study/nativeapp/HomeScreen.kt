@@ -112,19 +112,19 @@ internal fun studyLog(p: JsonObject, list: (String) -> List<kotlinx.serializatio
     fun day(s: String) = if (Regex("""^\d{4}-\d{2}-\d{2}$""").matches(s)) isoMs("${s}T12:00:00+07:00") else isoMs(s)
     val out = mutableListOf<LogItem>()
     for (t in list("dailyTestResults").mapNotNull { it.obj() }) {
-        val d = t.str("date").ifEmpty { continue }
+        val d = t.str("date"); if (d.isEmpty()) continue
         val full = t.str("fullExam") == "true"
         out += LogItem(day(d), if (full) "📝" else "✅",
             "${if (full) "Thi thử" else "Bài kiểm tra"}${t.str("level").let { if (it.isEmpty()) "" else " $it" }}: ${t.str("score")}/${t.str("total")} câu đúng", null)
     }
     val history = (p["shadowingStats"] as? JsonObject).let { it?.get("history").arr() }
     for (h in history.mapNotNull { it.obj() }) {
-        val at = h.str("timestamp").ifEmpty { continue }
+        val at = h.str("timestamp"); if (at.isEmpty()) continue
         out += LogItem(isoMs(at), "🎧", "Shadowing \"${h.str("trackTitle")}\": ${h.str("score").toDoubleOrNull()?.let { Math.round(it) } ?: 0} điểm", "/shadowing")
     }
     val words = linkedMapOf<String, MutableList<String>>()
     for (w in (list("myWords") + list("savedWords")).mapNotNull { it.obj() }) {
-        val d = w.str("dateAdded").take(10).ifEmpty { continue }
+        val d = w.str("dateAdded").take(10); if (d.isEmpty()) continue
         val l = words.getOrPut(d) { mutableListOf() }
         if (w.str("kanji") !in l) l += w.str("kanji")
     }
@@ -221,7 +221,7 @@ private val WRONG = Color(0xFFDC2626)
 
 /** "Poko đố hôm nay": one question for everyone each (VN) day; after answering, the share each option got. */
 @Composable
-private fun DailyQuiz(all: List<JsonObject>) {
+internal fun DailyQuiz(all: List<JsonObject>) {
     if (all.isEmpty()) return
     val api = LocalApi.current
     val profile = LocalProfile.current
@@ -317,7 +317,7 @@ private fun DailyQuiz(all: List<JsonObject>) {
 
 /** "Câu nói hay mỗi ngày": a kotowaza with furigana, its literal meaning and sense. */
 @Composable
-private fun DailyKotowaza(all: List<JsonObject>, speech: Speech) {
+internal fun DailyKotowaza(all: List<JsonObject>, speech: Speech) {
     if (all.isEmpty()) return
     val k = all[kotowazaIndex(Profile.vnDate(), all.size)]
     val parts = rubyParts(k["parts"])
@@ -446,7 +446,7 @@ private fun CommunityLog() {
 private val KIND = mapOf("new" to ("Mới" to Color(0xFFE5383B)), "better" to ("Cải tiến" to Color(0xFF262A4F)), "fix" to ("Sửa lỗi" to Color(0xFF2A9D8F)))
 
 @Composable
-private fun UpdateLog(all: List<JsonObject>, go: (String) -> Unit) {
+internal fun UpdateLog(all: List<JsonObject>, go: (String) -> Unit) {
     if (all.isEmpty()) return
     var shown by remember { mutableIntStateOf(6) }
     HomeCard("🚀 Cập nhật mới") {

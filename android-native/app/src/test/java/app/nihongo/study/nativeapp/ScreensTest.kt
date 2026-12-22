@@ -9,6 +9,7 @@ import app.cash.paparazzi.Paparazzi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -34,7 +35,18 @@ class ScreensTest {
     }
 
     @Test fun login() = paparazzi.snapshot { PokoTheme { LoginScreen(Session(LocalContext.current)) {} } }
-    @Test fun more() = paparazzi.snapshot { App { MoreScreen(Modifier) } }
+    @Test fun home() = paparazzi.snapshot { App { HomeScreen(Session(LocalContext.current), Speech(LocalContext.current), Modifier, {}, {}) } }
+    @Test fun homeBlocks() {
+        val h = json("data/home.json") as JsonObject
+        val post = Json.parseToJsonElement("""{"id":"a","title":"Ra mắt app Android mới","body":"Chào cả nhà!\n\n- **Nhanh hơn** gấp đôi\n- Học offline\n\nTải tại https://nihongojlpt.vercel.app","kicker":"TÍNH NĂNG MỚI","tone":"red","pinned":true,"createdAt":0,"reactions":{"like":12,"love":3},"myReaction":"love","commentCount":2,"linkUrl":"/tango","linkLabel":"Học ngay"}""").jsonObject
+        paparazzi.snapshot { App { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            DailyQuiz(h["quiz"]!!.jsonArray.map { it.jsonObject })
+            DailyKotowaza(h["kotowaza"]!!.jsonArray.map { it.jsonObject }, Speech(LocalContext.current))
+            AnnouncementPost(post, true, {}, null, {}) {}
+            UpdateLog(h["changelog"]!!.jsonArray.map { it.jsonObject }.take(3)) {}
+        } } }
+    }
+    @Test fun more() = paparazzi.snapshot { App { MenuScreen(Modifier, {}, {}) } }
     @Test fun vocabList() = paparazzi.snapshot { App { WordDeck(words, listOf("N5", "N4", "N3"), { it }, Speech(LocalContext.current), Modifier) } }
 
     @Test fun grammarDetail() {

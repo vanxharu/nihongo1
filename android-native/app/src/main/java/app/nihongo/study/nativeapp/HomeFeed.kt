@@ -174,7 +174,7 @@ internal fun AnnouncementFeed(go: (String) -> Unit, focus: Pair<String, String>?
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AnnouncementPost(a: JsonObject, commentsEnabled: Boolean, open: (String) -> Unit, focusComment: String?, onFocused: () -> Unit, onChange: (JsonObject) -> Unit) {
+internal fun AnnouncementPost(a: JsonObject, commentsEnabled: Boolean, open: (String) -> Unit, focusComment: String?, onFocused: () -> Unit, onChange: (JsonObject) -> Unit) {
     val api = LocalApi.current
     val toast = rememberToast()
     val scope = rememberCoroutineScope()

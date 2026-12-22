@@ -102,6 +102,16 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     val profile = remember { Profile(context.applicationContext, api).also { it.refresh() } }
     DisposableEffect(Unit) { onDispose { speech.close(); profile.close() } }
     val open: (String) -> Unit = { section = it }
+    // A web path from an announcement, the study log or the update log.
+    val go: (String) -> Unit = { path ->
+        val t = pathTarget(path)
+        when {
+            t == null -> {}
+            t.startsWith("tab:") -> { tab = Tab.valueOf(t.removePrefix("tab:")); section = null }
+            t.startsWith("theory:") -> { tab = Tab.Theory; theory = t.removePrefix("theory:"); section = null }
+            else -> section = t
+        }
+    }
     CompositionLocalProvider(LocalApi provides api, LocalSpeech provides speech, LocalProfile provides profile) {
     Scaffold(
         bottomBar = {
@@ -132,7 +142,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
         when (tab) {
             Tab.Shadowing -> ShadowingScreen(m)
             Tab.Home -> HomeScreen(session, speech, m, openVocab = { tab = Tab.Theory; theory = "vocab" }, onSignOut = onSignOut,
-                openWord = { openWord.value = it }, open = open)
+                openWord = { openWord.value = it }, open = open, go = go)
             Tab.Theory -> TheoryScreen(theory, { theory = it }, speech, m, openWord.value) { openWord.value = null }
             Tab.Personal -> PersonalScreen(m, open)
             Tab.Menu -> MenuScreen(m, open, onSignOut)
