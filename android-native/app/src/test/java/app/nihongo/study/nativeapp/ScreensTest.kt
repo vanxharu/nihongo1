@@ -112,7 +112,7 @@ class ScreensTest {
         val words = Json.parseToJsonElement("""[
           {"id":"a","kanji":"約束","furigana":"やくそく","hanViet":"ƯỚC THÚC","meaning":"Lời hứa; Cuộc hẹn","example":"友達と約束があります。","exampleMeaning":"Tôi có hẹn với bạn.","level":"N4","notebookId":"default_fav","mastered":false},
           {"id":"b","kanji":"日本語","furigana":"にほんご","meaning":"Tiếng Nhật","level":"N5","notebookId":"default_news","mastered":true}]""").jsonArray.map { it as JsonObject }
-        paparazzi.snapshot { App { NotebookList(words, Modifier, {}, {}) } }
+        paparazzi.snapshot { App { NotebookManager(words, Modifier) } }
     }
 
     @Test fun translateGrade() {
