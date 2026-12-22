@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -79,12 +80,12 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Bottom tabs, as on the web's phone layout: Shadowing · Trang chủ · Lý thuyết · Cá nhân · Menu. */
-enum class Tab(val label: String, val icon: String) {
-    Shadowing("Shadowing", "影"),
-    Home("Trang chủ", "家"),
-    Theory("Lý thuyết", "文"),
-    Personal("Cá nhân", "人"),
-    Menu("Menu", "☰"),
+enum class Tab(val label: String, val icon: () -> androidx.compose.ui.graphics.vector.ImageVector) {
+    Shadowing("Shadowing", { Lucide.Volume2 }),
+    Home("Trang chủ", { Lucide.Home }),
+    Theory("Lý thuyết", { Lucide.BookOpen }),
+    Personal("Cá nhân", { Lucide.User }),
+    Menu("Menu", { Lucide.Menu }),
 }
 
 @Composable
@@ -120,9 +121,10 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t && section == null, onClick = { tab = t; section = null },
-                        icon = { Text(t.icon, fontSize = 20.sp, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale)) },
+                        icon = { androidx.compose.material3.Icon(t.icon(), null, Modifier.size(22.dp)) },
                         label = { Text(t.label, fontSize = 11.sp, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = Poko.brand.copy(alpha = 0.18f)),
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = Poko.tint, selectedIconColor = Poko.brand, selectedTextColor = Poko.brand,
+                            unselectedIconColor = Poko.muted, unselectedTextColor = Poko.muted),
                     )
                 }
             }
