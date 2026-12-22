@@ -41,6 +41,11 @@ class ScreensTest {
         paparazzi.snapshot { App { GrammarDetail(g, ai["g_88"] as JsonObject, Modifier) } }
     }
 
+    @Test fun examReading() {
+        val exam = parseExams(json("data/exams.json")).first()
+        paparazzi.snapshot { App { ExamPlayer(exam, "dokkai", false, Modifier) {} } }
+    }
+
     @Test fun keigoConfusions() = paparazzi.snapshot { App { KeigoTheory("nham", json("data/keigo.json") as JsonObject, true) } }
     @Test fun keigoVerbs() = paparazzi.snapshot { App { KeigoTheory("bang", json("data/keigo.json") as JsonObject, true) } }
 }

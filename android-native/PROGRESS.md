@@ -17,7 +17,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Nghe chép | `/nghe-chep` | ⬜ | |
 | Luyện dịch | `/luyen-dich` | ⬜ | |
 | Kính ngữ | `/kinh-ngu` | 🟡 | deck (SRS), theory, verb table, situations, furigana, Vi toggle; AI assistant + VIP limit todo |
-| JLPT | `/jlpt` | ⬜ | |
+| JLPT | `/jlpt` | 🟡 | library (bundled + /api/custom-exams), practice / timed test, audio, images, results → dailyTestResults + EXP; SRS of wrong answers, PDF booklet, AI exam builder todo |
 | Đọc hiểu | `/doc-hieu` | ⬜ | |
 | Chat AI | `/chat-ai` | ⬜ | |
 | Cộng đồng | `/cong-dong` | ⬜ | |

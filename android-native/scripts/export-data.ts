@@ -57,3 +57,15 @@ write('keigo.json', {
   situations: KEIGO.KEIGO_SITUATIONS, decision: KEIGO.KEIGO_DECISION, tips: KEIGO.KEIGO_TIPS,
   confusions: KEIGO.KEIGO_CONFUSIONS, lineVi: KEIGO.KEIGO_LINE_VI, source: KEIGO.KEIGO_SOURCE, furigana: KEIGO_FURIGANA,
 });
+
+// JLPT: the exam library of DailyExamQuiz (custom exams from /api/custom-exams are added at runtime).
+import { REAL_EXAMS_N4_OFFICIAL } from '../../src/data/realExamsN4_Official';
+import { REAL_EXAMS_N4_OFFICIAL_2018 } from '../../src/data/realExamsN4_Official2018';
+import { REAL_EXAMS_N4_OFFICIAL_2012 } from '../../src/data/realExamsN4_Official2012';
+import { N4_PRACTICE_MOCKS } from '../../src/data/n4PracticeMocks';
+import { JLPTSUCCESS_N4_EXAMS } from '../../src/data/jlptSuccessN4';
+import { ensureFullExamQuestions } from '../../src/data/jlptExamGenerator';
+const exams = [REAL_EXAMS_N4_OFFICIAL_2018, REAL_EXAMS_N4_OFFICIAL_2012, REAL_EXAMS_N4_OFFICIAL, ...JLPTSUCCESS_N4_EXAMS, ...N4_PRACTICE_MOCKS]
+  .map(ensureFullExamQuestions as any)
+  .filter((e: any) => e.category === 'mock_daily' || e.questions.length >= 10);
+write('exams.json', exams);

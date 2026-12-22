@@ -80,6 +80,13 @@ class Profile(context: Context, private val api: Api) {
         scheduleSave()
     }
 
+    /** Replaces a whole profile field the server accepts (e.g. dailyTestResults). */
+    fun setField(key: String, value: JsonElement) {
+        set(JsonObject(user + (key to value)))
+        dirty += key
+        scheduleSave()
+    }
+
     /** EXP for study: counted locally and sent as xpGain, with today added to the study days. */
     fun earnXp(amount: Int) {
         if (amount <= 0) return
