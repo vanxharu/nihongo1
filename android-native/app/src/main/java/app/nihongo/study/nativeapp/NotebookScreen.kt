@@ -1,6 +1,7 @@
 package app.nihongo.study.nativeapp
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -105,8 +106,9 @@ internal fun NotebookList(words: List<JsonObject>, modifier: Modifier, onToggle:
                     if (w.str("example").isNotEmpty()) Text(w.str("example"), fontSize = 14.sp, style = TextStyle(localeList = JaLocale),
                         modifier = Modifier.padding(top = 4.dp))
                     if (w.str("exampleMeaning").isNotEmpty()) Text(w.str("exampleMeaning"), color = Poko.muted, fontSize = 13.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${w.str("level")} · ${name(w)}", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    // Own line: beside the two buttons it was squeezed to one letter per line on narrow screens with large text.
+                    Text("${w.str("level")} · ${name(w)}", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                         TextButton({ onToggle(w.str("id")) }) {
                             Text(if (w.isMastered()) "✓ Đã thuộc" else "Đánh dấu thuộc", color = if (w.isMastered()) Color(0xFF16A34A) else Poko.brandDeep)
                         }

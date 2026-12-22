@@ -238,10 +238,12 @@ internal fun PaymentBox(t: JsonObject, bank: JsonObject?, onCancel: () -> Unit) 
             modifier = Modifier.padding(vertical = 8.dp).size(220.dp).background(Color.White, RoundedCornerShape(12.dp)))
         listOf("Số tài khoản" to bank.str("account"), "Chủ tài khoản" to bank.str("accountName"), "Số tiền" to (t.int("amountVnd") ?: 0).toString(), "Nội dung" to t.str("code"))
             .filter { it.second.isNotEmpty() }.forEach { (label, v) ->
+                // Label above the value: side by side, a code like NH1A2B3C broke over two lines on narrow screens.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, color = Poko.muted, fontSize = 12.sp, modifier = Modifier.weight(0.4f))
-                    Text(if (label == "Số tiền") vnd(v.toInt()) else v, fontWeight = FontWeight.Bold, color = if (label == "Nội dung") Poko.brandDeep else Poko.ink,
-                        modifier = Modifier.weight(0.6f))
+                    androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                        Text(label, color = Poko.muted, fontSize = 12.sp)
+                        Text(if (label == "Số tiền") vnd(v.toInt()) else v, fontWeight = FontWeight.Bold, color = if (label == "Nội dung") Poko.brandDeep else Poko.ink)
+                    }
                     TextButton({ copy(label, v) }) { Text("Chép", fontSize = 12.sp) }
                 }
             }

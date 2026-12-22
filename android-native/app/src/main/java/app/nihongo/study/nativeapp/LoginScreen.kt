@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -78,13 +79,13 @@ fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
         error?.let { Text(it, color = Color(0xFFDC2626), modifier = Modifier.padding(top = 12.dp)) }
         Button(onClick = { submit() }, enabled = !busy, shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Poko.ink),
-            modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(54.dp)) {
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 54.dp)) {
             if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.height(22.dp))
             else Text("Đăng nhập", fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
         androidx.compose.material3.OutlinedButton(onClick = { google() }, enabled = !busy, shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(54.dp)) {
-            Text("Đăng nhập bằng Google", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Poko.ink)
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 54.dp)) {
+            Text("Đăng nhập bằng Google", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Poko.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
