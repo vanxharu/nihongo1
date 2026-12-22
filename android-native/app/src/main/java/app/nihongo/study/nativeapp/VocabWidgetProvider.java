@@ -11,7 +11,9 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -114,18 +116,17 @@ public class VocabWidgetProvider extends AppWidgetProvider {
 
     /** Colours of one theme. */
     private static final class Palette {
-        final int bg, exampleBg, buttonBg, word, ruby, meaning, example, exampleRuby, muted, icon;
+        final int bg, buttonBg, word, accent, example, muted, icon, divider, tile;
         Palette(boolean light) {
             bg = light ? R.drawable.widget_bg_light : R.drawable.widget_bg;
-            exampleBg = light ? R.drawable.widget_example_bg_light : R.drawable.widget_example_bg;
             buttonBg = light ? R.drawable.widget_button_bg_light : R.drawable.widget_button_bg;
             word = light ? 0xFF0F172A : 0xFFFFFFFF;
-            ruby = light ? 0xFFE11D48 : 0xFFF9A8B4;
-            meaning = light ? 0xFFBE123C : 0xFFFDA4AF;
+            accent = light ? 0xFFBE123C : 0xFFFDA4AF;   // furigana, meaning, level without a picture
             example = light ? 0xFF1E293B : 0xFFE2E8F0;
-            exampleRuby = light ? 0xFF64748B : 0xFF94A3B8;
-            muted = light ? 0xFF64748B : 0xFF94A3B8;
-            icon = light ? 0xFFBE123C : 0xFFCBD5E1;
+            muted = light ? 0xFF64748B : 0xFFA3B0C4;
+            icon = light ? 0xFF0F172A : 0xFFE2E8F0;
+            divider = light ? 0xFF0F172A : 0xFFF36A78;
+            tile = light ? 0xFFFCE7EB : 0xFF26304D;
         }
     }
 
@@ -136,71 +137,91 @@ public class VocabWidgetProvider extends AppWidgetProvider {
         return night != Configuration.UI_MODE_NIGHT_YES;
     }
 
-    /** Builds the widget views for a word at a given size and style (also used by the settings preview). */
+    /**
+     * Builds the widget views for a word at a given size and style (also used by the settings preview).
+     * The picture fills the left edge; tall widgets use it as a square with the example below, full width.
+     */
     static RemoteViews build(Context context, WordRepository.Word w, int widthDp, int heightDp, Prefs.Style style) {
         float d = context.getResources().getDisplayMetrics().density;
         float sp = context.getResources().getDisplayMetrics().scaledDensity;
         float k = style.scale();
         Palette c = new Palette(isLight(context, style));
-        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_vocab);
+        boolean tall = style.image && heightDp >= 235;
+        RemoteViews v = new RemoteViews(context.getPackageName(), tall ? R.layout.widget_vocab_tall : R.layout.widget_vocab);
         v.setInt(R.id.widget_root, "setBackgroundResource", c.bg);
-        v.setInt(R.id.widget_example_box, "setBackgroundResource", c.exampleBg);
         v.setInt(R.id.widget_settings, "setBackgroundResource", c.buttonBg);
         v.setInt(R.id.widget_next, "setBackgroundResource", c.buttonBg);
         v.setInt(R.id.widget_settings, "setColorFilter", c.icon);
         v.setInt(R.id.widget_next, "setColorFilter", c.icon);
-        v.setTextColor(R.id.widget_caption, c.muted);
-        v.setTextColor(R.id.widget_meaning, c.meaning);
+        v.setTextColor(R.id.widget_meaning, c.accent);
         v.setTextColor(R.id.widget_example_vi, c.muted);
-        v.setTextViewText(R.id.widget_caption, "Từ vựng · " + (Prefs.intervalMinutes(context) >= 1440
-                ? "mỗi ngày" : "đổi sau " + Prefs.intervalLabel(Prefs.intervalMinutes(context))));
 
-        int contentPx = (int) ((widthDp - 14 - 10 - 4) * d);    // root padding + end inset
-        boolean image = style.image;
-        int imageDp = (int) (72 * Math.min(k, 1.1f));
-        int wordPx = contentPx - (image ? (int) ((imageDp + 12) * d) : 0);
-        v.setViewVisibility(R.id.widget_image, image ? View.VISIBLE : View.GONE);
+        int picW = !style.image ? 0 : (int) (tall ? Math.min(widthDp * 0.46f, 170) : Math.min(widthDp * 0.38f, 142));
+        int picH = tall ? picW : heightDp;
+        v.setViewVisibility(R.id.widget_picture, style.image ? View.VISIBLE : View.GONE);
+        if (!tall) {
+            v.setViewVisibility(R.id.widget_level_text, style.image ? View.GONE : View.VISIBLE);
+            v.setTextColor(R.id.widget_level_text, c.accent);
+        }
 
         if (w != null) {
             v.setTextViewText(R.id.widget_level, w.level);
-            RubyRenderer.Style ws = new RubyRenderer.Style();
-            ws.textPx = 26 * sp * k; ws.rubyPx = 11 * sp * k; ws.bold = true; ws.maxLines = 1;
-            ws.textColor = c.word; ws.rubyColor = c.ruby; ws.furigana = style.furigana;
-            v.setImageViewBitmap(R.id.widget_word, RubyRenderer.render(w.wordRuby, Math.max(wordPx, 1), ws));
-
-            if (image) {
-                Bitmap img = w.image(context);
-                int px = (int) (imageDp * d);
-                v.setImageViewBitmap(R.id.widget_image, img != null ? rounded(img, px, 16 * d)
-                        : placeholder(w.word, px, 16 * d, c));
+            if (!tall) v.setTextViewText(R.id.widget_level_text, w.level);
+            if (style.image) {
+                v.setImageViewBitmap(R.id.widget_image, picture(w, w.image(context), (int) (picW * d), (int) (picH * d), tall, d, c));
+                v.setContentDescription(R.id.widget_image, w.meaning);
             }
 
-            boolean tall = heightDp >= 190;
+            // Word: large, shrunk to fit one line; very long phrases take two lines instead of being cut.
+            int sideDp = widthDp - picW - 16 - 12;                      // body paddings
+            int wordPx = (int) (Math.max(tall ? sideDp : sideDp - 36 - 6, 40) * d); // wide: buttons on the right
+            RubyRenderer.Style ws = new RubyRenderer.Style();
+            ws.textPx = (tall ? 38 : 32) * sp * k; ws.rubyPx = 12 * sp * k; ws.bold = true; ws.maxLines = 1;
+            ws.textColor = c.word; ws.rubyColor = c.accent; ws.furigana = style.furigana;
+            float fit = Math.min(1, (wordPx - 1) / RubyRenderer.width(w.wordRuby, ws));
+            if (fit < 0.55f) { fit = 0.55f; ws.maxLines = 2; }
+            ws.textPx *= fit; ws.rubyPx *= Math.max(fit, 0.8f);
+            Bitmap word = RubyRenderer.render(w.wordRuby, wordPx, ws);
+            v.setImageViewBitmap(R.id.widget_word, word);
+            v.setContentDescription(R.id.widget_word, TextUtils.isEmpty(w.reading) ? w.word : w.word + ", " + w.reading);
+
             v.setViewVisibility(R.id.widget_meaning, style.meaning ? View.VISIBLE : View.GONE);
+            float used = word.getHeight();
             if (style.meaning) {
                 v.setTextViewText(R.id.widget_meaning, w.meaning);
-                v.setTextViewTextSize(R.id.widget_meaning, TypedValue.COMPLEX_UNIT_SP, 15 * k);
-                v.setInt(R.id.widget_meaning, "setMaxLines", tall ? 3 : 2);
+                v.setTextViewTextSize(R.id.widget_meaning, TypedValue.COMPLEX_UNIT_SP, 16 * k);
+                float left = (tall ? picH - 12 - 36 : heightDp - 24) * d - used - 2 * d - (tall || style.image ? 0 : 18 * sp);
+                int lines = Math.max(1, Math.min(tall ? 3 : 2, (int) (left / (16 * sp * k * 1.2f))));
+                v.setInt(R.id.widget_meaning, "setMaxLines", lines);
+                used += 2 * d + textHeight(w.meaning, 16 * sp * k, wordPx, lines);
             }
 
-            // Small widgets drop the translation first, then the example, instead of clipping them.
-            boolean hasExample = style.example && w.exampleRuby.length() > 0 && heightDp >= 140 * k;
-            boolean showVi = hasExample && style.exampleVi && !TextUtils.isEmpty(w.exampleVi) && heightDp >= 172 * k;
-            v.setViewVisibility(R.id.widget_example_box, hasExample ? View.VISIBLE : View.GONE);
+            // The example, then its translation, take only the height that is left: nothing is clipped.
+            float free = tall ? (heightDp - picH - 10 - 12) * d
+                    : heightDp * d - 24 * d - Math.max(used, 76 * d) - 4 * d;
+            if (!tall && !style.image) free -= 18 * sp;                 // level line above the word
+            RubyRenderer.Style es = new RubyRenderer.Style();
+            es.textPx = 14 * sp * k; es.rubyPx = 8.5f * sp * k;
+            es.textColor = c.example; es.rubyColor = c.accent; es.furigana = style.furigana;
+            es.maxLines = Math.min(tall ? 3 : 2, (int) (free / RubyRenderer.lineHeight(es)));
+            boolean hasExample = style.example && w.exampleRuby.length() > 0 && es.maxLines > 0;
+            v.setViewVisibility(R.id.widget_example, hasExample ? View.VISIBLE : View.GONE);
+            boolean showVi = false;
             if (hasExample) {
-                RubyRenderer.Style es = new RubyRenderer.Style();
-                es.textPx = 14.5f * sp * k; es.rubyPx = 8.5f * sp * k; es.bold = false;
-                es.maxLines = heightDp >= 230 ? 2 : 1;
-                es.textColor = c.example; es.rubyColor = c.exampleRuby; es.furigana = style.furigana;
-                v.setImageViewBitmap(R.id.widget_example, RubyRenderer.render(w.exampleRuby,
-                        Math.max(contentPx - (int) (24 * d), 1), es));
+                int exPx = (int) ((tall ? widthDp - 18 - 14 : sideDp) * d);
+                Bitmap ex = RubyRenderer.render(w.exampleRuby, exPx, es);
+                v.setImageViewBitmap(R.id.widget_example, ex);
+                v.setContentDescription(R.id.widget_example, w.example);
+                float viPx = 12.5f * sp * k;
+                int lines = Math.min(tall ? 3 : 2, (int) ((free - ex.getHeight() - 2 * d) / (viPx * 1.2f)));
+                showVi = style.exampleVi && !TextUtils.isEmpty(w.exampleVi) && lines > 0;
+                if (showVi) {
+                    v.setTextViewText(R.id.widget_example_vi, w.exampleVi);
+                    v.setTextViewTextSize(R.id.widget_example_vi, TypedValue.COMPLEX_UNIT_SP, 12.5f * k);
+                    v.setInt(R.id.widget_example_vi, "setMaxLines", lines);
+                }
             }
             v.setViewVisibility(R.id.widget_example_vi, showVi ? View.VISIBLE : View.GONE);
-            if (showVi) {
-                v.setTextViewText(R.id.widget_example_vi, w.exampleVi);
-                v.setTextViewTextSize(R.id.widget_example_vi, TypedValue.COMPLEX_UNIT_SP, 12.5f * k);
-                v.setInt(R.id.widget_example_vi, "setMaxLines", tall ? 2 : 1);
-            }
         }
 
         v.setOnClickPendingIntent(R.id.widget_root, DailyWord.openApp(context, "/tango", 1));
@@ -213,23 +234,46 @@ public class VocabWidgetProvider extends AppWidgetProvider {
         return v;
     }
 
-    private static Bitmap rounded(Bitmap src, int size, float radius) {
-        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+    /** Height a TextView needs for this text, wrapped to a width and limited to maxLines. */
+    private static float textHeight(String text, float sizePx, int widthPx, int maxLines) {
+        Paint p = new Paint();
+        p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        p.setTextSize(sizePx);
+        // Word wrapping wastes part of each line, hence the 10% margin.
+        int lines = Math.min(maxLines, (int) Math.ceil(p.measureText(text) * 1.1f / widthPx));
+        return lines * sizePx * 1.2f;
+    }
+
+    /**
+     * The picture panel: the illustration cropped to w x h with the widget's rounded outer corners and a
+     * line on the inner edge. Words without an illustration show their first character instead.
+     */
+    private static Bitmap picture(WordRepository.Word word, Bitmap img, int w, int h, boolean tall, float d, Palette pal) {
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
-        Bitmap scaled = Bitmap.createScaledBitmap(src, size, size, true);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-        c.drawRoundRect(new RectF(0, 0, size, size), radius, radius, p);
+        float r = 24 * d;
+        Path clip = new Path();
+        clip.addRoundRect(new RectF(0, 0, w, h), new float[]{r, r, 0, 0, 0, 0, tall ? 0 : r, tall ? 0 : r}, Path.Direction.CW);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        if (img != null) {
+            float s = Math.max((float) w / img.getWidth(), (float) h / img.getHeight());
+            Matrix m = new Matrix();
+            m.setScale(s, s);
+            m.postTranslate((w - img.getWidth() * s) / 2, (h - img.getHeight() * s) / 2);
+            BitmapShader shader = new BitmapShader(img, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            shader.setLocalMatrix(m);
+            p.setShader(shader);
+        } else p.setColor(pal.tile);
+        c.drawPath(clip, p);
+        if (img == null) drawFirstLetter(c, word.word, w, h);
+        Paint line = new Paint();
+        line.setColor(pal.divider);
+        c.drawRect(w - 2 * d, 0, w, h, line);
+        if (tall) c.drawRect(0, h - 2 * d, w, h, line);
         return out;
     }
 
-    /** For words without an illustration: the first character on a soft tile. */
-    private static Bitmap placeholder(String word, int size, float radius, Palette pal) {
-        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(out);
-        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bg.setColor(pal.word == 0xFFFFFFFF ? 0xFF1E293B : 0xFFFCE7EB);
-        c.drawRoundRect(new RectF(0, 0, size, size), radius, radius, bg);
+    private static void drawFirstLetter(Canvas c, String word, int w, int h) {
         // First Japanese letter (skips brackets, 〜 and other marks).
         String ch = "語";
         for (int i = 0; i < word.length(); ) {
@@ -243,10 +287,9 @@ public class VocabWidgetProvider extends AppWidgetProvider {
         t.setColor(0xFFF36A78);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setTextLocale(java.util.Locale.JAPAN);
-        t.setTextSize(size * 0.5f);
+        t.setTextSize(Math.min(w, h) * 0.5f);
         Paint.FontMetrics fm = t.getFontMetrics();
         float tw = t.measureText(ch);
-        c.drawText(ch, (size - tw) / 2f, size / 2f - (fm.ascent + fm.descent) / 2f, t);
-        return out;
+        c.drawText(ch, (w - tw) / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, t);
     }
 }

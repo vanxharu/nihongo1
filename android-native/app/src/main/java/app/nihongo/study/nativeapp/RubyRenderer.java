@@ -33,7 +33,28 @@ final class RubyRenderer {
         Unit(String base, String ruby) { this.base = base; this.ruby = ruby; }
     }
 
-    static Bitmap render(JSONArray parts, int widthPx, Style s) {
+    /** Width of the text on one line, so the caller can pick a size that fits. */
+    static float width(JSONArray parts, Style s) {
+        Paint text = textPaint(s), ruby = rubyPaint(s);
+        float w = 0;
+        for (int i = 0; i < parts.length(); i++) {
+            Object p = parts.opt(i);
+            if (p instanceof JSONArray) {
+                JSONArray pair = (JSONArray) p;
+                float base = text.measureText(pair.optString(0));
+                w += s.furigana ? Math.max(base, ruby.measureText(pair.optString(1))) : base;
+            } else if (p != null) w += text.measureText(String.valueOf(p));
+        }
+        return w;
+    }
+
+    /** Height of one line of text with furigana above it. */
+    static float lineHeight(Style s) {
+        Paint.FontMetrics t = textPaint(s).getFontMetrics(), r = rubyPaint(s).getFontMetrics();
+        return (s.furigana ? r.descent - r.ascent : 0) + t.descent - t.ascent + s.textPx * 0.12f;
+    }
+
+    private static Paint textPaint(Style s) {
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         text.setTextSize(s.textPx);
         text.setColor(s.textColor);
@@ -41,10 +62,19 @@ final class RubyRenderer {
         // Japanese glyph shapes for kanji: on a Vietnamese/English phone Android would otherwise pick the
         // Chinese forms of shared characters (直, 角, 骨…) from the CJK font.
         text.setTextLocale(Locale.JAPAN);
+        return text;
+    }
+
+    private static Paint rubyPaint(Style s) {
         Paint ruby = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         ruby.setTextSize(s.rubyPx);
         ruby.setColor(s.rubyColor);
         ruby.setTextLocale(Locale.JAPAN);
+        return ruby;
+    }
+
+    static Bitmap render(JSONArray parts, int widthPx, Style s) {
+        Paint text = textPaint(s), ruby = rubyPaint(s);
 
         boolean anyRuby = false;
         List<Unit> units = new ArrayList<>();
