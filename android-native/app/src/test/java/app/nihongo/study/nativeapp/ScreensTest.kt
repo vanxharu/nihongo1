@@ -111,6 +111,11 @@ class ScreensTest {
         val exam = parseExams(json("data/exams.json")).first { e -> e.questions.any { it.section == "choukai" } }
         paparazzi.snapshot { App { ExamPlayer(exam, "choukai", false, Modifier) {} } }
     }
+    @Test fun examResults() {
+        val exam = parseExams(json("data/exams.json")).first()
+        val answers = exam.questions.take(20).associate { it.id to if (it.id.hashCode() % 3 == 0) (it.correct + 1) % it.options.size else it.correct }
+        paparazzi.snapshot { App { Results(exam, exam.questions, answers, Modifier, {}, {}, true, "ALL") {} } }
+    }
     @Test fun examSubmitConfirm() = paparazzi.snapshot { App { SubmitConfirm(3, 30, {}, {}) } }
     @Test fun examCards() { val exam = parseExams(json("data/exams.json")).first(); paparazzi.snapshot { PokoTheme { ExamCardsDialog(examCards(exam.questions)) {} } } }
     @Test fun examPalette() {

@@ -162,7 +162,7 @@ fun ExamScreen(modifier: Modifier) {
 
     running?.let { r ->
         BackHandler { running = null; tick++ }
-        ExamPlayer(r.exam, r.section, true, modifier, r.resume) { running = null; tick++ }
+        androidx.compose.runtime.key(r) { ExamPlayer(r.exam, r.section, true, modifier, r.resume, onRestart = { sec -> running = Run(r.exam, sec) }) { running = null; tick++ } }
         return
     }
     paperRun?.let { (paper, m, review) ->
@@ -381,7 +381,7 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
 
 /** Plays one exam part: practice (answer shown at once) or timed test (results at the end). */
 @Composable
-internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: Modifier, resume: JsonObject? = null, onExit: () -> Unit) {
+internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: Modifier, resume: JsonObject? = null, onRestart: ((String) -> Unit)? = null, onExit: () -> Unit) {
     val qs = remember(exam, section) { if (section == "ALL") exam.questions else exam.questions.filter { it.section == section } }
     val answers = remember { mutableStateMapOf<String, Int>().apply { resume?.get("answers").obj()?.forEach { (k, v) -> (v as? JsonPrimitive)?.content?.toIntOrNull()?.let { put(k, it) } } } }
     var index by rememberSaveable { mutableIntStateOf(resume?.int("index") ?: 0) }
@@ -444,7 +444,7 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
         confirmButton = { Button({ askExit = false; onExit() }, colors = ButtonDefaults.buttonColors(containerColor = Bad)) { Text("Thoát") } },
         dismissButton = { OutlinedButton({ askExit = false }) { Text("Làm tiếp") } })
 
-    if (submitted && index >= qs.size) { Results(exam, qs, answers, modifier, onReview = { index = 0 }, onExit = onExit); return }
+    if (submitted && index >= qs.size) { Results(exam, qs, answers, modifier, onReview = { index = 0 }, onRestart = onRestart ?: {}, retry = onRestart != null, section = section, onExit = onExit); return }
     val q = qs.getOrNull(index) ?: run { index = 0; return }
     val chosen = answers[q.id]
     val showAll = submitted || !timed || instant
@@ -465,7 +465,7 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
                 if (timed && !submitted) BarChip("Hiện đáp án", instant) { instant = !instant; uiPrefs.edit().putBoolean("instant", instant).apply() }
                 BarChip("Thẻ nhớ") { cardsOpen = true }
                 Text("$answered/${qs.size}", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.a11y("Số câu đã làm $answered/${qs.size}"))
-                if (submitted) BarChip("Kết quả") { index = qs.size }
+                if (submitted) BarChip("📜 Kết quả") { index = qs.size }
             }
             ExamProgressBar(answered, qs.size)
         }
@@ -635,23 +635,61 @@ private fun AudioBar(q: ExamQ) {
     }
 }
 
+/** web JlptOfficialScoreReport: score, answered / to review / unanswered, per-skill bars with "Luyện kỹ năng này", retry or another test. */
 @Composable
-private fun Results(exam: Exam, qs: List<ExamQ>, answers: Map<String, Int>, modifier: Modifier, onReview: () -> Unit, onExit: () -> Unit) {
+internal fun Results(exam: Exam, qs: List<ExamQ>, answers: Map<String, Int>, modifier: Modifier, onReview: () -> Unit, onRestart: (String) -> Unit, retry: Boolean, section: String, onExit: () -> Unit) {
     val correct = qs.count { answers[it.id] == it.correct }
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val answered = qs.count { answers[it.id] != null }
+    val percent = if (qs.isEmpty()) 0 else Math.round(correct * 100f / qs.size)
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(exam.title, color = Poko.muted)
-            Text("$correct / ${qs.size} câu đúng", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-            Text("${100 * correct / qs.size.coerceAtLeast(1)}%", fontSize = 18.sp, color = if (correct * 100 >= qs.size * 60) Good else Bad)
-        }
-        EXAM_PARTS.drop(1).forEach { (id, label) ->
-            val inSec = qs.filter { it.section == id }
-            if (inSec.isNotEmpty()) item { Card { Text("$label: ${inSec.count { answers[it.id] == it.correct }}/${inSec.size}") } }
+            Row(Modifier.fillMaxWidth().background(Poko.soft, RoundedCornerShape(12.dp)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("📜 Kết quả bài luyện JLPT", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.cream,
+                    modifier = Modifier.background(Poko.ink, RoundedCornerShape(8.dp)).padding(10.dp, 6.dp))
+                Text("📝 Xem lại từng câu", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.ink,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onReview).padding(10.dp, 6.dp))
+            }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onReview) { Text("Xem lại từng câu") }
-                Button(onClick = onExit, colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text("Về thư viện") }
+            Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(24.dp)).border(1.dp, Poko.line, RoundedCornerShape(24.dp)).padding(18.dp)) {
+                Text("HOÀN THÀNH BÀI LUYỆN · ${exam.level}", fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.ExtraBold, color = StudyAccent)
+                Text("Một bước tiến đáng ghi nhận.", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(vertical = 10.dp))
+                Text(exam.title, color = Poko.muted, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 16.dp)) {
+                    Text(buildAnnotatedString { append("$correct"); withStyle(SpanStyle(fontSize = 24.sp, color = Poko.muted)) { append(" / ${qs.size}") } },
+                        fontSize = 58.sp, fontWeight = FontWeight.ExtraBold, color = Poko.accent)
+                    Text("câu đúng · $percent%", fontSize = 13.sp, modifier = Modifier.padding(start = 20.dp))
+                }
+                Text("Đây là kết quả bài luyện, không phải điểm quy đổi chính thức của JLPT.", color = Poko.muted, fontSize = 13.sp, lineHeight = 22.sp)
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(answered to "Đã trả lời", answered - correct to "Cần xem lại", qs.size - answered to "Chưa trả lời").forEach { (n, t) ->
+                    Column(Modifier.weight(1f).background(Poko.card, RoundedCornerShape(14.dp)).border(1.dp, Poko.line, RoundedCornerShape(14.dp)).padding(10.dp)) {
+                        Text("$n", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(t, fontSize = 10.sp, color = Poko.muted)
+                    }
+                }
+            }
+        }
+        item { Text("Ôn tiếp theo từng kỹ năng", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)) }
+        listOf("moji-goi" to "Từ vựng & chữ Hán", "bunpou" to "Ngữ pháp", "dokkai" to "Đọc hiểu", "choukai" to "Nghe hiểu").forEach { (id, title) ->
+            val sub = qs.filter { it.section == id }
+            if (sub.isNotEmpty()) item {
+                val n = sub.count { answers[it.id] == it.correct }
+                Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(16.dp)).border(1.dp, Poko.line, RoundedCornerShape(16.dp)).padding(18.dp)) {
+                    Row { Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text("$n/${sub.size} câu đúng", fontSize = 12.sp, color = Poko.muted) }
+                    androidx.compose.material3.LinearProgressIndicator({ n / sub.size.toFloat() }, Modifier.fillMaxWidth().padding(vertical = 16.dp).height(5.dp).a11y("Kết quả $title"),
+                        color = Poko.accent, trackColor = Poko.line, drawStopIndicator = {})
+                    if (retry) Text("Luyện kỹ năng này →", fontSize = 12.sp, color = Poko.accent, modifier = Modifier.clickable { onRestart(id) })
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                if (retry) OutlinedButton(onClick = { onRestart(section) }) { Text("↻ Làm lại đề", color = Poko.accent, fontSize = 12.sp) }
+                OutlinedButton(onClick = onExit) { Text("Chọn đề khác →", color = Poko.accent, fontSize = 12.sp) }
             }
         }
     }
