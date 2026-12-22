@@ -291,13 +291,14 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
     }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${index + 1} / ${order.size}", color = Poko.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            if (mode != "cram" && mode != "sentence" && mode != "build") TextButton({ settings.viJp = !settings.viJp; settings.save() }) {
-                Text(if (settings.viJp) "Việt → Nhật" else "Nhật → Việt", fontSize = 13.sp)
+            Text("${index + 1} / ${order.size}", color = Poko.muted, fontSize = 13.sp, maxLines = 1, softWrap = false)
+            Box(Modifier.weight(1f))
+            if (mode != "cram" && mode != "sentence" && mode != "build") TextButton({ settings.viJp = !settings.viJp; settings.save() }, contentPadding = PaddingValues(6.dp)) {
+                Text(if (settings.viJp) "Việt→Nhật" else "Nhật→Việt", fontSize = 12.sp, maxLines = 1)
             }
-            TextButton({ index = 0 }) { Text("↺", fontSize = 18.sp) }
-            TextButton({ shuffle = !shuffle; index = 0 }) { Text("🔀", fontSize = 16.sp, color = if (shuffle) Poko.brandDeep else Poko.muted) }
-            TextButton({ options = !options }) { Text("⚙", fontSize = 18.sp, color = if (options) Poko.brandDeep else Poko.muted) }
+            TextButton({ index = 0 }, contentPadding = PaddingValues(6.dp)) { Text("↺", fontSize = 18.sp) }
+            TextButton({ shuffle = !shuffle; index = 0 }, contentPadding = PaddingValues(6.dp)) { Text("🔀", fontSize = 16.sp, color = if (shuffle) Poko.brandDeep else Poko.muted) }
+            TextButton({ options = !options }, contentPadding = PaddingValues(6.dp)) { Text("⚙", fontSize = 18.sp, color = if (options) Poko.brandDeep else Poko.muted) }
         }
         androidx.compose.material3.LinearProgressIndicator({ (index + 1f) / order.size }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             color = Poko.brand, trackColor = Poko.line)
@@ -358,6 +359,7 @@ private fun AnswerFace(w: Word, s: ModeSettings, speech: Speech) = Column(horizo
 
 /** Lật thẻ: tap to flip; tabs Từ / Câu ví dụ; Chưa thuộc / Đã thuộc rate the card (SM-2, 10 or 2 EXP) and move on. */
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Unit, next: () -> Unit, startFlipped: Boolean = false, mark: (Boolean) -> Unit) {
     var flipped by remember { mutableStateOf(startFlipped) }
     var view by rememberSaveable { mutableStateOf("word") }
@@ -369,10 +371,20 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
         if (!flipped) flipped = true else next()
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             TangoChip(view == "word", "Từ") { view = "word"; flipped = false }
             TangoChip(view == "example", "Câu ví dụ") { view = "example"; flipped = false }
             TangoChip(auto, if (auto) "⏸ Dừng tự lật" else "▶ Tự lật") { auto = !auto }
+            // ★ like the web: saves the word to the "Yêu thích" notebook (Sổ tay), tap again to remove it.
+            if (!w.id.startsWith("my_")) {
+                val profile = LocalProfile.current
+                val saved = MyWords.all(profile).firstOrNull { it.str("notebookId") == "default_fav" && it.str("kanji") == w.word }
+                TangoChip(saved != null, if (saved != null) "★" else "☆") {
+                    if (saved != null) MyWords.delete(profile, saved.str("id"))
+                    else MyWords.add(profile, mapOf("kanji" to w.word, "furigana" to w.reading, "meaning" to w.meaning, "hanViet" to w.hanViet,
+                        "example" to w.example, "exampleMeaning" to w.exampleVi, "level" to w.level, "source" to "lesson"))
+                }
+            }
         }
         Column(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 300.dp).clip(RoundedCornerShape(24.dp)).background(Poko.card)
             .border(1.dp, Poko.line, RoundedCornerShape(24.dp)).clickable { flipped = !flipped }.padding(18.dp),
@@ -391,12 +403,13 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
             } else AnswerFace(w, s, speech)
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(prev, shape = RoundedCornerShape(14.dp)) { Text("‹") }
-            Button({ mark(false) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp),
+            val pad = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            OutlinedButton(prev, shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("‹") }
+            Button({ mark(false) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad,
                 colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("✗ Chưa thuộc", textAlign = TextAlign.Center) }
-            Button({ mark(true) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp),
+            Button({ mark(true) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))) { Text("✓ Đã thuộc", textAlign = TextAlign.Center) }
-            OutlinedButton(next, shape = RoundedCornerShape(14.dp)) { Text("›") }
+            OutlinedButton(next, shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("›") }
         }
         if (!flipped) TextButton({ speech.say(if (view == "example" && w.example.isNotEmpty()) w.example else w.word) }) { Text("🔊 Nghe") }
     }
