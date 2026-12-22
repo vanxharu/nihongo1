@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -32,7 +33,9 @@ class Api(private val context: Context, val session: Session) {
 
     suspend fun get(path: String): String = withContext(Dispatchers.IO) {
         val text = request("GET", path, null)
-        file(path).writeText(text)
+        // Written whole then renamed: two screens saving the same path can't leave a half-written file.
+        val f = file(path); val tmp = File(dir, "${f.name}.${Thread.currentThread().id}")
+        tmp.writeText(text); tmp.renameTo(f)
         text
     }
 
@@ -77,9 +80,17 @@ fun <T> rememberData(path: String?, asset: String? = null, parse: (JsonElement) 
     LaunchedEffect(path, asset) {
         val local = withContext(Dispatchers.IO) { path?.let(api::cached) ?: asset?.let(api::asset) }
         if (local != null) value = withContext(Dispatchers.Default) { runCatching { parse(Json.parseToJsonElement(local)) }.getOrNull() }
-        if (path != null) runCatching { api.get(path) }.getOrNull()?.let { fresh ->
-            if (fresh != local) withContext(Dispatchers.Default) { runCatching { parse(Json.parseToJsonElement(fresh)) }.getOrNull() }
-                ?.let { value = it }
+        // Nothing to show yet (first open offline): keep trying while the screen is open, so it fills in once online.
+        var wait = 3_000L
+        while (path != null) {
+            val fresh = runCatching { api.get(path) }.getOrNull()
+            if (fresh != null) {
+                if (fresh != local) withContext(Dispatchers.Default) { runCatching { parse(Json.parseToJsonElement(fresh)) }.getOrNull() }
+                    ?.let { value = it }
+                break
+            }
+            if (value != null) break
+            delay(wait); wait = minOf(wait * 2, 60_000L)
         }
     }
     return value

@@ -25,8 +25,10 @@ private val DEAD_TOKEN = setOf("TOKEN_EXPIRED", "USER_DISABLED", "USER_NOT_FOUND
  * faster start). Usernames are turned into the account email by the site, like the web login does.
  * The refresh token is kept in private SharedPreferences; ID tokens are refreshed when they expire.
  */
-class Session(context: Context) {
+class Session(private val context: Context) {
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
+    /** Called after any sign-out, including one forced by a dead refresh token, so the app returns to the login screen. */
+    @Volatile var onSignedOut: (() -> Unit)? = null
 
     val signedIn: Boolean get() = prefs.getString("refresh", null) != null
     val displayName: String get() = prefs.getString("name", null).orEmpty()
@@ -46,7 +48,13 @@ class Session(context: Context) {
         prefs.edit().putString("name", r["displayName"]?.jsonPrimitive?.content?.ifEmpty { null } ?: email.substringBefore('@')).apply()
     }
 
-    fun signOut() = prefs.edit().clear().apply()
+    /** Forgets the account and everything kept for it, so the next account on this phone starts clean. */
+    fun signOut() {
+        prefs.edit().clear().apply()
+        context.getSharedPreferences("profile", Context.MODE_PRIVATE).edit().clear().apply()
+        java.io.File(context.cacheDir, "api").deleteRecursively()
+        onSignedOut?.invoke()
+    }
 
     /** Checks the current password (like the web's reauthenticate), then sets the new one and keeps the new tokens. */
     suspend fun changePassword(email: String, old: String, new: String) = withContext(Dispatchers.IO) {

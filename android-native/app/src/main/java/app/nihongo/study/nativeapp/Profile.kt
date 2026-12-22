@@ -10,7 +10,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -82,8 +85,11 @@ class Profile(context: Context, private val api: Api) {
         else -> emptyList()
     }
 
+    /** Stops pending saves when the account is closed, so nothing is sent with the next account's sign-in. */
+    fun close() = scope.cancel()
+
     fun refresh() = scope.launch {
-        if (dirty.isNotEmpty() || pendingXp > 0) scope.launch { save() }
+        if (dirty.isNotEmpty() || pendingXp > 0) startSave()
         runCatching { api.post("/api/user/sync", "{}") }.getOrNull()?.let { text ->
             (Json.parseToJsonElement(text) as? JsonObject)?.get("user")?.obj()?.let { if (dirty.isEmpty()) set(it) }
         }
@@ -124,17 +130,22 @@ class Profile(context: Context, private val api: Api) {
 
     private fun scheduleSave() {
         prefs.edit().putStringSet("dirty", dirty.toSet()).putInt("pendingXp", pendingXp).apply()
+        // Only the wait is restarted: cancelling a save already sent would count its xpGain twice on the retry.
         saveJob?.cancel()
-        saveJob = scope.launch { delay(1500); save() }
+        saveJob = scope.launch { delay(1500); startSave() }
     }
 
+    private fun startSave() { scope.launch { saveLock.withLock { save() } } }
+    private val saveLock = Mutex()
+
     private suspend fun save() {
-        val keys = dirty.toList(); val gain = pendingXp
+        val keys = dirty.toList(); val gain = pendingXp; val sent = user
         if (keys.isEmpty() && gain == 0) return
-        val body = JsonObject(keys.associateWith { user[it] ?: JsonObject(emptyMap()) } + if (gain > 0) mapOf("xpGain" to JsonPrimitive(gain)) else emptyMap())
-        val ok = runCatching { api.post("/api/user/profile", body.toString()) }.getOrNull()
+        val body = JsonObject(keys.associateWith { sent[it] ?: JsonObject(emptyMap()) } + if (gain > 0) mapOf("xpGain" to JsonPrimitive(gain)) else emptyMap())
+        val ok = try { api.post("/api/user/profile", body.toString()) } catch (e: java.io.IOException) { null }
         if (ok != null) {
-            dirty.removeAll(keys.toSet()); pendingXp -= gain
+            // A field changed again while this was on the way stays unsent.
+            dirty.removeAll(keys.filter { user[it] == sent[it] }.toSet()); pendingXp -= gain
             prefs.edit().putStringSet("dirty", dirty.toSet()).putInt("pendingXp", pendingXp).apply()
             (Json.parseToJsonElement(ok) as? JsonObject)?.get("user")?.obj()?.let { server ->
                 // XP, Yên and hints always come from the server; unsent local changes stay.

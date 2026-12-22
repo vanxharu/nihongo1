@@ -56,7 +56,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             PokoTheme {
                 var signedIn by remember { mutableStateOf(session.signedIn) }
-                if (signedIn) MainScreen(session, openTab, onSignOut = { session.signOut(); signedIn = false })
+                DisposableEffect(Unit) {
+                    session.onSignedOut = { runOnUiThread { signedIn = false } }
+                    onDispose { session.onSignedOut = null }
+                }
+                if (signedIn) MainScreen(session, openTab, onSignOut = { session.signOut() })
                 else LoginScreen(session, onSignedIn = { signedIn = true })
             }
         }
@@ -79,7 +83,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     val speech = remember { Speech(context) }
     val api = remember { Api(context.applicationContext, session) }
     val profile = remember { Profile(context.applicationContext, api).also { it.refresh() } }
-    DisposableEffect(Unit) { onDispose { speech.close() } }
+    DisposableEffect(Unit) { onDispose { speech.close(); profile.close() } }
     CompositionLocalProvider(LocalApi provides api, LocalSpeech provides speech, LocalProfile provides profile) {
     Scaffold(
         bottomBar = {
