@@ -157,14 +157,14 @@ private fun WordPager(list: List<Word>, start: Int, speech: Speech, modifier: Mo
                     .clip(RoundedCornerShape(24.dp)).background(Poko.card))
             RubyText(w.wordRuby, size = 40.sp, bold = true, modifier = Modifier.padding(top = 16.dp))
             Text(w.meaning, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
-            TextButton(onClick = { speech.say(w.word) }) { Text("🔊 Nghe từ") }
+            TextButton(onClick = { speech.sayWord(w, false) }) { Text("🔊 Nghe từ") }
             MarkButtons(w, pager)
             if (w.exampleRuby.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 8.dp)
                 .background(Poko.card, RoundedCornerShape(18.dp)).padding(16.dp)) {
                 Column {
                     RubyText(w.exampleRuby, size = 17.sp, rubyColor = Poko.muted)
                     if (w.exampleVi.isNotEmpty()) Text(w.exampleVi, color = Poko.muted, modifier = Modifier.padding(top = 6.dp))
-                    TextButton(onClick = { speech.say(w.example) }) { Text("🔊 Nghe câu") }
+                    TextButton(onClick = { speech.sayWord(w, true) }) { Text("🔊 Nghe câu") }
                     if (w.credit.isNotEmpty()) Text(w.credit, color = Poko.muted, fontSize = 11.sp)
                 }
             }

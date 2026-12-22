@@ -120,3 +120,13 @@ class ParseIsoTest {
         org.junit.Assert.assertTrue(Srs.isDue(kotlinx.serialization.json.JsonObject(mapOf("nextReviewDate" to kotlinx.serialization.json.JsonPrimitive("2025-12-22T00:00:00Z"))), t))
     }
 }
+
+class SpeechCleanTest {
+    @org.junit.Test fun cleansLikeWeb() {
+        org.junit.Assert.assertEquals("学生", Speech.cleanForSpeech("学生(がくせい)"))
+        org.junit.Assert.assertEquals("こんにちは", Speech.cleanForSpeech("A：「こんにちは」"))
+        org.junit.Assert.assertEquals("ひっこし", Speech.cleanForSpeech("ひっこし〈する〉"))
+        org.junit.Assert.assertEquals("漢字", Speech.cleanForSpeech("<ruby>漢字<rt>かんじ</rt></ruby>"))
+        org.junit.Assert.assertEquals("いく", Speech.cleanForSpeech("～いく"))
+    }
+}
