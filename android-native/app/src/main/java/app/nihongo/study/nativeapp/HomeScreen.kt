@@ -42,7 +42,9 @@ fun HomeScreen(session: Session, speech: Speech, modifier: Modifier, openVocab: 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text("こんにちは", color = Poko.muted, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
-                Text(session.displayName.ifEmpty { "bạn" }, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                val profile = LocalProfile.current
+                Text(profile.name.ifEmpty { session.displayName.ifEmpty { "bạn" } }, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                Text("🔥 ${profile.streak} ngày · ⭐ ${profile.xp} EXP · ¥ ${profile.coins}", color = Poko.muted, fontSize = 13.sp)
             }
             TextButton(onClick = onSignOut) { Text("Đăng xuất", color = Poko.muted) }
         }

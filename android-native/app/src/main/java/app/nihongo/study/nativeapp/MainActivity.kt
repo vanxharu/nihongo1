@@ -60,8 +60,9 @@ fun MainScreen(session: Session, onSignOut: () -> Unit) {
     val context = LocalContext.current
     val speech = remember { Speech(context) }
     val api = remember { Api(context.applicationContext, session) }
+    val profile = remember { Profile(context.applicationContext, api).also { it.refresh() } }
     DisposableEffect(Unit) { onDispose { speech.close() } }
-    CompositionLocalProvider(LocalApi provides api, LocalSpeech provides speech) {
+    CompositionLocalProvider(LocalApi provides api, LocalSpeech provides speech, LocalProfile provides profile) {
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = Poko.card) {

@@ -8,7 +8,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 |---|---|---|---|
 | Đăng nhập | — | ✅ basic | email/username + password; Google sign-in todo |
 | Hôm nay | `/` | 🟡 | word of the day; week strip, streak, challenges todo |
-| Từ vựng (Tango) | `/tango` | 🟡 | list, search, flashcards; practice modes, SRS todo |
+| Từ vựng (Tango) | `/tango` | 🟡 | list, search, flashcards with SRS (vocabStatus) + EXP; other practice modes todo |
 | Ngữ pháp | `/bunpo` | 🟡 | levels, lessons, points with AI content; practice todo |
 | Kanji | `/kanji` | 🟡 | Kanji Master chapters/lessons/detail; practice todo |
 | Từ của tôi | `/tu-cua-toi` | ⬜ | |
@@ -31,5 +31,6 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Cài đặt | `/cai-dat` | ⬜ | |
 | Nâng cấp / Nạp tiền | `/nang-cap`, `/nap-tien` | ⬜ | |
 | Admin | `/admin` | ⬜ | |
-| Tiến độ học (sync) | `/api/user/learning-state` | ⬜ | shared with the web |
+| Hồ sơ học (XP, streak, status) | `/api/user/sync`, `/api/user/profile` | ✅ | `Profile.kt`, same fields as the web |
+| Dữ liệu học khác (localStorage keys) | `/api/user/learning-state` | ⬜ | starred words, exam history, … |
 | Widget + thông báo | `android/overlay` | ⬜ | port, then take over the TWA's package id |

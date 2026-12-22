@@ -43,8 +43,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 private val LEVELS = listOf("N5", "N4", "N3")
+
+/** Web formats: 'mastered' / 'learning' strings, or an SRS object with an optional status: 'mastered'. */
+private fun JsonElement?.mastered() = (this as? JsonPrimitive)?.content == "mastered" || (this as? JsonObject).str("status") == "mastered"
+private fun JsonElement?.practiced() = this != null
 
 @Composable
 fun VocabScreen(speech: Speech, modifier: Modifier) {
@@ -53,10 +65,12 @@ fun VocabScreen(speech: Speech, modifier: Modifier) {
     var level by rememberSaveable { mutableStateOf("N5") }
     var query by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf(-1) }
+    var dueOnly by rememberSaveable { mutableStateOf(false) }
+    val status = LocalProfile.current.map("vocabStatus")
     LaunchedEffect(Unit) { all = Words.all(context) }
     val q = query.trim().lowercase()
-    val list = remember(all, level, q) {
-        all.filter { it.level == level && (q.isEmpty() || q in it.searchKey) }
+    val list = remember(all, level, q, dueOnly, status) {
+        all.filter { it.level == level && (q.isEmpty() || q in it.searchKey) && (!dueOnly || Srs.isDue(status[it.id] as? JsonObject)) }
     }
 
     if (open in list.indices) {
@@ -70,22 +84,25 @@ fun VocabScreen(speech: Speech, modifier: Modifier) {
                 FilterChip(selected = level == l, onClick = { level = l }, label = { Text(l) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
             }
+            FilterChip(selected = dueOnly, onClick = { dueOnly = !dueOnly }, label = { Text("Đến hạn ôn") },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
         }
         OutlinedTextField(query, { query = it }, placeholder = { Text("Tìm từ, cách đọc, nghĩa…") }, singleLine = true,
             shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-        Text("${list.size} từ", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(16.dp, 8.dp))
+        val learned = list.count { status[it.id].mastered() }
+        Text("${list.size} từ · đã thuộc $learned", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(16.dp, 8.dp))
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(list, key = { it.id }, contentType = { 0 }) { w ->
                 val index = list.indexOf(w)
-                WordRow(w) { open = index }
+                WordRow(w, status[w.id]) { open = index }
             }
         }
     }
 }
 
 @Composable
-private fun WordRow(w: Word, onClick: () -> Unit) {
+private fun WordRow(w: Word, st: JsonElement?, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card).clickable(onClick = onClick)
         .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (w.image != null) AsyncImage(w.image, null, contentScale = ContentScale.Crop,
@@ -98,6 +115,11 @@ private fun WordRow(w: Word, onClick: () -> Unit) {
                         modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
             }
             Text(w.meaning, color = Poko.muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        when {
+            st.mastered() -> Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+            Srs.isDue(st as? JsonObject) -> Text("ôn", color = Poko.brandDeep, fontSize = 12.sp)
+            st.practiced() -> Text("•", color = Poko.muted)
         }
     }
 }
@@ -117,6 +139,7 @@ private fun WordPager(list: List<Word>, start: Int, speech: Speech, modifier: Mo
             RubyText(w.wordRuby, size = 40.sp, bold = true, modifier = Modifier.padding(top = 16.dp))
             Text(w.meaning, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
             TextButton(onClick = { speech.say(w.word) }) { Text("🔊 Nghe từ") }
+            MarkButtons(w, pager)
             if (w.exampleRuby.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 8.dp)
                 .background(Poko.card, RoundedCornerShape(18.dp)).padding(16.dp)) {
                 Column {
@@ -127,4 +150,27 @@ private fun WordPager(list: List<Word>, start: Int, speech: Speech, modifier: Mo
             }
         }
     }
+}
+
+/** Same as the web flashcard: SM-2 review of the word, 10 EXP when known, 2 when not, then the next card. */
+@Composable
+private fun MarkButtons(w: Word, pager: androidx.compose.foundation.pager.PagerState) {
+    val profile = LocalProfile.current
+    val scope = rememberCoroutineScope()
+    val st = profile.map("vocabStatus")[w.id]
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+        listOf(false to "Chưa thuộc", true to "Đã thuộc").forEach { (known, label) ->
+            Button(onClick = {
+                profile.setStatus("vocabStatus", w.id, Srs.review(st as? JsonObject, known))
+                profile.earnXp(if (known) 10 else 2)
+                scope.launch { pager.animateScrollToPage(minOf(pager.currentPage + 1, pager.pageCount - 1)) }
+            }, colors = ButtonDefaults.buttonColors(containerColor = if (known) Color(0xFF16A34A) else Poko.brand),
+                shape = RoundedCornerShape(14.dp)) { Text(label) }
+        }
+    }
+    if (st != null) TextButton(onClick = {
+        val cur = st as? JsonObject
+        profile.setStatus("vocabStatus", w.id, if (st.mastered()) cur?.let { JsonObject(it - "status") }
+            else JsonObject((cur ?: Srs.review(null, true)) + ("status" to JsonPrimitive("mastered"))))
+    }) { Text(if (st.mastered()) "Bỏ đánh dấu đã thuộc" else "Đánh dấu đã thuộc hẳn", color = Poko.muted, fontSize = 13.sp) }
 }
