@@ -15,7 +15,7 @@ android {
         // Own id while the native app is in development, so it installs beside the current app (TWA).
         applicationId = "app.nihongo.study.nativeapp"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         // Version = date (VN time) + build of the day: yy.MM.dd.NN, shown as v26.12.22.01. Change only versionName;
         // versionCode is the same digits (26122201), so every later version installs over the earlier one.
         versionName = "26.12.22.05"

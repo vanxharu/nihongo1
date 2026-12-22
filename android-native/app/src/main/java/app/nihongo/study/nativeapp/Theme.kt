@@ -78,7 +78,7 @@ private fun Typography.withFont(f: FontFamily): Typography {
 @Composable
 fun PokoTheme(content: @Composable () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.remember { ThemePref.get(context)?.let { Poko.choice = it } }
+    androidx.compose.runtime.remember { ThemePref.get(context)?.also { Poko.choice = it } }
     val system = isSystemInDarkTheme()
     if (Poko.system != system) Poko.system = system
     val scheme = if (Poko.dark) darkColorScheme(
