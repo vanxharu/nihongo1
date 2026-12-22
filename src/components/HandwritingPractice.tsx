@@ -695,7 +695,7 @@ export default function HandwritingPractice({
               <h1 className="text-lg sm:text-xl font-black text-white tracking-tight">
                 Luyện Viết Bằng Bút & Chấm Điểm AI
               </h1>
-              <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white font-black text-[10px] uppercase shadow-xs">
+              <span className="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white font-black text-[10px] uppercase shadow-xs max-sm:hidden">
                 AI Vision
               </span>
             </div>
@@ -725,7 +725,7 @@ export default function HandwritingPractice({
           </div>
 
           {/* Tab Switcher */}
-          <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <div className="flex flex-wrap [&>button]:whitespace-nowrap bg-slate-950 p-1 rounded-xl border border-slate-800">
             <button
               onClick={() => setActiveTab('practice')}
               className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
@@ -891,7 +891,7 @@ export default function HandwritingPractice({
                 <button
                   type="button"
                   onClick={() => setPenTool('brush')}
-                  className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                  className={`p-1.5 !min-w-11 justify-center sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
                     penTool === 'brush' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
                   }`}
                   title="Bút lông thư pháp (Shodou)"
@@ -902,7 +902,7 @@ export default function HandwritingPractice({
                 <button
                   type="button"
                   onClick={() => setPenTool('gel')}
-                  className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                  className={`p-1.5 !min-w-11 justify-center sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
                     penTool === 'gel' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
                   }`}
                   title="Bút mực gel sắc nét"
@@ -913,7 +913,7 @@ export default function HandwritingPractice({
                 <button
                   type="button"
                   onClick={() => setPenTool('eraser')}
-                  className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                  className={`p-1.5 !min-w-11 justify-center sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
                     penTool === 'eraser' ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-white'
                   }`}
                   title="Cục tẩy"
@@ -938,11 +938,13 @@ export default function HandwritingPractice({
                       setPenColor(c.color);
                       if (penTool === 'eraser') setPenTool('brush');
                     }}
-                    className={`w-5 h-5 rounded-full transition-transform cursor-pointer border-2 ${
-                      penColor === c.color && penTool !== 'eraser' ? 'scale-125 border-white shadow' : 'border-transparent opacity-75 hover:opacity-100'
+                    className={`w-7 h-7 !min-h-7 !min-w-7 shrink-0 rounded-full transition-transform cursor-pointer border-2 ${
+                      penColor === c.color && penTool !== 'eraser' ? 'scale-110 border-white ring-2 ring-[var(--ui-primary)] shadow' : 'border-transparent opacity-75 hover:opacity-100'
                     }`}
                     style={{ backgroundColor: c.color }}
                     title={c.label}
+                    aria-label={c.label}
+                    aria-pressed={penColor === c.color && penTool !== 'eraser'}
                   />
                 ))}
               </div>
@@ -956,7 +958,8 @@ export default function HandwritingPractice({
                       key={size}
                       type="button"
                       onClick={() => setPenSize(size)}
-                      className={`w-6 h-6 rounded-lg text-[10px] font-bold transition cursor-pointer flex items-center justify-center ${
+                      aria-label={`Cỡ nét ${size}`}
+                      className={`w-6 h-6 !min-w-8 rounded-lg text-[10px] font-bold transition cursor-pointer flex items-center justify-center ${
                         penSize === size ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
                       }`}
                     >

@@ -60,6 +60,13 @@ final class Prefs {
         return st;
     }
 
+    /** True once, on the first app start: the reminders are on by default but Android 13+ needs the user's permission. */
+    static boolean takeNotificationQuestion(Context c) {
+        if (!notifyEnabled(c) || p(c).getBoolean("askedNotify", false)) return false;
+        p(c).edit().putBoolean("askedNotify", true).apply();
+        return true;
+    }
+
     // ── Words ───────────────────────────────────────────────────────────────
     static Set<String> levels(Context c) {
         Set<String> s = p(c).getStringSet("levels", null);
@@ -101,6 +108,15 @@ final class Prefs {
         if (out.isEmpty()) out.add(s.getInt("notifyHour", 20) * 60 + s.getInt("notifyMinute", 0));
         Collections.sort(out);
         return out;
+    }
+
+    /** When the reminder in this slot last went off (epoch ms), so a restart does not repeat or lose it. */
+    static long lastReminder(Context c, int slot) {
+        return p(c).getLong("lastReminder" + slot, 0);
+    }
+
+    static void setLastReminder(Context c, int slot, long at) {
+        p(c).edit().putLong("lastReminder" + slot, at).apply();
     }
 
     static String formatTime(int minutesOfDay) {

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Crown, Wallet, ShoppingBag } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { ProfilePending } from './VipGate';
 import { useMoney } from '../../utils/money';
 import { openShop } from '../shop/YenShop';
 import { VIP_PLANS, LIFETIME, TOPUP_MAX_VND, activeSale, salePlan, validVipAmount, type VipPlanId } from '../../data/vip';
@@ -18,7 +19,7 @@ const field = { background: 'var(--ui-soft)', border: '1px solid var(--ui-line)'
  * số tiền sửa được (tối thiểu giá gói, phần dư vào ví). Admin duyệt xong server tự kích hoạt VIP / cộng Yên.
  */
 export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
-  const { dbUser } = useAuth();
+  const { user, dbUser } = useAuth();
   const { format } = useMoney();
   const [params, setParams] = useSearchParams();
   const config = useBillingConfig();
@@ -57,6 +58,7 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
   // Quay lại trang khi đang có mã VIP chờ: mở sẵn mục VIP với số tiền của mã đó.
   useEffect(() => { if (pendingVip && !goi) { setMode('vip'); setAmount(pendingVip.amountVnd); } }, [pendingVip?.id]);
 
+  if (user && !dbUser?.uid) return <ProfilePending />;
   if (!dbUser?.uid) return (
     <div className="max-w-xl mx-auto p-6 text-center space-y-3">
       <Wallet className="w-10 h-10 mx-auto" style={{ color: 'var(--ui-success)' }} />
@@ -89,7 +91,7 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
     <div className="max-w-3xl mx-auto p-4 space-y-4">
       <div className="rounded-2xl p-4 flex flex-wrap items-center gap-3" style={card}>
         <Wallet className="w-6 h-6" style={{ color: 'var(--ui-success)' }} />
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 !min-w-max">
           <div className="text-xs" style={muted}>Số dư ví</div>
           <div className="text-xl font-black">{format(dbUser.coins || 0)}</div>
         </div>

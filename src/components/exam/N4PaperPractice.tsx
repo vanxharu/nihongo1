@@ -58,6 +58,7 @@ export default function N4PaperPractice({ exam, mode, onExit, reviewRecord }: { 
     if (!attempt.submitted) return;
     setRunning(false); setConfirmSubmit(false); audio.current?.pause();
     if (reviewRecord || attempt.historySaved) return;
+    document.querySelector('.n4-paper-result')?.scrollIntoView({ block: 'center' }); // nộp từ cuối trang vẫn thấy điểm ngay
     if (!getExamHistory().some(record => record.examSnapshot.sourcePaper?.attemptId === attempt.id)) {
       const snapshot = paperHistorySnapshot(exam, attempt);
       snapshot.questions = snapshot.questions.map(q => {
@@ -101,11 +102,11 @@ export default function N4PaperPractice({ exam, mode, onExit, reviewRecord }: { 
   };
   const restart = () => { audio.current?.pause(); setRunning(false); setAttempt(newPaperAttempt(exam, mode)); };
 
-  if (!question || !content) return <section className="n4-paper"><button type="button" onClick={onExit}>Quay lại kho đề</button><p>Chưa mở được nội dung câu hỏi.</p></section>;
+  if (!question || !content) return <section className="n4-paper"><button type="button" data-back onClick={onExit}>Quay lại kho đề</button><p>Chưa mở được nội dung câu hỏi.</p></section>;
   const chosen = attempt.answers[question.id];
   return <section className="n4-paper" aria-label={`Làm ${exam.title}`}>
     <header className="n4-paper-header">
-      <button type="button" className="n4-paper-back" onClick={onExit}><ArrowLeft size={17} />Kho đề</button>
+      <button type="button" className="n4-paper-back" data-back onClick={onExit}><ArrowLeft size={17} />Kho đề</button>
       <div className="n4-paper-title"><small>N4 · TRẮC NGHIỆM TỪNG CÂU</small><h1>{exam.title}</h1><span>{grade.total} câu · {reviewRecord ? 'Xem bài đã làm' : storageOk ? 'Tiến độ được tự lưu trên máy này' : 'Trình duyệt chưa lưu được tiến độ'}</span></div>
       <div className="n4-paper-clock"><Clock size={17} /><strong aria-label="Thời gian còn lại">{formatTime(attempt.remainingSeconds)}</strong>{!attempt.submitted && <button type="button" onClick={() => setRunning(value => !value)} aria-label={running ? 'Tạm dừng đồng hồ' : 'Bắt đầu tính giờ'}>{running ? <Pause size={17} /> : <Play size={17} />}<span>{running ? 'Tạm dừng' : 'Tính giờ'}</span></button>}</div>
     </header>

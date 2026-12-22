@@ -8,6 +8,10 @@ fail() { echo "::error::$1"; adb logcat -d | grep -iE "nihongo|AndroidRuntime" |
 shot() { sleep "${2:-2}"; adb exec-out screencap -p > "shots/$1.png"; echo "screenshot $1 ($(stat -c%s "shots/$1.png") bytes)"; }
 
 adb install -r apk/*.apk || fail "install failed"
+# First start asks for the notification permission (Android 13+), before the web page opens.
+adb shell am start -W -n $PKG/.LauncherActivity >/dev/null; shot 0-first-start 4
+adb shell dumpsys activity activities | grep -q GrantPermissionsActivity || fail "first start did not ask for the notification permission"
+adb shell am force-stop $PKG
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb logcat -c
 

@@ -163,7 +163,7 @@ export default function ProgressDashboard({
                         <div style={{ flex: 1 }}>
                           <span
                             className="pd-skill-pill"
-                            style={{ background: skill.color + "22", color: skill.color }}
+                            style={{ background: skill.color + "22", color: `color-mix(in srgb,${skill.color} 45%,var(--ui-ink))` }}
                           >
                             {skill.name}
                           </span>

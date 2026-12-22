@@ -87,7 +87,7 @@ export default function DailyReview({ userProfile, updateProfile }: Props) {
             <span className="text-xs text-slate-300 min-w-0 truncate">
               {wordsLeft > 0 ? <>{Math.min(dueCount, wordsLeft)} từ đến hạn · {Math.max(0, preview.length - Math.min(dueCount, wordsLeft))} từ mới</> : <>Còn {sentencesLeft} câu dịch</>}
             </span>
-            <span className="shrink-0 rounded-lg bg-[#2dd4bf] px-3 py-1.5 text-xs font-bold text-slate-900">Ôn ngay</span>
+            <span className="shrink-0 rounded-lg bg-[#2dd4bf] px-3 py-1.5 text-xs font-bold text-[#06231f]">Ôn ngay</span>
           </button>
         )
       ) : word ? (
@@ -106,7 +106,7 @@ export default function DailyReview({ userProfile, updateProfile }: Props) {
             <SaveWordHeart word={word} />
             <span className="flex-1" />
             <button type="button" onClick={() => mark(false)} className="rounded-lg border border-rose-400/40 px-3 py-1.5 text-xs font-bold text-rose-300">Quên</button>
-            <button type="button" onClick={() => mark(true)} className="rounded-lg bg-[#2dd4bf] px-3 py-1.5 text-xs font-bold text-slate-900">Nhớ</button>
+            <button type="button" onClick={() => mark(true)} className="rounded-lg bg-[#2dd4bf] px-3 py-1.5 text-xs font-bold text-[#06231f]">Nhớ</button>
           </div>
         </div>
       ) : sentencesLeft > 0 ? (
@@ -125,7 +125,7 @@ function Segmented<T extends string | number>({ label, value, options, onPick }:
       <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1">
         {options.map(o => (
           <button key={String(o.v)} type="button" role="radio" aria-checked={o.v === value} onClick={() => onPick(o.v)}
-            className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${o.v === value ? 'bg-[#2dd4bf] text-slate-900' : 'bg-[#1b253b] text-slate-300'}`}>{o.t}</button>
+            className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${o.v === value ? 'bg-[#2dd4bf] text-[#06231f]' : 'bg-[#1b253b] text-slate-300'}`}>{o.t}</button>
         ))}
       </div>
     </div>
@@ -200,7 +200,7 @@ export function TranslateDrill({ level, sentences, onGraded }: { level: JLPTLeve
               <input value={answer} onChange={e => setAnswer(e.target.value)} lang={dir === 'vi-ja' ? 'ja' : 'vi'} aria-label="Bài dịch của bạn"
                 placeholder={dir === 'vi-ja' ? 'Viết câu tiếng Nhật…' : 'Dịch sang tiếng Việt…'}
                 className="flex-1 min-w-0 h-9 rounded-lg bg-[#131316] border border-[#1b253b] px-2 text-sm text-white outline-none focus:border-[#2dd4bf]" />
-              <button type="submit" disabled={busy || !answer.trim()} className="shrink-0 rounded-lg bg-[#2dd4bf] px-3 text-xs font-bold text-slate-900 disabled:opacity-50">
+              <button type="submit" disabled={busy || !answer.trim()} className="shrink-0 rounded-lg bg-[#2dd4bf] px-3 text-xs font-bold text-[#06231f] disabled:opacity-50">
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Chấm'}
               </button>
             </form>

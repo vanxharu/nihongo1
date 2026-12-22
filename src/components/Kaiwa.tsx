@@ -711,6 +711,7 @@ export default function Kaiwa() {
             {/* Restart button */}
             <button 
               onClick={() => resetChat(activeTopic, activeDifficulty, activeCharacter)}
+              aria-label="Trò chuyện lại"
               className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-600 text-slate-950 text-xs font-bold rounded-xl transition-all border border-slate-600 cursor-pointer flex items-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />

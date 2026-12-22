@@ -18,7 +18,7 @@ APKs signed with the same key. Without the secrets the workflow signs with a thr
 (the app then shows a URL bar and cannot update an installed copy).
 
 ## New version
-Bump `appVersionCode` (and `appVersionName`) in `twa-manifest.json` only when the Android shell itself
+Bump `appVersionCode` (and `appVersion`) in `twa-manifest.json` only when the Android shell itself
 changes (icon, name, colours); web changes need no new APK.
 
 ## Native additions (`overlay/`)
@@ -30,7 +30,8 @@ project, then registers the components in `AndroidManifest.xml`:
   `/tango`. Theme (theo máy / tối / sáng), text size and every part can be switched on/off in settings.
   The word changes after any interval from 1 minute to a day (presets or a custom hours/minutes picker),
   via a non-wakeup repeating alarm (never wakes the phone; cancelled when the last widget is removed).
-  Small widgets hide the translation, then the example, instead of clipping them.
+  The picture fills the left edge; from 235 dp tall (`widget_vocab_tall.xml`) it is a square with the example
+  below. Small widgets hide the translation, then the example, instead of clipping them.
 - **Daily word notifications** (`DailyWord`, channel "Từ vựng mỗi ngày"): up to 5 times a day (default 20:00),
   each with a different word. Scheduled at app start (`DailyWordInit`), when the widget is added, after
   reboot and when settings are saved. Needs the notification permission (asked from the settings screen).

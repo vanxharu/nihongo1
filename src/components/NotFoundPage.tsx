@@ -32,7 +32,7 @@ export default function NotFoundPage() {
 
         {/* Header error code & text */}
         <div className="space-y-2">
-          <span className="px-3 py-1 rounded-full text-xs font-mono font-black tracking-widest bg-rose-500/20 text-rose-300 border border-rose-500/40 uppercase">
+          <span className="inline-block px-3 py-1 rounded-full text-xs font-mono font-black tracking-wide bg-rose-500/20 text-rose-300 border border-rose-500/40 uppercase">
             Lỗi 404 - Không tìm thấy trang
           </span>
           <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight pt-1">
@@ -47,7 +47,7 @@ export default function NotFoundPage() {
         <div className="pt-2">
           <Link
             to="/"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-[#E89A3C] to-[#E64556] text-white font-extrabold text-sm shadow-lg shadow-amber-950/40 hover:brightness-110 active:scale-98 transition-all"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-[#B8500F] to-[#E64556] text-white font-extrabold text-sm shadow-lg shadow-amber-950/40 hover:brightness-110 active:scale-98 transition-all"
           >
             <Home className="w-4 h-4" />
             <span>Về Trang chủ</span>

@@ -17,20 +17,25 @@ import android.text.TextUtils;
 import java.util.Calendar;
 
 /**
- * Daily vocabulary notifications at the times chosen in settings (default 20:00, up to 5 a day; inexact,
- * battery friendly). Each reminder of the day shows a different word.
+ * Daily vocabulary notifications at the times chosen in settings (default 20:00, up to 5 a day; within
+ * {@link #WINDOW} of the time, no exact-alarm permission needed). Each reminder of the day shows a different word.
  * Scheduled at app start (DailyWordInit), when the widget is added, after reboot and when settings change.
  */
 public class DailyWord extends BroadcastReceiver {
     static final String CHANNEL_ID = "daily_word";
     static final String ACTION_FIRE = "app.nihongo.study.DAILY_WORD";
     private static final int NOTIFICATION_ID = 2001;
+    /** 10 minutes: the shortest window Android 12+ honours without the exact-alarm permission. */
+    private static final long WINDOW = 10 * 60_000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
         if (ACTION_FIRE.equals(action)) {
-            if (Prefs.notifyEnabled(context)) notifyWord(context, intent.getIntExtra("slot", 0));
+            int slot = intent.getIntExtra("slot", 0);
+            Prefs.setLastReminder(context, slot, System.currentTimeMillis());
+            ensureScheduled(context); // the alarm is one-shot: book tomorrow's
+            if (Prefs.notifyEnabled(context)) notifyWord(context, slot);
         } else {
             // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIMEZONE_CHANGED
             ensureScheduled(context);
@@ -48,7 +53,7 @@ public class DailyWord extends BroadcastReceiver {
         nm.createNotificationChannel(ch);
     }
 
-    /** Request codes 100 … 100+MAX_TIMES-1: one inexact daily alarm per reminder time. */
+    /** Request codes 100 … 100+MAX_TIMES-1: one one-shot alarm per reminder time, booked again when it fires. */
     private static PendingIntent fireIntent(Context context, int slot) {
         Intent i = new Intent(context, DailyWord.class).setAction(ACTION_FIRE).putExtra("slot", slot);
         return PendingIntent.getBroadcast(context, 100 + slot, i,
@@ -73,9 +78,12 @@ public class DailyWord extends BroadcastReceiver {
             next.set(Calendar.MINUTE, t % 60);
             next.set(Calendar.SECOND, 0);
             next.set(Calendar.MILLISECOND, 0);
-            if (next.getTimeInMillis() <= System.currentTimeMillis()) next.add(Calendar.DAY_OF_YEAR, 1);
+            // A reminder still inside its window and not shown yet keeps today's turn: the app or widget may
+            // start in between, and moving it to tomorrow would lose it.
+            long at = next.getTimeInMillis(), now = System.currentTimeMillis();
+            if (at + WINDOW <= now || (at <= now && Prefs.lastReminder(context, slot) >= at)) next.add(Calendar.DAY_OF_YEAR, 1);
             // Re-registering replaces the previous alarm (same PendingIntent), so this is safe to call often.
-            am.setInexactRepeating(AlarmManager.RTC_WAKEUP, next.getTimeInMillis(), AlarmManager.INTERVAL_DAY, pi);
+            am.setWindow(AlarmManager.RTC_WAKEUP, next.getTimeInMillis(), WINDOW, pi);
         }
     }
 
@@ -105,8 +113,13 @@ public class DailyWord extends BroadcastReceiver {
                 .setColor(0xFFF36A78)
                 .setLargeIcon(w.image(context))
                 .setAutoCancel(true)
-                .setContentIntent(openApp(context, "/tango", 3));
+                .setContentIntent(openWord(context, w, 3 + slot * 10));
         nm.notify(NOTIFICATION_ID + slot, b.build());
+    }
+
+    /** Opens the dictionary at this word, or the vocabulary page when there is no word. */
+    static PendingIntent openWord(Context context, WordRepository.Word w, int requestCode) {
+        return openApp(context, w == null ? "/tango" : "/tu-dien?q=" + Uri.encode(w.word), requestCode);
     }
 
     /** Opens the Trusted Web Activity at a path of the site. */

@@ -6,7 +6,7 @@ export default function SlidingTabs<T extends string>({ value, onChange, items, 
   value: T; onChange: (v: T) => void; items: [T, string][]; id: string;
 }) {
   return (
-    <div role="tablist" className="inline-flex p-1 rounded-full bg-[color:var(--ui-canvas)] border border-[color:var(--ui-line)]">
+    <div role="tablist" className="inline-flex max-w-full overflow-x-auto [scrollbar-width:none] p-1 rounded-full bg-[color:var(--ui-canvas)] border border-[color:var(--ui-line)]">
       {items.map(([k, label]) => (
         <button
           key={k}

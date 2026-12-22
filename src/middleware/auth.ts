@@ -43,7 +43,7 @@ export const requireAuth = async (
 ): Promise<any> => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Unauthorized: Missing token' });
+    return res.status(401).json({ error: 'Bạn cần đăng nhập để dùng mục này.' });
   }
 
   try {
@@ -55,7 +55,7 @@ export const requireAuth = async (
     }
 
     const decodedToken = await verifiedToken(req);
-    if (!decodedToken) return res.status(401).json({ error: 'Unauthorized: Invalid token' });
+    if (!decodedToken) return res.status(401).json({ error: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.' });
 
     req.user = decodedToken;
 
@@ -80,7 +80,7 @@ export const requireAuth = async (
     next();
   } catch (error) {
     console.error('Error verifying Firebase ID token:', error);
-    return res.status(401).json({ error: 'Unauthorized: Invalid token' });
+    return res.status(401).json({ error: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.' });
   }
 };
 

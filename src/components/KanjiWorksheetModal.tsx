@@ -338,7 +338,7 @@ export default function KanjiWorksheetModal({
               <span>In / Xuất PDF</span>
             </button>
 
-            <button
+            <button aria-label="Đóng"
               onClick={onClose}
               className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all cursor-pointer"
             >

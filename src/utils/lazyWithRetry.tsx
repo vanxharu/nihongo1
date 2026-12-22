@@ -69,16 +69,19 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, App
     if (this.state.hasError) {
       const stale = isChunkLoadError(this.state.error);
       const { reloading } = this.state;
+      const offline = stale && navigator.onLine === false;
       return (
         <div role="alert" className="flex-1 flex flex-col items-center justify-center p-8 text-center min-h-[400px]">
           <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-2xl mb-4 shadow-lg">
             {reloading ? '🔄' : '⚠️'}
           </div>
           <h3 className="text-xl font-bold mb-2" style={{ color: 'var(--ui-ink, #283149)' }}>
-            {reloading ? 'Đang tải phiên bản mới…' : (this.props.fallbackTitle || 'Không thể tải mô-đun bài học')}
+            {offline ? 'Bạn đang mất mạng' : reloading ? 'Đang tải phiên bản mới…' : (this.props.fallbackTitle || 'Không thể tải mô-đun bài học')}
           </h3>
           <p className="text-sm max-w-md mb-6 leading-relaxed" style={{ color: 'var(--ui-muted, #5f5a55)' }}>
-            {stale
+            {offline
+              ? 'Mục này chưa được lưu trong máy. Hãy kết nối mạng rồi bấm nút bên dưới.'
+              : stale
               ? 'Ứng dụng vừa được cập nhật nên trang đang mở cần nạp lại để lấy bản mới. Bấm nút bên dưới để tải lại.'
               : 'Đã có sự gián đoạn khi nạp tài nguyên dữ liệu đề thi / bài học. Bạn có thể bấm nút thử lại bên dưới để nạp lại ngay.'}
           </p>

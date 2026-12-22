@@ -3789,7 +3789,7 @@ export function getSentenceFuriganaParts(
 
   // Sort keywords by kanji length descending
   const sortedKeywords = keywords
-    .filter(k => k.kanji && k.kanji.length > 0)
+    .filter(k => k.kanji && /[A-Za-z\u3400-\u9faf々〆]|[0-9０-９]./.test(k.kanji)) // all-kana words need no furigana
     .sort((a, b) => b.kanji.length - a.kanji.length);
 
   const parts: FuriganaPart[] = [];

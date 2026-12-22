@@ -64,7 +64,7 @@ export default function PremiumModal({ isOpen, onClose, onUpgrade }: PremiumModa
                 <p className="text-xs text-amber-300/90 font-medium">Mở khóa đặc quyền học tiếng Nhật đỉnh cao</p>
               </div>
             </div>
-            <button
+            <button aria-label="Đóng"
               onClick={onClose}
               className="p-2 rounded-full hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
             >

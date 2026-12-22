@@ -120,6 +120,6 @@
  .translate-page .tp-drill{padding:14px}
  .translate-page .tp-source{font-size:17px;padding:12px 14px}
  .translate-page .tp-kbd{display:none}
- .translate-page .tp-actions .tp-btn{flex:1;justify-content:center}
+ .translate-page .tp-actions .tp-btn{flex:1 0 auto;justify-content:center}
  .translate-page .tp-side{display:flex}
 }

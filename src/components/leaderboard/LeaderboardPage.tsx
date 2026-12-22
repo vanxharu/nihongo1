@@ -47,7 +47,7 @@ export default function LeaderboardPage({ userProfile, onOpenAuth }: { userProfi
     setError('');
     try {
       const r = await fetch(`/api/leaderboard?tab=${t}`);
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.success) throw new Error(j.error || 'Không tải được bảng xếp hạng.');
       setData(j);
     } catch (e: any) { setError(e?.message || 'Không tải được bảng xếp hạng.'); }
@@ -133,7 +133,7 @@ export default function LeaderboardPage({ userProfile, onOpenAuth }: { userProfi
         })}
       </ol>
 
-      <footer className="sticky bottom-20 md:bottom-4 rounded-2xl p-3 border border-[color:var(--ui-line)] bg-[color:var(--ui-surface)] flex flex-wrap items-center justify-between gap-2 text-sm shadow-lg">
+      <footer className="[@media(min-height:500px)]:sticky bottom-20 md:bottom-4 rounded-2xl p-3 border border-[color:var(--ui-line)] bg-[color:var(--ui-surface)] flex flex-wrap items-center justify-between gap-2 text-sm shadow-lg">
         {!signedIn ? (
           <>
             <span>Đăng nhập để lên bảng và nhận thưởng top.</span>

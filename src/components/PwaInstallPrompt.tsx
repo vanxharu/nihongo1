@@ -261,7 +261,7 @@ export default function PwaInstallPrompt({ onDismiss, initialTab }: PwaInstallPr
                     <p className="text-xs text-slate-300 font-medium">Trải nghiệm ứng dụng mượt mà không cần mở trình duyệt</p>
                   </div>
                 </div>
-                <button
+                <button aria-label="Đóng"
                   onClick={() => setShowModal(false)}
                   className="p-1.5 text-slate-400 hover:text-white rounded-full hover:bg-slate-800 transition-colors cursor-pointer"
                 >

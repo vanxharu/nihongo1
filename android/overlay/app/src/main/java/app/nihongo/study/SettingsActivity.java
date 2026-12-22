@@ -3,21 +3,26 @@ package app.nihongo.study;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
 import android.app.TimePickerDialog;
 import android.appwidget.AppWidgetManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -95,6 +100,12 @@ public class SettingsActivity extends Activity {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(BG);
+        // Android 15+ draws the page under the status and navigation bars: keep the content clear of them.
+        if (Build.VERSION.SDK_INT >= 30) page.setOnApplyWindowInsetsListener((v, in) -> {
+            android.graphics.Insets bars = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -208,19 +219,17 @@ public class SettingsActivity extends Activity {
 
     /** A full-width row: label on the left, switch on the right (the whole row is tappable). */
     private View toggle(String label, boolean value, OnToggle onToggle) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(48));
-        TextView t = text(label, 15, TEXT, false);
-        row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // The label is the switch's own text, so TalkBack reads "label, on/off" as one control.
         Switch sw = new Switch(this);
+        sw.setText(label);
+        sw.setTextSize(15);
+        sw.setTextColor(TEXT);
+        sw.setMinHeight(dp(48));
         sw.setChecked(value);
         sw.setThumbTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{PINK, 0xFFCBD5E1}));
         sw.setTrackTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{0x88F36A78, 0xFF334155}));
         sw.setOnCheckedChangeListener((b, on) -> { onToggle.set(on); renderPreview(); });
-        row.addView(sw);
-        row.setOnClickListener(v -> sw.toggle());
-        return row;
+        return sw;
     }
 
     private LinearLayout chipRow(LinearLayout parent) {
@@ -244,6 +253,7 @@ public class SettingsActivity extends Activity {
         bg.setStroke(dp(1), selected ? PINK : LINE);
         t.setBackground(bg);
         t.setOnClickListener(click);
+        t.setSelected(selected); // read out by TalkBack
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40));
         lp.rightMargin = dp(8);
         row.addView(t, lp);
@@ -403,7 +413,8 @@ public class SettingsActivity extends Activity {
     }
 
     private boolean notificationsAllowed() {
-        return Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        // Also false when notifications are switched off in the system settings (any Android version).
+        return getSystemService(NotificationManager.class).areNotificationsEnabled();
     }
 
     private void updatePermissionUi() {
@@ -414,7 +425,23 @@ public class SettingsActivity extends Activity {
     }
 
     private void requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7);
+        } else openNotificationSettings();
+    }
+
+    private void openNotificationSettings() {
+        Intent i = Build.VERSION.SDK_INT >= 26
+                ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null));
+        startActivity(i);
+    }
+
+    /** Settings being edited are kept on rotation (configChanges in the manifest); only the preview depends on the width. */
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        renderPreview();
     }
 
     @Override
@@ -422,6 +449,9 @@ public class SettingsActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         updatePermissionUi();
         if (finishAfterPermission) finish();
+        // Refused twice: Android no longer shows the question, so the button would do nothing.
+        else if (Build.VERSION.SDK_INT >= 33 && !notificationsAllowed()
+                && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) openNotificationSettings();
     }
 
     /** Live preview: the same RemoteViews the widget uses, with the levels and display options being edited. */
@@ -444,7 +474,7 @@ public class SettingsActivity extends Activity {
         try {
             View v = rv.apply(this, preview);
             v.setClickable(false);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(width), ViewGroup.LayoutParams.WRAP_CONTENT);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(width), dp(210));
             lp.gravity = Gravity.CENTER_HORIZONTAL;
             preview.addView(v, lp);
         } catch (RuntimeException e) {
@@ -460,7 +490,7 @@ public class SettingsActivity extends Activity {
         String when = notify && !times.isEmpty() ? " · nhắc lúc " + TextUtils.join(", ", formatted()) : "";
         Toast.makeText(this, "Đã lưu" + when, Toast.LENGTH_SHORT).show();
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) setResult(RESULT_OK, resultIntent());
-        if (notify && !notificationsAllowed() && Build.VERSION.SDK_INT >= 33) {
+        if (notify && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             finishAfterPermission = true; // close once the user has answered the permission dialog
             requestNotificationPermission();
         } else {

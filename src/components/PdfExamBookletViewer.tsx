@@ -1339,7 +1339,7 @@ export const PdfExamBookletViewer: React.FC<PdfExamBookletViewerProps> = ({
                 <FolderHeart className="w-5 h-5 text-indigo-400" />
                 <h2 className="font-extrabold text-base text-white">Thư Viện Đề Thi PDF Đã Lưu</h2>
               </div>
-              <button
+              <button aria-label="Đóng"
                 onClick={() => setShowLibraryModal(false)}
                 className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
               >
@@ -1409,7 +1409,7 @@ export const PdfExamBookletViewer: React.FC<PdfExamBookletViewerProps> = ({
                 <History className="w-5 h-5 text-amber-400" />
                 <h2 className="font-extrabold text-base text-white">Lịch Sử & Tiến Trình PDF</h2>
               </div>
-              <button
+              <button aria-label="Đóng"
                 onClick={() => setShowHistoryDrawer(false)}
                 className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
               >
