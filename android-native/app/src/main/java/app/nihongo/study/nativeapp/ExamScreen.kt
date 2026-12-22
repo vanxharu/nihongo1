@@ -37,6 +37,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -118,7 +120,12 @@ fun ExamScreen(modifier: Modifier) {
     if (!LocalProfile.current.vip) { VipOnly("Đề thi JLPT dành cho VIP", "Nâng cấp VIP để luyện đề thi JLPT thật, chấm điểm và xem giải thích.", modifier); return }
     val bundled = rememberData(null, "data/exams.json", ::parseExams)
     val custom = rememberData("/api/custom-exams", null, ::parseExams)
-    val all = remember(bundled, custom) { (bundled.orEmpty() + custom.orEmpty()).filter { it.category == "mock_daily" || it.questions.size >= 10 } }
+    val context = LocalContext.current
+    val examPrefs = remember { context.getSharedPreferences("exam", Context.MODE_PRIVATE) }
+    // Web localStorage jlpt_ai_exams: exams the AI wrote for this learner, newest first.
+    var aiRaw by remember { mutableStateOf(runCatching { Json.parseToJsonElement(examPrefs.getString("ai", "[]")!!) }.getOrDefault(JsonArray(emptyList()))) }
+    val aiExams = remember(aiRaw) { parseExams(aiRaw) }
+    val all = remember(bundled, custom, aiExams) { aiExams + (bundled.orEmpty() + custom.orEmpty()).filter { it.category == "mock_daily" || it.questions.size >= 10 } }
     val profile = LocalProfile.current
     var level by rememberSaveable { mutableStateOf("ALL") }
     var running by remember { mutableStateOf<Triple<Exam, String, Boolean>?>(null) } // exam, section, timed
@@ -150,6 +157,27 @@ fun ExamScreen(modifier: Modifier) {
         return
     }
     val levels = listOf("ALL") + all.map { it.level }.distinct().sortedDescending()
+    val api = LocalApi.current
+    val scope = rememberCoroutineScope()
+    var aiLevel by rememberSaveable { mutableStateOf(profile.user.str("targetLevel").ifEmpty { "N4" }) }
+    var generating by remember { mutableStateOf(false) }
+    var genError by remember { mutableStateOf<String?>(null) }
+    fun generate() {
+        generating = true; genError = null
+        scope.launch {
+            runCatching { Json.parseToJsonElement(api.post("/api/exam/generate-ai", JsonObject(mapOf("level" to JsonPrimitive(aiLevel))).toString())).obj()!! }
+                .onSuccess { d ->
+                    val made = JsonObject(d + mapOf("id" to JsonPrimitive("ai_exam_${System.currentTimeMillis()}"), "category" to JsonPrimitive("ai_generated")))
+                    // shortcut: keeps the newest 20 (the web keeps all in localStorage); raise if learners want more.
+                    val list = JsonArray((listOf(made) + aiRaw.arr()).take(20))
+                    examPrefs.edit().putString("ai", list.toString()).apply()
+                    aiRaw = list
+                    parseExams(JsonArray(listOf(made))).firstOrNull()?.takeIf { it.questions.isNotEmpty() }?.let { running = Triple(it, "ALL", false) }
+                }
+                .onFailure { genError = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không thể kết nối máy chủ AI" }
+            generating = false
+        }
+    }
     val history = profile.list("dailyTestResults")
     Column(modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -158,7 +186,24 @@ fun ExamScreen(modifier: Modifier) {
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
             }
         }
-        val context = LocalContext.current
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF1E1B4B)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("✒️ JLPT Builder Studio · Đã soạn ${aiExams.size} đề", color = Color(0xFFFCD34D), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Tạo một đề luyện dành cho bạn", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
+            Text("Hệ thống tự động tổng hợp Từ vựng, Ngữ pháp, Đọc hiểu & Nghe hiểu chuẩn khung thi thực tế.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("N5", "N4", "N3", "N2", "N1").forEach { l ->
+                    Text(l, color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (aiLevel == l) Color(0xFF4F46E5) else Color(0xCC1E293B))
+                            .clickable(enabled = !generating) { aiLevel = l }.padding(vertical = 12.dp))
+                }
+            }
+            Button({ generate() }, enabled = !generating, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFBBF24), contentColor = Color(0xFF020617))) {
+                Text(if (generating) "Đang soạn đề thi..." else "🚀 Soạn Đề $aiLevel Ngay", fontWeight = FontWeight.Black)
+            }
+            genError?.let { Text(it, color = Color(0xFFFDA4AF), fontSize = 12.sp) }
+        }
         val srsDue = remember(all, running) {
             val map = runCatching { Json.parseToJsonElement(context.getSharedPreferences("exam", Context.MODE_PRIVATE).getString("srs", "{}")!!).obj() }.getOrNull()
             map?.let { ExamSrs.due(it, all, profile.user.str("targetLevel").ifEmpty { "N4" }) }

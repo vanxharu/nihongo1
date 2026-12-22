@@ -40,3 +40,4 @@ fun PokoMascot(pose: Int, size: androidx.compose.ui.unit.Dp) {
 
 /** TalkBack name for an emoji or symbol button (it would read "gear" or "twisted rightwards arrows"). */
 fun androidx.compose.ui.Modifier.a11y(label: String) = this.then(androidx.compose.ui.Modifier.semantics { contentDescription = label })
+

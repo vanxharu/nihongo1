@@ -42,7 +42,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Shadowing | components/shadowing | ShadowingScreen.kt, ShadowingDictation.kt | Có: Bắt chước, Chính tả (gõ + ghép câu, gợi ý từng từ, +20 EXP). Thiếu: Phân tích AI, video riêng, sửa phụ đề |
 | Nghe chép | components/dictation/DictationPage.tsx | DictationScreen.kt | Đủ |
 | Luyện dịch | components/Translate* | TranslateScreen.kt | Đủ |
-| Đề thi JLPT | components/exam/* | ExamScreen.kt | Thiếu một phần: in PDF, AI tạo đề |
+| Đề thi JLPT | components/exam/* | ExamScreen.kt | Có: thư viện đề, luyện/thi thử, SRS câu sai, ✨ phân tích AI, JLPT Builder Studio (AI soạn đề, lưu 20 đề mới nhất trên máy). Thiếu: luyện trên đề PDF (PdfExamBookletViewer: xem PDF + ghi chú tay) |
 | Đọc hiểu & Tin tức | components/Reading* | ReadingScreen.kt | Đủ |
 | Chat AI | components/Chat* | ChatScreen.kt | Thiếu: gọi thoại |
 | Kaiwa | components/Kaiwa* | KaiwaScreen.kt | Đủ |
