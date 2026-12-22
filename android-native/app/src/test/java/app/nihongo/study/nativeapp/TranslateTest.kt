@@ -351,6 +351,6 @@ class XpRulesTest {
 
 class PasswordMeterTest {
     @Test fun levels() {
-        assertEquals(listOf(0, 1, 1, 2, 4), listOf("", "abc", "abcdefghij", "Abcdef", "Abcdefgh1!").map(::pwLevel))
+        assertEquals(listOf(0, 1, 1, 2, 4), listOf("", "abc", "abcdefghij", "Abcdef1", "Abcdefgh1!").map(::pwLevel))
     }
 }
