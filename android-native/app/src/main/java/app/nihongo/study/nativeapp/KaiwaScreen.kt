@@ -79,6 +79,9 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
     var showVocab by remember { mutableStateOf(false) }
     // Web: each bubble has its own "Xem bản dịch Việt" besides the global switch.
     val shown = remember(topicId, level, charId) { androidx.compose.runtime.mutableStateListOf<Int>() }
+    // Web toggles.furigana (on by default): readings over kanji, from /api/furigana, fetched once per sentence.
+    var furigana by rememberSaveable { mutableStateOf(true) }
+    val rubies = remember { androidx.compose.runtime.mutableStateMapOf<String, List<Ruby>>() }
     val list = rememberLazyListState()
     LaunchedEffect(messages.size) { list.animateScrollToItem(messages.size) }
 
@@ -113,6 +116,7 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
                 leadingIcon = if (c.str("avatar") == "🐧") ({ PokoMascot(0, 24.dp) }) else null) }
         }
         Row(Modifier.padding(horizontal = 8.dp)) {
+            TextButton({ furigana = !furigana }) { Text(if (furigana) "Furigana ✓" else "Furigana") }
             TextButton({ showVocab = !showVocab }) { Text(if (showVocab) "Ẩn từ vựng" else "Từ vựng tình huống") }
             TextButton({ showVi = !showVi; shown.clear() }) { Text(if (showVi) "Ẩn dịch" else "Hiện tất cả dịch") }
             TextButton({ messages = listOf(kmsg("bot", opening.str("text"), opening.str("romaji"), opening.str("vi"))); hints = opening.strs("hints"); error = null; shown.clear() }) { Text("Trò chuyện lại") }
@@ -132,7 +136,14 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
                         if (!mine) androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
                             if (character.str("avatar") == "🐧") PokoMascot(0, 20.dp)
                             Text(if (character.str("avatar") == "🐧") " ${character.str("name")}" else "${character.str("avatar")} ${character.str("name")}", color = Poko.brandDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                        Text(m.str("text"), fontSize = 16.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale))
+                        val t = m.str("text")
+                        if (furigana && t.any { it in '\u4e00'..'\u9fff' }) LaunchedEffect(t) {
+                            if (t !in rubies) runCatching { Json.parseToJsonElement(api.post("/api/furigana", JsonObject(mapOf("text" to JsonPrimitive(t))).toString())).obj().str("furiganaHtml") }
+                                .getOrNull()?.takeIf { it.isNotEmpty() }?.let { rubies[t] = parseFuriganaHtml(it) }
+                        }
+                        val r = rubies[t]
+                        if (furigana && r != null) RubyText(r, size = 16.sp, rubyColor = Poko.furigana)
+                        else Text(t, fontSize = 16.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale))
                         if (!mine && m.str("romaji").isNotEmpty()) Text(m.str("romaji"), color = Poko.muted, fontSize = 12.sp)
                         if (!mine && (showVi || i in shown) && m.str("vi").isNotEmpty()) Text(m.str("vi"), color = Poko.muted, fontSize = 13.sp)
                         if (!mine && !showVi && m.str("vi").isNotEmpty()) Text(if (i in shown) "🙈 Ẩn dịch câu này" else "Xem bản dịch Việt", color = Poko.info, fontSize = 12.sp,
@@ -155,4 +166,17 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
                 modifier = Modifier.padding(start = 8.dp)) { Text("Gửi") }
         }
     }
+}
+
+/** Kuroshiro "furigana" HTML from /api/furigana (<ruby>今日<rp>(</rp><rt>きょう</rt><rp>)</rp></ruby>は…) as ruby parts. */
+internal fun parseFuriganaHtml(html: String): List<Ruby> {
+    val out = ArrayList<Ruby>()
+    var at = 0
+    for (m in Regex("<ruby>(.*?)(?:<rp>.*?</rp>)?<rt>(.*?)</rt>(?:<rp>.*?</rp>)?</ruby>").findAll(html)) {
+        if (m.range.first > at) out += Ruby(html.substring(at, m.range.first).replace(Regex("<[^>]+>"), ""), null)
+        out += Ruby(m.groupValues[1], m.groupValues[2])
+        at = m.range.last + 1
+    }
+    if (at < html.length) out += Ruby(html.substring(at).replace(Regex("<[^>]+>"), ""), null)
+    return out.filter { it.base.isNotEmpty() }
 }

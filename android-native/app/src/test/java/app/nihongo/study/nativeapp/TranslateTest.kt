@@ -165,3 +165,10 @@ class AnalysisKeyTest {
     @org.junit.Test fun matchesServer() = org.junit.Assert.assertEquals(KEY, analysisKey("vocab", " 学生 "))
     private companion object { const val KEY = "65278e6b0279533e51a990fd46fd21a42b84066c" }
 }
+
+class FuriganaHtmlTest {
+    @org.junit.Test fun parsesKuroshiro() {
+        val r = parseFuriganaHtml("<ruby>今日<rp>(</rp><rt>きょう</rt><rp>)</rp></ruby>は<ruby>学校<rp>(</rp><rt>がっこう</rt><rp>)</rp></ruby>へ<ruby>行<rp>(</rp><rt>い</rt><rp>)</rp></ruby>きます。")
+        org.junit.Assert.assertEquals(listOf(Ruby("今日", "きょう"), Ruby("は", null), Ruby("学校", "がっこう"), Ruby("へ", null), Ruby("行", "い"), Ruby("きます。", null)), r)
+    }
+}
