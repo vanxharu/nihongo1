@@ -81,31 +81,33 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
     var input by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var replyTo by remember(threadKey) { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()
     LaunchedEffect(messages.size) { if (messages.isNotEmpty()) list.animateScrollToItem(messages.size - 1) }
     fun store(m: List<JsonObject>) { messages = m; prefs(context).edit().putString(threadKey, JsonArray(m.takeLast(60)).toString()).apply() }
 
     fun send(text: String = input.trim()) {
         if (text.isEmpty() || busy) return
-        val history = messages + msg("user", text)
-        store(history); input = ""; busy = true; error = null
+        val quote = replyTo
+        val history = messages + msg("user", text, if (quote != null) mapOf("quote" to quote) else emptyMap())
+        store(history); input = ""; replyTo = null; busy = true; error = null
         scope.launch {
             val body = JsonObject(mapOf(
-                "messages" to JsonArray(history.map { JsonObject(mapOf("sender" to JsonPrimitive(it.str("sender")), "text" to JsonPrimitive(it.str("text")))) }),
+                "messages" to JsonArray(history.map { JsonObject(mapOf("sender" to JsonPrimitive(it.str("sender")), "text" to JsonPrimitive(it.str("quote").let { q -> if (q.isNotEmpty()) "（「$q」への返信）${it.str("text")}" else it.str("text") }))) }),
                 "persona" to JsonObject(mapOf("name" to JsonPrimitive(persona.str("japaneseName")), "role" to JsonPrimitive(persona.str("roleJapanese")),
                     "description" to JsonPrimitive(persona.str("description")), "speakingStyle" to JsonPrimitive(persona.str("speakingStyle")))),
                 "level" to JsonPrimitive(level), "responseLength" to JsonPrimitive("natural")))
             runCatching { Json.parseToJsonElement(api.post("/api/japanese-chat", body.toString())).obj() }
                 .onSuccess { d ->
                     val reply = d.str("japaneseResponse")
-                    if (reply.isBlank()) { error = "AI chưa trả về câu trả lời hợp lệ. Bạn có thể gửi lại."; store(messages.dropLast(1)); input = text; return@onSuccess }
+                    if (reply.isBlank()) { error = "AI chưa trả về câu trả lời hợp lệ. Bạn có thể gửi lại."; store(messages.dropLast(1)); input = text; replyTo = quote; return@onSuccess }
                     store(history + msg("ai", reply, mapOf("furigana" to d.str("furiganaText"), "vietnameseTranslation" to d.str("vietnameseTranslation"),
                         "correctionAdvice" to d.str("correctionAdvice"), "explanation" to d.str("japaneseExplanation"))))
                     d.strs("hints").takeIf { it.isNotEmpty() }?.let { hints = it }
                     speech.say(reply)
                 }
                 // Never keep a made-up answer: the unsent text goes back to the box.
-                .onFailure { error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không thể kết nối với dịch vụ AI. Vui lòng thử gửi lại."; store(messages.dropLast(1)); input = text }
+                .onFailure { error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không thể kết nối với dịch vụ AI. Vui lòng thử gửi lại."; store(messages.dropLast(1)); input = text; replyTo = quote }
             busy = false
         }
     }
@@ -120,12 +122,19 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
             item { TextButton({ store(listOf(msg("ai", greeting.str("japanese"), mapOf("vietnameseTranslation" to greeting.str("vietnamese"))))); hints = greeting.strs("hints") }) { Text("Cuộc trò chuyện mới") } }
         }
         LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(messages) { m -> Bubble(m) }
+            items(messages) { m -> Bubble(m) { replyTo = m.str("text") } }
             if (busy) item { Text("${persona.str("japaneseName")} đang trả lời…", color = Poko.muted, fontSize = 13.sp) }
         }
         error?.let { Text(it, color = Poko.brandDeep, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
         LazyRow(contentPadding = PaddingValues(16.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(hints) { h -> AssistChip({ send(h) }, { Text(h, style = TextStyle(localeList = JaLocale)) }) }
+        }
+        replyTo?.let { q ->
+            Row(Modifier.fillMaxWidth().padding(16.dp, 4.dp).background(Poko.cream, RoundedCornerShape(10.dp)).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("↩ Trả lời ${persona.str("japaneseName")}: $q", fontSize = 12.sp, color = Poko.muted, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(localeList = JaLocale), modifier = Modifier.weight(1f))
+                TextButton({ replyTo = null }) { Text("✕", color = Poko.muted) }
+            }
         }
         Row(Modifier.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(input, { input = it }, placeholder = { Text("Nhắn bằng tiếng Nhật…") }, maxLines = 4,
@@ -137,13 +146,15 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
 }
 
 @Composable
-private fun Bubble(m: JsonObject) {
+private fun Bubble(m: JsonObject, onReply: () -> Unit) {
     val speech = LocalSpeech.current
     val mine = m.str("sender") == "user"
     var more by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(Modifier.widthIn(max = 320.dp).background(if (mine) Poko.brand.copy(alpha = 0.15f) else Poko.card, RoundedCornerShape(16.dp))
             .clickable(enabled = !mine) { speech.say(m.str("text")) }.padding(12.dp)) {
+            if (m.str("quote").isNotEmpty()) Text("↩ ${m.str("quote")}", fontSize = 12.sp, color = Poko.muted, maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(bottom = 4.dp))
             Text(m.str("text"), fontSize = 16.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale))
             if (!mine && (m.str("vietnameseTranslation") + m.str("correctionAdvice") + m.str("explanation")).isNotEmpty()) {
                 if (more) {
@@ -152,8 +163,11 @@ private fun Bubble(m: JsonObject) {
                     if (m.str("correctionAdvice").isNotEmpty()) Text("Sửa lỗi: " + m.str("correctionAdvice"), color = Poko.brandDeep, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                     if (m.str("explanation").isNotEmpty()) Text(m.str("explanation"), color = Poko.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                 }
-                Text(if (more) "Ẩn" else "Dịch · giải thích", color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 6.dp).clickable { more = !more })
+            }
+            if (!mine) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                if ((m.str("vietnameseTranslation") + m.str("correctionAdvice") + m.str("explanation")).isNotEmpty())
+                    Text(if (more) "Ẩn" else "Dịch · giải thích", color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { more = !more })
+                Text("↩ Trả lời", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onReply))
             }
         }
     }
