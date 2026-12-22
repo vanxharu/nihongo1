@@ -13,6 +13,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,22 +76,68 @@ fun AiAnalyzeButton(kind: String, text: String, context: String = "") {
             }
         }
     }
+    val points = result?.get("points").arr().mapNotNull { it.obj() }.map { it.str("title") to it.str("body") }
+    val marked = remember(result, text) { if (result != null && text.length <= 400) AnalysisHighlights.of(text, points) else null }
+    val hl = marked?.first?.takeIf { it.isNotEmpty() }
+    var picked by remember(result) { mutableIntStateOf(0) }
+    val sel = hl?.get(minOf(picked, hl.size - 1))
+    // Words inside the picked chunk; homographs take the meaning this analysis' translation uses.
+    val chunkCtx = if (hl?.any { it.type == "chunk" } == true && kind != "vocab" && kind != "grammar") (listOf(result!!.str("translation")) + points.map { it.second }).joinToString(" ") else null
+    val spans = if (chunkCtx != null) rememberSpans(text, chunkCtx) else null
     TextButton({ run() }) { Text("✨", color = Poko.brand, modifier = Modifier.semantics { contentDescription = "$title bằng AI" }) }
     if (open) AlertDialog({ open = false }, confirmButton = { TextButton({ open = false }) { Text("Đóng") } },
         title = { Column {
             Text("✨ ${title.uppercase()}", color = Poko.brand, fontSize = 12.sp, fontWeight = FontWeight.Black)
-            Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 3, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(top = 4.dp))
+            if (hl != null && state == "done") Text(buildAnnotatedString {
+                append(text)
+                hl.forEachIndexed { i, h ->
+                    val on = h === sel
+                    val (bg, line) = when (h.type) { "vocab" -> (if (on) Blue else Blue.copy(alpha = 0.18f)) to Blue; "chunk" -> Teal.copy(alpha = if (on) 0.32f else 0.12f) to Teal; else -> Orange.copy(alpha = if (on) 0.35f else 0.16f) to Orange }
+                    addLink(LinkAnnotation.Clickable("h$i", TextLinkStyles(SpanStyle(background = bg, color = if (on && h.type == "vocab") Color.White else Color.Unspecified,
+                        textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Bold))) { picked = i }, h.start, h.end)
+                }
+            }, fontSize = 20.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(top = 8.dp))
+            else Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 3, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(top = 4.dp))
         } },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (state) {
                 "loading" -> Text("Đang tải phân tích…", color = Poko.muted, fontSize = 14.sp)
                 "error" -> { Text(error, color = Color(0xFFFB7185), fontSize = 14.sp); TextButton({ run() }) { Text("Thử lại") } }
                 "done" -> result?.let { r ->
-                    if (r.str("translation").isNotEmpty()) Column { Text("Dịch", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold); Text(r.str("translation"), fontSize = 14.sp) }
+                    if (hl != null && sel != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            listOf("chunk" to "Cụm câu", "vocab" to "Từ vựng", "grammar" to "Ngữ pháp").filter { (t, _) -> hl.any { it.type == t } }.forEach { (t, l) ->
+                                Text("▁ $l", fontSize = 11.sp, color = when (t) { "vocab" -> Blue; "chunk" -> Teal; else -> Orange })
+                            }
+                            Text("Bấm vào phần tô màu để xem", fontSize = 11.sp, color = Poko.muted)
+                        }
+                        val c = when (sel.type) { "vocab" -> Blue; "chunk" -> Teal; else -> Orange }
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.copy(alpha = 0.08f)).border(1.dp, c.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(12.dp)) {
+                            Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 18.sp)) { append(sel.label) }; if (sel.reading.isNotEmpty()) withStyle(SpanStyle(color = Poko.muted)) { append("  " + sel.reading) } },
+                                style = TextStyle(localeList = JaLocale))
+                            Text(sel.meaning, fontSize = 15.sp)
+                            sel.inner.forEach { w -> Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.label) }; if (w.reading.isNotEmpty()) withStyle(SpanStyle(color = Poko.muted)) { append(" " + w.reading) }; append(": " + w.meaning) },
+                                fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
+                            var at = 0
+                            val inChunk = if (sel.type != "chunk") emptyList() else spans.orEmpty().mapNotNull { sp -> val start = at; at += sp.t.length; sp.hit?.takeIf { start >= sel.start && start + sp.t.length <= sel.end } }
+                            if (inChunk.isNotEmpty()) Column(Modifier.padding(top = 8.dp)) {
+                                Text("Từ trong cụm", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.muted)
+                                inChunk.forEach { h ->
+                                    val m = SenseMeaning(h.surface ?: h.word, h.meaning, JaWords.sentenceAt(text, h.at))
+                                    Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(h.word) }; if (h.reading.isNotEmpty() && h.reading != h.word) withStyle(SpanStyle(color = Poko.muted)) { append(" " + h.reading) }; append(": "); append(m) },
+                                        fontSize = 13.sp, style = TextStyle(localeList = JaLocale))
+                                }
+                            }
+                        }
+                    }
+                    if (r.str("translation").isNotEmpty()) Column {
+                        if (hl == null) Text("Dịch", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(r.str("translation"), fontSize = if (hl != null) 16.sp else 14.sp)
+                    }
                     if (r.str("summary").isNotEmpty()) Text(r.str("summary"), fontSize = 14.sp)
-                    r["points"].arr().mapNotNull { it.obj() }.forEach { p ->
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.soft).padding(12.dp)) {
-                            Text(p.str("title"), fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(p.str("body"), fontSize = 14.sp)
+                    points.forEachIndexed { i, (t, b) ->
+                        if (marked?.second?.contains(i) != true) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.soft).padding(12.dp)) {
+                            Text(t, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(b, fontSize = 14.sp)
                         }
                     }
                     Text("Phân tích bằng AI, có thể chưa chính xác — hãy đối chiếu với giáo trình.", color = Poko.muted, fontSize = 11.sp)
@@ -94,3 +145,7 @@ fun AiAnalyzeButton(kind: String, text: String, context: String = "") {
             }
         } })
 }
+
+private val Blue = Color(0xFF3B82F6)
+private val Teal = Color(0xFF0D9488)
+private val Orange = Color(0xFFEA580C)
