@@ -208,3 +208,7 @@ import { TANGO_N3_VOCABULARY } from '../../src/data/tangoN3Vocab';
   }
   write('verbs.json', verbs);
 }
+
+// Công sở deck of Luyện dịch (web: loadDeck('BIZ')): [id, word, reading, meaning, example, exampleVi].
+import { BUSINESS_VOCABULARY } from '../../src/data/businessVocab';
+write('business.json', BUSINESS_VOCABULARY.map(w => [w.id, w.kanji, w.hiragana, w.meaning, w.exampleSentence, w.exampleTranslation]));

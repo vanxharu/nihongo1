@@ -81,9 +81,20 @@ object SentenceSrs {
     fun queue(deck: List<Word>, map: JsonObject, level: String): List<Sentence> {
         val due = due(map, level)
         val dueKeys = due.map { it.key }.toSet()
-        return due + deck.filter { it.level == level && it.example.isNotEmpty() && it.exampleVi.isNotEmpty() && it.example != it.word && it.id !in dueKeys }
+        val words = deckLevel(level)
+        return due + deck.filter { it.level == words && it.example.isNotEmpty() && it.exampleVi.isNotEmpty() && it.example != it.word && it.id !in dueKeys }
             .shuffled().map { Sentence(it.example, it.exampleVi, it.id) }
     }
+}
+
+internal val TRANSLATE_LEVELS = listOf("N5", "N4", "N3", "N2", "N1", "BIZ")
+// shortcut: N2/N1 use the N3 sentences like the web, until those decks exist.
+internal fun deckLevel(level: String) = if (level == "N2" || level == "N1") "N3" else level
+
+/** The web's Công sở deck: [id, word, reading, meaning, example, exampleVi]. */
+internal fun parseBusiness(json: String) = Json.parseToJsonElement(json).arr().mapNotNull { r ->
+    val a = r.arr().map { (it as? JsonPrimitive)?.content.orEmpty() }
+    if (a.size < 6) null else Word(a[0], a[1], a[2], a[3], "BIZ", a[4], a[5], listOf(Ruby(a[1], null)), listOf(Ruby(a[4], null)), null)
 }
 
 private val TOPICS = listOf("daily" to "Đời sống", "food" to "Ăn uống", "shopping" to "Mua sắm", "travel" to "Đi lại & du lịch",
@@ -100,12 +111,16 @@ fun TranslateScreen(modifier: Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f))
-    var level by rememberSaveable { mutableStateOf(profile.user.str("targetLevel").takeIf { it in listOf("N5", "N4", "N3") } ?: "N5") }
+    var level by rememberSaveable { mutableStateOf(if (profile.user.str("studyTrack") == "business") "BIZ" else profile.user.str("targetLevel").takeIf { it in TRANSLATE_LEVELS } ?: "N5") }
     var jaToVi by rememberSaveable { mutableStateOf(prefs(context).getBoolean("jaToVi", false)) }
     var aiSource by rememberSaveable { mutableStateOf(prefs(context).getBoolean("ai", false)) }
     var topic by rememberSaveable { mutableStateOf(prefs(context).getString("topic", "")!!) }
     var deck by remember { mutableStateOf<List<Word>>(emptyList()) }
-    LaunchedEffect(Unit) { deck = Words.load(context, "words.json") }
+    LaunchedEffect(Unit) {
+        deck = Words.load(context, "words.json") + runCatching { parseBusiness(context.assets.open("data/business.json").bufferedReader().readText()) }.getOrDefault(emptyList())
+    }
+    // The AI writes at a JLPT level; Công sở uses the learner's target with the business topic (web: jlpt + topic 'business').
+    val jlpt = if (level == "BIZ") profile.user.str("targetLevel").ifEmpty { "N3" } else level
     var map by remember { mutableStateOf(runCatching { Json.parseToJsonElement(prefs(context).getString("srs", "{}")!!).obj() }.getOrNull() ?: JsonObject(emptyMap())) }
     val record = { s: Sentence, score: Int -> map = SentenceSrs.record(map, s, score, level); prefs(context).edit().putString("srs", map.toString()).apply() }
     // The queue is fixed per deck/level so grading does not reshuffle the sentence being worked on.
@@ -130,7 +145,7 @@ fun TranslateScreen(modifier: Modifier) {
         scope.launch {
             val word = if (topic.isEmpty()) queue.getOrNull((Math.random() * queue.size).toInt())?.wordId?.let { id -> deck.firstOrNull { it.id == id } } else null
             val body = JsonObject(buildMap {
-                put("level", JsonPrimitive(level)); if (topic.isNotEmpty()) put("topic", JsonPrimitive(topic))
+                put("level", JsonPrimitive(jlpt)); (if (level == "BIZ") "business" else topic).takeIf { it.isNotEmpty() }?.let { put("topic", JsonPrimitive(it)) }
                 word?.let { put("word", JsonObject(mapOf("word" to JsonPrimitive(it.word), "reading" to JsonPrimitive(it.reading), "meaning" to JsonPrimitive(it.meaning)))) }
             })
             runCatching { Json.parseToJsonElement(api.post("/api/ai/translate-sentence", body.toString())).obj() }
@@ -150,7 +165,7 @@ fun TranslateScreen(modifier: Modifier) {
         if (answer.isBlank() || busy.isNotEmpty()) return
         busy = "grade"; error = null
         scope.launch {
-            val body = JsonObject(mapOf("dir" to JsonPrimitive(if (jaToVi) "ja-vi" else "vi-ja"), "level" to JsonPrimitive(level),
+            val body = JsonObject(mapOf("dir" to JsonPrimitive(if (jaToVi) "ja-vi" else "vi-ja"), "level" to JsonPrimitive(jlpt),
                 "source" to JsonPrimitive(if (jaToVi) s.ja else s.vi), "reference" to JsonPrimitive(if (jaToVi) s.vi else s.ja), "answer" to JsonPrimitive(answer.trim())))
             runCatching { Json.parseToJsonElement(api.post("/api/ai/translate-grade", body.toString())).obj()!! }
                 .onSuccess { g ->
@@ -170,7 +185,7 @@ fun TranslateScreen(modifier: Modifier) {
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("N5", "N4", "N3").forEach { l -> FilterChip(level == l, { level = l }, { Text(l) }, colors = chip) }
+            TRANSLATE_LEVELS.forEach { l -> FilterChip(level == l, { level = l }, { Text(if (l == "BIZ") "Công sở" else l) }, colors = chip) }
             FilterChip(true, { jaToVi = !jaToVi; prefs(context).edit().putBoolean("jaToVi", jaToVi).apply(); reset() },
                 { Text(if (jaToVi) "Nhật → Việt" else "Việt → Nhật") }, colors = chip)
         }
@@ -178,7 +193,7 @@ fun TranslateScreen(modifier: Modifier) {
             FilterChip(!aiSource, { aiSource = false; prefs(context).edit().putBoolean("ai", false).apply() }, { Text("Câu mẫu") }, colors = chip)
             FilterChip(aiSource, { aiSource = true; prefs(context).edit().putBoolean("ai", true).apply() }, { Text("AI theo chủ đề") }, colors = chip)
         }
-        if (aiSource) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (aiSource && level != "BIZ") FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (listOf("" to "Theo từ đang học") + TOPICS).forEach { (id, label) ->
                 FilterChip(topic == id, { topic = id; prefs(context).edit().putString("topic", id).apply() }, { Text(label) }, colors = chip)
             }
@@ -192,7 +207,7 @@ fun TranslateScreen(modifier: Modifier) {
             }
             s == null -> Text(error ?: "Bộ từ này chưa có câu mẫu.", color = Poko.muted)
             else -> Card {
-                val tags = listOfNotNull(if (s.ai) "Câu AI" + if (s.topic.isNotEmpty()) " · ${s.topic}" else "" else "Câu mẫu $level")
+                val tags = listOfNotNull(if (s.ai) "Câu AI" + if (s.topic.isNotEmpty()) " · ${s.topic}" else "" else "Câu mẫu ${if (level == "BIZ") "Công sở" else level}")
                 Text(tags.joinToString(), color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (s.context.isNotEmpty()) Text(s.context, color = Poko.muted, fontSize = 13.sp)
                 Text(if (jaToVi) s.ja else s.vi, fontSize = 20.sp, lineHeight = 28.sp, style = TextStyle(localeList = if (jaToVi) JaLocale else androidx.compose.ui.text.intl.LocaleList.current),
