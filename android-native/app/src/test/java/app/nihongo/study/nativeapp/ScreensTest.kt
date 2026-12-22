@@ -68,6 +68,7 @@ class ScreensTest {
         paparazzi.snapshot { App { Column(Modifier.padding(16.dp)) { VipPricing(plans, { (it.int("priceVnd") ?: 0) * 9 / 10 }, false, false, false,
             "Mã TET: Giảm 10%", null, { false }, null, {}, {}) } } }
     }
+    @Test fun dailyReview() = paparazzi.snapshot { App { Column(Modifier.padding(16.dp)) { DailyReview(); WordOfDay() } } }
     @Test fun theoryHub() {
         val all = parseGrammars(json("data/grammars.json")); val themes = json("data/grammar-themes.json") as JsonObject
         val theme: (String, Int) -> String = { l, n -> (themes[l] as JsonObject)[n.toString()]?.jsonPrimitive?.content ?: "Bài $n" }

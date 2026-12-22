@@ -1,5 +1,9 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.foundation.background
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -269,7 +273,7 @@ fun TranslateScreen(modifier: Modifier) {
                         TextButton(::next) { Text("Bỏ qua") }
                     }
                 } else {
-                    grade?.let { GradeView(it, answer.trim(), !jaToVi) } ?: Column {
+                    grade?.let { GradeView(it, answer.trim(), !jaToVi, jlpt) } ?: Column {
                         Text("Đáp án", color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text(if (jaToVi) s.vi else s.ja, fontSize = 18.sp, style = TextStyle(localeList = JaLocale))
                         if (!jaToVi && s.reading.isNotEmpty()) Text(s.reading, color = Poko.muted, fontSize = 13.sp, style = TextStyle(localeList = JaLocale))
@@ -335,7 +339,7 @@ private fun rank(n: Int) = when { n >= 90 -> "Xuất sắc"; n >= 75 -> "Tốt";
 
 /** AI grading result (/api/ai/translate-grade): score, criteria, answer vs corrected vs model, errors, keywords, tip. */
 @Composable
-internal fun GradeView(g: JsonObject, answer: String, ja: Boolean) {
+internal fun GradeView(g: JsonObject, answer: String, ja: Boolean, level: String = "") {
     val speech = LocalSpeech.current
     val score = g.int("score") ?: 0
     val jaStyle = TextStyle(localeList = JaLocale)
@@ -363,17 +367,35 @@ internal fun GradeView(g: JsonObject, answer: String, ja: Boolean) {
             if (g.str("referenceReading").isNotEmpty()) Text(g.str("referenceReading"), color = Poko.muted, fontSize = 12.sp, style = jaStyle)
             if (ja) TextButton({ speech.say(g.str("reference")) }) { Text("🔊 Nghe câu mẫu") }
         }
-        g["errors"].arr().mapNotNull { it.obj() }.forEach { e ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                if (e.str("wrong").isNotEmpty() || e.str("fix").isNotEmpty())
-                    Text("${e.str("type").ifEmpty { "Lỗi" }}: ${e.str("wrong")} → ${e.str("fix")}", fontWeight = FontWeight.Bold, fontSize = 14.sp, style = jaStyle)
-                Text(e.str("why"), fontSize = 13.sp, color = Poko.muted)
+        g["errors"].arr().mapNotNull { it.obj() }.takeIf { it.isNotEmpty() }?.let { errs ->
+            Text("Lỗi cần sửa (${errs.size})", color = Color(0xFFFDA4AF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            errs.forEach { e ->
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Poko.soft).padding(8.dp)) {
+                    Text(buildAnnotatedString {
+                        if (e.str("type").isNotEmpty()) withStyle(SpanStyle(color = Poko.muted, fontSize = 11.sp)) { append(e.str("type") + "  ") }
+                        if (e.str("wrong").isNotEmpty()) withStyle(SpanStyle(color = Color(0xFFFDA4AF), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)) { append(e.str("wrong")) }
+                        if (e.str("wrong").isNotEmpty() && e.str("fix").isNotEmpty()) append(" → ")
+                        if (e.str("fix").isNotEmpty()) withStyle(SpanStyle(color = Poko.success, fontWeight = FontWeight.Bold)) { append(e.str("fix")) }
+                    }, fontSize = 14.sp, style = jaStyle)
+                    if (e.str("why").isNotEmpty()) Text(e.str("why"), fontSize = 12.sp, color = Poko.muted)
+                }
             }
         }
         g["keywords"].arr().mapNotNull { it.obj() }.takeIf { it.isNotEmpty() }?.let { ks ->
-            Labeled("Từ khoá") { ks.forEach { k -> Text("${k.str("word")} ${k.str("reading")} · ${k.str("meaning")}", fontSize = 14.sp, style = jaStyle) } }
+            Text("Từ khoá trong câu", color = Poko.muted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            ks.forEach { k ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { speech.say(k.str("reading").ifEmpty { k.str("word") }) }.padding(vertical = 4.dp).a11y("Nghe ${k.str("word")}"),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(k.str("word"), fontWeight = FontWeight.Bold, fontSize = 14.sp, style = jaStyle)
+                        if (k.str("reading").isNotEmpty() && k.str("reading") != k.str("word")) Text(k.str("reading"), color = Poko.muted, fontSize = 11.sp, style = jaStyle)
+                        Text(k.str("meaning"), fontSize = 12.sp, color = Poko.muted)
+                    }
+                    SaveWordHeart(k.str("word"), k.str("reading"), k.str("meaning"), level)
+                }
+            }
         }
-        if (g.str("tip").isNotEmpty()) Labeled("Mẹo") { Text(g.str("tip"), fontSize = 14.sp) }
+        if (g.str("tip").isNotEmpty()) Text("💡 ${g.str("tip")}", fontSize = 13.sp, color = Color(0xFFFCD34D))
     }
 }
 

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -151,7 +152,6 @@ fun HomeScreen(session: Session, speech: Speech, modifier: Modifier, openVocab: 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HomeGreeting(session) { focus = it }
-        WordOfDay(speech, openWord, openVocab)
         home?.let { h ->
             DailyQuiz(h["quiz"].arr().mapNotNull { it.obj() })
             DailyKotowaza(h["kotowaza"].arr().mapNotNull { it.obj() }, speech)
@@ -198,12 +198,14 @@ private fun HomeGreeting(session: Session, onNotification: (Pair<String, String>
     }
 }
 
+/** Web HomeToday WordOfDay ("Từ vựng mỗi ngày", shown under Tiến độ like the web's StudyStats). */
 @Composable
-private fun WordOfDay(speech: Speech, openWord: (String) -> Unit, openVocab: () -> Unit) {
+internal fun WordOfDay() {
     val context = LocalContext.current
+    val speech = LocalSpeech.current
     var today by remember { mutableStateOf<Word?>(null) }
     val user = LocalProfile.current.user
-    // Same word as the web's Từ của ngày: the learner's deck (Công sở for the business track), pictured words first.
+    // Same word as the web: the learner's deck (Công sở for the business track), pictured words first.
     val level = if (user.str("studyTrack") == "business") "BIZ" else user.str("targetLevel").ifEmpty { "N4" }
     LaunchedEffect(level) {
         val deck = if (level == "BIZ") runCatching { parseBusiness(context.assets.open("data/business.json").bufferedReader().readText()) }.getOrDefault(emptyList())
@@ -211,18 +213,28 @@ private fun WordOfDay(speech: Speech, openWord: (String) -> Unit, openVocab: () 
         today = pickWordOfDay(deck, Profile.vnDate()) ?: return@LaunchedEffect
     }
     val w = today ?: return
-    HomeCard("📖 Từ của ngày · ${w.level}") {
-        Column(Modifier.fillMaxWidth().clickable { openWord(w.id) }) {
-            RubyText(w.wordRuby, size = 30.sp, bold = true)
-            Text(w.meaning, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
-            if (w.exampleRuby.isNotEmpty()) {
-                RubyText(w.exampleRuby, size = 15.sp, rubyColor = Poko.muted, modifier = Modifier.padding(top = 8.dp))
-                Text(w.exampleVi, color = Poko.muted, fontSize = 13.sp)
+    // A reading only helps when the word has kanji.
+    val showReading = w.reading.isNotEmpty() && Regex("[\\u3400-\\u9fff々]").containsMatchIn(w.word) && w.reading.replace(" ", "") != w.word.replace(" ", "")
+    Card {
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Từ vựng mỗi ngày", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(if (level == "BIZ") "Công sở" else w.level, color = Poko.muted, fontSize = 11.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            w.image?.let { coil3.compose.AsyncImage(it, null, Modifier.size(80.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)) }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(w.word, fontSize = 24.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
+                    Text("🔊", color = Color(0xFF38BDF8), modifier = Modifier.clip(CircleShape).clickable { speech.sayWord(w, false) }.padding(6.dp).a11y("Nghe phát âm ${w.word}"))
+                    SaveWordHeart(w.word, w.reading, w.meaning, w.level, w.example, w.exampleVi, w.hanViet)
+                }
+                if (showReading) Text(w.reading, color = Poko.muted, fontSize = 12.sp)
+                Text(w.meaning, color = Color(0xFF2DD4BF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
-        Row {
-            TextButton({ speech.sayWord(w, false) }) { Text("🔊 Nghe") }
-            TextButton(openVocab) { Text("Học từ vựng ›", color = Poko.brandDeep, fontWeight = FontWeight.Bold) }
+        if (w.example.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Poko.soft).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(w.example, fontSize = 14.sp, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
+            if (w.exampleVi.isNotEmpty()) Text(w.exampleVi, color = Poko.muted, fontSize = 11.sp)
         }
     }
 }

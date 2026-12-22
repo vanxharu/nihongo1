@@ -22,6 +22,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -73,8 +75,11 @@ fun AchievementsScreen(modifier: Modifier) {
     val items = rememberData(null, "data/achievements.json") { e: JsonElement -> e.arr().mapNotNull { it.obj() } } ?: return
     val profile = LocalProfile.current
     Achievements(items, achievementMetrics(profile), profile.list("unlockedBadges").mapNotNull { (it as? JsonPrimitive)?.content }.toSet(), modifier) {
+        // Web StudyStats (phone order): Ôn hôm nay, tuần này, lịch sử, từ vựng mỗi ngày.
+        DailyReview()
         WeekStrip(profile)
-        StudySummary(profile)
+        StudyHistory(profile)
+        WordOfDay()
     }
 }
 
@@ -110,24 +115,29 @@ internal fun WeekStrip(profile: Profile) {
     }
 }
 
-/** What has been studied and what is due today, with shortcuts to review. */
+/** Web StudyStats "Lịch sử": counts and the latest exam. */
 @Composable
-private fun StudySummary(profile: Profile) {
+private fun StudyHistory(profile: Profile) {
     val go = LocalGo.current
-    val vocab = profile.map("vocabStatus")
-    val due = vocab.values.count { Srs.isDue(it as? JsonObject) }
-    val grammarDue = profile.map("grammarStatus").values.count { s -> (s as? JsonObject).let { (it.int("srsStage") ?: 0) > 0 && (it.str("nextReview").toLongOrNull() ?: Long.MAX_VALUE) <= System.currentTimeMillis() } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val last = remember { ExamHistory.read(context).firstOrNull() }
+    val count = { k: String -> profile.map(k).values.count { v -> (v as? JsonPrimitive)?.let { it.booleanOrNull != false && it.content.isNotEmpty() } ?: true } }
     Card {
-        Text("Ôn hôm nay", fontWeight = FontWeight.Bold)
-        Text("Đã ôn ${vocab.size} từ · ${profile.map("kanjiStatus").values.count(::practiced)} kanji · ${profile.map("grammarStatus").size} mẫu ngữ pháp",
-            color = Poko.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.Button({ go("/tango") }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.brand)) {
-                Text(if (due > 0) "Ôn $due từ đến hạn" else "Học từ vựng")
-            }
-            androidx.compose.material3.OutlinedButton({ go("/luyen-dich") }) { Text("Dịch câu") }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Lịch sử", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text("Xem tất cả ›", color = Color(0xFF29B6F6), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.clickable { go("/jlpt") })
         }
-        if (grammarDue > 0) Text("$grammarDue mẫu ngữ pháp đến hạn ôn: mở Ngữ pháp và vào Luyện tập.", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(androidx.compose.ui.text.buildAnnotatedString {
+            append("Đã ôn "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF22D3EE), fontWeight = FontWeight.Bold)); append("${profile.list("savedVocab").size}"); pop()
+            append(" từ · "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF34D399), fontWeight = FontWeight.Bold)); append("${count("kanjiStatus")}"); pop()
+            append(" kanji · "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFC084FC), fontWeight = FontWeight.Bold)); append("${count("grammarStatus")}"); pop()
+            append(" mẫu ngữ pháp")
+        }, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        if (last != null) Text(androidx.compose.ui.text.buildAnnotatedString {
+            append("Đề gần nhất: "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.ink, fontWeight = FontWeight.SemiBold)); append(last.str("examTitle").ifEmpty { "Đề thi JLPT" }); pop()
+            append(" "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF34D399), fontWeight = FontWeight.SemiBold)); append("${last.int("score") ?: 0}/${last.int("totalQuestions") ?: 0}"); pop()
+        }, color = Poko.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        else Text("Chưa có đề thi nào — làm đề đầu tiên ở mục Luyện thi.", color = Poko.muted, fontSize = 12.sp)
     }
 }
 

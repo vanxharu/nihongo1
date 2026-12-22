@@ -292,3 +292,24 @@ class PitchAccentTest {
         assertEquals("最近|さいきん", Pitch.key("最近", "サイキン"))
     }
 }
+
+class DailyReviewTest {
+    private fun w(id: String, ex: String = "例$id。") = Word(id, "語$id", "ご", "nghĩa $id", "N5", ex, "câu $id", emptyList(), emptyList(), null)
+    @Test fun dueFirstThenNew() {
+        val due = Srs.review(null, true)                         // due in 1 day
+        val later = JsonObject(due + ("nextReviewDate" to kotlinx.serialization.json.JsonPrimitive("2999-01-01T00:00:00.000Z")))
+        val now = System.currentTimeMillis() + 3L * 86_400_000
+        val deck = listOf(w("a"), w("b"), w("c"), w("d"))
+        val q = Daily.queue(deck, mapOf("c" to due, "b" to later), 3, now)
+        assertEquals(listOf("c", "a", "d"), q.map { it.id })
+    }
+    @Test fun translateCountOnePerFive() {
+        assertEquals(listOf(1, 2, 2, 3, 4, 6), listOf(5, 10, 6, 15, 20, 30).map(Daily::translateCount))
+    }
+    @Test fun sentencesSkipWordOnlyExamples() {
+        val deck = listOf(w("a"), w("b", ex = "語b"), w("c"))
+        val s = Daily.sentences(deck, "2026-12-22", 30)
+        assertEquals(2, s.size)
+        assertTrue(s.none { it.wordId == "b" })
+    }
+}
