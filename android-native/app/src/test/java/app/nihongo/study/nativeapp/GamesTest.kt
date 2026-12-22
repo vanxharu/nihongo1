@@ -117,6 +117,15 @@ class GamesTest {
         assertTrue("game too short: ${seen.size}", seen.size >= 2)
     }
 
+    /** N5 has no noun starting with る or む: Poko must go on with a harder word instead of giving up. */
+    @Test fun pokoAnswersEndingsMissingFromN5() {
+        for (word in listOf("ビル", "ゲーム")) {
+            val first = data.nouns.first { it.text == word }
+            val g = Shiritori(data, listOf(first)); g.start()
+            assertTrue(word, follows(g.need, g.poko()!!.kana))
+        }
+    }
+
     @Test fun dropPosition() {
         // Two rows: [0..100][110..200] / [0..80]
         val r = listOf(Rect(0f, 0f, 100f, 50f), Rect(110f, 0f, 200f, 50f), Rect(0f, 60f, 80f, 110f))
