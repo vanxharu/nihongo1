@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -78,7 +80,8 @@ fun MainScreen(session: Session, onSignOut: () -> Unit) {
         },
         containerColor = Poko.cream,
     ) { pad ->
-        val m = Modifier.padding(pad)
+        // Text boxes (chat, translate, dictation) stay above the keyboard.
+        val m = Modifier.padding(pad).consumeWindowInsets(pad).imePadding()
         when (tab) {
             Tab.Home -> HomeScreen(session, speech, m, openVocab = { tab = Tab.Vocab }, onSignOut = onSignOut)
             Tab.Vocab -> VocabScreen(speech, m)

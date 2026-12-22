@@ -19,7 +19,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Kính ngữ | `/kinh-ngu` | 🟡 | deck (SRS), theory, verb table, situations, furigana, Vi toggle; AI assistant + VIP limit todo |
 | JLPT | `/jlpt` | 🟡 | library (bundled + /api/custom-exams), practice / timed test, audio, images, results → dailyTestResults + EXP; SRS of wrong answers, PDF booklet, AI exam builder todo |
 | Đọc hiểu | `/doc-hieu` | ⬜ | |
-| Chat AI | `/chat-ai` | ⬜ | |
+| Chat AI | `/chat-ai` | 🟡 | VIP only like the web; 4 partners × 5 levels, thread per partner/level, hints, translation/correction, TTS; voice call, history list, reply-to todo |
 | Cộng đồng | `/cong-dong` | ⬜ | |
 | Sổ tay | `/so-tay` | 🟡 | profile `myWords`: folders, mastered, delete; custom folders (local on web) todo |
 | Thành tích | `/thanh-tich` | ⬜ | |

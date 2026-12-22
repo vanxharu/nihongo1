@@ -78,4 +78,9 @@ class ScreensTest {
         val lesson = parseDictation(json("data/dictation.json")).first()
         paparazzi.snapshot { App { DictationLesson(lesson, Modifier, { _, _ -> }, {}) } }
     }
+
+    @Test fun chat() {
+        val personas = json("data/chat-personas.json").jsonArray.map { it as JsonObject }
+        paparazzi.snapshot { App { ChatRoom(personas, Modifier) } }
+    }
 }

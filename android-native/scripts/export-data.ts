@@ -86,3 +86,15 @@ for (const lesson of DICTATION as any[]) {
   dictation.push({ ...lesson, lines });
 }
 write('dictation.json', dictation);
+
+// Chat AI: the conversation partners of JapaneseAiChat (a module-private constant there, so read from its source).
+{
+  const src = fs.readFileSync(new URL('../../src/components/JapaneseAiChat.tsx', import.meta.url), 'utf8');
+  const start = src.indexOf('[', src.indexOf('const JAPANESE_PERSONAS'));
+  const list = src.slice(start, src.indexOf('\n];', start) + 2);
+  // Icons and image imports are not needed: any unknown name evaluates to null.
+  const scope = new Proxy({}, { has: () => true, get: () => null });
+  const personas = new Function('scope', `with (scope) { return ${list}; }`)(scope) as any[];
+  write('chat-personas.json', personas.map(({ id, name, japaneseName, role, roleJapanese, description, speakingStyle, greeting }) =>
+    ({ id, name, japaneseName, role, roleJapanese, description, speakingStyle, greeting })));
+}
