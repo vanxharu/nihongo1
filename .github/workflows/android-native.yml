@@ -38,7 +38,7 @@ jobs:
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           APK=android-native/app/build/outputs/apk/release/app-release.apk
-          VERSION=$(grep -m1 'versionName' android-native/app/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          VERSION=$(grep -m1 'versionName = "' android-native/app/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
           mkdir -p out
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
             echo "$KEYSTORE_B64" | base64 -d > key.jks
