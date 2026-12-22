@@ -123,7 +123,8 @@ fun MenuScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> Unit
 @Composable
 fun TheoryScreen(part: String, onPart: (String) -> Unit, speech: Speech, modifier: Modifier, focus: String?, onFocused: () -> Unit) {
     Column(modifier.fillMaxSize()) {
-        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Web: the Ngữ pháp page (TheoryHub) carries the four parts as cards, so the chip row shows only on the other parts.
+        if (part != "grammar") androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf("grammar" to "Ngữ pháp", "vocab" to "Từ vựng", "kanji" to "Kanji", "keigo" to "Kính ngữ")) { (id, label) ->
                 androidx.compose.material3.FilterChip(part == id, { onPart(id) }, { Text(label, fontWeight = FontWeight.Bold) },
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))

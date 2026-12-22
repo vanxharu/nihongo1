@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { GRAMMAR_DATA } from '../../src/data/coreData';
-import { FALLBACK_PATTERNS } from '../../src/components/grammarData';
+import { FALLBACK_PATTERNS, LESSON_THEMES_MAP } from '../../src/components/grammarData';
 import { deduplicateGrammars } from '../../src/utils/grammarDeduplicator';
 import GRAMMAR_AI from '../../src/data/grammarAiContents.json';
 
@@ -22,6 +22,7 @@ const localGrammars = GRAMMAR_DATA.length ? GRAMMAR_DATA : Object.entries(FALLBA
   }))));
 write('grammars.json', deduplicateGrammars(localGrammars as any));
 write('grammar-ai.json', GRAMMAR_AI);
+write('grammar-themes.json', LESSON_THEMES_MAP);
 
 // Kính ngữ: the deck (same row format as words.json; "level" holds the lesson name) and the theory pages.
 import * as KEIGO from '../../src/data/keigo';

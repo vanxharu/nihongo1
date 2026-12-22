@@ -10,6 +10,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -52,6 +53,16 @@ class ScreensTest {
     @Test fun more() = paparazzi.snapshot { App { MenuScreen(Modifier, {}, {}) } }
     @Test fun vocabList() = paparazzi.snapshot { App { WordDeck(words, listOf("N5", "N4", "N3"), { it }, Speech(LocalContext.current), Modifier) } }
 
+    @Test fun theoryHub() {
+        val all = parseGrammars(json("data/grammars.json")); val themes = json("data/grammar-themes.json") as JsonObject
+        val theme: (String, Int) -> String = { l, n -> (themes[l] as JsonObject)[n.toString()]?.jsonPrimitive?.content ?: "Bài $n" }
+        paparazzi.snapshot { App { TheoryHub("N5", all, emptyList(), theme, Modifier, {}, {}, {}) } }
+    }
+    @Test fun grammarLesson() {
+        val all = parseGrammars(json("data/grammars.json")); val themes = json("data/grammar-themes.json") as JsonObject
+        val theme: (String, Int) -> String = { l, n -> (themes[l] as JsonObject)[n.toString()]?.jsonPrimitive?.content ?: "Bài $n" }
+        paparazzi.snapshot { App { GrammarLesson("N5", 1, theme, all.filter { inLesson(it, "N5", 1) }, emptyList(), true, {}, Modifier, {}, {}, {}, {}) } }
+    }
     @Test fun grammarDetail() {
         val g = Grammar("g_88", "N4", 26, "Bài 26", "[Thể thông thường] + んです", "Giải thích, hỏi lý do", "", "昨日は熱があったんです。", "Hôm qua tôi bị sốt.")
         val ai = json("data/grammar-ai.json") as JsonObject

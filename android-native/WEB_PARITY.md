@@ -35,7 +35,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 |---|---|---|---|
 | Đăng nhập / Đăng ký | components/AuthModal.tsx | LoginScreen.kt | Đủ |
 | Trang chủ (Hôm nay) | routes Home, components/announcements | HomeScreen.kt, HomeFeed.kt | Đủ |
-| Lý thuyết: Ngữ pháp | components/grammar/* | GrammarScreen.kt, GrammarPractice.kt | Đủ |
+| Lý thuyết: Ngữ pháp | components/grammar/* | GrammarScreen.kt, GrammarPractice.kt | Đủ: trang mở đầu như TheoryHub (Chào…, Học tiếp, Chuỗi ngày, Ngữ pháp cần ôn, 4 phần, lưới 第n課 có tên chủ đề, Đang học / đã xong); trang bài (Quay lại, bài tiếp, Furigana, thẻ mẫu có giải thích + ví dụ, nút luyện, dải "đến hạn ôn"); trang mẫu (Làm bài tập, Thêm vào ghi nhớ, Lặp lại ngắt quãng (Cấp n), 4 thẻ CẤU TRÚC / GIẢI NGHĨA / PHẠM VI SỬ DỤNG / LƯU Ý, Xem thêm, Ví dụ có furigana, Mẫu liên quan, đọc 30 giây nhận 5 EXP mỗi ngày, Mẫu tiếp). Dải chip Ngữ pháp/Từ vựng/Kanji/Kính ngữ ẩn ở Ngữ pháp vì trang đã có 4 thẻ |
 | Lý thuyết: Từ vựng (Tango, 11 chế độ) | components/Tango*, VocabularyPractice.tsx, VocabConjugateMode.tsx | TangoScreen.kt, Conjugate.kt | Đủ (Trắc nghiệm có 50/50 và "Câu này bó tay"; Chia động từ có Gợi ý 50/50 / Nửa đáp án, "Xem đáp án") |
 | Lý thuyết: Kanji | components/Kanji* | KanjiScreen.kt | Đủ |
 | Lý thuyết: Kính ngữ | components/keigo/* | KeigoScreen.kt, KeigoAssistant.kt | Đủ: "Hỏi AI thêm ví dụ" ở cặp dễ nhầm và "Hỏi AI" ở tình huống mở trợ lý kèm "Đang hỏi về:", nguồn 文化庁 + PDF gốc. Lý thuyết là các tab trên màn hình thay cho ngăn kéo bên phải của web (màn hình điện thoại hẹp) |
@@ -82,3 +82,4 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - Chat AI: hộp "Chủ Đề Hội Thoại Gợi Ý" và bảng tra từ JlptWordDetailModal có code nhưng web không có chỗ nào mở ra, nên app không làm.
 - Từ vựng: form "Góp ý" trên web không gửi đi đâu (chỉ báo đã gửi) nên app không làm.
 - Thẻ đề thi web tính phút sai (chia 60 hai lần) nhưng không hiện ra; app không chép.
+- Ngữ pháp, trang mẫu: web hiện câu mặc định ("Sử dụng trong giao tiếp hàng ngày…", "Tránh nhầm lẫn…") dù nội dung AI đã có usageGuide/notes/formationRules. App dùng nội dung AI trước, câu mặc định chỉ khi thiếu.

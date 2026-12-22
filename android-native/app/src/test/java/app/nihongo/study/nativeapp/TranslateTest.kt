@@ -2,6 +2,7 @@ package app.nihongo.study.nativeapp
 
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -255,5 +256,24 @@ class ShadowingLibraryTest {
         val f = kotlinx.serialization.json.Json.parseToJsonElement("""{"version":1,"videoId":"v","sentences":[{"id":"1","text":"こんにちは","analysis":{"translation":"Xin chào","vocabulary":[],"kanji":[],"grammar":[]}},{"id":"2","text":"x","analysis":{"translation":""}}]}""")
         assertEquals(setOf("こんにちは"), parseAnalysisFile(f, "v").keys)
         assertTrue(parseAnalysisFile(f, "other").isEmpty())
+    }
+}
+
+class GrammarHubTest {
+    private val g = Grammar("g1", "N4", 26, "Bài 26", "〜んです", "", "", "", "", listOf("old1"))
+    @Test fun lessonByNumberOrName() {
+        assertTrue(inLesson(g, "N4", 26))
+        assertTrue(inLesson(g.copy(lesson = 0, lessonName = "Bài 3 · x"), "N4", 3))
+        assertFalse(inLesson(g.copy(lesson = 0, lessonName = "Bài 30"), "N4", 3))
+    }
+    @Test fun statusByMergedId() {
+        val m = kotlinx.serialization.json.JsonObject(mapOf("old1" to kotlinx.serialization.json.JsonPrimitive(true)))
+        assertTrue(grammarDone(grammarStatus(m, g)))
+    }
+    @Test fun srsToggleOnThenOff() {
+        val on = grammarSrsToggle(null, "g1", 0L)
+        assertEquals(2, on.int("srsStage")) // web grammarSrsFields: repetitions + 1; assertEquals("learning", on.str("state")); assertFalse(grammarDue(on, 0L)); assertTrue(grammarDue(on, 2L * 86_400_000))
+        val off = grammarSrsToggle(on, "g1", 0L)
+        assertEquals(0, off.int("srsStage")); assertEquals("new", off.str("state")); assertFalse(grammarDue(off, Long.MAX_VALUE))
     }
 }
