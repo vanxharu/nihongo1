@@ -38,12 +38,18 @@ import kotlinx.serialization.json.JsonObject
 data class Grammar(
     val id: String, val level: String, val lesson: Int, val lessonName: String,
     val structure: String, val meaning: String, val explanation: String,
-    val example: String, val exampleVi: String,
-)
+    val example: String, val exampleVi: String, val mergedIds: List<String> = emptyList(),
+) {
+    /** Same lookup as the web: own id, merged ids, then the structure text. */
+    fun aiIn(ai: JsonObject?): JsonObject? = ai?.let { m ->
+        (listOf(id) + mergedIds + structure + structure.replace(Regex("[〜~]"), "")).firstNotNullOfOrNull { m[it].obj() }
+    }
+}
 
 private fun parseGrammars(e: JsonElement) = e.arr().mapNotNull { it.obj() }.map { o ->
     Grammar(o.str("id"), o.str("level").ifEmpty { "N5" }, o.int("lessonNumber") ?: 0, o.str("lessonName"),
-        o.str("structure"), o.str("meaning"), o.str("explanation"), o.str("exampleSentence"), o.str("exampleTranslation"))
+        o.str("structure"), o.str("meaning"), o.str("explanation"), o.str("exampleSentence"), o.str("exampleTranslation"),
+        o.strs("mergedIds"))
 }
 
 private val GRAMMAR_LEVELS = listOf("N5", "N4", "N3", "N2", "N1")
@@ -68,7 +74,7 @@ fun GrammarScreen(modifier: Modifier) {
     val open = all.firstOrNull { it.id == openId }
     if (open != null) {
         BackHandler { openId = null }
-        GrammarDetail(open, ai?.get(open.id).obj(), modifier)
+        GrammarDetail(open, open.aiIn(ai), modifier)
         return
     }
     val ofLevel = all.filter { it.level == level }
