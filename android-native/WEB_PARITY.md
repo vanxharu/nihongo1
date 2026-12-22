@@ -50,7 +50,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Thành tích | components/achievements | AchievementsScreen.kt | Đủ |
 | Xếp hạng | components/leaderboard/LeaderboardPage.tsx | LeaderboardScreen.kt | Đủ (dòng thưởng, đếm ngược, băng rôn phần thưởng, "Đổi khung" mở Cửa hàng) |
 | Từ điển | components/DictionaryLookup.tsx | DictionaryScreen.kt | Đủ |
-| Luyện viết | components/HandwritingPractice.tsx | HandwritingScreen.kt | Đủ (lịch sử 30 bài trong máy như web) |
+| Luyện viết | components/HandwritingPractice.tsx | HandwritingScreen.kt | Đủ: lịch sử 30 bài, bút lông/bút mực/tẩy, 4 màu, 4 cỡ nét, ô 田/十/trắng, chữ mẫu mờ, hoàn tác/làm lại, bài trước/sau. Chưa so bằng ảnh |
 | Sách | — | BooksScreen.kt | Đủ |
 | Cá nhân | components/mobile/MobileProfileView.tsx | MoreScreen.kt (PersonalScreen) | Đủ: hồ sơ, Hành trình EXP, chuỗi ngày, huy hiệu xếp hạng, thành tích, Âm thanh học tập, vùng nguy hiểm |
 | Tài khoản · Cài đặt | components/Account* | AccountScreen.kt | Đủ |

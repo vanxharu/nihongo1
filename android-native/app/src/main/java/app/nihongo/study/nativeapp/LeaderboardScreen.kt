@@ -127,6 +127,8 @@ fun LeaderboardScreen(modifier: Modifier) {
                 colors = androidx.compose.material3.ButtonDefaults.textButtonColors(containerColor = Poko.accent, contentColor = Poko.onBrand)) { Text("Tuyệt!", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
         }
         Board(data, tab, profile.user.str("uid"), Modifier.weight(1f))
+        if (me == null) Text("Đang tải hạng của bạn…", color = Poko.muted, fontSize = 13.sp,
+            modifier = Modifier.fillMaxWidth().background(Poko.card).padding(16.dp, 12.dp))
         if (me != null) Row(Modifier.fillMaxWidth().background(Poko.card).padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
             val hidden = (me["hidden"] as? JsonPrimitive)?.booleanOrNull == true
             Text(if (hidden) "Bạn đang ẩn khỏi bảng xếp hạng (không nhận thưởng top)."

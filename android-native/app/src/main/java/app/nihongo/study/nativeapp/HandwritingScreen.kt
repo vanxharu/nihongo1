@@ -1,5 +1,13 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import android.graphics.Bitmap
 import android.graphics.Canvas as ACanvas
 import android.graphics.Paint
@@ -65,13 +73,18 @@ import kotlinx.serialization.json.booleanOrNull
 import java.io.ByteArrayOutputStream
 
 /** The drawing as a white-background PNG data URL, as the web sends it to the AI grader. */
-private fun pngDataUrl(strokes: List<List<Offset>>, size: IntSize, strokeWidth: Float): String {
+/** One finger stroke: web pen tools brush (1.4× size), gel (1×), eraser (3×, clears ink). Width in px. */
+internal data class HwStroke(val points: List<Offset>, val color: Int, val width: Float, val eraser: Boolean)
+
+private fun pngDataUrl(strokes: List<HwStroke>, size: IntSize): String {
     val bmp = Bitmap.createBitmap(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
     val c = ACanvas(bmp); c.drawColor(android.graphics.Color.WHITE)
-    val paint = Paint().apply { color = android.graphics.Color.BLACK; this.strokeWidth = strokeWidth; style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; isAntiAlias = true }
-    strokes.forEach { s -> val p = android.graphics.Path(); s.forEachIndexed { i, o -> if (i == 0) p.moveTo(o.x, o.y) else p.lineTo(o.x, o.y) }
-        if (s.size == 1) p.lineTo(s[0].x + 0.1f, s[0].y); c.drawPath(p, paint) }
+    strokes.forEach { s ->
+        // Erased ink turns back to the white page, as the web's canvas does when it is exported on white.
+        val paint = Paint().apply { color = if (s.eraser) android.graphics.Color.WHITE else s.color; strokeWidth = s.width; style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; isAntiAlias = true }
+        val p = android.graphics.Path(); s.points.forEachIndexed { i, o -> if (i == 0) p.moveTo(o.x, o.y) else p.lineTo(o.x, o.y) }
+        if (s.points.size == 1) p.lineTo(s.points[0].x + 0.1f, s.points[0].y); c.drawPath(p, paint) }
     val out = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
     return "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
 }
@@ -92,13 +105,22 @@ fun HandwritingScreen(modifier: Modifier) {
     val list = generated ?: presets[level].arr().mapNotNull { it.obj() }
     var index by remember(level, generated) { mutableIntStateOf(0) }
     val ex = list.getOrNull(index % list.size.coerceAtLeast(1)) ?: return
-    val strokes = remember(level, index, generated) { mutableStateListOf<List<Offset>>() }
+    val strokes = remember(level, index, generated) { mutableStateListOf<HwStroke>() }
+    val redo = remember(level, index, generated) { mutableStateListOf<HwStroke>() }
+    var drawn by remember(level, index, generated) { mutableIntStateOf(0) }
     var current by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    // Web defaults: brush, ink black, size 5, 田 grid, faint model character on.
+    var tool by rememberSaveable { mutableStateOf("brush") }
+    var penColor by rememberSaveable { mutableStateOf(0xFF0F172A.toInt()) }
+    var penSize by rememberSaveable { mutableIntStateOf(5) }
+    var grid by rememberSaveable { mutableStateOf("tian") }
+    var ghost by rememberSaveable { mutableStateOf(true) }
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    fun width() = penSize * density * when (tool) { "eraser" -> 3f; "brush" -> 1.4f; else -> 1f }
     var size by remember { mutableStateOf(IntSize.Zero) }
     var grade by remember(level, index, generated) { mutableStateOf<JsonObject?>(null) }
     var busy by remember { mutableStateOf("") }
     var topic by rememberSaveable { mutableStateOf("") }
-    val pen = 14f
     var history by remember { mutableStateOf(HwHistory.all(context)) }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -112,18 +134,75 @@ fun HandwritingScreen(modifier: Modifier) {
             if (ex.str("hint").isNotEmpty()) Text("Gợi ý: " + ex.str("hint"), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         }
         // Writing grid: dashed cross like a practice sheet.
-        Canvas(Modifier.fillMaxWidth().aspectRatio(1.6f).background(Color.White, RoundedCornerShape(16.dp)).border(1.dp, Poko.cream, RoundedCornerShape(16.dp))
-            .onSizeChanged { size = it }
-            .pointerInput(level, index, generated) {
-                detectDragGestures(onDragStart = { current = listOf(it) }, onDragEnd = { if (current.isNotEmpty()) strokes += current; current = emptyList() },
-                    onDragCancel = { current = emptyList() }) { change, _ -> current = current + change.position }
-            }) {
-            val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 12f))
-            drawLine(Poko.cream, Offset(size.width / 2f, 0f), Offset(size.width / 2f, this.size.height), 2f, pathEffect = dash)
-            drawLine(Poko.cream, Offset(0f, this.size.height / 2), Offset(this.size.width, this.size.height / 2), 2f, pathEffect = dash)
-            (strokes + listOf(current)).filter { it.isNotEmpty() }.forEach { s ->
-                val p = Path().apply { s.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
-                drawPath(p, Color.Black, style = Stroke(pen, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (ghost) "👁 Chữ mẫu mờ: BẬT" else "Chữ mẫu mờ: TẮT", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                color = if (ghost) Poko.success else Poko.muted, modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, Poko.line, RoundedCornerShape(12.dp))
+                    .clickable { ghost = !ghost }.padding(12.dp, 10.dp))
+            Spacer(Modifier.weight(1f))
+            Text("Đã vẽ: $drawn nét", color = Poko.muted, fontSize = 12.sp)
+        }
+        // Web canvas toolbar: tool, ink colour, stroke size, grid, undo / redo / clear.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(Triple("brush", "🖌 Bút lông", "Bút lông thư pháp (Shodou)"), Triple("gel", "✒️ Bút mực", "Bút mực gel sắc nét"), Triple("eraser", "🧽 Tẩy", "Cục tẩy")).forEach { (id, l, d) ->
+                FilterChip(tool == id, { tool = id }, { Text(l) }, colors = chip, modifier = Modifier.a11y(d))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0xFF0F172A.toInt() to "Đen mực", 0xFFDC2626.toInt() to "Đỏ son", 0xFF2563EB.toInt() to "Xanh dương", 0xFF059669.toInt() to "Xanh ngọc").forEach { (c, l) ->
+                val on = penColor == c && tool != "eraser"
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable { penColor = c; if (tool == "eraser") tool = "brush" }.a11y(l), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(if (on) 30.dp else 26.dp).clip(RoundedCornerShape(50)).background(Color(c)).border(if (on) 3.dp else 0.dp, Poko.brand, RoundedCornerShape(50)))
+                }
+            }
+            Text("Cỡ nét:", color = Poko.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+            listOf(3, 5, 8, 12).forEach { n ->
+                Text("$n", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (penSize == n) Color.White else Poko.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.size(32.dp, 40.dp).clip(RoundedCornerShape(8.dp)).background(if (penSize == n) Color(0xFF4F46E5) else Color.Transparent)
+                        .clickable { penSize = n }.a11y("Cỡ nét $n").wrapContentHeight())
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(Triple("tian", "田 Ô Điền", "Ô chữ điền (田)"), Triple("cross", "十 Chữ Thập", "Ô chữ thập (十)"), Triple("blank", "Trắng", "Trống trơn")).forEach { (id, l, d) ->
+                FilterChip(grid == id, { grid = id }, { Text(l, fontSize = 12.sp) }, colors = chip, modifier = Modifier.a11y(d))
+            }
+            Spacer(Modifier.weight(1f))
+            TextButton({ if (strokes.isNotEmpty()) redo += strokes.removeAt(strokes.lastIndex) }, contentPadding = PaddingValues(6.dp)) { Text("↶", fontSize = 20.sp, modifier = Modifier.a11y("Hoàn tác nét (Undo)")) }
+            TextButton({ if (redo.isNotEmpty()) strokes += redo.removeAt(redo.lastIndex) }, contentPadding = PaddingValues(6.dp)) { Text("↷", fontSize = 20.sp, modifier = Modifier.a11y("Làm lại nét (Redo)")) }
+            TextButton({ strokes.clear(); redo.clear(); grade = null }, contentPadding = PaddingValues(6.dp)) { Text("🗑", fontSize = 18.sp, modifier = Modifier.a11y("Xóa trắng khung vẽ")) }
+        }
+        Box(Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(24.dp)).background(Color.White).border(2.dp, Color(0xFF334155), RoundedCornerShape(24.dp)),
+            contentAlignment = Alignment.Center) {
+            val answer = ex.str("expectedAnswer")
+            // Grid and model character sit under the ink and are not sent to the grader, as on the web.
+            Canvas(Modifier.fillMaxWidth().aspectRatio(1f).padding(10.dp)) {
+                val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+                val w = this.size.width; val h = this.size.height
+                when (grid) {
+                    "tian" -> { drawRect(Color(0xCCFCA5A5), style = Stroke(2.dp.toPx(), pathEffect = dash))
+                        drawLine(Color(0xB3FCA5A5), Offset(w / 2, 0f), Offset(w / 2, h), 1.dp.toPx(), pathEffect = dash)
+                        drawLine(Color(0xB3FCA5A5), Offset(0f, h / 2), Offset(w, h / 2), 1.dp.toPx(), pathEffect = dash) }
+                    "cross" -> { drawRect(Color(0xFFBFDBFE), style = Stroke(1.dp.toPx()))
+                        drawLine(Color(0x9960A5FA), Offset(w / 2, 0f), Offset(w / 2, h), 1.dp.toPx(), pathEffect = dash)
+                        drawLine(Color(0x9960A5FA), Offset(0f, h / 2), Offset(w, h / 2), 1.dp.toPx(), pathEffect = dash) }
+                }
+            }
+            if (ghost && answer.isNotEmpty()) Text(answer, color = Color(0x66CBD5E1), fontWeight = FontWeight.Light, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                fontSize = when { answer.length == 1 -> 180.sp; answer.length <= 3 -> 90.sp; else -> 36.sp }, style = TextStyle(localeList = JaLocale),
+                modifier = Modifier.padding(horizontal = 24.dp))
+            Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .onSizeChanged { size = it }
+                .pointerInput(level, index, generated) {
+                    detectDragGestures(onDragStart = { current = listOf(it) }, onDragEnd = {
+                            if (current.isNotEmpty()) { strokes += HwStroke(current, penColor, width(), tool == "eraser"); redo.clear(); drawn++ }
+                            current = emptyList()
+                        }, onDragCancel = { current = emptyList() }) { change, _ -> current = current + change.position }
+                }) {
+                (strokes + listOf(HwStroke(current, penColor, width(), tool == "eraser"))).filter { it.points.isNotEmpty() }.forEach { s ->
+                    val p = Path().apply { s.points.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
+                        if (s.points.size == 1) lineTo(s.points[0].x + 0.1f, s.points[0].y) }
+                    drawPath(p, if (s.eraser) Color.Black else Color(s.color), style = Stroke(s.width, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        blendMode = if (s.eraser) androidx.compose.ui.graphics.BlendMode.Clear else androidx.compose.ui.graphics.BlendMode.SrcOver)
+                }
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,7 +210,7 @@ fun HandwritingScreen(modifier: Modifier) {
                 if (strokes.isEmpty()) return@Button
                 busy = "grade"
                 scope.launch {
-                    val image = withContext(Dispatchers.Default) { pngDataUrl(strokes.toList(), size, pen) }
+                    val image = withContext(Dispatchers.Default) { pngDataUrl(strokes.toList(), size) }
                     val body = JsonObject(mapOf("imageBase64" to JsonPrimitive(image), "exerciseType" to JsonPrimitive(ex.str("type")), "prompt" to JsonPrimitive(ex.str("instruction")),
                         "expectedAnswer" to JsonPrimitive(ex.str("expectedAnswer")), "level" to JsonPrimitive(level), "userContext" to JsonPrimitive(ex.str("hint"))))
                     val graded = runCatching { Json.parseToJsonElement(api.post("/api/handwriting/grade", body.toString())).obj() }.getOrNull()
@@ -148,9 +227,8 @@ fun HandwritingScreen(modifier: Modifier) {
                     busy = ""
                 }
             }, enabled = busy.isEmpty() && strokes.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text(if (busy == "grade") "AI đang chấm…" else "Chấm điểm AI") }
-            OutlinedButton({ if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) }) { Text("Hoàn tác") }
-            OutlinedButton({ strokes.clear(); grade = null }) { Text("Xoá") }
-            TextButton({ index++ }) { Text("Bài tiếp ›") }
+            TextButton({ index = (index - 1 + list.size) % list.size }) { Text("‹ Bài trước") }
+            TextButton({ index++ }) { Text("Bài tiếp theo ›") }
         }
         grade?.let { g ->
             Section("Kết quả") {
