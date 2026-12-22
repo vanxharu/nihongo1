@@ -66,11 +66,11 @@ internal fun rememberToast(): (String) -> Unit {
     return { m -> Toast.makeText(context, m, Toast.LENGTH_LONG).show() }
 }
 
-private fun p(v: Any?): JsonElement = when (v) { null -> JsonNull; is String -> JsonPrimitive(v); is Number -> JsonPrimitive(v); is Boolean -> JsonPrimitive(v); is JsonElement -> v; else -> JsonPrimitive(v.toString()) }
-private fun body(vararg pairs: Pair<String, Any?>) = pairs.associate { it.first to p(it.second) }
+internal fun p(v: Any?): JsonElement = when (v) { null -> JsonNull; is String -> JsonPrimitive(v); is Number -> JsonPrimitive(v); is Boolean -> JsonPrimitive(v); is JsonElement -> v; else -> JsonPrimitive(v.toString()) }
+internal fun body(vararg pairs: Pair<String, Any?>) = pairs.associate { it.first to p(it.second) }
 
 private fun vnTime(iso: String) = vnDateTime(iso)
-private fun vnd(n: Int) = "%,d ₫".format(n).replace(',', '.')
+internal fun adminVnd(n: Int) = "%,d ₫".format(n).replace(',', '.')
 private val digits = KeyboardOptions(keyboardType = KeyboardType.Number)
 
 // ── Tặng quà ────────────────────────────────────────────────────────────────
@@ -319,7 +319,7 @@ internal fun AdminCoupons(modifier: Modifier) {
                         if (uses.isEmpty()) Text("Chưa ai dùng.", color = Poko.muted, fontSize = 12.sp)
                         uses.forEach { u ->
                             val what = if (u.str("kind") == "gift") listOfNotNull(u.int("giftYen")?.takeIf { it > 0 }?.let { "¥$it" }, u.int("giftVipDays")?.takeIf { it > 0 }?.let { "$it ngày VIP" }).joinToString(" + ")
-                                else "VIP ${PLANS.firstOrNull { it.first == u.str("plan") }?.second ?: u.str("plan")}${u.int("priceVnd")?.let { " giá ${vnd(it)}" } ?: ""}${if (u.str("wallet") == "true") " · trả bằng ví" else " · chuyển khoản"}"
+                                else "VIP ${PLANS.firstOrNull { it.first == u.str("plan") }?.second ?: u.str("plan")}${u.int("priceVnd")?.let { " giá ${adminVnd(it)}" } ?: ""}${if (u.str("wallet") == "true") " · trả bằng ví" else " · chuyển khoản"}"
                             Text("${vnTime(u.str("at"))} · ${u.str("name").ifEmpty { u.str("email") }} · $what", fontSize = 12.sp)
                         }
                     }
@@ -355,9 +355,9 @@ internal fun AdminTopups(modifier: Modifier) {
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(t.str("code"), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Poko.brandDeep)
-                    Text("  " + vnd(t.int("amountVnd") ?: 0), fontWeight = FontWeight.Bold)
+                    Text("  " + adminVnd(t.int("amountVnd") ?: 0), fontWeight = FontWeight.Bold)
                 }
-                val what = if (t.str("purpose") == "vip") "VIP ${t.str("planLabel")}${t.int("planPriceVnd")?.let { " (giá ${vnd(it)})" } ?: ""}${t.str("couponCode").let { if (it.isEmpty()) "" else " · mã $it" }}" +
+                val what = if (t.str("purpose") == "vip") "VIP ${t.str("planLabel")}${t.int("planPriceVnd")?.let { " (giá ${adminVnd(it)})" } ?: ""}${t.str("couponCode").let { if (it.isEmpty()) "" else " · mã $it" }}" +
                     (if (t.str("status") == "approved") if (t.str("vipActivated") == "true") " · đã kích hoạt" else " · chưa kích hoạt" else "")
                     else t.int("yen")?.let { "Gói ¥$it${t.int("bonusYen")?.takeIf { b -> b > 0 }?.let { b -> " + tặng ¥$b" } ?: ""}" } ?: "Nạp ví"
                 Text(what, fontSize = 13.sp)
@@ -377,7 +377,7 @@ internal fun AdminTopups(modifier: Modifier) {
                                 busy = ""; reload++
                             }
                         }, enabled = busy.isEmpty(), colors = ButtonDefaults.buttonColors(containerColor = if (approve) Poko.brand else Poko.muted)) {
-                            Text(if (sure == key) "Xác nhận ${label.lowercase()} ${vnd(t.int("amountVnd") ?: 0)}" else label)
+                            Text(if (sure == key) "Xác nhận ${label.lowercase()} ${adminVnd(t.int("amountVnd") ?: 0)}" else label)
                         }
                     }
                 }
@@ -389,14 +389,14 @@ internal fun AdminTopups(modifier: Modifier) {
 // ── Shared bits for settings panels ─────────────────────────────────────────
 
 @Composable
-private fun Check(label: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
+internal fun Check(label: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
     Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(on, onChange, enabled = enabled); Text(label, fontSize = 13.sp) }
 
-private fun JsonObject.bool(key: String, default: Boolean = false) = str(key).let { if (it.isEmpty()) default else it == "true" }
+internal fun JsonObject.bool(key: String, default: Boolean = false) = str(key).let { if (it.isEmpty()) default else it == "true" }
 private fun JsonObject.with(key: String, value: Any?) = JsonObject(this + (key to p(value)))
 
 @Composable
-private fun NumField(label: String, value: Int?, modifier: Modifier = Modifier.fillMaxWidth(), negative: Boolean = false, onChange: (Int) -> Unit) {
+internal fun NumField(label: String, value: Int?, modifier: Modifier = Modifier.fillMaxWidth(), negative: Boolean = false, onChange: (Int) -> Unit) {
     var text by remember(value) { mutableStateOf(value?.toString() ?: "") }
     OutlinedTextField(text, { v -> text = v.filterIndexed { i, c -> c.isDigit() || (negative && i == 0 && c == '-') }; text.toIntOrNull()?.let(onChange) },
         label = { Text(label) }, singleLine = true, keyboardOptions = digits, modifier = modifier)
@@ -584,7 +584,7 @@ internal fun AdminAffiliate(modifier: Modifier) {
             rows.forEach { r ->
                 val id = r.str("id")
                 Column(Modifier.padding(vertical = 6.dp)) {
-                    Text("${vnd(r.int("amountVnd") ?: 0)} · ${r.str("name")}", fontWeight = FontWeight.Bold)
+                    Text("${adminVnd(r.int("amountVnd") ?: 0)} · ${r.str("name")}", fontWeight = FontWeight.Bold)
                     Text("${r.str("email")} · ${vnDateTime(r.str("createdAt"))}", color = Poko.muted, fontSize = 12.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${r.str("bankName")} · ", fontSize = 13.sp)
@@ -621,7 +621,7 @@ internal fun AdminAffiliate(modifier: Modifier) {
             if (top.isEmpty()) Text("Chưa có ai nhận hoa hồng.", color = Poko.muted)
             top.forEach { a ->
                 Text("${a.str("name")} · ${a.str("refCode")}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("Tổng nhận ${vnd(a.int("affEarnedVnd") ?: 0)} · Đã rút ${vnd(a.int("affPaidVnd") ?: 0)} · Số dư ${vnd(a.int("affBalanceVnd") ?: 0)}", fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+                Text("Tổng nhận ${adminVnd(a.int("affEarnedVnd") ?: 0)} · Đã rút ${adminVnd(a.int("affPaidVnd") ?: 0)} · Số dư ${adminVnd(a.int("affBalanceVnd") ?: 0)}", fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
             }
         }
     }

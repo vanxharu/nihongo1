@@ -56,5 +56,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0") // already shipped by Coil; used directly by Api
     testImplementation("junit:junit:4.13.2")
 }

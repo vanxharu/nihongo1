@@ -116,7 +116,7 @@ import READING_COVERS from '../../src/data/readingIllustrations.json';
 // Shadowing: the built-in video library (captions come from the site per video).
 import { SHADOWING_VIDEOS } from '../../src/data/shadowingVideos';
 write('shadowing.json', (SHADOWING_VIDEOS as any[]).map((v) => ({ id: v.youtube_video_id, title: v.title, code: v.code, level: v.level, category: v.category,
-  source: v.source, duration: v.duration })));
+  source: v.source, duration: v.duration, order: v.order })));
 
 // Luyện viết: the preset exercises of HandwritingPractice (module-private there, read from its source).
 {
@@ -141,3 +141,21 @@ write('gift-items.json', GIFTABLE_ITEMS.map((i) => ({ id: i.id, name: i.name, ic
 import { ANNOUNCEMENT_TEMPLATES } from '../../src/data/announcementTemplates';
 import { DAILY_TOPICS } from '../../src/data/dailyPosts';
 write('announcement-templates.json', { templates: ANNOUNCEMENT_TEMPLATES, daily: DAILY_TOPICS.map(({ id, name, hint, emoji }) => ({ id, name, hint, emoji })) });
+
+// Admin → Mẫu mail, Gửi khuyến mãi, Cấu hình & API: labels the screens need (CONFIG_META/SMTP_PRESETS are module-private in AdminPanel.tsx).
+import { MAIL_DEFS, MAIL_KEYS, MAIL_VARS, LANGS, SEND_NOW_KEYS } from '../../src/data/mailTemplates';
+import { VIP_PLANS } from '../../src/data/vip';
+import { VIETQR_BANKS } from '../../src/data/vietqrBanks';
+{
+  const src = fs.readFileSync(new URL('../../src/components/AdminPanel.tsx', import.meta.url), 'utf8');
+  const literal = (name: string, open: string, close: string) => {
+    const start = src.indexOf(open, src.indexOf('= ', src.indexOf(`const ${name}`)));
+    return new Function(`return ${src.slice(start, src.indexOf(close, start) + close.length - 1)};`)();
+  };
+  write('admin-config.json', {
+    mails: MAIL_KEYS.map((k) => ({ key: k, label: MAIL_DEFS[k].label, group: MAIL_DEFS[k].group, path: MAIL_DEFS[k].path ?? null, vars: MAIL_DEFS[k].vars, sendNow: SEND_NOW_KEYS.includes(k) })),
+    vars: MAIL_VARS, langs: LANGS, plans: VIP_PLANS.map(({ label, priceVnd }) => ({ label, priceVnd })),
+    config: literal('CONFIG_META', '{', '\n};'), smtp: literal('SMTP_PRESETS', '[', '\n];'),
+    banks: VIETQR_BANKS.map((b: any) => [b.bin, b.name]),
+  });
+}

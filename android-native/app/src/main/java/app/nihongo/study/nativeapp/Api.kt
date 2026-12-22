@@ -14,8 +14,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
 
 /**
  * The site's /api with the signed-in user's token. Every GET is kept on disk, so screens show the last
@@ -35,32 +38,30 @@ class Api(private val context: Context, val session: Session) {
 
     suspend fun post(path: String, body: String): String = withContext(Dispatchers.IO) { request("POST", path, body) }
 
+    /** PUT, PATCH or DELETE (admin screens). */
+    suspend fun send(method: String, path: String, body: String? = null): String = withContext(Dispatchers.IO) { request(method, path, body) }
+
     private suspend fun request(method: String, path: String, body: String?): String {
         val token = runCatching { session.idToken() }.getOrNull()
-        val c = URL(BuildConfig.SITE + path).openConnection() as HttpURLConnection
-        try {
-            c.requestMethod = method
-            c.connectTimeout = 15_000; c.readTimeout = 60_000
-            token?.let { c.setRequestProperty("Authorization", "Bearer $it") }
-            c.setRequestProperty("Accept", "application/json")
-            if (body != null) {
-                c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json")
-                c.outputStream.use { it.write(body.toByteArray()) }
-            }
-            val ok = c.responseCode in 200..299
-            val text = (if (ok) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
+        val req = Request.Builder().url(BuildConfig.SITE + path).header("Accept", "application/json")
+            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .method(method, body?.toRequestBody(JSON_TYPE) ?: if (method == "GET" || method == "DELETE") null else ByteArray(0).toRequestBody(JSON_TYPE))
+            .build()
+        http.newCall(req).execute().use { r ->
+            val text = r.body?.string().orEmpty()
             // The server's own reason ("Vui lòng đăng nhập…") is worth showing; otherwise the status code.
-            if (!ok) throw IOException(runCatching { Json.parseToJsonElement(text).obj().str("error") }.getOrNull()?.ifEmpty { null }
-                ?: "HTTP ${c.responseCode} $path")
+            if (!r.isSuccessful) throw IOException(runCatching { Json.parseToJsonElement(text).obj().str("error") }.getOrNull()?.ifEmpty { null }
+                ?: "HTTP ${r.code} $path")
             return text
-        } finally {
-            c.disconnect()
         }
     }
 
     fun asset(name: String): String? = runCatching { context.assets.open(name).use { it.readBytes().decodeToString() } }.getOrNull()
 }
+
+private val JSON_TYPE = "application/json".toMediaType()
+// One client for the app: pooled connections (HTTP/2 to the site) make each call after the first faster.
+private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
 
 val LocalApi = staticCompositionLocalOf<Api> { error("Api not provided") }
 val LocalSpeech = staticCompositionLocalOf<Speech> { error("Speech not provided") }
