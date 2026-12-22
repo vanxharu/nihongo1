@@ -44,6 +44,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -72,7 +81,8 @@ data class ExamQ(
     val audioScript: String, val imageUrl: String?, val passage: String, val heading: String, val paperNo: Int?,
 )
 
-data class Exam(val id: String, val title: String, val level: String, val category: String, val minutes: Int, val questions: List<ExamQ>)
+data class Exam(val id: String, val title: String, val level: String, val category: String, val minutes: Int, val questions: List<ExamQ>,
+    val session: String = "", val year: String = "", val fixed: Boolean = false)
 
 internal fun parseExams(e: JsonElement) = e.arr().mapNotNull { it.obj() }.map { o ->
     Exam(o.str("id"), o.str("title"), o.str("level"), o.str("category"), o.int("durationMinutes") ?: 60,
@@ -82,7 +92,7 @@ internal fun parseExams(e: JsonElement) = e.arr().mapNotNull { it.obj() }.map { 
                 q.str("audioUrl").ifEmpty { q.str("audioTrack").takeIf { it.isNotEmpty() }?.let { "/audio/$it" }.orEmpty() }.ifEmpty { null },
                 q.str("audioScript"), q.str("imageUrl").ifEmpty { null },
                 q.str("readingPassage").ifEmpty { q.str("contextPassage") }, q.str("paperHeading"), q.int("paperNo"))
-        })
+        }, o.str("session"), o.str("year"), o.str("durationMode") == "fixed")
 }
 
 /** Wrong answers go on an SM-2 schedule (web: SRS tự động); a right one only stretches it, and 4 in a row drops it. Keys are "examId|questionId". */
@@ -115,118 +125,250 @@ private val EXAM_PARTS = listOf("ALL" to "Cả đề", "moji-goi" to "Từ vựn
 private val Good get() = Poko.success
 private val Bad get() = Poko.error
 
+private val SECTION_SHORT = listOf("ALL" to "Toàn bộ đề", "moji-goi" to "Từ vựng (Moji-Goi)", "bunpou" to "Ngữ pháp (Bunpou)",
+    "dokkai" to "Đọc hiểu (Dokkai)", "choukai" to "Nghe hiểu (Choukai)")
+private val StudyAccent = Color(0xFFFBAD92)
+
+private data class Run(val exam: Exam, val section: String, val resume: JsonObject? = null)
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ExamScreen(modifier: Modifier) {
     // Web: /jlpt sits behind VipGate("Đề thi JLPT").
     if (!LocalProfile.current.vip) { VipOnly("Đề thi JLPT dành cho VIP", "Nâng cấp VIP để luyện đề thi JLPT thật, chấm điểm và xem giải thích.", modifier); return }
     val bundled = rememberData(null, "data/exams.json", ::parseExams)
     val custom = rememberData("/api/custom-exams", null, ::parseExams)
+    val papers = rememberData(null, "data/n4PaperExams.json", ::parsePapers).orEmpty()
     val context = LocalContext.current
     val examPrefs = remember { context.getSharedPreferences("exam", Context.MODE_PRIVATE) }
-    // Web localStorage jlpt_ai_exams: exams the AI wrote for this learner, newest first.
-    var aiRaw by remember { mutableStateOf(runCatching { Json.parseToJsonElement(examPrefs.getString("ai", "[]")!!) }.getOrDefault(JsonArray(emptyList()))) }
-    val aiExams = remember(aiRaw) { parseExams(aiRaw) }
-    val all = remember(bundled, custom, aiExams) { aiExams + (bundled.orEmpty() + custom.orEmpty()).filter { it.category == "mock_daily" || it.questions.size >= 10 } }
+    // Web localStorage jlpt_ai_exams: exams the AI wrote for this learner earlier, listed with the rest.
+    val aiExams = remember { parseExams(runCatching { Json.parseToJsonElement(examPrefs.getString("ai", "[]")!!) }.getOrDefault(JsonArray(emptyList()))) }
+    val all = remember(bundled, custom, aiExams) { aiExams + bundled.orEmpty() + custom.orEmpty() }
     val profile = LocalProfile.current
     var level by rememberSaveable { mutableStateOf("ALL") }
-    var running by remember { mutableStateOf<Triple<Exam, String, Boolean>?>(null) } // exam, section, timed
-    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    var category by rememberSaveable { mutableStateOf("ALL") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var mode by rememberSaveable { mutableStateOf("ALL") }
+    var running by remember { mutableStateOf<Run?>(null) }
+    var paperRun by remember { mutableStateOf<Triple<PaperExam, String, JsonObject?>?>(null) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    var srsOn by remember { mutableStateOf(examPrefs.getBoolean("srsAuto", true)) }
+    var tick by remember { mutableStateOf(0) } // re-reads saved progress after a try
 
-    running?.let { (exam, section, timed) ->
-        BackHandler { running = null }
-        ExamPlayer(exam, section, timed, modifier) { running = null }
+    running?.let { r ->
+        BackHandler { running = null; tick++ }
+        ExamPlayer(r.exam, r.section, true, modifier, r.resume) { running = null; tick++ }
         return
     }
-    val exam = all.firstOrNull { it.id == picked }
-    if (exam != null) {
-        BackHandler { picked = null }
-        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = { picked = null }) { Text("‹ Thư viện đề") }
-            Text(exam.title, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-            Text("${exam.level} · ${exam.questions.size} câu · ${exam.minutes} phút", color = Poko.muted)
-            EXAM_PARTS.forEach { (id, label) ->
-                val n = if (id == "ALL") exam.questions.size else exam.questions.count { it.section == id }
-                if (n > 0) Card {
-                    Text("$label · $n câu", fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        OutlinedButton(onClick = { running = Triple(exam, id, false) }) { Text("Luyện tập") }
-                        Button(onClick = { running = Triple(exam, id, true) }, colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text("Thi thử") }
+    paperRun?.let { (paper, m, review) ->
+        N4PaperPractice(paper, m, review, modifier) { paperRun = null; tick++ }
+        return
+    }
+    fun start(e: Exam, m: String) { running = Run(pickBatch(e), m) }
+    fun resume(e: Exam, m: String) {
+        val saved = ExamProgress.get(context, e.id, m) ?: return
+        running = Run(pickBatch(e, saved["ids"].arr().mapNotNull { (it as? JsonPrimitive)?.content }), m, saved)
+    }
+    val q = query.trim().lowercase()
+    val filtered = all.filter { e -> (level == "ALL" || e.level == level) && (category == "ALL" || e.category.ifEmpty { "official_past" } == category) &&
+        (q.isEmpty() || q in e.title.lowercase() || q in e.session.lowercase()) }
+    val visiblePapers = filterPapers(papers, level, category, query)
+    val visibleExams = filtered.filter { e -> visiblePapers.none { it.linkedInteractiveId == e.id } }
+    val history = profile.list("dailyTestResults")
+    val srsDue = remember(all, running, srsOn, tick) {
+        if (!srsOn) null else runCatching { Json.parseToJsonElement(examPrefs.getString("srs", "{}")!!).obj() }.getOrNull()
+            ?.let { ExamSrs.due(it, all, profile.user.str("targetLevel").ifEmpty { "N4" }) }
+    }
+    val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = StudyAccent.copy(alpha = 0.12f), selectedLabelColor = Poko.accent)
+    val line = Poko.line
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${if (level == "ALL") "Mọi cấp" else level} · ${visibleExams.size + visiblePapers.size} đề · ${history.size} lượt làm",
+                    color = Poko.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                // web SrsSwitch: one switch shared with Từ vựng and Luyện tập, on by default.
+                Row(Modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, if (srsOn) Poko.accent else line, RoundedCornerShape(20.dp))
+                    .background(if (srsOn) Poko.accent.copy(alpha = 0.12f) else Color.Transparent)
+                    .clickable { srsOn = !srsOn; examPrefs.edit().putBoolean("srsAuto", srsOn).apply() }
+                    .semantics { contentDescription = if (srsOn) "SRS tự động đang bật: tự ôn từ đến hạn" else "SRS tự động đang tắt" }
+                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🔁 SRS ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (srsOn) Poko.accent else Poko.muted)
+                    androidx.compose.material3.Switch(srsOn, null, Modifier.height(24.dp),
+                        colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Poko.accent))
+                }
+                TextButton({ showHistory = true }) { Text("🕘 Lịch sử", fontSize = 12.sp) }
+            }
+            srsDue?.let { r ->
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(StudyAccent.copy(alpha = 0.15f))
+                    .border(1.dp, StudyAccent, RoundedCornerShape(14.dp)).clickable { running = Run(r, "ALL") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${r.questions.size} câu đến hạn ôn hôm nay", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("Ôn SRS ngay", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+            Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, StudyAccent, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("📖 ", fontSize = 14.sp); Text("Kho đề luyện", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Luyện theo:", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterVertically))
+                SECTION_SHORT.forEach { (k, label) -> FilterChip(mode == k, { mode = k }, { Text(label, fontSize = 12.sp) }, colors = chip) }
+            }
+        }
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Poko.card).border(1.dp, line, RoundedCornerShape(20.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Tìm đề theo tên, năm, kỳ thi…") }, shape = RoundedCornerShape(14.dp),
+                    leadingIcon = { Text("🔍") }, trailingIcon = { if (query.isNotEmpty()) TextButton({ query = "" }) { Text("✕", modifier = Modifier.semantics { contentDescription = "Xóa tìm kiếm" }) } },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Tìm đề thi" })
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Trình độ" }) {
+                    items(listOf("ALL", "N5", "N4", "N3", "N2", "N1")) { l -> FilterChip(level == l, { level = l }, { Text(if (l == "ALL") "Mọi cấp" else l) }, colors = chip) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Loại đề" }) {
+                    listOf("ALL" to "Tất cả", "official_past" to "Đề có sẵn", "mock_daily" to "Thi thử").forEach { (k, label) ->
+                        FilterChip(category == k, { category = k }, { Text(label) }, colors = chip)
                     }
                 }
             }
         }
-        return
+        if (visiblePapers.isNotEmpty()) {
+            item {
+                Text("Đề N4 theo năm", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Làm trắc nghiệm từng câu · ${visiblePapers.size} bộ tài liệu", color = Poko.muted, fontSize = 12.sp)
+                Text("Có hình, đoạn văn và đáp án từng câu", color = Poko.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp)
+                    .clip(RoundedCornerShape(8.dp)).background(StudyAccent.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 3.dp))
+            }
+            items(visiblePapers, key = { "p-" + it.id }) { paper ->
+                val n = paperQuestions(paper, mode).size
+                val saved = remember(paper.id, mode, tick) { readAttempt(context, paper, mode) }
+                val linked = all.firstOrNull { it.id == paper.linkedInteractiveId }
+                ExamCard("N4", paper.title, listOf("📄 $n câu · ${paperMinutes(paper, mode)} phút", if (paper.audioUrl != null) "🎧 Có file nghe" else "🎧 Chưa có file nghe")) {
+                    Button({ paperRun = Triple(paper, mode, null) }, enabled = n > 0, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = StudyAccent, contentColor = Poko.ink)) {
+                        Text(saved?.let { if (it.submitted) "Xem bài đã làm" else "Tiếp tục" } ?: "Làm bài trắc nghiệm", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                    }
+                    if (linked != null) OutlinedButton({ start(linked, mode) }, shape = RoundedCornerShape(12.dp)) { Text("Đề mẫu có giải thích", fontSize = 12.sp) }
+                }
+            }
+        }
+        if (visibleExams.isEmpty() && visiblePapers.isEmpty()) item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Lucide.BookOpen, null, tint = Poko.brand.copy(alpha = 0.6f), modifier = Modifier.size(32.dp))
+                Text("Không tìm thấy đề thi phù hợp", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(if (level != "ALL" && all.none { it.level == level }) "Hiện chưa có đề $level." else "Thử chọn trình độ khác hoặc tìm kiếm với từ khóa khác.",
+                    color = Poko.muted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                if (level != "ALL" || query.isNotEmpty() || category != "ALL") OutlinedButton({ level = "ALL"; query = ""; category = "ALL" }, modifier = Modifier.padding(top = 8.dp)) { Text("Xem tất cả đề") }
+            }
+        }
+        items(visibleExams, key = { it.id }) { e ->
+            val qs = if (mode == "ALL") e.questions else e.questions.filter { it.section == mode }
+            val saved = remember(e.id, mode, tick) { ExamProgress.get(context, e.id, mode) }
+            val spec = if (e.category == "ai_generated") "Đề do AI soạn" else e.session.ifEmpty { if (e.year.isNotEmpty()) "Năm ${e.year}" else "Đề luyện tập" }
+            ExamCard(e.level, e.title, listOf(spec, "📄 ${pickBatch(e.copy(questions = qs)).questions.size} câu")) {
+                if (saved != null) Button({ resume(e, mode) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = StudyAccent, contentColor = Poko.ink)) { Text("Tiếp tục", fontWeight = FontWeight.ExtraBold) }
+                else Button({ start(e, mode) }, enabled = qs.isNotEmpty(), shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = StudyAccent, contentColor = Poko.ink)) { Text("Luyện", fontWeight = FontWeight.ExtraBold) }
+            }
+        }
+        if (level == "ALL" || level == "N4") item { JlptN4Resources("exam", category, query) }
     }
-    val levels = listOf("ALL") + all.map { it.level }.distinct().sortedDescending()
-    val api = LocalApi.current
-    val scope = rememberCoroutineScope()
-    var aiLevel by rememberSaveable { mutableStateOf(profile.user.str("targetLevel").ifEmpty { "N4" }) }
-    var generating by remember { mutableStateOf(false) }
-    var genError by remember { mutableStateOf<String?>(null) }
-    fun generate() {
-        generating = true; genError = null
-        scope.launch {
-            runCatching { Json.parseToJsonElement(api.post("/api/exam/generate-ai", JsonObject(mapOf("level" to JsonPrimitive(aiLevel))).toString())).obj()!! }
-                .onSuccess { d ->
-                    val made = JsonObject(d + mapOf("id" to JsonPrimitive("ai_exam_${System.currentTimeMillis()}"), "category" to JsonPrimitive("ai_generated")))
-                    // shortcut: keeps the newest 20 (the web keeps all in localStorage); raise if learners want more.
-                    val list = JsonArray((listOf(made) + aiRaw.arr()).take(20))
-                    examPrefs.edit().putString("ai", list.toString()).apply()
-                    aiRaw = list
-                    parseExams(JsonArray(listOf(made))).firstOrNull()?.takeIf { it.questions.isNotEmpty() }?.let { running = Triple(it, "ALL", false) }
-                }
-                .onFailure { genError = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không thể kết nối máy chủ AI" }
-            generating = false
-        }
+    if (showHistory) ExamHistoryDialog(onClose = { showHistory = false }) { rec ->
+        val src = rec["sourcePaper"].obj()
+        papers.firstOrNull { it.id == src?.str("id") }?.let { paperRun = Triple(it, src?.str("mode")?.ifEmpty { "ALL" } ?: "ALL", rec) }
+        showHistory = false
     }
-    val history = profile.list("dailyTestResults")
-    Column(modifier.fillMaxSize()) {
-        LazyRow(contentPadding = PaddingValues(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(levels) { l ->
-                FilterChip(selected = level == l, onClick = { level = l }, label = { Text(if (l == "ALL") "Mọi cấp" else l) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+}
+
+/** web .study-exam-card: level tag, title, spec line and the action buttons. */
+@Composable
+private fun ExamCard(level: String, title: String, spec: List<String>, actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(22.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(level, color = Poko.accent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.clip(RoundedCornerShape(10.dp))
+            .background(StudyAccent.copy(alpha = 0.1f)).border(1.dp, StudyAccent.copy(alpha = 0.2f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
+        Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { spec.forEach { Text(it, color = Poko.muted, fontSize = 12.sp) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+    }
+}
+
+/** web ExamHistoryModal: saved tries grouped by day; open one to see it again, delete with undo. No PDF on Android (see WEB_PARITY.md). */
+@Composable
+private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit) {
+    val context = LocalContext.current
+    var list by remember { mutableStateOf(ExamHistory.read(context)) }
+    var undo by remember { mutableStateOf<JsonObject?>(null) }
+    androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxWidth(0.95f).fillMaxSize(0.9f).clip(RoundedCornerShape(16.dp)).background(Poko.card).semantics { contentDescription = "Lịch sử bài thi" }) {
+            Row(Modifier.fillMaxWidth().background(Color(0xFF0F172A)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("🕘 Lịch Sử Làm Bài & Các Phiên Bản Lưu", color = Color(0xFFFFFBEB), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Tự động lưu theo ngày • Mở xem lại bất kỳ lúc nào", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                }
+                TextButton(onClose) { Text("✕", color = Color.White, modifier = Modifier.semantics { contentDescription = "Đóng" }) }
             }
-        }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF1E1B4B)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("✒️ JLPT Builder Studio · Đã soạn ${aiExams.size} đề", color = Color(0xFFFCD34D), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text("Tạo một đề luyện dành cho bạn", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
-            Text("Hệ thống tự động tổng hợp Từ vựng, Ngữ pháp, Đọc hiểu & Nghe hiểu chuẩn khung thi thực tế.", color = Color(0xFFCBD5E1), fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("N5", "N4", "N3", "N2", "N1").forEach { l ->
-                    Text(l, color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (aiLevel == l) Color(0xFF4F46E5) else Color(0xCC1E293B))
-                            .clickable(enabled = !generating) { aiLevel = l }.padding(vertical = 12.dp))
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (list.isEmpty()) item {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("🕘", fontSize = 32.sp)
+                        Text("Chưa có lịch sử làm bài nào", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Khi bạn hoàn thành bất kỳ đề thi JLPT nào, hệ thống sẽ tự động lưu lại phiên bản đầy đủ với toàn bộ câu trả lời, lời giải và điểm số theo từng ngày.",
+                            color = Poko.muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+                list.groupBy { ExamHistory.group(it.str("date").toLongOrNull()) }.forEach { (group, records) ->
+                    item(key = "g-$group") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("📅 $group", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("${records.size} phiên bản", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Poko.muted)
+                        }
+                    }
+                    items(records, key = { it.str("id") }) { rec ->
+                        val paper = rec["sourcePaper"].obj() != null
+                        val passed = (rec["passed"] as? JsonPrimitive)?.content == "true"
+                        val secs = rec.int("timeSpentSeconds") ?: 0
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Poko.line, RoundedCornerShape(14.dp)).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(rec.str("level"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF78350F),
+                                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFFEF3C7)).padding(horizontal = 8.dp, vertical = 2.dp))
+                                Spacer(Modifier.weight(1f))
+                                Text(when { paper -> "✓ ĐÃ CHẤM"; passed -> "✓ ĐỖ (合格)"; else -> "! CHƯA ĐỖ" }, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                    color = when { paper -> Color(0xFF334155); passed -> Color(0xFF065F46); else -> Color(0xFF9F1239) })
+                            }
+                            Text(rec.str("examTitle"), fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2)
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Poko.cream).padding(8.dp)) {
+                                listOf((if (paper) "Câu đúng" else "Điểm số") to "${rec.int("score")}/${rec.int("totalQuestions")}",
+                                    "Tỷ lệ đúng" to "${rec.int("percentage")}%", "Thời gian" to "🕒 ${secs / 60}p${secs % 60}s").forEach { (k, v) ->
+                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(k, fontSize = 11.sp, color = Poko.muted)
+                                        Text(v, fontWeight = FontWeight.Bold, color = if (k == "Tỷ lệ đúng") (if (passed) Color(0xFF047857) else Color(0xFFBE123C)) else Poko.ink)
+                                    }
+                                }
+                            }
+                            Text("🕒 Lưu lúc: ${rec.str("formattedDate")}", fontSize = 12.sp, color = Poko.muted)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button({ onOpen(rec) }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A))) {
+                                    Text(if (paper) "👁 Xem bài trên đề gốc" else "👁 Mở xem lại", fontSize = 12.sp)
+                                }
+                                OutlinedButton({ ExamHistory.delete(context, rec.str("id")); list = ExamHistory.read(context); undo = rec }) {
+                                    Text("🗑", modifier = Modifier.semantics { contentDescription = "Xóa bản lưu này" })
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            Button({ generate() }, enabled = !generating, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFBBF24), contentColor = Color(0xFF020617))) {
-                Text(if (generating) "Đang soạn đề thi..." else "🚀 Soạn Đề $aiLevel Ngay", fontWeight = FontWeight.Black)
-            }
-            genError?.let { Text(it, color = Color(0xFFFDA4AF), fontSize = 12.sp) }
-        }
-        val srsDue = remember(all, running) {
-            val map = runCatching { Json.parseToJsonElement(context.getSharedPreferences("exam", Context.MODE_PRIVATE).getString("srs", "{}")!!).obj() }.getOrNull()
-            map?.let { ExamSrs.due(it, all, profile.user.str("targetLevel").ifEmpty { "N4" }) }
-        }
-        srsDue?.let { r ->
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Card(onClick = { running = Triple(r, "ALL", false) }) {
-                    Text("${r.questions.size} câu đến hạn ôn hôm nay", fontWeight = FontWeight.Bold)
-                    Text("Ôn SRS ngay · các câu bạn từng làm sai", color = Poko.muted, fontSize = 13.sp)
+            undo?.let { rec ->
+                Row(Modifier.fillMaxWidth().background(Poko.ink).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Đã xóa bản lưu bài thi", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    TextButton({ ExamHistory.restore(context, rec); list = ExamHistory.read(context); undo = null }) { Text("Hoàn tác", color = StudyAccent) }
                 }
             }
-        }
-        Text("${all.count { level == "ALL" || it.level == level }} đề · ${history.size} lượt làm", color = Poko.muted, fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 16.dp))
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(all.filter { level == "ALL" || it.level == level }, key = { it.id }) { e ->
-                val last = history.lastOrNull { it.obj().str("examId") == e.id }.obj()
-                Card(onClick = { picked = e.id }) {
-                    Text(e.title, fontWeight = FontWeight.Bold)
-                    Text("${e.level} · ${e.questions.size} câu · ${e.minutes} phút" +
-                        (last?.let { " · lần gần nhất ${it.str("score")}/${it.str("total")}" } ?: ""), color = Poko.muted, fontSize = 13.sp)
-                }
+            Row(Modifier.fillMaxWidth().background(Poko.cream).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Tổng số phiên bản đã lưu: ", fontSize = 12.sp, color = Poko.muted)
+                Text("${list.size}", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Button(onClose, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))) { Text("Đóng", fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -234,10 +376,14 @@ fun ExamScreen(modifier: Modifier) {
 
 /** Plays one exam part: practice (answer shown at once) or timed test (results at the end). */
 @Composable
-internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: Modifier, onExit: () -> Unit) {
+internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: Modifier, resume: JsonObject? = null, onExit: () -> Unit) {
     val qs = remember(exam, section) { if (section == "ALL") exam.questions else exam.questions.filter { it.section == section } }
-    val answers = remember { mutableStateMapOf<String, Int>() }
-    var index by rememberSaveable { mutableIntStateOf(0) }
+    val answers = remember { mutableStateMapOf<String, Int>().apply { resume?.get("answers").obj()?.forEach { (k, v) -> (v as? JsonPrimitive)?.content?.toIntOrNull()?.let { put(k, it) } } } }
+    var index by rememberSaveable { mutableIntStateOf(resume?.int("index") ?: 0) }
+    val eliminated = remember { mutableStateMapOf<String, List<Int>>() }
+    val uiPrefs = LocalContext.current.getSharedPreferences("exam", Context.MODE_PRIVATE)
+    // web "Hiện đáp án" (localStorage exam-instant, off by default): show right/wrong as soon as an option is picked.
+    var instant by remember { mutableStateOf(uiPrefs.getBoolean("instant", false)) }
     var submitted by rememberSaveable { mutableStateOf(false) }
     val totalSec = remember { (exam.minutes * 60L * qs.size / exam.questions.size.coerceAtLeast(1)).coerceAtLeast(60) }
     var left by remember { mutableStateOf(totalSec) }
@@ -269,7 +415,13 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
         }
         profile.setField("dailyTestResults", JsonArray(profile.list("dailyTestResults") + record))
         val srs = runCatching { Json.parseToJsonElement(prefs.getString("srs", "{}")!!).obj() }.getOrNull() ?: JsonObject(emptyMap())
-        prefs.edit().putString("srs", ExamSrs.update(srs, exam, qs, answers).toString()).apply()
+        // web: SRS tự động is a switch (on by default).
+        if (prefs.getBoolean("srsAuto", true)) prefs.edit().putString("srs", ExamSrs.update(srs, exam, qs, answers).toString()).apply()
+        ExamProgress.clear(context, exam.id, section)
+    }
+    // web jlpt_exam_progress: an unfinished try is kept per exam and part, so "Tiếp tục" can pick it up.
+    LaunchedEffect(answers.toMap(), index) {
+        if (!submitted && answers.isNotEmpty() && exam.id != ExamSrs.REVIEW_ID) ExamProgress.save(context, exam.id, section, answers, index, qs.map { it.id })
     }
 
     if (timed) LaunchedEffect(submitted) { while (!submitted && left > 0) { delay(1000); left-- }; if (left <= 0L) { submit(); index = qs.size } }
@@ -286,11 +438,16 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
     if (submitted && index >= qs.size) { Results(exam, qs, answers, modifier, onReview = { index = 0 }, onExit = onExit); return }
     val q = qs.getOrNull(index) ?: run { index = 0; return }
     val chosen = answers[q.id]
-    val reveal = (!timed && chosen != null) || submitted
+    val reveal = submitted || ((!timed || instant) && chosen != null)
+    val gone = if (reveal) emptyList() else eliminated[q.id].orEmpty()
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = exit) { Text("‹ Thoát") }
             Text("Câu ${index + 1}/${qs.size}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (timed && !submitted) TextButton({ instant = !instant; uiPrefs.edit().putBoolean("instant", instant).apply() },
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (instant) Color(0xFF10B981) else Color.Transparent)) {
+                Text("Hiện đáp án", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (instant) Color.White else Poko.muted)
+            }
             if (timed && !submitted) Text("⏱ %02d:%02d".format(left / 60, left % 60), color = if (left < 60) Bad else Poko.muted)
             if (timed && !submitted) TextButton(onClick = { submit(); index = qs.size }) { Text("Nộp bài") }
             if (submitted) TextButton(onClick = { index = qs.size }) { Text("Kết quả") }
@@ -311,12 +468,17 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
                     i == chosen -> Poko.brand
                     else -> Poko.line
                 }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(2.dp, color, RoundedCornerShape(16.dp)).background(Poko.card)
-                    .clickable(enabled = !submitted && (timed || chosen == null)) { answers[q.id] = i }.padding(14.dp)) {
+                Row(Modifier.fillMaxWidth().alpha(if (i in gone) 0.3f else 1f).clip(RoundedCornerShape(16.dp)).border(2.dp, color, RoundedCornerShape(16.dp)).background(Poko.card)
+                    .clickable(enabled = !reveal && i !in gone) { answers[q.id] = i }.padding(14.dp)) {
                     Text("${i + 1}", fontWeight = FontWeight.Bold, color = Poko.muted, modifier = Modifier.padding(end = 12.dp))
-                    Text(opt, fontSize = 17.sp, style = TextStyle(localeList = JaLocale))
+                    Text(opt, fontSize = 17.sp, style = TextStyle(localeList = JaLocale), textDecoration = if (i in gone) TextDecoration.LineThrough else null)
                 }
             }
+            if (!reveal && canHint(q.options.size, gone)) HintButton("Gợi ý: loại 2 đáp án sai") {
+                eliminated[q.id] = hintEliminate(q.options.size, q.correct, eliminated[q.id].orEmpty())
+                if (answers[q.id] in eliminated[q.id].orEmpty()) answers.remove(q.id)
+            }
+            if (!reveal) HintNote(gone, q.optionExplanations)
             if (reveal) Section(if (chosen == q.correct) "✓ Chính xác" else "✗ Đáp án: ${q.correct + 1}") {
                 if (q.explanation.isNotEmpty()) Text(q.explanation, fontSize = 14.sp, lineHeight = 21.sp)
                 q.optionExplanations.forEachIndexed { i, e -> if (e.isNotEmpty()) Text("${i + 1}. $e", fontSize = 13.sp, color = Poko.muted) }
@@ -338,6 +500,35 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
     }
 }
 
+
+/** web jlpt_exam_progress (prefs "exam"/"progress"): unfinished tries keyed "examId|part". */
+internal object ExamProgress {
+    private fun read(c: Context) = runCatching { Json.parseToJsonElement(c.getSharedPreferences("exam", 0).getString("progress", "{}")!!).obj() }.getOrNull() ?: JsonObject(emptyMap())
+    private fun write(c: Context, m: Map<String, JsonElement>) = c.getSharedPreferences("exam", 0).edit().putString("progress", JsonObject(m).toString()).apply()
+    fun get(c: Context, id: String, part: String) = read(c)["$id|$part"].obj()
+    fun save(c: Context, id: String, part: String, answers: Map<String, Int>, index: Int, ids: List<String>) = write(c, read(c) + ("$id|$part" to JsonObject(mapOf(
+        "mode" to JsonPrimitive(part), "answers" to JsonObject(answers.mapValues { JsonPrimitive(it.value) }), "index" to JsonPrimitive(index),
+        "ids" to JsonArray(ids.map(::JsonPrimitive))))))
+    fun clear(c: Context, id: String, part: String) = write(c, read(c) - "$id|$part")
+}
+
+/** web JLPT_LEVEL_TARGETS: questions per part in a real paper. */
+private val LEVEL_TARGETS = mapOf("N5" to listOf(35, 23, 4, 5), "N4" to listOf(35, 25, 5, 5), "N3" to listOf(35, 22, 11, 5), "N2" to listOf(30, 21, 15, 5), "N1" to listOf(25, 19, 17, 5))
+
+/**
+ * web pickExamBatch: a big question bank cannot be done in one sitting, so each try takes a random paper-sized set per part
+ * (kept whole when a part has at most 1.5× that). Paper exams (paperNo) and resumed tries keep their questions.
+ */
+internal fun pickBatch(exam: Exam, ids: List<String>? = null): Exam {
+    if (ids != null) return exam.copy(questions = exam.questions.filter { it.id in ids })
+    if (exam.fixed || exam.questions.any { it.paperNo != null }) return exam
+    val t = LEVEL_TARGETS[exam.level] ?: LEVEL_TARGETS.getValue("N5")
+    val keep = listOf("moji-goi", "bunpou", "dokkai", "choukai").zip(t).flatMap { (sec, cap) ->
+        val qs = exam.questions.filter { it.section == sec }
+        if (qs.size <= cap * 1.5) qs else qs.shuffled().take(cap)
+    }.map { it.id }.toSet()
+    return exam.copy(questions = exam.questions.filter { it.id in keep })
+}
 
 /** 【…】 underlined like the paper test; empty （ ） shown as a blank. */
 private fun formatQuestion(text: String) = buildAnnotatedString {

@@ -63,6 +63,12 @@ class ScreensTest {
         paparazzi.snapshot { App { ExamPlayer(exam, "dokkai", false, Modifier) {} } }
     }
 
+    @Test fun n4Paper() {
+        val paper = parsePapers(json("data/n4PaperExams.json")).first { it.id == "n4-paper-2018" }
+        val content = json("data/n4QuestionContent.json") as JsonObject
+        paparazzi.snapshot { App { N4PaperBody(paper, "bunpou", null, content, Modifier) {} } }
+    }
+
     @Test fun keigoConfusions() = paparazzi.snapshot { App { KeigoTheory("nham", json("data/keigo.json") as JsonObject, true) } }
     @Test fun keigoVerbs() = paparazzi.snapshot { App { KeigoTheory("bang", json("data/keigo.json") as JsonObject, true) } }
 

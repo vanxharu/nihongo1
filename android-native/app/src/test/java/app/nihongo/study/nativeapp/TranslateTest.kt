@@ -182,3 +182,52 @@ class BadgeFmtTest {
         org.junit.Assert.assertEquals(listOf("7", "1K", "2.5K", "1M"), listOf(7, 1000, 2500, 1_000_000).map(::badgeFmt))
     }
 }
+
+class PaperTest {
+    private val papers = parsePapers(kotlinx.serialization.json.Json.parseToJsonElement(java.io.File("src/main/assets/data/n4PaperExams.json").readText()))
+    private val p2010 = papers.first { it.id == "n4-paper-2010" }
+
+    @org.junit.Test fun filterAndOrder() {
+        org.junit.Assert.assertEquals(13, filterPapers(papers, "ALL", "ALL", "").size)
+        org.junit.Assert.assertTrue(filterPapers(papers, "N3", "ALL", "").isEmpty())
+        org.junit.Assert.assertEquals(listOf("n4-paper-ld-01"), filterPapers(papers, "N4", "mock_daily", "").map { it.id })
+        org.junit.Assert.assertEquals("n4-paper-ld-01", filterPapers(papers, "ALL", "ALL", "").last().id) // practice after past papers
+        org.junit.Assert.assertEquals(listOf("n4-paper-2018"), filterPapers(papers, "ALL", "ALL", "2018 đề gốc").map { it.id })
+    }
+
+    @org.junit.Test fun minutesAndGrade() {
+        org.junit.Assert.assertEquals(125, paperMinutes(p2010, "ALL"))
+        org.junit.Assert.assertEquals(30, paperMinutes(p2010, "moji-goi"))
+        val qs = paperQuestions(p2010)
+        val g = gradePaper(p2010, mapOf(qs[0].id to qs[0].correctOption, qs[1].id to (qs[1].correctOption % 4) + 1, qs[2].id to 9))
+        org.junit.Assert.assertEquals(listOf(1, 2, 1, qs.size - 2), listOf(g.correct, g.answered, g.wrong, g.unanswered))
+    }
+
+    @org.junit.Test fun attemptRoundTripDropsBadValues() {
+        val qs = paperQuestions(p2010, "bunpou")
+        val a = newAttempt(p2010, "bunpou").copy(answers = mapOf(qs[0].id to 2), hinted = mapOf(qs[0].id to listOf(qs[0].correctOption - 1, 0)))
+        val back = parseAttempt(p2010, "bunpou", attemptJson(p2010, "bunpou", a).toString())!!
+        org.junit.Assert.assertEquals(a.answers, back.answers)
+        org.junit.Assert.assertFalse(back.hinted[qs[0].id].orEmpty().contains(qs[0].correctOption - 1))
+        org.junit.Assert.assertNull(parseAttempt(p2010, "bunpou", attemptJson(p2010, "bunpou", a).toString().replace(p2010.revision, "old")))
+    }
+
+    @org.junit.Test fun hintLeavesRightAndOneWrong() {
+        repeat(20) {
+            val gone = hintEliminate(4, 2)
+            org.junit.Assert.assertEquals(2, gone.size); org.junit.Assert.assertFalse(2 in gone)
+        }
+        org.junit.Assert.assertTrue(hintEliminate(2, 0).isEmpty())
+        org.junit.Assert.assertFalse(canHint(4, listOf(0, 1)))
+        org.junit.Assert.assertEquals("credit" to "còn 3 lượt", hintCost(3, 0))
+        org.junit.Assert.assertEquals(null to "50 EXP", hintCost(0, 49))
+    }
+
+    @org.junit.Test fun historyGroups() {
+        val now = 1_766_400_000_000L
+        org.junit.Assert.assertTrue(ExamHistory.group(now, now).startsWith("Hôm nay ("))
+        org.junit.Assert.assertTrue(ExamHistory.group(now - 86_400_000L, now).startsWith("Hôm qua ("))
+        org.junit.Assert.assertTrue(ExamHistory.group(now - 5 * 86_400_000L, now).startsWith("Ngày "))
+        org.junit.Assert.assertEquals("Khác", ExamHistory.group(null, now))
+    }
+}
