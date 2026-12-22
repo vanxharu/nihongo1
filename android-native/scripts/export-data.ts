@@ -159,3 +159,15 @@ import { VIETQR_BANKS } from '../../src/data/vietqrBanks';
     banks: VIETQR_BANKS.map((b: any) => [b.bin, b.name]),
   });
 }
+
+// Trang chủ: Poko đố hôm nay, câu nói hay (furigana tách sẵn) và nhật ký cập nhật.
+import { DAILY_QUIZ } from '../../src/data/dailyQuiz';
+import { KOTOWAZA, rubyParts } from '../../src/data/kotowaza';
+import { CHANGELOG } from '../../src/data/changelog';
+import { SHOP_ITEMS } from '../../src/data/shop';
+write('home.json', {
+  quiz: DAILY_QUIZ.map(({ prompt, ja, options, answer, explain }) => ({ prompt, ja, options, answer, explain })),
+  kotowaza: KOTOWAZA.map((k) => ({ ...k, parts: rubyParts(k.ja).map((p) => (p.ruby ? [p.base, p.ruby] : p.base)) })),
+  changelog: CHANGELOG,
+  frames: Object.fromEntries(SHOP_ITEMS.filter((i) => i.kind === 'frame').map((i) => [i.id, i.name])),
+});

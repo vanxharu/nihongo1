@@ -1,35 +1,196 @@
 package app.nihongo.study.nativeapp
 
+import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+private val VN = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+
+/** Days since 1970 of a yyyy-MM-dd date, as the web's dayNumber (picks the daily quiz and kotowaza). */
+internal fun dayNumber(ymd: String): Long = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    .apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(ymd)!!.time / 86_400_000L
+
+internal fun quizIndex(ymd: String, n: Int) = (((dayNumber(ymd) * 17) % n + n) % n).toInt()
+internal fun kotowazaIndex(ymd: String, n: Int) = ((dayNumber(ymd) % n + n) % n).toInt()
+
+/** Last word of a Vietnamese full name ("Nguyễn Văn An" → "An"), or the part before @. */
+internal fun callName(name: String) = name.substringBefore('@').trim().split(Regex("\\s+")).lastOrNull().orEmpty().take(20)
+
+/** "Vừa xong", "5 phút", "3 giờ", "2 ngày", then the date, like the web's timeAgo. */
+internal fun timeAgo(at: Long, now: Long = System.currentTimeMillis()): String {
+    val m = Math.round(maxOf(0L, now - at) / 60_000.0)
+    if (m < 1) return "Vừa xong"
+    if (m < 60) return "$m phút"
+    val h = Math.round(m / 60.0)
+    if (h < 24) return "$h giờ"
+    val d = Math.round(h / 24.0)
+    if (d < 7) return "$d ngày"
+    return SimpleDateFormat("d/M/yyyy", Locale.US).apply { timeZone = VN }.format(at)
+}
+
+/** ISO time from the site, with or without milliseconds. */
+internal fun isoMs(s: String): Long = Srs.parseIso(s) ?: runCatching {
+    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(s)?.time
+}.getOrNull() ?: 0L
+
+internal fun dmy(ymd: String) = ymd.split('-').let { if (it.size == 3) "${it[2]}/${it[1]}/${it[0]}" else ymd }
+
+/** A web path ("/xep-hang", "/tango"…) as a place in the app: "tab:<Tab>", "theory:<part>", a section id, or null. */
+internal fun pathTarget(path: String): String? = when (path.substringBefore('?').substringBefore('#').trimEnd('/').ifEmpty { "/" }) {
+    "/" -> "tab:Home"
+    "/shadowing", "/listening" -> "tab:Shadowing"
+    "/tango", "/vocabulary" -> "theory:vocab"
+    "/grammar", "/bunpo", "/bai-hoc", "/lessons" -> "theory:grammar"
+    "/kanji" -> "theory:kanji"
+    "/kinh-ngu" -> "theory:keigo"
+    "/jlpt", "/exam", "/practice" -> "jlpt"
+    "/nghe-chep" -> "dictation"
+    "/luyen-dich" -> "translate"
+    "/doc-hieu", "/reading" -> "reading"
+    "/chat-ai", "/japanese-chat" -> "chat"
+    "/kaiwa", "/cong-dong" -> "community"
+    "/luyen-viet" -> "handwriting"
+    "/tu-dien", "/dictionary" -> "dictionary"
+    "/sach", "/study-books" -> "books"
+    "/so-tay", "/notebook", "/tu-cua-toi" -> "notebook"
+    "/nang-cap" -> "upgrade"
+    "/nap-tien" -> "topup"
+    "/gioi-thieu" -> "affiliate"
+    "/xep-hang" -> "leaderboard"
+    "/thanh-tich", "/achievements", "/tien-do", "/progress" -> "achievements"
+    "/tai-khoan", "/profile", "/cai-dat", "/settings" -> "profile"
+    "/admin" -> "admin"
+    else -> null
+}
+
+internal class LogItem(val at: Long, val icon: String, val text: String, val path: String?)
+
+/** "Nhật ký học của bạn", from the profile like the web's buildStudyLog (bài kiểm tra, shadowing, từ đã lưu). */
+internal fun studyLog(p: JsonObject, list: (String) -> List<kotlinx.serialization.json.JsonElement>, limit: Int = 15): List<LogItem> {
+    fun day(s: String) = if (Regex("""^\d{4}-\d{2}-\d{2}$""").matches(s)) isoMs("${s}T12:00:00+07:00") else isoMs(s)
+    val out = mutableListOf<LogItem>()
+    for (t in list("dailyTestResults").mapNotNull { it.obj() }) {
+        val d = t.str("date").ifEmpty { continue }
+        val full = t.str("fullExam") == "true"
+        out += LogItem(day(d), if (full) "📝" else "✅",
+            "${if (full) "Thi thử" else "Bài kiểm tra"}${t.str("level").let { if (it.isEmpty()) "" else " $it" }}: ${t.str("score")}/${t.str("total")} câu đúng", null)
+    }
+    val history = (p["shadowingStats"] as? JsonObject).let { it?.get("history").arr() }
+    for (h in history.mapNotNull { it.obj() }) {
+        val at = h.str("timestamp").ifEmpty { continue }
+        out += LogItem(isoMs(at), "🎧", "Shadowing \"${h.str("trackTitle")}\": ${h.str("score").toDoubleOrNull()?.let { Math.round(it) } ?: 0} điểm", "/shadowing")
+    }
+    val words = linkedMapOf<String, MutableList<String>>()
+    for (w in (list("myWords") + list("savedWords")).mapNotNull { it.obj() }) {
+        val d = w.str("dateAdded").take(10).ifEmpty { continue }
+        val l = words.getOrPut(d) { mutableListOf() }
+        if (w.str("kanji") !in l) l += w.str("kanji")
+    }
+    for ((d, l) in words) out += LogItem(day(d), "💾", "Lưu ${l.size} từ vào sổ tay: ${l.take(3).joinToString(", ")}${if (l.size > 3) "…" else ""}", "/so-tay")
+    return out.filter { it.at > 0 }.sortedByDescending { it.at }.take(limit)
+}
+
+/** Trang chủ, same blocks as the web: lời chào, Poko đố, câu nói hay, bảng tin, thử thách, nhật ký học, cộng đồng, cập nhật. */
+@Composable
+fun HomeScreen(session: Session, speech: Speech, modifier: Modifier, openVocab: () -> Unit, onSignOut: () -> Unit,
+               openWord: (String) -> Unit = {}, open: (String) -> Unit = {}, go: (String) -> Unit = {}) {
+    val home = rememberData(null, "data/home.json") { it.obj() }
+    // A tapped notification opens that post's comments in the feed.
+    var focus by remember { mutableStateOf<Pair<String, String>?>(null) }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HomeGreeting(session) { focus = it }
+        WordOfDay(speech, openWord, openVocab)
+        home?.let { h ->
+            DailyQuiz(h["quiz"].arr().mapNotNull { it.obj() })
+            DailyKotowaza(h["kotowaza"].arr().mapNotNull { it.obj() }, speech)
+        }
+        AnnouncementFeed(go, focus) { focus = null }
+        Challenges(home?.get("frames").obj())
+        StudyLogCard(go)
+        CommunityLog()
+        home?.let { UpdateLog(it["changelog"].arr().mapNotNull { e -> e.obj() }, go) }
+    }
+}
 
 @Composable
-fun HomeScreen(session: Session, speech: Speech, modifier: Modifier, openVocab: () -> Unit, onSignOut: () -> Unit, openWord: (String) -> Unit = {}, open: (String) -> Unit = {}) {
+internal fun HomeCard(title: String, right: String? = null, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(18.dp)).padding(14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            right?.let { Text(it, color = Poko.muted, fontSize = 11.sp) }
+        }
+        content()
+    }
+}
+
+@Composable
+private fun HomeGreeting(session: Session, onNotification: (Pair<String, String>) -> Unit) {
+    val profile = LocalProfile.current
+    val h = Calendar.getInstance(VN).get(Calendar.HOUR_OF_DAY)
+    val part = if (h < 11) "buổi sáng" else if (h < 13) "buổi trưa" else if (h < 18) "buổi chiều" else "buổi tối"
+    val name = callName(profile.name.ifEmpty { session.displayName })
+    val streak = profile.streak
+    val studied = profile.list("studyDays").any { (it as? JsonPrimitive)?.content == Profile.vnDate() }
+    val note = if (studied) "Hôm nay bạn đã học rồi, chuỗi $streak ngày 🔥. Giỏi lắm!"
+        else if (streak > 0) "Chuỗi $streak ngày 🔥 rồi, hôm nay học tiếp để giữ chuỗi nhé."
+        else "Học một chút hôm nay để bắt đầu chuỗi ngày học nhé."
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(18.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        AsyncImage(BuildConfig.SITE + "/mascot/poko/ganbaru.webp", null, Modifier.size(52.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text("Chào $part${if (name.isNotEmpty()) ", $name" else ""}! 👋", fontWeight = FontWeight.Black, fontSize = 17.sp)
+            Text(note, color = Poko.muted, fontSize = 12.sp)
+            Text("Lv.${playerLevel(profile.xp)} · ⭐ ${"%,d".format(profile.xp).replace(',', '.')} EXP · ¥ ${profile.coins}", color = Poko.muted, fontSize = 12.sp)
+        }
+        NotificationBell(onNotification)
+    }
+}
+
+@Composable
+private fun WordOfDay(speech: Speech, openWord: (String) -> Unit, openVocab: () -> Unit) {
     val context = LocalContext.current
     var today by remember { mutableStateOf<Word?>(null) }
     LaunchedEffect(Unit) {
@@ -38,32 +199,269 @@ fun HomeScreen(session: Session, speech: Speech, modifier: Modifier, openVocab: 
         val day = c.get(Calendar.YEAR) * 1000L + c.get(Calendar.DAY_OF_YEAR)
         today = all[(((day * 7 + 3) * 2654435761L) and 0x7fffffffL).rem(all.size).toInt()]
     }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text("こんにちは", color = Poko.muted, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
-                val profile = LocalProfile.current
-                Text(profile.name.ifEmpty { session.displayName.ifEmpty { "bạn" } }, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                Text("🔥 ${profile.streak} ngày · ⭐ ${profile.xp} EXP · ¥ ${profile.coins}", color = Poko.muted, fontSize = 13.sp)
+    val w = today ?: return
+    HomeCard("📖 Từ của ngày · ${w.level}") {
+        Column(Modifier.fillMaxWidth().clickable { openWord(w.id) }) {
+            RubyText(w.wordRuby, size = 30.sp, bold = true)
+            Text(w.meaning, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
+            if (w.exampleRuby.isNotEmpty()) {
+                RubyText(w.exampleRuby, size = 15.sp, rubyColor = Poko.muted, modifier = Modifier.padding(top = 8.dp))
+                Text(w.exampleVi, color = Poko.muted, fontSize = 13.sp)
             }
-            // Sign-out lives in Menu, like the web's phone menu.
-            TextButton(onClick = { open("profile") }) { Text("Tài khoản", color = Poko.muted) }
         }
-        today?.let { w ->
-            Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(24.dp)).clickable { openWord(w.id) }.padding(20.dp)) {
-                Text("Từ của ngày · ${w.level}", color = Poko.brandDeep, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                RubyText(w.wordRuby, size = 34.sp, bold = true, modifier = Modifier.padding(top = 8.dp))
-                Text(w.meaning, fontSize = 16.sp, modifier = Modifier.padding(top = 6.dp))
-                if (w.exampleRuby.isNotEmpty()) {
-                    RubyText(w.exampleRuby, size = 16.sp, rubyColor = Poko.muted, modifier = Modifier.padding(top = 12.dp))
-                    Text(w.exampleVi, color = Poko.muted, fontSize = 14.sp)
+        Row {
+            TextButton({ speech.say(w.word) }) { Text("🔊 Nghe") }
+            TextButton(openVocab) { Text("Học từ vựng ›", color = Poko.brandDeep, fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+private val RIGHT = Color(0xFF0F9F8F)
+private val WRONG = Color(0xFFDC2626)
+
+/** "Poko đố hôm nay": one question for everyone each (VN) day; after answering, the share each option got. */
+@Composable
+private fun DailyQuiz(all: List<JsonObject>) {
+    if (all.isEmpty()) return
+    val api = LocalApi.current
+    val profile = LocalProfile.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val today = Profile.vnDate()
+    val quiz = all[quizIndex(today, all.size)]
+    val answer = quiz.int("answer") ?: 0
+    val options = quiz.strs("options")
+    val prefs = remember { context.getSharedPreferences("home", Context.MODE_PRIVATE) }
+    val key = "quiz:${profile.user.str("uid").ifEmpty { "me" }}:$today"
+    var mine by remember(key) { mutableStateOf(prefs.getInt(key, -1).takeIf { it in 0..3 }) }
+    var counts by remember { mutableStateOf(listOf(0, 0, 0, 0)) }
+    var sending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    LaunchedEffect(key) {
+        runCatching { Json.parseToJsonElement(api.get("/api/daily-quiz")).obj() }.getOrNull()?.let { d ->
+            if (d.str("success") == "true" && d.str("day") == today) {
+                counts = d.strs("counts").map { it.toIntOrNull() ?: 0 }.ifEmpty { counts }
+                d.int("mine")?.let { mine = it }
+            }
+        }
+    }
+    fun send(choice: Int) {
+        if (mine != null || sending) return
+        sending = true; error = ""
+        scope.launch {
+            runCatching { Json.parseToJsonElement(api.post("/api/daily-quiz/answer", """{"choice":$choice,"day":"$today"}""")).obj() }
+                .onSuccess { d ->
+                    val m = d.int("mine")
+                    if (d.str("success") != "true" || m == null) { error = d.str("error").ifEmpty { "Chưa gửi được câu trả lời, hãy thử lại." }; return@onSuccess }
+                    prefs.edit().putInt(key, m).apply()
+                    counts = d.strs("counts").map { it.toIntOrNull() ?: 0 }
+                    mine = m
+                    if (d.str("first") == "true" && m == answer) profile.earnOnce("daily-quiz:$today", 10)
                 }
-                TextButton(onClick = { speech.say(w.word) }) { Text("🔊 Nghe") }
+                .onFailure { error = it.friendly("Mất kết nối, hãy thử lại.") }
+            sending = false
+        }
+    }
+    val answered = mine != null
+    val total = counts.sum()
+    fun pct(i: Int) = if (total > 0) Math.round(counts.getOrElse(i) { 0 } * 100.0 / total).toInt() else 0
+    HomeCard("🐧 Poko đố hôm nay", if (total > 0) "${"%,d".format(total).replace(',', '.')} người đã trả lời" else null) {
+        Text(quiz.str("prompt"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        val ja = quiz.str("ja")
+        if (ja.isNotEmpty()) {
+            val pieces = ja.split("（　）")
+            Text(androidx.compose.ui.text.buildAnnotatedString {
+                pieces.forEachIndexed { i, s ->
+                    append(s)
+                    if (i < pieces.size - 1) {
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.brandDeep, fontWeight = FontWeight.Bold))
+                        append("（${if (answered) options.getOrElse(answer) { "" } else "　"}）"); pop()
+                    }
+                }
+            }, fontSize = 19.sp, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale), modifier = Modifier.padding(top = 4.dp))
+        }
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.chunked(2).forEachIndexed { row, pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEachIndexed { col, o ->
+                        val i = row * 2 + col
+                        val tone = when { !answered -> Poko.line; i == answer -> RIGHT; i == mine -> WRONG; else -> Poko.line }
+                        Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(12.dp)).border(2.dp, tone, RoundedCornerShape(12.dp))
+                            .clickable(enabled = !answered && !sending) { send(i) }) {
+                            if (answered) Box(Modifier.fillMaxHeight().fillMaxWidth(pct(i) / 100f)
+                                .background(if (i == answer) RIGHT.copy(alpha = 0.18f) else Poko.line.copy(alpha = 0.6f)))
+                            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text((if (answered && i == answer) "✓ " else "") + o, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                                    color = if (answered && i == answer) RIGHT else if (answered && i == mine) WRONG else Poko.ink,
+                                    style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
+                                if (answered) Text("${pct(i)}%", fontSize = 10.sp, color = Poko.muted)
+                            }
+                        }
+                    }
+                    if (pair.size == 1) Box(Modifier.weight(1f))
+                }
             }
         }
-        Button(onClick = openVocab, shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Poko.brand),
-            modifier = Modifier.fillMaxWidth()) { Text("Học từ vựng", fontWeight = FontWeight.Bold) }
+        if (error.isNotEmpty()) Text(error, color = WRONG, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        if (!answered) Text("Trả lời đúng được +10 EXP · câu mới mỗi ngày lúc 0h", color = Poko.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+        else {
+            val right = mine == answer
+            Text(androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)); append(if (right) "Chính xác! " else "Chưa đúng rồi. "); pop()
+                append(quiz.str("explain"))
+            }, color = if (right) RIGHT else Poko.ink, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            if (total > 0) Text("${pct(answer)}% mọi người chọn đúng", color = Poko.muted, fontSize = 11.sp)
+        }
+    }
+}
+
+/** "Câu nói hay mỗi ngày": a kotowaza with furigana, its literal meaning and sense. */
+@Composable
+private fun DailyKotowaza(all: List<JsonObject>, speech: Speech) {
+    if (all.isEmpty()) return
+    val k = all[kotowazaIndex(Profile.vnDate(), all.size)]
+    val parts = rubyParts(k["parts"])
+    HomeCard("🌸 Câu nói hay mỗi ngày", "ことわざ") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RubyText(parts, size = 22.sp, bold = true, rubyColor = Color(0xFF0284C7), modifier = Modifier.weight(1f))
+            TextButton({ speech.say(parts.joinToString("") { it.reading ?: it.base }) }) { Text("🔊") }
+        }
+        Text(k.str("literal"), color = Poko.brandDeep, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(k.str("meaning"), color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+private fun metricUnit(m: String) = when (m) { "xp" -> "EXP"; "days" -> "ngày"; "streak" -> "ngày liên tiếp"; else -> "đề" }
+
+private fun vnWhen(iso: String): String {
+    val at = isoMs(iso)
+    val f = { p: String -> SimpleDateFormat(p, Locale.US).apply { timeZone = VN }.format(at) }
+    return if (f("yyyy-MM-dd") == Profile.vnDate()) f("HH:mm") else "${f("HH:mm")} ngày ${f("d/M")}"
+}
+
+internal fun durationText(ms: Long): String {
+    val min = Math.ceil(maxOf(0L, ms) / 60_000.0).toLong()
+    if (min < 1) return "dưới 1 phút"
+    val d = min / 1440; val h = (min % 1440) / 60; val m = min % 60
+    return listOfNotNull(if (d > 0) "$d ngày" else null, if (h > 0) "$h giờ" else null, if (d == 0L && m > 0) "$m phút" else null).joinToString(" ")
+}
+
+/** Running / coming / just-ended challenges with this student's progress (the server gives the reward on load). */
+@Composable
+private fun Challenges(frames: JsonObject?) {
+    val api = LocalApi.current
+    val profile = LocalProfile.current
+    var list by remember { mutableStateOf<List<JsonObject>?>(null) }
+    LaunchedEffect(profile.xp / 50) {
+        val d = runCatching { Json.parseToJsonElement(api.get("/api/challenges")).obj() }.getOrNull() ?: return@LaunchedEffect
+        if (d.str("success") != "true") return@LaunchedEffect
+        list = d["challenges"].arr().mapNotNull { it.obj() }
+        if (d.strs("earned").isNotEmpty()) profile.refresh()
+    }
+    val l = list?.takeIf { it.isNotEmpty() } ?: return
+    val frameName = { id: String -> frames.str(id).ifEmpty { id } }
+    HomeCard("🏆 Thử thách", "${l.count { it.str("doneAt").isNotEmpty() }}/${l.size} hoàn thành") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (c in l) {
+                val goal = c.int("goal") ?: 1
+                val progress = c.int("progress") ?: 0
+                val pct = minOf(100, Math.round(progress * 100.0 / maxOf(1, goal)).toInt())
+                val done = c.str("doneAt").isNotEmpty()
+                val state = c.str("state")
+                val whenText = when (state) {
+                    "upcoming" -> "Bắt đầu ${vnWhen(c.str("startsAt"))}"
+                    "active" -> "Còn ${durationText(isoMs(c.str("endsAt")) - System.currentTimeMillis())}"
+                    else -> "Đã kết thúc"
+                }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(if (done) Color(0x1AF59E0B) else Poko.cream).padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(c.str("emoji"), fontSize = 20.sp, modifier = Modifier.padding(end = 8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(c.str("title"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Mục tiêu: ${goalText(c.str("metric"), goal)} · $whenText", color = Poko.muted, fontSize = 11.sp)
+                        }
+                    }
+                    if (state != "upcoming") {
+                        Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Poko.line)) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth(maxOf(pct, 3) / 100f).background(if (done) Color(0xFFF59E0B) else Poko.brand))
+                        }
+                        Text("${minOf(progress, goal)} / $goal ${metricUnit(c.str("metric"))} · $pct%", fontSize = 11.sp, color = Poko.muted, modifier = Modifier.padding(top = 2.dp))
+                    }
+                    Text(if (done) "Đã hoàn thành · đã nhận khung \"${frameName(c.str("frame"))}\" + huy hiệu"
+                        else "Thưởng: khung \"${frameName(c.str("frame"))}\" + huy hiệu",
+                        color = if (done) Color(0xFFB45309) else Poko.muted, fontSize = 11.sp, fontWeight = if (done) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudyLogCard(go: (String) -> Unit) {
+    val profile = LocalProfile.current
+    val items = remember(profile.user) { studyLog(profile.user, profile::list) }
+    HomeCard("🕘 Nhật ký học của bạn", "Chuỗi ${profile.streak} ngày 🔥") {
+        if (items.isEmpty()) Text("Chưa có hoạt động nào. Làm một bài từ vựng, đề thi hay shadowing là nhật ký sẽ hiện ở đây.", color = Poko.muted, fontSize = 12.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (i in items) Row(Modifier.fillMaxWidth().then(if (i.path != null) Modifier.clickable { go(i.path) } else Modifier)) {
+                Text(i.icon, fontSize = 13.sp, modifier = Modifier.width(24.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(i.text, fontSize = 13.sp)
+                    Text(timeAgo(i.at), color = Poko.muted, fontSize = 10.sp)
+                }
+            }
+        }
+        Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.cream).clickable { go("/thanh-tich") }.padding(10.dp)) {
+            Text("Ôn hôm nay, tiến độ & lịch sử đề", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("›", color = Poko.muted)
+        }
+    }
+}
+
+/** Community activity of the last 24 hours (who levelled up, went VIP, reached the top). */
+@Composable
+private fun CommunityLog() {
+    val profile = LocalProfile.current
+    val uid = profile.user.str("uid")
+    val feed = rememberData("/api/activity/feed${if (uid.isNotEmpty()) "?me=$uid" else ""}") { it.obj()?.get("events").arr().mapNotNull { e -> e.obj() } }
+    val events = feed?.takeIf { it.isNotEmpty() } ?: return
+    HomeCard("👥 Cộng đồng hôm nay") {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (e in events.take(6)) Row {
+                val who = e.str("name").ifEmpty { "Một học viên" }
+                val text = when (e.str("kind")) {
+                    "rank" -> "🏆 $who vừa lên top ${e.str("rank")} bảng xếp hạng tuần"
+                    "vip" -> "👑 $who vừa nâng cấp VIP ${e.str("plan")}"
+                    else -> "🎉 $who vừa lên cấp ${e.str("level")}"
+                }
+                Text(text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(timeAgo(isoMs(e.str("at"))), color = Poko.muted, fontSize = 10.sp, modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+    }
+}
+
+private val KIND = mapOf("new" to ("Mới" to Color(0xFFE5383B)), "better" to ("Cải tiến" to Color(0xFF262A4F)), "fix" to ("Sửa lỗi" to Color(0xFF2A9D8F)))
+
+@Composable
+private fun UpdateLog(all: List<JsonObject>, go: (String) -> Unit) {
+    if (all.isEmpty()) return
+    var shown by remember { mutableIntStateOf(6) }
+    HomeCard("🚀 Cập nhật mới") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (c in all.take(shown)) Row(Modifier.fillMaxWidth().then(c.str("path").let { p -> if (p.isNotEmpty()) Modifier.clickable { go(p) } else Modifier })) {
+                val (label, color) = KIND[c.str("kind")] ?: KIND.getValue("new")
+                Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1,
+                    modifier = Modifier.padding(top = 2.dp, end = 8.dp).width(52.dp).clip(RoundedCornerShape(10.dp)).background(color).padding(vertical = 1.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Column(Modifier.weight(1f)) {
+                    Text(c.str("text"), fontSize = 12.sp)
+                    Text(dmy(c.str("date")), color = Poko.muted, fontSize = 10.sp)
+                }
+            }
+        }
+        if (all.size > shown) TextButton({ shown += 10 }) { Text("Xem thêm", color = Poko.muted, fontSize = 12.sp) }
     }
 }
