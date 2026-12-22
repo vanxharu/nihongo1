@@ -36,18 +36,18 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Đăng nhập / Đăng ký | components/AuthModal.tsx | LoginScreen.kt | Đủ |
 | Trang chủ (Hôm nay) | routes Home, components/announcements | HomeScreen.kt, HomeFeed.kt | Đủ |
 | Lý thuyết: Ngữ pháp | components/grammar/* | GrammarScreen.kt, GrammarPractice.kt | Đủ |
-| Lý thuyết: Từ vựng (Tango, 11 chế độ) | components/Tango* | TangoScreen.kt | Đủ |
+| Lý thuyết: Từ vựng (Tango, 11 chế độ) | components/Tango*, VocabularyPractice.tsx, VocabConjugateMode.tsx | TangoScreen.kt, Conjugate.kt | Đủ (Trắc nghiệm có 50/50 và "Câu này bó tay"; Chia động từ có Gợi ý 50/50 / Nửa đáp án, "Xem đáp án") |
 | Lý thuyết: Kanji | components/Kanji* | KanjiScreen.kt | Đủ |
 | Lý thuyết: Kính ngữ | components/keigo/* | KeigoScreen.kt, KeigoAssistant.kt | Đủ |
 | Shadowing | components/shadowing | ShadowingScreen.kt, ShadowingDictation.kt | Có: Bắt chước, Chính tả (gõ + ghép câu, gợi ý từng từ, +20 EXP). Thiếu: Phân tích AI, video riêng, sửa phụ đề |
-| Nghe chép | components/dictation/DictationPage.tsx | DictationScreen.kt | Đủ |
+| Nghe chép | components/dictation/DictationPage.tsx | DictationScreen.kt | Đủ: tốc độ, "Bấm vào câu là phát câu đó", "Tự phát câu tiếp theo", gợi ý mức ẩn, câu đệm, câu hỏi đề thi (+10 EXP như web). Khác: các câu xếp dọc (web hiện từng câu + dải sóng) |
 | Luyện dịch | components/Translate* | TranslateScreen.kt | Đủ |
-| Đề thi JLPT | components/exam/* | ExamScreen.kt | Có: thư viện đề, luyện/thi thử, SRS câu sai, ✨ phân tích AI, JLPT Builder Studio (AI soạn đề, lưu 20 đề mới nhất trên máy). Thiếu: luyện trên đề PDF (PdfExamBookletViewer: xem PDF + ghi chú tay) |
-| Đọc hiểu & Tin tức | components/Reading* | ReadingScreen.kt | Đủ |
+| Đề thi JLPT | components/DailyExamQuiz.tsx, components/exam/* | ExamScreen.kt, N4Paper.kt | Đủ: Kho đề luyện, "Luyện theo", tìm + lọc cấp/loại, công tắc SRS, ôn SRS, 13 đề N4 theo năm làm từng câu (giờ, phần, hình phóng to, file nghe, lời giải, bảng câu, nộp bài), Gợi ý loại 2 đáp án, "Hiện đáp án", Tiếp tục bài dở, Lịch sử (xem lại, xóa + hoàn tác), nguồn N4 bên ngoài, ✨ phân tích AI. Đã bỏ JLPT Builder Studio (web không còn đường vào). Khác: Lịch sử không có "In PDF"; mở "Đề gốc"/đáp án gốc bằng trình duyệt |
+| Đọc hiểu | components/ReadingExam.tsx | ReadingScreen.kt | Đủ: Thư viện / Bài của bạn / N5–N1, nhóm hàng 4 bài có trang, Xem tất cả, thẻ ảnh bìa, trạng thái rỗng, nguồn N4 bên ngoài, "← Danh sách đề", kết quả + Làm lại |
 | Chat AI | components/Chat* | ChatScreen.kt | Đủ. Khác: "Gọi thoại Live" dùng màn nhận giọng nói của Android mỗi lượt (không cần quyền micro cho app), AI đọc xong thì tự nghe tiếp |
 | Kaiwa | components/Kaiwa* | KaiwaScreen.kt | Đủ |
 | Sổ tay / Từ của tôi | MyNotebookPage.tsx, NotebookManager.tsx, MyVocabulary | NotebookScreen.kt | Khác: có Danh sách, Trắc nghiệm, Thêm từ thủ công, Học từ của tôi (thay Flashcard 3D). Chưa có: tạo/xóa sổ tay riêng (web chỉ lưu trong trình duyệt, không đồng bộ), Bộ từ mẫu (web lỗi: chỉ tạo sổ rỗng) |
-| Thành tích | components/achievements | AchievementsScreen.kt | Đủ |
+| Thành tích | components/achievements | AchievementsScreen.kt, Badge.kt | Đủ: huy hiệu vẽ như web (10 bậc màu, 5 khung, 20 tư thế Poko, sao, mốc), lọc Đã nhận / Chưa nhận, nhóm có số, lưới 3 cột, hộp chi tiết. Khác: ký hiệu nhỏ ở góc huy hiệu dùng emoji thay hình SVG |
 | Xếp hạng | components/leaderboard/LeaderboardPage.tsx | LeaderboardScreen.kt | Đủ (dòng thưởng, đếm ngược, băng rôn phần thưởng, "Đổi khung" mở Cửa hàng) |
 | Từ điển | components/DictionaryLookup.tsx | DictionaryScreen.kt | Đủ |
 | Luyện viết | components/HandwritingPractice.tsx | HandwritingScreen.kt | Đủ: lịch sử 30 bài, bút lông/bút mực/tẩy, 4 màu, 4 cỡ nét, ô 田/十/trắng, chữ mẫu mờ, hoàn tác/làm lại, bài trước/sau. Chưa so bằng ảnh |
@@ -71,3 +71,10 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - Giọng đọc: cùng thứ tự web (utils/audio.ts). Khác: hội thoại chưa tách 2 giọng; không gửi /api/voice/miss; máy thiếu giọng Nhật thì báo bằng Toast một lần.
 - Lưu trữ: localStorage → SharedPreferences / file trong máy (theme, âm thanh, lịch sử luyện viết).
 - Đăng nhập: modal trên web → màn hình riêng, giữ thẻ, thứ tự và chữ của web; mắt hiện mật khẩu dùng chữ "Hiện/Ẩn".
+- Gợi ý (💡): cùng cách web (lượt trong gói, hết thì trừ 50 EXP qua /api/user/shop/buy hint_auto, hỏi lại một lần). Chưa thử trên máy chủ thật (không ghi dữ liệu thử lên server).
+- Lịch sử đề thi lưu gọn (điểm, đáp án đã chọn, đề nào) thay vì cả bản sao đề như web; xem lại mở đúng đề N4 trên máy.
+
+## 5. Lỗi web không chép sang app
+- SRS đề thi: web không tính câu bỏ trống là sai; app trước đây tính sai → đã sửa theo web.
+- Lộ trình JLPT (JlptRoadmapView, RoadmapClassroom) và JLPT Builder Studio trên web không có đường vào (route chuyển về trang chủ, tab ẩn) nên app không làm.
+- Thẻ đề thi web tính phút sai (chia 60 hai lần) nhưng không hiện ra; app không chép.

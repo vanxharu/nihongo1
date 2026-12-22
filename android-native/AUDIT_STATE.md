@@ -14,3 +14,5 @@
 - 23:05–23:25 Vòng 3: bảo mật (quyền, exported, http, khóa), Google Play: targetSdk 36 + tắt sao lưu đám mây; SRS: sửa đọc ngày ISO không có mili giây (thẻ không bao giờ đến hạn); giọng đọc như web: giọng thu sẵn /api/voice → Azure /api/tts → giọng máy, báo khi máy thiếu giọng Nhật; Tango/Từ vựng phát file thu âm /audio/tango như web.
 - 23:20–23:30 Vòng 3 (tiếp): nút ¥/₫, "Đổi khung" mở Cửa hàng (xếp hạng, thử thách), linh vật Poko + phụ kiện; Sổ tay: Trắc nghiệm, Thêm từ thủ công (WEB_PARITY ghi "Đủ" trước đó là sai, đã sửa).
 - Vòng 4 (góc nhìn mới: xoay màn hình / mất tiến trình): sửa thứ tự trộn thẻ Tango bị trộn lại khi xoay (sai thẻ); đáp án trắc nghiệm sổ tay giữ đúng khi xoay.
+- Vòng 5 (so từng chữ, từng nút với web): Luyện dịch; Nghe chép (tốc độ, tự phát, câu đệm, câu hỏi đề +10 EXP); Thành tựu (huy hiệu vẽ như web, lọc, hộp chi tiết); Đọc hiểu (thư viện nhóm hàng, nguồn N4); Đề thi (13 đề N4 theo năm, Gợi ý, Lịch sử, lọc, Luyện theo, SRS bật/tắt, Tiếp tục, Hiện đáp án; bỏ Builder không có trên web; sửa SRS câu bỏ trống); Gợi ý 50/50 ở Trắc nghiệm từ vựng và Chia động từ.
+
