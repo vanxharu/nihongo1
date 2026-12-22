@@ -30,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -166,6 +168,7 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
     var text by remember { mutableStateOf("") }
     var chosen by remember { mutableStateOf<String?>(null) }
     var res by remember { mutableStateOf<Boolean?>(null) }
+    var hinted by remember { mutableStateOf<List<String>?>(null) } // web: removed options (choice) / [] once half is filled in (typing)
     var wrong by remember { mutableStateOf(listOf<Pair<Verb, String>>()) }
     var ok by remember { mutableIntStateOf(0) }
     var total by remember { mutableIntStateOf(0) }
@@ -229,21 +232,31 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { o ->
                         val tone = when { res == null -> Poko.line; o == kanaAns -> Color(0xFF0F9F8F); o == chosen -> Poko.error; else -> Poko.line }
+                        val gone = res == null && hinted?.contains(o) == true
                         Text(o, style = ja, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).border(2.dp, tone, RoundedCornerShape(12.dp))
-                                .clickable(enabled = res == null) { chosen = o; grade(o == kanaAns) }.padding(vertical = 14.dp))
+                            textDecoration = if (gone) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+                            modifier = Modifier.weight(1f).alpha(if (gone) 0.25f else 1f).clip(RoundedCornerShape(12.dp)).border(2.dp, tone, RoundedCornerShape(12.dp))
+                                .clickable(enabled = res == null && !gone) { chosen = o; grade(o == kanaAns) }.padding(vertical = 14.dp))
                     }
                 }
             }
         } else {
-            OutlinedTextField(text, { if (res == null) text = it }, Modifier.fillMaxWidth(), placeholder = { Text("Gõ kana hoặc romaji…") }, singleLine = true)
-            if (res == null) Button({ grade(Kana.isCorrect(text, kanjiAns, kanaAns)) }, enabled = text.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Kiểm tra") }
+            OutlinedTextField(text, { if (res == null) text = Kana.fromRomaji(it) }, Modifier.fillMaxWidth(), placeholder = { Text("Gõ romaji (tự đổi sang kana) hoặc kanji") },
+                singleLine = true, textStyle = ja.copy(fontSize = 18.sp))
+        }
+        if (res == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            HintButton(if (typing) "Nửa đáp án" else "50/50", enabled = hinted == null) {
+                if (!typing) hinted = options.filter { it != kanaAns }.shuffled().take(2)
+                else { hinted = emptyList(); text = kanaAns.take((kanaAns.length + 1) / 2) }
+            }
+            if (typing) OutlinedButton({ text = kanaAns; chosen = null; grade(false) }) { Text("Xem đáp án") }
+            if (typing) Button({ grade(Kana.isCorrect(text, kanjiAns, kanaAns)) }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEC4899))) { Text("Kiểm tra") }
         }
         res?.let { right ->
-            Text(if (right) "✓ Chính xác!" else "✗ Đáp án: $kanjiAns${if (kanjiAns != kanaAns) " ($kanaAns)" else ""}", style = ja,
+            Text(if (right) "Chính xác!" else "Đáp án: ${if (kanjiAns == kanaAns) kanaAns else "$kanjiAns（$kanaAns）"}", style = ja,
                 color = if (right) Color(0xFF0F9F8F) else Poko.error, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Button({ i++; text = ""; chosen = null; res = null }, colors = ButtonDefaults.buttonColors(containerColor = Poko.ink)) { Text("Câu tiếp ›") }
+            Button({ i++; text = ""; chosen = null; res = null; hinted = null }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A))) { Text("Tiếp") }
         }
     }
 }

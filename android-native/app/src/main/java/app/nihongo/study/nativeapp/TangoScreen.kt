@@ -446,9 +446,10 @@ internal fun quizOptions(w: Word, deck: List<Word>, value: (Word) -> String): Li
 }
 
 @Composable
-private fun OptionButtons(opts: List<String>, right: String, picked: String?, ja: Boolean, onPick: (String) -> Unit) =
+private fun OptionButtons(opts: List<String>, right: String, picked: String?, ja: Boolean, hidden: List<String> = emptyList(), onPick: (String) -> Unit) =
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         opts.forEach { o ->
+            if (picked == null && o in hidden) return@forEach // web 50/50: the two removed options disappear
             val color = when {
                 picked == null -> Poko.card
                 o == right -> Poko.successSoft
@@ -481,6 +482,7 @@ internal fun Quiz(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, an
         else { x -> when (type) { "reading" -> x.reading.ifEmpty { x.word }; "kanji" -> x.word; else -> quizMeaning(x.meaning) } }
     val opts = remember(w.id, type, s.viJp) { quizOptions(w, deck, value) }
     var picked by remember(w.id, type, s.viJp) { mutableStateOf(preset) }
+    var hidden by remember(w.id, type, s.viJp) { mutableStateOf(emptyList<String>()) }
     val right = value(w)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
@@ -492,10 +494,13 @@ internal fun Quiz(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, an
             if (!s.viJp && type != "kanji") RubyText(w.wordRuby, size = 38.sp, bold = true, furigana = s.furigana && type != "reading")
             TextButton({ speech.sayWord(w, false) }) { Text("🔊", modifier = Modifier.a11y("Nghe")) }
         }
-        OptionButtons(opts, right, picked, ja = s.viJp || type != "meaning") { o ->
+        OptionButtons(opts, right, picked, ja = s.viJp || type != "meaning", hidden) { o ->
             picked = o; answer(o == right, "vocab:$type:${if (s.viJp) "VI_JP" else "JP_VI"}:${w.id}")
         }
-        if (picked == null) TextButton({ picked = ""; answer(false, "") }) { Text("Đầu hàng · xem đáp án", color = Poko.muted) }
+        if (picked == null) Row(verticalAlignment = Alignment.CenterVertically) {
+            HintButton("50/50", enabled = hidden.isEmpty()) { hidden = opts.filter { it != right }.shuffled().take(2) }
+            TextButton({ picked = ""; answer(false, "") }) { Text("♡ Câu này bó tay", color = Poko.muted, fontSize = 13.sp) }
+        }
         else {
             Feedback(picked == right, s.autoAdvance, next)
             Box(Modifier.padding(top = 10.dp)) { AnswerFace(w, s, speech) }
