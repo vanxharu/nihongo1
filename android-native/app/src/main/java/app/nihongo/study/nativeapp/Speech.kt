@@ -61,7 +61,8 @@ class Speech(context: Context) {
         play("${BuildConfig.SITE}/audio/tango/${c[0]}$part.mp3", 10000) { say(text) }
     }
 
-    fun say(text: String, then: (() -> Unit)? = null) {
+    /** [rate]: the web's speakJapanese rate (Chat AI "Tốc độ giọng đọc"); null keeps the default pace. */
+    fun say(text: String, then: (() -> Unit)? = null, rate: Float? = null) {
         val clean = cleanForSpeech(text)
         stop()
         onDone = then
@@ -69,17 +70,17 @@ class Speech(context: Context) {
         val q = URLEncoder.encode(clean, "UTF-8").replace("+", "%20")
         val male = Math.random() < 0.5
         val voice = if (male) "ja-JP-KeitaNeural" else "ja-JP-NanamiNeural"
-        val pct = if (clean.length > 8 || Regex("[。！？、]").containsMatchIn(clean)) 0 else -4
+        val pct = rate?.let { Math.round((it - 1) * 100) } ?: if (clean.length > 8 || Regex("[。！？、]").containsMatchIn(clean)) 0 else -4
         val azure = "${BuildConfig.SITE}/api/tts?text=$q&voice=$voice&rate=" + URLEncoder.encode(if (pct >= 0) "+$pct%" else "$pct%", "UTF-8")
-        val device = { device(clean) }
+        val device = { device(clean, rate) }
         val runAzure = {
             if (System.currentTimeMillis() < azureDownUntil) device()
             else play(azure, 5000) { azureDownUntil = System.currentTimeMillis() + 5 * 60_000; device() }
         }
-        play("${BuildConfig.SITE}/api/voice?text=$q&g=${if (male) "m" else "f"}", 4000, runAzure)
+        play("${BuildConfig.SITE}/api/voice?text=$q&g=${if (male) "m" else "f"}", 4000, rate, runAzure)
     }
 
-    private fun play(url: String, stallMs: Long, next: () -> Unit) {
+    private fun play(url: String, stallMs: Long, speed: Float? = null, next: () -> Unit) {
         val p = MediaPlayer()
         player = p
         var failed = false
@@ -90,7 +91,9 @@ class Speech(context: Context) {
         try {
             p.setAudioAttributes(AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             p.setDataSource(url)
-            p.setOnPreparedListener { if (player === p) { main.removeCallbacks(stall); it.start() } }
+            p.setOnPreparedListener { if (player === p) { main.removeCallbacks(stall)
+                speed?.let { v -> runCatching { it.playbackParams = it.playbackParams.setSpeed(v) } }
+                it.start() } }
             p.setOnErrorListener { _, _, _ -> main.removeCallbacks(stall); fail(); true }
             p.setOnCompletionListener { if (player === p) { player = null; p.release(); done() } }
             main.postDelayed(stall, stallMs)
@@ -98,8 +101,8 @@ class Speech(context: Context) {
         } catch (_: Exception) { main.removeCallbacks(stall); fail() }
     }
 
-    private fun device(text: String) {
-        if (ready && hasJapanese) { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, text); return }
+    private fun device(text: String, rate: Float? = null) {
+        if (ready && hasJapanese) { tts.setSpeechRate(rate ?: 1f); tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, text); return }
         done()
         if (!warned) { warned = true; Toast.makeText(app, "Không tìm thấy giọng tiếng Nhật trên thiết bị.", Toast.LENGTH_SHORT).show() }
     }
