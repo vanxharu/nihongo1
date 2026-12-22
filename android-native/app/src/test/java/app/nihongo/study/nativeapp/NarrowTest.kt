@@ -69,4 +69,5 @@ class NarrowTest {
         val (w, l) = kanjiDeck(listOf(KanjiRow(1, "Cơ bản", 1, "Người", "人", "ジン", "ひと", "NHÂN", "người", 2, "", "日本人", "にほんじん", "người Nhật", "", "", "N5")))
         paparazzi.snapshot { App { TangoDeck(w, l, Speech(LocalContext.current), Modifier, key = "kanji", initialMode = "write") } }
     }
+    @Test fun keigoAssistant() = paparazzi.snapshot { App { KeigoAssistant(Modifier) } }
 }

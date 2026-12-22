@@ -57,7 +57,7 @@ fun KeigoScreen(modifier: Modifier) {
         LazyRow(contentPadding = PaddingValues(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             items(listOf("deck" to "Thẻ từ", "nham" to "Dễ nhầm & mẹo", "loai" to "5 loại", "quy-tac" to "Quy tắc",
-                "bang" to "Bảng động từ", "tinh-huong" to "Tình huống")) { (id, label) ->
+                "bang" to "Bảng động từ", "tinh-huong" to "Tình huống", "ai" to "✨ Hỏi AI")) { (id, label) ->
                 FilterChip(selected = part == id, onClick = { part = id }, label = { Text(label) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
             }
@@ -73,6 +73,7 @@ fun KeigoScreen(modifier: Modifier) {
             if (deck.isNotEmpty()) WordDeck(deck, deck.map { it.level }.distinct(), { it.substringBefore(':') }, speech, Modifier)
             return
         }
+        if (part == "ai") { KeigoAssistant(Modifier.weight(1f)); return }
         data?.let { KeigoTheory(part, it, showVi) }
     }
 }
