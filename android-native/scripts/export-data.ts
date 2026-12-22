@@ -23,6 +23,9 @@ const localGrammars = GRAMMAR_DATA.length ? GRAMMAR_DATA : Object.entries(FALLBA
 write('grammars.json', deduplicateGrammars(localGrammars as any));
 write('grammar-ai.json', GRAMMAR_AI);
 write('grammar-themes.json', LESSON_THEMES_MAP);
+// Dấu nhấn âm (Kanjium, CC BY-SA 4.0), như utils/pitchAccent.ts của web.
+import { PITCH_ACCENTS } from '../../src/data/pitchAccents';
+write('pitch-accents.json', PITCH_ACCENTS);
 
 // Kính ngữ: the deck (same row format as words.json; "level" holds the lesson name) and the theory pages.
 import * as KEIGO from '../../src/data/keigo';

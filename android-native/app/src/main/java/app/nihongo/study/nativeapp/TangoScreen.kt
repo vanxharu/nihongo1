@@ -4,6 +4,12 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,17 +94,23 @@ private val TANGO_MODES = listOf(
 
 /** Per-mode display settings (web: VOCAB_MODE_DEFAULTS): hide what gives the answer away, show what helps. */
 class ModeSettings(private val prefs: android.content.SharedPreferences, private val mode: String) {
+    // web VOCAB_MODE_DEFAULTS (app "build" is the web's "shadowing" mode, Ghép câu).
     private fun def(k: String) = when (k) {
-        "furigana" -> mode == "dokkai"
-        "exampleFurigana" -> mode in setOf("flashcard", "quiz", "dokkai")
+        "furigana" -> mode in setOf("dokkai", "build")
+        "exampleFurigana" -> mode in setOf("flashcard", "quiz", "dokkai", "build")
+        "pitch" -> mode == "build"
+        "autoAdvance" -> mode == "cram"
         else -> false
     }
     var furigana by mutableStateOf(prefs.getBoolean("vm_${mode}_furigana", def("furigana")))
     var exampleFurigana by mutableStateOf(prefs.getBoolean("vm_${mode}_exampleFurigana", def("exampleFurigana")))
-    var autoAdvance by mutableStateOf(prefs.getBoolean("vm_${mode}_autoAdvance", mode == "cram"))
+    var pitch by mutableStateOf(prefs.getBoolean("vm_${mode}_pitch", def("pitch")))
+    var autoAdvance by mutableStateOf(prefs.getBoolean("vm_${mode}_autoAdvance", def("autoAdvance")))
     var viJp by mutableStateOf(prefs.getBoolean("vm_${mode}_viJp", false))
-    fun save() = prefs.edit().putBoolean("vm_${mode}_furigana", furigana).putBoolean("vm_${mode}_exampleFurigana", exampleFurigana)
+    fun save() = prefs.edit().putBoolean("vm_${mode}_furigana", furigana).putBoolean("vm_${mode}_exampleFurigana", exampleFurigana).putBoolean("vm_${mode}_pitch", pitch)
         .putBoolean("vm_${mode}_autoAdvance", autoAdvance).putBoolean("vm_${mode}_viJp", viJp).apply()
+    /** web handleResetModeDefaults: "Khôi phục mặc định chế độ". */
+    fun reset() { furigana = def("furigana"); exampleFurigana = def("exampleFurigana"); pitch = def("pitch"); autoAdvance = def("autoAdvance"); viJp = false; save() }
 }
 
 private fun JsonElement?.isMastered() = (this as? JsonPrimitive)?.content == "mastered" || (this as? JsonObject).str("status") == "mastered"
@@ -307,12 +319,9 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${index + 1} / ${order.size}", color = Poko.muted, fontSize = 13.sp, maxLines = 1, softWrap = false)
             Box(Modifier.weight(1f))
-            if (mode !in setOf("cram", "write", "sentence", "build")) TextButton({ settings.viJp = !settings.viJp; settings.save() }, contentPadding = PaddingValues(6.dp)) {
-                Text(if (settings.viJp) "Việt→Nhật" else "Nhật→Việt", fontSize = 12.sp, maxLines = 1)
-            }
-            TextButton({ index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("↺", fontSize = 18.sp, modifier = Modifier.a11y("Về thẻ đầu")) }
-            TextButton({ shuffle = !shuffle; index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("🔀", fontSize = 16.sp, color = if (shuffle) Poko.brandDeep else Poko.muted, modifier = Modifier.a11y(if (shuffle) "Tắt trộn thẻ" else "Trộn thẻ")) }
-            TextButton({ options = !options }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("⚙", fontSize = 18.sp, color = if (options) Poko.brandDeep else Poko.muted, modifier = Modifier.a11y("Tùy chọn")) }
+            TextButton({ index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("↺", fontSize = 18.sp, modifier = Modifier.a11y("Học lại từ đầu")) }
+            TextButton({ shuffle = !shuffle; index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp).semantics { selected = shuffle }, contentPadding = PaddingValues(6.dp)) { Text("🔀", fontSize = 16.sp, color = if (shuffle) Poko.success else Poko.muted, modifier = Modifier.a11y("Đổi thứ tự ngẫu nhiên")) }
+            TextButton({ options = !options }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("⚙", fontSize = 18.sp, color = if (options) Color(0xFFF59E0B) else Poko.muted, modifier = Modifier.a11y("Tùy chọn hiển thị & Cài đặt")) }
         }
         androidx.compose.material3.LinearProgressIndicator({ (index + 1f) / order.size }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             color = Poko.brand, trackColor = Poko.line)
@@ -342,26 +351,49 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
     }
 }
 
+/** web "Tùy chọn hiển thị & Cài đặt" deck: mode banner with its tip, Khôi phục mặc định chế độ, then the toggles.
+ *  Android: no "Phím tắt" block (phones have no keyboard shortcuts) and no "Góp ý" (the web form sends nothing). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ModeOptions(mode: String, s: ModeSettings) = Column(Modifier.fillMaxWidth().padding(12.dp, 4.dp)
-    .background(Poko.card, RoundedCornerShape(14.dp)).padding(12.dp, 4.dp)) {
-    @Composable fun Opt(label: String, on: Boolean, set: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), fontSize = 14.sp); Switch(on, { set(it); s.save() })
+    .background(Poko.card, RoundedCornerShape(14.dp)).border(1.dp, Poko.line, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val name = when (mode) { "flashcard" -> "Lật thẻ"; "quiz" -> "Trắc nghiệm"; "cram" -> "Luyện gõ"; "sentence" -> "Điền từ"; "write" -> "Viết Hán"; "dokkai" -> "Đọc hiểu"; else -> "Ghép câu" }
+    Column {
+        Text("Chế độ $name", color = Poko.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        when (mode) {
+            "flashcard" -> "💡 Bật Furigana & Dấu nhấn âm điệu để ghi nhớ chữ Nhật và âm đọc chuẩn xác nhất."
+            "quiz" -> "💡 Tắt Tự chuyển câu để bạn thoải mái xem đáp án, Hán tự và giải thích chi tiết."
+            "cram" -> "💡 Bật Tự chuyển câu khi gõ đúng. Tạm ẩn Furigana từ khi gõ để kiểm tra khả năng nhớ mặt chữ."
+            "dokkai" -> "💡 Bật Furigana câu ví dụ & từ vựng để hỗ trợ việc đọc hiểu ngữ cảnh dễ dàng."
+            "build" -> "💡 Bật Furigana và Biểu đồ cao độ Pitch Accent để luyện ngữ điệu giọng chuẩn."
+            else -> null
+        }?.let { Text(it, color = Poko.muted, fontSize = 12.sp, lineHeight = 17.sp) }
     }
-    if (mode != "cram" && mode != "sentence") Opt("Furigana của từ", s.furigana) { s.furigana = it }
-    if (mode != "sentence") Opt("Furigana câu ví dụ", s.exampleFurigana) { s.exampleFurigana = it }
-    if (mode != "flashcard") Opt("Tự chuyển câu khi đúng", s.autoAdvance) { s.autoAdvance = it }
-    Text(when (mode) {
-        "flashcard" -> "💡 Bật Furigana để vừa nhìn chữ vừa nhớ cách đọc."
-        "quiz" -> "💡 Tắt Tự chuyển câu để thoải mái xem đáp án và giải thích."
-        else -> "💡 Gõ romaji, app tự đổi sang kana."
-    }, color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+    Text("↺ Khôi phục mặc định chế độ", color = Poko.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Poko.soft)
+        .border(1.dp, Poko.line, RoundedCornerShape(10.dp)).clickable(role = Role.Button) { s.reset() }.padding(12.dp, 6.dp).a11y("Khôi phục thiết lập tối ưu cho chế độ này"))
+    @Composable fun Opt(label: String, on: Boolean, dot: Color, desc: String, set: () -> Unit) = Row(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) dot.copy(alpha = 0.12f) else Poko.cream)
+        .border(1.dp, if (on) dot else Poko.line, RoundedCornerShape(12.dp)).clickable(role = Role.Switch) { set(); s.save() }.padding(12.dp, 6.dp).semantics { contentDescription = desc; selected = on },
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = if (on) Poko.ink else Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.padding(start = 8.dp).size(8.dp).clip(CircleShape).background(if (on) dot else Poko.muted.copy(alpha = 0.5f)))
+    }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (mode !in setOf("cram", "write", "sentence", "build"))
+            Text(if (s.viJp) "🇻🇳➔🇯🇵 Việt-Nhật" else "🇯🇵➔🇻🇳 Nhật-Việt", color = if (s.viJp) Color(0xFF9333EA) else Color(0xFF0284C7), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, if (s.viJp) Color(0xFF9333EA) else Color(0xFF0284C7), RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { s.viJp = !s.viJp; s.save() }.padding(12.dp, 6.dp).a11y("Đổi chiều học: Nhật - Việt hoặc Việt - Nhật"))
+        if (mode != "flashcard") Opt("⏩ Tự chuyển câu", s.autoAdvance, Color(0xFF10B981), "Tự động chuyển câu tiếp theo sau khi trả lời") { s.autoAdvance = !s.autoAdvance }
+        if (mode != "sentence") Opt("Furigana từ", s.furigana, Color(0xFFF59E0B), "Bật/Tắt Furigana âm đọc trên Kanji của từ") { s.furigana = !s.furigana }
+        Opt("Furigana ví dụ", s.exampleFurigana, Color(0xFFF59E0B), "Bật/Tắt Furigana âm đọc trong câu ví dụ") { s.exampleFurigana = !s.exampleFurigana }
+        Opt("Dấu nhấn âm", s.pitch, Color(0xFF38BDF8), "Bật/Tắt biểu đồ dấu nhấn cao độ Pitch Accent") { s.pitch = !s.pitch }
+    }
 }
 
 /** The answer side shared by the modes: word with reading, Hán Việt, meaning, example. */
 @Composable
 private fun AnswerFace(w: Word, s: ModeSettings, speech: Speech) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
     RubyText(w.wordRuby, size = 34.sp, bold = true)
+    if (s.pitch) Box(Modifier.padding(top = 2.dp)) { PitchAccentDisplay(w.word, w.reading, w.meaning) }
     if (w.hanViet.isNotEmpty()) Text(w.hanViet, color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     Text(w.meaning, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Poko.success, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
     TextButton({ speech.sayWord(w, false) }) { Text("🔊 Nghe từ") }
@@ -389,9 +421,9 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
     // The card scrolls; the answer buttons stay in view above the bottom bar.
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-            TangoChip(view == "word", "Từ") { view = "word"; flipped = false }
-            TangoChip(view == "example", "Câu ví dụ") { view = "example"; flipped = false }
-            TangoChip(auto, if (auto) "⏸ Dừng tự lật" else "▶ Tự lật") { auto = !auto }
+            TangoChip(view == "word", "Từ đơn") { view = "word"; flipped = false }
+            TangoChip(view == "example", "Ví dụ") { view = "example"; flipped = false }
+            TangoChip(auto, if (auto) "⏸ Dừng tự động lật thẻ" else "▶ Tự động lật thẻ") { auto = !auto }
             // ★ like the web: saves the word to the "Yêu thích" notebook (Sổ tay), tap again to remove it.
             if (!w.id.startsWith("my_")) {
                 val profile = LocalProfile.current
@@ -414,7 +446,8 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
                         if (s.viJp) Text(w.exampleVi, fontSize = 20.sp, textAlign = TextAlign.Center)
                         else RubyText(w.exampleRuby, size = 22.sp, rubyColor = Poko.muted, furigana = s.exampleFurigana)
                     s.viJp -> Text(w.meaning, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
-                    else -> RubyText(w.wordRuby, size = 42.sp, bold = true, furigana = s.furigana, modifier = Modifier.padding(top = 12.dp))
+                    else -> { RubyText(w.wordRuby, size = 42.sp, bold = true, furigana = s.furigana, modifier = Modifier.padding(top = 12.dp))
+                        if (s.pitch) Box(Modifier.padding(top = 2.dp)) { PitchAccentDisplay(w.word, w.reading, w.meaning) } }
                 }
                 Text("Chạm để lật thẻ", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
             } else AnswerFace(w, s, speech)

@@ -277,3 +277,18 @@ class GrammarHubTest {
         assertEquals(0, off.int("srsStage")); assertEquals("new", off.str("state")); assertFalse(grammarDue(off, Long.MAX_VALUE))
     }
 }
+
+class PitchAccentTest {
+    private val map = kotlinx.serialization.json.Json.parseToJsonElement(File("src/main/assets/data/pitch-accents.json").readText()) as JsonObject
+    @Test fun dictionaryTypes() {
+        assertEquals(0, Pitch.accent(map, "最近", "さいきん").type)
+        assertEquals("Cao đầu (Atamadaka)", Pitch.accent(map, "今度", "こんど").vietnameseName)
+        assertEquals(null, Pitch.accent(map, "", "ぽこぽこにほんご").type) // not in the dictionary: no guessed contour
+    }
+    @Test fun morasAndContour() {
+        assertEquals(listOf("きょ", "う"), Pitch.moras("きょう"))
+        // nakadaka type 2 on 3 moras: low-HIGH(drop)-low
+        assertEquals(listOf(false to false, true to true, false to false), Pitch.pitches("あなた", 2).map { it.second to it.third })
+        assertEquals("最近|さいきん", Pitch.key("最近", "サイキン"))
+    }
+}
