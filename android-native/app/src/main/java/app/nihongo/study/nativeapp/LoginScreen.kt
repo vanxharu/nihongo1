@@ -48,15 +48,13 @@ fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
     var pw by remember { mutableStateOf("") }
     // Sign-up shares the password field; the identifier field becomes the email.
     var signup by remember { mutableStateOf(false) }
-    var user by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val submit = {
         if (!busy) scope.launch {
             busy = true; error = null
-            try { if (signup) session.register(user, name, id, pw) else session.signIn(id, pw); onSignedIn() } catch (e: AuthException) { error = e.message } finally { busy = false }
+            try { session.signIn(id, pw); onSignedIn() } catch (e: AuthException) { error = e.message } finally { busy = false }
         }
     }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -127,17 +125,19 @@ fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
                     shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
             }
             if (signup) {
-                Field("Tên đăng nhập", user, { user = it.lowercase().replace(Regex("[^a-z0-9_]"), "") }, "vd: van_hoc", KeyboardType.Ascii, hint = "Viết liền không dấu, số và gạch dưới")
-                Field("Tên hiển thị (không bắt buộc)", name, { name = it }, "Tên của bạn", KeyboardType.Text)
+                SignupSteps({ u, n, e, p ->
+                    try { session.register(u, n, e, p); "" } catch (ex: AuthException) { ex.message ?: "Chưa tạo được tài khoản." }
+                }, onSignedIn)
+                return@Column
             }
-            Field(if (signup) "Email" else "Tên đăng nhập hoặc Email", id, { id = it }, if (signup) "email@vidu.com" else "username hoặc email", KeyboardType.Email)
+            Field("Tên đăng nhập hoặc Email", id, { id = it }, "username hoặc email", KeyboardType.Email)
             Field("Mật khẩu", pw, { pw = it }, "Nhập mật khẩu", KeyboardType.Password, last = true, password = true)
             error?.let { Text(it, color = Poko.error, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) }
             Button(onClick = { submit() }, enabled = !busy, shape = RoundedCornerShape(17.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Poko.ink, contentColor = Poko.cream),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 54.dp)) {
                 if (busy) CircularProgressIndicator(color = Poko.cream, strokeWidth = 2.dp, modifier = Modifier.height(22.dp))
-                else Text(if (signup) "Tạo tài khoản" else "Đăng nhập", fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                else Text("Đăng nhập", fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
