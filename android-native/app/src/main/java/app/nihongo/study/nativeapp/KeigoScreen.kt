@@ -3,6 +3,8 @@ package app.nihongo.study.nativeapp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,7 +73,13 @@ fun KeigoScreen(modifier: Modifier) {
             if (deck.isNotEmpty()) WordDeck(deck, deck.map { it.level }.distinct(), { it.substringBefore(':') }, speech, Modifier)
             return
         }
-        val d = data ?: return
+        data?.let { KeigoTheory(part, it, showVi) }
+    }
+}
+
+/** One theory page of Kính ngữ ([part]: nham, loai, quy-tac, bang, tinh-huong). */
+@Composable
+internal fun KeigoTheory(part: String, d: JsonObject, showVi: Boolean) {
         CompositionLocalProvider(LocalFuri provides d["furigana"].obj(), LocalShowVi provides showVi) {
             LazyColumn(contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (part) {
@@ -111,7 +119,6 @@ fun KeigoScreen(modifier: Modifier) {
                 }
             }
         }
-    }
 }
 
 /** Text with the bundled keigo furigana (or {漢字|よみ} marks), like the web's <R>. */
@@ -156,6 +163,7 @@ private fun Confusion(c: JsonObject) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Verb(v: JsonObject, columns: List<JsonObject>) {
     val speech = LocalSpeech.current
@@ -166,7 +174,7 @@ private fun Verb(v: JsonObject, columns: List<JsonObject>) {
         }
         columns.forEach { col ->
             val forms = v[col.str("key")].arr().mapNotNull { it.obj() }
-            Row(Modifier.padding(top = 4.dp)) {
+            FlowRow(Modifier.padding(top = 4.dp)) {
                 Text(col.str("vi"), color = Poko.brandDeep, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
                 if (forms.isEmpty()) Text("—", color = Poko.muted)
                 forms.forEach { f ->

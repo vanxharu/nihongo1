@@ -1,0 +1,46 @@
+package app.nihongo.study.nativeapp
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+/** Screenshots on the JVM: ./gradlew recordPaparazziDebug (images in app/src/test/snapshots). */
+class ScreensTest {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6, theme = "android:Theme.Material.Light.NoActionBar")
+
+    private fun asset(name: String) = File("src/main/assets/$name").takeIf { it.exists() }
+        ?: File("../../android/overlay/app/src/main/assets/$name")
+    private fun json(name: String) = Json.parseToJsonElement(asset(name).readText())
+    private val words by lazy { json("words.json").jsonArray.take(40).map { Words.parse(it.jsonArray) } }
+
+    @Composable
+    private fun App(content: @Composable () -> Unit) {
+        val context = LocalContext.current
+        val api = Api(context, Session(context))
+        CompositionLocalProvider(LocalApi provides api, LocalSpeech provides Speech(context), LocalProfile provides Profile(context, api)) {
+            PokoTheme(content)
+        }
+    }
+
+    @Test fun login() = paparazzi.snapshot { PokoTheme { LoginScreen(Session(LocalContext.current)) {} } }
+    @Test fun more() = paparazzi.snapshot { App { MoreScreen(Modifier) } }
+    @Test fun vocabList() = paparazzi.snapshot { App { WordDeck(words, listOf("N5", "N4", "N3"), { it }, Speech(LocalContext.current), Modifier) } }
+
+    @Test fun grammarDetail() {
+        val g = Grammar("g_88", "N4", 26, "Bài 26", "[Thể thông thường] + んです", "Giải thích, hỏi lý do", "", "昨日は熱があったんです。", "Hôm qua tôi bị sốt.")
+        val ai = json("data/grammar-ai.json") as JsonObject
+        paparazzi.snapshot { App { GrammarDetail(g, ai["g_88"] as JsonObject, Modifier) } }
+    }
+
+    @Test fun keigoConfusions() = paparazzi.snapshot { App { KeigoTheory("nham", json("data/keigo.json") as JsonObject, true) } }
+    @Test fun keigoVerbs() = paparazzi.snapshot { App { KeigoTheory("bang", json("data/keigo.json") as JsonObject, true) } }
+}

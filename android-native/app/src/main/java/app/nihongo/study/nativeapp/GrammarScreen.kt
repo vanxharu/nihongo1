@@ -119,7 +119,7 @@ fun Card(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun GrammarDetail(g: Grammar, ai: JsonObject?, modifier: Modifier) {
+internal fun GrammarDetail(g: Grammar, ai: JsonObject?, modifier: Modifier) {
     val speech = LocalSpeech.current
     val ja = TextStyle(localeList = JaLocale)
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {

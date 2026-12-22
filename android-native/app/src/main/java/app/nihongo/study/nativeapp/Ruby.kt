@@ -56,10 +56,12 @@ fun RubyText(
     val base = TextStyle(fontSize = size, color = color, localeList = JaLocale,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = size * 1.25f)
     val top = TextStyle(fontSize = size * 0.45f, color = rubyColor, localeList = JaLocale, lineHeight = size * 0.5f)
+    // Lines without any reading take no room for furigana.
+    val showRuby = furigana && cells.any { it.reading != null }
     FlowRow(modifier) {
         for (c in cells) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (furigana) Text(c.reading ?: "", style = top, maxLines = 1)
+                if (showRuby) Text(c.reading ?: "", style = top, maxLines = 1)
                 Text(c.base, style = base)
             }
         }
