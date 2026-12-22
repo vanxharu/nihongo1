@@ -140,14 +140,14 @@ private fun playerHtml(id: String) = """
 <script>var p;function onYouTubeIframeAPIReady(){p=new YT.Player('p',{videoId:'$id',playerVars:{playsinline:1,rel:0,cc_load_policy:0}});
 setInterval(function(){if(p&&p.getCurrentTime)Android.time(p.getCurrentTime())},200)}</script></body></html>"""
 
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface") // YouTube.time is annotated; lint sees remember's T
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShadowingPlayer(id: String, title: String, modifier: Modifier) {
     val api = LocalApi.current
     var time by remember { mutableDoubleStateOf(0.0) }
     var stopAt by remember { mutableStateOf<Double?>(null) }
-    val yt = remember { YouTube { t -> time = t } }
+    val yt: YouTube = remember { YouTube { t -> time = t } }
     var cues by remember(id) { mutableStateOf<List<Cue>?>(null) }
     LaunchedEffect(id) {
         // Shared captions first, then the bundled file of the site; no automatic YouTube captions in the app yet.

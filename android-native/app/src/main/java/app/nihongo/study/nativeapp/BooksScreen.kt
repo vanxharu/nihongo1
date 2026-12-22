@@ -126,6 +126,7 @@ private fun PdfPages(uri: Uri, modifier: Modifier, onFail: () -> Unit) {
     val ratios = sizes ?: return
     LazyColumn(modifier.fillMaxSize().background(Color(0xFF444444)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(ratios.size) { i ->
+            @Suppress("ProduceStateDoesNotAssignValue") // lint misses the assignment inside withContext
             val bitmap by produceState<Bitmap?>(null, i) {
                 value = withContext(Dispatchers.IO) {
                     lock.withLock {
