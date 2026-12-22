@@ -59,25 +59,26 @@ internal fun KeigoAssistant(modifier: Modifier) {
     val turns = remember { mutableStateListOf<Turn>() }
     var draft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val list = rememberLazyListState()
-    LaunchedEffect(turns.size, busy) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.size) }
+    LaunchedEffect(turns.size, busy) { if (turns.isNotEmpty()) list.animateScrollToItem(turns.size - if (busy) 0 else 1) }
     fun send(text: String = draft) {
         val q = text.trim()
         if (q.isEmpty() || busy) return
         val history = turns.filter { !it.error } + Turn("user", q)
         turns += Turn("user", q); draft = ""; busy = true
-        scope.launch {
+        job = scope.launch {
             val body = JsonObject(mapOf("messages" to JsonArray(history.map { JsonObject(mapOf("role" to JsonPrimitive(it.role), "text" to JsonPrimitive(it.text))) })))
             runCatching { Json.parseToJsonElement(api.post("/api/keigo/assist", body.toString())).obj().str("reply").ifEmpty { error("Trợ lý AI chưa trả lời được. Vui lòng thử lại.") } }
                 .onSuccess { turns += Turn("ai", it) }
-                .onFailure { turns += Turn("ai", it.friendly("Trợ lý AI chưa trả lời được. Vui lòng thử lại."), error = true) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; turns += Turn("ai", it.friendly("Trợ lý AI chưa trả lời được. Vui lòng thử lại."), error = true) }
             busy = false
         }
     }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(16.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Giải thích, sửa câu, đổi câu sang 敬語. AI có thể sai, nên đối chiếu với phần Lý thuyết.", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            if (turns.isNotEmpty()) TextButton({ turns.clear(); busy = false }) { Text("Xoá", color = Poko.muted) }
+            if (turns.isNotEmpty()) TextButton({ job?.cancel(); turns.clear(); busy = false }) { Text("Xoá", color = Poko.muted) }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
