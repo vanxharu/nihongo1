@@ -55,7 +55,14 @@ fun KanjiScreen(modifier: Modifier) {
     val rows = rememberData("/api/kanji-master", null, ::parseKanji)
     var lessonKey by rememberSaveable { mutableStateOf<String?>(null) }
     var openKanji by rememberSaveable { mutableStateOf<String?>(null) }
-    if (rows == null) { Box(modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Poko.brand) }; return }
+    if (rows == null) {
+        // Kanji come from the site: the first open needs the network, and the app keeps trying until it has it.
+        androidx.compose.foundation.layout.Column(modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+            CircularProgressIndicator(color = Poko.brand)
+            Text("Đang tải Kanji. Lần đầu mở cần có mạng, app sẽ tự thử lại.", color = Poko.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+        }
+        return
+    }
     if (rows.isEmpty()) { Box(modifier.fillMaxSize().padding(32.dp), Alignment.Center) { Text("Chưa có dữ liệu Kanji.") }; return }
 
     val lessons = rows.groupBy { "${it.chapter}-${it.lesson}" }

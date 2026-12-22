@@ -185,13 +185,22 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
 
     if (timed) LaunchedEffect(submitted) { while (!submitted && left > 0) { delay(1000); left-- }; if (left <= 0L) { submit(); index = qs.size } }
 
+    // Leaving a timed test loses the answers: Back and "Thoát" ask first.
+    var askExit by remember { mutableStateOf(false) }
+    val exit = { if (timed && !submitted && answers.isNotEmpty()) askExit = true else onExit() }
+    BackHandler(onBack = exit)
+    if (askExit) androidx.compose.material3.AlertDialog(onDismissRequest = { askExit = false },
+        title = { Text("Thoát bài thi?") }, text = { Text("Bài đang làm dở sẽ không được lưu.") },
+        confirmButton = { TextButton({ askExit = false; onExit() }) { Text("Thoát", color = Bad) } },
+        dismissButton = { TextButton({ askExit = false }) { Text("Làm tiếp") } })
+
     if (submitted && index >= qs.size) { Results(exam, qs, answers, modifier, onReview = { index = 0 }, onExit = onExit); return }
     val q = qs.getOrNull(index) ?: run { index = 0; return }
     val chosen = answers[q.id]
     val reveal = (!timed && chosen != null) || submitted
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onExit) { Text("‹ Thoát") }
+            TextButton(onClick = exit) { Text("‹ Thoát") }
             Text("Câu ${index + 1}/${qs.size}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (timed && !submitted) Text("⏱ %02d:%02d".format(left / 60, left % 60), color = if (left < 60) Bad else Poko.muted)
             if (timed && !submitted) TextButton(onClick = { submit(); index = qs.size }) { Text("Nộp bài") }

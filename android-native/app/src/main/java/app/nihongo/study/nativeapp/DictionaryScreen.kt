@@ -63,11 +63,15 @@ fun DictionaryScreen(modifier: Modifier) {
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf<String?>(null) }
+    // The same word from the app's own N5–N3 list: shown at once, and the only answer when offline.
+    var local by remember { mutableStateOf<Word?>(null) }
 
     fun search(term: String = query.trim()) {
         if (term.isEmpty() || loading) return
         query = term; loading = true; error = null; result = null; saved = null
         history = DictHistory.add(context, term)
+        local = null
+        scope.launch { local = Words.all(context).firstOrNull { it.word == term || it.reading == term } }
         scope.launch {
             runCatching { api.post("/api/reading/lookup-word", JsonObject(mapOf("word" to JsonPrimitive(term))).toString()) }
                 .onSuccess { text ->
@@ -86,6 +90,15 @@ fun DictionaryScreen(modifier: Modifier) {
             shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }))
         if (result == null && !loading) DictHistoryChips(history) { search(it) }
+        if (result == null) local?.let { w ->
+            val speech = LocalSpeech.current
+            Card(onClick = { speech.say(w.word) }) {
+                Text("Trong bộ từ ${w.level} của app", color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                RubyText(w.wordRuby, size = 28.sp, bold = true)
+                Text(w.meaning, fontSize = 16.sp)
+                if (w.exampleRuby.isNotEmpty()) { RubyText(w.exampleRuby, size = 15.sp, rubyColor = Poko.muted); Text(w.exampleVi, color = Poko.muted, fontSize = 13.sp) }
+            }
+        }
         if (loading) CircularProgressIndicator(color = Poko.brand)
         error?.let { Text(it, color = Poko.brandDeep) }
         result?.let { r ->

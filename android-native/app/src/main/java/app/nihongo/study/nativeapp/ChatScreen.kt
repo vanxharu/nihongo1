@@ -56,15 +56,7 @@ private fun msg(sender: String, text: String, extra: Map<String, String> = empty
 @Composable
 fun ChatScreen(modifier: Modifier) {
     val profile = LocalProfile.current
-    if (!profile.vip) {
-        Column(modifier.padding(16.dp)) {
-            Card {
-                Text("Chat AI dành cho VIP", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text("Nâng cấp VIP để trò chuyện tiếng Nhật với AI không giới hạn.", color = Poko.muted, fontSize = 14.sp)
-            }
-        }
-        return
-    }
+    if (!profile.vip) { VipOnly("Chat AI dành cho VIP", "Nâng cấp VIP để trò chuyện tiếng Nhật với AI không giới hạn.", modifier); return }
     val personas = rememberData(null, "data/chat-personas.json") { e: JsonElement -> e.arr().mapNotNull { it.obj() } } ?: return
     ChatRoom(personas, modifier)
 }

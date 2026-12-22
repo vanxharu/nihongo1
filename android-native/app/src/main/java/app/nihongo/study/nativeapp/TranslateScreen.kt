@@ -269,6 +269,16 @@ private fun Labeled(label: String, content: @Composable () -> Unit) = Column {
     content()
 }
 
+/** VIP-only section for a free account; while the profile is still loading (first sign-in, slow network) a VIP must not see it. */
+@Composable
+fun VipOnly(title: String, text: String, modifier: Modifier) = Column(modifier.padding(16.dp)) {
+    if (!LocalProfile.current.loaded) { Text("Đang tải hồ sơ…", color = Poko.muted); return@Column }
+    Card {
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text(text, color = Poko.muted, fontSize = 14.sp)
+    }
+}
+
 /** Shown when a free user has used today's AI allowance (web's VipLimitCard). */
 @Composable
 fun VipLimit(feature: String) = Card {

@@ -65,6 +65,16 @@ jobs:
             gh release create android-native-latest -R "$GITHUB_REPOSITORY" --title "PokoNihongo native (APK thử nghiệm)" --target "$GITHUB_SHA" --prerelease \
               --notes "Bản app Android viết native (đang phát triển). Cài được song song với app hiện tại."
           gh release upload android-native-latest out/*.apk -R "$GITHUB_REPOSITORY" --clobber
+      # A direct APK link for testing a pull request on a phone (the artifact is a zip that needs a GitHub sign-in).
+      - name: Publish to release android-native-preview
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view android-native-preview -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create android-native-preview -R "$GITHUB_REPOSITORY" --title "PokoNihongo native (bản thử của PR)" --target "${{ github.event.pull_request.head.sha }}" --prerelease \
+              --notes "APK mới nhất của nhánh đang phát triển, ký bằng khóa phát hành. Cài được song song với app hiện tại."
+          gh release upload android-native-preview out/*.apk -R "$GITHUB_REPOSITORY" --clobber
 
   # Installs the APK on an Android 13 emulator, checks it starts without a crash and takes screenshots.
   emulator-smoke:

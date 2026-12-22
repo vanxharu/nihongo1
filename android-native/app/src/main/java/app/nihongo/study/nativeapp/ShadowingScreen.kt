@@ -89,13 +89,7 @@ internal fun readingParts(text: String, readings: List<JsonObject>): List<Ruby> 
 @Composable
 fun ShadowingScreen(modifier: Modifier) {
     val profile = LocalProfile.current
-    if (!profile.vip) {
-        Column(modifier.padding(16.dp)) { Card {
-            Text("Shadowing dành cho VIP", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("Nâng cấp VIP để luyện nói theo video có phụ đề từng câu.", color = Poko.muted, fontSize = 14.sp)
-        } }
-        return
-    }
+    if (!profile.vip) { VipOnly("Shadowing dành cho VIP", "Nâng cấp VIP để luyện nói theo video có phụ đề từng câu.", modifier); return }
     val builtin = rememberData(null, "data/shadowing.json") { e: JsonElement -> e.arr().mapNotNull { it.obj() } } ?: return
     // Videos added or hidden in Admin, like the web library.
     val entries = rememberData("/api/shadowing/catalog") { e: JsonElement -> e.obj()?.get("entries").arr().mapNotNull { it.obj() } }.orEmpty()

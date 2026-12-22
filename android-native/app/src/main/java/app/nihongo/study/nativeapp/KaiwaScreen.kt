@@ -52,13 +52,7 @@ private fun kmsg(sender: String, text: String, romaji: String = "", vi: String =
 @Composable
 fun KaiwaScreen(modifier: Modifier) {
     val profile = LocalProfile.current
-    if (!profile.vip) {
-        Column(modifier.padding(16.dp)) { Card {
-            Text("Kaiwa AI dành cho VIP", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("Nâng cấp VIP để luyện hội thoại theo tình huống với AI.", color = Poko.muted, fontSize = 14.sp)
-        } }
-        return
-    }
+    if (!profile.vip) { VipOnly("Kaiwa AI dành cho VIP", "Nâng cấp VIP để luyện hội thoại theo tình huống với AI.", modifier); return }
     val topics = rememberData(null, "data/kaiwa.json") { e: JsonElement -> e.arr().mapNotNull { it.obj() } } ?: return
     KaiwaRoom(topics, modifier)
 }

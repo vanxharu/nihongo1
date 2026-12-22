@@ -43,6 +43,10 @@ class Profile(context: Context, private val api: Api) {
     private val dirty = prefs.getStringSet("dirty", emptySet())!!.toMutableSet()
     private var saveJob: Job? = null
 
+    /** False until this account's profile has been read once (saved copy or server): VIP screens wait instead of showing "VIP only". */
+    var loaded by mutableStateOf(prefs.contains("user"))
+        private set
+
     var user by mutableStateOf(prefs.getString("user", null)?.let { runCatching { Json.parseToJsonElement(it) as JsonObject }.getOrNull() } ?: JsonObject(emptyMap()))
         private set
 
@@ -96,7 +100,7 @@ class Profile(context: Context, private val api: Api) {
     }
 
     private fun set(u: JsonObject) {
-        user = u
+        user = u; loaded = true
         prefs.edit().putString("user", u.toString()).apply()
     }
 
