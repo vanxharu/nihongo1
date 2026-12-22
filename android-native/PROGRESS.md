@@ -14,7 +14,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Từ của tôi | `/tu-cua-toi` | ✅ | same screen as Sổ tay (web redirects too) |
 | Chợ | `/cho` | ⬜ | |
 | Shadowing | `/shadowing` | ⬜ | |
-| Nghe chép | `/nghe-chep` | ⬜ | |
+| Nghe chép | `/nghe-chep` | ✅ | 95 lessons, words/blanks precomputed by export-data.ts (server kuromoji + web chunkTokens), recordings or voice files, romaji typing, hint/reveal, EXP once a day, exam question; free 10/day |
 | Luyện dịch | `/luyen-dich` | 🟡 | N5–N3 example sentences + AI topic sentences, AI grading, sentenceSrs, free 10/day; N2/N1/Công sở decks and history list todo |
 | Kính ngữ | `/kinh-ngu` | 🟡 | deck (SRS), theory, verb table, situations, furigana, Vi toggle; AI assistant + VIP limit todo |
 | JLPT | `/jlpt` | 🟡 | library (bundled + /api/custom-exams), practice / timed test, audio, images, results → dailyTestResults + EXP; SRS of wrong answers, PDF booklet, AI exam builder todo |

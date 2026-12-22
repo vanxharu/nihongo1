@@ -56,10 +56,7 @@ object Words {
 
     internal fun parse(a: JsonArray): Word {
         fun s(i: Int) = (a.getOrNull(i) as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
-        fun ruby(e: JsonElement?): List<Ruby> = (e as? JsonArray)?.map { p ->
-            if (p is JsonArray) Ruby(p[0].jsonPrimitive.content, p[1].jsonPrimitive.content)
-            else Ruby(p.jsonPrimitive.content, null)
-        }.orEmpty()
+        val ruby = ::rubyParts
         val word = s(1)
         val hasImage = (a.getOrNull(9) as? JsonPrimitive)?.intOrNull == 1
         return Word(
@@ -72,3 +69,9 @@ object Words {
         )
     }
 }
+
+/** Furigana parts as exported: "text" or ["base", "reading"]. */
+internal fun rubyParts(e: JsonElement?): List<Ruby> = (e as? JsonArray)?.map { p ->
+    if (p is JsonArray) Ruby(p[0].jsonPrimitive.content, p[1].jsonPrimitive.content)
+    else Ruby(p.jsonPrimitive.content, null)
+}.orEmpty()

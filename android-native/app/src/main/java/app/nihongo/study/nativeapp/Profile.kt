@@ -51,6 +51,17 @@ class Profile(context: Context, private val api: Api) {
     val vip get() = user.str("role") == "admin" || user.str("isVip") == "true" &&
         user.str("vipUntil").let { it.isEmpty() || (Srs.parseIso(it) ?: 0L) > System.currentTimeMillis() }
 
+    /** EXP for a study activity at most once per (VN) day, like the web's handleStudyXp. Returns whether it was given. */
+    fun earnOnce(activity: String, amount: Int): Boolean {
+        val key = "rewards_${vnDate()}"
+        val claimed = prefs.getStringSet(key, emptySet())!!
+        if (activity in claimed) return false
+        prefs.edit().apply { prefs.all.keys.filter { it.startsWith("rewards_") && it != key }.forEach(::remove) }
+            .putStringSet(key, claimed + activity).apply()
+        earnXp(amount)
+        return true
+    }
+
     /** Free users get FREE_PER_DAY AI uses per feature per (VN) day, counted on this device like the web. */
     fun freeLocked(feature: String) = !vip && freeUsed(feature) >= FREE_PER_DAY
     fun useFree(feature: String) { if (!vip) prefs.edit().putString("free_$feature", "${vnDate()}:${freeUsed(feature) + 1}").apply() }

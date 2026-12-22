@@ -73,4 +73,9 @@ class ScreensTest {
           "keywords":[{"word":"約束","reading":"やくそく","meaning":"cuộc hẹn"}],"tip":"約束がある = có hẹn."}""") as JsonObject
         paparazzi.snapshot { App { Card { GradeView(g, "友達に約束があります。", true) } } }
     }
+
+    @Test fun dictation() {
+        val lesson = parseDictation(json("data/dictation.json")).first()
+        paparazzi.snapshot { App { DictationLesson(lesson, Modifier, { _, _ -> }, {}) } }
+    }
 }

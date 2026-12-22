@@ -69,3 +69,20 @@ const exams = [REAL_EXAMS_N4_OFFICIAL_2018, REAL_EXAMS_N4_OFFICIAL_2012, REAL_EX
   .map(ensureFullExamQuestions as any)
   .filter((e: any) => e.category === 'mock_daily' || e.questions.length >= 10);
 write('exams.json', exams);
+
+// Nghe chép: lessons with each line already split into words (server kuromoji + the web's chunkTokens)
+// and the hidden words for every level, so the app needs no tokenizer and hides exactly what the web hides.
+import DICTATION from '../../src/data/dictationLessons.json';
+import { chunkTokens, pickBlanks, DICTATION_RATIOS } from '../../src/utils/dictation';
+import { sentenceTokens } from '../../src/server/shadowing';
+const dictation = [];
+for (const lesson of DICTATION as any[]) {
+  const lines = [];
+  for (const [i, line] of lesson.lines.entries()) {
+    const chunks = chunkTokens(await sentenceTokens(line.ja));
+    const blanks = Object.fromEntries(DICTATION_RATIOS.map((r) => [r, pickBlanks(chunks, r, `${lesson.id}:${i}:${r}`)]));
+    lines.push({ ...line, chunks: chunks.map((c) => [c.text, c.reading, ruby(c.parts)]), blanks });
+  }
+  dictation.push({ ...lesson, lines });
+}
+write('dictation.json', dictation);
