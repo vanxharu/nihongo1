@@ -267,8 +267,14 @@ internal fun AdminUserEdit(start: JsonObject, modifier: Modifier, onChanged: () 
                     enabled = !busy && (if (lifetime) d > 0 else d != 0), colors = primary) { Text(if (lifetime) "Đổi" else if (d < 0) "Trừ" else "Cộng") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!lifetime) OutlinedButton({ vip("lifetime" to JsonPrimitive(true)) }, enabled = !busy) { Text("Trọn đời") }
-                if (vipLabel(u) != null) OutlinedButton({ vip("off" to JsonPrimitive(true)) }, enabled = !busy) { Text("Hủy VIP") }
+                // Two taps: a stray tap must not give lifetime VIP or end someone's paid VIP.
+                var sure by remember { mutableStateOf("") }
+                if (!lifetime) OutlinedButton({ if (sure != "life") sure = "life" else { sure = ""; vip("lifetime" to JsonPrimitive(true)) } }, enabled = !busy) {
+                    Text(if (sure == "life") "Xác nhận trọn đời" else "Trọn đời")
+                }
+                if (vipLabel(u) != null) OutlinedButton({ if (sure != "off") sure = "off" else { sure = ""; vip("off" to JsonPrimitive(true)) } }, enabled = !busy) {
+                    Text(if (sure == "off") "Xác nhận hủy VIP" else "Hủy VIP")
+                }
             }
         }
         if (uid != me) Section("Xóa tài khoản") {
