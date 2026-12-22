@@ -1,6 +1,7 @@
 package app.nihongo.study.nativeapp
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -90,8 +91,12 @@ fun AccountScreen(modifier: Modifier) {
             }
         }
         Section("Hồ sơ học tập") {
-            OutlinedTextField(name, { name = it.take(30) }, label = { Text("Họ và tên / Biệt danh hiển thị") }, singleLine = true,
+            OutlinedTextField(name, { name = it.take(30) }, label = { Text("Họ và tên / Biệt danh hiển thị") }, placeholder = { Text("Nhập tên của bạn...") }, singleLine = true,
                 shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+            if (u.str("username").isNotEmpty()) Row(Modifier.padding(top = 8.dp).fillMaxWidth().background(Poko.soft, RoundedCornerShape(12.dp)).padding(14.dp, 10.dp)) {
+                Text("@" + u.str("username"), color = Poko.accent, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.weight(1f))
+                Text("Dùng để đăng nhập", color = Poko.muted, fontSize = 10.sp)
+            }
             Text("Ảnh đại diện", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             val photo = api.session.photoUrl
             if (photo.isNotEmpty()) OutlinedButton({ profile.setField("avatar", JsonPrimitive(photo)) }, Modifier.fillMaxWidth(),
@@ -117,6 +122,14 @@ fun AccountScreen(modifier: Modifier) {
                         if (t == "BIZ") profile.setField("studyTrack", JsonPrimitive("business"))
                         else { profile.setField("targetLevel", JsonPrimitive(t)); profile.setField("studyTrack", JsonPrimitive("jlpt")) }
                     }, { Text(if (t == "BIZ") "Công sở" else t) }, colors = chip)
+                }
+            }
+            // web profile modal: quick stats recap
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Chuỗi streak" to "🔥 ${profile.streak} ngày", "Điểm EXP" to "⚡ ${profile.xp}", "Sổ từ vựng" to "🔖 ${profile.list("savedVocab").size}").forEach { (t, v) ->
+                    Column(Modifier.weight(1f).background(Poko.soft, RoundedCornerShape(12.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(t, color = Poko.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold); Text(v, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    }
                 }
             }
             Button({ profile.setField("name", JsonPrimitive(name.trim().ifEmpty { u.str("name") })); toast("Đã lưu thay đổi hồ sơ ✓") },
