@@ -120,6 +120,10 @@ class ScreensTest {
         val post = Json.parseToJsonElement("""{"id":"a1","title":"Ra mắt Đề thi thử N4 mới","body":"Chào bạn,\n\nPoko vừa thêm **13 đề N4** theo năm.\n\n- Làm từng câu có giờ\n- Có lời giải","kicker":"MỚI","tone":"red","pose":"yatta","linkUrl":"/jlpt","linkLabel":"Làm đề ngay","createdAt":"0","reactions":{"like":12,"haha":3},"commentCount":3}""") as JsonObject
         paparazzi.snapshot { App { PopupLetter(post, {}, {}, {}) } }
     }
+    @Test fun maintenance() {
+        val s = Srs.parseIso("2026-12-22T16:00:00Z")!!
+        paparazzi.snapshot { App { MaintenanceScreen(MaintInfo(s, s + 80 * 60_000L, "Nâng cấp máy chủ đề thi."), s + 30 * 60_000L) {} } }
+    }
     @Test fun examSubmitConfirm() = paparazzi.snapshot { App { SubmitConfirm(3, 30, {}, {}) } }
     @Test fun examCards() { val exam = parseExams(json("data/exams.json")).first(); paparazzi.snapshot { PokoTheme { ExamCardsDialog(examCards(exam.questions)) {} } } }
     @Test fun examPalette() {

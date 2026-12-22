@@ -118,6 +118,10 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     }
     CompositionLocalProvider(LocalApi provides api, LocalSpeech provides speech, LocalProfile provides profile, LocalGo provides go) {
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+    // web MaintenanceGate: during maintenance learners see only Poko's maintenance screen; an admin keeps the app.
+    val (maint, maintNow, reloadMaint) = rememberMaintenance()
+    val admin = profile.user.str("role") == "admin"
+    if (maint != null && Maint.state(maint, maintNow) == "active" && !admin && profile.user.str("uid").isNotEmpty()) { MaintenanceScreen(maint, maintNow, reloadMaint); return@Box }
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = Poko.card) {
@@ -154,6 +158,8 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
             Tab.Menu -> MenuScreen(m, open, onSignOut)
         }
     }
+    if (maint != null && ((Maint.state(maint, maintNow) == "active" && admin) || (Maint.state(maint, maintNow) == "scheduled" && maint.startsAt - maintNow < 86_400_000L)))
+        MaintenanceStrip(maint, maintNow, admin) { section = "admin" }
     RewardOverlay()
     GiftPopup(hidden = section == "admin")
     AnnouncementPopup(hidden = section == "admin") { id -> tab = Tab.Home; section = null; announcementFocus.value = id to "" }

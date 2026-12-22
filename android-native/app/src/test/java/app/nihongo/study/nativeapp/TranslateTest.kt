@@ -364,3 +364,18 @@ class DayMathTest {
         org.junit.Assert.assertEquals(listOf("2026-12-30" to false, "2026-12-31" to true, "2027-01-01" to true), studyCalendar(setOf("2026-12-31", "2027-01-01"), "2027-01-01", 3))
     }
 }
+
+class MaintenanceTest {
+    @org.junit.Test fun stateDurationAndWhen() {
+        val s = Srs.parseIso("2026-12-22T16:00:00Z")!! // 23:00 VN
+        val m = MaintInfo(s, s + 80 * 60_000L, "")
+        org.junit.Assert.assertEquals("scheduled", Maint.state(m, s - 1))
+        org.junit.Assert.assertEquals("active", Maint.state(m, s))
+        org.junit.Assert.assertEquals("off", Maint.state(m, m.endsAt))
+        org.junit.Assert.assertEquals("1 giờ 20 phút", Maint.durationText(80 * 60_000L))
+        org.junit.Assert.assertEquals("dưới 1 phút", Maint.durationText(0))
+        org.junit.Assert.assertEquals("2 ngày 3 giờ", Maint.durationText((51 * 60 + 5) * 60_000L))
+        org.junit.Assert.assertEquals("23:00", Maint.vnWhen(s, s - 3_600_000L))
+        org.junit.Assert.assertEquals("00:20 ngày 23/12", Maint.vnWhen(m.endsAt, s))
+    }
+}
