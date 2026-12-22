@@ -74,6 +74,9 @@ internal fun parseLessons(text: String) = kotlinx.serialization.json.Json.parseT
     val a = r.jsonArray.map { it.jsonPrimitive.content }; TangoLesson(a[0], a[1], a[2], a[3])
 }
 
+/** A kanji word question shares its kanji's SRS entry (web: srsKey strips _wN). */
+internal fun srsId(id: String) = if (id.startsWith("kj_")) id.replace(Regex("_w\\d+$"), "") else id
+
 internal val TANGO_LEVELS = listOf("N5", "N4", "N3")
 
 /** Practice modes, named and grouped like the web's Từ vựng page. */
@@ -120,7 +123,7 @@ fun VocabScreen(speech: Speech, modifier: Modifier, focus: String? = null, onFoc
 @Composable
 internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Speech, modifier: Modifier, focus: String? = null,
                        onFocused: () -> Unit = {}, initialMode: String? = null, initialPicker: Boolean = false,
-                       key: String = "tango", levels: List<String> = TANGO_LEVELS) {
+                       key: String = "tango", levels: List<String> = TANGO_LEVELS, expand: Map<String, List<Word>> = emptyMap()) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
     val profile = LocalProfile.current
@@ -194,7 +197,8 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
             when (mode) {
                 "list" -> WordList(deck, status, Modifier.weight(1f)) { startAt = it; mode = "flashcard"; session++ }
                 "conjugate" -> ConjugateMode(if (review) emptyList() else parseVerbs(verbs?.get(lesson?.id)), Modifier.weight(1f))
-                else -> Practice(mode, deck, startAt, deckName, onFinished, speech, prefs, Modifier.weight(1f))
+                else -> Practice(mode, if (mode == "flashcard" || expand.isEmpty()) deck else remember(deck) { deck.flatMap { expand[it.id] ?: listOf(it) } },
+                    startAt, deckName, onFinished, speech, prefs, Modifier.weight(1f))
             }
         }
     }
@@ -287,7 +291,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
     }
     /** SM-2 review like the web, plus the per-question EXP (once per question per day). */
     val answer: (Boolean, String) -> Unit = { correct, key ->
-        profile.setStatus("vocabStatus", w.id, Srs.review(profile.map("vocabStatus")[w.id] as? JsonObject, correct))
+        profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, correct))
         if (correct) { inRow++; profile.earnOnce("answer:$key", 10 + if (inRow % 5 == 0) 5 else 0) } else inRow = 0
     }
     finished?.let { msg ->
@@ -311,7 +315,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
             key(w.id, index) {
                 when (mode) {
                     "flashcard" -> Flashcard(w, settings, speech, { index = (index - 1).coerceAtLeast(0) }, next) { known ->
-                        profile.setStatus("vocabStatus", w.id, Srs.review(profile.map("vocabStatus")[w.id] as? JsonObject, known))
+                        profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, known))
                         profile.earnXp(if (known) 10 else 2)
                         next()
                     }
@@ -319,7 +323,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
                     "dokkai" -> Dokkai(w, order, settings, speech, answer, next)
                     // Web: typing the reading gives 20 EXP and an SM-2 review; Điền từ is practice only.
                     "cram" -> Cram(w, settings, speech, { ok ->
-                        profile.setStatus("vocabStatus", w.id, Srs.review(profile.map("vocabStatus")[w.id] as? JsonObject, ok))
+                        profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, ok))
                         if (ok) profile.earnXp(20)
                     }, next)
                     // Web: Ghép câu gives 25 EXP when the pieces make the example sentence.

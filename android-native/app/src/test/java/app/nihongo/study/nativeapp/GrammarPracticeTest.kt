@@ -57,5 +57,11 @@ class KanjiDeckTest {
         // Viết Hán writes the lesson's words; their reading in () and meaning after =.
         assertEquals(listOf("人", "日本人"), writeWords(words[0]).map { it.first })
         assertEquals(Triple(words[0].word, words[0].reading.substringBefore(" / "), words[0].meaning), writeWords(words[0].copy(notes = "")).single())
+        // Outside Lật thẻ each word is its own question with its sentence, sharing the kanji's SRS entry.
+        val ex = kanjiDeck(listOf(row("人", "人", "あの人{ひと}は先生です"), row("人", "日本人", "日本人です"))).third.getValue(words[0].id)
+        assertEquals(listOf("あの人は先生です", "日本人です"), ex.map { it.example })
+        assertEquals(listOf("人(ひと)=người"), ex.map { writeWords(it).single().let { (w, r, m) -> "$w($r)=$m" } }.take(1))
+        assertTrue(ex.all { srsId(it.id) == words[0].id })
+        assertEquals("n5_w1", srsId("n5_w1"))
     }
 }

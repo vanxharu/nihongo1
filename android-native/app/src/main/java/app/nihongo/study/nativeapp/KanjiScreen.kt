@@ -77,26 +77,36 @@ internal fun braceRuby(text: String): List<Ruby> {
 }
 
 /** One card per kanji of a lesson, like the web's kanjiRowsToVocab, plus the lessons for the Tango deck. */
-internal fun kanjiDeck(unsorted: List<KanjiRow>): Pair<List<Word>, List<TangoLesson>> {
+internal fun kanjiDeck(unsorted: List<KanjiRow>): Triple<List<Word>, List<TangoLesson>, Map<String, List<Word>>> {
     val rows = unsorted.sortedWith(compareBy({ it.chapter }, { it.lesson })) // web sorts too; the admin's list comes in edit order
     val groups = rows.groupBy { "${it.chapter}-${it.lesson}_${it.kanji}" }
+    val expand = mutableMapOf<String, List<Word>>()
     val words = groups.map { (key, g) ->
         val r = g.firstOrNull { it.onyomi.isNotEmpty() || it.kunyomi.isNotEmpty() || it.meaning.isNotEmpty() } ?: g.first()
-        val w0 = g.firstOrNull { it.word.isNotEmpty() || it.sentence.isNotEmpty() }
+        val ws = g.filter { it.word.isNotEmpty() || it.sentence.isNotEmpty() }
+        val w0 = ws.firstOrNull()
         val first = g.firstOrNull { it.sentence.isNotEmpty() } ?: r
         val level = r.level.uppercase().takeIf { Regex("N[1-5]").matches(it) } ?: "N4"
-        val example = w0?.sentence?.ifEmpty { null } ?: w0?.word?.ifEmpty { null } ?: r.kanji
-        val wordsLine = g.filter { it.word.isNotEmpty() }.joinToString(" ・ ") { "${it.word}${if (it.wordReading.isNotEmpty()) "(${it.wordReading})" else ""}=${it.wordMeaning}" }
-        Word("kj_$key", r.kanji, kanjiReadings(r, first.sentence).joinToString(" / "), r.meaning, level,
-            example.replace(Regex("""\{[^}]*\}"""), ""), if (w0?.sentence?.isNotEmpty() == true) w0.sentenceVi else w0?.wordMeaning ?: r.meaning,
-            listOf(Ruby(r.kanji, null)), braceRuby(example), null, notes = listOf(r.mnemonic, wordsLine).filter { it.isNotEmpty() }.joinToString("\n"),
-            lessonId = "kj_c${r.chapter}_s${r.lesson}", hanViet = r.hanViet)
+        fun line(x: KanjiRow) = "${x.word}${if (x.wordReading.isNotEmpty()) "(${x.wordReading})" else ""}=${x.wordMeaning}"
+        fun card(id: String, w: KanjiRow?, reading: String, wordsLine: String): Word {
+            val example = w?.sentence?.ifEmpty { null } ?: w?.word?.ifEmpty { null } ?: r.kanji
+            return Word(id, r.kanji, reading, r.meaning, level,
+                example.replace(Regex("""\{[^}]*\}"""), ""), if (w?.sentence?.isNotEmpty() == true) w.sentenceVi else w?.wordMeaning?.ifEmpty { null } ?: r.meaning,
+                listOf(Ruby(r.kanji, null)), braceRuby(example), null, notes = listOf(r.mnemonic, wordsLine).filter { it.isNotEmpty() }.joinToString("\n"),
+                lessonId = "kj_c${r.chapter}_s${r.lesson}", hanViet = r.hanViet)
+        }
+        val base = card("kj_$key", w0, kanjiReadings(r, first.sentence).joinToString(" / "), ws.filter { it.word.isNotEmpty() }.joinToString(" ・ ", transform = ::line))
+        // Web expandKanjiWords: outside Lật thẻ each word of the kanji is its own question, with that word's sentence.
+        if (ws.size >= 2) expand[base.id] = ws.mapIndexed { i, x ->
+            card("${base.id}_w$i", x, kanjiReadings(r, x.sentence).joinToString(" / ").ifEmpty { base.reading }, if (x.word.isNotEmpty()) line(x) else "")
+        }
+        base
     }
     val lessons = rows.distinctBy { "${it.chapter}-${it.lesson}" }.map { r ->
         val level = words.firstOrNull { it.lessonId == "kj_c${r.chapter}_s${r.lesson}" }?.level ?: "N4"
         TangoLesson("kj_c${r.chapter}_s${r.lesson}", level, "Chương ${r.chapter} · ${r.chapterTitle}", "Bài ${r.chapter}-${r.lesson}${if (r.lessonTitle.isNotEmpty()) ": ${r.lessonTitle}" else ""}")
     }
-    return words to lessons
+    return Triple(words, lessons, expand)
 }
 
 /** Kanji like the web: the Tango practice on the Kanji Master list, plus the chart with each kanji's details. */
@@ -108,7 +118,7 @@ fun KanjiScreen(modifier: Modifier) {
     if (deck != null && deck.first.isNotEmpty() && !chart) {
         Column(modifier.fillMaxSize()) {
             TextButton({ chart = true }, Modifier.padding(horizontal = 8.dp)) { Text("📋 Bảng chữ Hán · tra từng chữ") }
-            TangoDeck(deck.first, deck.second, LocalSpeech.current, Modifier.weight(1f), key = "kanji",
+            TangoDeck(deck.first, deck.second, LocalSpeech.current, Modifier.weight(1f), key = "kanji", expand = deck.third,
                 levels = TANGO_LEVELS.filter { l -> deck.first.any { it.level == l } }.ifEmpty { listOf("N4") })
         }
         return
