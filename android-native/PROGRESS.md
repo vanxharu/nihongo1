@@ -11,7 +11,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Từ vựng (Tango) | `/tango` | 🟡 | list, search, flashcards with SRS (vocabStatus) + EXP; other practice modes todo |
 | Ngữ pháp | `/bunpo` | 🟡 | levels, lessons, points with AI content; practice todo |
 | Kanji | `/kanji` | 🟡 | Kanji Master chapters/lessons/detail; practice todo |
-| Từ của tôi | `/tu-cua-toi` | ⬜ | |
+| Từ của tôi | `/tu-cua-toi` | ✅ | same screen as Sổ tay (web redirects too) |
 | Chợ | `/cho` | ⬜ | |
 | Shadowing | `/shadowing` | ⬜ | |
 | Nghe chép | `/nghe-chep` | ⬜ | |
@@ -21,10 +21,10 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Đọc hiểu | `/doc-hieu` | ⬜ | |
 | Chat AI | `/chat-ai` | ⬜ | |
 | Cộng đồng | `/cong-dong` | ⬜ | |
-| Sổ tay | `/so-tay` | ⬜ | |
+| Sổ tay | `/so-tay` | 🟡 | profile `myWords`: folders, mastered, delete; custom folders (local on web) todo |
 | Thành tích | `/thanh-tich` | ⬜ | |
 | Xếp hạng | `/xep-hang` | ⬜ | |
-| Từ điển | `/tu-dien` | ⬜ | |
+| Từ điển | `/tu-dien` | ✅ | AI lookup (`/api/reading/lookup-word`), history, save to Sổ tay |
 | Luyện viết | `/luyen-viet` | ⬜ | |
 | Sách | `/sach` | ⬜ | |
 | Tài khoản | `/tai-khoan` | ⬜ | |

@@ -50,7 +50,9 @@ class Api(private val context: Context, val session: Session) {
             }
             val ok = c.responseCode in 200..299
             val text = (if (ok) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
-            if (!ok) throw IOException("HTTP ${c.responseCode} $path")
+            // The server's own reason ("Vui lòng đăng nhập…") is worth showing; otherwise the status code.
+            if (!ok) throw IOException(runCatching { Json.parseToJsonElement(text).obj().str("error") }.getOrNull()?.ifEmpty { null }
+                ?: "HTTP ${c.responseCode} $path")
             return text
         } finally {
             c.disconnect()

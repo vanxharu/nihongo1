@@ -48,4 +48,21 @@ class ScreensTest {
 
     @Test fun keigoConfusions() = paparazzi.snapshot { App { KeigoTheory("nham", json("data/keigo.json") as JsonObject, true) } }
     @Test fun keigoVerbs() = paparazzi.snapshot { App { KeigoTheory("bang", json("data/keigo.json") as JsonObject, true) } }
+
+    @Test fun dictionary() {
+        val r = Json.parseToJsonElement("""{"word":"約束","reading":"やくそく","hanViet":"ƯỚC THÚC","partOfSpeech":"Danh từ","jlpt":"N4",
+          "meanings":["Lời hứa","Cuộc hẹn"],"explanation":"Dùng cho cả lời hứa lẫn cuộc hẹn đã định trước.",
+          "kanjis":[{"character":"約","hanViet":"ƯỚC","on":"ヤク","kun":"","meaning":"ước định","strokes":9},
+                    {"character":"束","hanViet":"THÚC","on":"ソク","kun":"たば","meaning":"bó","strokes":7}],
+          "examples":[{"japanese":"友達と約束があります。","furigana":"ともだちとやくそくがあります。","vietnamese":"Tôi có hẹn với bạn."}],
+          "relatedWords":[{"word":"予約","reading":"よやく","meaning":"Đặt trước"}]}""") as JsonObject
+        paparazzi.snapshot { App { DictResult(r, null, {}, {}) } }
+    }
+
+    @Test fun notebook() {
+        val words = Json.parseToJsonElement("""[
+          {"id":"a","kanji":"約束","furigana":"やくそく","hanViet":"ƯỚC THÚC","meaning":"Lời hứa; Cuộc hẹn","example":"友達と約束があります。","exampleMeaning":"Tôi có hẹn với bạn.","level":"N4","notebookId":"default_fav","mastered":false},
+          {"id":"b","kanji":"日本語","furigana":"にほんご","meaning":"Tiếng Nhật","level":"N5","notebookId":"default_news","mastered":true}]""").jsonArray.map { it as JsonObject }
+        paparazzi.snapshot { App { NotebookList(words, Modifier, {}, {}) } }
+    }
 }
