@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 
 /** The web's Lucide icons (24 × 24, stroke 2, round), from their SVG paths: no icon library needed. */
 object Lucide {
@@ -18,4 +20,18 @@ object Lucide {
     val BookOpen by lazy { icon("book-open", "M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z", "M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z") }
     val User by lazy { icon("user", "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", "M16 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0") }
     val Menu by lazy { icon("menu", "M4 12h16", "M4 6h16", "M4 18h16") }
+}
+
+/** web mascot/Mascot.tsx: a Poko pose (bundled poses 0 default, 4 curious, 5 celebrating, 7 empty) with the equipped "Phụ kiện Poko" (brandTheme.css .shiba-acc). */
+@androidx.compose.runtime.Composable
+fun PokoMascot(pose: Int, size: androidx.compose.ui.unit.Dp) {
+    val res = when (pose) { 4 -> R.drawable.poko_pose_4; 5 -> R.drawable.poko_pose_5; 7 -> R.drawable.poko_pose_7; else -> R.drawable.poko_pose_0 }
+    val acc = LocalProfile.current.user["equipped"].obj()?.str("shiba").orEmpty()
+    val (icon, top) = when (acc) { "shiba_ribbon" -> "🎀" to 0.02f; "shiba_sakura" -> "🌸" to 0.02f; "shiba_glasses" -> "🕶️" to 0.30f
+        "shiba_hat" -> "🎩" to -0.12f; "shiba_crown" -> "👑" to -0.10f; else -> "" to 0f }
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(size), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(res), null, androidx.compose.ui.Modifier.size(size))
+        if (icon.isNotEmpty()) androidx.compose.material3.Text(icon, fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (size * 0.28f).coerceAtLeast(10.dp).toSp() },
+            modifier = androidx.compose.ui.Modifier.offset(y = size * top))
+    }
 }

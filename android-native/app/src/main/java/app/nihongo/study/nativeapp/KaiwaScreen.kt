@@ -107,7 +107,8 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
         }
         LazyRow(contentPadding = PaddingValues(16.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf("N5", "N4", "N3")) { l -> FilterChip(level == l, { level = l }, { Text(l) }, colors = chip) }
-            items(characters) { c -> FilterChip(c.str("id") == character.str("id"), { charId = c.str("id") }, { Text("${c.str("avatar")} ${c.str("name")}") }, colors = chip) }
+            items(characters) { c -> FilterChip(c.str("id") == character.str("id"), { charId = c.str("id") }, { Text(if (c.str("avatar") == "🐧") c.str("name") else "${c.str("avatar")} ${c.str("name")}") }, colors = chip,
+                leadingIcon = if (c.str("avatar") == "🐧") ({ PokoMascot(0, 24.dp) }) else null) }
         }
         Row(Modifier.padding(horizontal = 8.dp)) {
             TextButton({ showVocab = !showVocab }) { Text(if (showVocab) "Ẩn từ vựng" else "Từ vựng tình huống") }
@@ -125,7 +126,9 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
                     Column(Modifier.widthIn(max = 320.dp).background(if (mine) Poko.brand.copy(alpha = 0.15f) else Poko.card, RoundedCornerShape(16.dp))
                         .clickable(enabled = !mine) { speech.say(m.str("text")) }.padding(12.dp)) {
-                        if (!mine) Text("${character.str("avatar")} ${character.str("name")}", color = Poko.brandDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        if (!mine) androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (character.str("avatar") == "🐧") PokoMascot(0, 20.dp)
+                            Text(if (character.str("avatar") == "🐧") " ${character.str("name")}" else "${character.str("avatar")} ${character.str("name")}", color = Poko.brandDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                         Text(m.str("text"), fontSize = 16.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale))
                         if (!mine && m.str("romaji").isNotEmpty()) Text(m.str("romaji"), color = Poko.muted, fontSize = 12.sp)
                         if (!mine && showVi && m.str("vi").isNotEmpty()) Text(m.str("vi"), color = Poko.muted, fontSize = 13.sp)

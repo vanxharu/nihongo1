@@ -1,5 +1,12 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
@@ -78,8 +85,17 @@ fun NotebookScreen(modifier: Modifier) {
             FilterChip(!learn, { learn = false }, { Text("Sổ tay") }, colors = chip)
             FilterChip(learn, { learn = true }, { Text("Học từ của tôi") }, colors = chip)
         }
-        if (!learn) NotebookList(words, Modifier.weight(1f), onToggle = { MyWords.toggle(profile, it) }, onDelete = { MyWords.delete(profile, it) })
-        else {
+        if (!learn) {
+            // Web NotebookManager sub-tabs; its Flashcard 3D is the "Học từ của tôi" tab here (same cards as Từ vựng).
+            var quiz by rememberSaveable { mutableStateOf(false) }
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f))
+                FilterChip(!quiz, { quiz = false }, { Text("Danh sách") }, colors = chip)
+                FilterChip(quiz, { quiz = true }, { Text("Trắc nghiệm") }, colors = chip)
+            }
+            if (quiz) NotebookQuiz(words, Modifier.weight(1f))
+            else NotebookList(words, Modifier.weight(1f), onToggle = { MyWords.toggle(profile, it) }, onDelete = { MyWords.delete(profile, it) })
+        } else {
             val (deck, lessons) = androidx.compose.runtime.remember(words) { myDeck(words) }
             if (deck.isEmpty()) Text("Chưa có từ nào để học. Lưu từ vào sổ tay trước nhé.", color = Poko.muted, modifier = Modifier.padding(16.dp))
             else TangoDeck(deck, lessons, LocalSpeech.current, Modifier.weight(1f), key = "my", levels = listOf(MY_LEVEL))
@@ -151,6 +167,71 @@ internal fun NotebookList(words: List<JsonObject>, modifier: Modifier, onToggle:
                     }
                 }
             }
+        }
+    }
+}
+
+/** Web NotebookManager quiz: up to 15 saved words, pick the meaning among 4 (distractors from the other words). */
+internal fun notebookQuiz(words: List<JsonObject>): List<Pair<JsonObject, List<String>>> =
+    if (words.size < 2) emptyList() else words.take(15).map { t ->
+        val others = words.filter { it.str("id") != t.str("id") }.map { it.str("meaning") }.filter { it.isNotEmpty() && it != t.str("meaning") }.distinct().shuffled().take(3)
+        t to (others + t.str("meaning")).shuffled()
+    }
+
+@Composable
+private fun NotebookQuiz(words: List<JsonObject>, modifier: Modifier) {
+    val profile = LocalProfile.current
+    val speech = LocalSpeech.current
+    var round by rememberSaveable { mutableStateOf(0) }
+    val qs = remember(round) { notebookQuiz(words) }
+    var index by rememberSaveable(round) { mutableStateOf(0) }
+    var score by rememberSaveable(round) { mutableStateOf(0) }
+    var picked by rememberSaveable(round, index) { mutableStateOf<Int?>(null) }
+    var inRow by remember { mutableStateOf(0) }
+    Column(modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        if (qs.isEmpty()) {
+            PokoMascot(7, 96.dp)
+            Text("Cần ít nhất 2 từ để tạo bài trắc nghiệm", fontWeight = FontWeight.Bold)
+            Text("Hãy lưu thêm từ vựng vào sổ tay để Poko tạo câu hỏi kiểm tra cho bạn nhé!", color = Poko.muted, fontSize = 13.sp)
+            return@Column
+        }
+        if (index >= qs.size) {
+            PokoMascot(5, 120.dp)
+            Text(if (score == qs.size) "Xuất sắc tuyệt đối! 🌸" else "Làm tốt lắm! Đúng $score/${qs.size} câu", fontWeight = FontWeight.Bold)
+            Text("Poko tự hào về bạn!", color = Poko.muted, fontSize = 12.sp)
+            Text("Hoàn thành bài ôn tập!", fontSize = 22.sp, fontWeight = FontWeight.Black)
+            Text("Bạn trả lời đúng $score / ${qs.size} câu.", color = Poko.muted)
+            androidx.compose.material3.Button({ round++ }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Làm lại bài trắc nghiệm") }
+            return@Column
+        }
+        val (w, options) = qs[index]
+        Row(Modifier.fillMaxWidth()) {
+            Text("Câu ${index + 1} / ${qs.size}", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Điểm: $score", color = Poko.success, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.soft).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("CHỌN NGHĨA ĐÚNG CỦA TỪ:", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(w.str("kanji"), fontSize = 36.sp, fontWeight = FontWeight.Black, style = TextStyle(localeList = JaLocale))
+            if (w.str("furigana").isNotEmpty() && w.str("furigana") != w.str("kanji"))
+                Text("【${w.str("furigana")}】", color = Poko.info, fontSize = 14.sp, fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale))
+            TextButton({ speech.say(w.str("kanji")) }) { Icon(Lucide.Volume2, "Nghe", tint = Poko.muted) }
+        }
+        options.forEachIndexed { i, o ->
+            val right = o == w.str("meaning")
+            val bg = when { picked == null -> Poko.card; right -> Poko.successSoft; picked == i -> Poko.errorSoft; else -> Poko.card }
+            Text(o, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(bg)
+                .border(1.dp, if (picked != null && right) Poko.success else Poko.line, RoundedCornerShape(16.dp))
+                .clickable(enabled = picked == null) {
+                    picked = i
+                    if (right) score++
+                    Sfx.play(right)
+                    if (right) { inRow++; profile.earnOnce("answer:notebook-quiz:${w.str("id")}", 10 + if (inRow % 5 == 0) 5 else 0) } else inRow = 0
+                }.padding(14.dp))
+        }
+        if (picked != null) androidx.compose.material3.Button({ index++ }, Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.ink, contentColor = Poko.cream)) {
+            Text(if (index < qs.size - 1) "Câu tiếp theo" else "Xem kết quả")
         }
     }
 }

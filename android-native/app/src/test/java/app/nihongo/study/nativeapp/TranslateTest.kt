@@ -138,3 +138,14 @@ class MoneyTest {
         org.junit.Assert.assertEquals("¥1,234", Money.format(1234, false))
     }
 }
+
+class NotebookQuizTest {
+    private fun w(id: String, m: String) = kotlinx.serialization.json.JsonObject(mapOf("id" to kotlinx.serialization.json.JsonPrimitive(id), "kanji" to kotlinx.serialization.json.JsonPrimitive("k$id"), "meaning" to kotlinx.serialization.json.JsonPrimitive(m)))
+    @org.junit.Test fun quizLikeWeb() {
+        org.junit.Assert.assertTrue(notebookQuiz(listOf(w("1", "a"))).isEmpty())
+        val words = (1..20).map { w("$it", "m$it") } + w("21", "m1")
+        val qs = notebookQuiz(words)
+        org.junit.Assert.assertEquals(15, qs.size)
+        qs.forEach { (t, o) -> org.junit.Assert.assertEquals(1, o.count { it == t.str("meaning") }); org.junit.Assert.assertEquals(4, o.size) }
+    }
+}

@@ -157,7 +157,7 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
     Column(modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(16.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(personas) { p -> FilterChip(p.str("id") == persona.str("id"), { personaId = p.str("id"); prefs(context).edit().putString("persona", personaId).apply() },
-                { Text(p.str("name")) }, colors = chip) }
+                { Text(p.str("name")) }, colors = chip, leadingIcon = if (p.str("id") == "nihon-shiba") ({ PokoMascot(0, 24.dp) }) else null) }
         }
         LazyRow(contentPadding = PaddingValues(16.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(LEVELS) { l -> FilterChip(level == l, { level = l; prefs(context).edit().putString("level", l).apply() }, { Text(l) }, colors = chip) }
