@@ -42,6 +42,7 @@ val SECTIONS = listOf(
     AppSection("leaderboard", "Xếp hạng", "/xep-hang") { LeaderboardScreen(it) },
     AppSection("profile", "Tài khoản · Cài đặt", "/tai-khoan") { AccountScreen(it) },
     AppSection("upgrade", "Nâng cấp VIP · Nạp tiền", "/nang-cap") { VipScreen(it) },
+    AppSection("admin", "Quản trị hệ thống", "/admin") { AdminScreen(it) },
 )
 
 @Composable
@@ -57,8 +58,9 @@ fun MoreScreen(modifier: Modifier) {
         }
         return
     }
+    val admin = LocalProfile.current.user.str("role") == "admin"
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(SECTIONS, key = { it.id }) { s ->
+        items(SECTIONS.filter { it.id != "admin" || admin }, key = { it.id }) { s ->
             Card(onClick = {
                 if (s.screen != null) open = s.id
                 else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SITE + s.path)))

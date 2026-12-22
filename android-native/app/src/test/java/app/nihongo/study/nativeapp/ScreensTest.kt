@@ -120,4 +120,10 @@ class ScreensTest {
         val topics = json("data/kaiwa.json").jsonArray.map { it as JsonObject }
         paparazzi.snapshot { App { KaiwaRoom(topics, Modifier) } }
     }
+
+    @Test fun adminUser() {
+        val u = Json.parseToJsonElement("""{"uid":"x","name":"Văn Văn","email":"van@example.com","memberCode":"123456789012","role":"user",
+          "xp":1563,"streak":4,"coins":250,"isVip":true,"vipUntil":"2099-01-01T00:00:00.000Z","avatar":"🦊"}""") as JsonObject
+        paparazzi.snapshot { App { AdminUserEdit(u, Modifier, {}, {}) } }
+    }
 }
