@@ -69,7 +69,40 @@ internal fun JsonObject.isMastered() = (get("mastered") as? JsonPrimitive)?.bool
 @Composable
 fun NotebookScreen(modifier: Modifier) {
     val profile = LocalProfile.current
-    NotebookList(MyWords.all(profile), modifier, onToggle = { MyWords.toggle(profile, it) }, onDelete = { MyWords.delete(profile, it) })
+    // Two tabs like the web's Sổ tay page: manage the words, or learn them with the full Từ vựng practice.
+    var learn by rememberSaveable { mutableStateOf(false) }
+    val words = MyWords.all(profile)
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f))
+            FilterChip(!learn, { learn = false }, { Text("Sổ tay") }, colors = chip)
+            FilterChip(learn, { learn = true }, { Text("Học từ của tôi") }, colors = chip)
+        }
+        if (!learn) NotebookList(words, Modifier.weight(1f), onToggle = { MyWords.toggle(profile, it) }, onDelete = { MyWords.delete(profile, it) })
+        else {
+            val (deck, lessons) = androidx.compose.runtime.remember(words) { myDeck(words) }
+            if (deck.isEmpty()) Text("Chưa có từ nào để học. Lưu từ vào sổ tay trước nhé.", color = Poko.muted, modifier = Modifier.padding(16.dp))
+            else TangoDeck(deck, lessons, LocalSpeech.current, Modifier.weight(1f), key = "my", levels = listOf(MY_LEVEL))
+        }
+    }
+}
+
+private const val MY_LEVEL = "Sổ tay"
+
+/** Saved words as a Tango deck, one lesson per notebook (the web's myMode). */
+internal fun myDeck(words: List<JsonObject>): Pair<List<Word>, List<TangoLesson>> {
+    val list = words.filter { !it.str("id").startsWith("init_") && it.str("kanji").isNotEmpty() }
+    val deck = list.map { w ->
+        val kanji = w.str("kanji"); val reading = w.str("furigana").ifEmpty { kanji }
+        val example = w.str("example").ifEmpty { kanji }
+        Word("my_${w.str("id")}", kanji, reading, w.str("meaning"), MY_LEVEL, example, w.str("exampleMeaning"),
+            listOf(Ruby(kanji, reading.takeIf { it != kanji && kanji.any { c -> c in '\u4e00'..'\u9fff' } })), listOf(Ruby(example, null)), null,
+            notes = w.str("note"), lessonId = "my_${w.str("notebookId")}", hanViet = w.str("hanViet"))
+    }
+    val lessons = deck.map { it.lessonId }.distinct().map { id ->
+        TangoLesson(id, MY_LEVEL, "Sổ tay của tôi", NOTEBOOKS[id.removePrefix("my_")] ?: "Sổ tay của tôi")
+    }
+    return deck to lessons
 }
 
 @Composable
