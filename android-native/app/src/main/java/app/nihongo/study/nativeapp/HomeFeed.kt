@@ -172,7 +172,7 @@ internal fun AnnouncementFeed(go: (String) -> Unit, focus: Pair<String, String>?
     if (l.size > shown) TextButton({ shown += 5 }, Modifier.fillMaxWidth()) { Text("Xem thông báo cũ hơn (${l.size - shown})", color = Poko.muted, fontSize = 12.sp) }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun AnnouncementPost(a: JsonObject, commentsEnabled: Boolean, open: (String) -> Unit, focusComment: String?, onFocused: () -> Unit, onChange: (JsonObject) -> Unit) {
     val api = LocalApi.current
@@ -205,12 +205,12 @@ internal fun AnnouncementPost(a: JsonObject, commentsEnabled: Boolean, open: (St
         Row(verticalAlignment = Alignment.CenterVertically) {
             AsyncImage(BuildConfig.SITE + "/mail/poko/${a.str("pose").takeIf { it in POSES } ?: "hero"}.png", null, Modifier.size(56.dp))
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) {
                     val kicker = a.str("kicker").ifEmpty { "THÔNG BÁO" }
                     val (bg, fg) = TONES[if (a.str("kicker").isEmpty()) "ink" else a.str("tone")] ?: TONES.getValue("red")
                     Text(kicker, color = fg, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp, maxLines = 1,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(bg).padding(horizontal = 10.dp, vertical = 3.dp))
-                    if (a.str("pinned") == "true") Text("📌 Đã ghim", color = RED, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+                    if (a.str("pinned") == "true") Text("📌 Đã ghim", color = RED, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(start = 6.dp, top = 2.dp))
                 }
                 Text(a.str("title"), fontWeight = FontWeight.Black, color = INK, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
                 Text("Poko · ${timeAgo(a.str("createdAt").toLongOrNull() ?: 0L)}", color = SOFT, fontSize = 11.sp)

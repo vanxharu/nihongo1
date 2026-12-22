@@ -181,13 +181,12 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
     fun grade(right: Boolean) { res = right; total++; if (right) ok++ else wrong = wrong + q!! }
     val ja = TextStyle(localeList = JaLocale)
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(verticalArrangement = Arrangement.Center) {
             listOf(false to "Chọn đáp án", true to "Tự điền").forEach { (t, label) ->
                 FilterChip(typing == t, { typing = t; save() }, { Text(label, fontSize = 12.sp) }, Modifier.padding(end = 6.dp),
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
             }
-            Column(Modifier.weight(1f)) {}
-            TextButton({ showRule = !showRule; save() }) { Text("📖 Quy tắc", color = if (showRule) Poko.brandDeep else Poko.muted, fontSize = 12.sp) }
+            TextButton({ showRule = !showRule; save() }) { Text("📖 Quy tắc", color = if (showRule) Poko.brandDeep else Poko.muted, fontSize = 12.sp, maxLines = 1) }
             TextButton({ settings = !settings }) { Text("⚙", fontSize = 16.sp) }
         }
         if (settings) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Poko.card).padding(12.dp)) {

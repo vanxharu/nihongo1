@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -286,11 +287,11 @@ internal fun DailyQuiz(all: List<JsonObject>) {
                     pair.forEachIndexed { col, o ->
                         val i = row * 2 + col
                         val tone = when { !answered -> Poko.line; i == answer -> RIGHT; i == mine -> WRONG; else -> Poko.line }
-                        Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(12.dp)).border(2.dp, tone, RoundedCornerShape(12.dp))
+                        Box(Modifier.weight(1f).heightIn(min = 54.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min).clip(RoundedCornerShape(12.dp)).border(2.dp, tone, RoundedCornerShape(12.dp))
                             .clickable(enabled = !answered && !sending) { send(i) }) {
                             if (answered) Box(Modifier.fillMaxHeight().fillMaxWidth(pct(i) / 100f)
                                 .background(if (i == answer) RIGHT.copy(alpha = 0.18f) else Poko.line.copy(alpha = 0.6f)))
-                            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(Modifier.align(Alignment.Center).padding(horizontal = 4.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text((if (answered && i == answer) "✓ " else "") + o, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                                     color = if (answered && i == answer) RIGHT else if (answered && i == mine) WRONG else Poko.ink,
                                     style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
