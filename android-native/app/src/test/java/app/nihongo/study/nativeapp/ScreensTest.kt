@@ -50,6 +50,14 @@ class ScreensTest {
     @Test fun grammarPractice() = paparazzi.snapshot { App {
         GrammarPractice(Grammar("local_N5_1_0", "N5", 1, "Bài 1", "N1 は N2 です", "N1 là N2", "", "", ""), Modifier)
     } }
+    @Test fun grammarPracticeItems() {
+        val g = Grammar("local_N5_1_0", "N5", 1, "Bài 1", "N1 は N2 です", "N1 là N2", "", "", "")
+        val set = (json("data/grammar-practice.json") as JsonObject).values.first { (it as JsonObject)["ord"]?.jsonArray?.isNotEmpty() == true } as JsonObject
+        paparazzi.snapshot { App { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            TranslateItem(g, 1, set["v2j"]!!.jsonArray[0].jsonObject, toJa = true, furigana = false)
+            OrderItem(g, 1, set["ord"]!!.jsonArray[0].jsonObject)
+        } } }
+    }
     @Test fun more() = paparazzi.snapshot { App { MenuScreen(Modifier, {}, {}) } }
     @Test fun vocabList() = paparazzi.snapshot { App { WordDeck(words, listOf("N5", "N4", "N3"), { it }, Speech(LocalContext.current), Modifier) } }
 

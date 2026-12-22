@@ -137,7 +137,7 @@ fun GrammarScreen(modifier: Modifier) {
 
     if (open != null) {
         BackHandler { if (practice) practice = false else openId = null }
-        if (practice) GrammarPractice(open, modifier)
+        if (practice) GrammarPractice(open, modifier, furigana, toggleFurigana) { practice = false }
         else GrammarDetail(open, open.aiIn(ai), modifier, onPractice = { practice = true },
             lessonPoints = all.filter { inLesson(it, open.level, open.lesson) }.distinctBy { it.id }, furigana = furigana, onFurigana = toggleFurigana,
             onBack = { openId = null; level = open.level; lesson = open.lesson }, onOpen = { openId = it.id })
