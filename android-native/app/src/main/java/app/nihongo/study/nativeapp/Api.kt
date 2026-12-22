@@ -31,6 +31,9 @@ class Api(private val context: Context, val session: Session) {
 
     fun cached(path: String): String? = file(path).takeIf { it.exists() }?.readText()
 
+    /** Whether the copy on disk is from the last few minutes: switching tabs then needs no new download. */
+    fun fresh(path: String) = System.currentTimeMillis() - file(path).lastModified() < FRESH_MS
+
     suspend fun get(path: String): String = withContext(Dispatchers.IO) {
         val text = request("GET", path, null)
         // Written whole then renamed: two screens saving the same path can't leave a half-written file.
@@ -62,6 +65,7 @@ class Api(private val context: Context, val session: Session) {
     fun asset(name: String): String? = runCatching { context.assets.open(name).use { it.readBytes().decodeToString() } }.getOrNull()
 }
 
+private const val FRESH_MS = 5 * 60_000L
 private val JSON_TYPE = "application/json".toMediaType()
 // One client for the app: pooled connections (HTTP/2 to the site) make each call after the first faster.
 private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
@@ -82,7 +86,7 @@ fun <T> rememberData(path: String?, asset: String? = null, parse: (JsonElement) 
         if (local != null) value = withContext(Dispatchers.Default) { runCatching { parse(Json.parseToJsonElement(local)) }.getOrNull() }
         // Nothing to show yet (first open offline): keep trying while the screen is open, so it fills in once online.
         var wait = 3_000L
-        while (path != null) {
+        while (path != null && !(value != null && api.fresh(path))) {
             val fresh = runCatching { api.get(path) }.getOrNull()
             if (fresh != null) {
                 if (fresh != local) withContext(Dispatchers.Default) { runCatching { parse(Json.parseToJsonElement(fresh)) }.getOrNull() }

@@ -113,7 +113,8 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
         // Text boxes (chat, translate, dictation) stay above the keyboard.
         val m = Modifier.padding(pad).consumeWindowInsets(pad).imePadding()
         when (tab) {
-            Tab.Home -> HomeScreen(session, speech, m, openVocab = { tab = Tab.Vocab }, onSignOut = onSignOut)
+            Tab.Home -> HomeScreen(session, speech, m, openVocab = { tab = Tab.Vocab }, onSignOut = onSignOut,
+                openWord = { openWord.value = it; tab = Tab.Vocab })
             Tab.Vocab -> VocabScreen(speech, m, openWord.value) { openWord.value = null }
             Tab.Grammar -> GrammarScreen(m)
             Tab.Kanji -> KanjiScreen(m)

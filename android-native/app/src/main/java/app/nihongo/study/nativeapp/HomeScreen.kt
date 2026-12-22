@@ -1,6 +1,7 @@
 package app.nihongo.study.nativeapp
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,11 +29,11 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 
 @Composable
-fun HomeScreen(session: Session, speech: Speech, modifier: Modifier, openVocab: () -> Unit, onSignOut: () -> Unit) {
+fun HomeScreen(session: Session, speech: Speech, modifier: Modifier, openVocab: () -> Unit, onSignOut: () -> Unit, openWord: (String) -> Unit = {}) {
     val context = LocalContext.current
     var today by remember { mutableStateOf<Word?>(null) }
     LaunchedEffect(Unit) {
-        val all = Words.all(context)
+        val all = Words.all(context).ifEmpty { return@LaunchedEffect }
         val c = Calendar.getInstance()
         val day = c.get(Calendar.YEAR) * 1000L + c.get(Calendar.DAY_OF_YEAR)
         today = all[(((day * 7 + 3) * 2654435761L) and 0x7fffffffL).rem(all.size).toInt()]
@@ -49,7 +50,7 @@ fun HomeScreen(session: Session, speech: Speech, modifier: Modifier, openVocab: 
             TextButton(onClick = onSignOut) { Text("Đăng xuất", color = Poko.muted) }
         }
         today?.let { w ->
-            Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(24.dp)).padding(20.dp)) {
+            Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(24.dp)).clickable { openWord(w.id) }.padding(20.dp)) {
                 Text("Từ của ngày · ${w.level}", color = Poko.brandDeep, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 RubyText(w.wordRuby, size = 34.sp, bold = true, modifier = Modifier.padding(top = 8.dp))
                 Text(w.meaning, fontSize = 16.sp, modifier = Modifier.padding(top = 6.dp))
