@@ -59,6 +59,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Quản trị | components/AdminPanel.tsx, components/admin/* | Admin*.kt | Khác: nhập Excel/đề/kanji, xem trước mail HTML, tạo giọng đọc để trên web (cần đọc file / máy tính) |
 | Cửa hàng Yên | components/shop/YenShop.tsx, data/shop.ts | ShopScreen.kt | Đủ: đóng băng chuỗi, gói gợi ý, khung, màu, phụ kiện; mua/dùng/tháo qua /api/user/shop/buy; mở từ ví ở Cá nhân và "Đổi khung". Có nút ¥/₫ như money.ts; phụ kiện Poko hiện trên linh vật Poko (Chat AI, Kaiwa, Trắc nghiệm sổ tay) |
 | Bảo trì | components/MaintenanceGate.tsx | Maintenance.kt | Đủ: màn "Poko đang nâng cấp app một chút" (giờ mở lại, thanh tiến độ, còn khoảng n phút, Thử vào lại), dải báo trước 24 giờ, admin vẫn vào được và thấy dải "Quản lý"; hỏi /api/maintenance mỗi 60 giây, dùng giờ máy chủ. Khác: khách chưa đăng nhập thấy màn này sau khi đăng nhập (màn đăng nhập của app nằm trước app chính) |
+| Chat với admin | components/SupportChat.tsx | SupportChat.kt | Đủ: nút tròn cam góc dưới phải có số tin mới, khung tối "Chat với admin · Thường trả lời trong vài giờ", lời chào, ngày, giờ, "Đang gửi…", lỗi gửi giữ lại chữ; hỏi /api/support/messages mỗi 4 giây khi mở, mỗi phút khi đóng; ẩn ở Quản trị. Khác vì Android: nút ẩn khi bàn phím đang mở (khỏi đè nút gửi của màn hình). Chưa so bằng ảnh (chỉ hiện khi server bật Telegram) |
 | Trò chơi | — (chỉ có trên app) | Games*.kt | Chỉ app có, giữ lại |
 | Widget từ vựng, thông báo hằng ngày | — (thông báo web) | VocabWidgetProvider, DailyWord | Chỉ app có, giữ lại |
 

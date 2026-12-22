@@ -379,3 +379,15 @@ class MaintenanceTest {
         org.junit.Assert.assertEquals("00:20 ngày 23/12", Maint.vnWhen(m.endsAt, s))
     }
 }
+
+class SupportChatTest {
+    @org.junit.Test fun mergeKeepsOrderAndDropsDuplicates() {
+        val e = kotlinx.serialization.json.Json.parseToJsonElement("""[{"id":"b","from":"admin","text":"chào","at":2000},{"id":"a","from":"user","text":"hi","at":1000}]""")
+        val first = Support.parse(e)
+        org.junit.Assert.assertEquals("hi", first[1].text)
+        val merged = Support.merge(first.take(1), first)
+        org.junit.Assert.assertEquals(listOf("a", "b"), merged.map { it.id })
+        org.junit.Assert.assertTrue(merged[0].mine)
+        org.junit.Assert.assertEquals("07:00", Support.time(1766361600000L)) // 2025-12-22 00:00 UTC
+    }
+}
