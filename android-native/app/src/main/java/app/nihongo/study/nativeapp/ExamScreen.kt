@@ -57,6 +57,7 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -80,6 +81,31 @@ internal fun parseExams(e: JsonElement) = e.arr().mapNotNull { it.obj() }.map { 
                 q.str("audioScript"), q.str("imageUrl").ifEmpty { null },
                 q.str("readingPassage").ifEmpty { q.str("contextPassage") }, q.str("paperHeading"), q.int("paperNo"))
         })
+}
+
+/** Wrong answers go on an SM-2 schedule (web: SRS tự động); a right one only stretches it, and 4 in a row drops it. Keys are "examId|questionId". */
+internal object ExamSrs {
+    const val REVIEW_ID = "srs-review"
+    fun key(exam: Exam, q: ExamQ) = if (exam.id == REVIEW_ID) q.id else "${exam.id}|${q.id}"
+    fun update(map: JsonObject, exam: Exam, qs: List<ExamQ>, answers: Map<String, Int>, now: Long = System.currentTimeMillis()): JsonObject {
+        val m = map.toMutableMap()
+        for (q in qs) {
+            val k = key(exam, q)
+            val prev = m[k].obj()
+            if (answers[q.id] != q.correct) m[k] = Srs.review(prev, false, now)
+            else if (prev != null) { val next = Srs.review(prev, true, now); if ((next.int("repetitions") ?: 0) >= 4) m.remove(k) else m[k] = next }
+        }
+        return JsonObject(m)
+    }
+    /** Due questions as one exam, each question carrying its key as id. */
+    fun due(map: JsonObject, all: List<Exam>, level: String, now: Long = System.currentTimeMillis()): Exam? {
+        val byId = all.associateBy { it.id }
+        val qs = map.filter { Srs.isDue(it.value.obj(), now) }.keys.mapNotNull { k ->
+            val (e, q) = k.split('|', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+            byId[e]?.questions?.firstOrNull { it.id == q }?.copy(id = k)
+        }
+        return if (qs.isEmpty()) null else Exam(REVIEW_ID, "Ôn SRS · câu đã sai", level, "mock_daily", 30, qs)
+    }
 }
 
 private val EXAM_PARTS = listOf("ALL" to "Cả đề", "moji-goi" to "Từ vựng", "bunpou" to "Ngữ pháp", "dokkai" to "Đọc hiểu", "choukai" to "Nghe hiểu")
@@ -130,6 +156,19 @@ fun ExamScreen(modifier: Modifier) {
             items(levels) { l ->
                 FilterChip(selected = level == l, onClick = { level = l }, label = { Text(if (l == "ALL") "Mọi cấp" else l) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+            }
+        }
+        val context = LocalContext.current
+        val srsDue = remember(all, running) {
+            val map = runCatching { Json.parseToJsonElement(context.getSharedPreferences("exam", Context.MODE_PRIVATE).getString("srs", "{}")!!).obj() }.getOrNull()
+            map?.let { ExamSrs.due(it, all, profile.user.str("targetLevel").ifEmpty { "N4" }) }
+        }
+        srsDue?.let { r ->
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Card(onClick = { running = Triple(r, "ALL", false) }) {
+                    Text("${r.questions.size} câu đến hạn ôn hôm nay", fontWeight = FontWeight.Bold)
+                    Text("Ôn SRS ngay · các câu bạn từng làm sai", color = Poko.muted, fontSize = 13.sp)
+                }
             }
         }
         Text("${all.count { level == "ALL" || it.level == level }} đề · ${history.size} lượt làm", color = Poko.muted, fontSize = 12.sp,
@@ -183,6 +222,8 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
                 "reading" to sec("r") { it.section == "dokkai" }, "listening" to sec("l") { it.section == "choukai" })))
         }
         profile.setField("dailyTestResults", JsonArray(profile.list("dailyTestResults") + record))
+        val srs = runCatching { Json.parseToJsonElement(prefs.getString("srs", "{}")!!).obj() }.getOrNull() ?: JsonObject(emptyMap())
+        prefs.edit().putString("srs", ExamSrs.update(srs, exam, qs, answers).toString()).apply()
     }
 
     if (timed) LaunchedEffect(submitted) { while (!submitted && left > 0) { delay(1000); left-- }; if (left <= 0L) { submit(); index = qs.size } }

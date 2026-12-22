@@ -46,3 +46,21 @@ class WordOfDayTest {
         assertEquals("tango_n5_936", pickWordOfDay(all.filter { it.level == "N5" }, "2026-12-22")?.id)
     }
 }
+
+class ExamSrsTest {
+    private fun q(id: String) = ExamQ(id, "?", "", listOf("a", "b"), 0, "bunpou", "", emptyList(), null, "", null, "", "", null)
+    private val exam = Exam("e1", "Đề 1", "N4", "mock_daily", 30, listOf(q("1"), q("2")))
+
+    @Test fun wrongAnswersComeBackAndLeaveAfterFourRights() {
+        val day = 86_400_000L
+        val base = System.currentTimeMillis() // Srs dates its schedule from the real clock
+        var m = ExamSrs.update(JsonObject(emptyMap()), exam, exam.questions, mapOf("1" to 1, "2" to 0), now = base)
+        assertEquals(setOf("e1|1"), m.keys)
+        assertEquals(null, ExamSrs.due(m, listOf(exam), "N4", now = base))
+        val review = ExamSrs.due(m, listOf(exam), "N4", now = base + 400 * day)!!
+        assertEquals(listOf("e1|1"), review.questions.map { it.id })
+        var t = base + 400 * day
+        repeat(4) { m = ExamSrs.update(m, review, review.questions, mapOf("e1|1" to 0), now = t); t += 400 * day }
+        assertTrue(m.isEmpty())
+    }
+}

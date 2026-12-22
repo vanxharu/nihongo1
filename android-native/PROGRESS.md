@@ -17,7 +17,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Nghe chép | `/nghe-chep` | ✅ | 95 lessons, words/blanks precomputed by export-data.ts (server kuromoji + web chunkTokens), recordings or voice files, romaji typing, hint/reveal, EXP once a day, exam question; free 10/day |
 | Luyện dịch | `/luyen-dich` | ✅ | N5–N3 example sentences + AI topic sentences, AI grading, sentence SRS (on device: the server drops sentenceSrs), free 10/day, session stats, history (last 30 on device), levels N5–N1 (N2/N1 use N3 sentences like the web) and Công sở (`business.json`) |
 | Kính ngữ | `/kinh-ngu` | 🟡 | deck (SRS), theory, verb table, situations, furigana, Vi toggle; AI assistant (`/api/keigo/assist`, tab ✨ Hỏi AI) |
-| JLPT | `/jlpt` | 🟡 | VIP only like the web; library (bundled + /api/custom-exams), practice / timed test, audio, images, results → dailyTestResults + EXP; SRS of wrong answers, PDF booklet, AI exam builder todo |
+| JLPT | `/jlpt` | 🟡 | VIP only like the web; library (bundled + /api/custom-exams), practice / timed test, audio, images, results → dailyTestResults + EXP; SRS of wrong answers (on device, "Ôn SRS" bar); PDF booklet, AI exam builder todo |
 | Đọc hiểu | `/doc-hieu` | ✅ | 32+ tests with covers, furigana switch, translation, answers + explanations, best score on device; N4 resource links todo |
 | Chat AI | `/chat-ai` | 🟡 | VIP only like the web; 4 partners × 5 levels, thread per partner/level, hints, translation/correction, TTS, reply-to (quote sent like the web), Lịch sử trò chuyện (20 on device); voice call todo |
 | Cộng đồng | `/cong-dong` | ✅ | Kaiwa (VIP): 5 situations × N5–N3 × characters, situation vocab, translation, corrections, hints, TTS, 🎤 voice input (phone speech recognizer, also in Chat AI) |
