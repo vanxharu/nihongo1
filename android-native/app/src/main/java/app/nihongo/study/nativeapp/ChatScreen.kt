@@ -106,16 +106,6 @@ private val Slate400 = Color(0xFF94A3B8)
 private val Slate800 = Color(0xFF1E293B)
 private val Blue = Color(0xFF2563EB)
 
-/** The web's SUGGESTED_TOPICS (opened from the chat; Japanese topic, Vietnamese gloss, emoji). */
-private val TOPICS = listOf(
-    Triple("好きな日本の食べ物や料理について", "Món ăn & ẩm thực Nhật yêu thích (Ramen, Sushi, Matcha...)", "🍜"),
-    Triple("週末の過ごし方や趣味について", "Cách trải qua ngày cuối tuần & sở thích cá nhân", "🎮"),
-    Triple("日本への旅行や観光で行きたい場所", "Địa điểm muốn đến tham quan tại Nhật Bản (Tokyo, Kyoto...)", "⛩️"),
-    Triple("日本語を勉強し始めたきっかけ", "Cơ duyên & lý do bắt đầu học tiếng Nhật", "📚"),
-    Triple("最近見たおすすめのアニメや映画", "Bộ anime hoặc phim điện ảnh tâm đắc gần đây", "🎬"),
-    Triple("日本のビジネスマナーや仕事文化", "Văn hóa công sở & phong thái làm việc của người Nhật", "💼"),
-)
-
 /** Web PersonaPortrait: Poko for the mascot, else one square of the three-portrait strip (Tanaka, Yuki, Sato). */
 @Composable
 private fun PersonaAvatar(id: String, size: androidx.compose.ui.unit.Dp) {
@@ -166,7 +156,6 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
     var showHistory by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showPersonas by remember { mutableStateOf(false) }
-    var showTopics by remember { mutableStateOf(false) }
     var speaking by remember { mutableStateOf<Int?>(null) }
     // Per message (index): translation shown (null = follow showVietnamese), grammar shown, and assist loading / error.
     val transOpen = remember(threadKey, showVietnamese) { mutableStateMapOf<Int, Boolean>() }
@@ -318,18 +307,6 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
             }
         }
     }
-    if (showTopics) ChatDialog("💡 Chủ Đề Hội Thoại Gợi Ý", { showTopics = false }) {
-        TOPICS.forEach { (jp, vi, emoji) ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF020617)).border(1.dp, Slate800, RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button) { showTopics = false; send("${jp}について話しましょう！") }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(emoji, fontSize = 22.sp, modifier = Modifier.padding(end = 12.dp))
-                Column {
-                    Text(jp, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, style = TextStyle(localeList = JaLocale))
-                    Text(vi, color = Slate400, fontSize = 11.sp)
-                }
-            }
-        }
-    }
     val listen = rememberVoiceInput(onCancel = { calling = false }) { send(it) }
     listenRef[0] = listen
     Column(modifier.fillMaxSize().background(Feed)) {
@@ -379,10 +356,8 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
                 }
             }
         }
-        // 3. Quick suggestions, then the topics button (web SUGGESTED_TOPICS).
+        // 3. Quick suggestions.
         LazyRow(contentPadding = PaddingValues(12.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text("💡", modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, Color(0x66F59E0B), RoundedCornerShape(50))
-                .clickable(role = Role.Button) { showTopics = true }.padding(10.dp, 6.dp).semantics { contentDescription = "Chủ Đề Hội Thoại Gợi Ý" }) }
             items(hints) { h -> Text(h, color = Color(0xFF93C5FD), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(localeList = JaLocale),
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x1A3B82F6)).border(1.dp, Color(0x4D3B82F6), RoundedCornerShape(50))
                     .clickable(role = Role.Button) { send(h) }.padding(12.dp, 6.dp)) }

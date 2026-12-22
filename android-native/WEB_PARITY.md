@@ -44,7 +44,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Luyện dịch | components/Translate* | TranslateScreen.kt | Đủ |
 | Đề thi JLPT | components/DailyExamQuiz.tsx, components/exam/* | ExamScreen.kt, N4Paper.kt | Đủ: Kho đề luyện, "Luyện theo", tìm + lọc cấp/loại, công tắc SRS, ôn SRS, 13 đề N4 theo năm làm từng câu (giờ, phần, hình phóng to, file nghe, lời giải, bảng câu, nộp bài), Gợi ý loại 2 đáp án, "Hiện đáp án", Tiếp tục bài dở, Lịch sử (xem lại, xóa + hoàn tác), nguồn N4 bên ngoài, ✨ phân tích AI. Đã bỏ JLPT Builder Studio (web không còn đường vào). Khác: Lịch sử không có "In PDF"; mở "Đề gốc"/đáp án gốc bằng trình duyệt |
 | Đọc hiểu | components/ReadingExam.tsx | ReadingScreen.kt | Đủ: Thư viện / Bài của bạn / N5–N1, nhóm hàng 4 bài có trang, Xem tất cả, thẻ ảnh bìa, trạng thái rỗng, nguồn N4 bên ngoài, "← Danh sách đề", kết quả + Làm lại |
-| Chat AI | components/Chat* | ChatScreen.kt | Đủ. Khác: "Gọi thoại Live" dùng màn nhận giọng nói của Android mỗi lượt (không cần quyền micro cho app), AI đọc xong thì tự nghe tiếp |
+| Chat AI | components/Chat* | ChatScreen.kt | Đủ: giao diện Messenger tối như web (đầu trang đổi đối tác & cấp độ, あ furigana, 🌐 dịch, cài đặt tốc độ giọng / độ dài câu trả lời / tự phát âm, Dịch / Ngữ pháp / Sao chép từng tin qua /api/japanese-chat/assist, Dừng). Khác: trả lời một tin bằng nút ↩ thay cho vuốt;  "Gọi thoại Live" dùng màn nhận giọng nói của Android mỗi lượt (không cần quyền micro cho app), AI đọc xong thì tự nghe tiếp |
 | Kaiwa | components/Kaiwa* | KaiwaScreen.kt | Đủ |
 | Sổ tay / Từ của tôi | MyNotebookPage.tsx, NotebookManager.tsx, MyVocabulary | NotebookScreen.kt | Khác: có Danh sách, Trắc nghiệm, Thêm từ thủ công, Học từ của tôi (thay Flashcard 3D). Chưa có: tạo/xóa sổ tay riêng (web chỉ lưu trong trình duyệt, không đồng bộ), Bộ từ mẫu (web lỗi: chỉ tạo sổ rỗng) |
 | Thành tích | components/achievements | AchievementsScreen.kt, Badge.kt | Đủ: huy hiệu vẽ như web (10 bậc màu, 5 khung, 20 tư thế Poko, sao, mốc), lọc Đã nhận / Chưa nhận, nhóm có số, lưới 3 cột, hộp chi tiết. Khác: ký hiệu nhỏ ở góc huy hiệu dùng emoji thay hình SVG |
@@ -78,5 +78,6 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - SRS đề thi: web không tính câu bỏ trống là sai; app trước đây tính sai → đã sửa theo web.
 - Lộ trình JLPT (JlptRoadmapView, RoadmapClassroom) và JLPT Builder Studio trên web không có đường vào (route chuyển về trang chủ, tab ẩn) nên app không làm.
 - Luyện viết: chỗ trống của Lịch sử web bảo bấm "Chấm Điểm Bằng AI" nhưng nút thật tên "Chấm Điểm Nét Chữ"; app ghi đúng tên nút.
+- Chat AI: hộp "Chủ Đề Hội Thoại Gợi Ý" và bảng tra từ JlptWordDetailModal có code nhưng web không có chỗ nào mở ra, nên app không làm.
 - Từ vựng: form "Góp ý" trên web không gửi đi đâu (chỉ báo đã gửi) nên app không làm.
 - Thẻ đề thi web tính phút sai (chia 60 hai lần) nhưng không hiện ra; app không chép.
