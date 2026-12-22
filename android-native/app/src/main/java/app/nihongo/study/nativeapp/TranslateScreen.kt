@@ -122,7 +122,7 @@ fun TranslateScreen(modifier: Modifier) {
     // The AI writes at a JLPT level; Công sở uses the learner's target with the business topic (web: jlpt + topic 'business').
     val jlpt = if (level == "BIZ") profile.user.str("targetLevel").ifEmpty { "N3" } else level
     var map by remember { mutableStateOf(runCatching { Json.parseToJsonElement(prefs(context).getString("srs", "{}")!!).obj() }.getOrNull() ?: JsonObject(emptyMap())) }
-    val record = { s: Sentence, score: Int -> map = SentenceSrs.record(map, s, score, level); prefs(context).edit().putString("srs", map.toString()).apply() }
+    val record = { s: Sentence, score: Int, lv: String -> map = SentenceSrs.record(map, s, score, lv); prefs(context).edit().putString("srs", map.toString()).apply() }
     // The queue is fixed per deck/level so grading does not reshuffle the sentence being worked on.
     val queue = remember(deck, level) { SentenceSrs.queue(deck, map, level) }
     var pos by remember(queue) { mutableIntStateOf(0) }
@@ -164,14 +164,15 @@ fun TranslateScreen(modifier: Modifier) {
         val s = sentence ?: return
         if (answer.isBlank() || busy.isNotEmpty()) return
         busy = "grade"; error = null
+        val lv = level
         scope.launch {
             val body = JsonObject(mapOf("dir" to JsonPrimitive(if (jaToVi) "ja-vi" else "vi-ja"), "level" to JsonPrimitive(jlpt),
                 "source" to JsonPrimitive(if (jaToVi) s.ja else s.vi), "reference" to JsonPrimitive(if (jaToVi) s.vi else s.ja), "answer" to JsonPrimitive(answer.trim())))
             runCatching { Json.parseToJsonElement(api.post("/api/ai/translate-grade", body.toString())).obj()!! }
                 .onSuccess { g ->
-                    grade = g
                     val score = g.int("score") ?: 0
-                    record(s, score)
+                    record(s, score, lv)
+                    if (sentence === s) grade = g // the learner may have moved on while the AI graded
                     sessionN++; sessionSum += score; if (score >= PASS_SCORE) sessionPass++
                     history = (listOf(JsonObject(mapOf("at" to JsonPrimitive(System.currentTimeMillis()), "dir" to JsonPrimitive(if (jaToVi) "ja-vi" else "vi-ja"),
                         "ja" to JsonPrimitive(s.ja), "vi" to JsonPrimitive(s.vi), "answer" to JsonPrimitive(answer.trim()), "score" to JsonPrimitive(score)))) + history).take(30)
@@ -221,7 +222,7 @@ fun TranslateScreen(modifier: Modifier) {
                             Text(if (busy == "grade") "Đang chấm…" else "Chấm điểm")
                         }
                         // Showing the answer counts as a miss: the sentence comes back tomorrow, without spending an AI use.
-                        OutlinedButton({ revealed = true; record(s, 0) }) { Text("Xem đáp án") }
+                        OutlinedButton({ revealed = true; record(s, 0, level) }) { Text("Xem đáp án") }
                         TextButton(::next) { Text("Bỏ qua") }
                     }
                 } else {
