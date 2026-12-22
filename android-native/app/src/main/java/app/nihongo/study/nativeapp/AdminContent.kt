@@ -42,7 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -86,13 +88,13 @@ internal fun AdminData(kind: String, modifier: Modifier) {
     var lesson by remember { mutableStateOf("") }
     var sure by remember { mutableStateOf("") }
     LaunchedEffect(reload) {
-        runCatching { Json.parseToJsonElement(api.get(list)).arr().mapNotNull { it.obj() } }
+        runCatching { api.get(list).let { t -> withContext(Dispatchers.Default) { Json.parseToJsonElement(t).arr().mapNotNull { it.obj() } } } }
             .onSuccess { r -> rows = if (kind == "kanji") r.sortedWith(compareBy({ it.int("chapter") ?: 0 }, { it.int("lesson") ?: 0 })) else r }
             .onFailure { toast(it.friendly("Không tải được dữ liệu học tập. Vui lòng thử lại.")) }
     }
-    fun lessonOf(it: JsonObject) = it.str("lessonId").ifEmpty { it.str("lessonNumber") }.ifEmpty { it.str("lesson") }
+    fun lessonOf(it: JsonObject) = if (kind == "kanji") "${it.str("chapter")}.${it.str("lesson")}" else it.str("lessonId").ifEmpty { it.str("lessonNumber") }
     val all = rows.orEmpty()
-    val lessons = remember(all) { all.map(::lessonOf).filter { it.isNotEmpty() }.distinct().sortedWith(compareBy({ it.toIntOrNull() ?: Int.MAX_VALUE }, { it })) }
+    val lessons = remember(all) { all.map(::lessonOf).filter { it.isNotEmpty() }.distinct().sortedWith { a, b -> a.split('.').map { it.toIntOrNull() ?: 0 }.zip(b.split('.').map { it.toIntOrNull() ?: 0 }).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: a.compareTo(b) } }
     val shown = remember(all, q, lesson) {
         val t = q.trim().lowercase()
         all.filter { r ->
@@ -305,6 +307,7 @@ internal fun AdminShadowing(modifier: Modifier) {
                                     }
                                 }.awaitAll()
                             }
+                            drafts.sortBy { ids.indexOf(it.id) }
                         }.onFailure { notes = listOf(it.friendly("Chưa kiểm tra được link.")) }
                         checking = false
                     }

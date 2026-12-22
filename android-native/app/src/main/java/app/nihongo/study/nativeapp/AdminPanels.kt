@@ -53,7 +53,9 @@ import kotlinx.serialization.json.jsonObject
 
 /** The web's `billing()` helper: GET without a body, POST with one; a JSON answer with success false becomes an error. */
 internal suspend fun Api.admin(path: String, body: Map<String, JsonElement>? = null): JsonObject {
-    val d = Json.parseToJsonElement(if (body == null) get(path) else post(path, JsonObject(body).toString())).jsonObject
+    val text = if (body == null) get(path) else post(path, JsonObject(body).toString())
+    // Lists such as all users can be large: parse off the main thread.
+    val d = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Json.parseToJsonElement(text).jsonObject }
     if (d.str("success") == "false") throw java.io.IOException(d.str("error").ifEmpty { "Lỗi" })
     return d
 }

@@ -117,7 +117,7 @@ private fun rememberAdminUsers(reload: Int): Pair<List<JsonObject>?, String?> {
     var users by remember { mutableStateOf<List<JsonObject>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(reload) {
-        runCatching { Json.parseToJsonElement(api.get("/api/admin/users")).jsonObject }
+        runCatching { api.admin("/api/admin/users") }
             .onSuccess { users = it["users"].arr().mapNotNull { u -> u.obj() }; error = null }
             .onFailure { error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không kết nối được dữ liệu học viên." }
     }
