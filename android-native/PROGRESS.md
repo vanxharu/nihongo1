@@ -19,7 +19,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Kính ngữ | `/kinh-ngu` | 🟡 | deck (SRS), theory, verb table, situations, furigana, Vi toggle; AI assistant (`/api/keigo/assist`, tab ✨ Hỏi AI) |
 | JLPT | `/jlpt` | 🟡 | VIP only like the web; library (bundled + /api/custom-exams), practice / timed test, audio, images, results → dailyTestResults + EXP; SRS of wrong answers, PDF booklet, AI exam builder todo |
 | Đọc hiểu | `/doc-hieu` | ✅ | 32+ tests with covers, furigana switch, translation, answers + explanations, best score on device; N4 resource links todo |
-| Chat AI | `/chat-ai` | 🟡 | VIP only like the web; 4 partners × 5 levels, thread per partner/level, hints, translation/correction, TTS, reply-to (quote sent like the web); voice call, history list todo |
+| Chat AI | `/chat-ai` | 🟡 | VIP only like the web; 4 partners × 5 levels, thread per partner/level, hints, translation/correction, TTS, reply-to (quote sent like the web), Lịch sử trò chuyện (20 on device); voice call todo |
 | Cộng đồng | `/cong-dong` | 🟡 | Kaiwa (VIP): 5 situations × N5–N3 × characters, situation vocab, translation, corrections, hints, TTS; voice input todo |
 | Sổ tay | `/so-tay` | ✅ | profile `myWords`: folders, mastered, delete; tab Học từ của tôi turns notebooks into a Tango deck; custom folders stay web-only (they live in the browser) |
 | Thành tích | `/thanh-tich` | ✅ | week strip, study summary (due words, links), 100 badges from the profile (same metrics), next goal, categories |

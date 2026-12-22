@@ -48,6 +48,14 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 private val LEVELS = listOf("N5", "N4", "N3", "N2", "N1")
+
+/** Saved conversations (web: "Lịch sử trò chuyện", kept on this device): {id, persona, level, at, messages}, newest first. */
+internal fun archiveThread(archive: List<JsonObject>, persona: String, level: String, messages: List<JsonObject>, now: Long = System.currentTimeMillis()): List<JsonObject> {
+    if (messages.none { it.str("sender") == "user" }) return archive
+    val entry = JsonObject(mapOf("id" to JsonPrimitive("$now"), "persona" to JsonPrimitive(persona), "level" to JsonPrimitive(level),
+        "at" to JsonPrimitive(now), "messages" to JsonArray(messages.takeLast(60))))
+    return (listOf(entry) + archive).take(20)
+}
 private fun prefs(c: Context) = c.getSharedPreferences("chat", Context.MODE_PRIVATE)
 private fun msg(sender: String, text: String, extra: Map<String, String> = emptyMap()) =
     JsonObject(mapOf("sender" to JsonPrimitive(sender), "text" to JsonPrimitive(text)) + extra.filterValues { it.isNotEmpty() }.mapValues { JsonPrimitive(it.value) })
@@ -82,6 +90,10 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var replyTo by remember(threadKey) { mutableStateOf<String?>(null) }
+    var archive by remember { mutableStateOf(runCatching { Json.parseToJsonElement(prefs(context).getString("archive", "[]")!!).arr().mapNotNull { it.obj() } }.getOrDefault(emptyList())) }
+    var showHistory by remember { mutableStateOf(false) }
+    fun saveArchive(a: List<JsonObject>) { archive = a; prefs(context).edit().putString("archive", JsonArray(a).toString()).apply() }
+    fun fresh() = listOf(msg("ai", greeting.str("japanese"), mapOf("vietnameseTranslation" to greeting.str("vietnamese"))))
     val list = rememberLazyListState()
     LaunchedEffect(messages.size) { if (messages.isNotEmpty()) list.animateScrollToItem(messages.size - 1) }
     fun store(m: List<JsonObject>) { messages = m; prefs(context).edit().putString(threadKey, JsonArray(m.takeLast(60)).toString()).apply() }
@@ -112,6 +124,33 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
         }
     }
 
+    if (showHistory) androidx.compose.material3.AlertDialog({ showHistory = false }, confirmButton = { TextButton({ showHistory = false }) { Text("Đóng") } },
+        title = { Text("Lịch sử trò chuyện") }, text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { Text("Lưu trên máy này, tối đa 20 cuộc. Mở lại một cuộc thì cuộc đang nói được cất vào đây.", color = Poko.muted, fontSize = 12.sp) }
+                if (archive.isEmpty()) item { Text("Chưa có cuộc trò chuyện được lưu.", color = Poko.muted, fontSize = 13.sp) }
+                items(archive, key = { it.str("id") }) { t ->
+                    val ms = t["messages"].arr().mapNotNull { it.obj() }
+                    val p = personas.firstOrNull { it.str("id") == t.str("persona") }
+                    Row(Modifier.fillMaxWidth().background(Poko.cream, RoundedCornerShape(12.dp)), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).clickable {
+                            val rest = archive.filter { it.str("id") != t.str("id") }
+                            saveArchive(archiveThread(rest, persona.str("id"), level, messages))
+                            val key = "thread_${t.str("persona")}_${t.str("level")}"
+                            prefs(context).edit().putString(key, JsonArray(ms).toString()).putString("persona", t.str("persona")).putString("level", t.str("level")).apply()
+                            if (key == threadKey) messages = ms
+                            personaId = t.str("persona"); level = t.str("level"); showHistory = false
+                        }.padding(10.dp)) {
+                            Text("${p?.str("name") ?: "Đối tác AI"} · ${t.str("level")}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(ms.lastOrNull { it.str("sender") == "user" }?.str("text").orEmpty(), fontSize = 12.sp, maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(localeList = JaLocale))
+                            Text(java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale.ROOT).format(t.str("at").toLongOrNull() ?: 0L), color = Poko.muted, fontSize = 11.sp)
+                        }
+                        TextButton({ saveArchive(archive.filter { it.str("id") != t.str("id") }) }) { Text("🗑") }
+                    }
+                }
+            }
+        })
     Column(modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(16.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(personas) { p -> FilterChip(p.str("id") == persona.str("id"), { personaId = p.str("id"); prefs(context).edit().putString("persona", personaId).apply() },
@@ -119,7 +158,8 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
         }
         LazyRow(contentPadding = PaddingValues(16.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(LEVELS) { l -> FilterChip(level == l, { level = l; prefs(context).edit().putString("level", l).apply() }, { Text(l) }, colors = chip) }
-            item { TextButton({ store(listOf(msg("ai", greeting.str("japanese"), mapOf("vietnameseTranslation" to greeting.str("vietnamese"))))); hints = greeting.strs("hints") }) { Text("Cuộc trò chuyện mới") } }
+            item { TextButton({ saveArchive(archiveThread(archive, persona.str("id"), level, messages)); store(fresh()); hints = greeting.strs("hints"); replyTo = null }) { Text("Cuộc trò chuyện mới") } }
+            item { TextButton({ showHistory = true }) { Text("🕘 Lịch sử (${archive.size})") } }
         }
         LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(messages) { m -> Bubble(m) { replyTo = m.str("text") } }

@@ -22,3 +22,15 @@ class TranslateTest {
         assertEquals(listOf("a"), SentenceSrs.queue(deck, JsonObject(emptyMap()), "N1").map { it.wordId })
     }
 }
+
+class ChatArchiveTest {
+    private fun m(sender: String) = JsonObject(mapOf("sender" to kotlinx.serialization.json.JsonPrimitive(sender), "text" to kotlinx.serialization.json.JsonPrimitive("x")))
+
+    @Test fun keepsOnlyRealTalksNewestFirstUpTo20() {
+        assertEquals(emptyList<JsonObject>(), archiveThread(emptyList(), "poko", "N4", listOf(m("ai"))))
+        var a = emptyList<JsonObject>()
+        repeat(25) { a = archiveThread(a, "poko", "N4", listOf(m("ai"), m("user")), now = it.toLong()) }
+        assertEquals(20, a.size)
+        assertEquals("24", a.first().str("id"))
+    }
+}
