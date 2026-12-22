@@ -125,3 +125,10 @@ write('shadowing.json', (SHADOWING_VIDEOS as any[]).map((v) => ({ id: v.youtube_
   const body = src.slice(start, src.indexOf('\n};', start) + 2);
   write('handwriting.json', new Function(`return ${body};`)());
 }
+
+// Cộng đồng (Kaiwa): the role-play situations of Kaiwa.tsx (module-private there, read from its source).
+{
+  const src = fs.readFileSync(new URL('../../src/components/Kaiwa.tsx', import.meta.url), 'utf8');
+  const start = src.indexOf('[', src.indexOf('const TOPICS'));
+  write('kaiwa.json', new Function(`return ${src.slice(start, src.indexOf('\n];', start) + 2)};`)());
+}

@@ -115,4 +115,9 @@ class ScreensTest {
         val cues = parseCues(Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText())).take(12)
         paparazzi.snapshot { App { CueList(cues, cues[2].start + 0.1, "Bài 01 · 2025", Modifier, {}, {}) } }
     }
+
+    @Test fun kaiwa() {
+        val topics = json("data/kaiwa.json").jsonArray.map { it as JsonObject }
+        paparazzi.snapshot { App { KaiwaRoom(topics, Modifier) } }
+    }
 }

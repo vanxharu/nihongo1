@@ -37,7 +37,7 @@ val SECTIONS = listOf(
     AppSection("dictionary", "Từ điển", "/tu-dien") { DictionaryScreen(it) },
     AppSection("notebook", "Sổ tay · Từ của tôi", "/so-tay") { NotebookScreen(it) },
     AppSection("books", "Sách", "/sach") { BooksScreen(it) },
-    AppSection("community", "Cộng đồng", "/cong-dong", null),
+    AppSection("community", "Cộng đồng · Kaiwa", "/cong-dong") { KaiwaScreen(it) },
     AppSection("achievements", "Thành tích", "/thanh-tich") { AchievementsScreen(it) },
     AppSection("leaderboard", "Xếp hạng", "/xep-hang") { LeaderboardScreen(it) },
     AppSection("profile", "Tài khoản · Cài đặt", "/tai-khoan") { AccountScreen(it) },
