@@ -166,7 +166,8 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
     val unlocked = profile.list("unlockedBadges").mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.toSet()
     val earned = items.filter { it.str("id") in unlocked || (metrics[it.str("metric")] ?: 0) >= (it.int("threshold") ?: 0) }.map { it.str("id") }.toSet()
     var sound by remember { mutableStateOf(Sfx.enabled) }
-    var sure by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     @Composable fun Block(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(20.dp)).padding(16.dp), content = content)
     @Composable fun Heading(title: String, sub: String? = null, action: String? = null, onAction: () -> Unit = {}) = Row(verticalAlignment = Alignment.CenterVertically) {
@@ -233,6 +234,12 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
             rank.forEach { b -> Text(rewardBadgeLabel(b), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp)) }
             if (rank.isNotEmpty()) TextButton({ open("shop") }) { Text("Đổi khung ›", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
         } }
+        // Web: "Huy hiệu thử thách", only once a challenge is won; newest first.
+        val won = profile.list("challengeBadges").mapNotNull { it.obj() }.filter { it.str("id").isNotEmpty() && it.str("title").isNotEmpty() }.sortedByDescending { it.str("at") }
+        if (won.isNotEmpty()) item { Block {
+            Heading("Huy hiệu thử thách", "${won.size} thử thách đã hoàn thành · mỗi thử thách còn tặng một khung avatar riêng", "Đổi khung") { open("shop") }
+            won.forEach { b -> Text("${b.str("icon").ifEmpty { "🏆" }} ${b.str("title").take(60)}", fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp)) }
+        } }
         item { Block {
             Heading("Thành tích của bạn", "${earned.size} / ${items.size} huy hiệu đã mở khóa", "Xem tất cả") { open("achievements") }
             items.sortedByDescending { it.str("id") in earned }.take(4).forEach { a ->
@@ -278,10 +285,17 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
             Text("Vùng nguy hiểm", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Poko.error)
             Text("Các thao tác này tách riêng khỏi phần học và cần xác nhận.", color = Poko.muted, fontSize = 13.sp)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton({ if (sure) onSignOut() else sure = true }) { Text(if (sure) "Đăng xuất thật?" else "Đăng xuất", color = Poko.error) }
-                androidx.compose.material3.Button({ open("profile") }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.error)) { Text("Đặt lại toàn bộ tiến độ") }
+                androidx.compose.material3.OutlinedButton({ confirm = "logout" }) { Text("Đăng xuất", color = Poko.error) }
+                androidx.compose.material3.Button({ confirm = "reset" }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.error)) { Text("Đặt lại toàn bộ tiến độ") }
             }
         } }
+    }
+    when (confirm) {
+        "logout" -> ConfirmModal("Bạn có chắc chắn muốn đăng xuất tài khoản của mình? Bạn có thể đăng nhập lại bất cứ lúc nào.", onSignOut, { confirm = null },
+            "Đăng xuất tài khoản?", "Đăng xuất", "Ở lại")
+        "reset" -> ConfirmModal("EXP, trạng thái từ vựng, ngữ pháp, kanji và lịch sử bài thi sẽ bị xóa. Nếu bạn đã đăng nhập, những ngày đã học (chuỗi ngày) vẫn được giữ trên tài khoản. Bạn có chắc chắn muốn tiếp tục?",
+            { resetProgress(profile); android.widget.Toast.makeText(context, "Đã đặt lại tiến độ", android.widget.Toast.LENGTH_SHORT).show() }, { confirm = null },
+            "Đặt lại toàn bộ tiến độ?", "Xác nhận đặt lại", "Hủy bỏ")
     }
 }
 

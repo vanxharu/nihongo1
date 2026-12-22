@@ -71,6 +71,7 @@ class ScreensTest {
     @Test fun dailyReview() = paparazzi.snapshot { App { Column(Modifier.padding(16.dp)) { DailyReview(); WordOfDay() } } }
     @Test fun progressParts() = paparazzi.snapshot { App { val p = LocalProfile.current; Column(Modifier.padding(16.dp)) { ProgressSkills(p); StudyRhythm(p) } } }
     @Test fun signupSteps() = paparazzi.snapshot { PokoTheme { Column(Modifier.padding(16.dp)) { SignupSteps({ _, _, _, _ -> "" }) {} } } }
+    @Test fun confirmModal() = paparazzi.snapshot { PokoTheme { ConfirmModal("Bạn có chắc chắn muốn đăng xuất tài khoản của mình? Bạn có thể đăng nhập lại bất cứ lúc nào.", {}, {}, "Đăng xuất tài khoản?", "Đăng xuất", "Ở lại") } }
     @Test fun theoryHub() {
         val all = parseGrammars(json("data/grammars.json")); val themes = json("data/grammar-themes.json") as JsonObject
         val theme: (String, Int) -> String = { l, n -> (themes[l] as JsonObject)[n.toString()]?.jsonPrimitive?.content ?: "Bài $n" }

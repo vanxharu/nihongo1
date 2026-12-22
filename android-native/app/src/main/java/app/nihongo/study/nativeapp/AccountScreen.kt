@@ -127,16 +127,11 @@ fun AccountScreen(modifier: Modifier) {
         }
         Section("Đặt lại tiến độ") {
             Text("Xoá EXP, Yên, ngày học và trạng thái từ vựng / ngữ pháp / kanji / bài thi. Tên, ảnh và mục tiêu giữ nguyên.", color = Poko.muted, fontSize = 13.sp)
-            // Two taps, as on the web's confirm dialog: this cannot be undone.
-            TextButton({
-                if (!sureReset) { sureReset = true; return@TextButton }
-                val empty = JsonObject(emptyMap()); val none = JsonArray(emptyList())
-                listOf("xp" to JsonPrimitive(0), "coins" to JsonPrimitive(0), "streakFreezes" to JsonPrimitive(0), "studyDays" to none, "completedLessons" to none,
-                    "vocabStatus" to empty, "grammarStatus" to empty, "kanjiStatus" to empty, "dailyTestResults" to none).forEach { (k, v) -> profile.setField(k, v) }
-                sureReset = false; toast("Đã đặt lại tiến độ")
-            }) { Text(if (sureReset) "Bấm lần nữa để xoá thật" else "Đặt lại toàn bộ tiến độ", color = Poko.error) }
+            TextButton({ sureReset = true }) { Text("Đặt lại toàn bộ tiến độ", color = Poko.error) }
         }
     }
+    if (sureReset) ConfirmModal("EXP, trạng thái từ vựng, ngữ pháp, kanji và lịch sử bài thi sẽ bị xóa. Nếu bạn đã đăng nhập, những ngày đã học (chuỗi ngày) vẫn được giữ trên tài khoản. Bạn có chắc chắn muốn tiếp tục?",
+        { resetProgress(profile); toast("Đã đặt lại tiến độ") }, { sureReset = false }, "Đặt lại toàn bộ tiến độ?", "Xác nhận đặt lại", "Hủy bỏ")
 }
 
 @Composable
