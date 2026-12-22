@@ -149,3 +149,13 @@ class NotebookQuizTest {
         qs.forEach { (t, o) -> org.junit.Assert.assertEquals(1, o.count { it == t.str("meaning") }); org.junit.Assert.assertEquals(4, o.size) }
     }
 }
+
+class VipAmountTest {
+    @org.junit.Test fun likeWeb() {
+        org.junit.Assert.assertTrue(validVipAmount(99_000, 99_000))
+        org.junit.Assert.assertTrue(validVipAmount(150_000, 99_000))
+        org.junit.Assert.assertFalse(validVipAmount(98_000, 99_000))
+        org.junit.Assert.assertFalse(validVipAmount(99_500, 99_000))
+        org.junit.Assert.assertFalse(validVipAmount(10_001_000, 99_000))
+    }
+}

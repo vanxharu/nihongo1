@@ -52,6 +52,9 @@ import java.util.Locale
 
 private const val LIFETIME = "9999-12-31T00:00:00.000Z"
 internal fun vnd(n: Int) = NumberFormat.getInstance(Locale("vi", "VN")).format(n) + " ₫"
+/** web data/vip.ts validVipAmount (TOPUP_MAX_VND 10.000.000). */
+internal fun validVipAmount(amountVnd: Int, priceVnd: Int) = amountVnd % 1000 == 0 && amountVnd >= priceVnd && amountVnd <= 10_000_000
+
 private fun yen(n: Int) = "¥" + NumberFormat.getInstance(Locale.JAPAN).format(n)
 
 /** Web's salePlan: percent off, rounded to a thousand đồng, while the sale lasts. */
@@ -208,6 +211,30 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
                 }
             }
         }
+        }
+        // Web TopupPage: a pending VIP code can carry more than the plan price; the rest goes to the Yên wallet.
+        if (box != null && box.str("purpose") == "vip" && box.str("status") == "pending") {
+            val min = box.int("planPriceVnd") ?: 0
+            var amountText by remember(box.str("id")) { mutableStateOf((box.int("amountVnd") ?: min).toString()) }
+            val amount = amountText.toIntOrNull() ?: 0
+            val ok = validVipAmount(amount, min)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(amountText, { t -> amountText = t.filter { it.isDigit() }.take(9) }, label = { Text("Số tiền chuyển") }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.weight(1f))
+                if (ok && amount != box.int("amountVnd")) Button({
+                    scope.launch {
+                        busy = "vip"
+                        post("/api/billing/topups/${box.str("id")}/cancel", JsonObject(emptyMap()))
+                        create(buildMap { put("purpose", JsonPrimitive("vip")); put("plan", JsonPrimitive(box.str("plan"))); put("amountVnd", JsonPrimitive(amount))
+                            box.str("couponCode").ifEmpty { null }?.let { put("coupon", JsonPrimitive(it)) } })
+                    }
+                }, enabled = busy.isEmpty(), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Cập nhật mã QR") }
+            }
+            Text((if (box.str("couponCode").isNotEmpty() && ok) "Đã áp mã ${box.str("couponCode")}. " else "") + when {
+                !ok -> "Tối thiểu ${vnd(min)} (giá gói), chẵn nghìn."
+                amount > min -> "Giá gói ${vnd(min)}. Phần dư ${vnd(amount - min)} vào ví Yên."
+                else -> "Giá gói ${vnd(min)}. Muốn nạp thêm vào ví Yên thì tăng số tiền."
+            }, fontSize = 12.sp, color = if (ok) Poko.muted else Color(0xFFE11D48))
         }
         box?.let { PaymentBox(it, config?.get("bank").obj(), onCancel = {
             scope.launch { post("/api/billing/topups/${it.str("id")}/cancel", JsonObject(emptyMap()))?.let { toast("Đã huỷ mã chuyển khoản") }; shown = null; loadTopups() }

@@ -54,7 +54,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Sách | — | BooksScreen.kt | Đủ |
 | Cá nhân | components/mobile/MobileProfileView.tsx | MoreScreen.kt (PersonalScreen) | Đủ: hồ sơ, Hành trình EXP, chuỗi ngày, huy hiệu xếp hạng, thành tích, Âm thanh học tập, vùng nguy hiểm |
 | Tài khoản · Cài đặt | components/Account* | AccountScreen.kt | Đủ |
-| Nâng cấp VIP / Nạp tiền | components/Vip*, Wallet* | VipScreen.kt | Thiếu: tự nhập số tiền chuyển khoản |
+| Nâng cấp VIP / Nạp tiền | components/Vip*, Wallet* | VipScreen.kt | Đủ (có ô "Số tiền chuyển" cho mã VIP, phần dư vào ví Yên) |
 | Giới thiệu bạn bè | components/Affiliate* | AffiliateScreen.kt | Đủ |
 | Quản trị | components/AdminPanel.tsx, components/admin/* | Admin*.kt | Khác: nhập Excel/đề/kanji, xem trước mail HTML, tạo giọng đọc để trên web (cần đọc file / máy tính) |
 | Cửa hàng Yên | components/shop/YenShop.tsx, data/shop.ts | ShopScreen.kt | Đủ: đóng băng chuỗi, gói gợi ý, khung, màu, phụ kiện; mua/dùng/tháo qua /api/user/shop/buy; mở từ ví ở Cá nhân và "Đổi khung". Có nút ¥/₫ như money.ts; phụ kiện Poko hiện trên linh vật Poko (Chat AI, Kaiwa, Trắc nghiệm sổ tay) |
