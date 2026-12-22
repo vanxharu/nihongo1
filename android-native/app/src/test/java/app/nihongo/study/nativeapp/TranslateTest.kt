@@ -87,3 +87,15 @@ class LevelInfoTest {
         org.junit.Assert.assertEquals((0.33 * 22050).toInt() + 1, pcm.size)
     }
 }
+
+class ShadowingDictationTest {
+    @org.junit.Test fun likeWeb() {
+        org.junit.Assert.assertEquals("こーひーをのみます", normalizeDictation("[音楽] コーヒーを、飲みます。".replace("飲", "の")))
+        org.junit.Assert.assertEquals(normalizeDictation("ＡＢＣ　です！"), "abcです")
+        val t = "今日は、いい天気ですね。"
+        org.junit.Assert.assertEquals(normalizeDictation(t), normalizeDictation(dictationChunks(t).joinToString("")))
+        org.junit.Assert.assertNotEquals(listOf(0, 1), shuffledChunkIds(2, java.util.Random(1)))
+        org.junit.Assert.assertEquals(setOf(0, 1, 2, 3), shuffledChunkIds(4).toSet())
+        org.junit.Assert.assertEquals("12", jsNum(12.0)); org.junit.Assert.assertEquals("12.5", jsNum(12.5))
+    }
+}

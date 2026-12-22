@@ -39,5 +39,6 @@ class DarkTest {
     @Test fun quizDark() = paparazzi.snapshot { App(true) { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "quiz") } }
     @Test fun personalDark() = paparazzi.snapshot { App(true) { PersonalScreen(Modifier, {}) } }
     @Test fun personalLight() = paparazzi.snapshot { App(false) { PersonalScreen(Modifier, {}) } }
+    @Test fun shadowDictation() = paparazzi.snapshot { App(false) { ShadowingDictation("今日はいい天気ですね。", true, {}, {}, {}, {}, {}, true, true, { true }) } }
     @Test fun loginDark() = paparazzi.snapshot { App(true) { LoginScreen(Session(LocalContext.current)) {} } }
 }

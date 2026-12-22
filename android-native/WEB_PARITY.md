@@ -39,7 +39,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Lý thuyết: Từ vựng (Tango, 11 chế độ) | components/Tango* | TangoScreen.kt | Đủ |
 | Lý thuyết: Kanji | components/Kanji* | KanjiScreen.kt | Đủ |
 | Lý thuyết: Kính ngữ | components/keigo/* | KeigoScreen.kt, KeigoAssistant.kt | Đủ |
-| Shadowing | components/shadowing | ShadowingScreen.kt | Thiếu một phần: chế độ chép chính tả, phân tích AI, video riêng, sửa phụ đề |
+| Shadowing | components/shadowing | ShadowingScreen.kt, ShadowingDictation.kt | Có: Bắt chước, Chính tả (gõ + ghép câu, gợi ý từng từ, +20 EXP). Thiếu: Phân tích AI, video riêng, sửa phụ đề |
 | Nghe chép | components/dictation/DictationPage.tsx | DictationScreen.kt | Đủ |
 | Luyện dịch | components/Translate* | TranslateScreen.kt | Đủ |
 | Đề thi JLPT | components/exam/* | ExamScreen.kt | Thiếu một phần: in PDF, AI tạo đề |
@@ -48,11 +48,12 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Kaiwa | components/Kaiwa* | KaiwaScreen.kt | Đủ |
 | Sổ tay / Từ của tôi | components/MyWords* | NotebookScreen.kt | Đủ |
 | Thành tích | components/achievements | AchievementsScreen.kt | Đủ |
-| Xếp hạng | components/leaderboard/LeaderboardPage.tsx | LeaderboardScreen.kt | Thiếu: băng rôn phần thưởng top |
+| Xếp hạng | components/leaderboard/LeaderboardPage.tsx | LeaderboardScreen.kt | Đủ (dòng thưởng, đếm ngược, băng rôn phần thưởng). Khác: nút "Đổi khung" chưa có vì app chưa có cửa hàng Yên |
 | Từ điển | components/DictionaryLookup.tsx | DictionaryScreen.kt | Đủ |
-| Luyện viết | components/HandwritingExercise.tsx | HandwritingScreen.kt | Thiếu: lịch sử bài viết |
+| Luyện viết | components/HandwritingPractice.tsx | HandwritingScreen.kt | Đủ (lịch sử 30 bài trong máy như web) |
 | Sách | — | BooksScreen.kt | Đủ |
-| Tài khoản · Cài đặt | components/Account* | AccountScreen.kt | Thiếu: công tắc âm thanh |
+| Cá nhân | components/mobile/MobileProfileView.tsx | MoreScreen.kt (PersonalScreen) | Đủ: hồ sơ, Hành trình EXP, chuỗi ngày, huy hiệu xếp hạng, thành tích, Âm thanh học tập, vùng nguy hiểm |
+| Tài khoản · Cài đặt | components/Account* | AccountScreen.kt | Đủ |
 | Nâng cấp VIP / Nạp tiền | components/Vip*, Wallet* | VipScreen.kt | Thiếu: tự nhập số tiền chuyển khoản |
 | Giới thiệu bạn bè | components/Affiliate* | AffiliateScreen.kt | Đủ |
 | Quản trị | components/AdminPanel.tsx, components/admin/* | Admin*.kt | Khác: nhập Excel/đề/kanji, xem trước mail HTML, tạo giọng đọc để trên web (cần đọc file / máy tính) |
@@ -61,3 +62,9 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 
 ## 3. Trạng thái rỗng / tải / lỗi
 Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự phòng đóng gói), nên mất mạng vẫn mở được nội dung đã có. Chi tiết kiểm ở vòng 3 (AUDIT_REPORT.md).
+
+## 4. Khác web có lý do (Android bắt buộc)
+- Thanh dưới: icon Lucide vẽ lại bằng ImageVector (không thêm thư viện), màu chọn = --ui-primary trên nền --ui-tint.
+- Âm đúng/sai: Web Audio → AudioTrack phát PCM tổng hợp cùng tần số, độ dài, âm lượng (Sfx.kt).
+- Lưu trữ: localStorage → SharedPreferences / file trong máy (theme, âm thanh, lịch sử luyện viết).
+- Đăng nhập: modal trên web → màn hình riêng, giữ thẻ, thứ tự và chữ của web; mắt hiện mật khẩu dùng chữ "Hiện/Ẩn".

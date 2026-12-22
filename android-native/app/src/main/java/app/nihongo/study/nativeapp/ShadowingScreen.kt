@@ -56,6 +56,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.heightIn
 
 data class Cue(val text: String, val start: Double, val end: Double, val translation: String, val parts: List<Ruby>)
 
@@ -169,7 +171,27 @@ private fun ShadowingPlayer(id: String, title: String, modifier: Modifier) {
                 yt.web = this
             }
         }, Modifier.fillMaxWidth().aspectRatio(16 / 9f))
-        CueList(cues, time, title, Modifier.weight(1f), onRepeat = { c -> stopAt = c.end; yt.play(c.start) }, onSeek = { c -> stopAt = null; yt.play(c.start) })
+        // Web ShadowingHub modes: Bắt chước (karaoke list) and Chính tả (DictationPanel, list hidden until revealed).
+        var mode by rememberSaveable(id) { mutableStateOf("shadowing") }
+        var selected by rememberSaveable(id) { mutableIntStateOf(0) }
+        var revealed by remember(id, selected) { mutableStateOf(false) }
+        var autoPause by rememberSaveable { mutableStateOf(true) }
+        val profile = LocalProfile.current
+        Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("shadowing" to "Bắt chước", "dictation" to "Chính tả").forEach { (m, label) ->
+                FilterChip(mode == m, { mode = m; revealed = false; if (m == "dictation") { yt.pause(); stopAt = null } }, { Text(label, fontWeight = FontWeight.Bold) })
+            }
+        }
+        val list = cues
+        if (mode == "dictation" && !list.isNullOrEmpty()) {
+            val i = selected.coerceIn(0, list.lastIndex); val c = list[i]
+            val playCue: () -> Unit = { stopAt = if (autoPause) c.end else null; yt.play(c.start) }
+            ShadowingDictation(c.text, autoPause, { yt.pause(); autoPause = it }, playCue, { revealed = it },
+                { selected = i - 1 }, { selected = i + 1 }, i > 0, i < list.lastIndex,
+                onCorrect = { profile.earnOnce("dictation:$id:${jsNum(c.start)}:${c.text}", 20) },
+                modifier = if (revealed) Modifier.fillMaxWidth().heightIn(max = 420.dp) else Modifier.weight(1f))
+            if (revealed) CueList(list, time, title, Modifier.weight(1f), onRepeat = { x -> stopAt = x.end; yt.play(x.start) }, onSeek = { x -> stopAt = null; yt.play(x.start) })
+        } else CueList(cues, time, title, Modifier.weight(1f), onRepeat = { c -> stopAt = c.end; yt.play(c.start) }, onSeek = { c -> stopAt = null; yt.play(c.start) })
     }
 }
 
