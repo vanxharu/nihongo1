@@ -54,7 +54,10 @@ final class WordRepository {
         Bitmap image(Context context) {
             if (!hasImage) return null;
             File f = cached(context);
-            return f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
+            if (!f.exists()) return null;
+            Bitmap b = BitmapFactory.decodeFile(f.getPath());
+            if (b == null) f.delete(); // broken file: fetched again next time
+            return b;
         }
 
         /** Downloads the illustration into the cache. Blocking: call off the main thread. True when it is there now. */
@@ -67,15 +70,18 @@ final class WordRepository {
                 c = (HttpURLConnection) new URL(BuildConfig.SITE + "/vocabulary-illustrations/" + imagePath).openConnection();
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
-                if (c.getResponseCode() != 200) return false;
+                // The site answers unknown paths with its HTML page (200): only an image may be saved.
+                String type = c.getContentType();
+                if (c.getResponseCode() != 200 || type == null || !type.startsWith("image/")) return false;
                 f.getParentFile().mkdirs();
-                File tmp = new File(f.getPath() + ".part");
+                // Own temp file per download: the widget and the notification may fetch the same word at once.
+                File tmp = File.createTempFile(id, ".part", f.getParentFile());
                 try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(tmp)) {
                     byte[] buf = new byte[16384];
                     int n;
                     while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                 }
-                return tmp.renameTo(f);
+                return tmp.renameTo(f) || f.exists();
             } catch (Exception e) {
                 return false;
             } finally {

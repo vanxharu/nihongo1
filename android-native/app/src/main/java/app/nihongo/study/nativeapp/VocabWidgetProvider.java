@@ -108,7 +108,8 @@ public class VocabWidgetProvider extends AppWidgetProvider {
         // Illustration not downloaded yet: fetch it in the background, then draw the widget again with it.
         if (w != null && w.hasImage && w.image(context) == null) {
             Context app = context.getApplicationContext();
-            new Thread(() -> { if (w.download(app)) renderAll(app, manager, ids, w); }).start();
+            // Redraw only when the file now decodes, so a bad download can never loop.
+            new Thread(() -> { if (w.download(app) && w.image(app) != null) renderAll(app, manager, ids, w); }).start();
         }
     }
 
@@ -156,6 +157,7 @@ public class VocabWidgetProvider extends AppWidgetProvider {
 
         int picW = !style.image ? 0 : (int) (tall ? Math.min(widthDp * 0.46f, 170) : Math.min(widthDp * 0.42f, heightDp));
         int picH = tall ? picW : heightDp;
+        picW = Math.max(picW, style.image ? 1 : 0);                     // createBitmap rejects 0 on very narrow widgets
         v.setViewVisibility(R.id.widget_picture, style.image ? View.VISIBLE : View.GONE);
         if (!tall) {
             v.setViewVisibility(R.id.widget_level_text, style.image ? View.GONE : View.VISIBLE);

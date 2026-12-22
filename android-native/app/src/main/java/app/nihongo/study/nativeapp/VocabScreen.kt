@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -83,9 +84,11 @@ fun WordDeck(all: List<Word>, groups: List<String>, chip: (String) -> String, sp
         all.filter { it.level == level && (q.isEmpty() || q in it.searchKey) && (!dueOnly || Srs.isDue(status[it.id] as? JsonObject)) }
     }
 
-    if (open in list.indices) {
+    // The pager keeps the list it opened with: answering a card can drop it from "Đến hạn ôn", which must not move the pager.
+    val pagerList = remember(open >= 0) { list }
+    if (open in pagerList.indices) {
         BackHandler { open = -1 }
-        WordPager(list, open, speech, modifier)
+        WordPager(pagerList, open, speech, modifier)
         return
     }
     Column(modifier.fillMaxSize()) {
@@ -106,8 +109,7 @@ fun WordDeck(all: List<Word>, groups: List<String>, chip: (String) -> String, sp
         Text("${list.size} từ · đã thuộc $learned", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(16.dp, 8.dp))
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(list, key = { it.id }, contentType = { 0 }) { w ->
-                val index = list.indexOf(w)
+            itemsIndexed(list, key = { _, w -> w.id }, contentType = { _, _ -> 0 }) { index, w ->
                 WordRow(w, status[w.id]) { open = index }
             }
         }
