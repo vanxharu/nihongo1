@@ -500,7 +500,7 @@ internal fun AdminLeaderboard(modifier: Modifier) {
                 OutlinedTextField(total, { total = it.filter(Char::isDigit) }, label = { Text("Tổng") }, singleLine = true, keyboardOptions = digits, modifier = Modifier.weight(1f))
             }
             OutlinedTextField(seen, { seen = it }, label = { Text("Online gần nhất (dd/MM/yyyy HH:mm)") }, isError = badSeen, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("" to "Giữ nguyên", "hide" to "Ẩn khỏi bảng", "show" to "Hiện trên bảng").forEach { (v, l) -> FilterChip(hide == v, { hide = v }, { Text(l) }) }
             }
             Text("Ô để trống thì giữ nguyên.", color = Poko.muted, fontSize = 12.sp)

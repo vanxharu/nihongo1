@@ -244,7 +244,7 @@ internal fun AdminAnnouncements(modifier: Modifier) {
 
             if (d.id == null && t != null) {
                 Text("Lặp lại", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("none" to "Đăng 1 lần", "weekly" to "Hàng tuần", "monthly" to "Hàng tháng").forEach { (f, l) -> FilterChip(freq == f, { freq = f; at = 1; until = if (f == "weekly") 0 else 1; refill() }, { Text(l) }) }
                 }
                 if (freq != "none") {

@@ -502,7 +502,7 @@ internal fun AdminMail(modifier: Modifier) {
                 Field("HTML toàn bộ mail", t.at("html").str("html"), lines = 12) { tpl = t.put(listOf("html", "html"), JsonPrimitive(it)) }
                 Text("Ở chế độ HTML, phần chọn ngôn ngữ phía trên không áp dụng: bạn tự viết các khối ngôn ngữ trong HTML. Bản HTML ban đầu tạo từ bản chữ trên trang web.", color = Poko.muted, fontSize = 11.sp)
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     langs.forEach { l -> FilterChip(lang == l.str("id"), { lang = l.str("id") }, { Text(l.str("label") + if (l.str("id") !in on) " (không gửi)" else "") }) }
                 }
                 val text = t.at("text", lang)
