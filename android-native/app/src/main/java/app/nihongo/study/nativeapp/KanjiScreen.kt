@@ -59,18 +59,26 @@ internal fun kanjiReadings(r: KanjiRow, sentence: String = r.sentence): List<Str
     val kun = splitList(r.kunyomi)
     val stem = kun.map { it.substringBefore('.').replace("-", "") }
     val full = kun.map { it.replace(Regex("[.\\-]"), "") }
-    val i = sentence.indexOf(r.kanji)
-    val next = if (i >= 0) sentence.getOrNull(i + r.kanji.length) else null
+    val plain = stripRuby(sentence)
+    val i = plain.indexOf(r.kanji)
+    val next = if (i >= 0) plain.getOrNull(i + r.kanji.length) else null
     val preferKun = next != null && next in '\u3041'..'\u3096'
     return (if (preferKun) stem + full + on else on + stem + full).filter { it.isNotEmpty() }.distinct()
 }
 
 /** 私{わたし}は → ruby parts (manual furigana in Kanji Master sentences). */
+private val RUBY_MARK = Regex("""([\u3400-\u9fff々〆ヶ]+)(?:\{([^}|]+)\}|\[([^\]]+)\])|\{([^}|]+)\|([^}]+)\}""")
+
+/** Plain text of a marked sentence. */
+internal fun stripRuby(text: String) = braceRuby(text).joinToString("") { it.base }
+
 internal fun braceRuby(text: String): List<Ruby> {
     val out = mutableListOf<Ruby>(); var last = 0
-    for (m in Regex("""([\u3400-\u9fff々]+)\{([^}]+)\}""").findAll(text)) {
+    // The admin's import writes 漢字{よみ}, 漢字[よみ] or {漢字|よみ}.
+    for (m in RUBY_MARK.findAll(text)) {
         if (m.range.first > last) out += Ruby(text.substring(last, m.range.first), null)
-        out += Ruby(m.groupValues[1], m.groupValues[2]); last = m.range.last + 1
+        val g = m.groupValues
+        out += if (g[1].isNotEmpty()) Ruby(g[1], g[2].ifEmpty { g[3] }) else Ruby(g[4], g[5]); last = m.range.last + 1
     }
     if (last < text.length) out += Ruby(text.substring(last), null)
     return out
@@ -91,7 +99,7 @@ internal fun kanjiDeck(unsorted: List<KanjiRow>): Triple<List<Word>, List<TangoL
         fun card(id: String, w: KanjiRow?, reading: String, wordsLine: String): Word {
             val example = w?.sentence?.ifEmpty { null } ?: w?.word?.ifEmpty { null } ?: r.kanji
             return Word(id, r.kanji, reading, r.meaning, level,
-                example.replace(Regex("""\{[^}]*\}"""), ""), if (w?.sentence?.isNotEmpty() == true) w.sentenceVi else w?.wordMeaning?.ifEmpty { null } ?: r.meaning,
+                stripRuby(example), if (w?.sentence?.isNotEmpty() == true) w.sentenceVi else w?.wordMeaning?.ifEmpty { null } ?: r.meaning,
                 listOf(Ruby(r.kanji, null)), braceRuby(example), null, notes = listOf(r.mnemonic, wordsLine).filter { it.isNotEmpty() }.joinToString("\n"),
                 lessonId = "kj_c${r.chapter}_s${r.lesson}", hanViet = r.hanViet)
         }
@@ -117,8 +125,7 @@ fun KanjiScreen(modifier: Modifier) {
     val deck = androidx.compose.runtime.remember(rows) { rows?.let(::kanjiDeck) }
     if (deck != null && deck.first.isNotEmpty() && !chart) {
         Column(modifier.fillMaxSize()) {
-            TextButton({ chart = true }, Modifier.padding(horizontal = 8.dp)) { Text("📋 Bảng chữ Hán · tra từng chữ") }
-            TangoDeck(deck.first, deck.second, LocalSpeech.current, Modifier.weight(1f), key = "kanji", expand = deck.third,
+            TangoDeck(deck.first, deck.second, LocalSpeech.current, Modifier.weight(1f), key = "kanji", expand = deck.third, extra = "📋 Bảng chữ Hán" to { chart = true },
                 levels = TANGO_LEVELS.filter { l -> deck.first.any { it.level == l } }.ifEmpty { listOf("N4") })
         }
         return
@@ -205,7 +212,7 @@ private fun KanjiDetail(rows: List<KanjiRow>, modifier: Modifier) {
                         Text("${r.word}  ${r.wordReading}", fontSize = 17.sp, style = ja)
                         Text(r.wordMeaning, color = Poko.muted, fontSize = 14.sp)
                         if (r.sentence.isNotEmpty()) {
-                            Text(r.sentence, fontSize = 15.sp, style = ja, modifier = Modifier.padding(top = 4.dp))
+                            RubyText(braceRuby(r.sentence), Modifier.padding(top = 4.dp), size = 15.sp)
                             Text(r.sentenceVi, color = Poko.muted, fontSize = 13.sp)
                         }
                     }

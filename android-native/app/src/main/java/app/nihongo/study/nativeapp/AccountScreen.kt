@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,7 +74,8 @@ fun AccountScreen(modifier: Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(avatar.takeIf { it.isNotEmpty() && !it.startsWith("/") && !it.startsWith("http") } ?: "🎓", fontSize = 40.sp, modifier = Modifier.padding(end = 12.dp))
+                Avatar(avatar, 56)
+                Spacer(Modifier.width(12.dp))
                 Column {
                     Text(u.str("name").ifEmpty { "Học viên" }, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
                     Text(listOfNotNull(u.str("username").takeIf { it.isNotEmpty() }?.let { "@$it" }, u.str("email").takeIf { it.isNotEmpty() }).joinToString(" · "),

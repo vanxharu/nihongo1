@@ -25,6 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalContext
@@ -70,7 +74,7 @@ fun MenuScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> Unit
     val profile = LocalProfile.current
     val admin = profile.user.str("role") == "admin"
     var sure by remember { mutableStateOf(false) }
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(18.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -86,10 +90,16 @@ fun MenuScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> Unit
         }
         SECTIONS.filter { it.id != "admin" || admin }.groupBy { it.group }.forEach { (group, list) ->
             item(key = group) { Text(group, color = Poko.brandDeep, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
-            items(list, key = { it.id }) { s ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card).clickable { open(s.id) }.padding(14.dp, 12.dp)) {
-                    Text(s.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(s.desc, color = Poko.muted, fontSize = 12.sp)
+            // Two per row: the list was one tall card per section.
+            items(list.chunked(2), key = { it.first().id }) { pair ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { s ->
+                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Poko.card).clickable { open(s.id) }.padding(12.dp, 10.dp)) {
+                            Text(s.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2)
+                            Text(s.desc, color = Poko.muted, fontSize = 12.sp, maxLines = 2)
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -101,7 +111,7 @@ fun MenuScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> Unit
 @Composable
 fun TheoryScreen(part: String, onPart: (String) -> Unit, speech: Speech, modifier: Modifier, focus: String?, onFocused: () -> Unit) {
     Column(modifier.fillMaxSize()) {
-        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf("grammar" to "Ngữ pháp", "vocab" to "Từ vựng", "kanji" to "Kanji", "keigo" to "Kính ngữ")) { (id, label) ->
                 androidx.compose.material3.FilterChip(part == id, { onPart(id) }, { Text(label, fontWeight = FontWeight.Bold) },
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))

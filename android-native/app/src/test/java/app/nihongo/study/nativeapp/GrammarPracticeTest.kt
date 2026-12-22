@@ -63,5 +63,7 @@ class KanjiDeckTest {
         assertEquals(listOf("人(ひと)=người"), ex.map { writeWords(it).single().let { (w, r, m) -> "$w($r)=$m" } }.take(1))
         assertTrue(ex.all { srsId(it.id) == words[0].id })
         assertEquals("n5_w1", srsId("n5_w1"))
+        assertEquals("兄弟が子どもに少し", stripRuby("兄弟[きょうだい]が子[こ]どもに{少|すこ}し"))
+        assertEquals(listOf(Ruby("兄弟", "きょうだい"), Ruby("が", null), Ruby("子", "こ")), braceRuby("兄弟[きょうだい]が子{こ}"))
     }
 }

@@ -106,12 +106,7 @@ internal fun Board(data: JsonObject?, tab: String, uid: String, modifier: Modifi
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (mine) Poko.brand.copy(alpha = 0.12f) else Poko.card).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(if (rank in 1..3) MEDAL[rank - 1] else "$rank", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, modifier = Modifier.width(36.dp))
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Poko.cream), contentAlignment = Alignment.Center) {
-                    val a = e.str("avatar")
-                    if (a.startsWith("/") || a.startsWith("http")) AsyncImage(if (a.startsWith("/")) BuildConfig.SITE + a else a, null,
-                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    else Text(a.ifEmpty { "🎓" }, fontSize = 20.sp)
-                }
+                Avatar(e.str("avatar"), 40)
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(e.str("name") + (if (mine) " (bạn)" else "") + (if ((e["isVip"] as? JsonPrimitive)?.booleanOrNull == true) " 👑" else ""),
                         fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -124,5 +119,22 @@ internal fun Board(data: JsonObject?, tab: String, uid: String, modifier: Modifi
                 }
             }
         }
+    }
+}
+
+/** An avatar: an emoji, a site path, a link or an uploaded data: URI (the web stores uploads as base64). */
+@Composable
+internal fun Avatar(a: String, size: Int) {
+    val img: Any? = remember(a) {
+        when {
+            a.startsWith("data:") -> runCatching { android.util.Base64.decode(a.substringAfter(","), android.util.Base64.DEFAULT) }.getOrNull()
+            a.startsWith("/") -> BuildConfig.SITE + a
+            a.startsWith("http") -> a
+            else -> null
+        }
+    }
+    Box(Modifier.size(size.dp).clip(CircleShape).background(Poko.cream), contentAlignment = Alignment.Center) {
+        if (img != null) AsyncImage(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else Text(a.takeIf { it.isNotEmpty() && it.length <= 8 && !it.startsWith("data:") } ?: "🎓", fontSize = (size / 2).sp)
     }
 }

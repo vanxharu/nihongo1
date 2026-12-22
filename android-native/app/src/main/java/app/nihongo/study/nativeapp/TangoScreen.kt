@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -123,7 +124,8 @@ fun VocabScreen(speech: Speech, modifier: Modifier, focus: String? = null, onFoc
 @Composable
 internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Speech, modifier: Modifier, focus: String? = null,
                        onFocused: () -> Unit = {}, initialMode: String? = null, initialPicker: Boolean = false,
-                       key: String = "tango", levels: List<String> = TANGO_LEVELS, expand: Map<String, List<Word>> = emptyMap()) {
+                       key: String = "tango", levels: List<String> = TANGO_LEVELS, expand: Map<String, List<Word>> = emptyMap(),
+                       extra: Pair<String, () -> Unit>? = null) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
     val profile = LocalProfile.current
@@ -159,20 +161,21 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
         return
     }
     Column(modifier.fillMaxSize()) {
-        LazyRow(contentPadding = PaddingValues(12.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(contentPadding = PaddingValues(12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(levels) { l ->
                 TangoChip(level == l && !review, l) { level = l; review = false; startAt = 0; session++; savePos(l, mode, null) }
             }
             item { TangoChip(review, "Ôn tập SRS (${due.size})") { if (due.isNotEmpty() || review) { review = !review; startAt = 0; session++ } } }
+            extra?.let { (label, onClick) -> item { TangoChip(false, label, onClick) } }
         }
         if (!review && lesson != null) {
             val i = levelLessons.indexOf(lesson)
             val done = deck.count { status[it.id].isMastered() }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ levelLessons.getOrNull(i - 1)?.let { lessonId = it.id; startAt = 0; session++; savePos(level, mode, it.id) } }, enabled = i > 0) { Text("‹", fontSize = 22.sp) }
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { picker = true }.padding(6.dp)) {
-                    Text(lessonTitle(lesson.name), fontWeight = FontWeight.Bold, fontSize = 15.sp, style = TextStyle(localeList = JaLocale))
-                    Text("${lesson.chapter.substringBefore(" (")} · ${deck.size} ${if (key == "kanji") "chữ" else "từ"} · đã thuộc $done ▾", color = Poko.muted, fontSize = 12.sp, style = TextStyle(localeList = JaLocale))
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { picker = true }.padding(4.dp)) {
+                    Text(lessonTitle(lesson.name), fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(localeList = JaLocale))
+                    Text("${lesson.chapter.substringBefore(" (")} · ${deck.size} ${if (key == "kanji") "chữ" else "từ"} · đã thuộc $done ▾", color = Poko.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(localeList = JaLocale))
                 }
                 TextButton({ levelLessons.getOrNull(i + 1)?.let { lessonId = it.id; startAt = 0; session++; savePos(level, mode, it.id) } }, enabled = i < levelLessons.size - 1) { Text("›", fontSize = 22.sp) }
             }
@@ -180,7 +183,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
             modifier = Modifier.padding(horizontal = 16.dp))
         val modes = TANGO_MODES.filter { it.first != (if (key == "kanji") "conjugate" else "write") }
         // Start scrolled so the chosen mode is in view (a saved later mode would be off-screen otherwise).
-        LazyRow(state = rememberLazyListState(maxOf(0, modes.indexOfFirst { it.first == mode } - 1)), contentPadding = PaddingValues(12.dp, 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyRow(state = rememberLazyListState(maxOf(0, modes.indexOfFirst { it.first == mode } - 1)), contentPadding = PaddingValues(12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(modes) { (id, label) -> TangoChip(mode == id, label) { mode = id; startAt = 0; session++; savePos(level, id, null) } }
         }
         if (deck.isEmpty()) {
@@ -379,7 +382,9 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
         delay(2500)
         if (!flipped) flipped = true else next()
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().padding(16.dp, 4.dp)) {
+    // The card scrolls; the answer buttons stay in view above the bottom bar.
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             TangoChip(view == "word", "Từ") { view = "word"; flipped = false }
             TangoChip(view == "example", "Câu ví dụ") { view = "example"; flipped = false }
@@ -395,7 +400,7 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 300.dp).clip(RoundedCornerShape(24.dp)).background(Poko.card)
+        Column(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 220.dp).clip(RoundedCornerShape(24.dp)).background(Poko.card)
             .border(1.dp, Poko.line, RoundedCornerShape(24.dp)).clickable { flipped = !flipped }.padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             if (!flipped) {
@@ -411,7 +416,9 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
                 Text("Chạm để lật thẻ", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
             } else AnswerFace(w, s, speech)
         }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!flipped) TextButton({ speech.say(if (view == "example" && w.example.isNotEmpty()) w.example else w.word) }) { Text("🔊 Nghe") }
+    }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val pad = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
             OutlinedButton(prev, Modifier.defaultMinSize(40.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("‹") }
             Button({ mark(false) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad,
@@ -420,7 +427,6 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))) { Text("✓ Đã thuộc", textAlign = TextAlign.Center) }
             OutlinedButton(next, Modifier.defaultMinSize(40.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("›") }
         }
-        if (!flipped) TextButton({ speech.say(if (view == "example" && w.example.isNotEmpty()) w.example else w.word) }) { Text("🔊 Nghe") }
     }
 }
 
