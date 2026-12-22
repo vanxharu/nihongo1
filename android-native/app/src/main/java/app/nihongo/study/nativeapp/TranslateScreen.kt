@@ -51,7 +51,10 @@ data class Sentence(val ja: String, val vi: String, val wordId: String? = null, 
     val key get() = wordId ?: "ai:$ja"
 }
 
-/** Web's src/utils/dailyReview.ts: sentence SRS kept in the profile's sentenceSrs, at most 500 records. */
+/**
+ * Web's src/utils/dailyReview.ts: sentence SRS, at most 500 records.
+ * shortcut: kept on this device; /api/user/profile does not store sentenceSrs yet (the web loses it on reload). Move to the profile once the server keeps it.
+ */
 object SentenceSrs {
     const val PASS = 70
     private const val MAX = 500
@@ -101,7 +104,8 @@ fun TranslateScreen(modifier: Modifier) {
     var topic by rememberSaveable { mutableStateOf(prefs(context).getString("topic", "")!!) }
     var deck by remember { mutableStateOf<List<Word>>(emptyList()) }
     LaunchedEffect(Unit) { deck = Words.load(context, "words.json") }
-    val map = profile.map("sentenceSrs")
+    var map by remember { mutableStateOf(runCatching { Json.parseToJsonElement(prefs(context).getString("srs", "{}")!!).obj() }.getOrNull() ?: JsonObject(emptyMap())) }
+    val record = { s: Sentence, score: Int -> map = SentenceSrs.record(map, s, score, level); prefs(context).edit().putString("srs", map.toString()).apply() }
     // The queue is fixed per deck/level so grading does not reshuffle the sentence being worked on.
     val queue = remember(deck, level) { SentenceSrs.queue(deck, map, level) }
     var pos by remember(queue) { mutableIntStateOf(0) }
@@ -144,7 +148,7 @@ fun TranslateScreen(modifier: Modifier) {
             runCatching { Json.parseToJsonElement(api.post("/api/ai/translate-grade", body.toString())).obj()!! }
                 .onSuccess { g ->
                     grade = g
-                    profile.setField("sentenceSrs", SentenceSrs.record(map, s, g.int("score") ?: 0, level))
+                    record(s, g.int("score") ?: 0)
                     profile.useFree("translate"); locked = profile.freeLocked("translate")
                 }
                 .onFailure { error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "AI đang bận, thử lại sau." }
@@ -190,7 +194,7 @@ fun TranslateScreen(modifier: Modifier) {
                             Text(if (busy == "grade") "Đang chấm…" else "Chấm điểm")
                         }
                         // Showing the answer counts as a miss: the sentence comes back tomorrow, without spending an AI use.
-                        OutlinedButton({ revealed = true; profile.setField("sentenceSrs", SentenceSrs.record(map, s, 0, level)) }) { Text("Xem đáp án") }
+                        OutlinedButton({ revealed = true; record(s, 0) }) { Text("Xem đáp án") }
                         TextButton(::next) { Text("Bỏ qua") }
                     }
                 } else {

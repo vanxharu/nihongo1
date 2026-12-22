@@ -39,8 +39,7 @@ val SECTIONS = listOf(
     AppSection("community", "Cộng đồng", "/cong-dong", null),
     AppSection("achievements", "Thành tích", "/thanh-tich") { AchievementsScreen(it) },
     AppSection("leaderboard", "Xếp hạng", "/xep-hang") { LeaderboardScreen(it) },
-    AppSection("profile", "Tài khoản", "/tai-khoan", null),
-    AppSection("settings", "Cài đặt", "/cai-dat", null),
+    AppSection("profile", "Tài khoản · Cài đặt", "/tai-khoan") { AccountScreen(it) },
     AppSection("upgrade", "Nâng cấp VIP · Nạp tiền", "/nang-cap") { VipScreen(it) },
 )
 

@@ -44,6 +44,19 @@ class Session(context: Context) {
 
     fun signOut() = prefs.edit().clear().apply()
 
+    /** Checks the current password (like the web's reauthenticate), then sets the new one and keeps the new tokens. */
+    suspend fun changePassword(email: String, old: String, new: String) = withContext(Dispatchers.IO) {
+        if (new.length < 6) throw AuthException("Mật khẩu mới cần ít nhất 6 ký tự.")
+        val key = BuildConfig.FIREBASE_KEY
+        val r = post("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$key",
+            buildJsonObject { put("email", email); put("password", old); put("returnSecureToken", true) }.toString(), json = true)
+        val token = r["idToken"]?.jsonPrimitive?.content ?: throw AuthException("Mật khẩu hiện tại không đúng.")
+        val u = post("https://identitytoolkit.googleapis.com/v1/accounts:update?key=$key",
+            buildJsonObject { put("idToken", token); put("password", new); put("returnSecureToken", true) }.toString(), json = true)
+        val fresh = u["idToken"]?.jsonPrimitive?.content ?: throw AuthException("Không đổi được mật khẩu, thử lại sau.")
+        save(fresh, u["refreshToken"]!!.jsonPrimitive.content, u["expiresIn"]?.jsonPrimitive?.content)
+    }
+
     /** A valid ID token for `Authorization: Bearer`, refreshed when it is about to expire. */
     suspend fun idToken(): String = withContext(Dispatchers.IO) {
         val refresh = prefs.getString("refresh", null) ?: throw AuthException("Chưa đăng nhập.")

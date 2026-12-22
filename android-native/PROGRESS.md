@@ -15,7 +15,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Chợ | `/cho` | ⬜ | |
 | Shadowing | `/shadowing` | ⬜ | |
 | Nghe chép | `/nghe-chep` | ✅ | 95 lessons, words/blanks precomputed by export-data.ts (server kuromoji + web chunkTokens), recordings or voice files, romaji typing, hint/reveal, EXP once a day, exam question; free 10/day |
-| Luyện dịch | `/luyen-dich` | 🟡 | N5–N3 example sentences + AI topic sentences, AI grading, sentenceSrs, free 10/day; N2/N1/Công sở decks and history list todo |
+| Luyện dịch | `/luyen-dich` | 🟡 | N5–N3 example sentences + AI topic sentences, AI grading, sentence SRS (on device: the server drops sentenceSrs), free 10/day; N2/N1/Công sở decks and history list todo |
 | Kính ngữ | `/kinh-ngu` | 🟡 | deck (SRS), theory, verb table, situations, furigana, Vi toggle; AI assistant + VIP limit todo |
 | JLPT | `/jlpt` | 🟡 | library (bundled + /api/custom-exams), practice / timed test, audio, images, results → dailyTestResults + EXP; SRS of wrong answers, PDF booklet, AI exam builder todo |
 | Đọc hiểu | `/doc-hieu` | ⬜ | |
@@ -27,8 +27,8 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Từ điển | `/tu-dien` | ✅ | AI lookup (`/api/reading/lookup-word`), history, save to Sổ tay |
 | Luyện viết | `/luyen-viet` | ⬜ | |
 | Sách | `/sach` | ⬜ | |
-| Tài khoản | `/tai-khoan` | ⬜ | |
-| Cài đặt | `/cai-dat` | ⬜ | |
+| Tài khoản | `/tai-khoan` | ✅ | with Cài đặt (one page on the web): name, avatar, goal, mail/notification switches, password change (Firebase REST), reset progress; Google photo avatar, sound switch todo |
+| Cài đặt | `/cai-dat` | ✅ | same screen as Tài khoản |
 | Nâng cấp / Nạp tiền | `/nang-cap`, `/nap-tien` | ✅ | one screen: wallet, coupon/gift code, plans (sale/coupon price), buy with wallet, VietQR transfer for VIP or Yên packs, live status, history; referral discount shown only at payment, custom transfer amount todo |
 | Admin | `/admin` | ⬜ | |
 | Hồ sơ học (XP, streak, status) | `/api/user/sync`, `/api/user/profile` | ✅ | `Profile.kt`, same fields as the web |
