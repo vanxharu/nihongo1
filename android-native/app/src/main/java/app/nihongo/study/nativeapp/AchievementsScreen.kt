@@ -337,8 +337,8 @@ internal fun ProgressRing(percent: Int, color: Color, size: androidx.compose.ui.
 
 /** Web studyCalendar: the last [length] VN days, oldest first. */
 internal fun studyCalendar(days: Set<String>, today: String, length: Int): List<Pair<String, Boolean>> {
-    val d0 = java.time.LocalDate.parse(today)
-    return (0 until length).map { i -> d0.minusDays((length - 1 - i).toLong()).toString().let { it to (it in days) } }
+    val d0 = Profile.epochDay(today)
+    return (0 until length).map { i -> Profile.fromEpochDay(d0 - (length - 1 - i)).let { it to (it in days) } }
 }
 
 /** Web ProgressDashboard part="rhythm": "Nhịp học", 28 / 91 days, columns of weeks from Monday. */
@@ -346,7 +346,7 @@ internal fun studyCalendar(days: Set<String>, today: String, length: Int): List<
 internal fun StudyRhythm(profile: Profile) {
     var range by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(91) }
     val cal = studyCalendar(profile.list("studyDays").mapNotNull { (it as? JsonPrimitive)?.content }.toSet(), Profile.vnDate(), range)
-    val pad = (java.time.LocalDate.parse(cal.first().first).dayOfWeek.value - 1) // Monday = 0
+    val pad = Profile.mondayIndex(cal.first().first)
     val cells: List<Pair<String, Boolean>?> = List(pad) { null } + cal
     Card {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {

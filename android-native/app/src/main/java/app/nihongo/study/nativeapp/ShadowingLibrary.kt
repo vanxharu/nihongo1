@@ -89,7 +89,7 @@ internal fun parseVideoId(input: String): String? {
 internal fun fmtDuration(sec: Double): String { val s = sec.toInt(); return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
 
 private fun isNew(createdAt: String): Boolean = runCatching {
-    val t = java.time.Instant.parse(createdAt).toEpochMilli(); val now = System.currentTimeMillis()
+    val t = Srs.parseIso(createdAt)!!; val now = System.currentTimeMillis()
     now - t < 14 * 86_400_000L && now >= t
 }.getOrDefault(false)
 

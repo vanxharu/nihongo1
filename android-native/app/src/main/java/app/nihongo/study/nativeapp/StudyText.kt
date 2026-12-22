@@ -28,7 +28,9 @@ private val MarkSoft = Color(0xFFFEF3C7)
 @Composable
 fun rememberSpans(text: String, context: String = ""): List<Span>? {
     val c = LocalContext.current; val api = LocalApi.current
-    return produceState<List<Span>?>(null, text, context) { if (text.isNotBlank()) value = runCatching { JaStudy.spans(c, api, text, context) }.getOrNull() }.value
+    var spans by remember(text, context) { mutableStateOf<List<Span>?>(null) }
+    LaunchedEffect(text, context) { if (text.isNotBlank()) spans = runCatching { JaStudy.spans(c, api, text, context) }.getOrNull() }
+    return spans
 }
 
 /** web SenseMeaning: the meaning, with a homograph resolved from its sentence. */
@@ -37,8 +39,9 @@ fun SenseMeaning(word: String, meaning: String, sentence: String): AnnotatedStri
     val alts = JaWords.unresolvedAlts(meaning)
     val api = LocalApi.current
     var round by remember { mutableIntStateOf(0) }
-    val got by produceState<String?>("…", word, sentence, meaning, round) {
-        value = if (alts == null || sentence.isBlank()) null else runCatching { alts[JaStudy.sense(api, word, sentence, alts)] }.getOrNull()
+    var got by remember(word, sentence, meaning, round) { mutableStateOf<String?>("…") }
+    LaunchedEffect(word, sentence, meaning, round) {
+        got = if (alts == null || sentence.isBlank()) null else runCatching { alts[JaStudy.sense(api, word, sentence, alts)] }.getOrNull()
     }
     return buildAnnotatedString {
         when {
@@ -54,7 +57,8 @@ fun SenseMeaning(word: String, meaning: String, sentence: String): AnnotatedStri
 @Composable
 fun TappableJa(text: String, highlight: Boolean = false, marks: List<String> = emptyList(), fontSize: TextUnit = 16.sp, lineHeight: TextUnit = 26.sp, fontWeight: FontWeight? = null) {
     val c = LocalContext.current
-    val ctx by produceState("", text) { value = runCatching { JaStudy.sentences(c, text)?.joinToString(" ") { it.vi } }.getOrNull().orEmpty() }
+    var ctx by remember(text) { mutableStateOf("") }
+    LaunchedEffect(text) { ctx = runCatching { JaStudy.sentences(c, text)?.joinToString(" ") { it.vi } }.getOrNull().orEmpty() }
     val spans = rememberSpans(text, ctx)
     var sel by remember { mutableStateOf<Hit?>(null) }
     val ranges = marks.filter { it.isNotEmpty() }.mapNotNull { m -> text.indexOf(m).takeIf { it >= 0 }?.let { it until it + m.length } }
@@ -107,7 +111,8 @@ fun ReadingHelper(qid: String, passage: String, revealed: Boolean) {
     var open by remember(passage) { mutableStateOf(false) }
     var sent by remember(passage) { mutableStateOf<Int?>(null) }
     val c = LocalContext.current
-    val data by produceState<List<JaStudy.Sentence>?>(null, passage) { value = runCatching { JaStudy.sentences(c, passage) }.getOrNull() }
+    var data by remember(passage) { mutableStateOf<List<JaStudy.Sentence>?>(null) }
+    LaunchedEffect(passage) { data = runCatching { JaStudy.sentences(c, passage) }.getOrNull() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (open) "Ẩn trợ giúp bài đọc" else "Học từ vựng & dịch bài đọc", fontSize = 12.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Poko.cream).border(1.dp, Poko.line, RoundedCornerShape(8.dp)).clickable { open = !open }.padding(12.dp, 8.dp))
@@ -141,7 +146,9 @@ fun ReadingHelper(qid: String, passage: String, revealed: Boolean) {
 @Composable
 fun passageMarks(passage: String, qid: String, revealed: Boolean): List<String> {
     val c = LocalContext.current
-    return produceState(emptyList<String>(), passage, qid, revealed) {
-        value = if (!revealed) emptyList() else runCatching { JaStudy.sentences(c, passage)?.filter { qid in it.forIds }?.map { it.ja } }.getOrNull().orEmpty()
-    }.value
+    var marks by remember(passage, qid, revealed) { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(passage, qid, revealed) {
+        if (revealed) marks = runCatching { JaStudy.sentences(c, passage)?.filter { qid in it.forIds }?.map { it.ja } }.getOrNull().orEmpty()
+    }
+    return marks
 }

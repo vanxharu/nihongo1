@@ -354,3 +354,13 @@ class PasswordMeterTest {
         assertEquals(listOf(0, 1, 1, 2, 4), listOf("", "abc", "abcdefghij", "Abcdef1", "Abcdefgh1!").map(::pwLevel))
     }
 }
+
+class DayMathTest {
+    @org.junit.Test fun epochDaysAndWeekdays() {
+        org.junit.Assert.assertEquals(0L, Profile.epochDay("1970-01-01"))
+        org.junit.Assert.assertEquals("2024-02-29", Profile.fromEpochDay(Profile.epochDay("2024-03-01") - 1))
+        org.junit.Assert.assertEquals(0, Profile.mondayIndex("2026-12-21")) // a Monday
+        org.junit.Assert.assertEquals(6, Profile.mondayIndex("2026-12-27"))
+        org.junit.Assert.assertEquals(listOf("2026-12-30" to false, "2026-12-31" to true, "2027-01-01" to true), studyCalendar(setOf("2026-12-31", "2027-01-01"), "2027-01-01", 3))
+    }
+}

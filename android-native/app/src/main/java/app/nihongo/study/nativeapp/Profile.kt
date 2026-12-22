@@ -211,11 +211,17 @@ class Profile(context: Context, private val api: Api) {
         fun answerXp(level: Int, inRow: Int = 1) = minOf(20, 10 + 2 * (maxOf(0, level - 1) / 5)) + if (inRow > 0 && inRow % 5 == 0) 5 else 0
         /** Web computeStreak: days in a row ending today (or yesterday when today has nothing yet). */
         fun computeStreak(days: Set<String>, today: String): Int {
-            var d = java.time.LocalDate.parse(today).let { if (today in days) it else it.minusDays(1) }
+            var d = epochDay(today).let { if (today in days) it else it - 1 }
             var n = 0
-            while (d.toString() in days) { n++; d = d.minusDays(1) }
+            while (fromEpochDay(d) in days) { n++; d-- }
             return n
         }
+        // java.time needs API 26 (minSdk is 24): yyyy-MM-dd ⇄ days since 1970-01-01, in UTC so no DST shifts.
+        private fun utcDay() = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        fun epochDay(ymd: String): Long = utcDay().parse(ymd)!!.time / 86_400_000L
+        fun fromEpochDay(n: Long): String = utcDay().format(Date(n * 86_400_000L))
+        /** Monday = 0 … Sunday = 6 (1970-01-01 was a Thursday). */
+        fun mondayIndex(ymd: String): Int = (((epochDay(ymd) + 3) % 7 + 7) % 7).toInt()
         fun vnDate(date: Date = Date()): String = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             .apply { timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh") }.format(date)
     }

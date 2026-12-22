@@ -61,8 +61,7 @@ internal object Daily {
     fun sentences(deck: List<Word>, ymd: String, n: Int): List<Sentence> {
         val pool = deck.filter { it.example.isNotEmpty() && it.exampleVi.isNotEmpty() && it.example != it.word }
         if (pool.isEmpty()) return emptyList()
-        val (y, m, d) = ymd.split("-").map { it.toInt() }
-        val days = java.time.LocalDate.of(y, m, d).toEpochDay()
+        val days = Profile.epochDay(ymd)
         val start = ((days * 7) % pool.size).toInt()
         return (0 until minOf(n, pool.size)).map { i -> pool[(start + i * 13) % pool.size] }
             .map { Sentence(it.example, it.exampleVi, it.id, hints = listOf(Triple(it.word, it.reading, it.meaning))) }
