@@ -103,6 +103,15 @@ final class Prefs {
         return out;
     }
 
+    /** When the reminder in this slot last went off (epoch ms), so a restart does not repeat or lose it. */
+    static long lastReminder(Context c, int slot) {
+        return p(c).getLong("lastReminder" + slot, 0);
+    }
+
+    static void setLastReminder(Context c, int slot, long at) {
+        p(c).edit().putLong("lastReminder" + slot, at).apply();
+    }
+
     static String formatTime(int minutesOfDay) {
         return String.format(Locale.ROOT, "%02d:%02d", minutesOfDay / 60, minutesOfDay % 60);
     }

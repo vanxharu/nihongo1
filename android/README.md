@@ -18,7 +18,7 @@ APKs signed with the same key. Without the secrets the workflow signs with a thr
 (the app then shows a URL bar and cannot update an installed copy).
 
 ## New version
-Bump `appVersionCode` (and `appVersionName`) in `twa-manifest.json` only when the Android shell itself
+Bump `appVersionCode` (and `appVersion`) in `twa-manifest.json` only when the Android shell itself
 changes (icon, name, colours); web changes need no new APK.
 
 ## Native additions (`overlay/`)

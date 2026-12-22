@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { TANGO_N5_VOCABULARY } from '../../src/data/tangoN5Vocab';
 import { TANGO_N4_VOCABULARY } from '../../src/data/tangoN4Vocab';
 import { TANGO_N3_VOCABULARY } from '../../src/data/tangoN3Vocab';
+import { EXAMPLE_FURIGANA } from '../../src/data/exampleFurigana';
 import { getSentenceFuriganaParts, alignWordFurigana } from '../../src/utils/japaneseUtils';
 import ILLUSTRATIONS from '../../src/data/vocabularyIllustrations.json';
 
@@ -43,7 +44,9 @@ for (const v of all) {
   let ex = clean(v.exampleSentence), exVi = clean(v.exampleTranslation);
   if (ex.length > 60) { ex = ''; exVi = ''; }
   const wordRuby = reading && reading !== word ? ruby(alignWordFurigana(word, reading)) : [word];
-  let exFuri = ex ? ruby(getSentenceFuriganaParts(ex, { kanji: v.kanji, hiragana: v.hiragana }, all)) : [];
+  // The hand-checked readings are keyed by the raw sentence (line breaks and all).
+  const marked = clean(EXAMPLE_FURIGANA[v.exampleSentence]) || ex;
+  let exFuri = ex ? ruby(getSentenceFuriganaParts(marked, { kanji: v.kanji, hiragana: v.hiragana }, all)) : [];
   if (plain(exFuri) !== ex) exFuri = ex ? [ex] : []; // never show furigana that does not match the sentence
   const src = imageById.get(v.id) ?? '';
   const img = src && fs.existsSync(`${root}public/vocabulary-illustrations/${src}`) ? 1 : 0;

@@ -83,7 +83,7 @@ jobs:
           "$BT/apksigner" sign --ks nihongo-release.jks --ks-key-alias nihongo \
             --ks-pass env:BUBBLEWRAP_KEYSTORE_PASSWORD --key-pass env:BUBBLEWRAP_KEY_PASSWORD \
             --out app-release-signed.apk app-release-aligned.apk
-          VERSION=$(node -p "require('./twa-manifest.json').appVersionName")
+          VERSION=$(node -p "require('./twa-manifest.json').appVersion")
           mkdir -p ../out
           cp app-release-signed.apk "../out/NihonGo-${VERSION}-${{ steps.key.outputs.kind }}.apk"
       - name: Verify APK signature
