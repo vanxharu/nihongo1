@@ -159,3 +159,9 @@ class VipAmountTest {
         org.junit.Assert.assertFalse(validVipAmount(10_001_000, 99_000))
     }
 }
+
+class AnalysisKeyTest {
+    // Same as node: createHash('sha256').update('vocab\n学生').digest('hex').slice(0, 40)
+    @org.junit.Test fun matchesServer() = org.junit.Assert.assertEquals(KEY, analysisKey("vocab", " 学生 "))
+    private companion object { const val KEY = "65278e6b0279533e51a990fd46fd21a42b84066c" }
+}

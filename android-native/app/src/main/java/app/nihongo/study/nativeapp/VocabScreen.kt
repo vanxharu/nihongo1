@@ -157,14 +157,20 @@ private fun WordPager(list: List<Word>, start: Int, speech: Speech, modifier: Mo
                     .clip(RoundedCornerShape(24.dp)).background(Poko.card))
             RubyText(w.wordRuby, size = 40.sp, bold = true, modifier = Modifier.padding(top = 16.dp))
             Text(w.meaning, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
-            TextButton(onClick = { speech.sayWord(w, false) }) { Text("🔊 Nghe từ") }
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { speech.sayWord(w, false) }) { Text("🔊 Nghe từ") }
+                AiAnalyzeButton("vocab", w.word, "${w.reading.ifEmpty { w.word }} — ${w.meaning}")
+            }
             MarkButtons(w, pager)
             if (w.exampleRuby.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 8.dp)
                 .background(Poko.card, RoundedCornerShape(18.dp)).padding(16.dp)) {
                 Column {
                     RubyText(w.exampleRuby, size = 17.sp, rubyColor = Poko.muted)
                     if (w.exampleVi.isNotEmpty()) Text(w.exampleVi, color = Poko.muted, modifier = Modifier.padding(top = 6.dp))
-                    TextButton(onClick = { speech.sayWord(w, true) }) { Text("🔊 Nghe câu") }
+                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { speech.sayWord(w, true) }) { Text("🔊 Nghe câu") }
+                        AiAnalyzeButton("sentence", w.example, w.exampleVi)
+                    }
                     if (w.credit.isNotEmpty()) Text(w.credit, color = Poko.muted, fontSize = 11.sp)
                 }
             }

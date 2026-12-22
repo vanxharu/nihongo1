@@ -125,7 +125,10 @@ internal fun GrammarDetail(g: Grammar, ai: JsonObject?, modifier: Modifier, onPr
     val ja = TextStyle(localeList = JaLocale)
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("${g.level} · Bài ${g.lesson}", color = Poko.brandDeep, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Text(g.structure, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, style = ja)
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(g.structure, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, style = ja, modifier = Modifier.weight(1f, fill = false))
+            AiAnalyzeButton("grammar", g.structure, "${g.meaning}${if (g.level.isNotEmpty()) " (${g.level})" else ""}")
+        }
         Text(g.meaning, fontSize = 17.sp)
         onPractice?.let { androidx.compose.material3.Button(it, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("✍️ Luyện tập mẫu này", fontWeight = FontWeight.Bold) } }
         val overview = ai.str("overview")

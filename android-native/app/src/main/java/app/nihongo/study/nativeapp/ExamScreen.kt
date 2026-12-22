@@ -255,6 +255,7 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
             q.imageUrl?.let { AsyncImage(BuildConfig.SITE + it, null, contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(12.dp))) }
             if (q.passage.isNotEmpty()) Text(q.passage, fontSize = 16.sp, lineHeight = 26.sp, style = TextStyle(localeList = JaLocale),
                 modifier = Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(14.dp)).padding(14.dp))
+            if (q.passage.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { AiAnalyzeButton("reading", q.passage) }
             Text(formatQuestion(q.question), fontSize = 18.sp, lineHeight = 28.sp, style = TextStyle(localeList = JaLocale))
             if (q.hint.isNotEmpty()) Text(q.hint, color = Poko.muted, fontSize = 13.sp)
             q.options.forEachIndexed { i, opt ->
@@ -273,6 +274,11 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
             if (reveal) Section(if (chosen == q.correct) "✓ Chính xác" else "✗ Đáp án: ${q.correct + 1}") {
                 if (q.explanation.isNotEmpty()) Text(q.explanation, fontSize = 14.sp, lineHeight = 21.sp)
                 q.optionExplanations.forEachIndexed { i, e -> if (e.isNotEmpty()) Text("${i + 1}. $e", fontSize = 13.sp, color = Poko.muted) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Phân tích bằng AI", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    AiAnalyzeButton("question", (listOf(q.audioScript, q.question) + q.options.mapIndexed { k, o -> "${k + 1}. $o" }).filter { it.isNotEmpty() }.joinToString("\n").take(3000),
+                        "Đáp án đúng: ${q.correct + 1}")
+                }
                 if (q.section == "choukai" && q.audioScript.isNotEmpty()) Text(q.audioScript, fontSize = 14.sp, style = TextStyle(localeList = JaLocale), color = Poko.muted)
             }
         }
