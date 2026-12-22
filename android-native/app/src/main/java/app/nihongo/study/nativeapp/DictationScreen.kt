@@ -92,18 +92,21 @@ class ClipPlayer(private val speech: Speech) {
     private val main = Handler(Looper.getMainLooper())
     private var current: MediaPlayer? = null
     private var done: (() -> Unit)? = null
+    private var want: Triple<Pair<Double, Double>?, Float, String> = Triple(null, 1f, "")
 
     fun play(url: String?, slice: Pair<Double, Double>?, rate: Float, text: String, onEnd: () -> Unit) {
         stop()
         if (url == null) { speech.say(text); onEnd(); return }
         done = onEnd
+        // The listeners below belong to the file's first play: they read the latest request from here.
+        want = Triple(slice, rate, text)
         val full = BuildConfig.SITE + url
         val p = players.getOrPut(full) {
             MediaPlayer().apply {
                 setAudioAttributes(AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 setDataSource(full)
-                setOnPreparedListener { ready += full; if (current === this) start(this, slice, rate) }
-                setOnErrorListener { _, _, _ -> players.remove(full); release(); if (current === this) { current = null; speech.say(text); finish() }; true }
+                setOnPreparedListener { ready += full; if (current === this) start(this, want.first, want.second) }
+                setOnErrorListener { _, _, _ -> players.remove(full); ready -= full; release(); if (current === this) { current = null; speech.say(want.third); finish() }; true }
                 setOnCompletionListener { if (current === this) finish() }
                 prepareAsync()
             }

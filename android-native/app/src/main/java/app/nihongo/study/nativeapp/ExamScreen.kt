@@ -183,7 +183,7 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
         profile.setField("dailyTestResults", JsonArray(profile.list("dailyTestResults") + record))
     }
 
-    if (timed) LaunchedEffect(submitted) { while (!submitted && left > 0) { delay(1000); left-- }; if (left <= 0L) submit() }
+    if (timed) LaunchedEffect(submitted) { while (!submitted && left > 0) { delay(1000); left-- }; if (left <= 0L) { submit(); index = qs.size } }
 
     if (submitted && index >= qs.size) { Results(exam, qs, answers, modifier, onReview = { index = 0 }, onExit = onExit); return }
     val q = qs.getOrNull(index) ?: run { index = 0; return }
@@ -265,6 +265,8 @@ private fun AudioBar(q: ExamQ) {
                     setDataSource(BuildConfig.SITE + url)
                     setOnPreparedListener { it.start(); playing = true }
                     setOnCompletionListener { playing = false }
+                    // Bad link or no network: drop the player so the next tap tries again instead of doing nothing.
+                    setOnErrorListener { mp, _, _ -> mp.release(); player = null; playing = false; true }
                     prepareAsync()
                 }
                 playing -> { p.pause(); playing = false }
