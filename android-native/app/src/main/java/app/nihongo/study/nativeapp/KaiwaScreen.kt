@@ -77,6 +77,8 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
     var error by remember { mutableStateOf<String?>(null) }
     var showVi by rememberSaveable { mutableStateOf(false) }
     var showVocab by remember { mutableStateOf(false) }
+    // Web: each bubble has its own "Xem bản dịch Việt" besides the global switch.
+    val shown = remember(topicId, level, charId) { androidx.compose.runtime.mutableStateListOf<Int>() }
     val list = rememberLazyListState()
     LaunchedEffect(messages.size) { list.animateScrollToItem(messages.size) }
 
@@ -112,7 +114,8 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
         }
         Row(Modifier.padding(horizontal = 8.dp)) {
             TextButton({ showVocab = !showVocab }) { Text(if (showVocab) "Ẩn từ vựng" else "Từ vựng tình huống") }
-            TextButton({ showVi = !showVi }) { Text(if (showVi) "Ẩn dịch" else "Hiện dịch") }
+            TextButton({ showVi = !showVi; shown.clear() }) { Text(if (showVi) "Ẩn dịch" else "Hiện tất cả dịch") }
+            TextButton({ messages = listOf(kmsg("bot", opening.str("text"), opening.str("romaji"), opening.str("vi"))); hints = opening.strs("hints"); error = null; shown.clear() }) { Text("Trò chuyện lại") }
         }
         if (showVocab) Column(Modifier.padding(horizontal = 16.dp)) {
             topic["vocabList"].arr().mapNotNull { it.obj() }.forEach { v ->
@@ -121,7 +124,7 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
             }
         }
         LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(messages) { m ->
+            items(messages.size) { i -> val m = messages[i]
                 val mine = m.str("sender") == "user"
                 Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
                     Column(Modifier.widthIn(max = 320.dp).background(if (mine) Poko.brand.copy(alpha = 0.15f) else Poko.card, RoundedCornerShape(16.dp))
@@ -131,14 +134,17 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
                             Text(if (character.str("avatar") == "🐧") " ${character.str("name")}" else "${character.str("avatar")} ${character.str("name")}", color = Poko.brandDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                         Text(m.str("text"), fontSize = 16.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale))
                         if (!mine && m.str("romaji").isNotEmpty()) Text(m.str("romaji"), color = Poko.muted, fontSize = 12.sp)
-                        if (!mine && showVi && m.str("vi").isNotEmpty()) Text(m.str("vi"), color = Poko.muted, fontSize = 13.sp)
+                        if (!mine && (showVi || i in shown) && m.str("vi").isNotEmpty()) Text(m.str("vi"), color = Poko.muted, fontSize = 13.sp)
+                        if (!mine && !showVi && m.str("vi").isNotEmpty()) Text(if (i in shown) "🙈 Ẩn dịch câu này" else "Xem bản dịch Việt", color = Poko.info, fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { if (i in shown) shown.remove(i) else shown.add(i) }.padding(top = 6.dp, bottom = 2.dp))
                         if (!mine && m.str("correction").isNotEmpty()) Text("Sửa lỗi: " + m.str("correction"), color = Poko.brandDeep, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
-            if (busy) item { Text("${character.str("name")} đang trả lời…", color = Poko.muted, fontSize = 13.sp) }
+            if (busy) item { Text("Đối tác đang gõ câu trả lời...", color = Poko.muted, fontSize = 13.sp) }
         }
         error?.let { Text(it, color = Poko.brandDeep, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
+        if (hints.isNotEmpty()) Text("Gợi ý phản xạ nhanh:", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
         LazyRow(contentPadding = PaddingValues(16.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(hints) { h -> AssistChip({ send(h.substringBefore(" (").trim()) }, { Text(h, style = TextStyle(localeList = JaLocale)) }) }
         }
