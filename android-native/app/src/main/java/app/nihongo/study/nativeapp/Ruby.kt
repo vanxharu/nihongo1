@@ -7,6 +7,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -49,6 +51,8 @@ fun RubyText(
     rubyColor: Color = Poko.brandDeep,
     bold: Boolean = false,
     furigana: Boolean = true,
+    progress: Float? = null,
+    litColor: Color = Poko.accent,
 ) {
     val cells = remember(parts) {
         parts.flatMap { p -> if (p.reading == null) cellsOf(p.base).map { Ruby(it, null) } else listOf(p) }
@@ -59,10 +63,17 @@ fun RubyText(
     // Lines without any reading take no room for furigana.
     val showRuby = furigana && cells.any { it.reading != null }
     FlowRow(modifier) {
-        for (c in cells) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Karaoke (web KaraokeCaption, estimated timing): each cell weighs its reading's length; cells already sung take litColor.
+        val weights = cells.map { maxOf(1, (it.reading ?: it.base).length) }
+        val total = weights.sum().toFloat()
+        var acc = 0
+        for ((i, c) in cells.withIndex()) {
+            val from = acc / total; acc += weights[i]
+            val lit = progress != null && progress >= acc / total
+            val current = progress != null && !lit && progress >= from
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = if (current) Modifier.offset(y = (-2).dp) else Modifier) {
                 if (showRuby) Text(c.reading ?: "", style = top, maxLines = 1)
-                Text(c.base, style = base)
+                Text(c.base, style = if (lit || current) base.copy(color = litColor) else base)
             }
         }
     }

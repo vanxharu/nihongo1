@@ -209,7 +209,7 @@ class ScreensTest {
 
     @Test fun shadowingCues() {
         val cues = parseCues(Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText())).take(12)
-        paparazzi.snapshot { App { CueList(cues, cues[2].start + 0.1, "Bài 01 · 2025", Modifier, {}, {}) } }
+        paparazzi.snapshot { App { CueList(cues, cues[2].start + (cues[2].end - cues[2].start) * 0.5, "Bài 01 · 2025", Modifier, {}, {}) } }
     }
 
     @Test fun kaiwa() {

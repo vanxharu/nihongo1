@@ -258,7 +258,8 @@ internal fun CueList(cues: List<Cue>?, time: Double, title: String, modifier: Mo
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Poko.brand.copy(alpha = 0.14f) else Poko.card)
                         // Web: tapping the playing line opens its meaning and analysis; other lines jump there.
                         .clickable { if (on && onInsight != null) onInsight(c) else onSeek(c) }.padding(12.dp)) {
-                        RubyText(c.parts, size = if (on) 20.sp else 16.sp, bold = on, furigana = furi)
+                        RubyText(c.parts, size = if (on) 20.sp else 16.sp, bold = on, furigana = furi,
+                            progress = if (on && c.end > c.start) ((time - c.start) / (c.end - c.start)).toFloat().coerceIn(0f, 1f) else null)
                         if (vi && c.translation.isNotEmpty()) Text(c.translation, color = Poko.muted, fontSize = 13.sp)
                         if (on) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                             Button({ onRepeat(c) }, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("🔁 Nghe lại câu") }
