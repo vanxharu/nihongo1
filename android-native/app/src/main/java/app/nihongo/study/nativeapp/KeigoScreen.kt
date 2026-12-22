@@ -1,5 +1,10 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.runtime.key
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +47,8 @@ private val Good get() = Poko.success
 private val Bad get() = Poko.error
 private val LocalFuri = compositionLocalOf<JsonObject?> { null }
 private val LocalShowVi = compositionLocalOf { true }
+/** Opens the assistant with a prepared question and the item being read as context (web useAskKeigoAi). */
+private val LocalKeigoAsk = compositionLocalOf<(String, String?) -> Unit> { { _, _ -> } }
 
 @Composable
 fun KeigoScreen(modifier: Modifier) {
@@ -51,6 +58,9 @@ fun KeigoScreen(modifier: Modifier) {
     LaunchedEffect(Unit) { deck = Words.load(context, "data/keigo-deck.json") }
     val data = rememberData(null, "data/keigo.json") { it.obj() }
     var part by rememberSaveable { mutableStateOf("deck") }
+    var askDraft by rememberSaveable { mutableStateOf("") }
+    var askContext by rememberSaveable { mutableStateOf<String?>(null) }
+    var askKey by rememberSaveable { mutableStateOf(0) }
     var showVi by rememberSaveable { mutableStateOf(context.getSharedPreferences("ui", 0).getBoolean("keigo_show_vi", true)) }
 
     Column(modifier.fillMaxSize()) {
@@ -73,8 +83,10 @@ fun KeigoScreen(modifier: Modifier) {
             if (deck.isNotEmpty()) WordDeck(deck, deck.map { it.level }.distinct(), { it.substringBefore(':') }, speech, Modifier)
             return
         }
-        if (part == "ai") { KeigoAssistant(Modifier.weight(1f)); return }
-        data?.let { KeigoTheory(part, it, showVi) }
+        if (part == "ai") { key(askKey) { KeigoAssistant(Modifier.weight(1f), askDraft, askContext) }; return }
+        CompositionLocalProvider(LocalKeigoAsk provides { d, c -> askDraft = d; askContext = c; askKey++; part = "ai" }) {
+            data?.let { KeigoTheory(part, it, showVi) }
+        }
     }
 }
 
@@ -97,6 +109,7 @@ internal fun KeigoTheory(part: String, d: JsonObject, showVi: Boolean) {
                         items(d["tips"].arr().mapNotNull { it.obj() }) { t ->
                             Section(t.str("title")) { R(t.str("body")); Examples(t["examples"]) }
                         }
+                        item { Text("Các cặp dễ nhầm", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 4.dp)) }
                         items(d["confusions"].arr().mapNotNull { it.obj() }) { c -> Confusion(c) }
                     }
                     "loai" -> items(d["types"].arr().mapNotNull { it.obj() }) { t ->
@@ -118,8 +131,29 @@ internal fun KeigoTheory(part: String, d: JsonObject, showVi: Boolean) {
                         items(list) { s -> Situation(s, d["lineVi"].obj()) }
                     }
                 }
+                item { Credits(d["source"].obj()) }
             }
         }
+}
+
+/** Source line of the web's Credits footer (文化庁「敬語の指針」, PDF gốc, terms). */
+@Composable
+private fun Credits(src: JsonObject?) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(src.str("credit"), color = Poko.muted, fontSize = 11.sp, lineHeight = 18.sp, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
+        Text("Nguồn: ${src.str("publisher")} · PDF gốc ↗", color = Poko.muted, fontSize = 11.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+            modifier = Modifier.clickable { runCatching { uri.openUri(src.str("url")) } })
+        Text("Điều khoản: 文部科学省ウェブサイト利用規約 (tương thích CC BY 4.0). Một số câu ví dụ trên thẻ lấy từ Tatoeba (CC BY 2.0 FR, ghi số câu và tác giả ở từng thẻ). Nghĩa, bản dịch và giải thích tiếng Việt do app biên soạn.",
+            color = Poko.muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.clickable { runCatching { uri.openUri(src.str("terms")) } })
+    }
+}
+
+@Composable
+private fun AskButton(label: String, draft: String, context: String) {
+    val ask = LocalKeigoAsk.current
+    OutlinedButton({ ask(draft, context) }, shape = RoundedCornerShape(50), contentPadding = PaddingValues(10.dp, 2.dp),
+        modifier = Modifier.padding(top = 4.dp).height(30.dp)) { Text("✨ $label", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Poko.brandDeep) }
 }
 
 /** Text with the bundled keigo furigana (or {漢字|よみ} marks), like the web's <R>. */
@@ -151,15 +185,20 @@ private fun Confusion(c: JsonObject) {
     var open by rememberSaveable(c.str("id")) { mutableStateOf(false) }
     Card(onClick = { open = !open }) {
         val pair = c.strs("pair")
-        R(pair.joinToString("  vs  "), bold = true, size = 16)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { R(pair.joinToString("  vs  "), bold = true, size = 16) }
+            Text(c.str("ref"), color = Poko.muted, fontSize = 11.sp)
+            Text(if (open) " ▴" else " ▾", color = Poko.muted)
+        }
         if (open) {
             val who = c.strs("who")
             pair.forEachIndexed { i, p -> R("$p: ${who.getOrElse(i) { "" }}") }
-            R("Bẫy: ${c.str("trap")}", color = Bad)
-            R("Cách nhớ: ${c.str("fix")}", color = Good)
+            R("Vì sao dễ nhầm: ${c.str("trap")}")
+            R("Cách nhớ: ${c.str("fix")}", color = Poko.brandDeep)
             Examples(kotlinx.serialization.json.JsonArray(listOfNotNull(c["good"])), good = true)
             Examples(kotlinx.serialization.json.JsonArray(listOfNotNull(c["bad"])), good = false)
-            Text(c.str("ref"), color = Poko.muted, fontSize = 11.sp)
+            AskButton("Hỏi AI thêm ví dụ", "Cho tôi thêm 3 ví dụ phân biệt ${pair.getOrElse(0) { "" }} và ${pair.getOrElse(1) { "" }}, kèm giải thích ngắn.",
+                "${pair.getOrElse(0) { "" }} vs ${pair.getOrElse(1) { "" }}: ${c.strs("who").joinToString(" / ")}")
         }
     }
 }
@@ -200,6 +239,9 @@ private fun Situation(s: JsonObject, lineVi: JsonObject?) {
             if (s.str("bad").isNotEmpty()) { R("✗ " + s.str("bad"), color = Bad); Vi(lineVi.str(s.str("bad"))) }
             s.strs("good").forEach { R("✓ $it", color = Good); Vi(lineVi.str(it)) }
             R(s.str("explain"), color = Poko.muted, size = 14)
+            val bad = s.str("bad").let { if (it.isEmpty()) "" else "✗ $it\n" }
+            AskButton("Hỏi AI", "Giải thích tình huống này kỹ hơn và cho tôi thêm một tình huống tương tự để luyện.",
+                "${s.str("ref")} ${s.str("ja")}\n$bad✓ ${s.strs("good").joinToString(" / ")}")
         }
     }
 }

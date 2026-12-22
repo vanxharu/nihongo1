@@ -1,5 +1,7 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
@@ -53,11 +55,12 @@ private data class Turn(val role: String, val text: String, val error: Boolean =
 
 /** The web's KeigoAssistant: ask about keigo or paste a sentence to check (/api/keigo/assist). */
 @Composable
-internal fun KeigoAssistant(modifier: Modifier) {
+internal fun KeigoAssistant(modifier: Modifier, initialDraft: String = "", initialContext: String? = null) {
     val api = LocalApi.current
     val scope = rememberCoroutineScope()
     val turns = remember { mutableStateListOf<Turn>() }
-    var draft by remember { mutableStateOf("") }
+    var draft by remember { mutableStateOf(initialDraft) }
+    var context by remember { mutableStateOf(initialContext) }
     var busy by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val list = rememberLazyListState()
@@ -68,7 +71,10 @@ internal fun KeigoAssistant(modifier: Modifier) {
         val history = turns.filter { !it.error } + Turn("user", q)
         turns += Turn("user", q); draft = ""; busy = true
         job = scope.launch {
-            val body = JsonObject(mapOf("messages" to JsonArray(history.map { JsonObject(mapOf("role" to JsonPrimitive(it.role), "text" to JsonPrimitive(it.text))) })))
+            val body = JsonObject(buildMap {
+                put("messages", JsonArray(history.map { JsonObject(mapOf("role" to JsonPrimitive(it.role), "text" to JsonPrimitive(it.text))) }))
+                context?.let { put("context", JsonPrimitive(it)) }
+            })
             runCatching { Json.parseToJsonElement(api.post("/api/keigo/assist", body.toString())).obj().str("reply").ifEmpty { error("Trợ lý AI chưa trả lời được. Vui lòng thử lại.") } }
                 .onSuccess { turns += Turn("ai", it) }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; turns += Turn("ai", it.friendly("Trợ lý AI chưa trả lời được. Vui lòng thử lại."), error = true) }
@@ -77,14 +83,24 @@ internal fun KeigoAssistant(modifier: Modifier) {
     }
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(16.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Giải thích, sửa câu, đổi câu sang 敬語. AI có thể sai, nên đối chiếu với phần Lý thuyết.", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            if (turns.isNotEmpty()) TextButton({ job?.cancel(); turns.clear(); busy = false }) { Text("Xoá", color = Poko.muted) }
+            Column(Modifier.weight(1f)) {
+            Text("Trợ lý kính ngữ", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text("Giải thích, sửa câu, đổi câu sang 敬語. AI có thể sai, nên đối chiếu với phần Lý thuyết.", color = Poko.muted, fontSize = 12.sp)
+            }
+            if (turns.isNotEmpty()) TextButton({ job?.cancel(); turns.clear(); context = null; busy = false },
+                Modifier.semantics { contentDescription = "Xoá cuộc trò chuyện" }) { Text("🗑", color = Poko.muted) }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (turns.isEmpty()) {
                 item { Text("Hỏi bất cứ điều gì về kính ngữ, hoặc dán một câu để AI kiểm tra. Gợi ý:", color = Poko.muted, fontSize = 14.sp) }
                 QUICK.forEach { q -> item { OutlinedButton({ send(q) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text(q, Modifier.fillMaxWidth(), style = TextStyle(localeList = JaLocale), fontSize = 14.sp) } } }
+            }
+            context?.let { c ->
+                item {
+                    Text("Đang hỏi về: $c", color = Poko.muted, fontSize = 12.sp, lineHeight = 20.sp, style = TextStyle(localeList = JaLocale),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.card).padding(12.dp, 8.dp))
+                }
             }
             itemsIndexed(turns) { _, t ->
                 val mine = t.role == "user"
@@ -100,7 +116,7 @@ internal fun KeigoAssistant(modifier: Modifier) {
             if (busy) item { Text("Đang suy nghĩ…", color = Poko.muted, fontSize = 14.sp) }
         }
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(draft, { draft = it.take(1500) }, Modifier.weight(1f), placeholder = { Text("Hỏi hoặc dán câu…", fontSize = 14.sp, maxLines = 1) },
+            OutlinedTextField(draft, { draft = it.take(1500) }, Modifier.weight(1f), placeholder = { Text("Nhập câu hỏi hoặc câu tiếng Nhật cần kiểm tra…", fontSize = 14.sp, maxLines = 1) },
                 maxLines = 4, shape = RoundedCornerShape(12.dp), textStyle = TextStyle(fontSize = 15.sp, localeList = JaLocale))
             Button({ send() }, enabled = !busy && draft.isNotBlank(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) {
                 Text("Gửi", fontWeight = FontWeight.Bold)
