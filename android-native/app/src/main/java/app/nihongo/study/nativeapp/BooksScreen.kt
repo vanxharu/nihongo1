@@ -112,12 +112,16 @@ private fun PdfPages(uri: Uri, modifier: Modifier, onFail: () -> Unit) {
         runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.let(::PdfRenderer) }.getOrNull()
     }
     val lock = remember { Mutex() }
-    DisposableEffect(renderer) { onDispose { renderer?.close() } }
+    // Closed under the lock: closing while a page is still rendering on IO crashes the app.
+    DisposableEffect(renderer) { onDispose { renderer?.let { r -> Thread { kotlinx.coroutines.runBlocking { lock.withLock { r.close() } } }.start() } } }
     if (renderer == null) {
         LaunchedEffect(Unit) { android.widget.Toast.makeText(context, "Không mở được sách (file đã bị xoá hoặc chuyển chỗ?).", android.widget.Toast.LENGTH_LONG).show(); onFail() }
         return
     }
-    val ratios = remember(renderer) { (0 until renderer.pageCount).map { i -> renderer.openPage(i).use { it.height.toFloat() / it.width } } }
+    // Page sizes read off the main thread: a long book would otherwise freeze the screen while it opens.
+    val ratios = produceState<List<Float>?>(null, renderer) {
+        value = withContext(Dispatchers.IO) { lock.withLock { (0 until renderer.pageCount).map { i -> renderer.openPage(i).use { it.height.toFloat() / it.width } } } }
+    }.value ?: return
     LazyColumn(modifier.fillMaxSize().background(Color(0xFF444444)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(ratios.size) { i ->
             val bitmap by produceState<Bitmap?>(null, i) {

@@ -29,6 +29,16 @@ class AdminTest {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { parseSubtitles("00:00:05,000 --> 00:00:01,000\nx") }
     }
 
+    @Test fun shadowingMerge() {
+        fun o(vararg p: Pair<String, Any>) = kotlinx.serialization.json.JsonObject(p.associate { (k, v) ->
+            k to if (v is Number) kotlinx.serialization.json.JsonPrimitive(v) else kotlinx.serialization.json.JsonPrimitive(v.toString()) })
+        val merged = mergeShadowing(listOf(o("id" to "a", "title" to "A", "order" to 2), o("id" to "b", "title" to "B", "order" to 1)),
+            listOf(o("videoId" to "b", "status" to "hidden"), o("videoId" to "c", "title" to "C", "status" to "active", "order" to 0, "durationSeconds" to 75)))
+        assertEquals(listOf("c", "b", "a"), merged.map { it.str("id") })
+        assertEquals(listOf("active", "hidden", "active"), merged.map { it.str("status") })
+        assertEquals("1:15", merged[0].str("duration"))
+    }
+
     @Test fun promoText() {
         val (subject, content) = salePromoText(10, "2026-12-31T16:59:00.000Z", listOf("1 tháng" to 49_000))
         assertEquals("🎉 Giảm 10% gói VIP, chỉ đến 23:59 31/12/2026", subject)

@@ -96,7 +96,10 @@ fun ShadowingScreen(modifier: Modifier) {
         } }
         return
     }
-    val videos = rememberData(null, "data/shadowing.json") { e: JsonElement -> e.arr().mapNotNull { it.obj() } } ?: return
+    val builtin = rememberData(null, "data/shadowing.json") { e: JsonElement -> e.arr().mapNotNull { it.obj() } } ?: return
+    // Videos added or hidden in Admin, like the web library.
+    val entries = rememberData("/api/shadowing/catalog") { e: JsonElement -> e.obj()?.get("entries").arr().mapNotNull { it.obj() } }.orEmpty()
+    val videos = remember(builtin, entries) { mergeShadowing(builtin, entries).filter { it.str("status") == "active" } }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var level by rememberSaveable { mutableStateOf("all") }
     open?.let { id ->
@@ -120,7 +123,7 @@ fun ShadowingScreen(modifier: Modifier) {
                     modifier = Modifier.size(112.dp, 63.dp).clip(RoundedCornerShape(10.dp)).background(Poko.cream))
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(v.str("title"), fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text("${v.str("code")} · ${v.str("level")} · ${v.str("duration")} · ${v.str("source")}", color = Poko.muted, fontSize = 12.sp, maxLines = 1)
+                    Text("${listOf(v.str("code"), v.str("level"), v.str("duration"), v.str("source")).filter { it.isNotEmpty() }.joinToString(" · ")}", color = Poko.muted, fontSize = 12.sp, maxLines = 1)
                 }
             }
         }
