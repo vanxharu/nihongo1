@@ -51,7 +51,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 private const val LIFETIME = "9999-12-31T00:00:00.000Z"
-private fun vnd(n: Int) = NumberFormat.getInstance(Locale("vi", "VN")).format(n) + " ₫"
+internal fun vnd(n: Int) = NumberFormat.getInstance(Locale("vi", "VN")).format(n) + " ₫"
 private fun yen(n: Int) = "¥" + NumberFormat.getInstance(Locale.JAPAN).format(n)
 
 /** Web's salePlan: percent off, rounded to a thousand đồng, while the sale lasts. */
@@ -72,7 +72,8 @@ internal fun bestPrice(priceVnd: Int, sale: JsonObject?, referralPercent: Int, n
 /** Nâng cấp VIP and Nạp tiền: buy with the wallet, or pay by bank transfer (VietQR); the server sets every price. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun VipScreen(modifier: Modifier) {
+fun VipScreen(modifier: Modifier, part: String = "all") {
+    val vipPart = part != "topup"; val topupPart = part != "vip"
     val api = LocalApi.current
     val profile = LocalProfile.current
     val context = LocalContext.current
@@ -129,7 +130,7 @@ fun VipScreen(modifier: Modifier) {
             Text(if (active) "👑 VIP " + if (u.str("vipUntil") == LIFETIME) "trọn đời" else u.str("vipUntil").take(10).split("-").reversed().joinToString("/").let { if (it.isEmpty()) "" else "đến $it" }
                 else "Tài khoản thường", color = if (active) Color(0xFFD97706) else Poko.muted, fontWeight = FontWeight.Bold)
         }
-        Card {
+        if (vipPart) Card {
             Text("Mã giảm giá / quà tặng", fontWeight = FontWeight.Bold)
             if (coupon != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${coupon.str("code")} · ${coupon?.get("coupon").obj().str("text")}", modifier = Modifier.weight(1f))
@@ -157,6 +158,7 @@ fun VipScreen(modifier: Modifier) {
                     modifier = Modifier.padding(start = 8.dp)) { Text("Áp dụng") }
             }
         }
+        if (vipPart) {
         Text("Gói VIP", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
         if (sale != null && salePrice(100_000, sale) < 100_000) Text("Đang giảm ${sale.int("percent")}% mọi gói", color = Poko.brandDeep, fontWeight = FontWeight.Bold)
         if (refPct > 0 && coupon == null) Text("Bạn được bạn bè giới thiệu: giảm $refPct% lần mua VIP đầu", color = Poko.brandDeep, fontSize = 13.sp)
@@ -196,6 +198,8 @@ fun VipScreen(modifier: Modifier) {
                 }
             }
         }
+        }
+        if (topupPart) {
         Text("Nạp Yên", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             config?.get("yenPacks").arr().mapNotNull { it.obj() }.forEach { pack ->
@@ -203,6 +207,7 @@ fun VipScreen(modifier: Modifier) {
                     Text("${yen(pack.int("yen") ?: 0)}${pack.int("bonus")?.takeIf { it > 0 }?.let { " +${yen(it)}" }.orEmpty()} · ${vnd(pack.int("priceVnd") ?: 0)}")
                 }
             }
+        }
         }
         box?.let { PaymentBox(it, config?.get("bank").obj(), onCancel = {
             scope.launch { post("/api/billing/topups/${it.str("id")}/cancel", JsonObject(emptyMap()))?.let { toast("Đã huỷ mã chuyển khoản") }; shown = null; loadTopups() }

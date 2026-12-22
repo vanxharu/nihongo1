@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
     private val openWord = mutableStateOf<String?>(null)
 
     private fun handle(intent: Intent?) {
-        if (intent?.getStringExtra("path") == "/tango") openTab.value = Tab.Vocab
+        if (intent?.getStringExtra("path") == "/tango") openTab.value = Tab.Theory
         intent?.getStringExtra("word")?.let { openWord.value = it }
     }
 
@@ -77,32 +77,40 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Tab(val label: String, val icon: String, val webPath: String?) {
-    Home("Hôm nay", "今", null),
-    Vocab("Từ vựng", "語", null),
-    Kanji("Kanji", "漢", "/kanji"),
-    Grammar("Ngữ pháp", "文", "/bunpo"),
-    More("Thêm", "＋", "/"),
+/** Bottom tabs, as on the web's phone layout: Shadowing · Trang chủ · Lý thuyết · Cá nhân · Menu. */
+enum class Tab(val label: String, val icon: String) {
+    Shadowing("Shadowing", "影"),
+    Home("Trang chủ", "家"),
+    Theory("Lý thuyết", "文"),
+    Personal("Cá nhân", "人"),
+    Menu("Menu", "☰"),
 }
 
 @Composable
 fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<Tab?>, openWord: androidx.compose.runtime.MutableState<String?>, onSignOut: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
-    androidx.compose.runtime.LaunchedEffect(openTab.value) { openTab.value?.let { tab = it; openTab.value = null } }
+    var theory by rememberSaveable { mutableStateOf("grammar") }
+    // A section opened from the Menu (or Trang chủ, Cá nhân) covers the tab until Back.
+    var section by rememberSaveable { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(openTab.value) {
+        openTab.value?.let { tab = it; if (it == Tab.Theory) theory = "vocab"; section = null; openTab.value = null }
+    }
+    androidx.compose.runtime.LaunchedEffect(openWord.value) { if (openWord.value != null) { tab = Tab.Theory; theory = "vocab"; section = null } }
     val context = LocalContext.current
     val speech = remember { Speech(context) }
     val api = remember { Api(context.applicationContext, session) }
     val profile = remember { Profile(context.applicationContext, api).also { it.refresh() } }
     DisposableEffect(Unit) { onDispose { speech.close(); profile.close() } }
+    val open: (String) -> Unit = { section = it }
     CompositionLocalProvider(LocalApi provides api, LocalSpeech provides speech, LocalProfile provides profile) {
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = Poko.card) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
-                        selected = tab == t, onClick = { tab = t },
+                        selected = tab == t && section == null, onClick = { tab = t; section = null },
                         icon = { Text(t.icon, fontSize = 20.sp, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale)) },
-                        label = { Text(t.label, fontSize = 11.sp) },
+                        label = { Text(t.label, fontSize = 11.sp, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(indicatorColor = Poko.brand.copy(alpha = 0.18f)),
                     )
                 }
@@ -112,13 +120,22 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     ) { pad ->
         // Text boxes (chat, translate, dictation) stay above the keyboard.
         val m = Modifier.padding(pad).consumeWindowInsets(pad).imePadding()
+        val s = SECTIONS.firstOrNull { it.id == section }
+        if (s != null) {
+            androidx.activity.compose.BackHandler { section = null }
+            Column(m.fillMaxSize()) {
+                androidx.compose.material3.TextButton({ section = null }) { Text("‹ ${s.title}", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 16.sp) }
+                s.screen(Modifier.weight(1f))
+            }
+            return@Scaffold
+        }
         when (tab) {
-            Tab.Home -> HomeScreen(session, speech, m, openVocab = { tab = Tab.Vocab }, onSignOut = onSignOut,
-                openWord = { openWord.value = it; tab = Tab.Vocab })
-            Tab.Vocab -> VocabScreen(speech, m, openWord.value) { openWord.value = null }
-            Tab.Grammar -> GrammarScreen(m)
-            Tab.Kanji -> KanjiScreen(m)
-            Tab.More -> MoreScreen(m)
+            Tab.Shadowing -> ShadowingScreen(m)
+            Tab.Home -> HomeScreen(session, speech, m, openVocab = { tab = Tab.Theory; theory = "vocab" }, onSignOut = onSignOut,
+                openWord = { openWord.value = it }, open = open)
+            Tab.Theory -> TheoryScreen(theory, { theory = it }, speech, m, openWord.value) { openWord.value = null }
+            Tab.Personal -> PersonalScreen(m, open)
+            Tab.Menu -> MenuScreen(m, open, onSignOut)
         }
     }
     }
