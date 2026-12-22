@@ -248,6 +248,42 @@ internal fun AdminUserEdit(start: JsonObject, modifier: Modifier, onChanged: () 
                     "xp" to JsonPrimitive(xp.toIntOrNull() ?: 0), "streak" to JsonPrimitive(streak.toIntOrNull() ?: 0))) { toast("Đã cập nhật tài khoản ${name.trim()} thành công!") }
             }, enabled = !busy && name.isNotBlank(), colors = primary) { Text("Cập nhật") }
         }
+        Section("Thông tin đăng nhập") {
+            // Server (POST /api/admin/users/account) mails the student the change, to the old and new address; never the password.
+            var email by remember { mutableStateOf(u.str("email")) }
+            var username by remember { mutableStateOf(u.str("username")) }
+            var password by remember { mutableStateOf("") }
+            var sure by remember { mutableStateOf(false) }
+            val body = buildMap<String, JsonElement> {
+                if (email.trim() != u.str("email")) put("email", JsonPrimitive(email.trim()))
+                if (username.trim() != u.str("username")) put("username", JsonPrimitive(username.trim()))
+                if (password.isNotEmpty()) put("password", JsonPrimitive(password))
+            }
+            OutlinedTextField(email, { email = it; sure = false }, label = { Text("Email") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(username, { username = it.lowercase().replace(Regex("[^a-z0-9_]"), ""); sure = false }, label = { Text("Tên đăng nhập") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(password, { password = it; sure = false }, label = { Text("Mật khẩu mới (để trống nếu không đổi)") }, singleLine = true,
+                isError = password.isNotEmpty() && password.length !in 6..128, modifier = Modifier.fillMaxWidth())
+            val valid = body.isNotEmpty() && (password.isEmpty() || password.length in 6..128) && ("username" !in body || username.trim().length >= 3)
+            // Two taps: this changes how the student signs in.
+            Button({
+                if (!sure) sure = true else { sure = false
+                    call("/api/admin/users/account", body) { d ->
+                        d["user"].obj()?.let { n -> u = JsonObject(u + n); email = n.str("email").ifEmpty { email }; username = n.str("username").ifEmpty { username } }
+                        val sentPw = "password" in body
+                        password = ""
+                        val mails = (d["mails"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { it.obj() }
+                        val failed = mails.filter { it.str("ok") != "true" }.map { it.str("to") }
+                        toast(buildString {
+                            append("Đã đổi thông tin đăng nhập.")
+                            append(if (failed.isEmpty()) " Đã gửi mail báo cho học viên." else " Chưa gửi được mail tới ${failed.joinToString()}.")
+                            if (sentPw) append(" Mail không ghi mật khẩu: hãy tự báo mật khẩu mới cho học viên.")
+                        })
+                    }
+                }
+            }, enabled = !busy && valid, colors = primary) { Text(if (sure) "Bấm lần nữa để đổi" else "Đổi thông tin đăng nhập") }
+        }
         Section("Ví Yên") {
             Text("Số dư ¥${u.int("coins") ?: 0}", fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
