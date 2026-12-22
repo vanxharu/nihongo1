@@ -63,6 +63,7 @@ val SECTIONS = listOf(
     AppSection("books", "Sách của tôi", "Đọc sách PDF", MINE) { BooksScreen(it) },
     AppSection("notebook", "Sổ tay từ vựng", "Flashcard & Quiz", MINE) { NotebookScreen(it) },
     AppSection("upgrade", "Nâng cấp VIP", "Gói VIP, mã giảm giá", MINE) { VipScreen(it, part = "vip") },
+    AppSection("shop", "Cửa hàng", "Khung avatar, màu, đóng băng chuỗi", MINE) { ShopScreen(it) },
     AppSection("topup", "Nạp tiền", "Nạp Yên vào ví", MINE) { VipScreen(it, part = "topup") },
     AppSection("affiliate", "Giới thiệu bạn bè", "Nhận hoa hồng", MINE) { AffiliateScreen(it) },
     AppSection("leaderboard", "Bảng xếp hạng", "Top tuần · tháng · streak", MINE) { LeaderboardScreen(it) },
@@ -99,7 +100,7 @@ fun MenuScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> Unit
                 TextButton({ if (sure) onSignOut() else sure = true }) { Text(if (sure) "Thoát thật?" else "Thoát", color = Poko.muted) }
             }
         }
-        SECTIONS.filter { it.id != "admin" || admin }.groupBy { it.group }.forEach { (group, list) ->
+        SECTIONS.filter { (it.id != "admin" || admin) && it.id != "shop" }.groupBy { it.group }.forEach { (group, list) ->
             item(key = group) { Text(group, color = Poko.brandDeep, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             // Two per row: the list was one tall card per section.
             items(list.chunked(2), key = { it.first().id }) { pair ->
@@ -185,12 +186,14 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
         }
         item { Block {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(u.str("avatar"), 60)
+                Avatar(u.str("avatar"), 60, u["equipped"].obj()?.str("frame"))
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text("HỒ SƠ HỌC VIÊN", color = Poko.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(profile.name.ifEmpty { "Bạn học tiếng Nhật" }, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
                     Text("Mục tiêu ${if (u.str("studyTrack") == "business") "Công sở" else "JLPT " + u.str("targetLevel").ifEmpty { "N5" }} · Cấp ${info.level}", color = Poko.muted, fontSize = 13.sp)
-                    Text("¥ ${profile.coins}", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    // Web WalletChip: tap opens the shop.
+                    Text("💴 ¥${profile.coins}", color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(Poko.successSoft).clickable { open("shop") }.padding(horizontal = 8.dp, vertical = 2.dp))
                 }
             }
             TextButton({ open("profile") }) { Text("Sửa hồ sơ ›", color = Poko.accent, fontWeight = FontWeight.Bold) }
@@ -223,6 +226,7 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
                 if (rank.isNotEmpty()) "${rank.size} huy hiệu · mỗi lần vào top 1-3 tuần hoặc tháng còn được tặng khung avatar riêng" else "Vào top 1-3 tuần hoặc tháng để nhận huy hiệu và khung avatar riêng",
                 if (rank.isEmpty()) "Xem bảng xếp hạng" else null) { open("leaderboard") }
             rank.forEach { b -> Text(rewardBadgeLabel(b), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp)) }
+            if (rank.isNotEmpty()) TextButton({ open("shop") }) { Text("Đổi khung ›", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
         } }
         item { Block {
             Heading("Thành tích của bạn", "${earned.size} / ${items.size} huy hiệu đã mở khóa", "Xem tất cả") { open("achievements") }

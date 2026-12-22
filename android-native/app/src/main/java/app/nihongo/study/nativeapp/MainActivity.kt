@@ -103,6 +103,8 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     val api = remember { Api(context.applicationContext, session) }
     val profile = remember { Profile(context.applicationContext, api).also { it.refresh() } }
     DisposableEffect(Unit) { onDispose { speech.close(); profile.close() } }
+    // Web html[data-accent]: the equipped "Màu giao diện" recolors the app.
+    profile.user["equipped"].obj()?.str("accent")?.ifEmpty { null }.let { if (Poko.accentId != it) Poko.accentId = it }
     val open: (String) -> Unit = { section = it }
     // A web path from an announcement, the study log or the update log.
     val go: (String) -> Unit = { path ->

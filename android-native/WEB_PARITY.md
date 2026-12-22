@@ -25,7 +25,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Dark mode | theo hệ thống, nút đổi, lưu `nihongo-theme` | | theo hệ thống, nút ☾/☀ ở Menu, lưu prefs `ui.theme` | Đủ (nút ở Menu thay cho header web vì app không có header) |
 | Font chữ Latin/Việt | Plus Jakarta Sans 400–800 | | `res/font/plus_jakarta_sans.ttf` (bản variable) | Đủ |
 | Font chữ Nhật | Noto Sans JP | | Noto Sans CJK của Android (locale ja) | Khác: dùng font hệ thống, tránh +5 MB APK; cùng họ Noto |
-| Màu khung avatar, màu nhấn mua bằng Yên (data-accent, data-frame) | | | | Thiếu (P2) |
+| Màu nhấn mua bằng Yên (data-accent), khung avatar (data-frame) | 4 màu × sáng/tối, 14 khung | | Poko.accentId, Avatar(frame) | Đủ (khung vẽ bằng 2 vòng viền thay box-shadow; ánh sáng mờ của khung tháng chưa vẽ) |
 | Bo góc thẻ | 14–24px | | 14–24dp | Đủ |
 | Đổ bóng --ui-shadow | 0 8px 30px rất nhạt | | không đổ bóng, có viền --ui-line | Khác: bóng 4% gần như không thấy trên điện thoại; Compose shadow tốn vẽ lại |
 
@@ -57,6 +57,7 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Nâng cấp VIP / Nạp tiền | components/Vip*, Wallet* | VipScreen.kt | Thiếu: tự nhập số tiền chuyển khoản |
 | Giới thiệu bạn bè | components/Affiliate* | AffiliateScreen.kt | Đủ |
 | Quản trị | components/AdminPanel.tsx, components/admin/* | Admin*.kt | Khác: nhập Excel/đề/kanji, xem trước mail HTML, tạo giọng đọc để trên web (cần đọc file / máy tính) |
+| Cửa hàng Yên | components/shop/YenShop.tsx, data/shop.ts | ShopScreen.kt | Đủ: đóng băng chuỗi, gói gợi ý, khung, màu, phụ kiện; mua/dùng/tháo qua /api/user/shop/buy; mở từ ví ở Cá nhân và "Đổi khung". Khác: chưa đổi ¥/₫; phụ kiện Poko chưa hiện trên linh vật vì app chưa có linh vật Poko ở trang chủ |
 | Trò chơi | — (chỉ có trên app) | Games*.kt | Chỉ app có, giữ lại |
 | Widget từ vựng, thông báo hằng ngày | — (thông báo web) | VocabWidgetProvider, DailyWord | Chỉ app có, giữ lại |
 

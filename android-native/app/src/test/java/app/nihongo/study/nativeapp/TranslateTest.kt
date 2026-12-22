@@ -99,3 +99,12 @@ class ShadowingDictationTest {
         org.junit.Assert.assertEquals("12", jsNum(12.0)); org.junit.Assert.assertEquals("12.5", jsNum(12.5))
     }
 }
+
+class ShopTest {
+    @org.junit.Test fun pricesLikeWeb() {
+        org.junit.Assert.assertEquals(29, itemYen(SHOP_ITEMS.first { it.id == "streak_freeze" }, 170.0)) // 5000/170 = 29.4
+        org.junit.Assert.assertEquals(null, itemYen(SHOP_ITEMS.first { it.id == "hint" }, 170.0))
+        org.junit.Assert.assertEquals(1, itemYen(ShopItem("x", "x", null, 10, "frame", ""), 170.0))
+        org.junit.Assert.assertEquals(26, SHOP_ITEMS.size)
+    }
+}

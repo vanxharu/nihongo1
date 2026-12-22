@@ -34,11 +34,19 @@ object Poko {
     val ink get() = c(0xFF283149, 0xFFFFF1DF)        // --ui-ink
     val muted get() = c(0xFF726C67, 0xFFB5B7C4)      // --ui-muted
     val line get() = c(0xFFE9DDCC, 0xFF384156)       // --ui-line
-    val brand get() = c(0xFFC94553, 0xFFF2B35E)      // --ui-primary
+    /** Equipped "Màu giao diện" from the Yên shop (web html[data-accent]). */
+    var accentId by mutableStateOf<String?>(null)
+    private val accents = mapOf( // id to (light primary, light tint, dark primary, dark tint)
+        "accent_matcha" to listOf(0xFF4F8A3CL, 0xFFE6F1DFL, 0xFF9FD38AL, 0xFF2C3D31L),
+        "accent_ocean" to listOf(0xFF2F6FA8L, 0xFFE2EDF7L, 0xFF8CC4F2L, 0xFF283A4FL),
+        "accent_fuji" to listOf(0xFF8A5CC2L, 0xFFEFE6F8L, 0xFFC7A8F0L, 0xFF3A3050L),
+        "accent_mikan" to listOf(0xFFDE7A1EL, 0xFFFCEBD9L, 0xFFF7A95CL, 0xFF45352AL))
+    private val acc get() = accents[accentId]
+    val brand get() = acc?.let { c(it[0], it[2]) } ?: c(0xFFC94553, 0xFFF2B35E)      // --ui-primary
     val brandDeep get() = brand
     val onBrand get() = c(0xFFFFFAF4, 0xFF292334)    // --ui-on-primary
-    val accent get() = c(0xFFA46923, 0xFFF2B35E)     // --ui-accent
-    val tint get() = c(0xFFFAE9E8, 0xFF423342)       // --ui-tint
+    val accent get() = acc?.takeIf { dark }?.let { Color(it[2]) } ?: c(0xFFA46923, 0xFFF2B35E)     // --ui-accent (dark accents recolor it)
+    val tint get() = acc?.let { c(it[1], it[3]) } ?: c(0xFFFAE9E8, 0xFF423342)       // --ui-tint
     val info get() = c(0xFF44769A, 0xFF97C0DF)       // --ui-info
     val furigana get() = c(0xFF4A7EA3, 0xFF9CC3E0)   // --ui-furigana
     val success get() = c(0xFF367558, 0xFF9BCEAC)    // --ui-success

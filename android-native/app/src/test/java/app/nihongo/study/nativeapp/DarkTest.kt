@@ -40,5 +40,6 @@ class DarkTest {
     @Test fun personalDark() = paparazzi.snapshot { App(true) { PersonalScreen(Modifier, {}) } }
     @Test fun personalLight() = paparazzi.snapshot { App(false) { PersonalScreen(Modifier, {}) } }
     @Test fun shadowDictation() = paparazzi.snapshot { App(false) { ShadowingDictation("今日はいい天気ですね。", true, {}, {}, {}, {}, {}, true, true, { true }) } }
+    @Test fun shop() = paparazzi.snapshot { App(false) { ShopScreen(Modifier) } }
     @Test fun loginDark() = paparazzi.snapshot { App(true) { LoginScreen(Session(LocalContext.current)) {} } }
 }

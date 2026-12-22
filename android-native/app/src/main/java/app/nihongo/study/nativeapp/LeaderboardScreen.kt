@@ -150,7 +150,7 @@ internal fun Board(data: JsonObject?, tab: String, uid: String, modifier: Modifi
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (mine) Poko.brand.copy(alpha = 0.12f) else Poko.card).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(if (rank in 1..3) MEDAL[rank - 1] else "$rank", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, modifier = Modifier.width(36.dp))
-                Avatar(e.str("avatar"), 40)
+                Avatar(e.str("avatar"), 40, e.str("frame").ifEmpty { null })
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(e.str("name") + (if (mine) " (bạn)" else "") + (if ((e["isVip"] as? JsonPrimitive)?.booleanOrNull == true) " 👑" else ""),
                         fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -168,7 +168,7 @@ internal fun Board(data: JsonObject?, tab: String, uid: String, modifier: Modifi
 
 /** An avatar: an emoji, a site path, a link or an uploaded data: URI (the web stores uploads as base64). */
 @Composable
-internal fun Avatar(a: String, size: Int) {
+internal fun Avatar(a: String, size: Int, frame: String? = null) {
     val img: Any? = remember(a) {
         when {
             a.startsWith("data:") -> runCatching { android.util.Base64.decode(a.substringAfter(","), android.util.Base64.DEFAULT) }.getOrNull()
@@ -177,8 +177,20 @@ internal fun Avatar(a: String, size: Int) {
             else -> null
         }
     }
-    Box(Modifier.size(size.dp).clip(CircleShape).background(Poko.cream), contentAlignment = Alignment.Center) {
+    // Web brandTheme.css frame_* box-shadows as rings: inner gap then the frame color.
+    val ring = FRAMES[frame]
+    Box(Modifier.then(if (ring != null) Modifier.border(2.dp, Color(ring.second), CircleShape).padding(2.dp).border(2.dp, Color(ring.first), CircleShape) else Modifier)
+        .size(size.dp).clip(CircleShape).background(Poko.cream), contentAlignment = Alignment.Center) {
         if (img != null) AsyncImage(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         else Text(a.takeIf { it.isNotEmpty() && it.length <= 8 && !it.startsWith("data:") } ?: "🎓", fontSize = (size / 2).sp)
     }
 }
+
+/** frame id to (inner ring, outer ring) from brandTheme.css. */
+private val FRAMES = mapOf(
+    "frame_sakura" to (0xFFFFFFFF to 0xFFF4A6C0), "frame_matcha" to (0xFFFFFFFF to 0xFF7FB069), "frame_night" to (0xFF312E81 to 0xFF818CF8),
+    "frame_fire" to (0xFFF97316 to 0xFFFBBF24), "frame_gold" to (0xFFFDE68A to 0xFFD4A017),
+    "frame_week_1" to (0xFFFFF7D6 to 0xFFE0A800), "frame_week_2" to (0xFFF8FAFC to 0xFFA3ACB9), "frame_week_3" to (0xFFFDEEE0 to 0xFFC27A3A),
+    "frame_month_1" to (0xFFE0A800 to 0xFFFDE68A), "frame_month_2" to (0xFF94A3B8 to 0xFFE2E8F0), "frame_month_3" to (0xFFB8692E to 0xFFF3C9A0),
+    "frame_event_sakura" to (0xFFEC6F9C to 0xFFFBCFE0), "frame_event_star" to (0xFF6366F1 to 0xFFFDE68A), "frame_event_fire" to (0xFFEA580C to 0xFFFDBA74),
+).mapValues { (_, v) -> v.first.toInt() to v.second.toInt() }

@@ -99,6 +99,13 @@ class Profile(context: Context, private val api: Api) {
         }
     }
 
+    /** After /api/user/shop/buy: take the server's wallet fields, keeping EXP earned here and not sent yet. */
+    fun applyWallet(server: JsonObject) {
+        val keep = listOf("coins", "hints", "streakFreezes", "ownedItems", "equipped").mapNotNull { k -> server[k]?.let { k to it } }
+        val xp = (server.int("xp") ?: (user.int("xp") ?: 0) - pendingXp) + pendingXp
+        set(JsonObject(user + keep + ("xp" to JsonPrimitive(xp))))
+    }
+
     private fun set(u: JsonObject) {
         user = u; loaded = true
         prefs.edit().putString("user", u.toString()).apply()
