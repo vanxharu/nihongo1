@@ -33,4 +33,4 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Admin | `/admin` | ⬜ | |
 | Hồ sơ học (XP, streak, status) | `/api/user/sync`, `/api/user/profile` | ✅ | `Profile.kt`, same fields as the web |
 | Dữ liệu học khác (localStorage keys) | `/api/user/learning-state` | ⬜ | starred words, exam history, … |
-| Widget + thông báo | `android/overlay` | ⬜ | port, then take over the TWA's package id |
+| Widget + thông báo | `android/overlay` | ✅ | Java widget, daily-word alarms and settings screen copied from the overlay (package renamed); tapping opens the Từ vựng tab; scheduled from MainActivity on a background thread (no startup ContentProvider); settings reachable from Tài khoản. Still to do: take over the TWA package id |

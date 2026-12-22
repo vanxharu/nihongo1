@@ -34,14 +34,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
+    /** Tab asked for by the widget or a notification ("/tango" → Từ vựng). */
+    private val openTab = mutableStateOf<Tab?>(null)
+
+    private fun handle(intent: Intent?) {
+        if (intent?.getStringExtra("path") == "/tango") openTab.value = Tab.Vocab
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) handle(intent)
+        val app = applicationContext
+        Thread { DailyWord.ensureScheduled(app) }.start()
         val session = Session(applicationContext)
         setContent {
             PokoTheme {
                 var signedIn by remember { mutableStateOf(session.signedIn) }
-                if (signedIn) MainScreen(session, onSignOut = { session.signOut(); signedIn = false })
+                if (signedIn) MainScreen(session, openTab, onSignOut = { session.signOut(); signedIn = false })
                 else LoginScreen(session, onSignedIn = { signedIn = true })
             }
         }
@@ -57,8 +72,9 @@ enum class Tab(val label: String, val icon: String, val webPath: String?) {
 }
 
 @Composable
-fun MainScreen(session: Session, onSignOut: () -> Unit) {
+fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<Tab?>, onSignOut: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    androidx.compose.runtime.LaunchedEffect(openTab.value) { openTab.value?.let { tab = it; openTab.value = null } }
     val context = LocalContext.current
     val speech = remember { Speech(context) }
     val api = remember { Api(context.applicationContext, session) }

@@ -104,6 +104,7 @@ fun AccountScreen(modifier: Modifier) {
         Section("Thông báo") {
             Toggle("Mail nhắc học", "Nhắc học, khuyến mãi qua email", !optOut) { on -> optOut = !on; pref("/api/user/email-prefs", "optOut", !on) { optOut = on } }
             Toggle("Hiện tên tôi trong thông báo", "Khi bạn mua VIP hoặc lên cấp", !hideName) { on -> hideName = !on; pref("/api/user/activity-prefs", "hide", !on) { hideName = on } }
+            TextButton({ context.startActivity(android.content.Intent(context, SettingsActivity::class.java)) }) { Text("Widget và nhắc từ vựng mỗi ngày") }
         }
         if (u.str("email").isNotEmpty()) Section("Đổi mật khẩu") {
             OutlinedTextField(oldPw, { oldPw = it }, label = { Text("Mật khẩu hiện tại") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
