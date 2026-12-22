@@ -107,6 +107,7 @@ internal fun pathTarget(path: String): String? = when (path.substringBefore('?')
     "/nap-tien" -> "topup"
     "/gioi-thieu" -> "affiliate"
     "/xep-hang" -> "leaderboard"
+    "/shop" -> "shop" // no web route: the web opens its shop with an event (openShop)
     "/thanh-tich", "/achievements", "/tien-do", "/progress" -> "achievements"
     "/tai-khoan", "/profile", "/cai-dat", "/settings" -> "profile"
     "/admin" -> "admin"
@@ -220,7 +221,7 @@ private fun WordOfDay(speech: Speech, openWord: (String) -> Unit, openVocab: () 
             }
         }
         Row {
-            TextButton({ speech.say(w.word) }) { Text("🔊 Nghe") }
+            TextButton({ speech.sayWord(w, false) }) { Text("🔊 Nghe") }
             TextButton(openVocab) { Text("Học từ vựng ›", color = Poko.brandDeep, fontWeight = FontWeight.Bold) }
         }
     }
@@ -398,9 +399,10 @@ private fun Challenges(frames: JsonObject?) {
                         }
                         Text("${minOf(progress, goal)} / $goal ${metricUnit(c.str("metric"))} · $pct%", fontSize = 11.sp, color = Poko.muted, modifier = Modifier.padding(top = 2.dp))
                     }
-                    Text(if (done) "Đã hoàn thành · đã nhận khung \"${frameName(c.str("frame"))}\" + huy hiệu"
-                        else "Thưởng: khung \"${frameName(c.str("frame"))}\" + huy hiệu",
-                        color = if (done) Poko.accent else Poko.muted, fontSize = 11.sp, fontWeight = if (done) FontWeight.SemiBold else FontWeight.Normal,
+                    if (done) { val go = LocalGo.current; Text("Đã hoàn thành · đã nhận khung \"${frameName(c.str("frame"))}\" + huy hiệu · Đổi khung ›",
+                        color = Poko.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 4.dp).clickable { go("/shop") }) }
+                    else Text("Thưởng: khung \"${frameName(c.str("frame"))}\" + huy hiệu", color = Poko.muted, fontSize = 11.sp,
                         modifier = Modifier.padding(top = 4.dp))
                 }
             }

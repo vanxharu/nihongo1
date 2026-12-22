@@ -1,6 +1,7 @@
 package app.nihongo.study.nativeapp
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -118,7 +119,10 @@ fun LeaderboardScreen(modifier: Modifier) {
             .border(1.dp, Color(0x66FACC15), RoundedCornerShape(16.dp)).padding(14.dp), verticalAlignment = Alignment.Top) {
             Text("🎁", fontSize = 22.sp, modifier = Modifier.padding(end = 10.dp))
             Column(Modifier.weight(1f)) { rewardText(reward).let { (title, body) ->
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(body, color = Poko.muted, fontSize = 14.sp) } }
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(body, color = Poko.muted, fontSize = 14.sp)
+                if (reward.str("frame").isNotEmpty()) { val go = LocalGo.current
+                    Text("Đổi khung", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                        modifier = Modifier.clickable { go("/shop") }.padding(vertical = 6.dp)) } } }
             TextButton({ seen = true; scope.launch { runCatching { api.post("/api/leaderboard/reward-seen", "{}") } } },
                 colors = androidx.compose.material3.ButtonDefaults.textButtonColors(containerColor = Poko.accent, contentColor = Poko.onBrand)) { Text("Tuyệt!", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
         }
