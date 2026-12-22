@@ -149,7 +149,7 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(localeList = JaLocale))
                             Text(java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale.ROOT).format(t.str("at").toLongOrNull() ?: 0L), color = Poko.muted, fontSize = 11.sp)
                         }
-                        TextButton({ saveArchive(archive.filter { it.str("id") != t.str("id") }) }) { Text("🗑") }
+                        TextButton({ saveArchive(archive.filter { it.str("id") != t.str("id") }) }) { Text("🗑", modifier = Modifier.a11y("Xóa cuộc trò chuyện")) }
                     }
                 }
             }
@@ -176,7 +176,7 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
             Row(Modifier.fillMaxWidth().padding(16.dp, 4.dp).background(Poko.cream, RoundedCornerShape(10.dp)).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("↩ Trả lời ${persona.str("japaneseName")}: $q", fontSize = 12.sp, color = Poko.muted, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(localeList = JaLocale), modifier = Modifier.weight(1f))
-                TextButton({ replyTo = null }) { Text("✕", color = Poko.muted) }
+                TextButton({ replyTo = null }) { Text("✕", color = Poko.muted, modifier = Modifier.a11y("Bỏ trả lời")) }
             }
         }
         Row(Modifier.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {

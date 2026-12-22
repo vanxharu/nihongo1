@@ -216,7 +216,7 @@ private fun KanjiDetail(rows: List<KanjiRow>, modifier: Modifier) {
                             Text(r.sentenceVi, color = Poko.muted, fontSize = 13.sp)
                         }
                     }
-                    Text("🔊")
+                    Text("🔊", modifier = Modifier.a11y("Nghe"))
                 }
             }
         }

@@ -103,7 +103,7 @@ internal fun ShadowingDictation(
             }
             Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onPrevious, enabled = hasPrevious) { Text("⏮") }
-                OutlinedButton({ onPlay(); replays++ }, enabled = sentence.isNotEmpty()) { Text("↺") }
+                OutlinedButton({ onPlay(); replays++ }, enabled = sentence.isNotEmpty()) { Text("↺", modifier = Modifier.a11y("Nghe lại")) }
                 OutlinedButton(onPlay, enabled = sentence.isNotEmpty()) { Text("▶") }
                 OutlinedButton(onNext, enabled = hasNext) { Text("⏭") }
             }

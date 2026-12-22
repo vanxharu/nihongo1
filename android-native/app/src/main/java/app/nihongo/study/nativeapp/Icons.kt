@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 
@@ -35,3 +37,6 @@ fun PokoMascot(pose: Int, size: androidx.compose.ui.unit.Dp) {
             modifier = androidx.compose.ui.Modifier.offset(y = size * top))
     }
 }
+
+/** TalkBack name for an emoji or symbol button (it would read "gear" or "twisted rightwards arrows"). */
+fun androidx.compose.ui.Modifier.a11y(label: String) = this.then(androidx.compose.ui.Modifier.semantics { contentDescription = label })

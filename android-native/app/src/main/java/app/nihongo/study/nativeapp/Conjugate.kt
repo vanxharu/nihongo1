@@ -187,7 +187,7 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
             }
             TextButton({ showRule = !showRule; save() }) { Text("📖 Quy tắc", color = if (showRule) Poko.brandDeep else Poko.muted, fontSize = 12.sp, maxLines = 1) }
-            TextButton({ settings = !settings }) { Text("⚙", fontSize = 16.sp) }
+            TextButton({ settings = !settings }) { Text("⚙", fontSize = 16.sp, modifier = Modifier.a11y("Cài đặt")) }
         }
         if (settings) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Poko.card).padding(12.dp)) {
             Text("Thể cần chia (${picked.size}/${FORMS.size}): mỗi từ được chia lần lượt qua các thể đã chọn", fontWeight = FontWeight.Bold, fontSize = 13.sp)

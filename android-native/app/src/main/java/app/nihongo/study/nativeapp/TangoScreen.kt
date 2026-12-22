@@ -310,9 +310,9 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
             if (mode !in setOf("cram", "write", "sentence", "build")) TextButton({ settings.viJp = !settings.viJp; settings.save() }, contentPadding = PaddingValues(6.dp)) {
                 Text(if (settings.viJp) "Việt→Nhật" else "Nhật→Việt", fontSize = 12.sp, maxLines = 1)
             }
-            TextButton({ index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("↺", fontSize = 18.sp) }
-            TextButton({ shuffle = !shuffle; index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("🔀", fontSize = 16.sp, color = if (shuffle) Poko.brandDeep else Poko.muted) }
-            TextButton({ options = !options }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("⚙", fontSize = 18.sp, color = if (options) Poko.brandDeep else Poko.muted) }
+            TextButton({ index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("↺", fontSize = 18.sp, modifier = Modifier.a11y("Về thẻ đầu")) }
+            TextButton({ shuffle = !shuffle; index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("🔀", fontSize = 16.sp, color = if (shuffle) Poko.brandDeep else Poko.muted, modifier = Modifier.a11y(if (shuffle) "Tắt trộn thẻ" else "Trộn thẻ")) }
+            TextButton({ options = !options }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("⚙", fontSize = 18.sp, color = if (options) Poko.brandDeep else Poko.muted, modifier = Modifier.a11y("Tùy chọn")) }
         }
         androidx.compose.material3.LinearProgressIndicator({ (index + 1f) / order.size }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             color = Poko.brand, trackColor = Poko.line)
@@ -423,12 +423,12 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
     }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val pad = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-            OutlinedButton(prev, Modifier.defaultMinSize(40.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("‹") }
+            OutlinedButton(prev, Modifier.defaultMinSize(40.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("‹", modifier = Modifier.a11y("Thẻ trước")) }
             Button({ mark(false) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad,
                 colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("✗ Chưa thuộc", textAlign = TextAlign.Center) }
             Button({ mark(true) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad,
                 colors = ButtonDefaults.buttonColors(containerColor = Poko.success)) { Text("✓ Đã thuộc", textAlign = TextAlign.Center) }
-            OutlinedButton(next, Modifier.defaultMinSize(40.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("›") }
+            OutlinedButton(next, Modifier.defaultMinSize(40.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("›", modifier = Modifier.a11y("Thẻ sau")) }
         }
     }
 }
@@ -490,7 +490,7 @@ internal fun Quiz(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, an
             if (s.viJp || type == "kanji") Text(w.meaning, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             if (!s.viJp && type == "kanji") Text(reading, fontSize = 20.sp, color = Poko.muted, style = TextStyle(localeList = JaLocale))
             if (!s.viJp && type != "kanji") RubyText(w.wordRuby, size = 38.sp, bold = true, furigana = s.furigana && type != "reading")
-            TextButton({ speech.sayWord(w, false) }) { Text("🔊") }
+            TextButton({ speech.sayWord(w, false) }) { Text("🔊", modifier = Modifier.a11y("Nghe")) }
         }
         OptionButtons(opts, right, picked, ja = s.viJp || type != "meaning") { o ->
             picked = o; answer(o == right, "vocab:$type:${if (s.viJp) "VI_JP" else "JP_VI"}:${w.id}")

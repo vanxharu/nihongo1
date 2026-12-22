@@ -335,7 +335,7 @@ internal fun DailyKotowaza(all: List<JsonObject>, speech: Speech) {
     HomeCard("🌸 Câu nói hay mỗi ngày", "ことわざ") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RubyText(parts, size = 22.sp, bold = true, rubyColor = Color(0xFF0284C7), modifier = Modifier.weight(1f))
-            TextButton({ speech.say(parts.joinToString("") { it.reading ?: it.base }) }) { Text("🔊") }
+            TextButton({ speech.say(parts.joinToString("") { it.reading ?: it.base }) }) { Text("🔊", modifier = Modifier.a11y("Nghe")) }
         }
         Text(k.str("literal"), color = Poko.brandDeep, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Text(k.str("meaning"), color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))

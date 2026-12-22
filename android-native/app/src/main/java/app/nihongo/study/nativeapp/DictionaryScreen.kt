@@ -132,7 +132,7 @@ internal fun DictResult(r: JsonObject, saved: String?, onSave: () -> Unit, onSea
         Card(onClick = { speech.say(r.str("word")) }) {
             Row {
                 Text(r.str("word"), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, style = ja, modifier = Modifier.weight(1f))
-                Text("🔊")
+                Text("🔊", modifier = Modifier.a11y("Phát âm"))
             }
             Text(listOf(r.str("reading"), r.str("hanViet"), r.str("partOfSpeech"), r.str("jlpt")).filter { it.isNotEmpty() }.joinToString(" · "),
                 color = Poko.brandDeep, fontSize = 14.sp, style = ja)
