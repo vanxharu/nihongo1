@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -62,12 +63,21 @@ private fun JsonElement?.practiced() = this != null
 fun VocabScreen(speech: Speech, modifier: Modifier) {
     val context = LocalContext.current
     var all by remember { mutableStateOf<List<Word>>(emptyList()) }
-    var level by rememberSaveable { mutableStateOf("N5") }
+    LaunchedEffect(Unit) { all = Words.all(context) }
+    WordDeck(all, LEVELS, { it }, speech, modifier)
+}
+
+/**
+ * A word deck: group chips (JLPT level, or lesson for Kính ngữ), search, due filter, list and flashcards.
+ * Progress is the account's vocabStatus, like the web.
+ */
+@Composable
+fun WordDeck(all: List<Word>, groups: List<String>, chip: (String) -> String, speech: Speech, modifier: Modifier) {
+    var level by rememberSaveable { mutableStateOf(groups.first()) }
     var query by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf(-1) }
     var dueOnly by rememberSaveable { mutableStateOf(false) }
     val status = LocalProfile.current.map("vocabStatus")
-    LaunchedEffect(Unit) { all = Words.all(context) }
     val q = query.trim().lowercase()
     val list = remember(all, level, q, dueOnly, status) {
         all.filter { it.level == level && (q.isEmpty() || q in it.searchKey) && (!dueOnly || Srs.isDue(status[it.id] as? JsonObject)) }
@@ -79,14 +89,17 @@ fun VocabScreen(speech: Speech, modifier: Modifier) {
         return
     }
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LEVELS.forEach { l ->
-                FilterChip(selected = level == l, onClick = { level = l }, label = { Text(l) },
+        LazyRow(contentPadding = PaddingValues(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(groups) { l ->
+                FilterChip(selected = level == l, onClick = { level = l }, label = { Text(chip(l)) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
             }
-            FilterChip(selected = dueOnly, onClick = { dueOnly = !dueOnly }, label = { Text("Đến hạn ôn") },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+            item {
+                FilterChip(selected = dueOnly, onClick = { dueOnly = !dueOnly }, label = { Text("Đến hạn ôn") },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+            }
         }
+        if (chip(level) != level) Text(level, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
         OutlinedTextField(query, { query = it }, placeholder = { Text("Tìm từ, cách đọc, nghĩa…") }, singleLine = true,
             shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         val learned = list.count { status[it.id].mastered() }
@@ -146,6 +159,14 @@ private fun WordPager(list: List<Word>, start: Int, speech: Speech, modifier: Mo
                     RubyText(w.exampleRuby, size = 17.sp, rubyColor = Poko.muted)
                     if (w.exampleVi.isNotEmpty()) Text(w.exampleVi, color = Poko.muted, modifier = Modifier.padding(top = 6.dp))
                     TextButton(onClick = { speech.say(w.example) }) { Text("🔊 Nghe câu") }
+                    if (w.credit.isNotEmpty()) Text(w.credit, color = Poko.muted, fontSize = 11.sp)
+                }
+            }
+            if (w.notes.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 8.dp)
+                .background(Poko.card, RoundedCornerShape(18.dp)).padding(16.dp)) {
+                Column {
+                    Text("Mẹo / dễ nhầm", fontWeight = FontWeight.Bold, color = Poko.brandDeep, fontSize = 13.sp)
+                    Text(w.notes, fontSize = 14.sp, lineHeight = 21.sp, style = TextStyle(localeList = JaLocale))
                 }
             }
         }

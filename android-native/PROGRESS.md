@@ -16,7 +16,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Shadowing | `/shadowing` | ⬜ | |
 | Nghe chép | `/nghe-chep` | ⬜ | |
 | Luyện dịch | `/luyen-dich` | ⬜ | |
-| Kính ngữ | `/kinh-ngu` | ⬜ | |
+| Kính ngữ | `/kinh-ngu` | 🟡 | deck (SRS), theory, verb table, situations, furigana, Vi toggle; AI assistant + VIP limit todo |
 | JLPT | `/jlpt` | ⬜ | |
 | Đọc hiểu | `/doc-hieu` | ⬜ | |
 | Chat AI | `/chat-ai` | ⬜ | |

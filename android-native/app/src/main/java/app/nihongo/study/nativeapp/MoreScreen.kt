@@ -1,0 +1,73 @@
+package app.nihongo.study.nativeapp
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** A section of the app reached from "Thêm"; [screen] is null while it is still being rewritten. */
+class AppSection(val id: String, val title: String, val path: String, val screen: (@Composable (Modifier) -> Unit)?)
+
+val SECTIONS = listOf(
+    AppSection("keigo", "Kính ngữ", "/kinh-ngu") { KeigoScreen(it) },
+    AppSection("jlpt", "Đề thi JLPT", "/jlpt", null),
+    AppSection("dictation", "Nghe chép", "/nghe-chep", null),
+    AppSection("shadowing", "Shadowing", "/shadowing", null),
+    AppSection("translate", "Luyện dịch", "/luyen-dich", null),
+    AppSection("handwriting", "Luyện viết", "/luyen-viet", null),
+    AppSection("chat", "Chat AI", "/chat-ai", null),
+    AppSection("dictionary", "Từ điển", "/tu-dien", null),
+    AppSection("myvocab", "Từ của tôi", "/tu-cua-toi", null),
+    AppSection("notebook", "Sổ tay", "/so-tay", null),
+    AppSection("books", "Sách", "/sach", null),
+    AppSection("community", "Cộng đồng", "/cong-dong", null),
+    AppSection("achievements", "Thành tích", "/thanh-tich", null),
+    AppSection("leaderboard", "Xếp hạng", "/xep-hang", null),
+    AppSection("profile", "Tài khoản", "/tai-khoan", null),
+    AppSection("settings", "Cài đặt", "/cai-dat", null),
+    AppSection("upgrade", "Nâng cấp VIP", "/nang-cap", null),
+    AppSection("topup", "Nạp tiền", "/nap-tien", null),
+)
+
+@Composable
+fun MoreScreen(modifier: Modifier) {
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val section = SECTIONS.firstOrNull { it.id == open }
+    if (section?.screen != null) {
+        BackHandler { open = null }
+        Column(modifier.fillMaxSize()) {
+            TextButton(onClick = { open = null }) { Text("‹ ${section.title}", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            section.screen.invoke(Modifier)
+        }
+        return
+    }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(SECTIONS, key = { it.id }) { s ->
+            Card(onClick = {
+                if (s.screen != null) open = s.id
+                else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SITE + s.path)))
+            }) {
+                Text(s.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                if (s.screen == null) Text("Đang viết lại bản native · tạm mở trên web", color = Poko.muted, fontSize = 12.sp)
+            }
+        }
+    }
+}

@@ -28,6 +28,8 @@ data class Word(
     val wordRuby: List<Ruby>,
     val exampleRuby: List<Ruby>,
     val image: String?,
+    val notes: String = "",
+    val credit: String = "",
 ) {
     /** Lower-case text the search box matches against. */
     val searchKey: String = "$word $reading ${meaning.lowercase()}"
@@ -40,12 +42,15 @@ data class Word(
  */
 object Words {
     private val lock = Mutex()
-    @Volatile private var cache: List<Word>? = null
+    private val cache = HashMap<String, List<Word>>()
 
-    suspend fun all(context: Context): List<Word> = cache ?: lock.withLock {
-        cache ?: withContext(Dispatchers.Default) {
-            val text = context.assets.open("words.json").use { it.readBytes().decodeToString() }
-            Json.parseToJsonElement(text).jsonArray.map { parse(it.jsonArray) }.also { cache = it }
+    suspend fun all(context: Context): List<Word> = load(context, "words.json")
+
+    /** A deck file in the words.json row format, parsed once per process, off the main thread. */
+    suspend fun load(context: Context, asset: String): List<Word> = lock.withLock {
+        cache[asset] ?: withContext(Dispatchers.Default) {
+            val text = context.assets.open(asset).use { it.readBytes().decodeToString() }
+            Json.parseToJsonElement(text).jsonArray.map { parse(it.jsonArray) }.also { cache[asset] = it }
         }
     }
 
@@ -63,6 +68,7 @@ object Words {
             wordRuby = ruby(a.getOrNull(7)).ifEmpty { listOf(Ruby(word, null)) },
             exampleRuby = ruby(a.getOrNull(8)),
             image = if (hasImage) "${BuildConfig.SITE}/vocabulary-illustrations/${s(10)}" else null,
+            notes = s(11), credit = s(12),
         )
     }
 }

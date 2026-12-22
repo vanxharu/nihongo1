@@ -22,3 +22,38 @@ const localGrammars = GRAMMAR_DATA.length ? GRAMMAR_DATA : Object.entries(FALLBA
   }))));
 write('grammars.json', deduplicateGrammars(localGrammars as any));
 write('grammar-ai.json', GRAMMAR_AI);
+
+// Kính ngữ: the deck (same row format as words.json; "level" holds the lesson name) and the theory pages.
+import * as KEIGO from '../../src/data/keigo';
+import { KEIGO_VOCABULARY } from '../../src/data/keigoVocab';
+import { KEIGO_FURIGANA } from '../../src/data/keigoFurigana';
+import { getSentenceFuriganaParts, alignWordFurigana } from '../../src/utils/japaneseUtils';
+
+type Part = string | [string, string];
+const ruby = (parts: { text: string; furigana?: string }[]): Part[] => {
+  const out: Part[] = [];
+  for (const p of parts) {
+    if (!p.text) continue;
+    if (p.furigana && p.furigana !== p.text) out.push([p.text, p.furigana]);
+    else if (typeof out[out.length - 1] === 'string') out[out.length - 1] += p.text;
+    else out.push(p.text);
+  }
+  return out;
+};
+const plain = (parts: Part[]) => parts.map((p) => (typeof p === 'string' ? p : p[0])).join('');
+await new Promise((r) => setTimeout(r, 300)); // japaneseUtils loads its dictionaries asynchronously
+const keigoDeck = (KEIGO_VOCABULARY as any[]).map((v) => {
+  const word = v.kanji, reading = v.hiragana === v.kanji ? '' : v.hiragana;
+  let wr: Part[] = reading ? ruby(alignWordFurigana(word, reading)) : [word];
+  if (plain(wr) !== word) wr = [word];
+  const ex = v.exampleSentence || '';
+  let er: Part[] = ex ? ruby(getSentenceFuriganaParts(ex, { kanji: v.kanji, hiragana: v.hiragana }, KEIGO_VOCABULARY as any)) : [];
+  if (plain(er) !== ex) er = ex ? [ex] : [];
+  return [v.id, word, reading, v.meaning, v.lessonName, ex, v.exampleTranslation || '', wr, er, 0, '', v.notes || '', v.exampleCredit || ''];
+});
+write('keigo-deck.json', keigoDeck);
+write('keigo.json', {
+  types: KEIGO.KEIGO_TYPES, rules: KEIGO.KEIGO_RULES, verbs: KEIGO.KEIGO_VERBS, columns: KEIGO.VERB_COLUMNS,
+  situations: KEIGO.KEIGO_SITUATIONS, decision: KEIGO.KEIGO_DECISION, tips: KEIGO.KEIGO_TIPS,
+  confusions: KEIGO.KEIGO_CONFUSIONS, lineVi: KEIGO.KEIGO_LINE_VI, source: KEIGO.KEIGO_SOURCE, furigana: KEIGO_FURIGANA,
+});

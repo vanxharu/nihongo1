@@ -84,22 +84,8 @@ fun MainScreen(session: Session, onSignOut: () -> Unit) {
             Tab.Vocab -> VocabScreen(speech, m)
             Tab.Grammar -> GrammarScreen(m)
             Tab.Kanji -> KanjiScreen(m)
-            else -> WebOnly(tab, m)
+            Tab.More -> MoreScreen(m)
         }
     }
     }
 }
-
-/** Sections not rewritten natively yet open on the website. */
-@Composable
-private fun WebOnly(tab: Tab, modifier: Modifier) {
-    val context = LocalContext.current
-    Column(modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("${tab.label} đang được viết lại bản native.", textAlign = TextAlign.Center, fontSize = 16.sp)
-        Button(onClick = {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SITE + tab.webPath)))
-        }, modifier = Modifier.padding(top = 16.dp)) { Text("Mở trên web") }
-    }
-}
-

@@ -22,6 +22,23 @@ val JaLocale = LocaleList("ja")
  * Text with furigana above the kanji. Plain parts are split per character so long sentences wrap;
  * each kanji group stays together with its reading.
  */
+/** Japanese wraps per character; other text (Vietnamese) wraps per word, keeping its trailing space. */
+private val CELL = Regex("""[\u3000-\u9FFF\uFF00-\uFFEF]|[^\s\u3000-\u9FFF\uFF00-\uFFEF]+\s*|\s+""")
+internal fun cellsOf(text: String): List<String> = CELL.findAll(text).map { it.value }.toList()
+
+/** Text marked like {漢字|よみ} (the web's keigo furigana format) as ruby parts. */
+private val MARK = Regex("""\{([^|{}]+)\|([^{}]+)\}""")
+fun parseMarked(text: String): List<Ruby> {
+    val src = text.replace(Regex("""\{([^|{}]+)\}"""), "$1")
+    val out = mutableListOf<Ruby>(); var last = 0
+    for (m in MARK.findAll(src)) {
+        if (m.range.first > last) out += Ruby(src.substring(last, m.range.first), null)
+        out += Ruby(m.groupValues[1], m.groupValues[2]); last = m.range.last + 1
+    }
+    if (last < src.length) out += Ruby(src.substring(last), null)
+    return out
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RubyText(
@@ -34,7 +51,7 @@ fun RubyText(
     furigana: Boolean = true,
 ) {
     val cells = remember(parts) {
-        parts.flatMap { p -> if (p.reading == null) p.base.map { Ruby(it.toString(), null) } else listOf(p) }
+        parts.flatMap { p -> if (p.reading == null) cellsOf(p.base).map { Ruby(it, null) } else listOf(p) }
     }
     val base = TextStyle(fontSize = size, color = color, localeList = JaLocale,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = size * 1.25f)
