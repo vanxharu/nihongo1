@@ -110,4 +110,9 @@ class ScreensTest {
         val e = json("data/reading.json").jsonArray.first() as JsonObject
         paparazzi.snapshot { App { ReadingTest(e, Modifier) {} } }
     }
+
+    @Test fun shadowingCues() {
+        val cues = parseCues(Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText())).take(12)
+        paparazzi.snapshot { App { CueList(cues, cues[2].start + 0.1, "Bài 01 · 2025", Modifier, {}, {}) } }
+    }
 }

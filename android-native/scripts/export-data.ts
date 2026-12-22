@@ -112,3 +112,8 @@ import READING_COVERS from '../../src/data/readingIllustrations.json';
   const covers = new Map((READING_COVERS as any[]).map((c) => [c.id, c.src]));
   write('reading.json', [...(READING_PRACTICE as any[]), ...(READING as any[])].map((e) => ({ ...e, cover: covers.get(e.id) || '' })));
 }
+
+// Shadowing: the built-in video library (captions come from the site per video).
+import { SHADOWING_VIDEOS } from '../../src/data/shadowingVideos';
+write('shadowing.json', (SHADOWING_VIDEOS as any[]).map((v) => ({ id: v.youtube_video_id, title: v.title, code: v.code, level: v.level, category: v.category,
+  source: v.source, duration: v.duration })));
