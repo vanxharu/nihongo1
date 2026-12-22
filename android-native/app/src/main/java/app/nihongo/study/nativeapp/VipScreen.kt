@@ -103,8 +103,6 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
     var topups by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var shown by remember { mutableStateOf<String?>(null) }
     var couponInput by remember { mutableStateOf("") }
-    // web /nang-cap?ma=<code> (the coupon toast's "Dùng ngay") fills the code in.
-    LaunchedEffect(deepLink.value) { takeDeep("/nang-cap")?.let { queryParam(it, "ma") }?.let { couponInput = it.uppercase().filterNot(Char::isWhitespace).take(24) } }
     var coupon by remember { mutableStateOf<JsonObject?>(null) }
     var busy by remember { mutableStateOf("") }
     var refPct by remember { mutableIntStateOf(0) }
@@ -117,6 +115,27 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
             // success:false is a failure: show it and return null so callers don't also report success.
             ?.takeIf { (it["success"] as? JsonPrimitive)?.booleanOrNull != false || run { toast(it.str("error").ifEmpty { "Không thực hiện được." }); false } }
             ?.takeIf { (it["success"] as? JsonPrimitive)?.booleanOrNull != false }
+
+    // web applyCoupon: quiet (from a /nang-cap?ma= link) shows no error and never redeems a gift by itself.
+    fun applyCoupon(raw: String, quiet: Boolean) {
+        val code = raw.filterNot(Char::isWhitespace).uppercase()
+        if (code.isEmpty()) return
+        scope.launch {
+            busy = "coupon"
+            val r = runCatching { Json.parseToJsonElement(api.get("/api/billing/coupon?code=" + java.net.URLEncoder.encode(code, "UTF-8"))).obj() }
+                .getOrElse { if (!quiet) toast(it.message ?: "Mã không hợp lệ."); null }
+            when {
+                r == null -> {}
+                (r["success"] as? JsonPrimitive)?.booleanOrNull != true -> if (!quiet) toast(r.str("error").ifEmpty { "Mã không hợp lệ." })
+                r["coupon"].obj().str("kind") == "gift" -> if (!quiet) post("/api/billing/coupon/redeem", JsonObject(mapOf("code" to JsonPrimitive(code))))?.let {
+                    toast("Đã nhận quà: ${it.str("text")} 🎁"); couponInput = ""; profile.refresh()
+                }
+                else -> { coupon = JsonObject(r + ("code" to JsonPrimitive(code))); if (!quiet) toast("Đã áp dụng mã $code") }
+            }
+            busy = ""
+        }
+    }
+    LaunchedEffect(deepLink.value) { takeDeep("/nang-cap")?.let { queryParam(it, "ma") }?.let { couponInput = it.uppercase().take(24); applyCoupon(it, true) } }
 
     suspend fun loadTopups() {
         val r = runCatching { Json.parseToJsonElement(api.get("/api/billing/topups")).obj() }.getOrNull() ?: return
@@ -193,21 +212,7 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
                 OutlinedTextField(couponInput, { couponInput = it.uppercase().filterNot(Char::isWhitespace).take(24) }, singleLine = true,
                     placeholder = { Text("Nhập mã") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 Button({
-                    val code = couponInput
-                    scope.launch {
-                        busy = "coupon"
-                        val r = runCatching { Json.parseToJsonElement(api.get("/api/billing/coupon?code=" + java.net.URLEncoder.encode(code, "UTF-8"))).obj() }
-                            .getOrElse { toast(it.message ?: "Mã không hợp lệ."); null }
-                        when {
-                            r == null -> {}
-                            (r["success"] as? JsonPrimitive)?.booleanOrNull != true -> toast(r.str("error").ifEmpty { "Mã không hợp lệ." })
-                            r["coupon"].obj().str("kind") == "gift" -> post("/api/billing/coupon/redeem", JsonObject(mapOf("code" to JsonPrimitive(code))))?.let {
-                                toast("Đã nhận quà: ${it.str("text")} 🎁"); couponInput = ""; profile.refresh()
-                            }
-                            else -> { coupon = JsonObject(r + ("code" to JsonPrimitive(code))); toast("Đã áp dụng mã $code") }
-                        }
-                        busy = ""
-                    }
+                    applyCoupon(couponInput, false)
                 }, enabled = busy.isEmpty() && couponInput.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand),
                     modifier = Modifier.padding(start = 8.dp)) { Text("Áp dụng") }
             }
