@@ -132,3 +132,7 @@ write('shadowing.json', (SHADOWING_VIDEOS as any[]).map((v) => ({ id: v.youtube_
   const start = src.indexOf('[', src.indexOf('const TOPICS'));
   write('kaiwa.json', new Function(`return ${src.slice(start, src.indexOf('\n];', start) + 2)};`)());
 }
+
+// Admin → Tặng quà: decorations that can be gifted.
+import { GIFTABLE_ITEMS } from '../../src/data/gifts';
+write('gift-items.json', GIFTABLE_ITEMS.map((i) => ({ id: i.id, name: i.name, icon: i.icon })));

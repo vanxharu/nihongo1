@@ -30,7 +30,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Tài khoản | `/tai-khoan` | ✅ | with Cài đặt (one page on the web): name, avatar, goal, mail/notification switches, password change (Firebase REST), reset progress; Google photo avatar, sound switch todo |
 | Cài đặt | `/cai-dat` | ✅ | same screen as Tài khoản |
 | Nâng cấp / Nạp tiền | `/nang-cap`, `/nap-tien` | ✅ | one screen: wallet, coupon/gift code, plans (sale/coupon price), buy with wallet, VietQR transfer for VIP or Yên packs, live status, history; referral discount shown only at payment, custom transfer amount todo |
-| Admin | `/admin` | 🟡 | native (Văn, 2026-12-22): same menu as the web; Tổng quan, Học viên (search, edit name/EXP/streak/role, Yên wallet, VIP days/lifetime/off, avatar reset, delete) done; other panels in progress |
+| Admin | `/admin` | 🟡 | native (Văn, 2026-12-22): same menu as the web; Tổng quan, Học viên (search, edit name/EXP/streak/role, Yên wallet, VIP days/lifetime/off, avatar reset, delete), Tặng quà (one/all, continue runs, history), Nạp tiền (approve/reject), Coupon (create, toggle, redemptions) done; other panels in progress |
 | Hồ sơ học (XP, streak, status) | `/api/user/sync`, `/api/user/profile` | ✅ | `Profile.kt`, same fields as the web |
 | Dữ liệu học khác (localStorage keys) | `/api/user/learning-state` | ⬜ | starred words, exam history, … |
 | Widget + thông báo | `android/overlay` | ✅ | Java widget, daily-word alarms and settings screen copied from the overlay (package renamed); tapping opens the Từ vựng tab; scheduled from MainActivity on a background thread (no startup ContentProvider); settings reachable from Tài khoản. Still to do: take over the TWA package id |

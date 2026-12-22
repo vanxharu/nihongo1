@@ -61,6 +61,9 @@ private const val LIFETIME = "9999-12-31T00:00:00.000Z"
 private val ADMIN_PANELS: Map<String, @Composable (Modifier) -> Unit> = mapOf(
     "overview" to { m -> AdminOverview(m) },
     "users" to { m -> AdminUsers(m) },
+    "gifts" to { m -> AdminGifts(m) },
+    "topups" to { m -> AdminTopups(m) },
+    "coupons" to { m -> AdminCoupons(m) },
 )
 
 @Composable

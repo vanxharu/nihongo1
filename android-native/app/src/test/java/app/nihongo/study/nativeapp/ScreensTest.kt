@@ -126,4 +126,6 @@ class ScreensTest {
           "xp":1563,"streak":4,"coins":250,"isVip":true,"vipUntil":"2099-01-01T00:00:00.000Z","avatar":"🦊"}""") as JsonObject
         paparazzi.snapshot { App { AdminUserEdit(u, Modifier, {}, {}) } }
     }
+
+    @Test fun adminCoupons() = paparazzi.snapshot { App { AdminCoupons(Modifier) } }
 }
