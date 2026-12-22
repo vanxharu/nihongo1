@@ -60,7 +60,7 @@ fun GrammarScreen(modifier: Modifier) {
     val remote = rememberData("/api/grammars", null, ::parseGrammars)
     val ai = rememberData("/api/grammar/all-ai-contents", "data/grammar-ai.json") { e ->
         val o = e.obj()
-        ((o?.get("data") as? JsonObject) ?: o).orEmpty()
+        (o?.get("data") as? JsonObject) ?: o
     }
     // Same rule as the web: levels the site has come from the site, the others from the bundled list.
     val all = remember(local, remote) {
