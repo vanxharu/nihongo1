@@ -288,57 +288,57 @@ internal fun WordLinksMapCard(w: Word, d: WordLinkData, counts: Map<Char, Int>, 
     var picked by remember { mutableStateOf<Leaf?>(null) }
     val title = w.word.ifEmpty { w.reading }
     fun clip(s: String, n: Int) = if (s.length > n) s.take(n - 1) + "…" else s
-        Column(Modifier.padding(8.dp).widthIn(max = 720.dp).fillMaxWidth().clickable(interactionSource = null, indication = null) {}.clip(RoundedCornerShape(16.dp)).background(Color(0xFF171A26)).border(1.dp, Color(0xFF334155), RoundedCornerShape(16.dp))
-            .verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Sơ đồ liên kết · $title", color = Color(0xFFF1F5F9), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Bấm vào một nhánh để xem trước, rồi mở bài đầy đủ ở tab kia.", color = Slate, fontSize = 11.sp)
-                }
-                Text("✕", color = Slate, fontSize = 18.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = close).padding(6.dp).a11y("Đóng sơ đồ"))
+    Column(Modifier.padding(8.dp).widthIn(max = 720.dp).fillMaxWidth().clickable(interactionSource = null, indication = null) {}.clip(RoundedCornerShape(16.dp)).background(Color(0xFF171A26)).border(1.dp, Color(0xFF334155), RoundedCornerShape(16.dp))
+        .verticalScroll(rememberScrollState())) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Sơ đồ liên kết · $title", color = Color(0xFFF1F5F9), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Bấm vào một nhánh để xem trước, rồi mở bài đầy đủ ở tab kia.", color = Slate, fontSize = 11.sp)
             }
-            BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(MW / MH)) {
-                val sc = constraints.maxWidth / MW
-                val density = LocalDensity.current
-                fun px(v: Float) = with(density) { (v * sc).toDp() }
-                Canvas(Modifier.matchParentSize()) {
-                    for ((k, x, y) in branches) drawLine(KIND.getValue(k).color.copy(alpha = 0.55f), Offset(MW / 2 * sc, MH / 2 * sc), Offset(x * sc, y * sc), 2.5f * sc)
-                    for (l in leaves) { val b = branches.first { it.first == l.kind }; drawLine(KIND.getValue(l.kind).color.copy(alpha = 0.35f), Offset(b.second * sc, b.third * sc), Offset(l.x * sc, l.y * sc), 1.5f * sc) }
-                }
-                val fs = { v: Float -> with(density) { (v * sc).toSp() } }
-                Column(Modifier.offset(px(MW / 2 - 56), px(MH / 2 - 56)).size(px(112f)).clip(CircleShape).background(Color(0xFF3A2F1A)).border(2.dp, Color(0xFFF59E0B), CircleShape),
+            Text("✕", color = Slate, fontSize = 18.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = close).padding(6.dp).a11y("Đóng sơ đồ"))
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(MW / MH)) {
+            val sc = constraints.maxWidth / MW
+            val density = LocalDensity.current
+            fun px(v: Float) = with(density) { (v * sc).toDp() }
+            Canvas(Modifier.matchParentSize()) {
+                for ((k, x, y) in branches) drawLine(KIND.getValue(k).color.copy(alpha = 0.55f), Offset(MW / 2 * sc, MH / 2 * sc), Offset(x * sc, y * sc), 2.5f * sc)
+                for (l in leaves) { val b = branches.first { it.first == l.kind }; drawLine(KIND.getValue(l.kind).color.copy(alpha = 0.35f), Offset(b.second * sc, b.third * sc), Offset(l.x * sc, l.y * sc), 1.5f * sc) }
+            }
+            val fs = { v: Float -> with(density) { (v * sc).toSp() } }
+            Column(Modifier.offset(px(MW / 2 - 56), px(MH / 2 - 56)).size(px(112f)).clip(CircleShape).background(Color(0xFF3A2F1A)).border(2.dp, Color(0xFFF59E0B), CircleShape),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(clip(title, 7), color = Color.White, fontSize = fs(if (title.length > 4) 20f else 28f), fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(clip(w.meaning, 14), color = Color(0xFFCBD5E1), fontSize = fs(13f), maxLines = 1)
+            }
+            for ((k, x, y) in branches) {
+                val m = KIND.getValue(k)
+                Column(Modifier.offset(px(x - 40), px(y - 40)).size(px(80f)).clip(CircleShape).background(Color(0xFF171A26)).border(2.dp, m.color, CircleShape),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(clip(title, 7), color = Color.White, fontSize = fs(if (title.length > 4) 20f else 28f), fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(clip(w.meaning, 14), color = Color(0xFFCBD5E1), fontSize = fs(13f), maxLines = 1)
-                }
-                for ((k, x, y) in branches) {
-                    val m = KIND.getValue(k)
-                    Column(Modifier.offset(px(x - 40), px(y - 40)).size(px(80f)).clip(CircleShape).background(Color(0xFF171A26)).border(2.dp, m.color, CircleShape),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text(m.short, color = m.color, fontSize = fs(18f), fontWeight = FontWeight.Bold, lineHeight = fs(20f))
-                        Text(m.label, color = Color(0xFFE2E8F0), fontSize = fs(11f), lineHeight = fs(13f), maxLines = 1)
-                        Text("${counts[k]} ${if (k == 'k') "chữ" else "bài"}", color = Slate, fontSize = fs(10f), lineHeight = fs(12f), maxLines = 1)
-                    }
-                }
-                for (l in leaves) {
-                    val m = KIND.getValue(l.kind); val on = picked?.key == l.key
-                    val label = if (l.kind == 'k') l.label else clip(l.label, 7)
-                    val size = if (l.kind == 'k') 20f else 14f
-                    val lw = if (l.kind == 'k') 40f else maxOf(56f, label.sumOf { ch -> if (ch.code in 0x3000..0x9fff || ch.code in 0xff00..0xffef) size.toDouble() else size * 0.6 }.toFloat() + 18)
-                    Box(Modifier.offset(px(l.x - lw / 2), px(l.y - 17)).size(px(lw), px(34f)).clip(CircleShape).background(if (on) m.color.copy(alpha = 0.3f) else Color(0xFF1E2233))
-                        .border(if (on) 2.dp else 1.dp, m.color, CircleShape).clickable { picked = l }.a11y("${m.label}: ${l.label}"), Alignment.Center) {
-                        Text(label, color = Color(0xFFF1F5F9), fontSize = fs(size), maxLines = 1)
-                    }
+                    Text(m.short, color = m.color, fontSize = fs(18f), fontWeight = FontWeight.Bold, lineHeight = fs(20f))
+                    Text(m.label, color = Color(0xFFE2E8F0), fontSize = fs(11f), lineHeight = fs(13f), maxLines = 1)
+                    Text("${counts[k]} ${if (k == 'k') "chữ" else "bài"}", color = Slate, fontSize = fs(10f), lineHeight = fs(12f), maxLines = 1)
                 }
             }
-            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp).heightIn(min = 88.dp)) {
-                val p = picked
-                when {
-                    p?.kanji != null -> KanjiLinkCard(p.kanji, d.kanji[p.kanji], openKanji)
-                    p?.snippet != null && d.snippets.getOrNull(p.snippet) != null -> SnippetCard(d.snippets[p.snippet], w, openUrl)
-                    else -> Text(buildAnnotatedString { append("Chọn một ô ở ngoài cùng để xem câu có từ "); withStyle(SpanStyle(color = Color(0xFFE2E8F0))) { append(title) }; append(".") },
-                        color = Slate, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+            for (l in leaves) {
+                val m = KIND.getValue(l.kind); val on = picked?.key == l.key
+                val label = if (l.kind == 'k') l.label else clip(l.label, 7)
+                val size = if (l.kind == 'k') 20f else 14f
+                val lw = if (l.kind == 'k') 40f else maxOf(56f, label.sumOf { ch -> if (ch.code in 0x3000..0x9fff || ch.code in 0xff00..0xffef) size.toDouble() else size * 0.6 }.toFloat() + 18)
+                Box(Modifier.offset(px(l.x - lw / 2), px(l.y - 17)).size(px(lw), px(34f)).clip(CircleShape).background(if (on) m.color.copy(alpha = 0.3f) else Color(0xFF1E2233))
+                    .border(if (on) 2.dp else 1.dp, m.color, CircleShape).clickable { picked = l }.a11y("${m.label}: ${l.label}"), Alignment.Center) {
+                    Text(label, color = Color(0xFFF1F5F9), fontSize = fs(size), maxLines = 1)
                 }
             }
         }
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp).heightIn(min = 88.dp)) {
+            val p = picked
+            when {
+                p?.kanji != null -> KanjiLinkCard(p.kanji, d.kanji[p.kanji], openKanji)
+                p?.snippet != null && d.snippets.getOrNull(p.snippet) != null -> SnippetCard(d.snippets[p.snippet], w, openUrl)
+                else -> Text(buildAnnotatedString { append("Chọn một ô ở ngoài cùng để xem câu có từ "); withStyle(SpanStyle(color = Color(0xFFE2E8F0))) { append(title) }; append(".") },
+                    color = Slate, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+            }
+        }
+    }
 }
