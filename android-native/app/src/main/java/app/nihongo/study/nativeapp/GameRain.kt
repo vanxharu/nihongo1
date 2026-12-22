@@ -43,24 +43,23 @@ private class Drop(val w: Word, val options: List<String>, val x: Float) { val y
 internal fun RainGame(data: GameData, level: String, onEnd: (Int) -> Unit) {
     val pool = remember { rainWords(data.words.filter { it.level == level }) }
     val queue = remember { ArrayDeque<Word>() }
-    val drops = remember { mutableStateListOf<Drop>() }
+    fun newDrop(): Drop {
+        if (queue.isEmpty()) queue += pool.shuffled()
+        val w = queue.removeFirst()
+        return Drop(w, readingOptions(w, pool), Random.nextFloat())
+    }
+    val drops = remember { mutableStateListOf(newDrop()) }
     var score by remember { mutableIntStateOf(0) }
     var lives by remember { mutableIntStateOf(3) }
     var last by remember { mutableStateOf<Pair<Word, Boolean>?>(null) }
     val speech = LocalSpeech.current
 
-    fun spawn() {
-        if (queue.isEmpty()) queue += pool.shuffled()
-        val w = queue.removeFirst()
-        drops += Drop(w, readingOptions(w, pool), Random.nextFloat())
-    }
     fun resolve(ok: Boolean) {
         val d = drops.removeAt(0)
         last = d.w to ok
         speech.say(d.w.word)
         if (ok) score++ else if (--lives == 0) onEnd(score)
     }
-    remember { spawn() }
     GameClock(lives > 0) { dt ->
         if (lives == 0) return@GameClock
         val step = dt / fallSeconds(score)
@@ -68,7 +67,7 @@ internal fun RainGame(data: GameData, level: String, onEnd: (Int) -> Unit) {
         if (drops.firstOrNull()?.let { it.y.floatValue >= 1f } == true) resolve(false)
         // A new word once the newest has cleared the top; more overlap as the player gets going.
         val gap = if (score < 5) 0.6f else 0.36f
-        if (lives > 0 && drops.size < 3 && (drops.lastOrNull()?.y?.floatValue ?: 1f) >= gap) spawn()
+        if (lives > 0 && drops.size < 3 && (drops.lastOrNull()?.y?.floatValue ?: 1f) >= gap) drops += newDrop()
     }
 
     Column(Modifier.fillMaxSize()) {

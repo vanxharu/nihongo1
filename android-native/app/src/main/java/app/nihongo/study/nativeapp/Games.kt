@@ -107,7 +107,7 @@ internal fun follows(need: Char, kana: String): Boolean {
     return unvoiced(need) == unvoiced(first) || unvoiced(sound(need)) == unvoiced(sound(first))
 }
 
-/** One game against Poko. The player may use any noun the app knows; Poko only uses [pokoNouns] (the chosen level and easier). */
+/** One game against Poko. The player may use any noun the app knows; Poko uses [pokoNouns] (the chosen level and easier), then harder ones when those run out: N5 has no noun starting with る or む. */
 class Shiritori(private val data: GameData, private val pokoNouns: List<Noun>) {
     sealed interface Check {
         class Ok(val noun: Noun, val endsInN: Boolean) : Check
@@ -144,11 +144,14 @@ class Shiritori(private val data: GameData, private val pokoNouns: List<Noun>) {
 
     /** Poko's word, or null when Poko gives up. Poko avoids words that leave the player fewer than three answers. */
     fun poko(): Noun? {
-        val mine = open(pokoNouns, need).shuffled()
+        val mine = open(pokoNouns, need).ifEmpty { open(data.nouns, need) }.shuffled()
         return (mine.firstOrNull { open(data.nouns, lastKana(it.kana)).count { n -> n.kana != it.kana } >= 3 } ?: mine.firstOrNull())?.also(::play)
     }
 
-    fun hints(): List<Noun> = (open(pokoNouns, need).ifEmpty { open(data.nouns, need) }).shuffled().distinctBy { it.kana }.take(3)
+/** Three words to suggest, not ones that would leave Poko stuck and end the game at once (いぬ: nothing starts with ぬ). */
+    fun hints(): List<Noun> = open(pokoNouns, need).ifEmpty { open(data.nouns, need) }.let { all ->
+        all.filter { open(data.nouns, lastKana(it.kana)).any { n -> n.kana != it.kana } }.ifEmpty { all }
+    }.shuffled().distinctBy { it.kana }.take(3)
 }
 
 // ---- Xếp câu ----
