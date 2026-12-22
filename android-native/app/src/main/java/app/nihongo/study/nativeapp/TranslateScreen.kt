@@ -228,7 +228,7 @@ fun TranslateScreen(modifier: Modifier) {
         Card {
             Text("Phiên này", fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                listOf("$sessionN" to "câu đã chấm", (if (sessionN > 0) "${sessionSum / sessionN}" else "—") to "điểm TB", "$sessionPass" to "đạt ≥$PASS_SCORE").forEach { (v, l) ->
+                listOf("$sessionN" to "đã chấm", (if (sessionN > 0) "${sessionSum / sessionN}" else "—") to "điểm TB", "$sessionPass" to "đạt ≥$PASS_SCORE").forEach { (v, l) ->
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(v, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp); Text(l, color = Poko.muted, fontSize = 11.sp)
                     }

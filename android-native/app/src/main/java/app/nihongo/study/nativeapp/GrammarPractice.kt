@@ -89,6 +89,7 @@ private val OK = Color(0xFF0F9F8F)
 private val BAD = Color(0xFFDC2626)
 
 /** Luyện tập of one grammar point, like the web: Việt → Nhật, Nhật → Việt and Sắp xếp ★. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GrammarPractice(g: Grammar, modifier: Modifier) {
     val all = rememberData(null, "data/grammar-practice.json") { it.obj() }
@@ -99,7 +100,7 @@ internal fun GrammarPractice(g: Grammar, modifier: Modifier) {
     var tab by rememberSaveable { mutableStateOf("v2j") }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Luyện tập · ${g.structure}", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, style = TextStyle(localeList = JaLocale))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("v2j" to "Việt → Nhật", "j2v" to "Nhật → Việt", "ord" to "Sắp xếp ★").forEach { (id, label) ->
                 FilterChip(tab == id, { tab = id }, { Text(label, fontSize = 12.sp) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
@@ -114,8 +115,9 @@ internal fun GrammarPractice(g: Grammar, modifier: Modifier) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TranslateItem(g: Grammar, n: Int, q: JsonObject, toJa: Boolean) {
+internal fun TranslateItem(g: Grammar, n: Int, q: JsonObject, toJa: Boolean) {
     val api = LocalApi.current
     val profile = LocalProfile.current
     val scope = rememberCoroutineScope()
@@ -132,7 +134,7 @@ private fun TranslateItem(g: Grammar, n: Int, q: JsonObject, toJa: Boolean) {
         Text(prompt, fontSize = if (toJa) 15.sp else 18.sp, style = TextStyle(localeList = if (toJa) null else JaLocale))
         OutlinedTextField(text, { text = it; result = null; ai = null }, Modifier.fillMaxWidth(),
             placeholder = { Text(if (toJa) "Viết câu tiếng Nhật…" else "Viết nghĩa tiếng Việt…") }, shape = RoundedCornerShape(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({
                 val ok = if (toJa) jaMatches(text, q.strs("acceptedAnswers")) else viMatches(text, q.str("vietnamese"))
                 if (result == null && ok) profile.earnXp(15)
@@ -172,7 +174,7 @@ private fun TranslateItem(g: Grammar, n: Int, q: JsonObject, toJa: Boolean) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OrderItem(g: Grammar, n: Int, q: JsonObject) {
+internal fun OrderItem(g: Grammar, n: Int, q: JsonObject) {
     val profile = LocalProfile.current
     val options = q["options"].arr().mapNotNull { it.obj() }.map { (it.int("id") ?: 0) to it.str("text") }
     val correct = q["correctOrder"].arr().mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() }

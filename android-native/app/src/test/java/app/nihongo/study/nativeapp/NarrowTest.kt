@@ -51,4 +51,18 @@ class NarrowTest {
         val words = Json.parseToJsonElement(File("../../android/overlay/app/src/main/assets/words.json").readText()).jsonArray.take(10).map { Words.parse(it.jsonArray) }
         paparazzi.snapshot { App { TangoDeck(words, parseLessons(File("src/main/assets/data/tango-lessons.json").readText()), Speech(LocalContext.current), Modifier, initialMode = "flashcard") } }
     }
+    @Test fun grammarPractice() {
+        val g = Grammar("local_N5_1_0", "N5", 1, "Bài 1", "N1 は N2 です", "N1 là N2", "", "", "")
+        val set = (Json.parseToJsonElement(File("src/main/assets/data/grammar-practice.json").readText()) as JsonObject).values.first().jsonObject
+        paparazzi.snapshot { App { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TranslateItem(g, 1, set["v2j"]!!.jsonArray[0].jsonObject, toJa = true)
+            OrderItem(g, 1, set["ord"]!!.jsonArray[0].jsonObject)
+        } } }
+    }
+    @Test fun grammarDetail() {
+        val g = Grammar("g_88", "N4", 26, "Bài 26", "[Thể thông thường] + んです", "Giải thích, hỏi lý do", "", "昨日は熱があったんです。", "Hôm qua tôi bị sốt.")
+        val ai = Json.parseToJsonElement(File("src/main/assets/data/grammar-ai.json").readText()) as JsonObject
+        paparazzi.snapshot { App { GrammarDetail(g, ai["g_88"] as JsonObject, Modifier) } }
+    }
+    @Test fun translate() = paparazzi.snapshot { App { TranslateScreen(Modifier) } }
 }
