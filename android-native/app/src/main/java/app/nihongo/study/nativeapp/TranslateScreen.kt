@@ -27,6 +27,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.clickable
+import kotlinx.serialization.json.JsonArray
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -117,6 +119,11 @@ fun TranslateScreen(modifier: Modifier) {
     var error by remember { mutableStateOf<String?>(null) }
     var locked by remember { mutableStateOf(profile.freeLocked("translate")) }
     val reset = { answer = ""; grade = null; revealed = false; error = null }
+    // Like the web's side panel: this session's count / average / passes and the last attempts (kept on the device).
+    var sessionN by rememberSaveable { mutableIntStateOf(0) }
+    var sessionSum by rememberSaveable { mutableIntStateOf(0) }
+    var sessionPass by rememberSaveable { mutableIntStateOf(0) }
+    var history by remember { mutableStateOf(runCatching { Json.parseToJsonElement(prefs(context).getString("history", "[]")!!).arr().mapNotNull { it.obj() } }.getOrDefault(emptyList())) }
 
     fun loadAi() {
         reset(); busy = "load"
@@ -148,7 +155,12 @@ fun TranslateScreen(modifier: Modifier) {
             runCatching { Json.parseToJsonElement(api.post("/api/ai/translate-grade", body.toString())).obj()!! }
                 .onSuccess { g ->
                     grade = g
-                    record(s, g.int("score") ?: 0)
+                    val score = g.int("score") ?: 0
+                    record(s, score)
+                    sessionN++; sessionSum += score; if (score >= PASS_SCORE) sessionPass++
+                    history = (listOf(JsonObject(mapOf("at" to JsonPrimitive(System.currentTimeMillis()), "dir" to JsonPrimitive(if (jaToVi) "ja-vi" else "vi-ja"),
+                        "ja" to JsonPrimitive(s.ja), "vi" to JsonPrimitive(s.vi), "answer" to JsonPrimitive(answer.trim()), "score" to JsonPrimitive(score)))) + history).take(30)
+                    prefs(context).edit().putString("history", JsonArray(history).toString()).apply()
                     profile.useFree("translate"); locked = profile.freeLocked("translate")
                 }
                 .onFailure { error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "AI đang bận, thử lại sau." }
@@ -213,8 +225,41 @@ fun TranslateScreen(modifier: Modifier) {
                 error?.let { Text(it, color = Poko.brandDeep, modifier = Modifier.padding(top = 6.dp)) }
             }
         }
+        Card {
+            Text("Phiên này", fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                listOf("$sessionN" to "câu đã chấm", (if (sessionN > 0) "${sessionSum / sessionN}" else "—") to "điểm TB", "$sessionPass" to "đạt ≥$PASS_SCORE").forEach { (v, l) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(v, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp); Text(l, color = Poko.muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        if (history.isNotEmpty()) Card {
+            Text("Lịch sử gần đây", fontWeight = FontWeight.Bold)
+            var open by remember { mutableStateOf(-1L) }
+            history.take(6).forEach { h ->
+                val at = h.str("at").toLongOrNull() ?: 0L
+                val toJa = h.str("dir") != "ja-vi"
+                Column(Modifier.fillMaxWidth().clickable { open = if (open == at) -1L else at }.padding(vertical = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val sc = h.int("score") ?: 0
+                        Text("$sc", color = scoreColor(sc), fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 8.dp))
+                        Text(if (toJa) h.str("vi") else h.str("ja"), maxLines = if (open == at) 4 else 1, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    }
+                    if (open == at) {
+                        Text("Bạn: ${h.str("answer")}", fontSize = 13.sp, style = TextStyle(localeList = if (toJa) JaLocale else androidx.compose.ui.text.intl.LocaleList.current))
+                        Text("Đáp án mẫu: ${if (toJa) h.str("ja") else h.str("vi")}", color = Poko.muted, fontSize = 13.sp,
+                            style = TextStyle(localeList = if (toJa) JaLocale else androidx.compose.ui.text.intl.LocaleList.current))
+                        Text(timeAgo(at), color = Poko.muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
     }
 }
+
+private const val PASS_SCORE = 70
 
 private fun scoreColor(n: Int) = when { n >= 80 -> Color(0xFF16A34A); n >= 50 -> Color(0xFFD97706); else -> Color(0xFFE11D48) }
 private fun rank(n: Int) = when { n >= 90 -> "Xuất sắc"; n >= 75 -> "Tốt"; n >= 50 -> "Khá"; n >= 25 -> "Cần luyện thêm"; else -> "Chưa đạt" }
