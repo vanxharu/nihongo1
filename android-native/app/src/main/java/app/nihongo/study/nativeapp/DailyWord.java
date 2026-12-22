@@ -29,7 +29,14 @@ public class DailyWord extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
         if (ACTION_FIRE.equals(action)) {
-            if (Prefs.notifyEnabled(context)) notifyWord(context, intent.getIntExtra("slot", 0));
+            if (!Prefs.notifyEnabled(context)) return;
+            // The illustration may need a download first: do the work off the main thread.
+            PendingResult pending = goAsync();
+            Context app = context.getApplicationContext();
+            int slot = intent.getIntExtra("slot", 0);
+            new Thread(() -> {
+                try { notifyWord(app, slot); } finally { pending.finish(); }
+            }).start();
         } else {
             // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIMEZONE_CHANGED
             ensureScheduled(context);
@@ -85,6 +92,7 @@ public class DailyWord extends BroadcastReceiver {
         WordRepository.Word w = WordRepository.ofTheDay(context, slot);
         if (nm == null || w == null) return;
         ensureChannel(context);
+        w.download(context);
 
         String title = TextUtils.isEmpty(w.reading) ? w.word : w.word + "（" + w.reading + "）";
         StringBuilder body = new StringBuilder(w.meaning);

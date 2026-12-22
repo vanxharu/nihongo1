@@ -105,6 +105,11 @@ public class VocabWidgetProvider extends AppWidgetProvider {
             int heightDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
             manager.updateAppWidget(id, build(context, w, widthDp > 0 ? widthDp : 300, heightDp > 0 ? heightDp : 150, style));
         }
+        // Illustration not downloaded yet: fetch it in the background, then draw the widget again with it.
+        if (w != null && w.hasImage && w.image(context) == null) {
+            Context app = context.getApplicationContext();
+            new Thread(() -> { if (w.download(app)) renderAll(app, manager, ids, w); }).start();
+        }
     }
 
     /** Colours of one theme. */

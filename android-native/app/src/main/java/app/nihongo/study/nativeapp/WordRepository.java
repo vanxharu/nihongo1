@@ -8,6 +8,11 @@ import android.graphics.BitmapFactory;
 import org.json.JSONArray;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -19,7 +24,8 @@ import java.util.Set;
 /**
  * Tango N5/N4/N3 words bundled in assets/words.json (built by android/overlay/build-words.ts):
  * [id, word, reading, meaning, level, example, exampleVi, wordRuby, exampleRuby, hasImage].
- * Ruby arrays hold plain strings and [base, reading] pairs. Illustrations: assets/illus/{id}.webp.
+ * Ruby arrays hold plain strings and [base, reading] pairs. row[10] is the illustration path on the site
+ * (/vocabulary-illustrations/...): downloaded once into cacheDir/illus so the APK stays small.
  */
 final class WordRepository {
     static final class Word {
@@ -27,6 +33,7 @@ final class WordRepository {
         final String id, word, reading, meaning, level, example, exampleVi;
         final JSONArray wordRuby, exampleRuby;
         final boolean hasImage;
+        final String imagePath;
 
         Word(int index, JSONArray a) {
             this.index = index;
@@ -35,15 +42,44 @@ final class WordRepository {
             JSONArray wr = a.optJSONArray(7), er = a.optJSONArray(8);
             wordRuby = wr != null ? wr : new JSONArray().put(word);
             exampleRuby = er != null ? er : new JSONArray();
-            hasImage = a.optInt(9) == 1;
+            imagePath = a.optString(10);
+            hasImage = a.optInt(9) == 1 && !imagePath.isEmpty();
         }
 
+        private File cached(Context context) {
+            return new File(new File(context.getCacheDir(), "illus"), id + ".webp");
+        }
+
+        /** The illustration if it is already downloaded, else null (never touches the network). */
         Bitmap image(Context context) {
             if (!hasImage) return null;
-            try (InputStream in = context.getAssets().open("illus/" + id + ".webp")) {
-                return BitmapFactory.decodeStream(in);
+            File f = cached(context);
+            return f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
+        }
+
+        /** Downloads the illustration into the cache. Blocking: call off the main thread. True when it is there now. */
+        boolean download(Context context) {
+            if (!hasImage) return false;
+            File f = cached(context);
+            if (f.exists()) return true;
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(BuildConfig.SITE + "/vocabulary-illustrations/" + imagePath).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                if (c.getResponseCode() != 200) return false;
+                f.getParentFile().mkdirs();
+                File tmp = new File(f.getPath() + ".part");
+                try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                return tmp.renameTo(f);
             } catch (Exception e) {
-                return null;
+                return false;
+            } finally {
+                if (c != null) c.disconnect();
             }
         }
     }
