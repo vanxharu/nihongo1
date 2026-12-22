@@ -88,6 +88,8 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
     var hints by remember(threadKey) { mutableStateOf(greeting.strs("hints")) }
     var input by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    fun stop() { job?.cancel(); busy = false }
     var error by remember { mutableStateOf<String?>(null) }
     var replyTo by remember(threadKey) { mutableStateOf<String?>(null) }
     var archive by remember { mutableStateOf(runCatching { Json.parseToJsonElement(prefs(context).getString("archive", "[]")!!).arr().mapNotNull { it.obj() } }.getOrDefault(emptyList())) }
@@ -103,7 +105,7 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
         val quote = replyTo
         val history = messages + msg("user", text, if (quote != null) mapOf("quote" to quote) else emptyMap())
         store(history); input = ""; replyTo = null; busy = true; error = null
-        scope.launch {
+        job = scope.launch {
             val body = JsonObject(mapOf(
                 "messages" to JsonArray(history.map { JsonObject(mapOf("sender" to JsonPrimitive(it.str("sender")), "text" to JsonPrimitive(it.str("quote").let { q -> if (q.isNotEmpty()) "（「$q」への返信）${it.str("text")}" else it.str("text") }))) }),
                 "persona" to JsonObject(mapOf("name" to JsonPrimitive(persona.str("japaneseName")), "role" to JsonPrimitive(persona.str("roleJapanese")),
@@ -119,7 +121,7 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
                     speech.say(reply)
                 }
                 // Never keep a made-up answer: the unsent text goes back to the box.
-                .onFailure { error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không thể kết nối với dịch vụ AI. Vui lòng thử gửi lại."; store(messages.dropLast(1)); input = text; replyTo = quote }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không thể kết nối với dịch vụ AI. Vui lòng thử gửi lại."; store(messages.dropLast(1)); input = text; replyTo = quote }
             busy = false
         }
     }
@@ -134,6 +136,7 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
                     val p = personas.firstOrNull { it.str("id") == t.str("persona") }
                     Row(Modifier.fillMaxWidth().background(Poko.cream, RoundedCornerShape(12.dp)), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).clickable {
+                            stop()
                             val rest = archive.filter { it.str("id") != t.str("id") }
                             saveArchive(archiveThread(rest, persona.str("id"), level, messages))
                             val key = "thread_${t.str("persona")}_${t.str("level")}"
@@ -158,7 +161,7 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
         }
         LazyRow(contentPadding = PaddingValues(16.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(LEVELS) { l -> FilterChip(level == l, { level = l; prefs(context).edit().putString("level", l).apply() }, { Text(l) }, colors = chip) }
-            item { TextButton({ saveArchive(archiveThread(archive, persona.str("id"), level, messages)); store(fresh()); hints = greeting.strs("hints"); replyTo = null }) { Text("Cuộc trò chuyện mới") } }
+            item { TextButton({ stop(); saveArchive(archiveThread(archive, persona.str("id"), level, messages)); store(fresh()); hints = greeting.strs("hints"); replyTo = null }) { Text("Cuộc trò chuyện mới") } }
             item { TextButton({ showHistory = true }) { Text("🕘 Lịch sử (${archive.size})") } }
         }
         LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
