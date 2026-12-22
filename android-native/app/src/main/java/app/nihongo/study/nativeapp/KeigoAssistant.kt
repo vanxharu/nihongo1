@@ -100,7 +100,7 @@ internal fun KeigoAssistant(modifier: Modifier) {
             if (busy) item { Text("Đang suy nghĩ…", color = Poko.muted, fontSize = 14.sp) }
         }
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(draft, { draft = it.take(1500) }, Modifier.weight(1f), placeholder = { Text("Câu hỏi, hoặc câu cần kiểm tra…", fontSize = 14.sp, maxLines = 2) },
+            OutlinedTextField(draft, { draft = it.take(1500) }, Modifier.weight(1f), placeholder = { Text("Hỏi hoặc dán câu…", fontSize = 14.sp, maxLines = 1) },
                 maxLines = 4, shape = RoundedCornerShape(12.dp), textStyle = TextStyle(fontSize = 15.sp, localeList = JaLocale))
             Button({ send() }, enabled = !busy && draft.isNotBlank(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) {
                 Text("Gửi", fontWeight = FontWeight.Bold)
