@@ -2,6 +2,8 @@ package app.nihongo.study.nativeapp
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -15,6 +17,8 @@ import java.net.URL
 import java.net.URLEncoder
 
 class AuthException(message: String) : Exception(message)
+
+private val DEAD_TOKEN = setOf("TOKEN_EXPIRED", "USER_DISABLED", "USER_NOT_FOUND", "INVALID_REFRESH_TOKEN", "INVALID_GRANT_TYPE", "MISSING_REFRESH_TOKEN")
 
 /**
  * Sign-in with the site's accounts through Firebase Auth's REST API (no Firebase SDK: smaller APK,
@@ -58,16 +62,24 @@ class Session(context: Context) {
     }
 
     /** A valid ID token for `Authorization: Bearer`, refreshed when it is about to expire. */
-    suspend fun idToken(): String = withContext(Dispatchers.IO) {
+    suspend fun idToken(): String = withContext(Dispatchers.IO) { refreshLock.withLock {
         val refresh = prefs.getString("refresh", null) ?: throw AuthException("Chưa đăng nhập.")
         val token = prefs.getString("token", null)
         if (token != null && System.currentTimeMillis() < prefs.getLong("expires", 0)) return@withContext token
         val r = post("https://securetoken.googleapis.com/v1/token?key=${BuildConfig.FIREBASE_KEY}",
             "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(refresh, "UTF-8"), json = false)
-        val fresh = r["id_token"]?.jsonPrimitive?.content ?: run { signOut(); throw AuthException("Phiên đăng nhập đã hết hạn.") }
+        val fresh = r["id_token"]?.jsonPrimitive?.content ?: run {
+            // Sign out only when Google says the refresh token is dead; a 5xx or rate limit must not log the student out.
+            val code = (r["error"] as? JsonObject)?.get("message")?.jsonPrimitive?.content.orEmpty()
+            if (code in DEAD_TOKEN) { signOut(); throw AuthException("Phiên đăng nhập đã hết hạn.") }
+            throw AuthException("Không kết nối được. Kiểm tra mạng rồi thử lại.")
+        }
         save(fresh, r["refresh_token"]?.jsonPrimitive?.content ?: refresh, r["expires_in"]?.jsonPrimitive?.content)
         fresh
-    }
+    } }
+
+    // One refresh at a time: screens start several API calls at once when the token has just expired.
+    private val refreshLock = Mutex()
 
     private fun save(token: String, refresh: String, expiresIn: String?) {
         val ttl = (expiresIn?.toLongOrNull() ?: 3600L) - 300 // refresh 5 minutes early

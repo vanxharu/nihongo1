@@ -77,7 +77,8 @@ fun VipScreen(modifier: Modifier) {
     val toast = { m: String -> Toast.makeText(context, m, Toast.LENGTH_LONG).show() }
     suspend fun post(path: String, body: JsonObject): JsonObject? = runCatching { Json.parseToJsonElement(api.post(path, body.toString())).obj() }
         .getOrElse { toast(it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Lỗi kết nối, thử lại sau."); null }
-            ?.also { if ((it["success"] as? JsonPrimitive)?.booleanOrNull == false) toast(it.str("error").ifEmpty { "Không thực hiện được." }) }
+            // success:false is a failure: show it and return null so callers don't also report success.
+            ?.takeIf { (it["success"] as? JsonPrimitive)?.booleanOrNull != false || run { toast(it.str("error").ifEmpty { "Không thực hiện được." }); false } }
             ?.takeIf { (it["success"] as? JsonPrimitive)?.booleanOrNull != false }
 
     suspend fun loadTopups() {

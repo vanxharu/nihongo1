@@ -35,8 +35,9 @@ import java.util.TimeZone
 class Profile(context: Context, private val api: Api) {
     private val prefs = context.getSharedPreferences("profile", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var pendingXp = 0
-    private val dirty = mutableSetOf<String>()
+    // Unsent changes survive the app being closed or offline; otherwise the next refresh would overwrite them with the server copy.
+    private var pendingXp = prefs.getInt("pendingXp", 0)
+    private val dirty = prefs.getStringSet("dirty", emptySet())!!.toMutableSet()
     private var saveJob: Job? = null
 
     var user by mutableStateOf(prefs.getString("user", null)?.let { runCatching { Json.parseToJsonElement(it) as JsonObject }.getOrNull() } ?: JsonObject(emptyMap()))
@@ -82,6 +83,7 @@ class Profile(context: Context, private val api: Api) {
     }
 
     fun refresh() = scope.launch {
+        if (dirty.isNotEmpty() || pendingXp > 0) scope.launch { save() }
         runCatching { api.post("/api/user/sync", "{}") }.getOrNull()?.let { text ->
             (Json.parseToJsonElement(text) as? JsonObject)?.get("user")?.obj()?.let { if (dirty.isEmpty()) set(it) }
         }
@@ -121,6 +123,7 @@ class Profile(context: Context, private val api: Api) {
     }
 
     private fun scheduleSave() {
+        prefs.edit().putStringSet("dirty", dirty.toSet()).putInt("pendingXp", pendingXp).apply()
         saveJob?.cancel()
         saveJob = scope.launch { delay(1500); save() }
     }
@@ -132,6 +135,7 @@ class Profile(context: Context, private val api: Api) {
         val ok = runCatching { api.post("/api/user/profile", body.toString()) }.getOrNull()
         if (ok != null) {
             dirty.removeAll(keys.toSet()); pendingXp -= gain
+            prefs.edit().putStringSet("dirty", dirty.toSet()).putInt("pendingXp", pendingXp).apply()
             (Json.parseToJsonElement(ok) as? JsonObject)?.get("user")?.obj()?.let { server ->
                 // XP, Yên and hints always come from the server; unsent local changes stay.
                 set(JsonObject(user + listOfNotNull("xp", "coins", "hints", "streak").mapNotNull { k -> server[k]?.let { k to it } }))
