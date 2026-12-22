@@ -46,6 +46,13 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +88,11 @@ internal fun parseDictation(e: JsonElement) = e.arr().mapNotNull { it.obj() }.ma
         }, l["quiz"].obj(), l["credit"].obj())
 }
 
-private val RATIOS = listOf("0.5" to "Dễ 50%", "0.8" to "Vừa 80%", "1" to "Khó 100%")
+private val RATIOS = listOf("0.5" to "50%", "0.8" to "80%", "1" to "100%")
+private val RATIO_HINT = mapOf(
+    "0.5" to "Dễ: ẩn khoảng 50% từ. Mỗi câu ẩn tối thiểu 1 từ. Nghe và điền từ còn thiếu.",
+    "0.8" to "Vừa: ẩn khoảng 80% từ. Nghe kỹ từng cụm.",
+    "1" to "Khó: ẩn toàn bộ từ, chỉ còn trợ từ và dấu câu.")
 private val SPEEDS = listOf(0.7f to "Chậm", 0.85f to "Vừa", 1f to "Thường")
 private fun prefs(c: Context) = c.getSharedPreferences("dictation", Context.MODE_PRIVATE)
 
@@ -208,6 +219,8 @@ internal fun DictationLesson(lesson: DLesson, modifier: Modifier, onDone: (Int, 
     var ratio by remember { mutableStateOf(prefs(context).getString("ratio", "0.5")!!) }
     var speed by remember { mutableStateOf(prefs(context).getFloat("speed", 0.85f)) }
     var showVi by remember { mutableStateOf(prefs(context).getBoolean("showVi", false)) }
+    var tapToPlay by remember { mutableStateOf(prefs(context).getBoolean("tapToPlay", true)) }
+    var autoNext by remember { mutableStateOf(prefs(context).getBoolean("autoNext", true)) }
     var current by remember(lesson.id, ratio) { mutableIntStateOf(0) }
     val blanks = remember(lesson.id, ratio) { mutableStateMapOf<String, Blank>() }
     val heard = remember(lesson.id, ratio) { mutableStateMapOf<Int, Boolean>() }
@@ -246,7 +259,7 @@ internal fun DictationLesson(lesson: DLesson, modifier: Modifier, onDone: (Int, 
         heard[current] = true
         if (lesson.lines.indices.all(::lineDone)) { finish(); return }
         val target = lesson.lines.indices.firstOrNull { it > current && !lineDone(it) } ?: lesson.lines.indices.first { !lineDone(it) }
-        current = target; play(target)
+        current = target; if (autoNext) play(target)
     }
     fun check() {
         var wrong = 0; var empty = 0
@@ -275,18 +288,30 @@ internal fun DictationLesson(lesson: DLesson, modifier: Modifier, onDone: (Int, 
 
     if (locked && finished == null && !lineDone(current)) { Column(modifier.padding(16.dp)) { VipLimit("Nghe chép") }; return }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RATIOS.forEach { (r, label) -> FilterChip(ratio == r, { ratio = r; prefs(context).edit().putString("ratio", r).apply() }, { Text(label) }, colors = chip) }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center,
+            modifier = Modifier.semantics { contentDescription = "Tốc độ đọc" }) {
             SPEEDS.forEach { (s, label) -> FilterChip(speed == s, { speed = s; prefs(context).edit().putFloat("speed", s).apply() }, { Text(label) }, colors = chip) }
-            FilterChip(showVi, { showVi = !showVi; prefs(context).edit().putBoolean("showVi", showVi).apply() }, { Text("Bản dịch") }, colors = chip)
         }
+        listOf("Bấm vào câu là phát câu đó" to tapToPlay, "Tự phát câu tiếp theo" to autoNext).forEachIndexed { n, (label, on) ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.toggleable(on, role = Role.Switch) { v ->
+                if (n == 0) tapToPlay = v else autoNext = v
+                prefs(context).edit().putBoolean(if (n == 0) "tapToPlay" else "autoNext", v).apply()
+            }) {
+                Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Poko.brand))
+                Text("  $label", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
+            RATIOS.forEach { (r, label) -> FilterChip(ratio == r, { ratio = r; prefs(context).edit().putString("ratio", r).apply() }, { Text(label) }, colors = chip) }
+            FilterChip(showVi, { showVi = !showVi; prefs(context).edit().putBoolean("showVi", showVi).apply() },
+                { Text(if (showVi) "Ẩn bản dịch" else "Xem bản dịch") }, colors = chip)
+        }
+        Text(RATIO_HINT[ratio].orEmpty(), color = Poko.muted, fontSize = 12.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button({ if (playing != null) { player.stop(); playing = null } else play(0, true) }, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) {
                 Text(if (playing != null) "⏸ Dừng" else "▶ Nghe cả bài")
             }
-            Text("  ${lesson.lines.indices.count(::lineDone)}/${lesson.lines.size} câu · ${lesson.level}", color = Poko.muted, fontSize = 13.sp)
+            Text("  文 ${(playing ?: current) + 1} / ${lesson.lines.size} · đã xong ${lesson.lines.indices.count(::lineDone)}", color = Poko.muted, fontSize = 13.sp)
         }
         finished?.let { (pct, reward) ->
             Card {
@@ -300,10 +325,12 @@ internal fun DictationLesson(lesson: DLesson, modifier: Modifier, onDone: (Int, 
             val active = i == current && finished == null
             val tag = when (line.sp) { "R" -> line.who; "N" -> "Dẫn"; else -> line.who.ifEmpty { if (line.sp == "M") "A" else "B" } }
             Column(Modifier.fillMaxWidth().border(if (active) 2.dp else 0.dp, if (active) Poko.brand else Color.Transparent, RoundedCornerShape(18.dp))) {
-                Card(onClick = if (active) null else ({ current = i; play(i) })) {
+                Card(onClick = if (active) ({ if (tapToPlay) play(i) }) else ({ current = i; if (tapToPlay) play(i) })) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (playing == i) "🔊 $tag" else tag, color = Poko.brandDeep, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        TextButton({ play(i) }) { Text("▶ Nghe") }
+                        if (active) Text("文 ${i + 1}/${lesson.lines.size} · ${if (hidden[i].isEmpty()) "câu đệm" else "${hidden[i].size} ô trống"}  ",
+                            color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        IconButton({ if (playing == i) { player.stop(); playing = null } else play(i) }, Modifier.a11y("Nghe câu này")) { Text(if (playing == i) "⏸" else "🔊") }
                     }
                     FlowRow(verticalArrangement = Arrangement.Center) {
                         line.chunks.forEachIndexed { idx, c ->
@@ -320,9 +347,10 @@ internal fun DictationLesson(lesson: DLesson, modifier: Modifier, onDone: (Int, 
                             }
                         }
                     }
+                    if (active && hidden[i].isEmpty()) Text("Câu đệm — chỉ cần nghe.", color = Poko.muted, fontSize = 12.sp)
                     if (showVi && line.vi.isNotEmpty()) Text(line.vi, color = Poko.muted, fontSize = 14.sp)
                     if (active) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        Button(::check, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text(if (lineDone(i) || hidden[i].isEmpty()) "Tiếp ›" else "Kiểm tra") }
+                        Button(::check, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text(if (lineDone(i) || hidden[i].isEmpty()) "Câu tiếp theo ›" else "✓ Kiểm tra") }
                         if (hidden[i].isNotEmpty() && !lineDone(i)) {
                             OutlinedButton(::hint) { Text("Gợi ý") }
                             TextButton(::reveal) { Text("Xem đáp án") }
@@ -331,23 +359,37 @@ internal fun DictationLesson(lesson: DLesson, modifier: Modifier, onDone: (Int, 
                 }
             }
         }
-        lesson.quiz?.let { DictationQuiz(it) }
+        lesson.quiz?.let { DictationQuiz(lesson, it) { play(0, true) } }
         lesson.credit?.let { Text("Nguồn: ${it.str("text")}", color = Poko.muted, fontSize = 11.sp) }
     }
 }
 
 /** The real exam question of a recorded lesson. */
 @Composable
-private fun DictationQuiz(q: JsonObject) = Section("Câu hỏi đề thật") {
-    var picked by remember { mutableStateOf<Int?>(null) }
+private fun DictationQuiz(lesson: DLesson, q: JsonObject, onPlayAll: () -> Unit) = Section("Câu hỏi đề thi") {
+    val profile = LocalProfile.current
+    var picked by rememberSaveable { mutableStateOf<Int?>(null) }
     val correct = q.int("correct") ?: -1
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Câu hỏi thật · JLPT N4 đề mẫu ${if (lesson.audio.orEmpty().contains("2012")) 2012 else 2018}", color = Poko.brand,
+            fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        TextButton(onPlayAll) { Text("▶ Nghe cả bài", fontSize = 12.sp) }
+    }
     Text(q.str("q"), fontSize = 16.sp, style = TextStyle(localeList = JaLocale))
     if (q.str("image").isNotEmpty()) AsyncImage(BuildConfig.SITE + q.str("image"), null, contentScale = ContentScale.FillWidth,
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
     q.strs("options").forEachIndexed { i, o ->
         val tone = when { picked == null -> Poko.ink; i == correct -> Poko.success; i == picked -> Poko.error; else -> Poko.muted }
         Text("${i + 1}. $o", color = tone, fontSize = 16.sp, style = TextStyle(localeList = JaLocale),
-            modifier = Modifier.fillMaxWidth().clickable(enabled = picked == null) { picked = i }.padding(vertical = 8.dp))
+            modifier = Modifier.fillMaxWidth().clickable(enabled = picked == null) {
+                picked = i
+                Sfx.play(i == correct)
+                if (i == correct) profile.earnOnce("dictation-quiz:${lesson.id}", 10)
+            }.padding(vertical = 8.dp))
     }
-    if (picked != null && q.str("note").isNotEmpty()) Text(q.str("note"), color = Poko.muted, fontSize = 13.sp)
+    picked?.let { p ->
+        Text(if (p == correct) "Chính xác! " else "Chưa đúng — đáp án là ${correct + 1}. ", color = if (p == correct) Poko.success else Poko.error,
+            fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        if (q.str("note").isNotEmpty()) Text(q.str("note"), color = Poko.muted, fontSize = 13.sp)
+    }
 }
