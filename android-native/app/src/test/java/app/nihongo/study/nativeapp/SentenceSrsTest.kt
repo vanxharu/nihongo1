@@ -31,5 +31,7 @@ class SalePriceTest {
 
     @Test fun roundsToThousand() = assertEquals(39_000, salePrice(49_000, sale(20, "2999-01-01T00:00:00.000Z")))
     @Test fun endedSaleIsFullPrice() = assertEquals(49_000, salePrice(49_000, sale(20, "2001-01-01T00:00:00.000Z")))
+    @Test fun referralBeatsSmallerSale() = assertEquals(39_000, bestPrice(49_000, sale(10, "2999-01-01T00:00:00.000Z"), 20))
+    @Test fun saleBeatsSmallerReferral() = assertEquals(39_000, bestPrice(49_000, sale(20, "2999-01-01T00:00:00.000Z"), 10))
     @Test fun noSale() = assertEquals(49_000, salePrice(49_000, null))
 }

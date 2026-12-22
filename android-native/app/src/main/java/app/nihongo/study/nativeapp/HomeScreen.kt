@@ -47,7 +47,9 @@ fun HomeScreen(session: Session, speech: Speech, modifier: Modifier, openVocab: 
                 Text(profile.name.ifEmpty { session.displayName.ifEmpty { "bạn" } }, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                 Text("🔥 ${profile.streak} ngày · ⭐ ${profile.xp} EXP · ¥ ${profile.coins}", color = Poko.muted, fontSize = 13.sp)
             }
-            TextButton(onClick = onSignOut) { Text("Đăng xuất", color = Poko.muted) }
+            // Two taps: signing out also forgets this phone's copy of the account (and anything not yet synced).
+            var sure by remember { mutableStateOf(false) }
+            TextButton(onClick = { if (sure) onSignOut() else sure = true }) { Text(if (sure) "Đăng xuất thật?" else "Đăng xuất", color = Poko.muted) }
         }
         today?.let { w ->
             Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(24.dp)).clickable { openWord(w.id) }.padding(20.dp)) {

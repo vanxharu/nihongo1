@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,6 +61,14 @@ internal fun salePrice(priceVnd: Int, sale: JsonObject?, now: Long = System.curr
     return if (pct in 1..99 && until > now) Math.round(priceVnd * (100 - pct) / 100.0 / 1000).toInt() * 1000 else priceVnd
 }
 
+/** Web's bestPlan without a coupon: the cheaper of the sale and the referral discount (first VIP purchase of a referred user). */
+internal fun bestPrice(priceVnd: Int, sale: JsonObject?, referralPercent: Int, now: Long = System.currentTimeMillis()): Int {
+    val onSale = salePrice(priceVnd, sale, now)
+    if (referralPercent <= 0) return onSale
+    val ref = minOf(priceVnd, maxOf(10_000, Math.round(priceVnd * (100 - referralPercent) / 100.0 / 1000).toInt() * 1000))
+    return minOf(onSale, ref)
+}
+
 /** Nâng cấp VIP and Nạp tiền: buy with the wallet, or pay by bank transfer (VietQR); the server sets every price. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -74,6 +83,9 @@ fun VipScreen(modifier: Modifier) {
     var couponInput by remember { mutableStateOf("") }
     var coupon by remember { mutableStateOf<JsonObject?>(null) }
     var busy by remember { mutableStateOf("") }
+    var refPct by remember { mutableIntStateOf(0) }
+    // Wallet purchases spend money at once: the first tap asks, the second buys.
+    var confirm by remember { mutableStateOf<String?>(null) }
     val toast = { m: String -> Toast.makeText(context, m, Toast.LENGTH_LONG).show() }
     suspend fun post(path: String, body: JsonObject): JsonObject? = runCatching { Json.parseToJsonElement(api.post(path, body.toString())).obj() }
         .getOrElse { toast(it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Lỗi kết nối, thử lại sau."); null }
@@ -92,6 +104,9 @@ fun VipScreen(modifier: Modifier) {
         topups = next
     }
     LaunchedEffect(Unit) { loadTopups() }
+    LaunchedEffect(profile.user.str("isVip")) {
+        refPct = runCatching { Json.parseToJsonElement(api.get("/api/affiliate/discount")).obj().int("percent") }.getOrNull() ?: 0
+    }
     // While a transfer waits for approval, ask again every 5 seconds (only while this screen is open).
     val waiting = topups.any { it.str("status") == "pending" }
     LaunchedEffect(waiting) { while (waiting) { delay(5_000); loadTopups() } }
@@ -144,11 +159,12 @@ fun VipScreen(modifier: Modifier) {
         }
         Text("Gói VIP", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
         if (sale != null && salePrice(100_000, sale) < 100_000) Text("Đang giảm ${sale.int("percent")}% mọi gói", color = Poko.brandDeep, fontWeight = FontWeight.Bold)
+        if (refPct > 0 && coupon == null) Text("Bạn được bạn bè giới thiệu: giảm $refPct% lần mua VIP đầu", color = Poko.brandDeep, fontSize = 13.sp)
         Text("AI không giới hạn · Đề thi JLPT · Kaiwa AI · Shadowing · Luyện dịch, Nghe chép, Kính ngữ không giới hạn", color = Poko.muted, fontSize = 13.sp)
         config?.get("plans").arr().mapNotNull { it.obj() }.forEach { p ->
             val id = p.str("id"); val list = p.int("priceVnd") ?: 0
             val fromCoupon = coupon?.get("prices").obj()?.get(id).obj()
-            val price = fromCoupon?.int("priceVnd") ?: salePrice(list, sale)
+            val price = fromCoupon?.int("priceVnd") ?: bestPrice(list, sale, refPct)
             val useCoupon = fromCoupon?.str("source") == "coupon"
             val owned = id == "lifetime" && u.str("vipUntil") == LIFETIME
             Card {
@@ -162,6 +178,8 @@ fun VipScreen(modifier: Modifier) {
                 val canAfford = profile.coins >= Math.floor(Math.round(price / rate) * 0.97)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     Button({
+                        if (confirm != id) { confirm = id; return@Button }
+                        confirm = null
                         scope.launch {
                             busy = id
                             post("/api/billing/buy-vip", JsonObject(buildMap { put("plan", JsonPrimitive(id)); if (useCoupon) put("coupon", JsonPrimitive(coupon.str("code"))) }))?.let {
@@ -169,7 +187,9 @@ fun VipScreen(modifier: Modifier) {
                             }
                             busy = ""
                         }
-                    }, enabled = busy.isEmpty() && canAfford && !owned, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Mua bằng ví") }
+                    }, enabled = busy.isEmpty() && canAfford && !owned, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) {
+                        Text(if (confirm == id) "Bấm lần nữa để mua bằng ví" else "Mua bằng ví")
+                    }
                     OutlinedButton({
                         create(buildMap { put("purpose", JsonPrimitive("vip")); put("plan", JsonPrimitive(id)); if (useCoupon) put("coupon", JsonPrimitive(coupon.str("code"))) })
                     }, enabled = busy.isEmpty() && !owned) { Text("Chuyển khoản") }
