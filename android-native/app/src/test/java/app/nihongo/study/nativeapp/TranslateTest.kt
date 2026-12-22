@@ -172,3 +172,9 @@ class FuriganaHtmlTest {
         org.junit.Assert.assertEquals(listOf(Ruby("今日", "きょう"), Ruby("は", null), Ruby("学校", "がっこう"), Ruby("へ", null), Ruby("行", "い"), Ruby("きます。", null)), r)
     }
 }
+
+class BadgeFmtTest {
+    @org.junit.Test fun fmt() {
+        org.junit.Assert.assertEquals(listOf("7", "1K", "2.5K", "1M"), listOf(7, 1000, 2500, 1_000_000).map(::badgeFmt))
+    }
+}

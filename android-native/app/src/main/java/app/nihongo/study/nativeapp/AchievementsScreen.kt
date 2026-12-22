@@ -1,6 +1,9 @@
 package app.nihongo.study.nativeapp
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
@@ -131,43 +134,117 @@ private fun StudySummary(profile: Profile) {
 @Composable
 internal fun Achievements(items: List<JsonObject>, metrics: Map<String, Int>, unlocked: Set<String>, modifier: Modifier, header: @Composable () -> Unit = {}) {
     var category by rememberSaveable { mutableStateOf("all") }
-    val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f))
+    var status by rememberSaveable { mutableStateOf("all") }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.accent.copy(alpha = 0.08f), selectedLabelColor = Poko.accent)
     val earned = items.filter { it.str("id") in unlocked || (metrics[it.str("metric")] ?: 0) >= (it.int("threshold") ?: 0) }.map { it.str("id") }.toSet()
     val progress = { a: JsonObject -> (metrics[a.str("metric")] ?: 0).toFloat() / (a.int("threshold") ?: 1).coerceAtLeast(1) }
     val next = items.filter { it.str("id") !in earned }.maxByOrNull(progress)
+    val shown = items.filter { (category == "all" || it.str("category") == category) &&
+        (status == "all" || (status == "unlocked") == (it.str("id") in earned)) }
+    @Composable fun icon(a: JsonObject, size: androidx.compose.ui.unit.Dp) =
+        BadgeEmblem(a.int("number") ?: 1, a.str("metric"), a.int("threshold"), a.str("id") in earned, size)
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { header() } }
         item {
-            Text("${earned.size} / ${items.size} huy hiệu", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-            LinearProgressIndicator({ earned.size / items.size.coerceAtLeast(1).toFloat() }, color = Poko.brand, trackColor = Poko.card,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
-            Text("EXP ${metrics["xp"]} · streak ${metrics["streak"]} ngày · ${metrics["days"]} ngày học · ${metrics["vocab"]} từ · ${metrics["kanji"]} kanji · ${metrics["grammar"]} ngữ pháp · ${metrics["tests"]} bài thi",
-                color = Poko.muted, fontSize = 13.sp)
-        }
-        next?.let { n -> item {
             Card {
-                Text("MỤC TIÊU GẦN NHẤT", color = Poko.brandDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(n.str("title"), fontWeight = FontWeight.Bold)
-                Text("${minOf(n.int("threshold") ?: 0, metrics[n.str("metric")] ?: 0)} / ${n.int("threshold")} · ${n.str("description")}", color = Poko.muted, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("${earned.size}", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(" / 100 huy hiệu", color = Poko.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 5.dp))
+                }
+                LinearProgressIndicator({ earned.size / 100f }, color = Poko.accent, trackColor = Poko.cream, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
+        }
+        item { androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { header() } }
+        next?.let { n -> item {
+            Card(onClick = { selectedId = n.str("id") }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    icon(n, 60.dp)
+                    androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                        Text("MỤC TIÊU GẦN NHẤT", color = Poko.brandDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(n.str("title"), fontWeight = FontWeight.Bold)
+                        Text("${minOf(n.int("threshold") ?: 0, metrics[n.str("metric")] ?: 0)} / ${n.int("threshold")} · ${n.str("description")}", color = Poko.muted, fontSize = 13.sp)
+                    }
+                    Text("→", color = Poko.muted)
+                }
             }
         } }
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(CATEGORIES) { (k, label) -> FilterChip(category == k, { category = k }, { Text(label) }, colors = chip) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("all" to "Tất cả", "unlocked" to "Đã nhận", "locked" to "Chưa nhận").forEach { (k, label) ->
+                    FilterChip(status == k, { status = k }, { Text(label) }, colors = chip)
+                }
             }
         }
-        items(items.filter { category == "all" || it.str("category") == category }, key = { it.str("id") }) { a ->
-            val got = a.str("id") in earned
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { contentDescription = "Nhóm thành tựu" }) {
+                items(CATEGORIES) { (k, label) ->
+                    val n = if (k == "all") 100 else items.count { it.str("category") == k }
+                    FilterChip(category == k, { category = k }, { Text("$label  ", fontSize = 11.sp); Text("$n", fontSize = 8.sp, color = Poko.muted) }, colors = chip)
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Text("${shown.size} huy hiệu", color = Poko.muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                Text("20 tư thế Poko · 5 kiểu huy chương", color = Poko.muted, fontSize = 10.sp)
+            }
+        }
+        items(shown.chunked(3), key = { row -> row.first().str("id") }) { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { a ->
+                    val got = a.str("id") in earned
+                    Box(Modifier.weight(1f).semantics(mergeDescendants = true) {
+                        contentDescription = "${a.str("title")}, ${if (got) "đã nhận" else "chưa nhận"}" }) { Card(onClick = { selectedId = a.str("id") }) {
+                        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(a.str("categoryName"), color = Poko.muted, fontSize = 8.sp)
+                            icon(a, 72.dp)
+                            Text(a.str("title"), fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp, minLines = 2,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            Text(if (got) "✓ Đã nhận" else "🔒 ${"%,d".format(a.int("threshold") ?: 0).replace(',', '.')}",
+                                color = if (got) Poko.ink else Poko.muted, fontSize = 9.sp)
+                        }
+                    } }
+                }
+                repeat(3 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (shown.isEmpty()) item {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PokoMascot(4, 80.dp)
+                Text("Không có huy hiệu phù hợp. Hãy đổi bộ lọc hoặc từ tìm kiếm.", color = Poko.muted, fontSize = 12.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                androidx.compose.material3.TextButton({ category = "all"; status = "all" }) { Text("Xóa bộ lọc") }
+            }
+        }
+        item {
+            Text("Huy hiệu được xác định từ hoạt động đã lưu; không suy đoán thời gian học, thứ hạng hoặc điểm thi. Bộ sưu tập mới không xóa lịch sử học của bạn.",
+                color = Poko.muted, fontSize = 11.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 20.dp))
+        }
+    }
+    items.firstOrNull { it.str("id") == selectedId }?.let { a ->
+        val got = a.str("id") in earned
+        val have = metrics[a.str("metric")] ?: 0; val need = a.int("threshold") ?: 0
+        val vi = { n: Int -> "%,d".format(n).replace(',', '.') }
+        androidx.compose.ui.window.Dialog({ selectedId = null }) {
             Card {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (got) "🏅" else "🔒", fontSize = 24.sp, modifier = Modifier.padding(end = 12.dp))
-                    androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                        Text("#${a.int("number")} ${a.str("title")}", fontWeight = FontWeight.Bold, color = if (got) Poko.ink else Poko.muted)
-                        Text(a.str("description"), color = Poko.muted, fontSize = 13.sp)
-                        if (!got) LinearProgressIndicator({ progress(a).coerceIn(0f, 1f) }, color = Poko.brand, trackColor = Poko.cream,
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-                    }
-                    if (got) Text("✓", color = Poko.success, fontWeight = FontWeight.Bold)
+                Box(Modifier.fillMaxWidth()) {
+                    androidx.compose.material3.IconButton({ selectedId = null }, Modifier.align(Alignment.TopEnd).a11y("Đóng huy hiệu")) { Text("✕", fontSize = 18.sp) }
+                }
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("HUY HIỆU ${(a.int("number") ?: 0).toString().padStart(3, '0')} · ${a.str("categoryName")}", color = Poko.muted,
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    icon(a, 155.dp)
+                    Text(a.str("title"), fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(a.str("description"), color = Poko.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    LinearProgressIndicator({ if (need == 0) 1f else (have.toFloat() / need).coerceIn(0f, 1f) }, color = Poko.accent, trackColor = Poko.cream,
+                        modifier = Modifier.fillMaxWidth())
+                    Text(if (got) "Đã mở khóa từ tiến độ của bạn." else "${vi(have)} / ${vi(need)} · Tiếp tục học để đến cột mốc này.",
+                        color = Poko.muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    androidx.compose.material3.Button({ selectedId = null }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.brand),
+                        modifier = Modifier.fillMaxWidth()) { Text("Cùng Poko tiếp tục hành trình") }
                 }
             }
         }
