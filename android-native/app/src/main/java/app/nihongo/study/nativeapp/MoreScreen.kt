@@ -36,7 +36,7 @@ val SECTIONS = listOf(
     AppSection("chat", "Chat AI", "/chat-ai") { ChatScreen(it) },
     AppSection("dictionary", "Từ điển", "/tu-dien") { DictionaryScreen(it) },
     AppSection("notebook", "Sổ tay · Từ của tôi", "/so-tay") { NotebookScreen(it) },
-    AppSection("books", "Sách", "/sach", null),
+    AppSection("books", "Sách", "/sach") { BooksScreen(it) },
     AppSection("community", "Cộng đồng", "/cong-dong", null),
     AppSection("achievements", "Thành tích", "/thanh-tich") { AchievementsScreen(it) },
     AppSection("leaderboard", "Xếp hạng", "/xep-hang") { LeaderboardScreen(it) },

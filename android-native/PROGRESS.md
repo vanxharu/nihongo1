@@ -26,7 +26,7 @@ Data comes from the site's `/api` (cached on disk, see `Api.kt`); bundled fallba
 | Xếp hạng | `/xep-hang` | ✅ | week/month/total/streak, my rank, hide me; top reward banner todo |
 | Từ điển | `/tu-dien` | ✅ | AI lookup (`/api/reading/lookup-word`), history, save to Sổ tay |
 | Luyện viết | `/luyen-viet` | ⬜ | |
-| Sách | `/sach` | ⬜ | |
+| Sách | `/sach` | ✅ | PDFs picked from the phone (kept on device), Android PdfRenderer viewer |
 | Tài khoản | `/tai-khoan` | ✅ | with Cài đặt (one page on the web): name, avatar, goal, mail/notification switches, password change (Firebase REST), reset progress; Google photo avatar, sound switch todo |
 | Cài đặt | `/cai-dat` | ✅ | same screen as Tài khoản |
 | Nâng cấp / Nạp tiền | `/nang-cap`, `/nap-tien` | ✅ | one screen: wallet, coupon/gift code, plans (sale/coupon price), buy with wallet, VietQR transfer for VIP or Yên packs, live status, history; referral discount shown only at payment, custom transfer amount todo |
