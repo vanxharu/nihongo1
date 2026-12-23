@@ -135,6 +135,16 @@ class Session(private val context: Context) {
         save(fresh, u["refreshToken"]!!.jsonPrimitive.content, u["expiresIn"]?.jsonPrimitive?.content)
     }
 
+    /** web AccountSecurity hasPassword: whether the account can sign in with a password (a Google-only account cannot change one).
+     *  null when it can't be told (no network). */
+    suspend fun hasPassword(): Boolean? = runCatching {
+        val r = withContext(Dispatchers.IO) { post("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${BuildConfig.FIREBASE_KEY}",
+            buildJsonObject { put("idToken", idToken()) }.toString(), json = true) }
+        val user = (r["users"] as? kotlinx.serialization.json.JsonArray)?.firstOrNull() as? JsonObject ?: return@runCatching null
+        (user["providerUserInfo"] as? kotlinx.serialization.json.JsonArray).orEmpty()
+            .any { (it as? JsonObject)?.get("providerId")?.jsonPrimitive?.content == "password" }
+    }.getOrNull()
+
     /** A valid ID token for `Authorization: Bearer`, refreshed when it is about to expire. */
     suspend fun idToken(): String = withContext(Dispatchers.IO) { refreshLock.withLock {
         val refresh = prefs.getString("refresh", null) ?: throw AuthException("Chưa đăng nhập.")
