@@ -134,7 +134,7 @@ internal fun DailyReview() {
                     Text(word.word, fontSize = 28.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
                     if (flipped) {
                         if (word.reading.isNotEmpty() && word.reading != word.word) Text(word.reading, color = Poko.muted, fontSize = 14.sp)
-                        Text(word.meaning, color = Color(0xFF2DD4BF), fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
+                        Text(word.meaning, color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
                     } else Text("Chạm để lật", color = Poko.muted, fontSize = 11.sp)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

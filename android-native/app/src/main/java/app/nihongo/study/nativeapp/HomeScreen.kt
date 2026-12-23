@@ -233,11 +233,11 @@ internal fun WordOfDay() {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(w.word, fontSize = 24.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
-                    Text("🔊", color = Color(0xFF38BDF8), modifier = Modifier.clip(CircleShape).clickable { speech.sayWord(w, false) }.padding(6.dp).a11y("Nghe phát âm ${w.word}"))
+                    Text("🔊", color = Poko.brand, modifier = Modifier.clip(CircleShape).clickable { speech.sayWord(w, false) }.padding(6.dp).a11y("Nghe phát âm ${w.word}"))
                     SaveWordHeart(w.word, w.reading, w.meaning, w.level, w.example, w.exampleVi, w.hanViet)
                 }
                 if (showReading) Text(w.reading, color = Poko.muted, fontSize = 12.sp)
-                Text(w.meaning, color = Color(0xFF2DD4BF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(w.meaning, color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
         if (w.example.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Poko.soft).padding(horizontal = 12.dp, vertical = 8.dp)) {
