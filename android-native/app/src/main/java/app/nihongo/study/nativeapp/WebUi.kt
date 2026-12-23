@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -82,3 +83,47 @@ fun Modifier.dashed(color: Color, radius: androidx.compose.ui.unit.Dp, width: an
 fun WebCard(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card)
         .border(1.dp, Poko.line, RoundedCornerShape(16.dp)).padding(14.dp), content = content)
+
+/** ui/SearchInput.tsx: 🔍, the field, ✕ to clear; line border that turns primary while focused. */
+@Composable
+fun WebSearch(value: String, onValue: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    val focus = remember { MutableInteractionSource() }
+    val focused by focus.collectIsFocusedAsState()
+    androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(Poko.card)
+        .border(1.dp, if (focused) Poko.brand else Poko.line, RoundedCornerShape(12.dp)).padding(start = 12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text("🔍", fontSize = 13.sp, color = Poko.muted)
+        BasicTextField(value, onValue, singleLine = true, interactionSource = focus, cursorBrush = SolidColor(Poko.brand),
+            textStyle = TextStyle(color = Poko.ink, fontSize = 14.sp), modifier = Modifier.weight(1f).padding(horizontal = 8.dp).a11y(placeholder),
+            decorationBox = { inner -> Box { if (value.isEmpty()) Text(placeholder, color = Poko.muted, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); inner() } })
+        if (value.isNotEmpty()) Text("✕", color = Poko.muted, fontSize = 14.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { onValue("") }.padding(horizontal = 15.dp, vertical = 12.dp).a11y("Xóa tìm kiếm"))
+    }
+}
+
+/** ui/SlidingTabs.tsx: pills in a canvas track, the chosen one on the accent colour. */
+@Composable
+fun <T> WebTabs(value: T, items: List<Pair<T, String>>, modifier: Modifier = Modifier, onChange: (T) -> Unit) =
+    androidx.compose.foundation.layout.Row(modifier.clip(RoundedCornerShape(99.dp)).background(Poko.cream).border(1.dp, Poko.line, RoundedCornerShape(99.dp)).padding(4.dp)) {
+        items.forEach { (k, label) ->
+            Text(label, color = if (k == value) Poko.onBrand else Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (k == value) Poko.accent else Color.Transparent)
+                    .clickable(role = Role.Tab) { onChange(k) }.semantics { selected = k == value }.padding(horizontal = 14.dp, vertical = 6.dp))
+        }
+    }
+
+/** mascot MascotEmptyState: Poko, the two fixed lines, title, description and one plain button. */
+@Composable
+fun WebEmpty(title: String, description: String, action: String? = null, modifier: Modifier = Modifier, onAction: () -> Unit = {}) =
+    androidx.compose.foundation.layout.Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card.copy(alpha = 0.7f))
+        .border(1.dp, Poko.line, RoundedCornerShape(16.dp)).padding(horizontal = 24.dp, vertical = 40.dp),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+        PokoMascot(7, 96.dp)
+        Text("Chưa có dữ liệu ở đây nè!", color = Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+        Text("Poko đang tìm kiếm cùng bạn 🔍", color = Poko.muted, fontSize = 12.sp)
+        Text(title, color = Poko.ink, fontSize = 16.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
+        if (description.isNotEmpty()) Text(description, color = Poko.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+        if (action != null) Text(action, color = Poko.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp)
+            .shadow(1.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(Poko.card).clickable(role = Role.Button, onClick = onAction).padding(16.dp, 8.dp))
+    }
+

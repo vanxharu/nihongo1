@@ -3,6 +3,8 @@ package app.nihongo.study.nativeapp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.LaunchedEffect
@@ -192,23 +194,27 @@ internal fun NotebookManager(words: List<JsonObject>, modifier: Modifier) {
             "flashcard" -> NotebookFlashcards(filtered, Modifier.weight(1f)) { addWord = true }
             "quiz" -> key(folder, filtered.size) { NotebookQuiz(filtered, Modifier.weight(1f), words) }
             else -> Column(Modifier.weight(1f)) {
-                androidx.compose.material3.OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(16.dp, 4.dp), singleLine = true, shape = RoundedCornerShape(12.dp),
-                    placeholder = { Text("Tìm kiếm từ Kanji, Furigana, Hán Việt, Romaji hoặc nghĩa tiếng Việt...", fontSize = 13.sp, maxLines = 1) })
-                val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f))
-                LazyRow(contentPadding = PaddingValues(16.dp, 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(listOf("all" to "Tất cả cấp độ", "N5" to "JLPT N5", "N4" to "JLPT N4", "N3" to "JLPT N3", "N2" to "JLPT N2", "N1" to "JLPT N1")) { (id, t) -> FilterChip(level == id, { level = id }, { Text(t, fontSize = 12.sp) }, colors = chip) }
-                }
-                Row(Modifier.padding(16.dp, 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("all" to "Tất cả", "learning" to "Đang học", "mastered" to "Đã thuộc").forEach { (id, t) -> FilterChip(status == id, { status = id }, { Text(t, fontSize = 12.sp) }, colors = chip) }
+                // Web: SearchInput, then the level <select> and the status SlidingTabs on one row.
+                WebSearch(query, { query = it }, "Tìm kiếm từ Kanji, Furigana, Hán Việt, Romaji hoặc nghĩa tiếng Việt...", Modifier.padding(16.dp, 4.dp))
+                Row(Modifier.padding(16.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val levels = listOf("all" to "Tất cả cấp độ", "N5" to "JLPT N5", "N4" to "JLPT N4", "N3" to "JLPT N3", "N2" to "JLPT N2", "N1" to "JLPT N1")
+                    var pick by remember { mutableStateOf(false) }
+                    Box {
+                        Text(levels.first { it.first == level }.second + "  ▾", color = Poko.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(12.dp))
+                                .clickable(role = Role.DropdownList) { pick = true }.padding(12.dp, 8.dp).a11y("Lọc theo cấp độ"))
+                        androidx.compose.material3.DropdownMenu(pick, { pick = false }, containerColor = Poko.card) {
+                            levels.forEach { (id, t) -> androidx.compose.material3.DropdownMenuItem({ Text(t, color = Poko.ink, fontSize = 14.sp) }, { level = id; pick = false }) }
+                        }
+                    }
+                    WebTabs(status, listOf("all" to "Tất cả", "learning" to "Đang học", "mastered" to "Đã thuộc"), Modifier.horizontalScroll(rememberScrollState())) { status = it }
                 }
                 if (filtered.isEmpty()) {
                     val filteredOut = query.isNotEmpty() || status != "all" || level != "all"
-                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PokoMascot(7, 96.dp)
-                        Text(if (filteredOut) "Không có từ nào khớp bộ lọc" else "Chưa có từ vựng nào trong danh sách này", fontWeight = FontWeight.Bold, color = Poko.ink)
-                        Text("Hãy nhấn nút 'Thêm từ mới' ở trên hoặc tra cứu trong Từ điển / Bài đọc để lưu vào sổ tay cùng Poko nhé!", color = Poko.muted, fontSize = 13.sp,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        TextButton({ if (filteredOut) { query = ""; status = "all"; level = "all" } else addWord = true }) { Text(if (filteredOut) "Xóa bộ lọc" else "+ Thêm từ mới vào sổ tay", fontWeight = FontWeight.Bold) }
+                    WebEmpty(if (filteredOut) "Không có từ nào khớp bộ lọc" else "Chưa có từ vựng nào trong danh sách này",
+                        "Hãy nhấn nút 'Thêm từ mới' ở trên hoặc tra cứu trong Từ điển / Bài đọc để lưu vào sổ tay cùng Poko nhé!",
+                        if (filteredOut) "Xóa bộ lọc" else "+ Thêm từ mới vào sổ tay", Modifier.padding(16.dp, 8.dp)) {
+                        if (filteredOut) { query = ""; status = "all"; level = "all" } else addWord = true
                     }
                 } else NotebookList(filtered, Modifier.weight(1f), onToggle = { id ->
                     if (filtered.firstOrNull { it.str("id") == id }?.isMastered() == false) profile.earnOnce("notebook-mastered:$id", 10)
@@ -256,10 +262,7 @@ private fun NotebookFlashcards(words: List<JsonObject>, modifier: Modifier, onAd
     val deck = order.mapNotNull { byId[it] }
     Column(modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (deck.isEmpty()) {
-            PokoMascot(7, 96.dp)
-            Text("Chưa có từ nào để luyện Flashcard", fontWeight = FontWeight.Bold, color = Poko.ink)
-            Text("Hãy thêm từ vựng vào sổ tay hoặc chuyển sang thư mục khác để bắt đầu lật thẻ cùng Poko nhé!", color = Poko.muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            TextButton(onAdd) { Text("+ Thêm từ mới", fontWeight = FontWeight.Bold) }
+            WebEmpty("Chưa có từ nào để luyện Flashcard", "Hãy thêm từ vựng vào sổ tay hoặc chuyển sang thư mục khác để bắt đầu lật thẻ cùng Poko nhé!", "+ Thêm từ mới", onAction = onAdd)
             return@Column
         }
         val idx = i.coerceIn(0, deck.size - 1)

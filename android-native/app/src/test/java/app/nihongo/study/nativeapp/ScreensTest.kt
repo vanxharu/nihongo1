@@ -200,6 +200,8 @@ class ScreensTest {
         paparazzi.snapshot { App { NotebookManager(words, Modifier) } }
     }
 
+    @Test fun notebookEmpty() = paparazzi.snapshot { App { NotebookManager(emptyList(), Modifier) } }
+
     @Test fun translateGrade() {
         val g = Json.parseToJsonElement("""{"score":72,"verdict":"Đúng ý chính, sai trợ từ.","corrected":"友達と約束があります。","reference":"友達と約束があります。",
           "referenceReading":"ともだちとやくそくがあります。","criteria":{"meaning":90,"grammar":60,"vocab":80,"natural":65},
