@@ -151,18 +151,37 @@ fun ShadowingScreen(modifier: Modifier) {
 private class YouTube(private val onTime: (Double) -> Unit) {
     var web: WebView? = null
     private val main = Handler(Looper.getMainLooper())
+    /** Web ShadowingPlayer status line: "Đang tải video…" until ready, or why the video cannot play. */
+    var message by mutableStateOf("Đang tải video…")
+    var ready by mutableStateOf(false)
     @JavascriptInterface fun time(t: Double) = main.post { onTime(t) }.let { }
+    @JavascriptInterface fun onReady() = main.post { ready = true; message = "" }.let { }
+    @JavascriptInterface fun onError(code: Int) = main.post {
+        ready = false
+        message = when (code) {
+            -1 -> "Không tải được trình phát YouTube. Hãy kiểm tra mạng và thử lại."
+            101, 150 -> "Video không cho phép nhúng. Hãy mở trên YouTube hoặc chọn video khác."
+            else -> "Không phát được video. Video có thể riêng tư, bị gỡ hoặc bị giới hạn."
+        }
+    }.let { }
+    fun reload(id: String) { ready = false; message = "Đang tải video…"; web?.loadDataWithBaseURL(BuildConfig.SITE, playerHtml(id), "text/html", "utf-8", null) }
     fun play(from: Double? = null) = web?.evaluateJavascript((from?.let { "p.seekTo($it,true);" } ?: "") + "p.playVideo();", null)
     fun pause() = web?.evaluateJavascript("p.pauseVideo();", null)
     fun seek(t: Double) = web?.evaluateJavascript("p.seekTo($t,true);", null)
-    fun speed(v: Float) = web?.evaluateJavascript("p.setPlaybackRate($v);", null)
+    /** Web: a rate the video does not offer falls back to 1× with a note. */
+    fun speed(v: Float, fellBack: () -> Unit) = web?.evaluateJavascript(
+        "(function(){var r=p.getAvailablePlaybackRates?p.getAvailablePlaybackRates():[1];if(r.indexOf($v)<0){p.setPlaybackRate(1);return false}p.setPlaybackRate($v);return true})()") {
+        if (it == "false") { fellBack(); message = "Video này chưa hỗ trợ tốc độ đã chọn. Đã dùng tốc độ 1×." }
+    }
 }
 
 private fun playerHtml(id: String) = """
 <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html,body{margin:0;background:#000;height:100%}#p{width:100%;height:100%}</style></head><body><div id="p"></div>
-<script src="https://www.youtube.com/iframe_api"></script>
-<script>var p;function onYouTubeIframeAPIReady(){p=new YT.Player('p',{videoId:'$id',playerVars:{playsinline:1,rel:0,cc_load_policy:0}});
+<script>var t=setTimeout(function(){Android.onError(-1)},15000);</script>
+<script src="https://www.youtube.com/iframe_api" onerror="Android.onError(-1)"></script>
+<script>var p;function onYouTubeIframeAPIReady(){clearTimeout(t);p=new YT.Player('p',{videoId:'$id',playerVars:{playsinline:1,rel:0,cc_lang_pref:'ja',cc_load_policy:1},
+events:{onReady:function(){Android.onReady()},onError:function(e){Android.onError(e.data)}}});
 setInterval(function(){if(p&&p.getCurrentTime)Android.time(p.getCurrentTime())},200)}</script></body></html>"""
 
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface") // YouTube.time is annotated; lint sees remember's T
@@ -225,6 +244,10 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
                 yt.web = this
             }
         }, Modifier.fillMaxWidth().aspectRatio(16 / 9f))
+        if (yt.message.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(12.dp, 4.dp, 12.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(yt.message, color = Color(0xFFFDE68A).takeIf { Poko.dark } ?: Color(0xFFB45309), fontSize = 12.sp, modifier = Modifier.weight(1f))
+            if (!yt.ready) TextButton({ yt.reload(id) }, contentPadding = PaddingValues(4.dp)) { Text("↻", fontSize = 16.sp, modifier = Modifier.a11y("Tải lại video")) }
+        }
         // Web ShadowingHub modes: Bắt chước (karaoke list) and Chính tả (DictationPanel, list hidden until revealed).
         var mode by rememberSaveable(id) { mutableStateOf(initialMode) }
         var showSettings by remember { mutableStateOf(false) }
@@ -260,7 +283,7 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
         ShadowingShowPills(furi, vi, { furi = !furi }, { vi = !vi }, Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
         if (showSettings) FlowRow(Modifier.fillMaxWidth().padding(12.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Tốc độ", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterVertically))
-            listOf(0.5f, 0.75f, 1f, 1.25f).forEach { n -> FilterChip(speed == n, { speed = n; yt.speed(n) }, { Text("${if (n == n.toInt().toFloat()) n.toInt().toString() else n.toString()}×", fontSize = 12.sp) }) }
+            listOf(0.5f, 0.75f, 1f, 1.25f).forEach { n -> FilterChip(speed == n, { speed = n; yt.speed(n) { speed = 1f } }, { Text("${if (n == n.toInt().toFloat()) n.toInt().toString() else n.toString()}×", fontSize = 12.sp) }) }
             Text("↗ Mở trên YouTube", color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.CenterVertically).clickable { runCatching { uri.openUri("https://www.youtube.com/watch?v=$id") } }.padding(6.dp))
         }
