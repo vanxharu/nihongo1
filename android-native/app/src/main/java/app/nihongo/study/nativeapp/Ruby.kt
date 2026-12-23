@@ -89,7 +89,8 @@ fun RubyText(
             }
             val lit = fills != null && fills.all { it >= 1f }
             val current = fills != null && !lit && fills.first() > 0f
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = if (current) Modifier.offset(y = (-2).dp) else Modifier) {
+            // Cells line up on the base text's baseline whatever height their furigana line has.
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.alignBy(androidx.compose.ui.layout.LastBaseline).then(if (current) Modifier.offset(y = (-2).dp) else Modifier)) {
                 // An empty line would use the Latin font's height, so kana cells sat higher than kanji with readings: pad with an ideographic space.
                 if (showRuby) Text(c.reading ?: "\u3000", style = top, maxLines = 1)
                 if (current) Row { chars.forEachIndexed { k, ch -> val f = fills!![k]
