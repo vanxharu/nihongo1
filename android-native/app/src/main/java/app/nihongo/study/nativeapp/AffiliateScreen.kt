@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -120,7 +121,15 @@ fun AffiliateScreen(modifier: Modifier) {
         amount = (r.int("balanceVnd") ?: 0) / 1000 * 1000
     }
     LaunchedEffect(Unit) { load() }
-    val m = me ?: run { Text(error.ifEmpty { "Đang tải…" }, color = Poko.muted, modifier = modifier.padding(24.dp)); return }
+    val m = me ?: run {
+        androidx.compose.foundation.layout.Column(modifier.padding(24.dp)) {
+            Text(error.ifEmpty { "Đang tải…" }, color = Poko.muted)
+            // Offline on first open: a way to try again without leaving the screen.
+            if (error.isNotEmpty()) Text("↻ Thử lại", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                modifier = Modifier.padding(top = 10.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { error = ""; scope.launch { load() } })
+        }
+        return
+    }
     val s = m["settings"].obj()
     val code = m.str("code")
     val link = "${BuildConfig.SITE}/?ref=$code"

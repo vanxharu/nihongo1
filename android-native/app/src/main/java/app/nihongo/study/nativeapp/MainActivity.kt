@@ -144,7 +144,8 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
             return androidx.compose.ui.geometry.Offset.Zero
         } } }
     // A new page starts with the bubble in view, even if it can't scroll.
-    androidx.compose.runtime.LaunchedEffect(section, tab) { chatTucked.value = false }
+    // ...and the previous screen's Japanese audio stops instead of reading on over the new one.
+    androidx.compose.runtime.LaunchedEffect(section, tab) { chatTucked.value = false; speech.say("") }
     if (maint != null && Maint.state(maint, maintNow) == "active" && !admin && profile.user.str("uid").isNotEmpty()) { MaintenanceScreen(maint, maintNow, reloadMaint); return@Box }
     Scaffold(
         modifier = Modifier.nestedScroll(chatTuck),

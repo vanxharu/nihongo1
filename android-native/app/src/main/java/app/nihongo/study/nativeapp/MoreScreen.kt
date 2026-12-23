@@ -281,7 +281,11 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
                 { hideName = !hideName; pref("/api/user/activity-prefs", "hide", hideName) { hideName = !hideName } }) {
                 androidx.compose.material3.Switch(!hideName, { on -> hideName = !on; pref("/api/user/activity-prefs", "hide", !on) { hideName = on } }, Modifier.semantics { contentDescription = "Hiện tên tôi trong thông báo" })
             }
-            if (u.str("email").isNotEmpty()) SettingRow("🔑", "Mật khẩu", "Đổi mật khẩu đăng nhập", { open("password") }) { Text("Đổi", color = Poko.brand, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+            // web hasPassword: an account made with Google has no password to change.
+            val sessionForPw = LocalApi.current.session
+            var hasPw by remember { mutableStateOf<Boolean?>(null) }
+            androidx.compose.runtime.LaunchedEffect(u.str("uid")) { hasPw = sessionForPw.hasPassword() }
+            if (u.str("email").isNotEmpty() && hasPw != false) SettingRow("🔑", "Mật khẩu", "Đổi mật khẩu đăng nhập", { open("password") }) { Text("Đổi", color = Poko.brand, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
             if (u.str("role") == "admin") SettingRow("🛡", "Quản trị", "Quản lý nội dung và học viên", { open("admin") })
         } }
         item { Block {

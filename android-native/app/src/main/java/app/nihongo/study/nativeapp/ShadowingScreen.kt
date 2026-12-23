@@ -198,6 +198,9 @@ internal fun setupPlayer(web: WebView) = with(web) {
     settings.domStorageEnabled = true
     settings.mediaPlaybackRequiresUserGesture = false
     webChromeClient = WebChromeClient()
+    // Compose's AndroidView gives a view WRAP_CONTENT layout params; a WebView then lays its page out with a zero-height viewport,
+    // so the player's height:100% is 0 px and only the black page shows (seen on the emulator: iframe 412×0). The size still comes from the Modifier.
+    layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
 }
 
 internal fun playerHtml(id: String) = """
@@ -207,7 +210,7 @@ internal fun playerHtml(id: String) = """
 <script>var t=setTimeout(function(){Android.onError(-1)},15000);</script>
 <script src="https://www.youtube.com/iframe_api" onerror="Android.onError(-1)"></script>
 <script>var p;function onYouTubeIframeAPIReady(){clearTimeout(t);t=setTimeout(function(){Android.onError(-2)},20000);
-p=new YT.Player('p',{videoId:'$id',playerVars:{playsinline:1,rel:0,origin:'${BuildConfig.SITE}',cc_lang_pref:'ja',cc_load_policy:1},
+p=new YT.Player('p',{videoId:'$id',width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,origin:'${BuildConfig.SITE}',cc_lang_pref:'ja',cc_load_policy:1},
 events:{onReady:function(){clearTimeout(t);Android.onReady()},onError:function(e){clearTimeout(t);Android.onError(e.data)}}});
 setInterval(function(){if(p&&p.getCurrentTime)Android.time(p.getCurrentTime())},200)}</script></body></html>"""
 
