@@ -36,7 +36,7 @@ internal fun ConfirmModal(message: String, onConfirm: () -> Unit, onClose: () ->
                           /** When set, the confirm button stays off until this word is typed (Văn: resetting was too easy to hit). */
                           typeToConfirm: String? = null) {
     var typed by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
-    val ok = typeToConfirm == null || typed.trim().equals(typeToConfirm, ignoreCase = true)
+    val ok = typeToConfirm == null || typedMatches(typed, typeToConfirm)
     Dialog(onClose) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(24.dp))) {
             Box(Modifier.fillMaxWidth().height(6.dp).background(if (danger) Color(0xFFF43F5E) else Color(0xFF6366F1)))
@@ -70,4 +70,11 @@ internal fun resetProgress(profile: Profile) {
     val empty = JsonObject(emptyMap()); val none = JsonArray(emptyList())
     listOf("xp" to JsonPrimitive(0), "coins" to JsonPrimitive(0), "streakFreezes" to JsonPrimitive(0), "studyDays" to none, "completedLessons" to none,
         "vocabStatus" to empty, "grammarStatus" to empty, "kanjiStatus" to empty, "dailyTestResults" to none).forEach { (k, v) -> profile.setField(k, v) }
+}
+
+/** Vietnamese keyboards may add marks ("đặt lại" for "DAT LAI"): compare without marks, case or extra spaces. */
+internal fun typedMatches(typed: String, want: String): Boolean {
+    fun plain(t: String) = java.text.Normalizer.normalize(t.trim().replace('đ', 'd').replace('Đ', 'D'), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").replace(Regex("\\s+"), " ")
+    return plain(typed).equals(plain(want), ignoreCase = true)
 }
