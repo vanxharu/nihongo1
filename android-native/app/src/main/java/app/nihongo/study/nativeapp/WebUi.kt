@@ -33,10 +33,10 @@ import androidx.compose.ui.unit.sp
 
 /** The site's plain buttons (tp-btn / tp-ghost and their kin): primary fill, or surface with a line border. */
 @Composable
-fun WebButton(label: String, modifier: Modifier = Modifier, ghost: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) =
-    Text(label, color = if (ghost) Poko.ink else Poko.onBrand, fontSize = if (ghost) 13.sp else 14.sp, fontWeight = if (ghost) FontWeight.Bold else FontWeight.ExtraBold,
+fun WebButton(label: String, modifier: Modifier = Modifier, ghost: Boolean = false, enabled: Boolean = true, bg: Color? = null, fg: Color? = null, onClick: () -> Unit) =
+    Text(label, color = fg ?: if (ghost) Poko.ink else Poko.onBrand, fontSize = if (ghost) 13.sp else 14.sp, fontWeight = if (ghost) FontWeight.Bold else FontWeight.ExtraBold,
         textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
-        modifier = modifier.alpha(if (enabled) 1f else 0.5f).clip(RoundedCornerShape(12.dp)).background(if (ghost) Poko.card else Poko.brand)
+        modifier = modifier.alpha(if (enabled) 1f else 0.5f).clip(RoundedCornerShape(12.dp)).background(bg ?: if (ghost) Poko.card else Poko.brand)
             .then(if (ghost) Modifier.border(1.dp, Poko.line, RoundedCornerShape(12.dp)) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = if (ghost) 14.dp else 18.dp, vertical = 10.dp))
 

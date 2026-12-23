@@ -76,5 +76,6 @@ class TangoTest {
         val (w, l) = kanjiDeck(rows)
         paparazzi.snapshot { App { TangoDeck(w, l, Speech(LocalContext.current), Modifier, initialMode = "flashcard", key = "kanji", levels = listOf("N4")) } }
     }
+    @Test fun sentence() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "sentence") } }
     @Test fun cram() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "cram") } }
 }
