@@ -91,7 +91,7 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - Máy tính bảng: app giữ bố cục điện thoại của web, nên nội dung các trang nằm giữa, rộng tối đa 840dp (Quản trị vẫn dùng hết chiều rộng cho bảng). Hộp đăng nhập rộng tối đa 400dp như web.
 
 ## 5. Lỗi web không chép sang app
-- Chi tiết Kanji: thẻ "Mẹo nhớ AI" (KanjiAiMnemonicCard) nằm trong nhánh từ nhiều chữ nhưng chỉ hiện khi từ có đúng 1 chữ, nên không bao giờ hiện; app không làm. Bảng Chi tiết Kanji web luôn hiện "Nét: 8" khi không rõ số nét, app giữ như web.
+- Chi tiết Kanji: thẻ "Mẹo nhớ AI" (KanjiAiMnemonicCard) nằm trong nhánh từ nhiều chữ nhưng chỉ hiện khi từ có đúng 1 chữ, nên không bao giờ hiện; app không làm. Bảng Chi tiết Kanji web hiện "Nét: 8" khi không rõ số nét (khoảng 1.230 trên 1.470 chữ), app bỏ ô số nét khi không rõ.
 - Đề thi làm cả đề: web chỉ hiện giờ còn lại của phần 1 dù đang ở phần nghe; app hiện giờ của phần đang làm.
 - App (không phải web): phép tính ngày dùng java.time làm app dừng trên Android 7 (minSdk 24); đã thay bằng phép tính ngày riêng (lint NewApi). Thư mục cache API của test bị đưa vào git; đã bỏ theo dõi.
 - Phiếu luyện viết Kanji (KanjiWorksheetModal) không được trang nào dùng; khung vẽ nét KanjiStrokeCanvas chỉ nằm trong JlptWordDetailModal (không mở được). App không làm các phần này.

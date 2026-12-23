@@ -29,7 +29,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
-/** web getLocalKanjiDetails + getKanjiCategory for one kanji. */
+/** web getLocalKanjiDetails + getKanjiCategory for one kanji (strokes 0 = not known). */
 data class KanjiLocalInfo(val hanViet: String, val meaning: String, val on: String, val kun: String, val radical: String, val strokes: Int,
                           val catEmoji: String, val catName: String)
 
@@ -43,7 +43,7 @@ object KanjiLocal {
         return o["k"].obj()!!.mapValues { (_, e) ->
             val a = e.arr().map { (it as JsonPrimitive).content }
             val cat = cats.getOrNull(a[6].toInt())
-            KanjiLocalInfo(a[0], a[1], a[2], a[3], a[4], a[5].toIntOrNull() ?: 8, cat?.get(0) ?: "💮", cat?.get(1) ?: "Khác / Bổ trợ")
+            KanjiLocalInfo(a[0], a[1], a[2], a[3], a[4], a[5].toIntOrNull() ?: 0, cat?.get(0) ?: "💮", cat?.get(1) ?: "Khác / Bổ trợ")
         }
     }
 
@@ -52,7 +52,7 @@ object KanjiLocal {
     }.also { table = it }
 
     /** web getLocalKanjiDetails for a kanji none of its tables know. */
-    fun get(t: Map<String, KanjiLocalInfo>, ch: String) = t[ch] ?: KanjiLocalInfo(ch, "chữ Hán", "—", "—", "Chưa rõ", 8, "💮", "Khác / Bổ trợ")
+    fun get(t: Map<String, KanjiLocalInfo>, ch: String) = t[ch] ?: KanjiLocalInfo(ch, "chữ Hán", "—", "—", "Chưa rõ", 0, "💮", "Khác / Bổ trợ")
 
     private val business = Regex("[会社業職働経済費営企]")
     /** web KanjiDetailModal family groups: words of the course that hold the kanji, four per group (N5–N4, N3, business). */
@@ -120,7 +120,8 @@ internal fun KanjiDetailCard(ch: String, d: KanjiLocalInfo?, family: List<Pair<S
                                 Text("${d?.catEmoji ?: "💮"} ${(d?.catName ?: "Khác / Bổ trợ").uppercase()}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Poko.ink,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(8.dp)).background(Poko.soft)
                                         .border(1.dp, Poko.line, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
-                                Text("Nét: ${d?.strokes ?: 8}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Poko.muted,
+                                // Web shows "Nét: 8" when the stroke count is unknown (most kanji); the app leaves it out.
+                                if ((d?.strokes ?: 0) > 0) Text("Nét: ${d?.strokes}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Poko.muted,
                                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Poko.cream).padding(horizontal = 6.dp, vertical = 2.dp))
                             }
                             Text(d?.hanViet ?: "HÁN VIỆT", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Sky)

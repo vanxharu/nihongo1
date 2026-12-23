@@ -13,7 +13,7 @@ class KanjiDetailTest {
         assertEquals(KanjiLocalInfo("HỘI", "Gặp gỡ, hội họp, công ty", "カイ, エ", "あ.う, あ.わせる", "人 (Nhân)", 6, table.getValue("会").catEmoji, table.getValue("会").catName), KanjiLocal.get(table, "会"))
         assertEquals("THỰC", KanjiLocal.get(table, "食").hanViet)
         assertEquals("Khác / Bổ trợ", KanjiLocal.get(table, "食").catName)
-        assertEquals(KanjiLocalInfo("𠀋", "chữ Hán", "—", "—", "Chưa rõ", 8, "💮", "Khác / Bổ trợ"), KanjiLocal.get(table, "𠀋"))
+        assertEquals(KanjiLocalInfo("𠀋", "chữ Hán", "—", "—", "Chưa rõ", 0, "💮", "Khác / Bổ trợ"), KanjiLocal.get(table, "𠀋"))
     }
 
     @Test fun familyGroups() {
