@@ -73,6 +73,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 private val LEVELS = listOf("N5", "N4", "N3", "N2", "N1")
 
@@ -149,7 +150,9 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
     var input by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    fun stop() { job?.cancel(); busy = false }
+    // Web typewriter: a new reply appears one or two characters at a time (message index to characters shown); "Dừng" cuts it there.
+    var streaming by remember(threadKey) { mutableStateOf<Pair<Int, Int>?>(null) }
+    fun stop() { job?.cancel(); busy = false; streaming = null }
     var error by remember { mutableStateOf<String?>(null) }
     var replyTo by remember(threadKey) { mutableStateOf<String?>(null) }
     var archive by remember { mutableStateOf(runCatching { Json.parseToJsonElement(pr.getString("archive", "[]")!!).arr().mapNotNull { it.obj() } }.getOrDefault(emptyList())) }
@@ -165,6 +168,22 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
     val list = rememberLazyListState()
     LaunchedEffect(messages.size, busy) { if (messages.isNotEmpty()) list.animateScrollToItem(messages.size - (if (busy) 0 else 1)) }
     fun store(m: List<JsonObject>) { messages = m; pr.edit().putString(threadKey, JsonArray(m.takeLast(60)).toString()).apply() }
+    LaunchedEffect(streaming) {
+        val (i, n) = streaming ?: return@LaunchedEffect
+        val total = messages.getOrNull(i)?.str("text")?.let { it.codePointCount(0, it.length) } ?: 0
+        if (n >= total) { kotlinx.coroutines.delay(400); streaming = null; return@LaunchedEffect }
+        kotlinx.coroutines.delay(45L + (0..60).random())
+        streaming = i to n + 1 + (0..1).random()
+    }
+    /** Web stopStream: keep only the characters shown, drop the reply's extras, and mark it "— Đã dừng tại đây". */
+    fun stopStream() {
+        val (i, n) = streaming ?: return
+        val m = messages.getOrNull(i) ?: return
+        val t = m.str("text"); val cut = t.substring(0, t.offsetByCodePoints(0, minOf(n, t.codePointCount(0, t.length))))
+        store(messages.toMutableList().also { it[i] = JsonObject(m - setOf("furigana", "furiganaHtml", "vietnameseTranslation", "explanation", "correctionAdvice", "grammarDetail") +
+            mapOf("text" to JsonPrimitive(cut), "stopped" to JsonPrimitive(true))) })
+        streaming = null
+    }
     // Greeting readings: the web asks /api/furigana once for a greeting without them.
     LaunchedEffect(threadKey) {
         val first = messages.firstOrNull() ?: return@LaunchedEffect
@@ -201,7 +220,7 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
                     val next = history + msg("ai", reply, mapOf("furigana" to d.str("furiganaText"), "furiganaHtml" to d.str("furiganaHtml"),
                         "vietnameseTranslation" to d.str("vietnameseTranslation"), "correctionAdvice" to d.str("correctionAdvice"),
                         "explanation" to d.str("japaneseExplanation"), "provider" to d.str("provider").ifEmpty { "AI" }, "time" to now()))
-                    store(next)
+                    store(next); streaming = next.lastIndex to 0
                     d.strs("hints").takeIf { it.isNotEmpty() }?.let { hints = it }
                     if (autoSpeech || calling) play(next.lastIndex, reply) { if (calling) listenRef[0]?.invoke() }
                 }
@@ -344,7 +363,7 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
         // 2. Message feed.
         LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(messages) { i, m ->
-                Bubble(m, persona.str("id"), showFurigana, transOpen[i] ?: showVietnamese, grammarOpen[i] == true, speaking == i,
+                Bubble(m, streaming?.takeIf { it.first == i }?.second, persona.str("id"), showFurigana, transOpen[i] ?: showVietnamese, grammarOpen[i] == true, speaking == i,
                     assist["$i:translation"], assist["$i:grammar"], onPlay = { play(i, m.str("text")) },
                     onTranslate = { assistFor(i, "translation") }, onGrammar = { assistFor(i, "grammar") }) { replyTo = m.str("text") }
             }
@@ -383,11 +402,11 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
                 textStyle = TextStyle(fontSize = 15.sp, localeList = JaLocale),
                 colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Slate800, unfocusedContainerColor = Slate800, focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White, unfocusedBorderColor = Color.Transparent, focusedBorderColor = Blue))
-            if (busy) Text("■ Dừng", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE11D48)).clickable(role = Role.Button) { stop() }
+            if (streaming != null) Text("■ Dừng", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE11D48)).clickable(role = Role.Button) { stopStream() }
                     .padding(12.dp, 10.dp).semantics { contentDescription = "Dừng câu trả lời" })
-            else Box(Modifier.padding(start = 6.dp).size(40.dp).clip(CircleShape).background(if (input.isNotBlank()) Blue else Slate800)
-                .clickable(enabled = input.isNotBlank(), role = Role.Button) { send() }.semantics { contentDescription = "Gửi" }, contentAlignment = Alignment.Center) {
+            else Box(Modifier.padding(start = 6.dp).size(40.dp).clip(CircleShape).background(if (input.isNotBlank() && !busy) Blue else Slate800)
+                .clickable(enabled = input.isNotBlank() && !busy, role = Role.Button) { send() }.semantics { contentDescription = "Gửi" }, contentAlignment = Alignment.Center) {
                 Text("➤", color = Color.White, fontSize = 16.sp)
             }
         }
@@ -441,7 +460,7 @@ private fun GrammarDetail(text: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Bubble(m: JsonObject, personaId: String, furigana: Boolean, transOpen: Boolean, grammarOpen: Boolean, speaking: Boolean,
+private fun Bubble(m: JsonObject, shown: Int?, personaId: String, furigana: Boolean, transOpen: Boolean, grammarOpen: Boolean, speaking: Boolean,
                    transStatus: String?, grammarStatus: String?, onPlay: () -> Unit, onTranslate: () -> Unit, onGrammar: () -> Unit, onReply: () -> Unit) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val mine = m.str("sender") == "user"
@@ -460,14 +479,19 @@ private fun Bubble(m: JsonObject, personaId: String, furigana: Boolean, transOpe
                 if (!mine && m.str("provider").isNotEmpty()) Text(when (m.str("provider")) { "Lời chào mẫu" -> "Lời chào có sẵn"; "AI" -> "AI"; else -> "AI trực tuyến · ${m.str("provider")}" },
                     color = Slate400, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, modifier = Modifier.padding(bottom = 4.dp))
                 val html = m.str("furiganaHtml")
-                if (!mine && furigana && html.isNotEmpty()) RubyText(parseFuriganaHtml(html), size = 15.sp, color = Color(0xFFF1F5F9), rubyColor = Slate400)
+                val stopped = (m["stopped"] as? JsonPrimitive)?.booleanOrNull == true
+                if (shown != null) { val t = m.str("text"); Text(androidx.compose.ui.text.buildAnnotatedString { append(t.substring(0, t.offsetByCodePoints(0, minOf(shown, t.codePointCount(0, t.length)))))
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF60A5FA))); append("▍"); pop() },
+                    color = Color.White, fontSize = 15.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale)) }
+                else if (!mine && furigana && html.isNotEmpty()) RubyText(parseFuriganaHtml(html), size = 15.sp, color = Color(0xFFF1F5F9), rubyColor = Slate400)
                 else Text(m.str("text"), color = Color.White, fontSize = 15.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale))
-                if (!mine && transOpen && (m.str("vietnameseTranslation").isNotEmpty() || transStatus != null)) {
+                if (stopped) Text("— Đã dừng tại đây", color = Slate400, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                if (shown == null && !mine && transOpen && (m.str("vietnameseTranslation").isNotEmpty() || transStatus != null)) {
                     val t = m.str("vietnameseTranslation").ifEmpty { if (transStatus == "…") "Đang dịch bằng AI..." else "$transStatus Nhấn Dịch để thử lại." }
                     Text("🌐 $t", color = Color(0xFFBAE6FD), fontSize = 12.sp, lineHeight = 18.sp,
                         modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0x1A0EA5E9)).padding(8.dp))
                 }
-                if (!mine) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!mine && shown == null) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Chip(if (speaking) "🔊 Đang đọc..." else "🔊 Nghe", speaking, Color(0xFF6EE7B7), if (speaking) "Dừng đọc" else "Nghe phát âm", onPlay)
                     Chip("🌐 " + when { transStatus == "…" -> "Đang dịch..."; transOpen && m.str("vietnameseTranslation").isNotEmpty() -> "Ẩn dịch"; else -> "Dịch" }, transOpen, Color(0xFF7DD3FC), null, onTranslate)
                     Chip("💡 " + if (grammarStatus == "…") "Đang phân tích..." else "Ngữ pháp", grammarOpen, Color(0xFFA5B4FC), null, onGrammar)
