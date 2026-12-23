@@ -1,6 +1,7 @@
 package app.nihongo.study.nativeapp
 
 import android.content.Intent
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -125,8 +126,16 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     // web MaintenanceGate: during maintenance learners see only Poko's maintenance screen; an admin keeps the app.
     val (maint, maintNow, reloadMaint) = rememberMaintenance()
     val admin = profile.user.str("role") == "admin"
+    // Scrolling down tucks the admin chat bubble aside, scrolling up shows it again.
+    val chatTucked = remember { mutableStateOf(false) }
+    val chatTuck = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (consumed.y < -1f) chatTucked.value = true else if (consumed.y > 1f) chatTucked.value = false
+            return androidx.compose.ui.geometry.Offset.Zero
+        } } }
     if (maint != null && Maint.state(maint, maintNow) == "active" && !admin && profile.user.str("uid").isNotEmpty()) { MaintenanceScreen(maint, maintNow, reloadMaint); return@Box }
     Scaffold(
+        modifier = Modifier.nestedScroll(chatTuck),
         bottomBar = {
             NavigationBar(containerColor = Poko.card) {
                 Tab.entries.forEach { t ->
@@ -168,7 +177,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     if (maint != null && ((Maint.state(maint, maintNow) == "active" && admin) || (Maint.state(maint, maintNow) == "scheduled" && maint.startsAt - maintNow < 86_400_000L)))
         MaintenanceStrip(maint, maintNow, admin) { section = "admin" }
     ActivityToasts(hidden = section == "admin")
-    SupportChat(hidden = section == "admin", page = section?.let { "/$it" } ?: "/${tab.name.lowercase()}")
+    SupportChat(hidden = section == "admin", page = section?.let { "/$it" } ?: "/${tab.name.lowercase()}", tucked = chatTucked.value)
     RewardOverlay()
     GiftPopup(hidden = section == "admin")
     AnnouncementPopup(hidden = section == "admin") { id -> tab = Tab.Home; section = null; announcementFocus.value = id to "" }
