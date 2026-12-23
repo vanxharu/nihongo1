@@ -1,5 +1,10 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,11 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -117,42 +118,49 @@ internal fun SubtitleEditor(videoId: String, title: String, cues: List<JsonObjec
             busy = false
         }
     }
-    // Web field: bg-slate-950, text-slate-100, border-slate-600.
-    val fc = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = Color(0xFFF1F5F9), unfocusedTextColor = Color(0xFFF1F5F9), disabledTextColor = Color(0xFF94A3B8),
-        focusedContainerColor = Color(0xFF020617), unfocusedContainerColor = Color(0xFF020617), disabledContainerColor = Color(0xFF020617),
-        focusedBorderColor = Color(0xFF94A3B8), unfocusedBorderColor = Color(0xFF475569), focusedLabelColor = Color(0xFFCBD5E1), unfocusedLabelColor = Color(0xFF94A3B8), cursorColor = Color.White)
-    @Composable fun Btn(label: String, color: Color, enabled: Boolean = !busy, on: () -> Unit) =
-        Button(on, enabled = enabled, shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = color)) { Text(label, fontSize = 13.sp) }
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1E293B)).verticalScroll(rememberScrollState()).padding(14.dp)
-        .a11y("Soạn phụ đề video"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (catalog) "Sửa phụ đề thư viện chung" else "Soạn phụ đề", color = Color.White, fontWeight = FontWeight.Bold)
-        OutlinedTextField(name, { name = it }, label = { Text("Tên video") }, singleLine = true, colors = fc, modifier = Modifier.fillMaxWidth())
+    // Web classes as the site theme repaints them: section bg-slate-900 / fields bg-slate-950 / buttons bg-slate-700 → soft, slate-600 borders → line,
+    // slate-100 text → ink, slate-400 → muted, violet / blue-600 buttons → primary, amber-200 notice → accent.
+    @Composable fun Field(label: String, value: String, enabled: Boolean = true, minLines: Int = 1, modifier: Modifier = Modifier.fillMaxWidth(), onValue: (String) -> Unit) =
+        Column(modifier) {
+            Text(label, color = Poko.ink, fontSize = 14.sp)
+            androidx.compose.foundation.text.BasicTextField(value, onValue, enabled = enabled, singleLine = minLines == 1, minLines = minLines,
+                textStyle = androidx.compose.ui.text.TextStyle(color = if (enabled) Poko.ink else Poko.muted, fontSize = 15.sp, localeList = JaLocale),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Poko.ink),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Poko.soft).border(1.dp, Poko.line, RoundedCornerShape(8.dp)).padding(8.dp).a11y(label))
+        }
+    @Composable fun Btn(label: String, primary: Boolean, enabled: Boolean = !busy, on: () -> Unit) =
+        Text(label, color = if (primary) Poko.onBrand else Poko.ink, fontSize = 14.sp, modifier = Modifier.alpha(if (enabled || !primary) 1f else 0.4f).clip(RoundedCornerShape(8.dp))
+            .background(if (primary) Poko.brand else Poko.soft).clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = on).padding(8.dp))
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.soft).border(1.dp, Poko.line, RoundedCornerShape(12.dp)).verticalScroll(rememberScrollState()).padding(16.dp)
+        .a11y("Soạn phụ đề video"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(if (catalog) "Sửa phụ đề thư viện chung" else "Soạn phụ đề", color = Poko.ink, fontWeight = FontWeight.Bold)
+        Field("Tên video", name) { name = it }
         // Android: no file picker here; paste the SRT / VTT text (the web also takes a file).
-        TextButton({ showBulk = !showBulk }) { Text((if (showBulk) "▾ " else "▸ ") + "Nhập SRT / VTT", color = Color(0xFFCBD5E1), fontSize = 13.sp) }
+        Text((if (showBulk) "▾ " else "▸ ") + "Nhập SRT / VTT", color = Poko.ink, fontSize = 14.sp, modifier = Modifier.clickable { showBulk = !showBulk })
         if (showBulk) {
-            OutlinedTextField(bulk, { bulk = it }, label = { Text("Nội dung SRT hoặc VTT") }, minLines = 4, colors = fc, modifier = Modifier.fillMaxWidth())
-            Btn("Dùng phụ đề này", Color(0xFF334155)) {
+            Field("Nội dung SRT hoặc VTT", bulk, minLines = 5) { bulk = it }
+            Btn("Dùng phụ đề này", false) {
                 val parsed = runCatching { parseSubtitles(bulk) }.getOrElse { notice = it.message ?: "Cần phụ đề SRT/VTT có mốc thời gian."; return@Btn }
                 if (parsed.isEmpty()) { notice = "Cần phụ đề SRT/VTT có mốc thời gian."; return@Btn }
                 onChange(parsed); notice = "Đã nhập phụ đề vào bản nháp."
             }
         }
-        Text("Câu ${selected + 1} · chọn câu trong bản chép để sửa", color = Color(0xFF94A3B8), fontSize = 13.sp)
-        OutlinedTextField(text, { text = it; translation = "" }, label = { Text("Tiếng Nhật") }, enabled = !busy, minLines = 2, colors = fc, modifier = Modifier.fillMaxWidth())
+        Text("Câu ${selected + 1} · chọn câu trong bản chép để sửa", color = Poko.muted, fontSize = 14.sp)
+        Field("Tiếng Nhật", text, enabled = !busy, minLines = 3) { text = it; translation = "" }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(start, { start = it }, label = { Text("Bắt đầu (giây / mm:ss)") }, singleLine = true, colors = fc, modifier = Modifier.weight(1f))
-            OutlinedTextField(end, { end = it }, label = { Text("Kết thúc") }, singleLine = true, colors = fc, modifier = Modifier.weight(1f))
+            Field("Bắt đầu (giây / mm:ss)", start, modifier = Modifier.weight(1f)) { start = it }
+            Field("Kết thúc", end, modifier = Modifier.weight(1f)) { end = it }
         }
-        OutlinedTextField(translation, { translation = it }, label = { Text("Nghĩa tiếng Việt") }, colors = fc, modifier = Modifier.fillMaxWidth())
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn("Cập nhật câu", Color(0xFF334155)) { saveLine(false) }
-            Btn("Thêm câu mới", Color(0xFF334155)) { saveLine(true) }
-            Btn("Bỏ câu khỏi bản nháp", Color(0xFF334155), !busy && cues.isNotEmpty()) { onChange(cues.filterIndexed { i, _ -> i != selected }) }
+        Field("Nghĩa tiếng Việt", translation, minLines = 2) { translation = it }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Btn("Cập nhật câu", false) { saveLine(false) }
+            Btn("Thêm câu mới", false) { saveLine(true) }
+            Btn("Bỏ câu khỏi bản nháp", false, !busy && cues.isNotEmpty()) { onChange(cues.filterIndexed { i, _ -> i != selected }) }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn("Tạo Furigana, dịch và lưu", Color(0xFF7C3AED)) { save(true) }
-            Btn("Lưu vào database", Color(0xFF2563EB)) { save(false) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Btn("Tạo Furigana, dịch và lưu", true) { save(true) }
+            Btn("Lưu vào database", true) { save(false) }
         }
-        if (notice.isNotEmpty()) Text(notice, color = Color(0xFFFDE68A), fontSize = 13.sp)
+        if (notice.isNotEmpty()) Text(notice, color = Poko.accent, fontSize = 14.sp, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
     }
 }
