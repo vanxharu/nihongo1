@@ -191,7 +191,17 @@ private class YouTube(private val onTime: (Double) -> Unit) {
     }
 }
 
-private fun playerHtml(id: String) = """
+/** WebView settings for the YouTube player (shared with the emulator test in androidTest). */
+@SuppressLint("SetJavaScriptEnabled")
+internal fun setupPlayer(web: WebView) = with(web) {
+    settings.javaScriptEnabled = true
+    // The YouTube embed keeps its player state in localStorage; without DOM storage the video stays black and never becomes ready.
+    settings.domStorageEnabled = true
+    settings.mediaPlaybackRequiresUserGesture = false
+    webChromeClient = WebChromeClient()
+}
+
+internal fun playerHtml(id: String) = """
 <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>html,body{margin:0;background:#000;height:100%}#p{width:100%;height:100%}</style></head><body><div id="p"></div>
@@ -268,11 +278,7 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
     Column(modifier.fillMaxSize()) {
         AndroidView({ ctx ->
             WebView(ctx).apply {
-                settings.javaScriptEnabled = true
-                // The YouTube embed keeps its player state in localStorage; without DOM storage the video stays black and never becomes ready.
-                settings.domStorageEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = false
-                webChromeClient = WebChromeClient()
+                setupPlayer(this)
                 addJavascriptInterface(yt, "Android")
                 // The site's origin, so YouTube treats it like the web app's embed.
                 loadDataWithBaseURL(BuildConfig.SITE, playerHtml(id), "text/html", "utf-8", null)

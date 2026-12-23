@@ -31,7 +31,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests and release build
         working-directory: android-native
-        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease assembleDebug assembleDebugAndroidTest
+      - name: Keep the emulator test APKs
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-test-apks
+          path: |
+            android-native/app/build/outputs/apk/debug/app-debug.apk
+            android-native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          retention-days: 3
       - name: Sign
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -98,6 +107,10 @@ jobs:
         with:
           name: PokoNihongo-native-apk
           path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-test-apks
+          path: testapk
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
       - name: Enable KVM
@@ -122,6 +135,13 @@ jobs:
             adb exec-out screencap -p > shots/login.png
             adb shell pidof app.nihongo.study.nativeapp
             ! adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime: Process: app.nihongo"
+            # Shadowing player test: the debug build (debug key) replaces the release one, then the instrumentation runs.
+            adb uninstall app.nihongo.study.nativeapp
+            adb install -r $(find testapk -name app-debug.apk) && adb install -r $(find testapk -name app-debug-androidTest.apk)
+            adb logcat -c
+            adb shell am instrument -w -e class app.nihongo.study.nativeapp.ShadowingPlayerTest app.nihongo.study.nativeapp.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt
+            adb logcat -d -s ShadowingPlayerTest | tee -a instrument.txt
+            grep -q "^OK (" instrument.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -129,3 +149,4 @@ jobs:
           path: |
             shots/*.png
             start.txt
+            instrument.txt

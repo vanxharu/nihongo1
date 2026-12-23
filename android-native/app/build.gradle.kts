@@ -20,6 +20,7 @@ android {
         // versionCode is the same digits (26122201), so every later version installs over the earlier one.
         versionName = "26.12.23.03"
         versionCode = versionName!!.replace(".", "").toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SITE", "\"https://nihongojlpt.vercel.app\"")
         // Public Firebase web key of the site (sign-in goes through Firebase Auth's REST API, no Firebase SDK).
         val firebase = groovy.json.JsonSlurper().parse(rootProject.file("../firebase-applet-config.json")) as Map<*, *>
@@ -66,4 +67,7 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0") // already shipped by Coil; used directly by Api
     testImplementation("junit:junit:4.13.2")
+    // Emulator test of the Shadowing YouTube player (run by CI's emulator job).
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }
