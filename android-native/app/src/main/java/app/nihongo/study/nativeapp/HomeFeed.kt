@@ -320,7 +320,7 @@ internal fun Comments(a: JsonObject, enabled: Boolean, focusComment: String?, on
                     Text("Huỷ", color = SOFT, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { replyTo = null })
                 }
             }
-            // web AnnouncementPost: a rounded #eef0fa box with the textarea and a red send icon inside it.
+            // web AnnouncementPost: a rounded box (#eef0fa, repainted --ui-soft by brandTheme.css) with the textarea and a red send icon inside it.
             val canSend = text.isNotBlank() && !sending
             val send = {
                 sending = true
@@ -332,12 +332,12 @@ internal fun Comments(a: JsonObject, enabled: Boolean, focusComment: String?, on
                     sending = false
                 }
             }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFEEF0FA)).padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.soft).padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.Bottom) {
                 Box(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                    if (text.isEmpty()) Text(if (replyTo != null) "Viết câu trả lời…" else "Viết bình luận…", color = Color(0xFF8A8FA8), fontSize = 14.sp)
+                    if (text.isEmpty()) Text(if (replyTo != null) "Viết câu trả lời…" else "Viết bình luận…", color = SOFT, fontSize = 14.sp)
                     androidx.compose.foundation.text.BasicTextField(text, { if (it.length <= 500) text = it }, Modifier.fillMaxWidth(), maxLines = 5,
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFF262A4F), fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(RED))
+                        textStyle = androidx.compose.ui.text.TextStyle(color = INK, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(RED))
                 }
                 Text("➤", color = if (canSend) RED else Color(0xFFCBD5E1), fontSize = 18.sp, modifier = Modifier.clip(CircleShape)
                     .clickable(enabled = canSend, role = androidx.compose.ui.semantics.Role.Button) { send() }.a11y("Gửi bình luận").padding(8.dp))
