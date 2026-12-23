@@ -42,6 +42,10 @@ class ScreensTest {
 
     @Test fun login() = paparazzi.snapshot { PokoTheme { LoginScreen(Session(LocalContext.current)) {} } }
     @Test fun home() = paparazzi.snapshot { App { HomeScreen(Session(LocalContext.current), Speech(LocalContext.current), Modifier, {}, {}) } }
+    private fun streakAt(n: Int, ms: Int) = paparazzi.snapshot { PokoTheme { StreakScreen(n, setOf("2026-12-21", "2026-12-22", "2026-12-23"), "2026-12-23", ms) {} } }
+    @Test fun streakIgnite() = streakAt(12, 1150)
+    @Test fun streakDone() = streakAt(12, 3400)
+    @Test fun streakMilestone() = streakAt(30, 3600)
     @Test fun homeBlocks() {
         val h = json("data/home.json") as JsonObject
         val post = Json.parseToJsonElement("""{"id":"a","title":"Ra mắt app Android mới","body":"Chào cả nhà!\n\n- **Nhanh hơn** gấp đôi\n- Học offline\n\nTải tại https://nihongojlpt.vercel.app","kicker":"TÍNH NĂNG MỚI","tone":"red","pinned":true,"createdAt":0,"reactions":{"like":12,"love":3},"myReaction":"love","commentCount":2,"linkUrl":"/tango","linkLabel":"Học ngay"}""").jsonObject

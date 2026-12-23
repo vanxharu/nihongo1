@@ -4,6 +4,7 @@ import type { UserProfile } from '../../types';
 import { auth } from '../../lib/firebase';
 import NotificationBell from '../NotificationBell';
 import { vnDate } from '../../utils/streak';
+import StreakFlame from '../StreakFlame';
 import { callName } from '../../utils/callName';
 import { speakJapanese } from '../../utils/audio';
 import { quizFor } from '../../data/dailyQuiz';
@@ -29,6 +30,10 @@ export function HomeGreeting({ userProfile }: { userProfile: UserProfile }) {
       <div className="min-w-0 flex-1">
         <h1 className="text-base sm:text-lg font-black text-white">Chào {part}{name ? `, ${name}` : ''}! 👋</h1>
         <p className="text-xs text-slate-400 mt-0.5">{note}</p>
+      </div>
+      <div className="flex flex-col items-center shrink-0" role="img" aria-label={`Chuỗi ${streak} ngày${studiedToday ? '' : ', hôm nay chưa học'}`}>
+        <StreakFlame lit={studiedToday} className="w-9 sm:w-10" />
+        <strong className="streak-count" data-lit={studiedToday}>{streak}</strong>
       </div>
       {/* Máy tính có chuông ở thanh trên; điện thoại không có thanh trên nên đặt chuông ở đây. */}
       <NotificationBell className="xl:hidden self-start shrink-0" />

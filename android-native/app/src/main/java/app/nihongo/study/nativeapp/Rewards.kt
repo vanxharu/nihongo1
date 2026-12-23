@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private class Burst(val id: Long, val r: Reward.Burst)
@@ -55,34 +57,25 @@ fun BoxScope.RewardOverlay() {
     var level by remember { mutableStateOf<Reward.LevelUp?>(null) }
     var confetti by remember { mutableStateOf(0) }
     LaunchedEffect(profile) {
-        var lastStreakAt = 0L
+        // Later celebrations wait for "Tiếp tục" on the streak screen.
+        suspend fun afterStreak() { snapshotFlow { streak }.first { it == null } }
         profile.rewards.collect { r ->
             when (r) {
                 is Reward.Burst -> { val b = Burst(System.nanoTime(), r); if (bursts.size >= 5) bursts.removeAt(0); bursts += b
                     launch { delay(1400); bursts.remove(b) } }
-                is Reward.StreakUp -> { streak = r.streak; lastStreakAt = System.currentTimeMillis(); launch { delay(3200); if (streak == r.streak) streak = null } }
+                is Reward.StreakUp -> streak = r.streak
                 is Reward.LevelUp -> launch {
-                    Sfx.milestone()
-                    // Web: wait for the streak celebration to end first.
-                    delay(if (System.currentTimeMillis() - lastStreakAt < 3000) 3400 else 400)
+                    afterStreak(); Sfx.milestone(); delay(400)
                     level = r; delay(3800); if (level == r) level = null
                 }
-                Reward.Goal -> launch { Sfx.milestone(); delay(500); confetti++ }
+                Reward.Goal -> launch { afterStreak(); Sfx.milestone(); delay(500); confetti++ }
             }
         }
     }
     bursts.forEach { b -> key(b.id) { BurstView(b.r) } }
     if (confetti > 0) key(confetti) { Particles(listOf("🎉", "✨", "⭐", "🌸"), 24, 0.45f) }
     streak?.let { n ->
-        Celebration({ streak = null }) {
-            Particles(listOf("🔥", "✨"), 18, 0.45f)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Pop { Text("🔥", fontSize = 120.sp) }
-                Counter(n - 1, n) { Text("$it", fontSize = 72.sp, fontWeight = FontWeight.Black, color = Color(0xFFFCD34D)) }
-                Text("ngày liên tiếp!", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 8.dp))
-                Text("Giữ lửa nhé, mai gặp lại 🐧", fontSize = 14.sp, color = Color(0xFFCBD5E1), modifier = Modifier.padding(top = 4.dp))
-            }
-        }
+        StreakScreen(n, remember(n) { profile.list("studyDays").mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.toSet() }) { streak = null }
     }
     level?.let { l ->
         val title = levelInfo(levelStart(l.to)).title

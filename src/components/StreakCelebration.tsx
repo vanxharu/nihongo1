@@ -1,68 +1,89 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { playStreakSound } from '../utils/audio';
+import { STREAK_MILESTONES, streakWeek } from '../utils/streak';
+import StreakFlame from './StreakFlame';
 
-// Hiệu ứng toàn màn hình khi tăng chuỗi ngày (sự kiện 'nihongo:streak-up').
+const COLORS = ['#e5383b', '#ffb703', '#262a4f'];
+
+// Màn mừng toàn màn hình khi tăng chuỗi ngày (sự kiện 'nihongo:streak-up'), kiểu Duolingo với Poko: lửa bùng, số nhảy,
+// ô hôm nay sáng lên. Ở lại tới khi bấm Tiếp tục, rồi báo 'nihongo:streak-done' để màn lên cấp hiện tiếp. Nhịp nằm ở streak.css.
 export default function StreakCelebration() {
-  const [count, setCount] = useState<number | null>(null);
-  const [shown, setShown] = useState(0);
-  const reduced = useReducedMotion();
+  const [info, setInfo] = useState<{ streak: number; week: ReturnType<typeof streakWeek> } | null>(null);
 
   useEffect(() => {
-    let t: ReturnType<typeof setTimeout>;
     const on = (e: Event) => {
-      const n = (e as CustomEvent).detail?.streak;
-      if (!Number.isFinite(n) || n < 1) return;
-      clearTimeout(t);
-      setShown(n - 1);
-      setCount(n);
-      setTimeout(() => setShown(n), 700); // số nhảy từ n-1 lên n
-      t = setTimeout(() => setCount(null), 3200);
+      const { streak, studyDays } = (e as CustomEvent).detail || {};
+      if (Number.isFinite(streak) && streak >= 1) setInfo({ streak, week: streakWeek(studyDays) });
     };
     window.addEventListener('nihongo:streak-up', on);
-    return () => { clearTimeout(t); window.removeEventListener('nihongo:streak-up', on); };
+    return () => window.removeEventListener('nihongo:streak-up', on);
   }, []);
 
   return (
-    <AnimatePresence>
-      {count !== null && (
-        <motion.div
-          role="status" aria-live="polite"
-          className="fixed inset-0 z-[300] flex flex-col items-center justify-center bg-[#0b1020]/90 backdrop-blur-sm cursor-pointer"
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          onClick={() => setCount(null)}
-        >
-          {!reduced && Array.from({ length: 18 }, (_, i) => (
-            <motion.span key={i} aria-hidden="true" className="absolute text-2xl"
-              style={{ left: '50%', top: '45%' }}
-              initial={{ x: 0, y: 0, opacity: 1, scale: 0.4 }}
-              animate={{ x: Math.cos((i / 18) * 6.283) * (140 + (i % 3) * 60), y: Math.sin((i / 18) * 6.283) * (140 + (i % 3) * 60) - 40, opacity: 0, scale: 1.2 }}
-              transition={{ duration: 1.4, delay: 0.25, ease: 'easeOut' }}>
-              {i % 2 ? '✨' : '🔥'}
-            </motion.span>
-          ))}
-          <motion.div
-            className="text-[120px] sm:text-[150px] leading-none select-none"
-            initial={{ scale: 0, rotate: -12 }}
-            animate={reduced ? { scale: 1 } : { scale: [0, 1.35, 1], rotate: [-12, 6, 0] }}
-            transition={{ duration: 0.8, ease: 'easeOut' }}
-          >
-            <motion.span className="inline-block" animate={reduced ? undefined : { scale: [1, 1.08, 1] }} transition={{ repeat: Infinity, duration: 1.1, delay: 0.8 }}>🔥</motion.span>
-          </motion.div>
-          <div className="relative h-24 overflow-hidden text-7xl sm:text-8xl font-black text-amber-300 tabular-nums">
-            <AnimatePresence mode="popLayout">
-              <motion.div key={shown} initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -80, opacity: 0 }} transition={{ duration: 0.4 }}>
-                {shown}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-          <motion.p className="mt-2 text-xl font-bold text-white" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }}>
-            ngày liên tiếp!
-          </motion.p>
-          <motion.p className="mt-1 text-sm text-slate-300" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }}>
-            Giữ lửa nhé, mai gặp lại 🐧
-          </motion.p>
-        </motion.div>
-      )}
+    <AnimatePresence onExitComplete={() => window.dispatchEvent(new Event('nihongo:streak-done'))}>
+      {info && <StreakScreen {...info} onClose={() => setInfo(null)} />}
     </AnimatePresence>
+  );
+}
+
+export function StreakScreen({ streak, week, onClose }: { streak: number; week: ReturnType<typeof streakWeek>; onClose: () => void }) {
+  const big = STREAK_MILESTONES.includes(streak);
+  const reduced = useReducedMotion();
+  const [ready, setReady] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  useEffect(() => playStreakSound(big), [big]);
+  // Nút chỉ bấm được khi hiệu ứng xong, để cú chạm trả lời câu hỏi dở không tắt mất màn mừng.
+  useEffect(() => {
+    const t = setTimeout(() => setReady(true), reduced ? 0 : 2500);
+    return () => clearTimeout(t);
+  }, [reduced]);
+  useEffect(() => { if (ready) button.current?.focus(); }, [ready]);
+  useEffect(() => {
+    // Bài học phía sau không được nhận phím trong lúc này.
+    const key = (e: KeyboardEvent) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') close.current();
+      else if (e.key === 'Tab' || document.activeElement !== button.current) e.preventDefault();
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, []);
+
+  return (
+    <motion.div role="dialog" aria-modal="true" aria-label={`Chuỗi ${streak} ngày liên tiếp`}
+      className={`streak-screen fixed inset-0 z-[300] ${big ? 'is-big' : ''}`}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+      {big && <div className="streak-rays" aria-hidden="true" />}
+      {big && Array.from({ length: 36 }, (_, i) => (
+        <i key={i} className="streak-confetti" aria-hidden="true"
+          style={{ left: `${(i * 37) % 100}%`, background: COLORS[i % 3], animationDelay: `${2.2 + (i % 9) * 0.12}s`, animationDuration: `${2.2 + (i % 5) * 0.35}s` }} />
+      ))}
+      <div className="streak-body">
+        <div className="streak-hero" aria-hidden="true">
+          <img src={`/mascot/poko/${big ? 'hero' : 'yatta'}.webp`} alt="" width={180} height={180} />
+          <span className="streak-ignite"><StreakFlame lit={false} /><StreakFlame lit /></span>
+          {Array.from({ length: 14 }, (_, i) => {
+            const a = (i / 14) * 2 * Math.PI, r = 130 + (i % 3) * 26;
+            return <i key={i} className="streak-spark" style={{ '--x': `${Math.cos(a) * r}px`, '--y': `${Math.sin(a) * r}px`, background: COLORS[i % 3] } as React.CSSProperties} />;
+          })}
+        </div>
+        <div className="streak-number" aria-hidden="true"><span>{streak - 1}</span><span>{streak}</span></div>
+        <p className="streak-label">ngày streak!</p>
+        {big && <p className="streak-badge">🏅 MỐC {streak} NGÀY</p>}
+        <ol className="streak-week">
+          {week.map(d => (
+            <li key={d.ymd} data-done={d.done} data-today={d.isToday} aria-label={`${d.label}: ${d.done ? 'đã học' : 'chưa học'}`}>
+              <b>{d.label}</b><span>{d.done ? '✓' : ''}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="streak-note"><b>Poko:</b> {big ? 'Bạn siêu thật đấy! Mình cùng tới mốc tiếp theo nhé 🐧' : 'Giỏi lắm! Mai gặp lại nhé 🐧'}</p>
+      </div>
+      <button ref={button} type="button" className="streak-continue" disabled={!ready} onClick={onClose}>TIẾP TỤC</button>
+    </motion.div>
   );
 }

@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -201,6 +203,10 @@ private fun HomeGreeting(session: Session, onNotification: (Pair<String, String>
             Text("Chào $part${if (name.isNotEmpty()) ", $name" else ""}! 👋", fontWeight = FontWeight.Black, fontSize = 17.sp)
             Text(note, color = Poko.muted, fontSize = 12.sp)
             Text("Lv.${playerLevel(profile.xp)} · ⭐ ${"%,d".format(profile.xp).replace(',', '.')} EXP · ¥ ${profile.coins}", color = Poko.muted, fontSize = 12.sp)
+        }
+        Column(Modifier.clearAndSetSemantics { contentDescription = "Chuỗi $streak ngày" + if (studied) "" else ", hôm nay chưa học" }, horizontalAlignment = Alignment.CenterHorizontally) {
+            StreakFlame(studied, Modifier.width(36.dp))
+            Text("$streak", fontWeight = FontWeight.Black, fontSize = 14.sp, color = if (!studied) Poko.muted else if (Poko.dark) Color(0xFFFF7B72) else Color(0xFFE5383B))
         }
         NotificationBell(onNotification)
     }

@@ -96,6 +96,7 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - Shadowing, trình phát YouTube (lỗi Văn báo 23/12: video đen, không tải): WebView bật DOM storage (trình phát nhúng của YouTube cần localStorage; trình duyệt web luôn có sẵn), thêm origin như web. Nếu trình phát đã tải mà video 20 giây chưa sẵn sàng, app báo "Video tải quá lâu…" kèm nút ↻ thay vì để màn đen (web để "Đang tải video…"). Chưa thử được trên máy thật (sandbox không vào được YouTube).
 
 ## 5. Lỗi web không chép sang app
+- Màn mừng chuỗi ngày (2026-12-23): web StreakCelebration.tsx + streak.css và app Streak.kt cùng thiết kế "Poko giữ lửa", cùng nhịp, cùng file âm thanh (scripts/make-streak-sound.py), cùng mốc 7/14/30/50/100/200/365. Phần chuỗi ngày ở dòng dưới đã được thay.
 - Màn chúc mừng chuỗi ngày / lên cấp (StreakCelebration): nền phủ #0b1020 90% không bị giao diện tô lại, nhưng chữ text-white / text-slate-300 bị tô thành màu chữ (ink). Ở giao diện sáng ink là màu tối nên chữ gần như mất trên nền tối. App giữ chữ sáng như thiết kế gốc.
 - Chính tả: web đặt aria-label lên ô số "Lỗi sai" / "Lượt phát lại" nên trình đọc màn hình không đọc con số; app đọc cả nhãn và số.
 - Luyện viết: khung vẽ của web là bg-white nhưng giao diện tô lại thành màu surface, nên ở giao diện tối mực đen (#0F172A, mặc định) gần như không thấy trên nền xanh đậm; app giữ khung trắng (ảnh gửi chấm điểm cũng nền trắng như web).
