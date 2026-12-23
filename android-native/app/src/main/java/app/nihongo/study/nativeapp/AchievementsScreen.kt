@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -158,7 +156,6 @@ internal fun Achievements(items: List<JsonObject>, metrics: Map<String, Int>, un
     var category by rememberSaveable { mutableStateOf("all") }
     var status by rememberSaveable { mutableStateOf("all") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.accent.copy(alpha = 0.08f), selectedLabelColor = Poko.accent)
     val earned = items.filter { it.str("id") in unlocked || (metrics[it.str("metric")] ?: 0) >= (it.int("threshold") ?: 0) }.map { it.str("id") }.toSet()
     val progress = { a: JsonObject -> (metrics[a.str("metric")] ?: 0).toFloat() / (a.int("threshold") ?: 1).coerceAtLeast(1) }
     val next = items.filter { it.str("id") !in earned }.maxByOrNull(progress)
@@ -193,7 +190,7 @@ internal fun Achievements(items: List<JsonObject>, metrics: Map<String, Int>, un
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("all" to "Tất cả", "unlocked" to "Đã nhận", "locked" to "Chưa nhận").forEach { (k, label) ->
-                    FilterChip(status == k, { status = k }, { Text(label) }, colors = chip)
+                    WebChip(status == k, label) { status = k }
                 }
             }
         }
@@ -201,7 +198,7 @@ internal fun Achievements(items: List<JsonObject>, metrics: Map<String, Int>, un
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { contentDescription = "Nhóm thành tựu" }) {
                 items(CATEGORIES) { (k, label) ->
                     val n = if (k == "all") 100 else items.count { it.str("category") == k }
-                    FilterChip(category == k, { category = k }, { Text("$label  ", fontSize = 11.sp); Text("$n", fontSize = 8.sp, color = Poko.muted) }, colors = chip)
+                    WebChip(category == k, "$label · $n") { category = k }
                 }
             }
         }
@@ -265,8 +262,7 @@ internal fun Achievements(items: List<JsonObject>, metrics: Map<String, Int>, un
                         modifier = Modifier.fillMaxWidth())
                     Text(if (got) "Đã mở khóa từ tiến độ của bạn." else "${vi(have)} / ${vi(need)} · Tiếp tục học để đến cột mốc này.",
                         color = Poko.muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    androidx.compose.material3.Button({ selectedId = null }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.brand),
-                        modifier = Modifier.fillMaxWidth()) { Text("Cùng Poko tiếp tục hành trình") }
+                    WebButton("Cùng Poko tiếp tục hành trình", Modifier.fillMaxWidth()) { selectedId = null }
                 }
             }
         }
