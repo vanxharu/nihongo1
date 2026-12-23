@@ -234,7 +234,7 @@ fun TranslateScreen(modifier: Modifier) {
         // Web tp-controls (labels hidden on phones): level chips scroll sideways, direction button + source segment, topic chips.
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(16.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fadingHorizontalScroll(rememberScrollState(), Poko.card), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TRANSLATE_LEVELS.forEach { l -> WebChip(level == l, if (l == "BIZ") "Công sở" else l) { level = l } }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -252,7 +252,7 @@ fun TranslateScreen(modifier: Modifier) {
                     }
                 }
             }
-            if (aiSource && level != "BIZ") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (aiSource && level != "BIZ") Row(Modifier.fadingHorizontalScroll(rememberScrollState(), Poko.card), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (listOf("" to "🔀 Theo từ đang học") + TOPICS).forEach { (id, label) ->
                     WebChip(topic == id, label) { topic = id; prefs(context).edit().putString("topic", id).apply() }
                 }

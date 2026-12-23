@@ -21,6 +21,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
@@ -133,3 +137,14 @@ fun WebEmpty(title: String, description: String, action: String? = null, modifie
             .shadow(1.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(Poko.card).clickable(role = Role.Button, onClick = onAction).padding(16.dp, 8.dp))
     }
 
+
+/** A row that scrolls sideways when it doesn't fit, with a fade on each side that still hides chips, so they read as "more" and not as cut off. */
+fun Modifier.fadingHorizontalScroll(state: ScrollState, edge: Color, reverse: Boolean = false): Modifier = drawWithContent {
+    drawContent()
+    val w = 20.dp.toPx()
+    val hiddenStart = if (reverse) state.value < state.maxValue else state.value > 0
+    val hiddenEnd = if (reverse) state.value > 0 else state.value < state.maxValue
+    if (hiddenStart) drawRect(Brush.horizontalGradient(listOf(edge, edge.copy(alpha = 0f)), endX = w), size = size.copy(width = w))
+    if (hiddenEnd) drawRect(Brush.horizontalGradient(listOf(edge.copy(alpha = 0f), edge), startX = size.width - w, endX = size.width),
+        topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f), size = size.copy(width = w))
+}.horizontalScroll(state, reverseScrolling = reverse)

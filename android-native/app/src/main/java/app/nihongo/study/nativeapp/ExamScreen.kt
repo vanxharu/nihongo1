@@ -524,13 +524,8 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
                 Text("←", fontSize = 18.sp, color = Poko.ink, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = exit).a11y("Thoát bài thi về trang danh sách").padding(6.dp, 4.dp))
                 if (timed && !submitted) TimerPill(left)
                 // Small phone or large system font: the controls scroll sideways instead of falling off the edge.
-                val barScroll = rememberScrollState()
-                val fade = Poko.card
-                Row(Modifier.weight(1f).drawWithContent {
-                    drawContent()
-                    // hidden chips sit to the left: a fade hints the bar scrolls instead of looking cut.
-                    if (barScroll.value < barScroll.maxValue) drawRect(Brush.horizontalGradient(listOf(fade, fade.copy(alpha = 0f)), endX = 20.dp.toPx()), size = size.copy(width = 20.dp.toPx()))
-                }.horizontalScroll(barScroll, reverseScrolling = true), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                // hidden chips sit to the left: the fade hints the bar scrolls instead of looking cut.
+                Row(Modifier.weight(1f).fadingHorizontalScroll(rememberScrollState(), Poko.card, reverse = true), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically) {
                 if (timed && !submitted) BarChip("Hiện đáp án", instant) { instant = !instant; uiPrefs.edit().putBoolean("instant", instant).apply() }
                 BarChip("Từ khóa", keywords, Color(0xFFF59E0B)) { keywords = !keywords }
