@@ -97,11 +97,11 @@ fun SaveToNotebookDialog(word: Map<String, String>, close: () -> Unit) {
                 } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (f in folders) {
                         val on = f.id == selected
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) androidx.compose.ui.graphics.lerp(Poko.card, Poko.brand, 0.12f) else Color.Transparent)
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) androidx.compose.ui.graphics.lerp(Poko.card, Poko.brand, 0.12f).copy(alpha = 0.6f) else Color.Transparent)
                             .border(1.dp, if (on) Color(0xFF6366F1) else Poko.line, RoundedCornerShape(12.dp)).clickable(role = Role.RadioButton) { selected = f.id }.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(12.dp).clip(CircleShape).background(Color(f.color)))
-                            Text(f.name, color = Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                            Text(f.name, color = if (on) Poko.brand else Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 10.dp))
                             if (on) Text("✓", color = Poko.brand, fontWeight = FontWeight.Bold)
                         }
                     }
