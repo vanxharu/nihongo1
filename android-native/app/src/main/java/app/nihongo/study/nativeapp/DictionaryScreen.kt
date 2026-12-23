@@ -64,7 +64,7 @@ private val TRENDING = listOf("日本" to "Nhật Bản", "ありがとう" to "
     "友達" to "Bạn bè", "桜" to "Hoa anh đào", "大切" to "Quan trọng", "約束" to "Lời hứa", "〜てから" to "Sau khi làm V")
 private val Indigo = Color(0xFF4F46E5)
 private val Violet = Color(0xFF7C3AED)
-private val Slate = Color(0xFF94A3B8)
+private val Slate get() = Poko.muted // web text-slate-400, which the site theme paints muted
 
 /** Last searches, newest first (the web keeps its own in todaii_dict_search_history). */
 private object DictHistory {
@@ -115,15 +115,16 @@ fun DictionaryScreen(modifier: Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(Brush.horizontalGradient(listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF0F172A)))).padding(20.dp)) {
-            Text("📖  TODAII JISHO NHẬT - VIỆT", color = Color(0xFFA5B4FC), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            // Web hero: the gradient keeps its colours; the theme paints text-indigo-300 primary, keeps h1/p white, and the search box soft + line + ink.
+            Text("📖  TODAII JISHO NHẬT - VIỆT", color = Poko.brand, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Text("Tra từ điển tiếng Nhật thông minh", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, lineHeight = 30.sp,
                 modifier = Modifier.padding(top = 8.dp))
             Text("Tra cứu toàn diện Kanji, Hiragana, Katakana, Romaji, Hán Việt, câu ví dụ, ngữ pháp & phân tích bộ thủ chi tiết.",
-                color = Color(0xFFCBD5E1), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
             OutlinedTextField(query, { query = it }, placeholder = { Text("Kanji, kana, romaji, tiếng Việt", color = Slate) }, singleLine = true,
                 leadingIcon = { Text("🔍") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
-                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color(0xE61E293B), unfocusedContainerColor = Color(0xE61E293B),
-                    focusedTextColor = Color.White, unfocusedTextColor = Color.White, unfocusedBorderColor = Color(0xFF334155), focusedBorderColor = Indigo),
+                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Poko.soft.copy(alpha = 0.9f), unfocusedContainerColor = Poko.soft.copy(alpha = 0.9f),
+                    focusedTextColor = Poko.ink, unfocusedTextColor = Poko.ink, unfocusedBorderColor = Poko.line, focusedBorderColor = Indigo),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }))
             Box(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
                 .background(Brush.horizontalGradient(listOf(Indigo, Violet))).alpha(if (loading || query.isBlank()) 0.5f else 1f)
@@ -211,18 +212,18 @@ internal fun DictResult(r: JsonObject, onSave: () -> Unit, onSearch: (String) ->
                 Text(r.str("word"), fontSize = 32.sp, fontWeight = FontWeight.Black, style = ja, modifier = Modifier.weight(1f))
             }
             if (r.str("reading").isNotEmpty() && r.str("reading") != r.str("word"))
-                Text("【${r.str("reading")}】", color = Indigo, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = ja)
+                Text("【${r.str("reading")}】", color = Poko.brand, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = ja)
             if (r.str("hanViet").isNotEmpty()) Text("HÁN VIỆT: ${r.str("hanViet").uppercase()}", fontSize = 12.sp, fontWeight = FontWeight.Black,
                 letterSpacing = 1.sp, color = Poko.ink, modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Poko.soft).padding(10.dp, 4.dp))
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (r.str("jlpt").isNotEmpty()) Text("JLPT ${r.str("jlpt")}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF92400E),
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFFEF3C7)).padding(10.dp, 2.dp))
-                if (r.str("partOfSpeech").isNotEmpty()) Text(r.str("partOfSpeech"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Indigo,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Indigo.copy(alpha = 0.1f)).padding(10.dp, 2.dp))
+                if (r.str("jlpt").isNotEmpty()) Text("JLPT ${r.str("jlpt")}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.accent,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.accent, 0.12f)).padding(10.dp, 2.dp))
+                if (r.str("partOfSpeech").isNotEmpty()) Text(r.str("partOfSpeech"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Poko.brand,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.brand, 0.12f)).padding(10.dp, 2.dp))
             }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("🔊 Phát âm", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Indigo,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Indigo.copy(alpha = 0.1f))
+                Text("🔊 Phát âm", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.brand,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.brand, 0.12f))
                         .clickable(role = Role.Button) { speech.say(r.str("word")) }.padding(14.dp, 8.dp).a11y("Phát âm chuẩn tiếng Nhật"))
                 Text("🔖 Lưu vào Sổ tay", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
                     modifier = Modifier.clip(RoundedCornerShape(12.dp))
@@ -233,8 +234,8 @@ internal fun DictResult(r: JsonObject, onSave: () -> Unit, onSearch: (String) ->
             Label("ĐỊNH NGHĨA & Ý NGHĨA:")
             r.strs("meanings").forEachIndexed { i, m ->
                 Row(Modifier.padding(top = 6.dp)) {
-                    Text("${i + 1}", fontSize = 12.sp, fontWeight = FontWeight.Black, color = Indigo, textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(end = 10.dp, top = 2.dp).size(20.dp).clip(CircleShape).background(Indigo.copy(alpha = 0.12f)))
+                    Text("${i + 1}", fontSize = 12.sp, fontWeight = FontWeight.Black, color = Poko.brand, textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(end = 10.dp, top = 2.dp).size(20.dp).clip(CircleShape).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.brand, 0.12f)))
                     Text(m, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -249,8 +250,8 @@ internal fun DictResult(r: JsonObject, onSave: () -> Unit, onSearch: (String) ->
                     Column(Modifier.padding(vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.soft).padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(k.str("character"), fontSize = 24.sp, fontWeight = FontWeight.Black, style = ja, modifier = Modifier.weight(1f))
-                            if (k.str("hanViet").isNotEmpty()) Text(k.str("hanViet").uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Indigo,
-                                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Indigo.copy(alpha = 0.1f)).padding(8.dp, 2.dp))
+                            if (k.str("hanViet").isNotEmpty()) Text(k.str("hanViet").uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.brand,
+                                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.brand, 0.12f)).padding(8.dp, 2.dp))
                         }
                         Text(k.str("meaning"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         k.str("onyomi").ifEmpty { k.str("on") }.takeIf { it.isNotEmpty() }?.let { Text("On: $it", color = Poko.muted, fontSize = 11.sp, style = ja) }
