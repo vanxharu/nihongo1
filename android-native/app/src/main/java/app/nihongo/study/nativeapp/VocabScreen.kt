@@ -22,9 +22,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -98,17 +95,14 @@ fun WordDeck(all: List<Word>, groups: List<String>, chip: (String) -> String, sp
     Column(modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(groups) { l ->
-                FilterChip(selected = level == l, onClick = { level = l }, label = { Text(chip(l)) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+                WebChip(level == l, chip(l)) { level = l }
             }
             item {
-                FilterChip(selected = dueOnly, onClick = { dueOnly = !dueOnly }, label = { Text("Đến hạn ôn") },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+                WebChip(dueOnly, "Đến hạn ôn") { dueOnly = !dueOnly }
             }
         }
         if (chip(level) != level) Text(level, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
-        OutlinedTextField(query, { query = it }, placeholder = { Text("Tìm từ, cách đọc, nghĩa…") }, singleLine = true,
-            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+        WebSearch(query, { query = it }, "Tìm từ, cách đọc, nghĩa…", Modifier.padding(horizontal = 16.dp))
         val learned = list.count { status[it.id].mastered() }
         Text("${list.size} từ · đã thuộc $learned", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(16.dp, 8.dp))
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),

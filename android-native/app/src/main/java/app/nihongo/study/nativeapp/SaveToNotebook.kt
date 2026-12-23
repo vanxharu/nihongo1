@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -82,7 +81,7 @@ fun SaveToNotebookDialog(word: Map<String, String>, close: () -> Unit) {
                 }
                 if (creating) {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.brand, 0.12f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Tên sổ tay mới (vd: Từ vựng N3)...", fontSize = 14.sp) })
+                        WebField(newName, { newName = it }, "Tên sổ tay mới (vd: Từ vựng N3)...", fontSize = 14)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             listOf(0xFF3B82F6, 0xFF10B981, 0xFFEF4444, 0xFF8B5CF6, 0xFFF59E0B).forEach { c ->
                                 Box(Modifier.padding(end = 8.dp).size(24.dp).clip(CircleShape).background(Color(c).copy(alpha = if (newColor == c) 1f else 0.7f))
@@ -107,7 +106,7 @@ fun SaveToNotebookDialog(word: Map<String, String>, close: () -> Unit) {
                     }
                 }
                 Text("Ghi chú thêm (tùy chọn):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Poko.muted)
-                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Ví dụ: Hay dùng trong bài đọc, chú ý trợ từ...", fontSize = 12.sp) })
+                WebField(note, { note = it }, "Ví dụ: Hay dùng trong bài đọc, chú ý trợ từ...", fontSize = 13)
             }
         })
 }
