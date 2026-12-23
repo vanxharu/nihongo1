@@ -54,10 +54,10 @@ fun WebChip(on: Boolean, label: String, onClick: () -> Unit) =
 /** The site's textarea / input: line border, primary border when focused, muted placeholder. */
 @Composable
 fun WebField(value: String, onValue: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, minLines: Int = 1, fontSize: Int = 16,
-             ja: Boolean = false, enabled: Boolean = true, password: Boolean = false, number: Boolean = false) {
+             ja: Boolean = false, enabled: Boolean = true, password: Boolean = false, number: Boolean = false, maxLines: Int = if (minLines == 1) 1 else Int.MAX_VALUE) {
     val focus = remember { MutableInteractionSource() }
     val focused by focus.collectIsFocusedAsState()
-    BasicTextField(value, onValue, enabled = enabled, singleLine = minLines == 1, minLines = minLines, interactionSource = focus,
+    BasicTextField(value, onValue, enabled = enabled, singleLine = maxLines == 1, minLines = minLines, maxLines = maxLines, interactionSource = focus,
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = when { number -> androidx.compose.ui.text.input.KeyboardType.Number
             password -> androidx.compose.ui.text.input.KeyboardType.Password; else -> androidx.compose.ui.text.input.KeyboardType.Text }),
         visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
