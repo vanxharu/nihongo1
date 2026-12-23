@@ -272,7 +272,7 @@ class ScreensTest {
     }
     @Test fun reading() {
         val e = json("data/reading.json").jsonArray.first() as JsonObject
-        paparazzi.snapshot { App { ReadingTest(e, Modifier) {} } }
+        paparazzi.snapshot { App { ReadingTest(e, Modifier, onBack = {}) {} } }
     }
 
     @Test fun shadowingCues() {
