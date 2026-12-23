@@ -29,7 +29,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -187,9 +186,7 @@ internal fun TranslateItem(g: Grammar, n: Int, q: JsonObject, toJa: Boolean, fur
             if (hint) Text(q.str("hint"), color = Poko.ink, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().background(Color(0x1FD97706), RoundedCornerShape(8.dp)).padding(10.dp, 8.dp))
         }
         Label(if (toJa) "BẢN DỊCH CỦA BẠN (日本語)" else "BẢN DỊCH CỦA BẠN (TIẾNG VIỆT)")
-        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Bản dịch tiếng ${if (toJa) "Nhật" else "Việt"} câu $n" }, minLines = 2,
-            placeholder = { Text(if (toJa) "Gõ bản dịch tiếng Nhật ở đây..." else "Gõ bản dịch tiếng Việt ở đây...", fontSize = 14.sp) }, shape = RoundedCornerShape(8.dp),
-            textStyle = TextStyle(fontSize = 16.sp, localeList = if (toJa) JaLocale else null))
+        WebField(text, { text = it }, if (toJa) "Gõ bản dịch tiếng Nhật ở đây..." else "Gõ bản dịch tiếng Việt ở đây...", minLines = 2, ja = toJa)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("✓ Kiểm tra", Poko.brand, Poko.onBrand, text.isNotBlank()) {
                 val ok = if (toJa) jaMatches(text, q.strs("acceptedAnswers")) else viMatches(text, q.str("vietnamese"))

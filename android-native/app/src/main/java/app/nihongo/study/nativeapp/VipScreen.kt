@@ -1,6 +1,7 @@
 package app.nihongo.study.nativeapp
 
 import android.content.ClipData
+import androidx.compose.foundation.layout.wrapContentHeight
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
@@ -207,14 +208,10 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
             Text("Mã giảm giá / quà tặng", fontWeight = FontWeight.Bold)
             if (coupon != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${coupon.str("code")} · ${coupon?.get("coupon").obj().str("text")}", modifier = Modifier.weight(1f))
-                TextButton({ coupon = null; couponInput = "" }) { Text("Bỏ mã") }
+                Text("Bỏ mã", color = Poko.brand, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { coupon = null; couponInput = "" }.padding(8.dp))
             } else Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(couponInput, { couponInput = it.uppercase().filterNot(Char::isWhitespace).take(24) }, singleLine = true,
-                    placeholder = { Text("Nhập mã") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                Button({
-                    applyCoupon(couponInput, false)
-                }, enabled = busy.isEmpty() && couponInput.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand),
-                    modifier = Modifier.padding(start = 8.dp)) { Text("Áp dụng") }
+                WebField(couponInput, { couponInput = it.uppercase().filterNot(Char::isWhitespace).take(24) }, "Nhập mã", Modifier.weight(1f), fontSize = 14)
+                WebButton("Áp dụng", Modifier.padding(start = 8.dp), enabled = busy.isEmpty() && couponInput.isNotBlank()) { applyCoupon(couponInput, false) }
             }
         }
         if (vipPart) {
@@ -386,9 +383,8 @@ private fun AmountEditor(t: JsonObject, enabled: Boolean, onUpdate: (Int) -> Uni
     val amount = amountText.toIntOrNull() ?: 0
     val ok = validVipAmount(amount, min)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(amountText, { v -> amountText = v.filter { it.isDigit() }.take(9) }, label = { Text("Số tiền chuyển") }, singleLine = true,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.weight(1f))
-        if (ok && amount != t.int("amountVnd")) Button({ onUpdate(amount) }, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Cập nhật mã QR") }
+        WebField(amountText, { v -> amountText = v.filter { it.isDigit() }.take(9) }, "Số tiền chuyển", Modifier.weight(1f), fontSize = 15, number = true)
+        if (ok && amount != t.int("amountVnd")) WebButton("Cập nhật mã QR", enabled = enabled) { onUpdate(amount) }
     }
     Text((if (t.str("couponCode").isNotEmpty() && ok) "Đã áp mã ${t.str("couponCode")}. " else "") + when {
         !ok -> "Tối thiểu ${vnd(min)} (giá gói), chẵn nghìn."
@@ -512,16 +508,19 @@ internal fun VipPricing(plans: List<JsonObject>, price: (JsonObject) -> Int, bus
         val shape = RoundedCornerShape(17.dp)
         val label = "VIP ${selected.str("label")}"
         when {
-            owned -> Button({}, cta, enabled = false, shape = shape) { Text("Bạn đã có VIP trọn đời 👑", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+            // Plain filled boxes like the web's CTA (no Material ripple/elevation).
+            owned -> Cta("Bạn đã có VIP trọn đời 👑", cta, shape, Poko.soft, Poko.muted, false) {}
             canAfford(selected) -> {
-                Button({ onBuy(selected) }, cta, enabled = !busy, shape = shape, colors = ButtonDefaults.buttonColors(containerColor = Poko.ink, contentColor = Poko.card)) {
-                    Text(if (confirmId == planId) "Bấm lần nữa để mua bằng ví" else "${if (active) "Gia hạn" else "Mua"} $label bằng số dư ví · ${vnd(price(selected))}", fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
-                }
-                TextButton({ onPay(selected) }, enabled = !busy) { Text("Hoặc thanh toán bằng chuyển khoản", color = Poko.muted, fontWeight = FontWeight.Bold) }
+                Cta(if (confirmId == planId) "Bấm lần nữa để mua bằng ví" else "${if (active) "Gia hạn" else "Mua"} $label bằng số dư ví · ${vnd(price(selected))}", cta, shape, Poko.ink, Poko.card, !busy) { onBuy(selected) }
+                Text("Hoặc thanh toán bằng chuyển khoản", color = Poko.muted, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier.clickable(enabled = !busy) { onPay(selected) }.padding(12.dp, 8.dp))
             }
-            else -> Button({ onPay(selected) }, cta, enabled = !busy, shape = shape, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand, contentColor = Poko.onBrand)) {
-                Text("${if (active) "Gia hạn" else "Thanh toán"} $label · ${vnd(price(selected))}", fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
-            }
+            else -> Cta("${if (active) "Gia hạn" else "Thanh toán"} $label · ${vnd(price(selected))}", cta, shape, Poko.brand, Poko.onBrand, !busy) { onPay(selected) }
         }
     }
 }
+
+@Composable
+private fun Cta(label: String, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape, bg: Color, fg: Color, enabled: Boolean, onClick: () -> Unit) =
+    Text(label, color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = modifier.alpha(if (enabled) 1f else 0.6f).clip(shape).background(bg)
+        .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).wrapContentHeight().padding(horizontal = 12.dp))

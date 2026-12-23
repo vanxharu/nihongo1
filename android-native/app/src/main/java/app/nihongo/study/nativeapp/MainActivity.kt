@@ -133,7 +133,8 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
                     NavigationBarItem(
                         selected = tab == t && section == null, onClick = { tab = t; section = null },
                         icon = { androidx.compose.material3.Icon(t.icon(), null, Modifier.size(22.dp)) },
-                        label = { Text(t.label, fontSize = 11.sp, maxLines = 1) },
+                        // Large system font cut "Shadowing" to "Shadowin" on a 5-tab bar: cap the label's growth at 1.15× (Android-only, the web bar has no font scale).
+                        label = { Text(t.label, fontSize = 11.sp * minOf(1f, 1.15f / androidx.compose.ui.platform.LocalDensity.current.fontScale), maxLines = 1, softWrap = false, letterSpacing = (-0.2).sp) },
                         colors = NavigationBarItemDefaults.colors(indicatorColor = Poko.tint, selectedIconColor = Poko.brand, selectedTextColor = Poko.brand,
                             unselectedIconColor = Poko.muted, unselectedTextColor = Poko.muted),
                     )

@@ -397,7 +397,7 @@ internal fun N4PaperBody(exam: PaperExam, mode: String, review: JsonObject?, con
     Column(modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Header
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onExit, shape = RoundedCornerShape(10.dp)) { Text("← Kho đề", fontWeight = FontWeight.Bold) }
+            WebButton("← Kho đề", ghost = true, onClick = onExit)
             Spacer(Modifier.weight(1f))
             Text("🕒 ", fontSize = 15.sp)
             Text(mmss(attempt.remainingSeconds), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, modifier = Modifier.semantics { contentDescription = "Thời gian còn lại ${mmss(attempt.remainingSeconds)}" })
@@ -516,14 +516,12 @@ internal fun N4PaperBody(exam: PaperExam, mode: String, review: JsonObject?, con
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(line))
             Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton({ jump(qs[index - 1].id) }, enabled = index > 0, shape = RoundedCornerShape(10.dp)) { Text("‹ Câu trước") }
+                WebButton("‹ Câu trước", ghost = true, enabled = index > 0) { jump(qs[index - 1].id) }
                 Text("${index + 1} / ${qs.size}", color = Poko.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                 when {
-                    index < qs.size - 1 -> Button({ jump(qs[index + 1].id) }, shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PaperAccent, contentColor = PaperInk)) { Text("Câu tiếp ›") }
-                    !attempt.submitted -> Button({ confirmSubmit = true }, shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PaperAccent, contentColor = PaperInk)) { Text("Nộp bài ✓") }
-                    else -> OutlinedButton(onExit, shape = RoundedCornerShape(10.dp)) { Text("Kho đề ›") }
+                    index < qs.size - 1 -> WebButton("Câu tiếp ›", bg = PaperAccent, fg = PaperInk) { jump(qs[index + 1].id) }
+                    !attempt.submitted -> WebButton("Nộp bài ✓", bg = PaperAccent, fg = PaperInk) { confirmSubmit = true }
+                    else -> WebButton("Kho đề ›", ghost = true, onClick = onExit)
                 }
             }
         }
@@ -557,8 +555,7 @@ internal fun N4PaperBody(exam: PaperExam, mode: String, review: JsonObject?, con
                 }
             }
             Text("Chọn số câu để xem hoặc sửa đáp án.", color = Poko.muted, fontSize = 11.sp)
-            if (!attempt.submitted) Button({ confirmSubmit = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp), shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PaperAccent, contentColor = PaperInk)) { Text("Nộp bài · Chấm điểm", fontWeight = FontWeight.Bold) }
+            if (!attempt.submitted) WebButton("Nộp bài · Chấm điểm", Modifier.fillMaxWidth(), bg = PaperAccent, fg = PaperInk) { confirmSubmit = true }
         }
     }
     if (confirmSubmit) AlertDialog({ confirmSubmit = false },

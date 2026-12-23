@@ -1,5 +1,33 @@
 # AUDIT_STATE
 
+## Đợt 3 (23/12, chiều)
+- Bắt đầu: 13:32 (giờ Việt Nam) = 06:32 UTC. Kết thúc: 17:32 (giờ Việt Nam) = 10:32 UTC.
+- Văn: "chạy xoay vòng 4 tiếng để cải tiến, fix lỗi app, tuần hoàn". Nhánh android/improve-3 từ main @ 9011c443 (bản 26.12.23.03, đã có cập nhật trong app).
+- Merge vào main = mọi máy đã cài được mời cập nhật, nên cuối đợt chỉ mở PR, merge khi Văn duyệt.
+- Nhật ký đợt 3:
+  - 76810ec4 Test Shadowing trên giả lập CI (ShadowingPlayerTest, chạy trong emulator-smoke của PR).
+  - 7dba409f Đọc hiểu (từ vựng): furigana quanh chỗ trống.
+  - 2b0ab36d, 4cb1f8a7 Lật thẻ theo bố cục web (☆, ‹ ›, thanh ✗ n/tổng ✓, vuốt, mặt Ví dụ đục lỗ, mặt sau có vạch và 🔊).
+  - e51ebc02 Luyện dịch theo trang web; thêm WebButton/WebChip/WebField/WebCard (WebUi.kt).
+  - 575c163e Sổ tay: ô tìm, chọn cấp độ, tab trạng thái, ô trống có Poko như web.
+  - df0eacdb Đọc hiểu bài dài: tab gạch chân, ô tìm trần, tiêu đề hàng, bài làm (hộp đoạn văn, nút radio, thanh Nộp bài).
+  - 55c82d11 Gõ từ làm như web cram: hiện nghĩa, ô từng chữ kana, 💡 Gợi ý (trước đây hiện chữ và hỏi cách đọc).
+  - bdc2ec55 Chia từ theo web: chọn kiểu trả lời, viên thể, thanh tiến độ hồng, NHÓM, động từ ở thể ます (trước đây thể từ điển).
+  - 1613da5b Danh sách đề thi: thẻ hàng gọn có sọc màu cấp độ như web.
+  - CI PR 210: ShadowingPlayerTest đạt trên giả lập API 33 (domStorage bật → ready; tắt → lỗi -1). Đã báo Văn.
+  - ab1ea21a Tài khoản: phần hồ sơ theo hộp hồ sơ của web.
+  - 4484263b Điền từ (ô nhập nằm trong câu), Ghép câu (khay nét đứt, mảnh đánh số), Viết Hán theo web.
+  - c05b4ad7 VIP: ô mã giảm giá, số tiền và nút mua không còn kiểu Material.
+  - Giấy đề N4: màu app đã khớp n4PaperPractice.css (web dùng mã màu riêng, không phải lớp Tailwind), không cần sửa. Quản trị: chỉ còn 1 màu gốc (amber, web cũng giữ); nút/ô Material ở Quản trị để lại (chỉ admin dùng).
+  - 820cedf0…49b4164f Shadowing: chép chính tả (nút, ô nhập, nút KIỂM TRA/TIẾP THEO theo màu web), tab chế độ dạng viên, chip tốc độ, ô tìm/ô link thư viện.
+  - f365b44d…98449d4e Từ vựng, Lưu sổ tay, Trợ lý kính ngữ, Kính ngữ: chip/ô/nút kiểu web.
+  - Góp ý của Văn từ điện thoại (14:27–14:29 VN):
+    - 3222d065 Furigana: ô không có cách đọc dùng dòng rỗng font Latin nên thấp hơn, chữ thường đứng cao hơn chữ Hán có furigana. Sửa ở RubyText (dùng khoảng trắng U+3000), có ảnh trước/sau.
+    - 971cc6df Nhãn thanh dưới bị cắt ("Shadowin") với cỡ chữ hệ thống lớn: giới hạn phóng chữ nhãn ở 1.15×. Khác web: web không có cỡ chữ hệ thống.
+    - e6ebcdf0 Đổi mật khẩu và Tiến độ học thành màn riêng; Thành tựu chỉ còn huy hiệu; Tài khoản bỏ phần mật khẩu và đặt lại. "Đặt lại toàn bộ tiến độ" là dòng chữ nhỏ, hộp xác nhận bắt gõ DAT LAI; trang Cá nhân chừa 96dp cuối cho nút chat. Khác web theo yêu cầu trực tiếp của Văn.
+  - 267db232…953c0fd4 Thành tựu, Lý thuyết, Luyện viết, Bảng tin, Đề thi (thanh câu, lịch sử, kết quả, nộp bài, thẻ ghi nhớ), Sổ tay, Tango, Giới thiệu bạn bè, Xếp hạng, Phân tích Shadowing, Luyện dịch, Cắt ảnh, Giấy đề N4: bỏ nút/ô/chip Material. WebButton nay xuống tối đa 2 dòng thay vì bị cắt.
+  - Còn để lại kiểu Material: Quản trị (chỉ admin), Trò chơi (riêng của app, không có trên web), hộp thoại AlertDialog, Đăng nhập/Đăng ký (đã chỉnh từ trước), ô bình luận Bảng tin (thẻ dùng màu giấy cố định), KanaField (cần nút Done của bàn phím).
+
 ## Đợt 2 (23/12)
 - Bắt đầu: 2026-12-23 08:37 (giờ Việt Nam) = 01:37 UTC. Kết thúc: 11:37 (giờ Việt Nam) = 04:37 UTC.
 - Nhánh android/web-parity tách lại từ main @ 30ad1bf4 (đã gộp đợt 1). Không push, không phát hành; bản sao lưu bằng git bundle vào thư mục dự án.

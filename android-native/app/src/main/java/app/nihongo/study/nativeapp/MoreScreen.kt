@@ -72,7 +72,10 @@ val SECTIONS = listOf(
     AppSection("affiliate", "Giới thiệu bạn bè", "Nhận hoa hồng", MINE) { AffiliateScreen(it) },
     AppSection("leaderboard", "Bảng xếp hạng", "Top tuần · tháng · streak", MINE) { LeaderboardScreen(it) },
     AppSection("achievements", "Thành tựu", "Huy hiệu đã mở", MINE) { AchievementsScreen(it) },
-    AppSection("profile", "Tài khoản · Cài đặt", "Hồ sơ, mật khẩu, thông báo", MINE) { AccountScreen(it) },
+    // Văn (2026-12-23): Đổi mật khẩu and Tiến độ học open their own screens instead of the combined pages; not listed in the menu.
+    AppSection("progress", "Tiến độ học", "Ôn tập, tuần này, lịch sử", MINE) { ProgressScreen(it) },
+    AppSection("profile", "Tài khoản · Cài đặt", "Hồ sơ, thông báo", MINE) { AccountScreen(it) },
+    AppSection("password", "Đổi mật khẩu", "Mật khẩu đăng nhập", MINE) { PasswordScreen(it) },
     AppSection("admin", "Quản trị", "Cài đặt hệ thống", MINE) { AdminScreen(it) },
 )
 
@@ -104,7 +107,7 @@ fun MenuScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> Unit
                 TextButton({ if (sure) onSignOut() else sure = true }) { Text(if (sure) "Thoát thật?" else "Thoát", color = Poko.muted) }
             }
         }
-        SECTIONS.filter { (it.id != "admin" || admin) && it.id != "shop" }.groupBy { it.group }.forEach { (group, list) ->
+        SECTIONS.filter { (it.id != "admin" || admin) && it.id !in setOf("shop", "progress", "password") }.groupBy { it.group }.forEach { (group, list) ->
             item(key = group) { Text(group, color = Poko.brandDeep, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             // Two per row: the list was one tall card per section.
             items(list.chunked(2), key = { it.first().id }) { pair ->
@@ -130,8 +133,7 @@ fun TheoryScreen(part: String, onPart: (String) -> Unit, speech: Speech, modifie
         // Web: the Ngữ pháp page (TheoryHub) carries the four parts as cards, so the chip row shows only on the other parts.
         if (part != "grammar") androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf("grammar" to "Ngữ pháp", "vocab" to "Từ vựng", "kanji" to "Kanji", "keigo" to "Kính ngữ")) { (id, label) ->
-                androidx.compose.material3.FilterChip(part == id, { onPart(id) }, { Text(label, fontWeight = FontWeight.Bold) },
-                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+                WebChip(part == id, label) { onPart(id) }
             }
         }
         val m = Modifier.weight(1f)
@@ -184,7 +186,8 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp); Text(sub, color = Poko.muted, fontSize = 12.sp) }
             trailing()
         }
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Bottom room so the floating chat bubble never covers the last buttons.
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("GÓC HỌC TẬP CỦA BẠN", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
             Text("Cá nhân", fontWeight = FontWeight.Black, fontSize = 28.sp)
@@ -215,7 +218,7 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
                 color = Poko.brand, trackColor = Poko.soft, drawStopIndicator = {})
             Row { Text("Cấp ${info.level}", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 Text("Còn ${"%,d".format(maxOf(0, info.next - profile.xp)).replace(',', '.')} EXP đến cấp ${info.level + 1}", color = Poko.muted, fontSize = 12.sp) }
-            TextButton({ open("achievements") }) { Text("Xem tiến độ học ›", color = Poko.accent, fontWeight = FontWeight.Bold) }
+            TextButton({ open("progress") }) { Text("Xem tiến độ học ›", color = Poko.accent, fontWeight = FontWeight.Bold) }
         } }
         item { Block {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -278,16 +281,16 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
                 { hideName = !hideName; pref("/api/user/activity-prefs", "hide", hideName) { hideName = !hideName } }) {
                 androidx.compose.material3.Switch(!hideName, { on -> hideName = !on; pref("/api/user/activity-prefs", "hide", !on) { hideName = on } }, Modifier.semantics { contentDescription = "Hiện tên tôi trong thông báo" })
             }
-            if (u.str("email").isNotEmpty()) SettingRow("🔑", "Mật khẩu", "Đổi mật khẩu đăng nhập", { open("profile") }) { Text("Đổi", color = Poko.brand, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+            if (u.str("email").isNotEmpty()) SettingRow("🔑", "Mật khẩu", "Đổi mật khẩu đăng nhập", { open("password") }) { Text("Đổi", color = Poko.brand, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
             if (u.str("role") == "admin") SettingRow("🛡", "Quản trị", "Quản lý nội dung và học viên", { open("admin") })
         } }
         item { Block {
             Text("Vùng nguy hiểm", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Poko.error)
             Text("Các thao tác này tách riêng khỏi phần học và cần xác nhận.", color = Poko.muted, fontSize = 13.sp)
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton({ confirm = "logout" }) { Text("Đăng xuất", color = Poko.error) }
-                androidx.compose.material3.Button({ confirm = "reset" }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Poko.error)) { Text("Đặt lại toàn bộ tiến độ") }
-            }
+            WebButton("Đăng xuất", Modifier.padding(top = 10.dp), ghost = true, fg = Poko.error) { confirm = "logout" }
+            // Văn: a big red reset button was too easy to hit (and sat under the chat bubble): a quiet link, and the dialog asks to type a word.
+            Text("Đặt lại toàn bộ tiến độ…", color = Poko.muted, fontSize = 12.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                modifier = Modifier.padding(top = 14.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { confirm = "reset" }.padding(vertical = 6.dp))
         } }
     }
     when (confirm) {
@@ -295,7 +298,7 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
             "Đăng xuất tài khoản?", "Đăng xuất", "Ở lại")
         "reset" -> ConfirmModal("EXP, trạng thái từ vựng, ngữ pháp, kanji và lịch sử bài thi sẽ bị xóa. Nếu bạn đã đăng nhập, những ngày đã học (chuỗi ngày) vẫn được giữ trên tài khoản. Bạn có chắc chắn muốn tiếp tục?",
             { resetProgress(profile); android.widget.Toast.makeText(context, "Đã đặt lại tiến độ", android.widget.Toast.LENGTH_SHORT).show() }, { confirm = null },
-            "Đặt lại toàn bộ tiến độ?", "Xác nhận đặt lại", "Hủy bỏ")
+            "Đặt lại toàn bộ tiến độ?", "Xác nhận đặt lại", "Hủy bỏ", typeToConfirm = "DAT LAI")
     }
 }
 

@@ -1,6 +1,12 @@
 package app.nihongo.study.nativeapp
 
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,10 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -94,12 +96,13 @@ internal fun KeigoAssistant(modifier: Modifier, initialDraft: String = "", initi
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (turns.isEmpty()) {
                 item { Text("Hỏi bất cứ điều gì về kính ngữ, hoặc dán một câu để AI kiểm tra. Gợi ý:", color = Poko.muted, fontSize = 14.sp) }
-                QUICK.forEach { q -> item { OutlinedButton({ send(q) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) { Text(q, Modifier.fillMaxWidth(), style = TextStyle(localeList = JaLocale), fontSize = 14.sp) } } }
+                QUICK.forEach { q -> item { Text(q, style = TextStyle(localeList = JaLocale), fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Poko.line, RoundedCornerShape(12.dp))
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { send(q) }.padding(12.dp, 8.dp)) } }
             }
             context?.let { c ->
                 item {
                     Text("Đang hỏi về: $c", color = Poko.muted, fontSize = 12.sp, lineHeight = 20.sp, style = TextStyle(localeList = JaLocale),
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.card).padding(12.dp, 8.dp))
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.soft).padding(12.dp, 8.dp))
                 }
             }
             itemsIndexed(turns) { _, t ->
@@ -109,17 +112,19 @@ internal fun KeigoAssistant(modifier: Modifier, initialDraft: String = "", initi
                     Text(t.text, fontSize = 15.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale),
                         color = when { mine -> Poko.onBrand; t.error -> Poko.error; else -> Poko.ink },
                         modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(16.dp))
-                            .background(when { mine -> Poko.brand; t.error -> Poko.errorSoft; else -> Poko.card }).padding(12.dp, 8.dp))
+                            .background(when { mine -> Poko.brand; t.error -> Poko.errorSoft; else -> Poko.soft }).padding(12.dp, 8.dp))
                     if (!mine) Spacer(Modifier.width(40.dp))
                 }
             }
             if (busy) item { Text("Đang suy nghĩ…", color = Poko.muted, fontSize = 14.sp) }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Poko.line))
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(draft, { draft = it.take(1500) }, Modifier.weight(1f), placeholder = { Text("Nhập câu hỏi hoặc câu tiếng Nhật cần kiểm tra…", fontSize = 14.sp, maxLines = 1) },
-                maxLines = 4, shape = RoundedCornerShape(12.dp), textStyle = TextStyle(fontSize = 15.sp, localeList = JaLocale))
-            Button({ send() }, enabled = !busy && draft.isNotBlank(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) {
-                Text("Gửi", fontWeight = FontWeight.Bold)
+            WebField(draft, { draft = it.take(1500) }, "Nhập câu hỏi hoặc câu tiếng Nhật cần kiểm tra…", Modifier.weight(1f), fontSize = 14, ja = true)
+            val can = !busy && draft.isNotBlank()
+            Box(Modifier.size(44.dp).alpha(if (can) 1f else 0.4f).clip(RoundedCornerShape(12.dp)).background(Poko.brand)
+                .clickable(enabled = can, role = androidx.compose.ui.semantics.Role.Button) { send() }.a11y("Gửi"), contentAlignment = Alignment.Center) {
+                Text("➤", color = Poko.onBrand, fontSize = 16.sp)
             }
         }
     }

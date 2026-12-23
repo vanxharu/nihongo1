@@ -16,7 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -159,7 +158,7 @@ private fun AdminUsers(modifier: Modifier) {
     val q = query.trim().lowercase()
     val shown = users.orEmpty().filter { q.isEmpty() || it.str("name").lowercase().contains(q) || it.str("email").lowercase().contains(q) || it.str("memberCode").contains(q.replace(" ", "")) }
     Column(modifier.fillMaxSize()) {
-        OutlinedTextField(query, { query = it }, placeholder = { Text("Tìm theo tên, email, UID…") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(16.dp, 0.dp))
+        WebField(query, { query = it }, "Tìm theo tên, email, UID…", Modifier.padding(16.dp, 0.dp), fontSize = 14)
         error?.let { Row(Modifier.padding(16.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) { Text(it, color = Poko.brandDeep, modifier = Modifier.weight(1f)); TextButton({ reload++ }) { Text("Thử lại") } } }
         if (users == null && error == null) Text("Đang tải học viên…", color = Poko.muted, modifier = Modifier.padding(16.dp))
         else if (users != null && shown.isEmpty()) Text(if (users.isEmpty()) "Chưa có học viên." else "Không có học viên khớp từ khóa.", color = Poko.muted, modifier = Modifier.padding(16.dp))
@@ -240,8 +239,8 @@ internal fun AdminUserEdit(start: JsonObject, modifier: Modifier, onChanged: () 
                 OutlinedTextField(streak, { streak = it.filter(Char::isDigit) }, label = { Text("Streak") }, singleLine = true, keyboardOptions = num, modifier = Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(role == "user", { role = "user" }, { Text("Học viên") })
-                FilterChip(role == "admin", { role = "admin" }, { Text("Quản trị viên") })
+                WebChip(role == "user", "Học viên") { role = "user" }
+                WebChip(role == "admin", "Quản trị viên") { role = "admin" }
             }
             Button({
                 call("/api/admin/users/update", mapOf("name" to JsonPrimitive(name.trim()), "role" to JsonPrimitive(role),

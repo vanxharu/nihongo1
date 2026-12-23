@@ -1,6 +1,16 @@
 package app.nihongo.study.nativeapp
 
 import android.widget.Toast
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.background
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -68,10 +78,6 @@ fun AccountScreen(modifier: Modifier) {
     val target = if (u.str("studyTrack") == "business") "BIZ" else u.str("targetLevel").ifEmpty { "N5" }
     var optOut by remember { mutableStateOf((u["emailOptOut"] as? JsonPrimitive)?.booleanOrNull == true) }
     var hideName by remember { mutableStateOf((u["hideActivity"] as? JsonPrimitive)?.booleanOrNull == true) }
-    var oldPw by remember { mutableStateOf("") }
-    var newPw by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var sureReset by remember { mutableStateOf(false) }
 
     fun pref(path: String, field: String, value: Boolean, undo: () -> Unit) = scope.launch {
         runCatching { api.post(path, JsonObject(mapOf(field to JsonPrimitive(value))).toString()) }.onFailure { undo(); toast(it.message ?: "Không lưu được.") }
@@ -91,78 +97,85 @@ fun AccountScreen(modifier: Modifier) {
             }
         }
         Section("Hồ sơ học tập") {
-            OutlinedTextField(name, { name = it.take(30) }, label = { Text("Họ và tên / Biệt danh hiển thị") }, placeholder = { Text("Nhập tên của bạn...") }, singleLine = true,
-                shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-            if (u.str("username").isNotEmpty()) Row(Modifier.padding(top = 8.dp).fillMaxWidth().background(Poko.soft, RoundedCornerShape(12.dp)).padding(14.dp, 10.dp)) {
-                Text("@" + u.str("username"), color = Poko.accent, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.weight(1f))
-                Text("Dùng để đăng nhập", color = Poko.muted, fontSize = 10.sp)
-            }
-            Text("Ảnh đại diện", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            // Web profile modal (MobileProfileView) as the site theme repaints it: #12172A → surface, slate borders → line, amber-500 selection stays amber.
+            val amber = Color(0xFFF59E0B)
+            @Composable fun Label(t: String, c: Color = Poko.ink) = Text(t, color = c, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+            @Composable fun Pick(on: Boolean, onClick: () -> Unit, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) =
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp)).background(if (on) amber.copy(alpha = 0.2f) else Poko.card)
+                    .border(if (on) 2.dp else 1.dp, if (on) amber else Poko.line, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)
+                    .padding(12.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), content = content)
+            Label("Ảnh đại diện")
             val photo = api.session.photoUrl
-            if (photo.isNotEmpty()) OutlinedButton({ profile.setField("avatar", JsonPrimitive(photo)) }, Modifier.fillMaxWidth(),
-                border = BorderStroke(if (avatar == photo) 2.dp else 1.dp, if (avatar == photo) Poko.accent else Poko.line)) {
-                Avatar(photo, 24); Spacer(Modifier.width(10.dp)); Text("Dùng ảnh đại diện tài khoản", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (photo.isNotEmpty()) Pick(avatar == photo, { profile.setField("avatar", JsonPrimitive(photo)) }) {
+                Avatar(photo, 24); Text("Dùng ảnh đại diện tài khoản", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (avatar == photo) Poko.accent else Poko.muted)
             }
             var crop by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
             val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
                 if (uri != null) crop = loadPicked(context, uri) ?: run { toast("Không đọc được ảnh này."); null }
             }
-            OutlinedButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth()) {
-                Text("📷 Tải ảnh từ máy", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Pick(false, { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                Text("📷 Tải ảnh từ máy", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.muted)
             }
             crop?.let { b -> AvatarCropper(b, { profile.setField("avatar", JsonPrimitive(it)); crop = null }, { crop = null }) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                AVATARS.forEach { a -> FilterChip(avatar == a, { profile.setField("avatar", JsonPrimitive(a)) }, { Text(a, fontSize = 18.sp) }, colors = chip) }
-            }
-            Text("Mục tiêu", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TARGETS.forEach { t ->
-                    FilterChip(target == t, {
-                        // Web's targetPatch: Công sở is a study track, the others a JLPT level.
-                        if (t == "BIZ") profile.setField("studyTrack", JsonPrimitive("business"))
-                        else { profile.setField("targetLevel", JsonPrimitive(t)); profile.setField("studyTrack", JsonPrimitive("jlpt")) }
-                    }, { Text(if (t == "BIZ") "Công sở" else t) }, colors = chip)
-                }
-            }
-            // web profile modal: quick stats recap
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Chuỗi streak" to "🔥 ${profile.streak} ngày", "Điểm EXP" to "⚡ ${profile.xp}", "Sổ từ vựng" to "🔖 ${profile.list("savedVocab").size}").forEach { (t, v) ->
-                    Column(Modifier.weight(1f).background(Poko.soft, RoundedCornerShape(12.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(t, color = Poko.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold); Text(v, fontSize = 14.sp, fontWeight = FontWeight.Black)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(16.dp)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AVATARS.chunked(6).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { a ->
+                            val on = avatar == a
+                            Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(if (on) amber.copy(alpha = 0.2f) else Poko.card.copy(alpha = 0.5f))
+                                .border(if (on) 2.dp else 1.dp, if (on) amber else Poko.line.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                                .clickable(role = Role.RadioButton) { profile.setField("avatar", JsonPrimitive(a)) }.semantics { selected = on }, contentAlignment = Alignment.Center) {
+                                Text(a, fontSize = 22.sp)
+                            }
+                        }
+                        repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
-            Button({ profile.setField("name", JsonPrimitive(name.trim().ifEmpty { u.str("name") })); toast("Đã lưu thay đổi hồ sơ ✓") },
-                enabled = name.trim() != u.str("name"), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand), modifier = Modifier.padding(top = 8.dp)) { Text("Lưu tên") }
+            Label("Họ và tên / Biệt danh hiển thị")
+            WebField(name, { name = it.take(30) }, "Nhập tên của bạn...", fontSize = 14)
+            if (u.str("username").isNotEmpty()) {
+                Label("Tên đăng nhập (Username)", Poko.muted)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(12.dp)).padding(16.dp, 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("@" + u.str("username"), color = Poko.accent, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.weight(1f))
+                    Text("Dùng để đăng nhập", color = Poko.muted, fontSize = 10.sp)
+                }
+            }
+            Label("Mục tiêu")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TARGETS.forEach { t ->
+                    val on = target == t
+                    Text(if (t == "BIZ") "Công sở" else t, color = if (on) Poko.onBrand else Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center,
+                        maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).then(if (on) Modifier.shadow(3.dp, RoundedCornerShape(12.dp)) else Modifier)
+                            .clip(RoundedCornerShape(12.dp)).background(if (on) Poko.brand else Poko.card).then(if (on) Modifier else Modifier.border(1.dp, Poko.line, RoundedCornerShape(12.dp)))
+                            .clickable(role = Role.RadioButton) {
+                                // Web's targetPatch: Công sở is a study track, the others a JLPT level.
+                                if (t == "BIZ") profile.setField("studyTrack", JsonPrimitive("business"))
+                                else { profile.setField("targetLevel", JsonPrimitive(t)); profile.setField("studyTrack", JsonPrimitive("jlpt")) }
+                            }.semantics { selected = on }.padding(vertical = 8.dp))
+                }
+            }
+            // web profile modal: quick stats recap
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Triple("Chuỗi streak", "🔥 ${profile.streak} ngày", Poko.accent), Triple("Điểm EXP", "⚡ ${profile.xp}", Poko.success),
+                    Triple("Sổ từ vựng", "🔖 ${profile.list("savedVocab").size}", Poko.info)).forEach { (t, v, c) ->
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(12.dp)).padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(t, color = Poko.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold); Text(v, color = c, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+            WebButton("✓ Lưu tên", Modifier.fillMaxWidth().padding(top = 12.dp), enabled = name.trim() != u.str("name")) {
+                profile.setField("name", JsonPrimitive(name.trim().ifEmpty { u.str("name") })); toast("Đã lưu thay đổi hồ sơ ✓") }
         }
         Section("Thông báo") {
             Toggle("Mail nhắc học", "Nhắc học, khuyến mãi qua email", !optOut) { on -> optOut = !on; pref("/api/user/email-prefs", "optOut", !on) { optOut = on } }
             Toggle("Hiện tên tôi trong thông báo", "Khi bạn mua VIP hoặc lên cấp", !hideName) { on -> hideName = !on; pref("/api/user/activity-prefs", "hide", !on) { hideName = on } }
             TextButton({ context.startActivity(android.content.Intent(context, SettingsActivity::class.java)) }) { Text("Widget và nhắc từ vựng mỗi ngày") }
         }
-        if (u.str("email").isNotEmpty()) Section("Đổi mật khẩu") {
-            OutlinedTextField(oldPw, { oldPw = it }, label = { Text("Mật khẩu hiện tại") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(newPw, { newPw = it }, label = { Text("Mật khẩu mới (ít nhất 6 ký tự)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-            Button({
-                scope.launch {
-                    busy = true
-                    runCatching { api.session.changePassword(u.str("email"), oldPw, newPw); api.post("/api/user/password-changed", "{}") }
-                        .onSuccess { oldPw = ""; newPw = ""; toast("Đã đổi mật khẩu ✓") }
-                        .onFailure { toast(it.message ?: "Không đổi được mật khẩu, thử lại sau.") }
-                    busy = false
-                }
-            }, enabled = !busy && oldPw.isNotEmpty() && newPw.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = Poko.brand),
-                modifier = Modifier.padding(top = 8.dp)) { Text(if (busy) "Đang đổi…" else "Đổi mật khẩu") }
-        }
-        Section("Đặt lại tiến độ") {
-            Text("Xoá EXP, Yên, ngày học và trạng thái từ vựng / ngữ pháp / kanji / bài thi. Tên, ảnh và mục tiêu giữ nguyên.", color = Poko.muted, fontSize = 13.sp)
-            TextButton({ sureReset = true }) { Text("Đặt lại toàn bộ tiến độ", color = Poko.error) }
-        }
     }
-    if (sureReset) ConfirmModal("EXP, trạng thái từ vựng, ngữ pháp, kanji và lịch sử bài thi sẽ bị xóa. Nếu bạn đã đăng nhập, những ngày đã học (chuỗi ngày) vẫn được giữ trên tài khoản. Bạn có chắc chắn muốn tiếp tục?",
-        { resetProgress(profile); toast("Đã đặt lại tiến độ") }, { sureReset = false }, "Đặt lại toàn bộ tiến độ?", "Xác nhận đặt lại", "Hủy bỏ")
 }
 
 @Composable
@@ -173,4 +186,32 @@ private fun Toggle(title: String, sub: String, on: Boolean, onChange: (Boolean) 
         Text(sub, color = Poko.muted, fontSize = 12.sp)
     }
     Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Poko.brand))
+}
+
+/** Đổi mật khẩu on its own screen (Văn, 2026-12-23), opened from Cá nhân › Mật khẩu. */
+@Composable
+fun PasswordScreen(modifier: Modifier) {
+    val api = LocalApi.current
+    val u = LocalProfile.current.user
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val toast = { m: String -> Toast.makeText(context, m, Toast.LENGTH_LONG).show() }
+    var oldPw by remember { mutableStateOf("") }
+    var newPw by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Section("Đổi mật khẩu") {
+            WebField(oldPw, { oldPw = it }, "Mật khẩu hiện tại", fontSize = 14, password = true)
+            WebField(newPw, { newPw = it }, "Mật khẩu mới (ít nhất 6 ký tự)", Modifier.padding(top = 6.dp), fontSize = 14, password = true)
+            WebButton(if (busy) "Đang đổi…" else "Đổi mật khẩu", Modifier.padding(top = 8.dp), enabled = !busy && oldPw.isNotEmpty() && newPw.isNotEmpty()) {
+                scope.launch {
+                    busy = true
+                    runCatching { api.session.changePassword(u.str("email"), oldPw, newPw); api.post("/api/user/password-changed", "{}") }
+                        .onSuccess { oldPw = ""; newPw = ""; toast("Đã đổi mật khẩu ✓") }
+                        .onFailure { toast(it.message ?: "Không đổi được mật khẩu, thử lại sau.") }
+                    busy = false
+                }
+            }
+        }
+    }
 }

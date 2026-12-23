@@ -28,8 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -228,9 +226,7 @@ internal fun AnnouncementPost(a: JsonObject, commentsEnabled: Boolean, open: (St
                 modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(16.dp)))
         }
         a.str("linkUrl").takeIf { it.isNotEmpty() }?.let { link ->
-            Button({ open(link) }, Modifier.padding(top = 10.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = INK)) {
-                Text("${a.str("linkLabel").ifEmpty { "Xem ngay" }} →", fontWeight = FontWeight.Bold)
-            }
+            WebButton("${a.str("linkLabel").ifEmpty { "Xem ngay" }} →", Modifier.padding(top = 10.dp), bg = INK, fg = Color.White) { open(link) }
         }
         val total = counts.values.sum()
         val commentCount = a.int("commentCount") ?: 0
@@ -449,9 +445,7 @@ internal fun PopupLetter(post: JsonObject, onChange: (JsonObject) -> Unit, close
                         modifier = Modifier.padding(vertical = 8.dp))
                     Box(Modifier.fillMaxWidth()) { MailText(post.str("body"), 15) }
                     post.str("linkUrl").takeIf { it.isNotEmpty() }?.let { link ->
-                        Button({ close(); go(link) }, Modifier.padding(top = 16.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF262A4F))) {
-                            Text("${post.str("linkLabel").ifEmpty { "Xem ngay" }} →", fontWeight = FontWeight.Bold)
-                        }
+                        WebButton("${post.str("linkLabel").ifEmpty { "Xem ngay" }} →", Modifier.padding(top = 16.dp), bg = Color(0xFF262A4F), fg = Color.White) { close(); go(link) }
                     }
                     val total = counts.values.sum(); val comments = post.int("commentCount") ?: 0
                     if (total > 0 || comments > 0) Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {

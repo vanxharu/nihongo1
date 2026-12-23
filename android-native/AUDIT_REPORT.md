@@ -1,3 +1,30 @@
+# Báo cáo vòng cải tiến 3 (23/12, 13:32 → 16:40 giờ VN, có quãng ngắt 14:07–16:02)
+
+- Nhánh `android/improve-3`, PR #210 (bản nháp). Phiên bản v26.12.23.04. Chưa gộp: gộp vào main là mọi máy được mời cập nhật, nên chờ Văn duyệt.
+- Kiểm tra cuối (16:35): testReleaseUnitTest 241 test, 0 lỗi; lintRelease 0 lỗi (55 cảnh báo); assembleRelease đạt. Nhật ký từng commit: AUDIT_STATE.md.
+
+## Góp ý của Văn từ điện thoại
+- Chữ furigana "nhảy lên xuống": chữ không có cách đọc đứng cao hơn chữ Hán có furigana, ở mọi màn. Sửa ở RubyText 3222d065.
+- "Đặt lại quá nguy hiểm": thành dòng chữ nhỏ, hộp xác nhận bắt gõ DAT LAI; trang Cá nhân chừa chỗ cho nút chat e6ebcdf0.
+- Đổi mật khẩu, Thành tựu mở trang tổng lẫn mục khác: nay Đổi mật khẩu, Tiến độ học, Thành tựu là ba màn riêng e6ebcdf0.
+- Nhãn "Shadowing" ở thanh dưới bị cắt khi cỡ chữ hệ thống lớn 971cc6df.
+
+## Đã làm
+- Shadowing: xác nhận video chạy trên máy ảo CI (có DOM storage thì "ready", tắt thì lỗi -1). Chép chính tả, tab chế độ, chip tốc độ, thư viện theo web.
+- Theo web: Thẻ từ (mặt ví dụ dạng điền chỗ trống, thanh điều khiển), Cram, Điền từ, Ghép câu, Viết Hán, Dịch câu, Sổ tay, Đọc hiểu, Chia từ, danh sách Đề thi, hồ sơ Tài khoản, VIP, Kính ngữ, Trợ lý kính ngữ.
+- Bỏ nút/ô/chip kiểu Material ở: Thành tựu, Lý thuyết, Luyện viết, Bảng tin, Đề thi (thanh câu, lịch sử, kết quả, nộp bài, thẻ nhớ), Sổ tay, Tango, Giới thiệu bạn bè, Xếp hạng, Phân tích Shadowing, Luyện dịch ngữ pháp, Cắt ảnh, Giấy đề N4, Kaiwa, Từ vựng, Quản trị (42 chip, 9 ô).
+- Bộ thành phần dùng chung WebUi.kt (WebButton/WebChip/WebField/WebCard/WebSearch/WebTabs/WebEmpty). Nút web xuống tối đa 2 dòng thay vì bị cắt.
+
+## Còn khác web, có lý do
+- Nhãn thanh dưới giới hạn phóng chữ 1.15× (web không có cỡ chữ hệ thống).
+- Ba màn riêng ở Cá nhân và hộp gõ DAT LAI: Văn yêu cầu trực tiếp.
+
+## Còn để lại
+- Ô có nhãn nổi ở Quản trị, Trò chơi (riêng app), AlertDialog, ô bình luận Bảng tin, ô gõ kana (cần nút Done) vẫn kiểu Material.
+- Video Shadowing và các sửa trên chưa thử trên máy thật.
+
+---
+
 # Báo cáo đối chiếu app Android native với web — đợt 2
 
 - Thời gian: 23/12 08:37 → 11:37 (giờ Việt Nam), 3 giờ, 8 vòng.

@@ -1,7 +1,8 @@
 package app.nihongo.study.nativeapp
 
 import androidx.compose.runtime.key
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
@@ -18,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -68,8 +67,7 @@ fun KeigoScreen(modifier: Modifier) {
             verticalAlignment = Alignment.CenterVertically) {
             items(listOf("deck" to "Thẻ từ", "nham" to "Dễ nhầm & mẹo", "loai" to "5 loại", "quy-tac" to "Quy tắc",
                 "bang" to "Bảng động từ", "tinh-huong" to "Tình huống", "ai" to "✨ Hỏi AI")) { (id, label) ->
-                FilterChip(selected = part == id, onClick = { part = id }, label = { Text(label) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+                WebChip(part == id, label) { part = id }
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -152,8 +150,9 @@ private fun Credits(src: JsonObject?) {
 @Composable
 private fun AskButton(label: String, draft: String, context: String) {
     val ask = LocalKeigoAsk.current
-    OutlinedButton({ ask(draft, context) }, shape = RoundedCornerShape(50), contentPadding = PaddingValues(10.dp, 2.dp),
-        modifier = Modifier.padding(top = 4.dp).height(30.dp)) { Text("✨ $label", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Poko.brandDeep) }
+    Text("✨ $label", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Poko.brand,
+        modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).border(1.dp, Poko.line, RoundedCornerShape(50))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { ask(draft, context) }.padding(10.dp, 4.dp))
 }
 
 /** Text with the bundled keigo furigana (or {漢字|よみ} marks), like the web's <R>. */

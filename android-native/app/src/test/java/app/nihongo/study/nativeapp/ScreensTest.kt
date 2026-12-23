@@ -133,8 +133,9 @@ class ScreensTest {
         paparazzi.snapshot { App { val c = LocalContext.current
             Quiz(deck[0], deck, ModeSettings(c.getSharedPreferences("q", android.content.Context.MODE_PRIVATE), "quiz"), Speech(c), { _, _ -> }, {}, preset = "công ty") } }
     }
+    @Test fun translate() = paparazzi.snapshot { App { TranslateScreen(Modifier) } }
     @Test fun dokkai() {
-        val deck = listOf(Word("a", "学校", "がっこう", "trường học", "N5", "毎日学校へ行きます。", "Ngày nào tôi cũng đi học.", emptyList(), emptyList(), null),
+        val deck = listOf(Word("a", "学校", "がっこう", "trường học", "N5", "毎日学校へ行きます。", "Ngày nào tôi cũng đi học.", emptyList(), listOf(Ruby("毎日", "まいにち"), Ruby("学校", "がっこう"), Ruby("へ", null), Ruby("行", "い"), Ruby("きます。", null)), null),
             Word("b", "会話", "かいわ", "hội thoại", "N4", "", "", emptyList(), emptyList(), null), Word("c", "会議", "かいぎ", "cuộc họp", "N3", "", "", emptyList(), emptyList(), null),
             Word("d", "会社", "かいしゃ", "công ty", "N2", "", "", emptyList(), emptyList(), null))
         paparazzi.snapshot { App { val c = LocalContext.current
@@ -155,6 +156,12 @@ class ScreensTest {
             ToastCard(ActToast("4", now, "coupon", "Giảm thêm 10%", code = "TET2027", left = 1200, until = now + 2 * 86_400_000L)) {}
         } } }
     }
+    @Test fun examList() = paparazzi.snapshot { App { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ExamCard("N4", "JLPT N4 Đề thi năm 2023 tháng 12", listOf("Năm 2023", "📄 35 câu")) { ExamAction("Luyện") {} }
+        ExamCard("N3", "Đề luyện tập Ngữ pháp N3", listOf("Đề do AI soạn", "📄 20 câu")) { ExamAction("Tiếp tục") {} }
+        ExamCard("N4", "Đề N4 năm 2019", listOf("📄 115 câu · 125 phút", "🎧 Có file nghe")) {
+            ExamAction("Đề mẫu có giải thích", first = false, height = 40) {}; ExamAction("Làm bài trắc nghiệm", first = false, height = 40) {} }
+    } } }
     @Test fun examSubmitConfirm() = paparazzi.snapshot { App { SubmitConfirm(3, 30, {}, {}) } }
     @Test fun examCards() { val exam = parseExams(json("data/exams.json")).first(); paparazzi.snapshot { PokoTheme { ExamCardsDialog(examCards(exam.questions)) {} } } }
     @Test fun examPalette() {
@@ -198,6 +205,8 @@ class ScreensTest {
           {"id":"b","kanji":"日本語","furigana":"にほんご","meaning":"Tiếng Nhật","level":"N5","notebookId":"default_news","mastered":true}]""").jsonArray.map { it as JsonObject }
         paparazzi.snapshot { App { NotebookManager(words, Modifier) } }
     }
+
+    @Test fun notebookEmpty() = paparazzi.snapshot { App { NotebookManager(emptyList(), Modifier) } }
 
     @Test fun translateGrade() {
         val g = Json.parseToJsonElement("""{"score":72,"verdict":"Đúng ý chính, sai trợ từ.","corrected":"友達と約束があります。","reference":"友達と約束があります。",
@@ -269,7 +278,7 @@ class ScreensTest {
     }
     @Test fun reading() {
         val e = json("data/reading.json").jsonArray.first() as JsonObject
-        paparazzi.snapshot { App { ReadingTest(e, Modifier) {} } }
+        paparazzi.snapshot { App { ReadingTest(e, Modifier, onBack = {}) {} } }
     }
 
     @Test fun shadowingCues() {
@@ -305,6 +314,9 @@ class ScreensTest {
         }
         paparazzi.snapshot { App { androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) { AccountScreen(Modifier) } } }
     }
+
+    @Test fun password() = paparazzi.snapshot { App { PasswordScreen(Modifier) } }
+    @Test fun resetConfirm() = paparazzi.snapshot { App { ConfirmModal("Xoá tiến độ?", {}, {}, "Đặt lại toàn bộ tiến độ?", "Xác nhận đặt lại", "Hủy bỏ", typeToConfirm = "DAT LAI") } }
 
     @Test fun adminUser() {
         val u = Json.parseToJsonElement("""{"uid":"x","name":"Văn Văn","email":"van@example.com","memberCode":"123456789012","role":"user",

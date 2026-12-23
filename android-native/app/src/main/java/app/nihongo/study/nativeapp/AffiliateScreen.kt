@@ -13,12 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -147,11 +143,11 @@ fun AffiliateScreen(modifier: Modifier) {
             ).forEach { Text(it, color = Poko.muted, fontSize = 13.sp) }
             Text(link, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ clip.setText(AnnotatedString(link)); toast("Đã sao chép") }, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Sao chép") }
-                OutlinedButton({
+                WebButton("Sao chép") { clip.setText(AnnotatedString(link)); toast("Đã sao chép") }
+                WebButton("Chia sẻ", ghost = true) {
                     val text = "Học tiếng Nhật trên NihonGo! Đăng ký qua link này" + (if (ref > 0) " để được giảm $ref% lần mua VIP đầu" else "") + ": $link"
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Chia sẻ"))
-                }) { Text("Chia sẻ") }
+                }
             }
             Text("Mã giới thiệu: $code", color = Poko.muted, fontSize = 12.sp)
             (m.int("refereePercent") ?: 0).takeIf { it > 0 }?.let {
@@ -176,16 +172,15 @@ fun AffiliateScreen(modifier: Modifier) {
                 balance < min -> Text("Cần thêm ${vnd(min - balance)} nữa để rút (tối thiểu ${vnd(min)}).", color = Poko.muted, fontSize = 14.sp)
             }
             if (enabled && pending == null && balance >= min) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ pick = true }, Modifier.fillMaxWidth()) { Text(bankName.ifEmpty { "Chọn ngân hàng" }) }
+                WebButton(bankName.ifEmpty { "Chọn ngân hàng" } + "  ▾", Modifier.fillMaxWidth(), ghost = true) { pick = true }
                 DropdownMenu(pick, { pick = false }) {
                     VIETQR_BANKS.forEach { (b, n) -> DropdownMenuItem({ Text(n) }, { bin = b; bankName = n; pick = false }) }
                 }
-                OutlinedTextField(account, { account = it.filterNot(Char::isWhitespace) }, label = { Text("Số tài khoản") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(holder, { holder = it.uppercase() }, label = { Text("Tên chủ tài khoản (không dấu)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(if (amount == 0) "" else amount.toString(), { amount = it.filter(Char::isDigit).take(10).toIntOrNull() ?: 0 }, label = { Text("Số tiền rút (₫)") },
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                Button({ scope.launch {
+                WebField(account, { account = it.filterNot(Char::isWhitespace) }, "Số tài khoản", fontSize = 14, number = true)
+                WebField(holder, { holder = it.uppercase() }, "Tên chủ tài khoản (không dấu)", fontSize = 14)
+                WebField(if (amount == 0) "" else amount.toString(), { amount = it.filter(Char::isDigit).take(10).toIntOrNull() ?: 0 }, "Số tiền rút (₫)", fontSize = 14, number = true)
+                WebButton(if (busy == "withdraw") "Đang gửi…" else "Rút ${vnd(amount)}", Modifier.fillMaxWidth(),
+                    enabled = busy.isEmpty() && bin.isNotEmpty() && account.isNotEmpty() && holder.isNotBlank() && amount in min..balance) { scope.launch {
                     busy = "withdraw"
                     val r = call("/api/affiliate/withdraw", JsonObject(mapOf("bankBin" to JsonPrimitive(bin), "bankName" to JsonPrimitive(bankName),
                         "bankAccount" to JsonPrimitive(account), "accountName" to JsonPrimitive(holder), "amountVnd" to JsonPrimitive(amount))))
@@ -195,10 +190,7 @@ fun AffiliateScreen(modifier: Modifier) {
                         toast(if (ok) "Đã gửi yêu cầu rút. Admin chuyển khoản xong sẽ cập nhật ở đây." else r.str("error").ifEmpty { "Không gửi được." })
                         if (ok) load()
                     }
-                } }, enabled = busy.isEmpty() && bin.isNotEmpty() && account.isNotEmpty() && holder.isNotBlank() && amount in min..balance,
-                    colors = ButtonDefaults.buttonColors(containerColor = Poko.brand), modifier = Modifier.fillMaxWidth()) {
-                    Text(if (busy == "withdraw") "Đang gửi…" else "Rút ${vnd(amount)}")
-                }
+                } }
             }
             payouts.forEach { p ->
                 val (label, color) = PAYOUT[p.str("status")] ?: ("" to Poko.muted)

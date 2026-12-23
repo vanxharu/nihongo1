@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -57,6 +58,10 @@ fun RubyText(
     litColor: Color = Poko.accent,
     /** Measured karaoke (web karaokeVisualFill): how much of the character at a text offset is sung, 0..1; wins over [progress]. */
     fill: ((Int) -> Float)? = null,
+    /** Something drawn in the line before the character at this text offset (Đọc hiểu's blank / answer). */
+    insertAt: Int = -1,
+    insert: (@Composable () -> Unit)? = null,
+    center: Boolean = false,
 ) {
     val cells = remember(parts) {
         parts.flatMap { p -> if (p.reading == null) cellsOf(p.base).map { Ruby(it, null) } else listOf(p) }
@@ -66,7 +71,7 @@ fun RubyText(
     val top = TextStyle(fontSize = size * 0.45f, color = rubyColor, localeList = JaLocale, lineHeight = size * 0.5f)
     // Lines without any reading take no room for furigana.
     val showRuby = furigana && cells.any { it.reading != null }
-    FlowRow(modifier) {
+    FlowRow(modifier, horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start) {
         // Karaoke (web KaraokeCaption, estimated timing): each cell weighs its reading's length and fills character by character, like the web's --karaoke-fill.
         val weights = cells.map { maxOf(1, (it.reading ?: it.base).length) }
         val total = weights.sum().toFloat()
@@ -75,6 +80,7 @@ fun RubyText(
         for ((i, c) in cells.withIndex()) {
             val from = acc / total; acc += weights[i]; val to = acc / total
             val at = offset; offset += c.base.length
+            if (insert != null && at == insertAt) Column(horizontalAlignment = Alignment.CenterHorizontally) { if (showRuby) Text("\u3000", style = top, maxLines = 1); insert() }
             val chars = cellsOf(c.base)
             val fills: List<Float>? = when {
                 fill != null -> { var o = at; chars.map { ch -> fill(o).also { o += ch.length } } }
@@ -84,12 +90,32 @@ fun RubyText(
             val lit = fills != null && fills.all { it >= 1f }
             val current = fills != null && !lit && fills.first() > 0f
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = if (current) Modifier.offset(y = (-2).dp) else Modifier) {
-                if (showRuby) Text(c.reading ?: "", style = top, maxLines = 1)
+                // An empty line would use the Latin font's height, so kana cells sat higher than kanji with readings: pad with an ideographic space.
+                if (showRuby) Text(c.reading ?: "\u3000", style = top, maxLines = 1)
                 if (current) Row { chars.forEachIndexed { k, ch -> val f = fills!![k]
                     Text(ch, style = if (f >= 1f) base.copy(color = litColor) else if (f <= 0f) base
                         else base.copy(brush = Brush.horizontalGradient(0f to litColor, f to litColor, f to color, 1f to color))) } }
                 else Text(c.base, style = if (lit) base.copy(color = litColor) else base)
             }
         }
+        if (insert != null && insertAt >= offset) Column(horizontalAlignment = Alignment.CenterHorizontally) { if (showRuby) Text("\u3000", style = top, maxLines = 1); insert() }
     }
+}
+
+/** [parts] without the text from [from] until [to] (cells cut by the edges keep their text, not their reading). */
+internal fun cutRuby(parts: List<Ruby>, from: Int, to: Int): List<Ruby> {
+    val out = mutableListOf<Ruby>()
+    var at = 0
+    for (p in parts) {
+        val end = at + p.base.length
+        when {
+            end <= from || at >= to -> out += p
+            else -> {
+                if (at < from) out += Ruby(p.base.substring(0, from - at), null)
+                if (end > to) out += Ruby(p.base.substring(to - at), null)
+            }
+        }
+        at = end
+    }
+    return out
 }

@@ -4,6 +4,13 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,13 +114,24 @@ fun ReadingScreen(modifier: Modifier) {
             }
         }
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.semantics { contentDescription = "Danh mục bài đọc" }) {
-                items(listOf("library" to "Thư viện", "mine" to "Bài của bạn") + listOf("N5", "N4", "N3", "N2", "N1").map { it to it }) { (k, label) ->
-                    FilterChip(tab == k, { tab = k }, { Text(label) }, colors = chip)
+            // Web .reading-library-tools on phones: underlined tabs, then the bare search, over one bottom rule.
+            Column(Modifier.drawBehind { drawLine(Poko.line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }) {
+                LazyRow(modifier = Modifier.semantics { contentDescription = "Danh mục bài đọc" }) {
+                    items(listOf("library" to "Thư viện", "mine" to "Bài của bạn") + listOf("N5", "N4", "N3", "N2", "N1").map { it to it }) { (k, label) ->
+                        val on = tab == k
+                        Text(label, color = if (on) Poko.brand else Poko.muted, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.clickable(role = Role.Tab) { tab = k }.semantics { selected = on }
+                                .drawBehind { if (on) drawRect(Poko.brand, androidx.compose.ui.geometry.Offset(0f, size.height - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx())) }
+                                .padding(11.dp, 10.dp))
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🔍", fontSize = 13.sp, color = Poko.muted)
+                    androidx.compose.foundation.text.BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = Poko.ink, fontSize = 13.sp),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Poko.brand), modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { contentDescription = "Tìm bài đọc" },
+                        decorationBox = { inner -> Box(Modifier.padding(vertical = 10.dp)) { if (query.isEmpty()) Text("Tìm bài đọc…", color = Poko.muted, fontSize = 13.sp); inner() } })
                 }
             }
-            OutlinedTextField(query, { query = it }, placeholder = { Text("Tìm bài đọc…") }, singleLine = true, shape = RoundedCornerShape(14.dp),
-                leadingIcon = { Text("🔍") }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).semantics { contentDescription = "Tìm bài đọc" })
         }
         if (groups.isEmpty()) item {
             Column(Modifier.fillMaxWidth().padding(vertical = 60.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -122,7 +140,7 @@ fun ReadingScreen(modifier: Modifier) {
                 Text(when { tab == "mine" -> "Hoàn thành một bài đọc để xem lại kết quả tại đây."; q.isNotEmpty() -> "Thử tìm bằng từ khóa khác."
                     else -> "Hiện thư viện có bài đọc N4. Các cấp độ khác sẽ được bổ sung sau." }, color = Poko.muted, fontSize = 13.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                TextButton({ tab = "library"; query = "" }) { Text("Về thư viện") }
+                Text("Về thư viện", color = Poko.brand, fontSize = 13.sp, modifier = Modifier.clickable(role = Role.Button) { tab = "library"; query = "" }.padding(8.dp))
             }
         }
         groups.forEach { (gid, title, list) ->
@@ -131,12 +149,13 @@ fun ReadingScreen(modifier: Modifier) {
             val page = minOf(pages[gid] ?: 0, last)
             val visible = if (isOpen) list else list.drop(page * 4).take(4)
             item(key = "h-$gid") {
+                // Web .reading-library-row-heading: 4px primary rule, title with its count in small, primary "Xem tất cả ›".
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("(${list.size} bộ bài)", color = Poko.muted, fontSize = 12.sp)
-                    }
-                    TextButton({ expanded[gid] = !isOpen }) { Text(if (isOpen) "Thu gọn ›" else "Xem tất cả ›") }
+                    Text(buildAnnotatedString { append(title); withStyle(SpanStyle(fontSize = 11.sp, color = Poko.muted, fontWeight = FontWeight.Normal)) { append("  (${list.size} bộ bài)") } },
+                        fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
+                            .drawBehind { drawRect(Poko.brand, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }.padding(start = 14.dp))
+                    Text(if (isOpen) "Thu gọn ›" else "Xem tất cả ›", color = Poko.brand, fontSize = 12.sp, maxLines = 1, softWrap = false,
+                        modifier = Modifier.clickable(role = Role.Button) { expanded[gid] = !isOpen }.padding(8.dp))
                 }
             }
             items(visible.chunked(2), key = { "r-$gid-" + id(it.first()) }) { row ->
@@ -231,30 +250,41 @@ internal fun ReadingTest(exam: JsonObject, modifier: Modifier, onBack: (() -> Un
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (onBack != null) androidx.compose.material3.OutlinedButton(onBack, shape = RoundedCornerShape(12.dp)) { Text("← Danh sách đề", fontWeight = FontWeight.Bold) }
+                if (onBack != null) Text("← Danh sách đề", color = Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                    .background(Poko.soft).border(1.dp, Poko.line, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onBack).padding(12.dp, 6.dp))
                 Spacer(Modifier.weight(1f))
-                FilterChip(furi, { furi = !furi }, { Text("Furigana") })
+                // Web: a plain checkbox labelled Furigana.
+                Row(Modifier.clickable(role = Role.Checkbox) { furi = !furi }.semantics { selected = furi }.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)).background(if (furi) Poko.brand else Poko.card).border(1.dp, if (furi) Poko.brand else Poko.muted, RoundedCornerShape(3.dp)),
+                        contentAlignment = Alignment.Center) { if (furi) Text("✓", color = Poko.onBrand, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                    Text("  Furigana", color = Poko.muted, fontSize = 12.sp)
+                }
             }
             Text(exam.str("title"), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
             if (exam.str("readingType").isNotEmpty()) Text("Bài luyện do NIHON biên soạn · Có furigana, bản dịch và giải thích đáp án.", color = Poko.muted, fontSize = 12.sp)
-            if (submitted) Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, Poko.success.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+            if (submitted) Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(16.dp))
                 .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Kết quả: $score/${all.size} câu đúng", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Button({ answers.clear(); vi.clear(); submitted = false }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5))) { Text("Làm lại") }
-            } else Text("Đã làm ${answers.size}/${all.size}", color = Poko.muted, fontSize = 12.sp)
+                // Site theme: bg-indigo-600 → 12% primary on the surface, text-white → ink.
+                Text("Làm lại", color = Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(mix(Poko.brand, 0.12f))
+                    .clickable(role = Role.Button) { answers.clear(); vi.clear(); submitted = false }.padding(12.dp, 6.dp))
+            }
         }
         exam["parts"].arr().mapNotNull { it.obj() }.forEachIndexed { pi, part ->
             item { Text(part.str("title"), fontWeight = FontWeight.Bold); Text(part.str("instruction"), color = Poko.muted, fontSize = 13.sp, style = ja) }
             part["items"].arr().mapNotNull { it.obj() }.forEachIndexed { ii, it ->
                 val key = "$pi-$ii"
                 item(key = key) {
-                    Card {
-                        if (it.str("intro").isNotEmpty()) RubyText(bracketRuby(it.str("introF").ifEmpty { it.str("intro") }), size = 15.sp, color = Poko.muted, furigana = furi)
-                        it["lines"].arr().mapNotNull { l -> l.obj() }.forEach { l ->
-                            RubyText(bracketRuby(l.str("f").ifEmpty { l.str("jp") }), size = 17.sp, furigana = furi, modifier = Modifier.padding(vertical = 2.dp))
-                            if (vi[key] == true) Text(l.str("vi"), color = Poko.muted, fontSize = 13.sp)
+                    WebCard {
+                        if (it.str("intro").isNotEmpty()) RubyText(bracketRuby(it.str("introF").ifEmpty { it.str("intro") }), size = 14.sp, color = Poko.muted, furigana = furi)
+                        Column(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(Poko.soft).border(1.dp, Poko.line, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                            it["lines"].arr().mapNotNull { l -> l.obj() }.forEach { l ->
+                                RubyText(bracketRuby(l.str("f").ifEmpty { l.str("jp") }), size = 16.sp, furigana = furi, modifier = Modifier.padding(vertical = 2.dp))
+                                if (vi[key] == true) Text(l.str("vi"), color = Poko.muted, fontSize = 12.sp)
+                            }
                         }
-                        TextButton({ vi[key] = vi[key] != true }) { Text(if (vi[key] == true) "Ẩn bản dịch" else "Xem bản dịch") }
+                        Text(if (vi[key] == true) "Ẩn bản dịch" else "Xem bản dịch", color = Poko.brand, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 8.dp).clickable(role = Role.Button) { vi[key] = vi[key] != true }.padding(vertical = 4.dp))
                         it["questions"].arr().mapNotNull { q -> q.obj() }.forEach { q ->
                             val n = q.int("n") ?: 0
                             Row(Modifier.padding(top = 8.dp)) { Text("$n. ", fontWeight = FontWeight.Bold); RubyText(bracketRuby(q.str("qF").ifEmpty { q.str("q") }), size = 16.sp, bold = true, furigana = furi) }
@@ -262,22 +292,35 @@ internal fun ReadingTest(exam: JsonObject, modifier: Modifier, onBack: (() -> Un
                             q.strs("options").forEachIndexed { oi, o ->
                                 val chosen = answers[n] == oi; val right = submitted && oi == q.int("answer"); val wrong = submitted && chosen && !right
                                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp))
-                                    .border(1.5.dp, when { right -> Poko.success; wrong -> Poko.error; chosen -> Poko.brand; else -> Poko.cream }, RoundedCornerShape(12.dp))
-                                    .clickable(enabled = !submitted) { answers[n] = oi }.padding(10.dp)) {
+                                    .background(when { right -> Color(0xFF10B981).copy(alpha = 0.1f); wrong -> Color(0xFFF43F5E).copy(alpha = 0.1f); else -> Color.Transparent })
+                                    .border(1.dp, when { right -> Color(0xFF10B981); wrong -> Color(0xFFF43F5E); chosen -> Color(0xFF6366F1); else -> Poko.line }, RoundedCornerShape(12.dp))
+                                    .clickable(enabled = !submitted, role = Role.RadioButton) { answers[n] = oi }.semantics { selected = chosen }.padding(12.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.padding(end = 8.dp).size(14.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                        .border(if (chosen) 4.dp else 1.dp, if (chosen) Color(0xFF6366F1) else Poko.muted, androidx.compose.foundation.shape.CircleShape))
                                     Text("${oi + 1}. ")
                                     RubyText(bracketRuby(optsF.getOrNull(oi)?.ifEmpty { null } ?: o), size = 16.sp, furigana = furi)
                                     if (right) Text(" ✓", color = Poko.success)
                                 }
                             }
-                            if (submitted) Text((if (answers[n] == null) "Chưa trả lời. " else if (answers[n] == q.int("answer")) "Đúng. " else "Sai. ") + q.str("exp"),
-                                color = Poko.muted, fontSize = 13.sp)
+                            if (submitted) Text(buildAnnotatedString {
+                                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = if (answers[n] == q.int("answer")) Color(0xFF10B981) else Color(0xFFF43F5E))) {
+                                    append(if (answers[n] == null) "Chưa trả lời." else if (answers[n] == q.int("answer")) "Đúng." else "Sai.") }
+                                append(" Đáp án: ${(q.int("answer") ?: 0) + 1}. ${q.str("exp")}") }, color = Poko.muted, fontSize = 14.sp)
                         }
                     }
                 }
             }
         }
         item {
-            if (!submitted) Button({ submitted = true; onScore(score) }, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand), modifier = Modifier.fillMaxWidth()) { Text("Nộp bài") }
+            // Web: a floating bar "Đã làm d/t · Nộp bài" (bg-emerald-600 → 12% success, text-white → ink); here it ends the list.
+            if (!submitted) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Row(Modifier.shadow(6.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(12.dp))
+                    .padding(12.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Đã làm ${answers.size}/${all.size}", color = Poko.muted, fontSize = 12.sp)
+                    Text("Nộp bài", color = Poko.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(mix(Poko.success, 0.12f))
+                        .clickable(role = Role.Button) { submitted = true; onScore(score) }.padding(12.dp, 6.dp))
+                }
+            }
 
         }
     }

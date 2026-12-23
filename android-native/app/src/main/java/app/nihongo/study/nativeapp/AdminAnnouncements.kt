@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -234,13 +233,13 @@ internal fun AdminAnnouncements(modifier: Modifier) {
             if (d.id != null) TextButton({ reset() }) { Text("Huỷ sửa") }
             else {
                 Text("Chọn mẫu: số liệu thật tự điền; chữ còn trong [ngoặc vuông] thì điền bên dưới", color = Poko.muted, fontSize = 12.sp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    templates.forEach { tp -> FilterChip(t?.str("id") == tp.str("id"), { apply(tp) }, { Text("${tp.str("emoji")} ${tp.str("name")}") }) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    templates.forEach { tp -> WebChip(t?.str("id") == tp.str("id"), "${tp.str("emoji")} ${tp.str("name")}") { apply(tp) } }
                 }
             }
             if (t?.str("board") == "true") Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Lấy top 3 từ", fontSize = 12.sp)
-                listOf("week" to "Bảng tuần", "month" to "Bảng tháng").forEach { (b, l) -> FilterChip(board == b, { board = b; refill(b) }, { Text(l) }) }
+                listOf("week" to "Bảng tuần", "month" to "Bảng tháng").forEach { (b, l) -> WebChip(board == b, l) { board = b; refill(b) } }
             }
             OutlinedTextField(d.title, { d = d.copy(title = it.take(120)) }, label = { Text("Tiêu đề") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(d.body, { d = d.copy(body = it.take(3000)) }, label = { Text("Nội dung") }, placeholder = { Text("Dòng trống = đoạn mới, **đậm**, '- ' = gạch đầu dòng") }, minLines = 5, modifier = Modifier.fillMaxWidth())
@@ -262,7 +261,7 @@ internal fun AdminAnnouncements(modifier: Modifier) {
                 TONES.forEach { (tone, c) -> Box(Modifier.size(30.dp).background(Color(c), CircleShape).border(if (d.tone == tone) 3.dp else 1.dp, if (d.tone == tone) Poko.brandDeep else Poko.muted, CircleShape).clickable { d = d.copy(tone = tone) }) }
             }
             Text("Sticker Poko", color = Poko.muted, fontSize = 12.sp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 POSES.forEach { p -> AsyncImage(poseUrl(p), p, Modifier.size(44.dp).border(2.dp, if (d.pose == p) Poko.brandDeep else Color.Transparent, RoundedCornerShape(8.dp)).clickable { d = d.copy(pose = p) }.padding(2.dp)) }
             }
             OutlinedTextField(d.imageUrl, { d = d.copy(imageUrl = it) }, label = { Text("Ảnh thay sticker (không bắt buộc)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -278,17 +277,17 @@ internal fun AdminAnnouncements(modifier: Modifier) {
 
             if (d.id == null && t != null) {
                 Text("Lặp lại", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("none" to "Đăng 1 lần", "weekly" to "Hàng tuần", "monthly" to "Hàng tháng").forEach { (f, l) -> FilterChip(freq == f, { freq = f; at = 1; until = if (f == "weekly") 0 else 1; refill() }, { Text(l) }) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("none" to "Đăng 1 lần", "weekly" to "Hàng tuần", "monthly" to "Hàng tháng").forEach { (f, l) -> WebChip(freq == f, l) { freq = f; at = 1; until = if (f == "weekly") 0 else 1; refill() } }
                 }
                 if (freq != "none") {
                     val days = if (freq == "weekly") WEEKDAYS.indices.map { it to WEEKDAYS[it] } else (1..31).map { it to "Ngày $it" }
                     Text(if (isSale) "Mở đợt" else "Đăng vào", fontSize = 12.sp, color = Poko.muted)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { days.forEach { (v, l) -> FilterChip(at == v, { at = v }, { Text(l) }) } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { days.forEach { (v, l) -> WebChip(at == v, l) { at = v } } }
                     NumPick("Lúc (giờ VN, 0–23)", hour) { hour = it.coerceIn(0, 23) }
                     if (isSale) {
                         Text("Đến hết", fontSize = 12.sp, color = Poko.muted)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { days.forEach { (v, l) -> FilterChip(until == v, { until = v }, { Text(l) }) } }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { days.forEach { (v, l) -> WebChip(until == v, l) { until = v } } }
                         OutlinedTextField(schedPercent, { schedPercent = it.filter(Char::isDigit) }, label = { Text("Giảm % mọi gói VIP") }, singleLine = true, keyboardOptions = num, modifier = Modifier.fillMaxWidth())
                     }
                     Text(if (isSale) "Tới giờ: tự bật giảm giá VIP, đăng bài và gửi mail mở bán. Hết đợt: tự bỏ ghim, giá về như cũ." else "Tới giờ Poko tự điền số liệu mới nhất rồi đăng. Còn chỗ [ngoặc vuông] thì không đăng và báo Telegram.", color = Poko.muted, fontSize = 12.sp)
@@ -309,19 +308,19 @@ internal fun AdminAnnouncements(modifier: Modifier) {
                         OutlinedTextField(mStart, { mStart = it; refill() }, label = { Text("Từ (dd/MM/yyyy HH:mm, trống = ngay)") }, singleLine = true, isError = mStart.isNotBlank() && vnToIso(mStart) == null, modifier = Modifier.fillMaxWidth())
                         if (mStart.isBlank()) Text("Bỏ trống giờ bắt đầu = bảo trì ngay khi lưu.", color = Poko.brandDeep, fontSize = 12.sp) else TextButton({ mStart = ""; refill() }) { Text("Bắt đầu ngay") }
                         OutlinedTextField(mEnd, { mEnd = it; refill() }, label = { Text("Đến") }, singleLine = true, isError = vnToIso(mEnd) == null, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(mMsg, { mMsg = it.take(200) }, placeholder = { Text("Lời nhắn thêm trên màn hình bảo trì (không bắt buộc), vd: Nâng cấp máy chủ cho kỳ thi JLPT") }, modifier = Modifier.fillMaxWidth())
+                        WebField(mMsg, { mMsg = it.take(200) }, "Lời nhắn thêm trên màn hình bảo trì (không bắt buộc), vd: Nâng cấp máy chủ cho kỳ thi JLPT", fontSize = 14)
                         Text("Hết giờ app tự mở lại, bài tự ghi \"(Đã xong)\". Xoá bài này là huỷ luôn lịch bảo trì. Lịch bảo trì cũ (nếu có) sẽ bị thay.", color = Poko.muted, fontSize = 12.sp)
                     }
                 }
                 if (t?.str("challenge") == "true" && freq == "none") {
                     Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(chal, { chal = it; refill() }); Text("Tạo thử thách thật (học viên thấy tiến độ ở trang chủ, hoàn thành nhận khung + huy hiệu)", fontSize = 13.sp) }
                     if (chal) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { METRICS.forEach { mm -> FilterChip(cMetric == mm[0], { cMetric = mm[0] as String; cGoal = mm[3].toString(); refill() }, { Text(mm[1] as String) }) } }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { METRICS.forEach { mm -> WebChip(cMetric == mm[0], mm[1] as String) { cMetric = mm[0] as String; cGoal = mm[3].toString(); refill() } } }
                         val mx = METRICS.first { it[0] == cMetric }
                         OutlinedTextField(cGoal, { cGoal = it.filter(Char::isDigit); refill() }, label = { Text("Mục tiêu (${mx[2]}, tối đa ${mx[4]})") }, singleLine = true, keyboardOptions = num, isError = cGoalN < 1 || cGoalN > (mx[4] as Int), modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(cStart, { cStart = it; refill() }, label = { Text("Từ (dd/MM/yyyy HH:mm, trống = ngay)") }, singleLine = true, isError = cStart.isNotBlank() && vnToIso(cStart) == null, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(cEnd, { cEnd = it; refill() }, label = { Text("Đến") }, singleLine = true, isError = vnToIso(cEnd) == null, modifier = Modifier.fillMaxWidth())
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { CHALLENGE_FRAMES.forEach { (id, l) -> FilterChip(cFrame == id, { cFrame = id; refill() }, { Text(l) }) } }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { CHALLENGE_FRAMES.forEach { (id, l) -> WebChip(cFrame == id, l) { cFrame = id; refill() } } }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(cEmoji, { cEmoji = it.take(4) }, label = { Text("Biểu tượng") }, singleLine = true, modifier = Modifier.weight(0.3f))
                             OutlinedTextField(cTitle, { cTitle = it.take(60) }, label = { Text("Tên thử thách") }, placeholder = { Text(goalText(cMetric, cGoalN).replaceFirstChar { it.uppercase() }) }, singleLine = true, modifier = Modifier.weight(0.7f))
@@ -395,7 +394,7 @@ internal fun AdminAnnouncements(modifier: Modifier) {
                             REACTION_EMOJI.mapNotNull { (k, e) -> a["reactions"].obj().int(k)?.takeIf { it > 0 }?.let { "$e $it" } }.joinToString(" ") + " · ${a.int("commentCount") ?: 0} bình luận", fontSize = 11.sp, color = Poko.muted)
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     TextButton({ reset(); d = draftOf(a) }) { Text("Sửa") }
                     TextButton({ save(draftOf(a).copy(pinned = a.str("pinned") != "true"), confirm = false) }, enabled = !busy) { Text(if (a.str("pinned") == "true") "Bỏ ghim" else "Ghim") }
                     TextButton({ openComments = if (openComments == id) null else id }) { Text("Bình luận (${a.int("commentCount") ?: 0})") }
@@ -442,7 +441,7 @@ private fun Comments(id: String, onChanged: () -> Unit) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(reply, { reply = it.take(500) }, placeholder = { Text("Trả lời với tư cách admin…") }, modifier = Modifier.weight(1f))
+            WebField(reply, { reply = it.take(500) }, "Trả lời với tư cách admin…", Modifier.weight(1f), fontSize = 14)
             TextButton({ go("/api/announcements/${enc(id)}/comments", obj("text" to reply.trim())); reply = "" }, enabled = reply.isNotBlank()) { Text("Gửi") }
         }
     }
@@ -473,10 +472,10 @@ private fun DailyPosts(topics: List<JsonObject>, onPosted: () -> Unit) {
         Text("Bài tự đăng không ghim, không bật cửa sổ, không gửi mail.", color = Poko.muted, fontSize = 12.sp)
         Text("Số bài mỗi ngày", fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            (1..5).forEach { n -> FilterChip(hours.size == n, {
+            (1..5).forEach { n -> WebChip(hours.size == n, "$n") {
                 val h = hours.toMutableList(); val spare = listOf(8, 12, 19, 21, 10, 15, 17).filter { it !in h }.toMutableList()
                 while (h.size < n) h.add(spare.removeFirstOrNull() ?: 0); save(withHours(h.take(n)))
-            }, { Text("$n") }) }
+            } }
         }
         hours.forEachIndexed { i, h -> NumPick("Giờ đăng bài ${i + 1} (giờ VN)", h) { v -> if (hours.withIndex().any { (j, x) -> j != i && x == v }) toast("Giờ này đã có bài khác") else save(withHours(hours.mapIndexed { j, x -> if (j == i) v.coerceIn(0, 23) else x })) } }
         Text("Chủ đề (xoay vòng mỗi ngày)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
