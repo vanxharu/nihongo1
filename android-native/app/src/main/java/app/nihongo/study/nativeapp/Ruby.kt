@@ -63,6 +63,8 @@ fun RubyText(
     insertAt: Int = -1,
     insert: (@Composable () -> Unit)? = null,
     center: Boolean = false,
+    /** Keep the furigana row even with no reading here, so pieces side by side (Xếp câu) stay the same height. */
+    reserveRuby: Boolean = false,
 ) {
     val cells = remember(parts, insertAt) {
         var o = 0
@@ -76,7 +78,7 @@ fun RubyText(
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = size * 1.25f)
     val top = TextStyle(fontSize = size * 0.45f, color = rubyColor, localeList = JaLocale, lineHeight = size * 0.5f)
     // Lines without any reading take no room for furigana.
-    val showRuby = furigana && cells.any { it.reading != null }
+    val showRuby = furigana && (reserveRuby || cells.any { it.reading != null })
     FlowRow(modifier, horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start) {
         // Karaoke (web KaraokeCaption, estimated timing): each cell weighs its reading's length and fills character by character, like the web's --karaoke-fill.
         val weights = cells.map { maxOf(1, (it.reading ?: it.base).length) }
