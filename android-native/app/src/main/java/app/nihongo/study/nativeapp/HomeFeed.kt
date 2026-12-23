@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -256,7 +255,7 @@ internal fun AnnouncementPost(a: JsonObject, commentsEnabled: Boolean, open: (St
 
 /** Comments, replies one level under their root, and the box to write one. */
 @Composable
-private fun Comments(a: JsonObject, enabled: Boolean, focusComment: String?, onFocused: () -> Unit, onCount: (Int) -> Unit) {
+internal fun Comments(a: JsonObject, enabled: Boolean, focusComment: String?, onFocused: () -> Unit, onCount: (Int) -> Unit) {
     val api = LocalApi.current
     val profile = LocalProfile.current
     val toast = rememberToast()
@@ -321,19 +320,27 @@ private fun Comments(a: JsonObject, enabled: Boolean, focusComment: String?, onF
                     Text("Huỷ", color = SOFT, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { replyTo = null })
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(text, { if (it.length <= 500) text = it }, Modifier.weight(1f), placeholder = { Text(if (replyTo != null) "Viết câu trả lời…" else "Viết bình luận…") },
-                    maxLines = 4, shape = RoundedCornerShape(16.dp))
-                TextButton(enabled = text.isNotBlank() && !sending, onClick = {
-                    sending = true
-                    scope.launch {
-                        val body = buildJsonObject { put("text", text.trim()); replyTo?.let { put("replyTo", it.str("id")) } }.toString()
-                        runCatching { Json.parseToJsonElement(api.post("/api/announcements/$id/comments", body)).obj()?.get("comment").obj()!! }
-                            .onSuccess { c -> text = ""; replyTo = null; comments = comments.orEmpty() + c; onCount(count + 1) }
-                            .onFailure { toast(it.friendly("Không gửi được bình luận.")) }
-                        sending = false
-                    }
-                }) { Text("Gửi", color = RED, fontWeight = FontWeight.Bold) }
+            // web AnnouncementPost: a rounded #eef0fa box with the textarea and a red send icon inside it.
+            val canSend = text.isNotBlank() && !sending
+            val send = {
+                sending = true
+                scope.launch {
+                    val body = buildJsonObject { put("text", text.trim()); replyTo?.let { put("replyTo", it.str("id")) } }.toString()
+                    runCatching { Json.parseToJsonElement(api.post("/api/announcements/$id/comments", body)).obj()?.get("comment").obj()!! }
+                        .onSuccess { c -> text = ""; replyTo = null; comments = comments.orEmpty() + c; onCount(count + 1) }
+                        .onFailure { toast(it.friendly("Không gửi được bình luận.")) }
+                    sending = false
+                }
+            }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFEEF0FA)).padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                    if (text.isEmpty()) Text(if (replyTo != null) "Viết câu trả lời…" else "Viết bình luận…", color = Color(0xFF8A8FA8), fontSize = 14.sp)
+                    androidx.compose.foundation.text.BasicTextField(text, { if (it.length <= 500) text = it }, Modifier.fillMaxWidth(), maxLines = 5,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFF262A4F), fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(RED))
+                }
+                Text("➤", color = if (canSend) RED else Color(0xFFCBD5E1), fontSize = 18.sp, modifier = Modifier.clip(CircleShape)
+                    .clickable(enabled = canSend, role = androidx.compose.ui.semantics.Role.Button) { send() }.a11y("Gửi bình luận").padding(8.dp))
             }
         }
     }

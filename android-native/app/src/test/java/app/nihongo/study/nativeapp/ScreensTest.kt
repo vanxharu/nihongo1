@@ -315,6 +315,10 @@ class ScreensTest {
         paparazzi.snapshot { App { androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) { AccountScreen(Modifier) } } }
     }
 
+    @Test fun feedComments() {
+        val post = Json.parseToJsonElement("""{"id":"a","title":"Ra mắt","body":"","createdAt":0,"commentCount":0}""").jsonObject
+        paparazzi.snapshot { App { Comments(post, true, null, {}) {} } }
+    }
     @Test fun password() = paparazzi.snapshot { App { PasswordScreen(Modifier) } }
     @Test fun resetConfirm() = paparazzi.snapshot { App { ConfirmModal("Xoá tiến độ?", {}, {}, "Đặt lại toàn bộ tiến độ?", "Xác nhận đặt lại", "Hủy bỏ", typeToConfirm = "DAT LAI") } }
 
