@@ -29,6 +29,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -87,11 +89,6 @@ internal fun srsId(id: String) = if (id.startsWith("kj_")) id.replace(Regex("_w\
 internal val TANGO_LEVELS = listOf("N5", "N4", "N3")
 
 /** Practice modes, named and grouped like the web's Từ vựng page. */
-private val TANGO_MODES = listOf(
-    "flashcard" to "Lật thẻ", "quiz" to "Trắc nghiệm", "dokkai" to "Đọc hiểu",
-    "cram" to "Gõ cách đọc", "write" to "Viết Hán", "conjugate" to "Chia từ", "sentence" to "Điền từ", "build" to "Ghép câu", "list" to "Danh sách",
-)
-
 /** Per-mode display settings (web: VOCAB_MODE_DEFAULTS): hide what gives the answer away, show what helps. */
 class ModeSettings(private val prefs: android.content.SharedPreferences, private val mode: String) {
     // web VOCAB_MODE_DEFAULTS (app "build" is the web's "shadowing" mode, Ghép câu).
@@ -193,11 +190,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
             }
         } else if (review) Text("Ôn tập các từ $level đến hạn theo lịch SRS · ${reviewDeck.size} từ", color = Poko.muted, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 16.dp))
-        val modes = TANGO_MODES.filter { it.first != (if (key == "kanji") "conjugate" else "write") }
-        // Start scrolled so the chosen mode is in view (a saved later mode would be off-screen otherwise).
-        LazyRow(state = rememberLazyListState(maxOf(0, modes.indexOfFirst { it.first == mode } - 1)), contentPadding = PaddingValues(12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(modes) { (id, label) -> TangoChip(mode == id, label) { mode = id; startAt = 0; session++; savePos(level, id, null) } }
-        }
+        TangoModeBar(key == "kanji", mode, Modifier.padding(horizontal = 12.dp)) { id -> mode = id; startAt = 0; session++; savePos(level, id, null) }
         if (deck.isEmpty()) {
             Text(if (review) "Không còn từ nào đến hạn ôn. Giỏi lắm!" else "Đang tải từ vựng…", color = Poko.muted, modifier = Modifier.padding(24.dp))
             return@Column
@@ -782,6 +775,60 @@ private fun BuildSentence(w: Word, speech: Speech, onResult: (Boolean) -> Unit, 
             Text(if (ok) "✓ Tuyệt vời! +25 EXP" else "✗ Chưa đúng", color = if (ok) Color(0xFF0F9F8F) else Poko.error, fontWeight = FontWeight.Bold)
             if (!ok) RubyText(w.exampleRuby, size = 17.sp)
             Button(next, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Câu tiếp ›") }
+        }
+    }
+}
+
+private class ModeTab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Color, val modes: List<Pair<String, String>>)
+
+/** web VocabularyPractice .vp-modes: one dark tab bar (7 tabs for words, 5 groups for kanji with a row of small pills when a group has 2 modes).
+ *  Android: "Danh sách" is one more tab, because the web shows the word list below the practice on the same long page. */
+@Composable
+private fun TangoModeBar(kanji: Boolean, mode: String, modifier: Modifier, onMode: (String) -> Unit) {
+    val blue = Color(0xFF2563EB)
+    val tabs = if (kanji) listOf(
+        ModeTab("Lật thẻ", Lucide.BookOpen, blue, listOf("flashcard" to "Lật thẻ")),
+        ModeTab("Trắc nghiệm", Lucide.Layers, blue, listOf("quiz" to "Trắc nghiệm", "dokkai" to "Đọc hiểu")),
+        ModeTab("Luyện gõ", Lucide.TrendingUp, blue, listOf("cram" to "Gõ cách đọc", "write" to "Viết Hán")),
+        ModeTab("Luyện câu", Lucide.PenLine, blue, listOf("sentence" to "Điền từ", "build" to "Ghép câu")),
+        ModeTab("Danh sách", Lucide.ListIcon, blue, listOf("list" to "Danh sách")),
+    ) else listOf(
+        ModeTab("Lật thẻ", Lucide.BookOpen, blue, listOf("flashcard" to "Lật thẻ")),
+        ModeTab("Trắc nghiệm", Lucide.Layers, Color(0xFF059669), listOf("quiz" to "Trắc nghiệm")),
+        ModeTab("Luyện gõ", Lucide.TrendingUp, Color(0xFFD97706), listOf("cram" to "Luyện gõ")),
+        ModeTab("Chia từ", Lucide.Layers, Color(0xFF7C3AED), listOf("conjugate" to "Chia từ")),
+        ModeTab("Điền từ", Lucide.PenLine, Color(0xFF0D9488), listOf("sentence" to "Điền từ")),
+        ModeTab("Đọc hiểu", Lucide.BookOpen, Color(0xFF9333EA), listOf("dokkai" to "Đọc hiểu")),
+        ModeTab("Ghép câu", Lucide.Music, Color(0xFFE11D48), listOf("build" to "Ghép câu")),
+        ModeTab("Danh sách", Lucide.ListIcon, Color(0xFF475569), listOf("list" to "Danh sách")),
+    )
+    val cur = tabs.firstOrNull { t -> t.modes.any { it.first == mode } } ?: tabs[0]
+    Column(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Android: on a narrow screen or with large text the tabs keep a readable width and the bar scrolls sideways.
+        val minTab = 52.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF151A2E)).border(1.dp, Color(0xFF2B3353), RoundedCornerShape(12.dp))) {
+        val fits = maxWidth / tabs.size >= minTab
+        Row(Modifier.fillMaxWidth().then(if (fits) Modifier else Modifier.horizontalScroll(rememberScrollState(maxOf(0, tabs.indexOf(cur) - 1) * 150))).padding(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            tabs.forEach { t ->
+                val on = t === cur
+                Column((if (fits) Modifier.weight(1f) else Modifier.width(minTab + 8.dp)).clip(RoundedCornerShape(8.dp)).background(if (on) t.color else Color.Transparent)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Tab) { if (!on) onMode(t.modes[0].first) }
+                    .semantics { selected = on }.padding(vertical = 6.dp, horizontal = 1.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    androidx.compose.material3.Icon(t.icon, null, tint = if (on) Color.White else Color(0xFF94A3B8), modifier = Modifier.size(14.dp))
+                    Text(t.label, color = if (on) Color.White else Color(0xFF94A3B8), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+        }
+        }
+        if (cur.modes.size > 1) Row(Modifier.fillMaxWidth().semantics { contentDescription = "Kiểu luyện" }, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+            cur.modes.forEach { (id, label) ->
+                val on = mode == id
+                Text(label, color = if (on) Color.White else Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(CircleShape).background(if (on) Color(0xFF2563EB) else Color.Transparent).border(1.dp, if (on) Color(0xFF60A5FA) else Color(0xFF2B3353), CircleShape)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { onMode(id) }.semantics { selected = on }.padding(12.dp, 4.dp))
+            }
         }
     }
 }
