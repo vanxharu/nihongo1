@@ -29,6 +29,8 @@ Chi tiết từng mục chức năng: xem thêm `PROGRESS.md`.
 | Bo góc thẻ | 14–24px | | 14–24dp | Đủ |
 | Đổ bóng --ui-shadow | 0 8px 30px rất nhạt | | không đổ bóng, có viền --ui-line | Khác: bóng 4% gần như không thấy trên điện thoại; Compose shadow tốn vẽ lại |
 
+- Màu thật của web: web luôn bật giao diện (html[data-theme]); brandUtilities.css, brandTheme.css và aiChat.css tô lại các lớp Tailwind gốc bằng màu giao diện (!important, chỉ trong #app-root-container). App theo màu sau khi tô lại: Tango (thanh chế độ, tuỳ chọn, thẻ danh sách), Chi tiết Kanji, Liên kết từ (thanh; bản đồ mở ngoài khung nên giữ màu gốc), Soạn phụ đề, Chat AI, Chat với admin, Luyện viết, Đề thi (lịch sử, bài nghe, ô số đáp án), Trang chủ (Tuần này, Lịch sử, Từ của ngày, Ôn hôm nay), Ngữ pháp, Chia từ, trợ giúp bài đọc. Màu đặt bằng style nội tuyến (web không tô lại) giữ nguyên.
+
 ## 2. Màn hình và chức năng
 
 | Màn hình (web) | File web | File Android | Trạng thái |
