@@ -17,10 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -114,7 +110,7 @@ private fun PlayGame(id: String, data: GameData, level: String, onEnd: (Int) -> 
 
 @Composable
 internal fun GameChip(selected: Boolean, label: String, onClick: () -> Unit) =
-    FilterChip(selected, onClick, { Text(label) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+    WebChip(selected, label, onClick)
 
 @Composable
 private fun GameBadge(g: Game, size: Int) = Box(Modifier.size(size.dp).background(g.color, RoundedCornerShape((size / 3.5f).dp)), contentAlignment = Alignment.Center) {
@@ -123,9 +119,7 @@ private fun GameBadge(g: Game, size: Int) = Box(Modifier.size(size.dp).backgroun
 
 @Composable
 internal fun GameButton(label: String, color: Color = Poko.ink, enabled: Boolean = true, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) =
-    Button(onClick, modifier.heightIn(min = 50.dp), enabled = enabled, shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = color)) {
-        Text(label, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-    }
+    WebButton(label, modifier.heightIn(min = 50.dp), enabled = enabled, bg = color, fg = if (color == Poko.ink) Poko.cream else Color.White, onClick = onClick)
 
 /** Rules → the game → result with best score and EXP (given once, when the round ends). */
 @Composable
