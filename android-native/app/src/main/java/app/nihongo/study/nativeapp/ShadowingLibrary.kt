@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -186,8 +185,7 @@ internal fun ShadowingLibrary(videos: List<JsonObject>, personal: List<JsonObjec
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Poko.line))
-                OutlinedTextField(query, { query = it }, placeholder = { Text("Tìm bài nghe…", fontSize = 13.sp) }, singleLine = true, leadingIcon = { Text("🔍") },
-                    shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).semantics { contentDescription = "Tìm bài nghe" })
+                WebSearch(query, { query = it }, "Tìm bài nghe…", Modifier.padding(top = 8.dp))
             }
         }
         if (tab != "personal" && levels.size > 1) item {
@@ -203,8 +201,7 @@ internal fun ShadowingLibrary(videos: List<JsonObject>, personal: List<JsonObjec
             item {
                 Text("Video của tôi", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("Dán link YouTube để luyện nghe hoặc soạn phụ đề của riêng bạn.", color = Poko.muted, fontSize = 12.sp)
-                OutlinedTextField(url, { url = it; urlError = null }, label = { Text("Đường dẫn video YouTube") }, placeholder = { Text("Dán link YouTube hoặc ID video…") },
-                    singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                WebField(url, { url = it; urlError = null }, "Dán link YouTube hoặc ID video…", Modifier.padding(top = 8.dp), fontSize = 14)
                 Act("🔗 Mở video", true, url.isNotBlank(), Modifier.padding(top = 8.dp)) { urlError = onUrl(url) }
                 urlError?.let { Text(it, color = Poko.error, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
             }
