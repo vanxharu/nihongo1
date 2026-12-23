@@ -193,6 +193,12 @@ class ScreensTest {
         paparazzi.snapshot { App { Card { GradeView(g, "友達に約束があります。", true) } } }
     }
 
+    @Test fun dictationList() {
+        val lessons = parseDictation(json("data/dictation.json"))
+        val done = Json.parseToJsonElement("""{"${lessons[1].id}":{"best":86,"ratio":0.8}}""").jsonObject
+        paparazzi.snapshot { App { DictationList(lessons, Modifier, "N4", done, {}) {} } }
+    }
+
     @Test fun dictation() {
         val lesson = parseDictation(json("data/dictation.json")).first()
         paparazzi.snapshot { App { DictationLesson(lesson, Modifier, { _, _ -> }, {}) } }
