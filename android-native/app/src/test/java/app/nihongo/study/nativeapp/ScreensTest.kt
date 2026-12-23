@@ -226,6 +226,12 @@ class ScreensTest {
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     @Test fun badgeGlyphs() = paparazzi.snapshot { PokoTheme { androidx.compose.foundation.layout.FlowRow {
         listOf("days", "streak", "vocab", "kanji", "grammar", "tests", "perfect", "roadmap", "notebook", "xp").forEachIndexed { i, m -> BadgeEmblem(i * 10 + 9, m, 100, true, 120.dp) } } } }
+    @Test fun kanjiDetail() {
+        val t = KanjiLocal.parse(java.io.File("src/main/assets/data/kanji-local.json").readText())
+        val all = listOf(Word("a", "会う", "あう", "gặp", "N5", "", "", emptyList(), emptyList(), null), Word("b", "会話", "かいわ", "hội thoại", "N4", "", "", emptyList(), emptyList(), null),
+            Word("c", "会議", "かいぎ", "cuộc họp", "N3", "", "", emptyList(), emptyList(), null), Word("d", "会社", "かいしゃ", "công ty", "N2", "", "", emptyList(), emptyList(), null))
+        paparazzi.snapshot { App { KanjiDetailCard("会", KanjiLocal.get(t, "会"), KanjiLocal.family(all, "会"), {}, {}) {} } }
+    }
     @Test fun reading() {
         val e = json("data/reading.json").jsonArray.first() as JsonObject
         paparazzi.snapshot { App { ReadingTest(e, Modifier) {} } }

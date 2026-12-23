@@ -210,7 +210,12 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
         }
         key(session, mode) {
             when (mode) {
-                "list" -> WordList(deck, status, Modifier.weight(1f)) { startAt = it; mode = "flashcard"; session++ }
+                "list" -> WordList(deck, status, Modifier.weight(1f), all, jump = { w ->
+                    // web jumpToVocabularyById: a word of this lesson opens at once; one of another lesson opens that lesson.
+                    if (w in deck) startAt = deck.indexOf(w)
+                    else { level = w.level.takeIf { it in levels } ?: level; lessonId = w.lessonId; review = false; startAt = all.filter { it.lessonId == w.lessonId }.indexOf(w).coerceAtLeast(0) }
+                    mode = "flashcard"; session++
+                }) { startAt = it; mode = "flashcard"; session++ }
                 "conjugate" -> ConjugateMode(if (review) emptyList() else parseVerbs(verbs?.get(lesson?.id)), Modifier.weight(1f))
                 else -> Practice(mode, if (mode == "flashcard" || expand.isEmpty()) deck else remember(deck) { deck.flatMap { expand[it.id] ?: listOf(it) } },
                     startAt, deckName, onFinished, speech, prefs, Modifier.weight(1f))
@@ -251,8 +256,9 @@ private fun LessonPicker(lessons: List<TangoLesson>, all: List<Word>, status: Js
 }
 
 @Composable
-private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, onOpen: (Int) -> Unit) {
-    val go = LocalGo.current
+private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, all: List<Word>, jump: (Word) -> Unit, onOpen: (Int) -> Unit) {
+    var kanji by remember { mutableStateOf<String?>(null) }
+    kanji?.let { KanjiDetailDialog(it, all, { kanji = null }, jump) }
     var q by rememberSaveable { mutableStateOf("") }
     val k = q.trim().lowercase()
     val shown = items.withIndex().filter { k.isEmpty() || k in it.value.searchKey }
@@ -276,7 +282,7 @@ private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, 
                     }
                 }
                 // web VocabListItemCard: the word's links to kanji, grammar, reading and dictation lessons.
-                WordLinksBar(w) { go("/kanji") }
+                WordLinksBar(w) { kanji = it }
                 }
             }
         }
