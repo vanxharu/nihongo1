@@ -44,8 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
@@ -187,12 +185,11 @@ private fun MarkButtons(w: Word, pager: androidx.compose.foundation.pager.PagerS
     val st = profile.map("vocabStatus")[w.id]
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 8.dp)) {
         listOf(false to "Chưa thuộc", true to "Đã thuộc").forEach { (known, label) ->
-            Button(onClick = {
+            WebButton(label, bg = if (known) Poko.success else Poko.brand) {
                 profile.setStatus("vocabStatus", w.id, Srs.review(st as? JsonObject, known))
                 profile.earnXp(if (known) 10 else 2)
                 scope.launch { pager.animateScrollToPage(minOf(pager.currentPage + 1, pager.pageCount - 1)) }
-            }, colors = ButtonDefaults.buttonColors(containerColor = if (known) Poko.success else Poko.brand),
-                shape = RoundedCornerShape(14.dp)) { Text(label) }
+            }
         }
     }
     if (st != null) TextButton(onClick = {
