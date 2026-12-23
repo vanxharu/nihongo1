@@ -240,7 +240,8 @@ fun ExamScreen(modifier: Modifier) {
                         decorationBox = { inner -> Box { if (query.isEmpty()) Text("Tìm đề theo tên, năm, kỳ thi…", fontSize = 14.sp, color = Poko.muted); inner() } })
                     if (query.isNotEmpty()) Text("✕", color = Poko.muted, modifier = Modifier.clip(CircleShape).clickable { query = "" }.semantics { contentDescription = "Xóa tìm kiếm" }.padding(6.dp))
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Trình độ" }) {
+                val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+                LazyRow(state = rowState, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fadeEdges(rowState, Poko.cream).semantics { contentDescription = "Trình độ" }) {
                     items(listOf("ALL", "N5", "N4", "N3", "N2", "N1")) { l -> StudyChip(if (l == "ALL") "Mọi cấp" else l, level == l) { level = l } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Loại đề" }) {

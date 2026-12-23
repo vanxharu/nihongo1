@@ -195,7 +195,8 @@ internal fun Achievements(items: List<JsonObject>, metrics: Map<String, Int>, un
             }
         }
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { contentDescription = "Nhóm thành tựu" }) {
+            val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+            LazyRow(state = rowState, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fadeEdges(rowState, Poko.cream).semantics { contentDescription = "Nhóm thành tựu" }) {
                 items(CATEGORIES) { (k, label) ->
                     val n = if (k == "all") 100 else items.count { it.str("category") == k }
                     WebChip(category == k, "$label · $n") { category = k }
