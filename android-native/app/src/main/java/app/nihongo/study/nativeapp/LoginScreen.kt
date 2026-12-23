@@ -1,9 +1,11 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -78,10 +80,11 @@ fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(16.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Web AuthModal order: logo, tabs, Google, "hoặc dùng email", labelled fields, ink button.
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Poko.card).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Web: the dialog is at most 400px wide.
+        Column(Modifier.widthIn(max = 400.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Poko.card).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.poko_logo), "Poko", Modifier.size(52.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Text("PokoNihongo", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Poko.ink)
@@ -116,7 +119,7 @@ fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
                 Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.ink, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
                 OutlinedTextField(value, onChange, placeholder = { Text(placeholder, color = Poko.muted) }, singleLine = true,
                     visualTransformation = if (password && !show) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-                    trailingIcon = if (password) ({ androidx.compose.material3.TextButton({ show = !show }) { Text(if (show) "Ẩn" else "Hiện", color = Poko.muted, fontSize = 12.sp) } }) else null,
+                    trailingIcon = if (password) ({ PasswordEye(show) { show = !show } }) else null,
                     supportingText = hint?.let { { Text(it) } },
                     keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = if (last) ImeAction.Done else ImeAction.Next),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }),
@@ -142,4 +145,28 @@ fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
         }
     }
 }
+}
+
+
+/** Web AuthModal .u062-eye: an eye that half-closes and gets a slash while the password is hidden (authFx.css). */
+@Composable
+private fun PasswordEye(show: Boolean, toggle: () -> Unit) {
+    val open by androidx.compose.animation.core.animateFloatAsState(if (show) 1f else 0f, label = "eye")
+    val lid = remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z").toPath() }
+    val ink = Poko.muted
+    androidx.compose.foundation.layout.Box(Modifier.padding(end = 4.dp).size(44.dp).clip(RoundedCornerShape(12.dp))
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = toggle).a11y(if (show) "Ẩn mật khẩu" else "Hiện mật khẩu"), Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
+            val k = size.width / 24f
+            val line = androidx.compose.ui.graphics.drawscope.Stroke(1.9f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+            scale(k, k, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+                scale(1f, 0.5f + 0.5f * open, pivot = androidx.compose.ui.geometry.Offset(12f, 12f)) {
+                    drawPath(lid, ink, style = line); drawCircle(ink, 3f, androidx.compose.ui.geometry.Offset(12f, 12f), style = line)
+                }
+                // The slash draws in from the top-left as the eye closes.
+                val t = 1f - open
+                if (t > 0f) drawLine(ink, androidx.compose.ui.geometry.Offset(4f, 4f), androidx.compose.ui.geometry.Offset(4f + 16f * t, 4f + 16f * t), 1.9f, androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
+    }
 }
