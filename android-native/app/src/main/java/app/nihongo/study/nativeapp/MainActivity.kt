@@ -133,6 +133,8 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
             if (consumed.y < -1f) chatTucked.value = true else if (consumed.y > 1f) chatTucked.value = false
             return androidx.compose.ui.geometry.Offset.Zero
         } } }
+    // A new page starts with the bubble in view, even if it can't scroll.
+    androidx.compose.runtime.LaunchedEffect(section, tab) { chatTucked.value = false }
     if (maint != null && Maint.state(maint, maintNow) == "active" && !admin && profile.user.str("uid").isNotEmpty()) { MaintenanceScreen(maint, maintNow, reloadMaint); return@Box }
     Scaffold(
         modifier = Modifier.nestedScroll(chatTuck),
