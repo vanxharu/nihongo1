@@ -19,7 +19,7 @@ class ShadowingCaptionsTest {
     }
 
     @Test fun alignmentMatchesWeb() {
-        val e = Json.parseToJsonElement(File("../../public/shadowing-alignments/I3kvL128MIQ.json").readText())
+        val e = Json.parseToJsonElement(File("src/test/resources/alignment-I3kvL128MIQ.json").readText())
         assertEquals((fx["aligned"] as JsonPrimitive).content.toInt(), ShadowingCaptions.alignment(e, "I3kvL128MIQ")?.size)
         assertEquals(null, ShadowingCaptions.alignment(e, "other"))
     }

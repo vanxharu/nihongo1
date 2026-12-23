@@ -441,7 +441,7 @@ class ExamPrintTest {
 
 class KaraokeTimingTest {
     @org.junit.Test fun measuredTimingsFromTheWebCaptionFile() {
-        val cues = parseCues(kotlinx.serialization.json.Json.parseToJsonElement(java.io.File("../../public/shadowing-captions/7vv2YNmlROc.json").readText()))
+        val cues = parseCues(kotlinx.serialization.json.Json.parseToJsonElement(java.io.File("src/test/resources/captions-7vv2YNmlROc.json").readText()))
         val c = cues.first { it.text == "これからN4の聴解試験を始めます。" }
         org.junit.Assert.assertTrue(c.timings.isNotEmpty())
         // Same per-character fill (percent) as the web's karaokeVisualFill at these times.
