@@ -63,14 +63,35 @@ import kotlinx.serialization.json.doubleOrNull
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.heightIn
 
-data class Cue(val text: String, val start: Double, val end: Double, val translation: String, val parts: List<Ruby>)
+/** A measured word of a caption (web ShadowingTextTiming). */
+data class WordTiming(val textStart: Int, val textEnd: Int, val start: Double, val end: Double)
+data class Cue(val text: String, val start: Double, val end: Double, val translation: String, val parts: List<Ruby>, val timings: List<WordTiming> = emptyList()) {
+    /** web shadowingTextFill: characters whose word has started by [time]. */
+    fun spokenAt(time: Double): Int? = if (timings.isEmpty()) null else timings.filter { time >= it.start }.maxOfOrNull { it.textEnd } ?: 0
+}
+
+/** web validShadowingTimings: in order, inside the cue, and together spelling the whole line; otherwise the line falls back to estimated timing. */
+internal fun parseTimings(text: String, start: Double, end: Double, e: JsonElement?): List<WordTiming> {
+    val raw = e.arr().map { it.obj() ?: return emptyList() }
+    if (raw.isEmpty()) return emptyList()
+    var prevOffset = 0; var prevTime = start
+    val out = raw.map { t ->
+        val s = t.int("textStart"); val en = t.int("textEnd")
+        val ts = (t["start"] as? JsonPrimitive)?.doubleOrNull; val te = (t["end"] as? JsonPrimitive)?.doubleOrNull
+        if (s == null || en == null || ts == null || te == null || s < prevOffset || en <= s || en > text.length || text.substring(s, en) != t.str("text") ||
+            ts < prevTime || te < ts || te > end + 0.001) return emptyList()
+        prevOffset = en; prevTime = te
+        WordTiming(s, en, ts, te)
+    }
+    return if (text.filterNot(Char::isWhitespace) == raw.joinToString("") { it.str("text") }.filterNot(Char::isWhitespace)) out else emptyList()
+}
 
 /** Sentence captions as the site stores them (/api/shadowing/video or /shadowing-captions/<id>.json). */
 internal fun parseCues(e: JsonElement?): List<Cue> = e.obj()?.get("cues").arr().mapNotNull { it.obj() }.mapNotNull { c ->
     val start = (c["start"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
     val end = (c["end"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
     val text = c.str("text")
-    Cue(text, start, end, c.str("translation"), readingParts(text, c["readings"].arr().mapNotNull { it.obj() }))
+    Cue(text, start, end, c.str("translation"), readingParts(text, c["readings"].arr().mapNotNull { it.obj() }), parseTimings(text, start, end, c["timings"]))
 }.sortedBy { it.start }
 
 /** Furigana from [{word, reading, offset}]: each word placed at its offset (or its first unused place). */
@@ -259,7 +280,8 @@ internal fun CueList(cues: List<Cue>?, time: Double, title: String, modifier: Mo
                         // Web: tapping the playing line opens its meaning and analysis; other lines jump there.
                         .clickable { if (on && onInsight != null) onInsight(c) else onSeek(c) }.padding(12.dp)) {
                         RubyText(c.parts, size = if (on) 20.sp else 16.sp, bold = on, furigana = furi,
-                            progress = if (on && c.end > c.start) ((time - c.start) / (c.end - c.start)).toFloat().coerceIn(0f, 1f) else null)
+                            progress = if (on && c.end > c.start) ((time - c.start) / (c.end - c.start)).toFloat().coerceIn(0f, 1f) else null,
+                            spoken = if (on) c.spokenAt(time) else null)
                         if (vi && c.translation.isNotEmpty()) Text(c.translation, color = Poko.muted, fontSize = 13.sp)
                         if (on) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                             Button({ onRepeat(c) }, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("🔁 Nghe lại câu") }

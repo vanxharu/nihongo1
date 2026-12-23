@@ -438,3 +438,17 @@ class ExamPrintTest {
         org.junit.Assert.assertTrue(h.contains("Phiếu tô đáp án") && h.contains("<p>7:3</p>"))
     }
 }
+
+class KaraokeTimingTest {
+    @org.junit.Test fun measuredTimingsFromTheWebCaptionFile() {
+        val cues = parseCues(kotlinx.serialization.json.Json.parseToJsonElement(java.io.File("../../public/shadowing-captions/7vv2YNmlROc.json").readText()))
+        val c = cues.first { it.text == "これからN4の聴解試験を始めます。" }
+        org.junit.Assert.assertTrue(c.timings.isNotEmpty())
+        org.junit.Assert.assertEquals(0, c.spokenAt(4.0))
+        org.junit.Assert.assertEquals(2, c.spokenAt(5.0))   // これ
+        org.junit.Assert.assertEquals(4, c.spokenAt(5.2))   // これから
+        // A timing that does not spell the line is dropped (estimated karaoke instead).
+        val bad = kotlinx.serialization.json.Json.parseToJsonElement("""[{"text":"あ","textStart":0,"textEnd":1,"start":0,"end":0}]""")
+        org.junit.Assert.assertTrue(parseTimings("あい", 0.0, 1.0, bad).isEmpty())
+    }
+}

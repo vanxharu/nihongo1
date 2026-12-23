@@ -53,6 +53,8 @@ fun RubyText(
     furigana: Boolean = true,
     progress: Float? = null,
     litColor: Color = Poko.accent,
+    /** Measured karaoke: characters already sung, from the caption's word timings; wins over [progress]. */
+    spoken: Int? = null,
 ) {
     val cells = remember(parts) {
         parts.flatMap { p -> if (p.reading == null) cellsOf(p.base).map { Ruby(it, null) } else listOf(p) }
@@ -67,10 +69,12 @@ fun RubyText(
         val weights = cells.map { maxOf(1, (it.reading ?: it.base).length) }
         val total = weights.sum().toFloat()
         var acc = 0
+        var offset = 0
         for ((i, c) in cells.withIndex()) {
             val from = acc / total; acc += weights[i]
-            val lit = progress != null && progress >= acc / total
-            val current = progress != null && !lit && progress >= from
+            val at = offset; offset += c.base.length
+            val lit = if (spoken != null) offset <= spoken else progress != null && progress >= acc / total
+            val current = if (spoken != null) at < spoken && offset > spoken else progress != null && !lit && progress >= from
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = if (current) Modifier.offset(y = (-2).dp) else Modifier) {
                 if (showRuby) Text(c.reading ?: "", style = top, maxLines = 1)
                 Text(c.base, style = if (lit || current) base.copy(color = litColor) else base)
