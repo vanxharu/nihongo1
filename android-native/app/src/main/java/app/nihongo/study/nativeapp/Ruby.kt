@@ -80,7 +80,7 @@ fun RubyText(
         for ((i, c) in cells.withIndex()) {
             val from = acc / total; acc += weights[i]; val to = acc / total
             val at = offset; offset += c.base.length
-            if (insert != null && at == insertAt) Column(horizontalAlignment = Alignment.CenterHorizontally) { if (showRuby) Text("", style = top, maxLines = 1); insert() }
+            if (insert != null && at == insertAt) Column(horizontalAlignment = Alignment.CenterHorizontally) { if (showRuby) Text("\u3000", style = top, maxLines = 1); insert() }
             val chars = cellsOf(c.base)
             val fills: List<Float>? = when {
                 fill != null -> { var o = at; chars.map { ch -> fill(o).also { o += ch.length } } }
@@ -90,14 +90,15 @@ fun RubyText(
             val lit = fills != null && fills.all { it >= 1f }
             val current = fills != null && !lit && fills.first() > 0f
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = if (current) Modifier.offset(y = (-2).dp) else Modifier) {
-                if (showRuby) Text(c.reading ?: "", style = top, maxLines = 1)
+                // An empty line would use the Latin font's height, so kana cells sat higher than kanji with readings: pad with an ideographic space.
+                if (showRuby) Text(c.reading ?: "\u3000", style = top, maxLines = 1)
                 if (current) Row { chars.forEachIndexed { k, ch -> val f = fills!![k]
                     Text(ch, style = if (f >= 1f) base.copy(color = litColor) else if (f <= 0f) base
                         else base.copy(brush = Brush.horizontalGradient(0f to litColor, f to litColor, f to color, 1f to color))) } }
                 else Text(c.base, style = if (lit) base.copy(color = litColor) else base)
             }
         }
-        if (insert != null && insertAt >= offset) Column(horizontalAlignment = Alignment.CenterHorizontally) { if (showRuby) Text("", style = top, maxLines = 1); insert() }
+        if (insert != null && insertAt >= offset) Column(horizontalAlignment = Alignment.CenterHorizontally) { if (showRuby) Text("\u3000", style = top, maxLines = 1); insert() }
     }
 }
 
