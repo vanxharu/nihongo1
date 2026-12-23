@@ -3,7 +3,7 @@
 - Thời gian: 23/12 08:37 → 11:37 (giờ Việt Nam), 3 giờ, 8 vòng.
 - Nhánh: `android/web-parity`, tách lại từ main @ 30ad1bf4 (đợt 1 đã gộp). Không push, không phát hành. Mã lưu bằng git bundle: `/mnt/project-files/nihongo1/android-native/web-parity-2/web-parity-2.bundle` (các commit sau origin/main).
 - Chi tiết từng màn hình: WEB_PARITY.md. Nhật ký từng vòng: AUDIT_STATE.md.
-- Kiểm tra cuối đợt: KQ_BUILD
+- Kiểm tra cuối đợt (11:09, sau clean): assembleDebug, assembleRelease đạt; lintRelease 0 lỗi (52 cảnh báo); testReleaseUnitTest 229 test, 0 lỗi.
 
 ## Màn hình khớp web: 27 / 28
 - Khớp: Đăng nhập, Trang chủ, Ngữ pháp, Từ vựng, Kanji, Kính ngữ, Shadowing, Nghe chép, Luyện dịch, Đề thi JLPT, Đọc hiểu, Chat AI, Kaiwa, Sổ tay, Thành tích, Xếp hạng, Từ điển, Luyện viết, Sách, Cá nhân, Tài khoản, VIP / Nạp tiền, Giới thiệu, Cửa hàng, Bảo trì, Thông báo nổi cộng đồng, Chat với admin.
@@ -14,6 +14,7 @@
 - Việc còn lại từ đợt 1: In đề (đề, phiếu tô, đáp án) 041c75c4; giữ nút Thích để thả cảm xúc d53a3268; karaoke theo mốc đo từng từ 0ca7077e; huy hiệu vẽ ảnh thay emoji 80fdbef2; Soạn phụ đề Shadowing 3f994e3e và "Sửa phụ đề" của Quản trị 3e680d51; xem trước mail mẫu 7664b192; thông báo Bảo trì / Sự kiện bật được bảo trì hoặc tạo thử thách 8d98b01c.
 - Giờ làm đề theo chuẩn JLPT từng phần 425ab80b. Máy tính bảng, nút hiện mật khẩu 4195b2a9. Tên đọc cho TalkBack 6af72546, 374717d3.
 - Giao diện như web: Chi tiết Kanji 89601f17; thẻ danh sách từ b18bf130 và Kanji 9023bc96; chữ báo lỗi đăng nhập 25667742; Chat AI hiện chữ dần + nút Dừng a087e471; sân khấu karaoke 1f86134c; karaoke tô dần trong một chữ 7753f786; Nghe chép 807f4ac8; bộ lọc Đề thi e07ac853; thanh chế độ Từ vựng 71e8a7ec.
+- Từ vựng: Trắc nghiệm hiện đáp án ngay trong thẻ câu hỏi, lưới 2×2, 50/50 gạch mờ thay vì ẩn d4d8983a; Đọc hiểu theo khối dokkai của web ad4d5e4c.
 - Shadowing lấy phụ đề theo đúng thứ tự của web, mở được khi mất mạng 92988552. Trình phát báo lỗi như web b3e34cd7.
 - Màu thật của web (vòng 7–8): web luôn bật giao diện và tô lại các lớp màu Tailwind gốc bằng màu giao diện. App trước đây chép màu gốc nên lệch. Đã sửa ở Từ vựng, Chi tiết Kanji, Liên kết từ, Soạn phụ đề, Chat AI, Chat với admin, Luyện viết, Đề thi, Trang chủ, Ngữ pháp, Chia từ, Lưu vào Sổ tay, Từ điển, thông báo cộng đồng (6227e883 … d1528269).
 
@@ -31,7 +32,7 @@ Xem WEB_PARITY.md mục 4. Chính: không có phím tắt bàn phím; Soạn ph�
 
 ## Còn lại
 - P1: chưa xác nhận lỗi video Shadowing đã hết trên máy thật.
-- P2: còn nút và ô nhập kiểu Material ở một số màn (Quản trị, Sổ tay, Luyện dịch, Đọc hiểu, nút "Nghe từ / Nghe câu" ở Từ vựng). Một số màn có thể còn màu gốc chưa theo giao diện (Quản trị, giấy đề N4).
+- P2: còn nút và ô nhập kiểu Material ở một số màn (Quản trị, Sổ tay, Luyện dịch, Đọc hiểu bài dài, nút "Nghe từ / Nghe câu" ở Lật thẻ). Đọc hiểu Từ vựng chưa có furigana trong câu. Một số màn có thể còn màu gốc chưa theo giao diện (Quản trị, giấy đề N4).
 - P3: nút dấu nhấn âm và chấm tuỳ chọn Từ vựng dùng màu gần đúng (sky-400 thay sky-500).
 
 ## Chờ duyệt
