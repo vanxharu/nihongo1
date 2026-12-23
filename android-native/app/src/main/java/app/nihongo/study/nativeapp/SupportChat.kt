@@ -49,11 +49,14 @@ object Support {
     fun day(at: Long): String = java.text.SimpleDateFormat("dd/MM", java.util.Locale.US).apply { timeZone = vn }.format(java.util.Date(at))
 }
 
+// Web SupportChat as the site theme repaints it: panel / header / admin bubble → surface, bg-[#E89A3C] → primary + on-primary,
+// slate text → ink / muted. Not repainted, so kept: the orange border, the form strip #161B2E, slate-500 hints.
 private val SupOrange = Color(0xFFE89A3C)
-private val SupPanel = Color(0xFF121624)
-private val SupHead = Color(0xFF1B223C)
+private val SupPrimary get() = Poko.brand
+private val SupPanel get() = Poko.card
+private val SupHead get() = Poko.card
 private val SupForm = Color(0xFF161B2E)
-private val SupAdmin = Color(0xFF242E52)
+private val SupAdmin get() = Poko.card
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -112,16 +115,16 @@ fun BoxScope.SupportChat(hidden: Boolean, page: String) {
                 .clip(RoundedCornerShape(16.dp)).background(SupPanel).border(1.dp, SupOrange.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
         ) {
             Row(Modifier.fillMaxWidth().background(SupHead).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).clip(CircleShape).background(SupOrange), Alignment.Center) { Text("💬", fontSize = 16.sp) }
+                Box(Modifier.size(36.dp).clip(CircleShape).background(SupPrimary), Alignment.Center) { Text("💬", fontSize = 16.sp) }
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text("Chat với admin", color = Color(0xFFFEF3C7), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("Thường trả lời trong vài giờ", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    Text("Chat với admin", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Thường trả lời trong vài giờ", color = Poko.muted, fontSize = 11.sp)
                 }
-                Text("✕", color = Color(0xFF94A3B8), fontSize = 18.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { open = false }.padding(6.dp).a11y("Đóng chat"))
+                Text("✕", color = Poko.muted, fontSize = 18.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { open = false }.padding(6.dp).a11y("Đóng chat"))
             }
             if (uid.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), Alignment.Center) {
-                    Text("Đăng nhập để nhắn tin với admin. Câu trả lời sẽ hiện ngay trong cửa sổ này.", color = Color(0xFFCBD5E1), fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Text("Đăng nhập để nhắn tin với admin. Câu trả lời sẽ hiện ngay trong cửa sổ này.", color = Poko.ink, fontSize = 14.sp, textAlign = TextAlign.Center)
                 }
                 return@Column
             }
@@ -140,30 +143,30 @@ fun BoxScope.SupportChat(hidden: Boolean, page: String) {
                     }
                 }
             }
-            if (error.isNotEmpty()) Text(error, color = Color(0xFFFB7185), fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp))
+            if (error.isNotEmpty()) Text(error, color = Poko.error, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp))
             Row(Modifier.fillMaxWidth().background(SupForm).padding(12.dp), verticalAlignment = Alignment.Bottom) {
-                Box(Modifier.weight(1f).heightIn(min = 40.dp, max = 112.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF0D1624))
-                    .border(1.dp, Color(0xFF334155), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Box(Modifier.weight(1f).heightIn(min = 40.dp, max = 112.dp).clip(RoundedCornerShape(12.dp)).background(Poko.cream)
+                    .border(1.dp, Poko.line, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
                     if (text.isEmpty()) Text("Nhập tin nhắn…", color = Color(0xFF64748B), fontSize = 14.sp)
                     BasicTextField(text, { text = it.take(Support.MAX) }, Modifier.fillMaxWidth().a11y("Tin nhắn cho admin"),
-                        textStyle = TextStyle(color = Color(0xFFF1F5F9), fontSize = 14.sp), cursorBrush = SolidColor(SupOrange))
+                        textStyle = TextStyle(color = Poko.ink, fontSize = 14.sp), cursorBrush = SolidColor(SupOrange))
                 }
                 val can = text.isNotBlank() && !sending
-                Box(Modifier.padding(start = 8.dp).size(40.dp).clip(RoundedCornerShape(12.dp)).background(SupOrange.copy(alpha = if (can) 1f else 0.4f))
-                    .clickable(enabled = can) { send() }.a11y("Gửi"), Alignment.Center) { Text(if (sending) "…" else "➤", color = Color.White, fontSize = 16.sp) }
+                Box(Modifier.padding(start = 8.dp).size(40.dp).clip(RoundedCornerShape(12.dp)).background(SupPrimary.copy(alpha = if (can) 1f else 0.4f))
+                    .clickable(enabled = can) { send() }.a11y("Gửi"), Alignment.Center) { Text(if (sending) "…" else "➤", color = Poko.onBrand, fontSize = 16.sp) }
             }
         }
     }
     // Android: with the keyboard up the round button would sit on a screen's send button, so it steps aside.
     if (WindowInsets.isImeVisible) return
     Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 92.dp)) {
-        Box(Modifier.size(48.dp).clip(CircleShape).background(SupOrange).clickable { open = !open }
+        Box(Modifier.size(48.dp).clip(CircleShape).background(SupPrimary).clickable { open = !open }
             .a11y(if (open) "Đóng chat với admin" else "Chat với admin" + if (unread > 0) " ($unread tin mới)" else ""), Alignment.Center) {
-            Text(if (open) "✕" else "💬", color = Color.White, fontSize = 18.sp)
+            Text(if (open) "✕" else "💬", color = Poko.onBrand, fontSize = 18.sp)
         }
         if (!open && unread > 0) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).heightIn(min = 20.dp).widthIn(min = 20.dp).clip(CircleShape)
             .background(Color(0xFFF43F5E)).padding(horizontal = 4.dp), Alignment.Center) {
-            Text(if (unread > 9) "9+" else "$unread", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(if (unread > 9) "9+" else "$unread", color = Poko.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -173,10 +176,10 @@ private fun SupBubble(mine: Boolean, text: String, meta: String?) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         Column(Modifier.fillMaxWidth(0.82f).wrapContentWidth(if (mine) Alignment.End else Alignment.Start)
             .clip(RoundedCornerShape(16.dp, 16.dp, if (mine) 4.dp else 16.dp, if (mine) 16.dp else 4.dp))
-            .background(if (mine) SupOrange else SupAdmin).padding(horizontal = 12.dp, vertical = 8.dp)) {
-            if (!mine) Text("Admin", color = Color(0xFFFCD34D), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text(text, color = if (mine) Color.White else Color(0xFFF1F5F9), fontSize = 14.sp)
-            if (meta != null) Text(meta, color = if (mine) Color.White.copy(alpha = 0.7f) else Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+            .background(if (mine) SupPrimary else SupAdmin).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            if (!mine) Text("Admin", color = Poko.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(text, color = if (mine) Poko.onBrand else Poko.ink, fontSize = 14.sp)
+            if (meta != null) Text(meta, color = if (mine) Color.White.copy(alpha = 0.7f) else Poko.muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
         }
     }
 }
