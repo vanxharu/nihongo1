@@ -68,7 +68,7 @@ class Api(private val context: Context, val session: Session) {
 private const val FRESH_MS = 5 * 60_000L
 private val JSON_TYPE = "application/json".toMediaType()
 // One client for the app: pooled connections (HTTP/2 to the site) make each call after the first faster.
-private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
+internal val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
 
 val LocalApi = staticCompositionLocalOf<Api> { error("Api not provided") }
 val LocalSpeech = staticCompositionLocalOf<Speech> { error("Speech not provided") }

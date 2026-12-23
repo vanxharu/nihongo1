@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  id-token: write # proves to the site that the update comes from this workflow on main
 concurrency:
   group: android-native-${{ github.ref }}
   cancel-in-progress: true
@@ -65,6 +66,13 @@ jobs:
             gh release create android-native-latest -R "$GITHUB_REPOSITORY" --title "PokoNihongo native (APK thử nghiệm)" --target "$GITHUB_SHA" --prerelease \
               --notes "Bản app Android viết native (đang phát triển). Cài được song song với app hiện tại."
           gh release upload android-native-latest out/*.apk -R "$GITHUB_REPOSITORY" --clobber
+      - name: Offer the update to installed apps
+        if: github.ref == 'refs/heads/main'
+        run: |
+          VERSION=$(grep -m1 'versionName = "' android-native/app/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          # A debug-key APK cannot install over the released app, so it is never offered.
+          [ -f "out/PokoNihongo-native-${VERSION}.apk" ] || { echo "::warning::no release-signed APK"; exit 0; }
+          android-native/scripts/publish-update.sh "out/PokoNihongo-native-${VERSION}.apk" "$VERSION"
       # A direct APK link for testing a pull request on a phone (the artifact is a zip that needs a GitHub sign-in).
       - name: Publish to release android-native-preview
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
