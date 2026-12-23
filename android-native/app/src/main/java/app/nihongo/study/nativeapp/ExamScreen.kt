@@ -667,7 +667,8 @@ private fun AudioBar(q: ExamQ) {
     var playing by remember(q.id) { mutableStateOf(false) }
     var rate by rememberSaveable { mutableStateOf(1f) }
     fun stop() { player?.release(); player = null; if (playing && q.audioUrl == null) speech.say(""); playing = false }
-    DisposableEffect(q.id) { onDispose { player?.release() } }
+    // Leaving the question also stops a script read aloud (a dialogue would go on turn after turn).
+    DisposableEffect(q.id) { onDispose { player?.release(); if (playing && q.audioUrl == null) speech.say("") } }
     // Web bg-[#1F2639] / #121724 / text #A6B2C8 / text-slate-950 as the site theme repaints them: surface, muted, ink (amber and red buttons keep their colour).
     Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
