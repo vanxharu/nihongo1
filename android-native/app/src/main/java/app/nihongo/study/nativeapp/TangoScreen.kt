@@ -184,12 +184,12 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
             val i = levelLessons.indexOf(lesson)
             val done = deck.count { status[it.id].isMastered() }
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ levelLessons.getOrNull(i - 1)?.let { lessonId = it.id; startAt = 0; session++; savePos(level, mode, it.id) } }, enabled = i > 0) { Text("‹", fontSize = 22.sp) }
+                TextButton({ levelLessons.getOrNull(i - 1)?.let { lessonId = it.id; startAt = 0; session++; savePos(level, mode, it.id) } }, Modifier.a11y("Bài trước"), enabled = i > 0) { Text("‹", fontSize = 22.sp) }
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { picker = true }.padding(4.dp)) {
                     Text(lessonTitle(lesson.name), fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(localeList = JaLocale))
                     Text("${lesson.chapter.substringBefore(" (")} · ${deck.size} ${if (key == "kanji") "chữ" else "từ"} · đã thuộc $done ▾", color = Poko.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(localeList = JaLocale))
                 }
-                TextButton({ levelLessons.getOrNull(i + 1)?.let { lessonId = it.id; startAt = 0; session++; savePos(level, mode, it.id) } }, enabled = i < levelLessons.size - 1) { Text("›", fontSize = 22.sp) }
+                TextButton({ levelLessons.getOrNull(i + 1)?.let { lessonId = it.id; startAt = 0; session++; savePos(level, mode, it.id) } }, Modifier.a11y("Bài tiếp theo"), enabled = i < levelLessons.size - 1) { Text("›", fontSize = 22.sp) }
             }
         } else if (review) Text("Ôn tập các từ $level đến hạn theo lịch SRS · ${reviewDeck.size} từ", color = Poko.muted, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 16.dp))

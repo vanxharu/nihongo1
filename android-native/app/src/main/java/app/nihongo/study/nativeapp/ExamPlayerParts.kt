@@ -169,12 +169,12 @@ internal fun ExamCardsDialog(cards: List<ExamCard>, onClose: () -> Unit) {
                 if (!flip) Text("Chạm để xem đáp án", fontSize = 11.sp, color = Poko.muted)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ idx--; flip = false }, enabled = idx > 0) { Text("‹", fontWeight = FontWeight.Bold) }
+                OutlinedButton({ idx--; flip = false }, Modifier.a11y("Thẻ trước"), enabled = idx > 0) { Text("‹", fontWeight = FontWeight.Bold) }
                 val on = c != null && known[c.id] == true
                 Button({ c?.let { known[it.id] = !on } }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (on) Green else Poko.soft, contentColor = if (on) Color.White else Poko.ink)) {
                     Text(if (on) "Đã nhớ ✓" else "Đã nhớ", fontWeight = FontWeight.Bold)
                 }
-                OutlinedButton({ idx++; flip = false }, enabled = idx < cards.size - 1) { Text("›", fontWeight = FontWeight.Bold) }
+                OutlinedButton({ idx++; flip = false }, Modifier.a11y("Thẻ tiếp theo"), enabled = idx < cards.size - 1) { Text("›", fontWeight = FontWeight.Bold) }
             }
         }
     }
