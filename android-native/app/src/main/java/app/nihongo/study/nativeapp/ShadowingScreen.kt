@@ -166,10 +166,22 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
     var stopAt by remember { mutableStateOf<Double?>(null) }
     val yt: YouTube = remember { YouTube { t -> time = t } }
     var cues by remember(id) { mutableStateOf<List<Cue>?>(null) }
+    // Raw caption objects (id, readings, timings) kept for the subtitle editor; revision of the learner's own copy, like the web.
+    var raw by remember(id) { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var revision by remember(id) { mutableStateOf<String?>(null) }
+    var editing by remember(id) { mutableStateOf(false) }
+    var titleNow by remember(id) { mutableStateOf(title) }
+    val draftKey = "${LocalProfile.current.user.str("uid").ifEmpty { "guest" }}:$id"
+    fun apply(list: List<JsonObject>) { raw = list; cues = parseCues(JsonObject(mapOf("cues" to kotlinx.serialization.json.JsonArray(list)))) }
     LaunchedEffect(id) {
         // Shared captions first, then the bundled file of the site; no automatic YouTube captions in the app yet.
-        cues = runCatching { parseCues(Json.parseToJsonElement(api.get("/api/shadowing/video?videoId=$id"))) }.getOrNull()?.takeIf { it.isNotEmpty() }
-            ?: runCatching { parseCues(Json.parseToJsonElement(api.get("/shadowing-captions/$id.json"))) }.getOrNull().orEmpty()
+        val stored = runCatching { Json.parseToJsonElement(api.get("/api/shadowing/video?videoId=$id")).obj() }.getOrNull()
+        val list = stored?.get("cues").arr().mapNotNull { it.obj() }.takeIf { it.isNotEmpty() }
+            ?: runCatching { Json.parseToJsonElement(api.get("/shadowing-captions/$id.json")).obj()?.get("cues").arr().mapNotNull { it.obj() } }.getOrNull().orEmpty()
+        if (stored?.str("personal") == "true") revision = stored.str("revision").ifEmpty { null }
+        stored?.str("title")?.takeIf { it.isNotEmpty() }?.let { titleNow = it }
+        apply(list)
+        ShadowingDraft.load(context, draftKey)?.let { (d, rev) -> revision = rev; apply(d); editing = true }
     }
     // Shared sentence analysis of this video (web /api/shadowing/analysis-file); optional.
     var analysis by remember(id) { mutableStateOf<Map<String, JsonObject>>(emptyMap()) }
@@ -250,15 +262,20 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
             VideoLearning(id, list, shown, time, analysis, true, true, Modifier.weight(1f)) { insight = it }
         } else {
             insight?.let { c -> Box(Modifier.padding(12.dp, 6.dp)) { SentenceInsights(c.text, analysis[c.text]) { insight = null } } }
-            CueList(cues, time, title, Modifier.weight(1f), onRepeat = { c -> stopAt = c.end; yt.play(c.start) }, onSeek = { c -> stopAt = null; yt.play(c.start) },
-                onInsight = { insight = it })
+            TextButton({ yt.pause(); editing = !editing }, Modifier.padding(start = 8.dp)) { Text(if (editing) "Đóng soạn phụ đề" else "Soạn phụ đề video", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            if (editing) SubtitleEditor(id, titleNow, raw, selected.coerceIn(0, maxOf(0, raw.lastIndex)), revision, Modifier.padding(horizontal = 12.dp).heightIn(max = 380.dp),
+                onChange = { next -> apply(next); ShadowingDraft.save(context, draftKey, next, revision) },
+                onSaved = { rev, t -> revision = rev; titleNow = t; ShadowingDraft.clear(context, draftKey) })
+            CueList(cues, time, titleNow, Modifier.weight(1f), onRepeat = { c -> stopAt = c.end; yt.play(c.start) },
+                onSeek = { c -> stopAt = null; yt.play(c.start); if (editing) cues?.indexOf(c)?.takeIf { it >= 0 }?.let { selected = it } },
+                onInsight = { insight = it }, editing = editing)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CueList(cues: List<Cue>?, time: Double, title: String, modifier: Modifier, onRepeat: (Cue) -> Unit, onSeek: (Cue) -> Unit, onInsight: ((Cue) -> Unit)? = null) {
+internal fun CueList(cues: List<Cue>?, time: Double, title: String, modifier: Modifier, onRepeat: (Cue) -> Unit, onSeek: (Cue) -> Unit, onInsight: ((Cue) -> Unit)? = null, editing: Boolean = false) {
     var furi by rememberSaveable { mutableStateOf(true) }
     var vi by rememberSaveable { mutableStateOf(true) }
     val active = cues?.indexOfLast { time >= it.start && time < it.end + 0.4 } ?: -1
@@ -272,13 +289,13 @@ internal fun CueList(cues: List<Cue>?, time: Double, title: String, modifier: Mo
         }
         when {
             cues == null -> Text("Đang tải phụ đề…", color = Poko.muted, modifier = Modifier.padding(16.dp))
-            cues.isEmpty() -> Text("Video này chưa có phụ đề từng câu trong app. Mở trên web để tạo phụ đề.", color = Poko.muted, modifier = Modifier.padding(16.dp))
+            cues.isEmpty() -> Text("Video này chưa có phụ đề từng câu. Bấm \"Soạn phụ đề video\" để thêm.", color = Poko.muted, modifier = Modifier.padding(16.dp))
             else -> LazyColumn(state = list, contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(cues) { i, c ->
                     val on = i == active
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Poko.brand.copy(alpha = 0.14f) else Poko.card)
                         // Web: tapping the playing line opens its meaning and analysis; other lines jump there.
-                        .clickable { if (on && onInsight != null) onInsight(c) else onSeek(c) }.padding(12.dp)) {
+                        .clickable { if (on && onInsight != null && !editing) onInsight(c) else onSeek(c) }.padding(12.dp)) {
                         RubyText(c.parts, size = if (on) 20.sp else 16.sp, bold = on, furigana = furi,
                             progress = if (on && c.end > c.start) ((time - c.start) / (c.end - c.start)).toFloat().coerceIn(0f, 1f) else null,
                             spoken = if (on) c.spokenAt(time) else null)

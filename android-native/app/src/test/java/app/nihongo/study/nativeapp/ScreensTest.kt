@@ -236,6 +236,11 @@ class ScreensTest {
         paparazzi.snapshot { App { CueList(cues, cues[2].start + (cues[2].end - cues[2].start) * 0.5, "Bài 01 · 2025", Modifier, {}, {}) } }
     }
 
+    @Test fun subtitleEditor() {
+        val raw = Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText()).jsonObject["cues"]!!.jsonArray.take(3).map { it.jsonObject }
+        paparazzi.snapshot { App { SubtitleEditor("abc", "Bài 01 · 2025", raw, 1, null, Modifier, {}) { _, _ -> } } }
+    }
+
     @Test fun kaiwa() {
         val topics = json("data/kaiwa.json").jsonArray.map { it as JsonObject }
         paparazzi.snapshot { App { KaiwaRoom(topics, Modifier) } }

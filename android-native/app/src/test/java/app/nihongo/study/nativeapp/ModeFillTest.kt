@@ -21,3 +21,10 @@ class ExamTimingTest {
     }
     @Test fun n4PartsAddUpTo115() = assertEquals(listOf(25, 55, 35), examParts("N4").map { it.second })
 }
+
+class ShadowingTimeTest {
+    @Test fun likeWeb() {
+        assertEquals(62.5, parseShadowingTime("1:02,5")!!, 1e-9); assertEquals(3723.0, parseShadowingTime("1:02:03")!!, 1e-9); assertEquals(5.0, parseShadowingTime(" 5 ")!!, 1e-9)
+        assertEquals(null, parseShadowingTime("1:75")); assertEquals(null, parseShadowingTime("-3")); assertEquals(null, parseShadowingTime("abc"))
+    }
+}
