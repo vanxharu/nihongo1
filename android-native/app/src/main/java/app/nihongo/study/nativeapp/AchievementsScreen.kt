@@ -1,5 +1,6 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.contentDescription
@@ -107,11 +108,13 @@ internal fun WeekStrip(profile: Profile) {
                 androidx.compose.foundation.layout.Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(WEEK[i], fontSize = 11.sp, color = if (d == today) Poko.ink else Poko.muted, fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal)
                     val done = d in studied
-                    Text(if (done) "✓" else "·", color = if (done) Color.White else Poko.muted, fontWeight = FontWeight.Bold,
+                    // Web: done #2dd4bf fill with #06231f tick; today a dashed #2dd4bf ring with the dot in the theme's success colour.
+                    Text(if (done) "✓" else "·", color = if (done) Color(0xFF06231F) else if (d == today) Poko.success else Color.Transparent, fontWeight = FontWeight.Bold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.padding(top = 4.dp).size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
                             .background(if (done) Color(0xFF2DD4BF) else Color.Transparent)
-                            .border(1.dp, if (d == today) Color(0xFF2DD4BF) else Poko.line, androidx.compose.foundation.shape.CircleShape).padding(top = 4.dp))
+                            .then(if (!done && d == today) Modifier.drawBehind { drawCircle(Color(0xFF2DD4BF), size.minDimension / 2 - 0.5.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())))) }
+                                else Modifier.border(1.dp, if (done) Color(0xFF2DD4BF) else Poko.line, androidx.compose.foundation.shape.CircleShape)).padding(top = 4.dp))
                 }
             }
         }
@@ -128,17 +131,17 @@ private fun StudyHistory(profile: Profile) {
     Card {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Lịch sử", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            Text("Xem tất cả ›", color = Color(0xFF29B6F6), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.clickable { go("/jlpt") })
+            Text("Xem tất cả ›", color = Poko.muted, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.clickable { go("/jlpt") })
         }
         Text(androidx.compose.ui.text.buildAnnotatedString {
-            append("Đã ôn "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF22D3EE), fontWeight = FontWeight.Bold)); append("${profile.list("savedVocab").size}"); pop()
-            append(" từ · "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF34D399), fontWeight = FontWeight.Bold)); append("${count("kanjiStatus")}"); pop()
-            append(" kanji · "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFC084FC), fontWeight = FontWeight.Bold)); append("${count("grammarStatus")}"); pop()
+            append("Đã ôn "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.info, fontWeight = FontWeight.Bold)); append("${profile.list("savedVocab").size}"); pop()
+            append(" từ · "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.success, fontWeight = FontWeight.Bold)); append("${count("kanjiStatus")}"); pop()
+            append(" kanji · "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.brand, fontWeight = FontWeight.Bold)); append("${count("grammarStatus")}"); pop()
             append(" mẫu ngữ pháp")
         }, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         if (last != null) Text(androidx.compose.ui.text.buildAnnotatedString {
             append("Đề gần nhất: "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.ink, fontWeight = FontWeight.SemiBold)); append(last.str("examTitle").ifEmpty { "Đề thi JLPT" }); pop()
-            append(" "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF34D399), fontWeight = FontWeight.SemiBold)); append("${last.int("score") ?: 0}/${last.int("totalQuestions") ?: 0}"); pop()
+            append(" "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.success, fontWeight = FontWeight.SemiBold)); append("${last.int("score") ?: 0}/${last.int("totalQuestions") ?: 0}"); pop()
         }, color = Poko.muted, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         else Text("Chưa có đề thi nào — làm đề đầu tiên ở mục Luyện thi.", color = Poko.muted, fontSize = 12.sp)
     }
