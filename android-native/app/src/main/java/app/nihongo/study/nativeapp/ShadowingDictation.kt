@@ -102,10 +102,10 @@ internal fun ShadowingDictation(
                 Text("Tự ngắt câu", fontSize = 12.sp); Switch(autoPause, onAutoPause, Modifier.padding(start = 6.dp))
             }
             Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onPrevious, enabled = hasPrevious) { Text("⏮") }
-                OutlinedButton({ onPlay(); replays++ }, enabled = sentence.isNotEmpty()) { Text("↺", modifier = Modifier.a11y("Nghe lại")) }
-                OutlinedButton(onPlay, enabled = sentence.isNotEmpty()) { Text("▶") }
-                OutlinedButton(onNext, enabled = hasNext) { Text("⏭") }
+                OutlinedButton(onPrevious, Modifier.a11y("Câu chính tả trước"), enabled = hasPrevious) { Text("⏮") }
+                OutlinedButton({ onPlay(); replays++ }, Modifier.a11y("Nghe lại câu chính tả"), enabled = sentence.isNotEmpty()) { Text("↺") }
+                OutlinedButton(onPlay, Modifier.a11y("Phát câu chính tả"), enabled = sentence.isNotEmpty()) { Text("▶") }
+                OutlinedButton(onNext, Modifier.a11y("Câu chính tả tiếp"), enabled = hasNext) { Text("⏭") }
             }
             Row(box.padding(3.dp)) {
                 listOf("typing" to "Gõ chính tả", "chunks" to "Ghép câu").forEach { (id, label) ->
@@ -121,7 +121,7 @@ internal fun ShadowingDictation(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                     chunks.forEachIndexed { i, w ->
                         Text(if (i in hints) "👁 $w" else "👁 " + "•".repeat(minOf(w.codePointCount(0, w.length), 8)), fontSize = 13.sp, style = TextStyle(localeList = JaLocale),
-                            modifier = box.clickable { hints = if (i in hints) hints - i else hints + i }.padding(horizontal = 10.dp, vertical = 8.dp))
+                            modifier = box.clickable { hints = if (i in hints) hints - i else hints + i }.a11y("Gợi ý từ ${i + 1}").padding(horizontal = 10.dp, vertical = 8.dp))
                     }
                 }
                 Text("Bấm biểu tượng con mắt để hiện từng từ.", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
@@ -129,7 +129,7 @@ internal fun ShadowingDictation(
                 Text("CHẠM CÁC MẢNH ĐỂ GHÉP THÀNH CÂU:", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
                 FlowRow(box.fillMaxWidth().heightIn(min = 96.dp).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     picked.forEach { id -> Text(chunks[id], fontSize = 15.sp, style = TextStyle(localeList = JaLocale),
-                        modifier = box.background(Poko.tint).clickable { picked = picked - id; edit() }.padding(horizontal = 10.dp, vertical = 8.dp)) }
+                        modifier = box.background(Poko.tint).clickable { picked = picked - id; edit() }.a11y("Bỏ mảnh ${picked.indexOf(id) + 1}").padding(horizontal = 10.dp, vertical = 8.dp)) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                     order.filter { it !in picked }.forEach { id -> Text(chunks[id], fontSize = 15.sp, style = TextStyle(localeList = JaLocale),
@@ -145,8 +145,8 @@ internal fun ShadowingDictation(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(box.weight(1f).background(Poko.card).padding(12.dp)) { Text("Lỗi sai", color = Poko.error, fontSize = 12.sp); Text("$mistakes", fontWeight = FontWeight.Bold) }
-            Column(box.weight(1f).background(Poko.card).padding(12.dp)) { Text("Lượt phát lại", color = Poko.info, fontSize = 12.sp); Text("$replays", fontWeight = FontWeight.Bold) }
+            Column(box.weight(1f).background(Poko.card).padding(12.dp)) { Text("Lỗi sai", color = Poko.error, fontSize = 12.sp); Text("$mistakes", fontWeight = FontWeight.Bold, modifier = Modifier.a11y("Số lần trả lời sai: $mistakes")) }
+            Column(box.weight(1f).background(Poko.card).padding(12.dp)) { Text("Lượt phát lại", color = Poko.info, fontSize = 12.sp); Text("$replays", fontWeight = FontWeight.Bold, modifier = Modifier.a11y("Số lượt phát lại: $replays")) }
         }
         Text(feedback, fontSize = 14.sp, color = if (correct) Poko.success else Poko.accent,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, if (correct) Poko.success else Poko.line, RoundedCornerShape(12.dp)).padding(12.dp))
