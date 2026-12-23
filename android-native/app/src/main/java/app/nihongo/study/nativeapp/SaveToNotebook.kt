@@ -65,9 +65,9 @@ fun SaveToNotebookDialog(word: Map<String, String>, close: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF059669)).padding(12.dp)) }
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.soft).border(1.dp, Poko.line, RoundedCornerShape(12.dp)).padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(kanji, color = Poko.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-                        word["furigana"]?.takeIf { it.isNotEmpty() && it != kanji }?.let { Text("【$it】", color = Color(0xFF4F46E5), fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp)) }
-                        Spacer(Modifier.weight(1f))
+                        Text(kanji, color = Poko.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        word["furigana"]?.takeIf { it.isNotEmpty() && it != kanji }?.let { Text("【$it】", color = Color(0xFF4F46E5), fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp).weight(1f)) }
+                            ?: Spacer(Modifier.weight(1f))
                         word["level"]?.takeIf { it.isNotEmpty() }?.let { Text(it, color = Color(0xFFB45309), fontSize = 12.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.clip(CircleShape).background(Color(0xFFFEF3C7)).padding(horizontal = 8.dp, vertical = 2.dp)) }
                     }

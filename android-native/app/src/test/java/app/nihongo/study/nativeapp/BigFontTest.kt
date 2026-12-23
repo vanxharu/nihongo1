@@ -33,5 +33,15 @@ class BigFontTest {
     @Test fun personal() = paparazzi.snapshot { App { PersonalScreen(Modifier, {}) } }
     @Test fun flashcard() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "flashcard") } }
     @Test fun examTimed() { val exam = parseExams(Json.parseToJsonElement(File("src/main/assets/data/exams.json").readText())).first(); paparazzi.snapshot { App { ExamPlayer(exam, "moji-goi", true, Modifier) {} } } }
+    private fun asset(n: String) = Json.parseToJsonElement(File("src/main/assets/$n").readText())
+    @Test fun theoryHub() {
+        val all = parseGrammars(asset("data/grammars.json")); val themes = asset("data/grammar-themes.json") as kotlinx.serialization.json.JsonObject
+        paparazzi.snapshot { App { TheoryHub("N5", all, emptyList(), { _, n -> "Bài $n" }, Modifier, {}, {}, {}) } }
+    }
+    @Test fun dictation() { val l = parseDictation(asset("data/dictation.json")).first(); paparazzi.snapshot { App { DictationLesson(l, Modifier, { _, _ -> }, {}) } } }
+    @Test fun chat() { val p = asset("data/chat-personas.json").jsonArray.map { it as kotlinx.serialization.json.JsonObject }; paparazzi.snapshot { App { ChatRoom(p, Modifier) } } }
+    @Test fun kaiwa() { val t = asset("data/kaiwa.json").jsonArray.map { it as kotlinx.serialization.json.JsonObject }; paparazzi.snapshot { App { KaiwaRoom(t, Modifier) } } }
+    @Test fun reading() { val e = asset("data/reading.json").jsonArray.first() as kotlinx.serialization.json.JsonObject; paparazzi.snapshot { App { ReadingTest(e, Modifier) {} } } }
+    @Test fun saveToNotebook() = paparazzi.snapshot { App { SaveToNotebookDialog(mapOf("kanji" to "勉強", "furigana" to "べんきょう", "meaning" to "học tập", "level" to "N5")) {} } }
     @Test fun shop() = paparazzi.snapshot { App { ShopScreen(Modifier) } }
 }
