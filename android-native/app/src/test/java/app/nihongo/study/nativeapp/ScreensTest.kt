@@ -133,6 +133,7 @@ class ScreensTest {
         paparazzi.snapshot { App { val c = LocalContext.current
             Quiz(deck[0], deck, ModeSettings(c.getSharedPreferences("q", android.content.Context.MODE_PRIVATE), "quiz"), Speech(c), { _, _ -> }, {}, preset = "công ty") } }
     }
+    @Test fun translate() = paparazzi.snapshot { App { TranslateScreen(Modifier) } }
     @Test fun dokkai() {
         val deck = listOf(Word("a", "学校", "がっこう", "trường học", "N5", "毎日学校へ行きます。", "Ngày nào tôi cũng đi học.", emptyList(), listOf(Ruby("毎日", "まいにち"), Ruby("学校", "がっこう"), Ruby("へ", null), Ruby("行", "い"), Ruby("きます。", null)), null),
             Word("b", "会話", "かいわ", "hội thoại", "N4", "", "", emptyList(), emptyList(), null), Word("c", "会議", "かいぎ", "cuộc họp", "N3", "", "", emptyList(), emptyList(), null),
