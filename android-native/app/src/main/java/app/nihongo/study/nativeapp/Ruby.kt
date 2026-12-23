@@ -28,7 +28,8 @@ val JaLocale = LocaleList("ja")
  * each kanji group stays together with its reading.
  */
 /** Japanese wraps per character; other text (Vietnamese) wraps per word, keeping its trailing space. */
-private val CELL = Regex("""[\u3000-\u9FFF\uFF00-\uFFEF]|[^\s\u3000-\u9FFF\uFF00-\uFFEF]+\s*|\s+""")
+// Closing punctuation and small kana ride with the character before them, so 。 or っ never starts a line on its own (Japanese kinsoku).
+private val CELL = Regex("""[\u3000-\u9FFF\uFF00-\uFFEF][、。，．！？」』）〕】ー…ぁぃぅぇぉっゃゅょァィゥェォッャュョ!?.,)]*|[^\s\u3000-\u9FFF\uFF00-\uFFEF]+\s*|\s+""")
 internal fun cellsOf(text: String): List<String> = CELL.findAll(text).map { it.value }.toList()
 
 /** Text marked like {漢字|よみ} (the web's keigo furigana format) as ruby parts. */
@@ -63,8 +64,13 @@ fun RubyText(
     insert: (@Composable () -> Unit)? = null,
     center: Boolean = false,
 ) {
-    val cells = remember(parts) {
-        parts.flatMap { p -> if (p.reading == null) cellsOf(p.base).map { Ruby(it, null) } else listOf(p) }
+    val cells = remember(parts, insertAt) {
+        var o = 0
+        parts.flatMap { p -> if (p.reading == null) cellsOf(p.base).map { Ruby(it, null) } else listOf(p) }.flatMap { c ->
+            val at = o; o += c.base.length
+            // A blank inside a "は。"-style cell splits it, so the insert still has its place.
+            if (c.reading == null && insertAt in (at + 1) until o) listOf(Ruby(c.base.take(insertAt - at), null), Ruby(c.base.drop(insertAt - at), null)) else listOf(c)
+        }
     }
     val base = TextStyle(fontSize = size, color = color, localeList = JaLocale,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = size * 1.25f)
