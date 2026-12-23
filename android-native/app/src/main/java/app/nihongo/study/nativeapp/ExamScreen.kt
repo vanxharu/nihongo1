@@ -381,12 +381,8 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
                             }
                             Text("🕒 Lưu lúc: ${rec.str("formattedDate")}", fontSize = 12.sp, color = Poko.muted)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button({ onOpen(rec) }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Poko.soft, contentColor = Poko.ink)) {
-                                    Text(if (paper) "👁 Xem bài trên đề gốc" else "👁 Mở xem lại", fontSize = 12.sp)
-                                }
-                                OutlinedButton({ ExamHistory.delete(context, rec.str("id")); list = ExamHistory.read(context); undo = rec }) {
-                                    Text("🗑", modifier = Modifier.semantics { contentDescription = "Xóa bản lưu này" })
-                                }
+                                WebButton(if (paper) "👁 Xem bài trên đề gốc" else "👁 Mở xem lại", Modifier.weight(1f), bg = Poko.soft, fg = Poko.ink) { onOpen(rec) }
+                                WebButton("🗑", Modifier.semantics { contentDescription = "Xóa bản lưu này" }, ghost = true) { ExamHistory.delete(context, rec.str("id")); list = ExamHistory.read(context); undo = rec }
                             }
                         }
                     }
@@ -401,7 +397,7 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
             Row(Modifier.fillMaxWidth().background(Poko.cream).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Tổng số phiên bản đã lưu: ", fontSize = 12.sp, color = Poko.muted)
                 Text("${list.size}", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Button(onClose, colors = ButtonDefaults.buttonColors(containerColor = Poko.soft, contentColor = Poko.ink)) { Text("Đóng", fontWeight = FontWeight.Bold) }
+                WebButton("Đóng", bg = Poko.soft, fg = Poko.ink, onClick = onClose)
             }
         }
     }
@@ -604,16 +600,12 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
             }
         }
         Row(Modifier.fillMaxWidth().background(Poko.card).padding(16.dp, 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { index-- }, enabled = index > 0, modifier = Modifier.height(48.dp).a11y("Câu trước")) { Text("‹", color = ExamAmber, fontWeight = FontWeight.Black, fontSize = 18.sp) }
-            OutlinedButton(onClick = { palette = true }, modifier = Modifier.weight(1f).height(48.dp)) {
-                Text("▦ Bảng câu hỏi ($answered/${qs.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.ink, maxLines = 1)
-            }
+            WebButton("‹", Modifier.a11y("Câu trước"), ghost = true, enabled = index > 0, fg = ExamAmber) { index-- }
+            WebButton("▦ Bảng câu hỏi ($answered/${qs.size})", Modifier.weight(1f), ghost = true) { palette = true }
             when {
-                index < qs.size - 1 -> Button(onClick = { index++ }, colors = ButtonDefaults.buttonColors(containerColor = ExamAmber, contentColor = Color(0xFF0F172A)),
-                    modifier = Modifier.height(48.dp).a11y("Câu tiếp")) { Text("›", fontWeight = FontWeight.Black, fontSize = 18.sp) }
-                timed && !submitted -> Button(onClick = { confirm = true }, colors = ButtonDefaults.buttonColors(containerColor = Bad, contentColor = Color.White),
-                    modifier = Modifier.height(48.dp)) { Text("✓ Nộp bài thi", fontWeight = FontWeight.Black, fontSize = 13.sp) }
-                else -> Button(onClick = { submit(); index = qs.size }, colors = ButtonDefaults.buttonColors(containerColor = Poko.ink), modifier = Modifier.height(48.dp)) { Text("Xong") }
+                index < qs.size - 1 -> WebButton("›", Modifier.a11y("Câu tiếp"), bg = ExamAmber, fg = Color(0xFF0F172A)) { index++ }
+                timed && !submitted -> WebButton("✓ Nộp bài thi", bg = Bad, fg = Color.White) { confirm = true }
+                else -> WebButton("Xong", bg = Poko.ink, fg = Poko.cream) { submit(); index = qs.size }
             }
         }
     }
@@ -762,8 +754,8 @@ internal fun Results(exam: Exam, qs: List<ExamQ>, answers: Map<String, Int>, mod
         }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                if (retry) OutlinedButton(onClick = { onRestart(section) }) { Text("↻ Làm lại đề", color = Poko.accent, fontSize = 12.sp) }
-                OutlinedButton(onClick = onExit) { Text("Chọn đề khác →", color = Poko.accent, fontSize = 12.sp) }
+                if (retry) WebButton("↻ Làm lại đề", ghost = true, fg = Poko.accent) { onRestart(section) }
+                WebButton("Chọn đề khác →", ghost = true, fg = Poko.accent, onClick = onExit)
             }
         }
     }
