@@ -1,6 +1,9 @@
 package app.nihongo.study.nativeapp
 
 import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
@@ -801,31 +804,80 @@ private fun KanjiWrite(w: Word, next: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+/** Gõ từ (web cram): the meaning is shown, the reading is typed into one box per kana; 💡 reveals the next kana; Enter checks, then goes on. */
 @Composable
 private fun Cram(w: Word, s: ModeSettings, speech: Speech, answer: (Boolean) -> Unit, next: () -> Unit) {
+    val target = remember(w.id) { cramTarget(w.reading.ifEmpty { w.word }) }
+    val kata = target.any { it in 'ァ'..'ヶ' }
     var text by remember(w.id) { mutableStateOf("") }
+    var hints by remember(w.id) { mutableIntStateOf(0) }
     var ok by remember(w.id) { mutableStateOf<Boolean?>(null) }
-    var shown by remember(w.id) { mutableStateOf(false) }
-    val done = ok == true || shown
-    val check = { if (text.isNotBlank() && !done) { ok = Kana.isCorrect(text, w.word, w.reading.ifEmpty { w.word }); answer(ok == true) } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Gõ cách đọc của từ:", color = Poko.muted, fontSize = 13.sp)
-        Text(w.word, fontSize = 40.sp, fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(vertical = 8.dp))
-        Text(w.meaning, color = Poko.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 12.dp))
-        KanaField(text, { text = it; if (ok == false) ok = null }, !done, ok, "Cách đọc (gõ romaji hoặc kana)") { if (done) next() else check() }
-        if (!done) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ shown = true; answer(false) }, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(10.dp, 8.dp)) { Text("Xem đáp án", maxLines = 1, softWrap = false) }
-            Button(check, Modifier.weight(1f), enabled = text.isNotBlank(), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(10.dp, 8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Poko.accent)) { Text("Kiểm tra", maxLines = 1, softWrap = false) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(w.id) { runCatching { focus.requestFocus() } }
+    fun check() { if (text.isNotBlank()) { ok = Kana.isCorrect(text, w.word, w.reading.ifEmpty { w.word }); answer(ok == true) } }
+    fun hint() {
+        if (ok == true) return
+        val typed = cramTarget(Kana.fromRomaji(text, true)).let { if (kata) toKata(it) else it }
+        val pos = if (typed.isNotEmpty() && target.startsWith(typed)) maxOf(hints, typed.length) else hints
+        if (pos < target.length) { hints = pos + 1; text = target.take(pos + 1); ok = null }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("NHẬP TỪ VỰNG TƯƠNG ỨNG NGHĨA:", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+        Text(w.meaning, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+        // The slots draw what is typed; the real field sits invisibly on top so a tap opens the keyboard.
+        Box(Modifier.fillMaxWidth().heightIn(min = 70.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val shown = text
+                repeat(maxOf(target.length, shown.length)) { i ->
+                    val typed = shown.getOrNull(i)
+                    val hinted = i < hints && typed == null
+                    val active = i == shown.length && ok == null
+                    val (bg, line, fg) = when {
+                        ok == true -> Triple(Color(0xFF10B981).copy(alpha = 0.2f), androidx.compose.ui.graphics.lerp(Poko.line, Poko.success, 0.45f), Poko.success)
+                        ok == false -> Triple(Color(0xFFF43F5E).copy(alpha = 0.2f), androidx.compose.ui.graphics.lerp(Poko.line, Poko.error, 0.45f), Poko.error)
+                        typed != null -> Triple(Color(0xFF0EA5E9).copy(alpha = 0.15f), androidx.compose.ui.graphics.lerp(Poko.line, Poko.info, 0.45f), if (Poko.dark) Poko.info else Poko.ink)
+                        active -> Triple(Color(0xFF6366F1).copy(alpha = 0.2f), Color(0xFF6366F1), Color(0xFF6366F1))
+                        else -> Triple(Poko.card.copy(alpha = 0.9f), Poko.line, Poko.muted)
+                    }
+                    Box(Modifier.size(40.dp, 48.dp).clip(RoundedCornerShape(16.dp)).background(bg).border(2.dp, line, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                        when {
+                            typed != null || hinted -> Text((typed ?: target[i]).toString(), color = fg, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, style = TextStyle(localeList = JaLocale))
+                            active -> Box(Modifier.size(2.dp, 24.dp).clip(RoundedCornerShape(1.dp)).background(Color(0xFF6366F1)))
+                            else -> Box(Modifier.size(8.dp).clip(CircleShape).background(Poko.muted.copy(alpha = 0.4f)))
+                        }
+                    }
+                }
+            }
+            BasicTextField(text, { v -> text = Kana.fromRomaji(v).let { if (kata) toKata(it) else it }; if (ok != null && ok != true) ok = null },
+                Modifier.matchParentSize().alpha(0f).focusRequester(focus).a11y("Nhập từ vựng tiếng Nhật"), enabled = ok != true, singleLine = true,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (ok == true) next() else check() }))
         }
-        if (ok == false && !shown) Text("Chưa đúng, thử lại hoặc xem đáp án.", color = Poko.brandDeep, modifier = Modifier.padding(top = 8.dp))
-        if (done) {
-            Feedback(ok == true, s.autoAdvance, next)
-            Box(Modifier.padding(top = 10.dp)) { AnswerFace(w, s, speech) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val canHint = ok != true && hints < target.length
+            Text("💡 Gợi ý ($hints/${target.length})", color = Poko.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f).alpha(if (canHint) 1f else 0.4f).clip(RoundedCornerShape(12.dp)).background(mix(Poko.accent, 0.12f))
+                    .border(1.dp, androidx.compose.ui.graphics.lerp(Poko.line, Poko.accent, 0.45f), RoundedCornerShape(12.dp))
+                    .clickable(enabled = canHint, role = Role.Button) { hint() }.padding(vertical = 12.dp))
+            Text(if (ok == true) "Câu kế tiếp" else "Kiểm tra", color = Poko.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f).shadow(2.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(if (ok == true) mix(Poko.success, 0.12f) else Poko.soft)
+                    .then(if (ok == true) Modifier.border(2.dp, androidx.compose.ui.graphics.lerp(Poko.line, Poko.success, 0.45f), RoundedCornerShape(12.dp)) else Modifier)
+                    .clickable(role = Role.Button) { if (ok == true) next() else check() }.padding(vertical = 12.dp))
         }
-        if (!done) TextButton(next) { Text("Bỏ qua", color = Poko.muted) }
+        ok?.let { right ->
+            val c = if (right) Poko.success else Poko.error
+            Text(if (right) "🎉 Chính xác! Nhấn Câu kế tiếp để chuyển sang câu kế tiếp." else "😿 Chưa đúng! Gõ lại hoặc nhấn Gợi ý, sau đó nhấn Kiểm tra.",
+                color = c, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(mix(c, 0.12f)).border(1.dp, androidx.compose.ui.graphics.lerp(Poko.line, c, 0.45f), RoundedCornerShape(12.dp)).padding(12.dp))
+        }
     }
 }
+
+/** web normalizeCramStr on the first reading: no brackets, tildes or spaces; dashes become ー. */
+internal fun cramTarget(reading: String) = reading.substringBefore(" / ").substringBefore("／").lowercase()
+    .replace(Regex("[\\[\\]［］()（）{}＜＞<>「」~～〜〰]"), "").replace(Regex("[-–—]"), "ー").replace(Regex("\\s"), "")
+private fun toKata(s: String) = buildString { s.forEach { append(if (it in 'ぁ'..'ゖ') it + 0x60 else it) } }
 
 /** Điền từ: type the missing word into the example (or the whole sentence when the word is conjugated in it). */
 @OptIn(ExperimentalLayoutApi::class)
