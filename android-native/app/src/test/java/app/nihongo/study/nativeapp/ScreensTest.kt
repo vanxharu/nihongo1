@@ -257,6 +257,15 @@ class ScreensTest {
         paparazzi.snapshot { App { CueList(cues, cues[2].start + (cues[2].end - cues[2].start) * 0.5, "Bài 01 · 2025", Modifier, {}, {}) } }
     }
 
+    @Test fun karaokeStage() {
+        val cues = parseCues(Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText())).take(12)
+        val t = cues[2].start + (cues[2].end - cues[2].start) * 0.5
+        paparazzi.snapshot { App { Column(Modifier.padding(vertical = 8.dp)) {
+            ShadowingShowPills(true, true, {}, {}, Modifier.padding(horizontal = 12.dp))
+            KaraokeStage(cues, visibleCue(cues, t), t, true, true, emptyMap(), Modifier.padding(12.dp), onInsight = {}) {}
+        } } }
+    }
+
     @Test fun subtitleEditor() {
         val raw = Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText()).jsonObject["cues"]!!.jsonArray.take(3).map { it.jsonObject }
         paparazzi.snapshot { App { SubtitleEditor("abc", "Bài 01 · 2025", raw, 1, null, Modifier, onChange = {}) { _, _ -> } } }

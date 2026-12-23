@@ -13,6 +13,8 @@ import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -253,6 +255,9 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
             Spacer(Modifier.weight(1f))
             TextButton({ showSettings = !showSettings }, contentPadding = PaddingValues(4.dp)) { Text("⚙", fontSize = 18.sp, modifier = Modifier.a11y("Cài đặt")) }
         }
+        var furi by rememberSaveable { mutableStateOf(true) }
+        var vi by rememberSaveable { mutableStateOf(true) }
+        ShadowingShowPills(furi, vi, { furi = !furi }, { vi = !vi }, Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
         if (showSettings) FlowRow(Modifier.fillMaxWidth().padding(12.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Tốc độ", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterVertically))
             listOf(0.5f, 0.75f, 1f, 1.25f).forEach { n -> FilterChip(speed == n, { speed = n; yt.speed(n) }, { Text("${if (n == n.toInt().toFloat()) n.toInt().toString() else n.toString()}×", fontSize = 12.sp) }) }
@@ -267,20 +272,26 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
                 { selected = i - 1 }, { selected = i + 1 }, i > 0, i < list.lastIndex,
                 onCorrect = { profile.earnOnce("dictation:$id:${jsNum(c.start)}:${c.text}", 20) },
                 modifier = if (revealed) Modifier.fillMaxWidth().heightIn(max = 420.dp) else Modifier.weight(1f))
-            if (revealed) CueList(list, time, title, Modifier.weight(1f), onRepeat = { x -> stopAt = x.end; yt.play(x.start) }, onSeek = { x -> stopAt = null; yt.play(x.start) })
+            if (revealed) KaraokeStage(list, i, time, furi, vi, analysis, Modifier.padding(horizontal = 12.dp).weight(1f, fill = false), hideAnswer = { revealed = false },
+                onInsight = { insight = it }) { j -> selected = j; stopAt = null; yt.play(list[j].start) }
         } else if (mode == "analysis" && !list.isNullOrEmpty()) {
             val shown = list.indexOfLast { time >= it.start }.coerceAtLeast(0)
             insight?.let { c -> SentenceInsights(c.text, analysis[c.text]) { insight = null } }
             VideoLearning(id, list, shown, time, analysis, true, true, Modifier.weight(1f)) { insight = it }
-        } else {
-            insight?.let { c -> Box(Modifier.padding(12.dp, 6.dp)) { SentenceInsights(c.text, analysis[c.text]) { insight = null } } }
+        } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Web phone order: the karaoke stage (the full transcript list is desktop-only there), the sentence insights, then the editor.
+            val cs = cues
+            when {
+                cs == null -> Text("Đang tải phụ đề…", color = Poko.muted, modifier = Modifier.padding(16.dp))
+                cs.isEmpty() -> Text("Video này chưa có phụ đề từng câu. Bấm \"Soạn phụ đề video\" để thêm.", color = Poko.muted, modifier = Modifier.padding(16.dp))
+                else -> KaraokeStage(cs, visibleCue(cs, time), time, furi, vi, analysis, Modifier.padding(horizontal = 12.dp),
+                    onInsight = { if (!editing) insight = it }) { j -> stopAt = null; yt.play(cs[j].start); if (editing) selected = j }
+            }
+            insight?.let { c -> Box(Modifier.padding(horizontal = 12.dp)) { SentenceInsights(c.text, analysis[c.text]) { insight = null } } }
             TextButton({ yt.pause(); editing = !editing }, Modifier.padding(start = 8.dp)) { Text(if (editing) "Đóng soạn phụ đề" else "Soạn phụ đề video", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             if (editing) SubtitleEditor(id, titleNow, raw, selected.coerceIn(0, maxOf(0, raw.lastIndex)), revision, Modifier.padding(horizontal = 12.dp).heightIn(max = 380.dp),
                 catalog = catalog, onChange = { next -> apply(next); ShadowingDraft.save(context, draftKey, next, revision) },
                 onSaved = { rev, t -> revision = rev; titleNow = t; ShadowingDraft.clear(context, draftKey) })
-            CueList(cues, time, titleNow, Modifier.weight(1f), onRepeat = { c -> stopAt = c.end; yt.play(c.start) },
-                onSeek = { c -> stopAt = null; yt.play(c.start); if (editing) cues?.indexOf(c)?.takeIf { it >= 0 }?.let { selected = it } },
-                onInsight = { insight = it }, editing = editing)
         }
     }
 }
