@@ -223,6 +223,9 @@ class ScreensTest {
         paparazzi.snapshot { App { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { PaymentBox(t, bank) {} } } }
     }
 
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    @Test fun badgeGlyphs() = paparazzi.snapshot { PokoTheme { androidx.compose.foundation.layout.FlowRow {
+        listOf("days", "streak", "vocab", "kanji", "grammar", "tests", "perfect", "roadmap", "notebook", "xp").forEachIndexed { i, m -> BadgeEmblem(i * 10 + 9, m, 100, true, 120.dp) } } } }
     @Test fun reading() {
         val e = json("data/reading.json").jsonArray.first() as JsonObject
         paparazzi.snapshot { App { ReadingTest(e, Modifier) {} } }

@@ -26,6 +26,14 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
@@ -59,9 +67,39 @@ private val TRACK_POSES = mapOf(
     "notebook" to listOf(1, 0, 3, 11, 4, 2, 6, 19, 8, 14), "xp" to listOf(0, 6, 5, 15, 13, 18, 17, 8, 19, 14))
 private val TINT = mapOf("days" to 0xFFffe3c2, "streak" to 0xFFffd2b0, "vocab" to 0xFFd9e8ff, "kanji" to 0xFFffd9dc, "grammar" to 0xFFdfe0ff,
     "tests" to 0xFFd6f1e4, "perfect" to 0xFFfff0b8, "roadmap" to 0xFFd6efff, "notebook" to 0xFFe6dcff, "xp" to 0xFFffeaa8)
-// The web draws an SVG glyph per track; Android shows the closest emoji (see WEB_PARITY.md).
-private val GLYPH = mapOf("days" to "🐾", "streak" to "🔥", "vocab" to "📖", "kanji" to "字", "grammar" to "🧩", "tests" to "📝",
-    "perfect" to "⭐", "roadmap" to "⛰️", "notebook" to "📒", "xp" to "👑")
+private val GLYPH_INK = Color(0xFF2b3350)
+private val glyphPaths = HashMap<String, Path>()
+private fun gp(d: String) = glyphPaths.getOrPut(d) { PathParser().parsePathString(d).toPath() }
+
+/** The web's Glyph() (AchievementMascotIcon.tsx): the track's picture, drawn in a 0..100 box. */
+private fun DrawScope.glyph(metric: String) {
+    val line = Stroke(3f, join = StrokeJoin.Round, cap = StrokeCap.Round)
+    fun shape(d: String, fill: Color?, w: Float = 3f) { val p = gp(d); fill?.let { drawPath(p, it) }; if (w > 0) drawPath(p, GLYPH_INK, style = Stroke(w, join = StrokeJoin.Round, cap = StrokeCap.Round)) }
+    fun oval(cx: Float, cy: Float, rx: Float, ry: Float, fill: Color) { val tl = Offset(cx - rx, cy - ry); val sz = Size(rx * 2, ry * 2); drawOval(fill, tl, sz); drawOval(GLYPH_INK, tl, sz, style = line) }
+    fun rect(x: Float, y: Float, w: Float, h: Float, r: Float, fill: Color) { drawRoundRect(fill, Offset(x, y), Size(w, h), CornerRadius(r)); drawRoundRect(GLYPH_INK, Offset(x, y), Size(w, h), CornerRadius(r), style = line) }
+    fun text(t: String, x: Float, y: Float, size: Float, color: Color, serif: Boolean = false) = drawContext.canvas.nativeCanvas.drawText(t, x, y,
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = size; this.color = color.toArgb(); textAlign = android.graphics.Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create(if (serif) android.graphics.Typeface.SERIF else android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD) })
+    when (metric) {
+        "days" -> { listOf(34f to 38f, 46f to 30f, 58f to 30f, 70f to 38f).forEach { (x, y) -> oval(x, y, 6f, 8f, Color(0xFFf4a259)) }
+            shape("M52 46c11 0 20 10 20 18 0 7-6 9-12 8-5-1-6-2-8-2s-3 1-8 2c-6 1-12-1-12-8 0-8 9-18 20-18Z", Color(0xFFf4a259)) }
+        "streak" -> { shape("M52 14c3 14 20 22 20 42 0 14-9 25-22 25S28 70 28 57c0-9 5-14 9-19 1 7 4 9 7 10-2-13 2-26 8-34Z", Color(0xFFff8a3d))
+            shape("M50 82c-7 0-12-5-12-12 0-8 8-12 12-22 5 8 12 12 12 22 0 7-5 12-12 12Z", Color(0xFFffd45e)) }
+        "vocab" -> { shape("M50 30c-9-6-22-7-32-4v46c10-3 23-2 32 4 9-6 22-7 32-4V26c-10-3-23-2-32 4Z", Color.White); shape("M50 30v46", null)
+            text("あ", 33f, 62f, 26f, GLYPH_INK); text("A", 67f, 62f, 22f, Color(0xFFe0627f)) }
+        "kanji" -> { rect(22f, 20f, 56f, 56f, 10f, Color(0xFFe5484d)); text("字", 50f, 62f, 42f, Color.White, serif = true); shape("M16 86c20-6 48-6 68 0", null, 5f) }
+        "grammar" -> { shape("M22 30h22c-4-12 14-12 10 0h22v20c-12-4-12 14 0 10v20H22Z", Color(0xFF7aa7ff)); oval(42f, 62f, 7f, 7f, Color(0xFFffd45e)) }
+        "tests" -> { rect(24f, 16f, 44f, 64f, 6f, Color.White); shape("M32 34h28M32 46h28M32 58h18", null); shape("M64 70l16-30 8 4-16 30-10 4Z", Color(0xFFffd45e)) }
+        "perfect" -> { shape("M50 12l11 24 26 3-19 18 5 26-23-13-23 13 5-26-19-18 26-3Z", Color(0xFFffd45e))
+            drawPath(gp("M38 52l9 9 17-19"), Color(0xFF1f9d6b), style = Stroke(6f, join = StrokeJoin.Round, cap = StrokeCap.Round)) }
+        "roadmap" -> { shape("M14 80 40 42l14 20 10-12 22 30Z", Color(0xFF8ec3a7)); shape("M42 42V14", null, 4f); shape("M42 14l26 7-26 9Z", Color(0xFFe5484d)) }
+        "notebook" -> { rect(24f, 14f, 52f, 70f, 7f, Color(0xFF9bb7f0)); shape("M24 30h-6M24 46h-6M24 62h-6", null); rect(34f, 24f, 34f, 46f, 3f, Color.White)
+            shape("M58 14v28l6-5 6 5V14", Color(0xFFe5484d)) }
+        "xp" -> { shape("M18 72 12 34l22 18 16-28 16 28 22-18-6 38Z", Color(0xFFffd45e)); shape("M18 72h64v10H18Z", Color(0xFFf4a259))
+            listOf(12f to 34f, 50f to 24f, 88f to 34f).forEach { (x, y) -> oval(x, y, 4f, 4f, Color(0xFFe5484d)) } }
+        else -> oval(50f, 50f, 22f, 22f, Color(0xFFffd45e))
+    }
+}
 private val POSE_RES = intArrayOf(R.drawable.poko_pose_0, R.drawable.poko_pose_1, R.drawable.poko_pose_2, R.drawable.poko_pose_3, R.drawable.poko_pose_4,
     R.drawable.poko_pose_5, R.drawable.poko_pose_6, R.drawable.poko_pose_7, R.drawable.poko_pose_8, R.drawable.poko_pose_9, R.drawable.poko_pose_10,
     R.drawable.poko_pose_11, R.drawable.poko_pose_12, R.drawable.poko_pose_13, R.drawable.poko_pose_14, R.drawable.poko_pose_15,
@@ -101,6 +139,8 @@ fun BadgeEmblem(number: Int, metric: String, threshold: Int?, unlocked: Boolean,
             }
         }
         Box(Modifier.size(size).clip(inner).background(Brush.radialGradient(listOf(Color.White, tint))), contentAlignment = Alignment.TopCenter) {
+            Canvas(Modifier.size(size)) { val k = this.size.width / 100f
+                scale(k, k, pivot = Offset.Zero) { translate(52f, 6f) { scale(0.5f, 0.5f, pivot = Offset.Zero) { drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, 100f, 100f), androidx.compose.ui.graphics.Paint().apply { alpha = 0.22f }); glyph(metric); drawContext.canvas.restore() } } } }
             Image(painterResource(POSE_RES[pose]), null, Modifier.padding(top = size * 0.06f).size(size * 0.76f), colorFilter = if (unlocked) null else GRAY)
         }
         Canvas(Modifier.size(size)) {
@@ -126,8 +166,13 @@ fun BadgeEmblem(number: Int, metric: String, threshold: Int?, unlocked: Boolean,
             }
         }
         // Corner glyph disc (translate(5 56), r 15).
-        Box(Modifier.offset(size * 0.05f, size * 0.56f).size(size * 0.30f).clip(CircleShape).background(Color.White).border(size * 0.02f, dark, CircleShape),
-            contentAlignment = Alignment.Center) { Text(GLYPH[metric] ?: "⭐", fontSize = fs, color = Color(0xFF2b3350), fontWeight = FontWeight.Black) }
+        Canvas(Modifier.size(size)) {
+            val k = this.size.width / 100f
+            scale(k, k, pivot = Offset.Zero) { translate(5f, 56f) {
+                drawCircle(Color.White, 15f, Offset(15f, 15f)); drawCircle(dark, 15f, Offset(15f, 15f), style = Stroke(2f))
+                translate(3f, 3f) { scale(0.24f, 0.24f, pivot = Offset.Zero) { glyph(metric) } }
+            } }
+        }
         if (threshold != null) Box(Modifier.offset(size * 0.28f, size * 0.80f).size(size * 0.44f, size * 0.16f).clip(RoundedCornerShape(50))
             .background(dark).border(1.dp, Color.White, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
             Text(if (threshold == 0) "START" else badgeFmt(threshold), color = Color.White, fontSize = fs * 0.9f, lineHeight = fs * 0.9f, fontWeight = FontWeight.Black,
