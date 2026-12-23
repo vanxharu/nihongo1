@@ -1,5 +1,11 @@
 # AUDIT_STATE
 
+## Đợt 3 (23/12, chiều)
+- Bắt đầu: 13:32 (giờ Việt Nam) = 06:32 UTC. Kết thúc: 17:32 (giờ Việt Nam) = 10:32 UTC.
+- Văn: "chạy xoay vòng 4 tiếng để cải tiến, fix lỗi app, tuần hoàn". Nhánh android/improve-3 từ main @ 9011c443 (bản 26.12.23.03, đã có cập nhật trong app).
+- Merge vào main = mọi máy đã cài được mời cập nhật, nên cuối đợt chỉ mở PR, merge khi Văn duyệt.
+- Nhật ký đợt 3:
+
 ## Đợt 2 (23/12)
 - Bắt đầu: 2026-12-23 08:37 (giờ Việt Nam) = 01:37 UTC. Kết thúc: 11:37 (giờ Việt Nam) = 04:37 UTC.
 - Nhánh android/web-parity tách lại từ main @ 30ad1bf4 (đã gộp đợt 1). Không push, không phát hành; bản sao lưu bằng git bundle vào thư mục dự án.
