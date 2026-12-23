@@ -133,6 +133,13 @@ class ScreensTest {
         paparazzi.snapshot { App { val c = LocalContext.current
             Quiz(deck[0], deck, ModeSettings(c.getSharedPreferences("q", android.content.Context.MODE_PRIVATE), "quiz"), Speech(c), { _, _ -> }, {}, preset = "công ty") } }
     }
+    @Test fun dokkai() {
+        val deck = listOf(Word("a", "学校", "がっこう", "trường học", "N5", "毎日学校へ行きます。", "Ngày nào tôi cũng đi học.", emptyList(), emptyList(), null),
+            Word("b", "会話", "かいわ", "hội thoại", "N4", "", "", emptyList(), emptyList(), null), Word("c", "会議", "かいぎ", "cuộc họp", "N3", "", "", emptyList(), emptyList(), null),
+            Word("d", "会社", "かいしゃ", "công ty", "N2", "", "", emptyList(), emptyList(), null))
+        paparazzi.snapshot { App { val c = LocalContext.current
+            Dokkai(deck[0], deck, ModeSettings(c.getSharedPreferences("d", android.content.Context.MODE_PRIVATE), "dokkai"), Speech(c), { _, _ -> }, {}) } }
+    }
     @Test fun wordLinksMap() {
         val d = WordLinks.parse(File("src/main/assets/data/wordLinks.json").readText())
         val w = Word("tango_n5_4", "学校", "がっこう", "trường học", "N5", "", "", listOf(Ruby("学校", "がっこう")), emptyList(), null)

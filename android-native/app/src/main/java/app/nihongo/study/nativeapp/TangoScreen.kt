@@ -629,22 +629,70 @@ private fun QuizExample(w: Word, s: ModeSettings, speech: Speech) {
     }
 }
 
-/** Đọc hiểu: the example sentence with the word blanked; pick the word that fits. */
+/** Đọc hiểu, like the web's vocab-dokkai-block: "Bí quá thì nghe", ✨ and the translation eye on top, the sentence with the blank
+ *  (after answering a green （word ✓） or red （chosen ➔ word）), a 2×2 choice grid, "♡ Câu này bó tay", then Tiếp tục. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Dokkai(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, answer: (Boolean, String) -> Unit, next: () -> Unit) {
+internal fun Dokkai(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, answer: (Boolean, String) -> Unit, next: () -> Unit) {
     val blank = remember(w.id) { findBlank(w.example, w) }
     if (blank == null) { NoExample(next); return }
     val opts = remember(w.id) { quizOptions(w, deck) { it.word } }
     var picked by remember(w.id) { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Chọn từ điền vào chỗ trống:", color = Poko.muted, fontSize = 13.sp)
-        Text(blank.first + (if (picked == null) " ＿＿＿ " else " ${blank.second} ") + blank.third, fontSize = 22.sp, lineHeight = 34.sp,
-            textAlign = TextAlign.Center, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(vertical = 14.dp))
-        if (s.viJp || picked != null) Text(w.exampleVi, color = Poko.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 10.dp))
-        OptionButtons(opts, w.word, picked, ja = true) { o -> picked = o; answer(o == w.word, "dokkai:${w.id}") }
-        if (picked != null) {
-            Feedback(picked == w.word, s.autoAdvance, next)
-            Box(Modifier.padding(top = 10.dp)) { AnswerFace(w, s, speech) }
+    var showVi by rememberSaveable { mutableStateOf(s.viJp) }
+    val done = picked != null
+    LaunchedEffect(picked) { if (done && s.autoAdvance) { delay(1500); next() } } // web: Tự chuyển câu moves on after 1.5 s
+    val ja = TextStyle(localeList = JaLocale)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(8.dp)).padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🔊 Bí quá thì nghe", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp))
+                    .clickable(role = Role.Button) { speech.sayWord(w, true) }.padding(vertical = 4.dp).a11y("Nghe câu đọc hiểu"))
+                AiAnalyzeButton("sentence", w.example, w.exampleVi)
+                Text(if (showVi) "👁" else "🙈", fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(6.dp))
+                    .background(if (showVi) Poko.brand else Color.Transparent).clickable(role = Role.Switch) { showVi = !showVi }.padding(8.dp, 4.dp)
+                    .semantics { contentDescription = "Hiện nghĩa tiếng Việt"; selected = showVi })
+            }
+            Column(Modifier.fillMaxWidth().heightIn(min = 130.dp).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+                val (before, target, after) = blank
+                val ok = picked == w.word
+                Text(buildAnnotatedString {
+                    append(before)
+                    when {
+                        !done -> append(" " + "＿".repeat(maxOf(2, target.replace(Regex("\\s"), "").codePointCount(0, target.replace(Regex("\\s"), "").length))) + " ")
+                        ok -> withStyle(SpanStyle(background = androidx.compose.ui.graphics.lerp(Poko.card, Poko.success, 0.12f), color = Poko.success, fontWeight = FontWeight.ExtraBold)) { append(" （$target ✓） ") }
+                        else -> withStyle(SpanStyle(background = androidx.compose.ui.graphics.lerp(Poko.card, Poko.error, 0.12f), color = Poko.error, fontWeight = FontWeight.Bold)) {
+                            append(" （"); withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)) { append(picked.orEmpty().ifEmpty { "—" }) }
+                            withStyle(SpanStyle(color = Poko.muted)) { append(" ➔ ") }; withStyle(SpanStyle(color = Poko.success, fontWeight = FontWeight.Black)) { append(target) }; append("） ")
+                        }
+                    }
+                    append(after)
+                }, fontSize = 20.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, style = ja)
+                if (showVi || done) Text(w.exampleVi, color = Poko.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            }
+            // responsive.css .vocab-dokkai-choice: raised + line + ink; correct / incorrect in the soft success / error colours; the rest at 50%.
+            opts.withIndex().chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (i, o) ->
+                        val state = if (!done) 0 else if (o == w.word) 1 else if (o == picked) 2 else 3
+                        val (bg, line, ink) = when (state) { 1 -> Triple(Poko.successSoft, Poko.success, Poko.success); 2 -> Triple(Poko.errorSoft, Poko.error, Poko.error); else -> Triple(Poko.raised, Poko.line, Poko.ink) }
+                        Row(Modifier.weight(1f).fillMaxHeight().heightIn(min = 54.dp).alpha(if (state == 3) 0.5f else 1f).clip(RoundedCornerShape(6.dp)).background(bg)
+                            .border(1.dp, line, RoundedCornerShape(6.dp)).clickable(enabled = !done) { picked = o; answer(o == w.word, "dokkai:${w.id}") }.padding(8.dp, 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("${i + 1}", color = Poko.muted, fontSize = 12.sp)
+                            Text(o, color = ink, fontSize = 17.sp, style = ja, modifier = Modifier.weight(1f).padding(start = 7.dp))
+                            if (state == 1) Text("✓", color = ink, fontWeight = FontWeight.Bold) else if (state == 2) Text("✕", color = ink, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                Text("♡ Câu này bó tay", color = Poko.muted, fontSize = 11.sp, modifier = Modifier.alpha(if (done) 0.4f else 1f).clip(RoundedCornerShape(6.dp))
+                    .clickable(enabled = !done, role = Role.Button) { picked = ""; answer(false, "dokkai:${w.id}") }.padding(vertical = 8.dp, horizontal = 4.dp))
+            }
+            if (done) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                Text("Tiếp tục ›", color = Poko.success, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = next).padding(vertical = 8.dp, horizontal = 4.dp))
+            }
         }
     }
 }
