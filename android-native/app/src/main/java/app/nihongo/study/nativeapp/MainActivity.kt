@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.Button
@@ -140,7 +142,9 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
         containerColor = Poko.cream,
     ) { pad ->
         // Text boxes (chat, translate, dictation) stay above the keyboard.
+        // Android: the app keeps the web's phone layout on tablets too, so pages stay a readable column (Quản trị keeps the full width for its tables).
         val m = Modifier.padding(pad).consumeWindowInsets(pad).imePadding()
+            .then(if (section == "admin") Modifier else Modifier.wrapContentWidth().widthIn(max = 840.dp))
         val s = SECTIONS.firstOrNull { it.id == section }
         if (s != null) {
             androidx.activity.compose.BackHandler { section = null }

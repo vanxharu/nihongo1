@@ -125,7 +125,8 @@ fun KanjiScreen(modifier: Modifier) {
     val deck = androidx.compose.runtime.remember(rows) { rows?.let(::kanjiDeck) }
     if (deck != null && deck.first.isNotEmpty() && !chart) {
         Column(modifier.fillMaxSize()) {
-            TangoDeck(deck.first, deck.second, LocalSpeech.current, Modifier.weight(1f), key = "kanji", expand = deck.third, extra = "📋 Bảng chữ Hán" to { chart = true },
+            val cards = androidx.compose.runtime.remember(rows) { rows?.let(::kanjiCards).orEmpty() }
+            TangoDeck(deck.first, deck.second, LocalSpeech.current, Modifier.weight(1f), key = "kanji", expand = deck.third, extra = "📋 Bảng chữ Hán" to { chart = true }, kanjiCards = cards,
                 levels = TANGO_LEVELS.filter { l -> deck.first.any { it.level == l } }.ifEmpty { listOf("N4") })
         }
         return

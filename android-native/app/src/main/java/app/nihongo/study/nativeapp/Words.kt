@@ -32,6 +32,11 @@ data class Word(
     val credit: String = "",
     val lessonId: String = "",
     val hanViet: String = "",
+    /** List view (web VocabListItemCard): part-of-speech badge, English meaning and example, synonyms, antonyms, related words, notes. */
+    val pos: String = "", val english: String = "", val englishExample: String = "",
+    val synonyms: String = "", val antonyms: String = "", val related: String = "", val listNotes: String = "",
+    /** The word's number in the Tango book (web originalNumber), 0 if none. */
+    val number: Int = 0,
 ) {
     /** Lower-case text the search box matches against. */
     val searchKey: String = "$word $reading ${meaning.lowercase()}"
@@ -68,6 +73,8 @@ object Words {
             exampleRuby = ruby(a.getOrNull(8)),
             image = if (hasImage) "${BuildConfig.SITE}/vocabulary-illustrations/${s(10)}" else null,
             notes = s(11), credit = s(12), lessonId = s(13), hanViet = s(14),
+            pos = s(15), english = s(16), englishExample = s(17), synonyms = s(18), antonyms = s(19), related = s(20), listNotes = s(21),
+            number = (a.getOrNull(22) as? JsonPrimitive)?.intOrNull ?: 0,
         )
     }
 }

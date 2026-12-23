@@ -439,7 +439,7 @@ internal fun AdminActivity(modifier: Modifier) {
             Check("Báo khi có người lên cấp", s.bool("levelToasts")) { s = s.with("levelToasts", it) }
             NumField("Chỉ báo từ cấp", s.int("levelMin")) { s = s.with("levelMin", maxOf(1, it)) }
             Check("Báo khi có người lên top 1-3 bảng xếp hạng tuần", s.bool("rankToasts")) { s = s.with("rankToasts", it) }
-            Check("Báo riêng cho học viên khi bị vượt trên bảng tuần", s.bool("overtakeAlerts")) { s = s.with("overtakeAlerts", it) }
+            Check("Báo riêng cho học viên khi bị người khác vượt trên bảng tuần", s.bool("overtakeAlerts")) { s = s.with("overtakeAlerts", it) }
         }
         Section("Thông báo khuyến mãi") {
             Text("Chỉ dùng số liệu thật, không có gì đang chạy thì không hiện. Mỗi khuyến mãi nhắc lại tối đa 15 phút một lần, người có VIP trọn đời không thấy.", color = Poko.muted, fontSize = 12.sp)
@@ -638,10 +638,23 @@ internal fun vnAt(days: Int, hour: Int, minute: Int = 0): String {
     return java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.ROOT).apply { timeZone = vn }.format(c.time)
 }
 
-private val METRICS = listOf(
+internal val METRICS = listOf(
     listOf("xp", "Đạt số EXP", "EXP", 1000, 100_000), listOf("days", "Số ngày có học", "ngày", 5, 62),
     listOf("streak", "Học liên tiếp", "ngày liên tiếp", 7, 62), listOf("exams", "Số đề thi làm", "đề", 5, 500))
-private val CHALLENGE_FRAMES = listOf("frame_event_sakura" to "🌸 Hoa thử thách", "frame_event_star" to "⭐ Sao thử thách", "frame_event_fire" to "🔥 Lửa thử thách")
+internal val CHALLENGE_FRAMES = listOf("frame_event_sakura" to "🌸 Hoa thử thách", "frame_event_star" to "⭐ Sao thử thách", "frame_event_fire" to "🔥 Lửa thử thách")
+/** Web challengeFillVars / maintFillVars (data/challenges.ts, data/maintenance.ts): the numbers an announcement template fills in. */
+internal fun modeFillVars(maint: Pair<String, String>?, chal: List<String>?): Map<String, String> {
+    val vn = java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    fun f(p: String, iso: String, back: Long = 0) = Srs.parseIso(iso)?.let { java.text.SimpleDateFormat(p, java.util.Locale.ROOT).apply { timeZone = vn }.format(java.util.Date(it - back)) } ?: ""
+    fun dm(iso: String, back: Long = 0) = f("d/M", iso, back)
+    fun dmy(iso: String, back: Long = 0) = f("d/M/yyyy", iso, back)
+    maint?.let { (s, e) -> if (Srs.parseIso(s) == null || Srs.parseIso(e) == null) return emptyMap()
+        return mapOf("maint_start" to f("HH:mm", s), "maint_end" to if (f("yyyyMMdd", s) == f("yyyyMMdd", e)) f("HH:mm", e) else "${f("HH:mm", e)} ngày ${dm(e)}", "maint_day" to dmy(s)) }
+    chal?.let { (metric, goal, s, e, frame) -> if (Srs.parseIso(s) == null || Srs.parseIso(e) == null) return emptyMap()
+        return mapOf("event_start" to dm(s), "event_end" to dmy(e, 1), "challenge_goal" to goalText(metric, goal.toIntOrNull() ?: 0),
+            "challenge_reward" to "khung avatar \"${CHALLENGE_FRAMES.firstOrNull { it.first == frame }?.second?.substringAfter(' ') ?: frame}\" + huy hiệu thử thách") }
+    return emptyMap()
+}
 internal fun goalText(metric: String, n: Int) = when (metric) { "xp" -> "đạt ${"%,d".format(n).replace(',', '.')} EXP"; "days" -> "học đủ $n ngày"; "streak" -> "học $n ngày liên tiếp"; else -> "làm $n đề thi" }
 
 /** Admin: turn on / schedule maintenance, create / end challenges (MaintenanceChallengeAdminPanel). */

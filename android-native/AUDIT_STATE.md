@@ -1,5 +1,24 @@
 # AUDIT_STATE
 
+## Đợt 2 (23/12)
+- Bắt đầu: 2026-12-23 08:37 (giờ Việt Nam) = 01:37 UTC. Kết thúc: 11:37 (giờ Việt Nam) = 04:37 UTC.
+- Nhánh android/web-parity tách lại từ main @ 30ad1bf4 (đã gộp đợt 1). Không push, không phát hành; bản sao lưu bằng git bundle vào thư mục dự án.
+- Kết quả gốc (main @ 30ad1bf4): assembleDebug, lintRelease, testReleaseUnitTest đạt.
+- Việc còn lại từ đợt 1 (AUDIT_REPORT.md): In đề (P1), Soạn phụ đề Shadowing (Chờ duyệt), nhãn Quản trị (P2), karaoke theo mốc đo (P2), Thích trong cửa sổ thông báo (P2).
+- Nhật ký đợt 2:
+  - Vòng 1 (việc còn lại): Đề thi có "In đề" (đề, phiếu tô, đáp án, qua hộp in của Android); thả cảm xúc khi giữ nút Thích trong cửa sổ Thông báo; karaoke Shadowing theo mốc đo từng chữ; tệp liên kết từ chỉ đọc một lần.
+  - Vòng 2 (kiểm tra F, chữ lớn 150% trên máy 360dp): thanh nút đề thi bị cắt mất nút, nay vuốt ngang được; hộp Lưu vào Sổ tay giữ nguyên chữ Hán; thêm ảnh chụp chữ lớn cho 6 màn.
+  - Vòng 3 (C, J, K, I, A): SRS, chấm điểm câu dịch, chuỗi ngày khớp web; quyền, exported, http, edge-to-edge ổn; dữ liệu mở lần đầu khi mất mạng tự thử lại. Huy hiệu: ký hiệu góc vẽ đúng hình web (hết P3). Quản trị: Mẫu mail có Xem trước như web (test so khớp từng ký tự với renderMail của web).
+  - Vòng 4 (góc nhìn người luyện thi JLPT, máy tính bảng, người dùng TalkBack): giờ làm đề theo chuẩn JLPT từng phần như web (trước đây chia đều theo số câu); máy tính bảng giữ cột nội dung đọc được, hộp đăng nhập 400dp, nút con mắt mật khẩu như web; tên cho nút ‹ › với TalkBack; Bảng xếp hạng không báo "chưa có ai" khi đang tải; ELF 16 KB đạt.
+  - Vòng 5 (việc còn lại, Chờ duyệt cũ): Soạn phụ đề Shadowing cho học viên và "Sửa phụ đề" của Quản trị (chưa thử lưu lên server thật); đăng thông báo bảo trì / sự kiện bật chế độ thật; chữ Quản trị theo web.
+  - Vòng 6 (soi từng màn còn lệch): bảng Chi tiết Kanji; thẻ danh sách từ vựng và chữ Kanji như web; chữ báo lỗi Đăng nhập / Tạo tài khoản; Chat AI hiện chữ dần và nút Dừng; Shadowing: sân khấu karaoke, "Hiển thị" Furigana / Dịch, trình phát báo lỗi + tải lại, nhãn TalkBack Chính tả, chuỗi lấy phụ đề như web (bản trên máy, file mốc đo, phụ đề YouTube).
+  - Vòng 7 (soi màu như người dùng thật thấy): web luôn bật giao diện (html[data-theme]) và brandUtilities.css / brandTheme.css / aiChat.css tô lại các lớp Tailwind tối thành màu giao diện, nên nhiều màn app chép màu tối gốc là lệch. Đã sửa: thẻ danh sách từ / Kanji, Chi tiết Kanji, thanh chế độ Từ vựng, Liên kết từ, Soạn phụ đề, Chat AI, Chat với admin, Luyện viết. Thêm: karaoke tô dần trong một chữ, Nghe chép bố cục như web, Đề thi bộ lọc / ô tìm / công tắc SRS kiểu web, Shadowing lấy phụ đề như web.
+  - Vòng 8 (soi màu tiếp, 10:13–10:20): Đề thi (lịch sử, khung bài nghe, ô số đáp án), Trang chủ (Tuần này: vòng nét đứt ngày hôm nay, dấu ✓ tối; Lịch sử; Từ của ngày; Ôn hôm nay), Ngữ pháp (nút Làm bài tập, ghi nhớ), Chia từ (hộp quy tắc, đáp án, nút), tuỳ chọn chế độ Tango, nút Tiếp tục, trợ giúp bài đọc (câu tô vàng giữ chữ tối như web — trước đây ở giao diện tối chữ sáng trên nền vàng khó đọc).
+  - Vòng 8 (tiếp): sửa video Shadowing đen màn hình theo báo lỗi của Văn (DOM storage cho trình phát YouTube); Lưu vào Sổ tay, Từ điển, thông báo cộng đồng theo màu giao diện; Trắc nghiệm Từ vựng bố cục như web.
+  - Kết thúc (11:09): build debug/release, lint (0 lỗi), 229 test đạt; AUDIT_REPORT.md viết lại cho đợt 2.
+
+## Đợt 1 (22/12)
+
 - Bắt đầu: 2026-12-22 22:16 (giờ Việt Nam, UTC+7) = 15:16 UTC
 - Kết thúc: 2026-12-23 07:00 (giờ Việt Nam) = 00:00 UTC (Văn kéo dài "tới sáng" lúc 23:34; trước đó 01:16)
 - Nhánh: android/web-parity (tách từ claude/android-native @ 38b5210, v26.12.22.05)

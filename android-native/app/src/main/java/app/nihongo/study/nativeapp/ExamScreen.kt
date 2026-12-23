@@ -9,6 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,13 +21,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,11 +53,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -184,7 +185,6 @@ fun ExamScreen(modifier: Modifier) {
         if (!srsOn) null else runCatching { Json.parseToJsonElement(examPrefs.getString("srs", "{}")!!).obj() }.getOrNull()
             ?.let { ExamSrs.due(it, all, profile.user.str("targetLevel").ifEmpty { "N4" }) }
     }
-    val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = StudyAccent.copy(alpha = 0.12f), selectedLabelColor = Poko.accent)
     val line = Poko.line
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -197,9 +197,8 @@ fun ExamScreen(modifier: Modifier) {
                     .clickable { srsOn = !srsOn; examPrefs.edit().putBoolean("srsAuto", srsOn).apply() }
                     .semantics { contentDescription = if (srsOn) "SRS tự động đang bật: tự ôn từ đến hạn" else "SRS tự động đang tắt" }
                     .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("🔁 SRS ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (srsOn) Poko.accent else Poko.muted)
-                    androidx.compose.material3.Switch(srsOn, null, Modifier.height(24.dp),
-                        colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Poko.accent))
+                    Text("🔁 SRS ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (srsOn) Poko.accent else Poko.muted, modifier = Modifier.padding(end = 4.dp))
+                    WebSwitch(srsOn, Poko.accent, Poko.soft, height = 24.dp)
                 }
                 TextButton({ showHistory = true }) { Text("🕘 Lịch sử", fontSize = 12.sp) }
             }
@@ -216,21 +215,29 @@ fun ExamScreen(modifier: Modifier) {
             }
             FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Luyện theo:", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterVertically))
-                SECTION_SHORT.forEach { (k, label) -> FilterChip(mode == k, { mode = k }, { Text(label, fontSize = 12.sp) }, colors = chip) }
+                SECTION_SHORT.forEach { (k, label) -> StudyChip(label, mode == k, skill = true) { mode = k } }
             }
         }
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Poko.card).border(1.dp, line, RoundedCornerShape(20.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Tìm đề theo tên, năm, kỳ thi…") }, shape = RoundedCornerShape(14.dp),
-                    leadingIcon = { Text("🔍") }, trailingIcon = { if (query.isNotEmpty()) TextButton({ query = "" }) { Text("✕", modifier = Modifier.semantics { contentDescription = "Xóa tìm kiếm" }) } },
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Tìm đề thi" })
+                // web .study-search: canvas field, 46dp, radius 14, line border (accent while typing).
+                var focused by remember { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(14.dp)).background(Poko.cream)
+                    .border(1.dp, if (focused) StudyAccent else line, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🔍", fontSize = 14.sp, color = Poko.muted, modifier = Modifier.padding(end = 10.dp))
+                    androidx.compose.foundation.text.BasicTextField(query, { query = it.take(100) }, singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = Poko.ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(Poko.ink),
+                        modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Tìm đề thi" },
+                        decorationBox = { inner -> Box { if (query.isEmpty()) Text("Tìm đề theo tên, năm, kỳ thi…", fontSize = 14.sp, color = Poko.muted); inner() } })
+                    if (query.isNotEmpty()) Text("✕", color = Poko.muted, modifier = Modifier.clip(CircleShape).clickable { query = "" }.semantics { contentDescription = "Xóa tìm kiếm" }.padding(6.dp))
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Trình độ" }) {
-                    items(listOf("ALL", "N5", "N4", "N3", "N2", "N1")) { l -> FilterChip(level == l, { level = l }, { Text(if (l == "ALL") "Mọi cấp" else l) }, colors = chip) }
+                    items(listOf("ALL", "N5", "N4", "N3", "N2", "N1")) { l -> StudyChip(if (l == "ALL") "Mọi cấp" else l, level == l) { level = l } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Loại đề" }) {
                     listOf("ALL" to "Tất cả", "official_past" to "Đề có sẵn", "mock_daily" to "Thi thử").forEach { (k, label) ->
-                        FilterChip(category == k, { category = k }, { Text(label) }, colors = chip)
+                        StudyChip(label, category == k) { category = k }
                     }
                 }
             }
@@ -305,12 +312,13 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
     var undo by remember { mutableStateOf<JsonObject?>(null) }
     androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(0.95f).fillMaxSize(0.9f).clip(RoundedCornerShape(16.dp)).background(Poko.card).semantics { contentDescription = "Lịch sử bài thi" }) {
-            Row(Modifier.fillMaxWidth().background(Color(0xFF0F172A)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Web header bg-slate-900 text-amber-50, as the site theme repaints it (soft, accent).
+            Row(Modifier.fillMaxWidth().background(Poko.soft).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("🕘 Lịch Sử Làm Bài & Các Phiên Bản Lưu", color = Color(0xFFFFFBEB), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text("Tự động lưu theo ngày • Mở xem lại bất kỳ lúc nào", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    Text("🕘 Lịch Sử Làm Bài & Các Phiên Bản Lưu", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Tự động lưu theo ngày • Mở xem lại bất kỳ lúc nào", color = Poko.muted, fontSize = 12.sp)
                 }
-                TextButton(onClose) { Text("✕", color = Color.White, modifier = Modifier.semantics { contentDescription = "Đóng" }) }
+                TextButton(onClose) { Text("✕", color = Poko.muted, modifier = Modifier.semantics { contentDescription = "Đóng" }) }
             }
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (list.isEmpty()) item {
@@ -335,11 +343,11 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Poko.line, RoundedCornerShape(14.dp)).padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(rec.str("level"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF78350F),
-                                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFFEF3C7)).padding(horizontal = 8.dp, vertical = 2.dp))
+                                Text(rec.str("level"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.accent,
+                                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.accent, 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp))
                                 Spacer(Modifier.weight(1f))
                                 Text(when { paper -> "✓ ĐÃ CHẤM"; passed -> "✓ ĐỖ (合格)"; else -> "! CHƯA ĐỖ" }, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                    color = when { paper -> Color(0xFF334155); passed -> Color(0xFF065F46); else -> Color(0xFF9F1239) })
+                                    color = when { paper -> Poko.ink; passed -> Poko.success; else -> Poko.error })
                             }
                             Text(rec.str("examTitle"), fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2)
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Poko.cream).padding(8.dp)) {
@@ -347,13 +355,13 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
                                     "Tỷ lệ đúng" to "${rec.int("percentage")}%", "Thời gian" to "🕒 ${secs / 60}p${secs % 60}s").forEach { (k, v) ->
                                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(k, fontSize = 11.sp, color = Poko.muted)
-                                        Text(v, fontWeight = FontWeight.Bold, color = if (k == "Tỷ lệ đúng") (if (passed) Color(0xFF047857) else Color(0xFFBE123C)) else Poko.ink)
+                                        Text(v, fontWeight = FontWeight.Bold, color = if (k == "Tỷ lệ đúng") (if (passed) Poko.success else Poko.error) else Poko.ink)
                                     }
                                 }
                             }
                             Text("🕒 Lưu lúc: ${rec.str("formattedDate")}", fontSize = 12.sp, color = Poko.muted)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button({ onOpen(rec) }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A))) {
+                                Button({ onOpen(rec) }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Poko.soft, contentColor = Poko.ink)) {
                                     Text(if (paper) "👁 Xem bài trên đề gốc" else "👁 Mở xem lại", fontSize = 12.sp)
                                 }
                                 OutlinedButton({ ExamHistory.delete(context, rec.str("id")); list = ExamHistory.read(context); undo = rec }) {
@@ -366,17 +374,36 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
             }
             undo?.let { rec ->
                 Row(Modifier.fillMaxWidth().background(Poko.ink).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Đã xóa bản lưu bài thi", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("Đã xóa bản lưu bài thi", color = Poko.cream, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     TextButton({ ExamHistory.restore(context, rec); list = ExamHistory.read(context); undo = null }) { Text("Hoàn tác", color = StudyAccent) }
                 }
             }
             Row(Modifier.fillMaxWidth().background(Poko.cream).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Tổng số phiên bản đã lưu: ", fontSize = 12.sp, color = Poko.muted)
                 Text("${list.size}", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Button(onClose, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))) { Text("Đóng", fontWeight = FontWeight.Bold) }
+                Button(onClose, colors = ButtonDefaults.buttonColors(containerColor = Poko.soft, contentColor = Poko.ink)) { Text("Đóng", fontWeight = FontWeight.Bold) }
             }
         }
     }
+}
+
+/** Web getSectionStandardDuration: JLPT minutes for one section by level. */
+internal fun examSectionMinutes(section: String, level: String): Int {
+    val i = listOf("N5", "N4", "N3", "N2").indexOf(level.uppercase()).let { if (it < 0) 4 else it }
+    return when (section) {
+        "moji-goi" -> listOf(25, 25, 30, 30, 25); "bunpou" -> listOf(25, 30, 30, 35, 40)
+        "dokkai" -> listOf(25, 30, 40, 50, 60); "choukai" -> listOf(30, 35, 40, 50, 60)
+        else -> listOf(105, 115, 140, 155, 170)
+    }[i]
+}
+
+/** Web getPartsByLevel: the timed parts of a whole JLPT exam (sections, minutes). Unknown levels count as N4, like the web. */
+internal fun examParts(level: String): List<Pair<Set<String>, Int>> = when (level.uppercase()) {
+    "N1" -> listOf(setOf("moji-goi", "bunpou", "dokkai") to 110, setOf("choukai") to 60)
+    "N2" -> listOf(setOf("moji-goi", "bunpou", "dokkai") to 105, setOf("choukai") to 50)
+    "N3" -> listOf(setOf("moji-goi") to 30, setOf("bunpou", "dokkai") to 70, setOf("choukai") to 40)
+    "N5" -> listOf(setOf("moji-goi") to 25, setOf("bunpou", "dokkai") to 50, setOf("choukai") to 30)
+    else -> listOf(setOf("moji-goi") to 25, setOf("bunpou", "dokkai") to 55, setOf("choukai") to 35)
 }
 
 /** Plays one exam part: practice (answer shown at once) or timed test (results at the end). */
@@ -390,8 +417,20 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
     // web "Hiện đáp án" (localStorage exam-instant, off by default): show right/wrong as soon as an option is picked.
     var instant by remember { mutableStateOf(uiPrefs.getBoolean("instant", false)) }
     var submitted by rememberSaveable { mutableStateOf(false) }
-    val totalSec = remember { (exam.minutes * 60L * qs.size / exam.questions.size.coerceAtLeast(1)).coerceAtLeast(60) }
-    var left by remember { mutableStateOf(totalSec) }
+    // Web DailyExamQuiz timing: an authored shortened test (fixed) counts down once (a part gets its share); one section gets the JLPT
+    // standard minutes for it; a whole exam runs one clock per JLPT part (the part of the question on screen counts down).
+    val parts = remember(exam, section) {
+        when {
+            exam.fixed -> listOf(qs.map { it.section }.toSet() to if (section == "ALL") exam.minutes * 60L
+                else Math.ceil(exam.minutes * 60.0 * qs.size / exam.questions.size.coerceAtLeast(1)).toLong())
+            section != "ALL" -> listOf(setOf(section) to examSectionMinutes(section, exam.level) * 60L)
+            else -> examParts(exam.level).map { (sections, min) -> sections to min * 60L }
+        }
+    }
+    val partLeft = remember(parts) { androidx.compose.runtime.mutableStateListOf<Long>().apply { addAll(parts.map { it.second }) } }
+    val part = parts.indexOfFirst { qs.getOrNull(index)?.section in it.first }.coerceAtLeast(0)
+    val left = partLeft.getOrElse(part) { 0L }
+    val onPart by androidx.compose.runtime.rememberUpdatedState(part)
     val profile = LocalProfile.current
     val context = LocalContext.current
 
@@ -429,7 +468,10 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
         if (!submitted && answers.isNotEmpty() && exam.id != ExamSrs.REVIEW_ID) ExamProgress.save(context, exam.id, section, answers, index, qs.map { it.id })
     }
 
-    if (timed) LaunchedEffect(submitted) { while (!submitted && left > 0) { delay(1000); left-- }; if (left <= 0L) { submit(); index = qs.size } }
+    if (timed) LaunchedEffect(submitted) {
+        while (!submitted && partLeft.any { it > 0 }) { delay(1000); val p = onPart; if (partLeft[p] > 0) partLeft[p] = partLeft[p] - 1 }
+        if (!submitted) { submit(); index = qs.size }
+    }
 
     // web: Back asks first ("Thoát bài thi?") until the test is handed in; the answers stay for "Tiếp tục".
     var askExit by remember { mutableStateOf(false) }
@@ -462,12 +504,17 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("←", fontSize = 18.sp, color = Poko.ink, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = exit).a11y("Thoát bài thi về trang danh sách").padding(8.dp, 4.dp))
                 if (timed && !submitted) TimerPill(left)
-                Spacer(Modifier.weight(1f))
+                // Small phone or large system font: the controls scroll sideways instead of falling off the edge.
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically) {
                 if (timed && !submitted) BarChip("Hiện đáp án", instant) { instant = !instant; uiPrefs.edit().putBoolean("instant", instant).apply() }
                 BarChip("Từ khóa", keywords, Color(0xFFF59E0B)) { keywords = !keywords }
                 BarChip("Thẻ nhớ") { cardsOpen = true }
+                val printCtx = androidx.compose.ui.platform.LocalContext.current
+                BarChip("In đề") { ExamPrint.print(printCtx, exam) }
                 Text("$answered/${qs.size}", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, softWrap = false, modifier = Modifier.a11y("Số câu đã làm $answered/${qs.size}"))
                 if (submitted) BarChip("📜 Kết quả") { index = qs.size }
+                }
             }
             ExamProgressBar(answered, qs.size)
         }
@@ -502,13 +549,14 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
                         .clip(RoundedCornerShape(14.dp)).border(if (color == Poko.line) 1.dp else 2.dp, color, RoundedCornerShape(14.dp))
                         .background(when { reveal && i == q.correct -> Poko.successSoft; reveal && i == chosen -> Poko.errorSoft; else -> Poko.card })
                         .clickable(enabled = !reveal && i !in gone) { answers[q.id] = i }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${i + 1}", fontWeight = FontWeight.Black, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = if (i == chosen) ExamAmber else Poko.muted,
+                        Text("${i + 1}", fontWeight = FontWeight.Black, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = if (i == chosen) Poko.accent else Poko.muted,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.size(28.dp).background(if (i == chosen) Poko.ink else Poko.soft, RoundedCornerShape(8.dp)).wrapContentHeight())
+                            // Web bg-[#1F2639]/#F4EDE2 with their borders: the site theme paints both as surface + line.
+                            modifier = Modifier.size(28.dp).background(Poko.card, RoundedCornerShape(8.dp)).border(1.dp, Poko.line, RoundedCornerShape(8.dp)).wrapContentHeight())
                         Spacer(Modifier.width(14.dp))
                         Text(opt, fontSize = 17.sp, style = TextStyle(localeList = JaLocale), textDecoration = if (i in gone) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f))
                         when {
-                            !reveal && i == chosen -> Text("✓", color = ExamAmber, fontWeight = FontWeight.Black)
+                            !reveal && i == chosen -> Text("✓", color = Poko.accent, fontWeight = FontWeight.Black)
                             reveal && i == q.correct -> Text("✓ Đúng", color = Good, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             reveal && i == chosen -> Text("✗ Bạn chọn", color = Bad, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
@@ -602,11 +650,12 @@ private fun AudioBar(q: ExamQ) {
     var rate by rememberSaveable { mutableStateOf(1f) }
     fun stop() { player?.release(); player = null; if (playing && q.audioUrl == null) speech.say(""); playing = false }
     DisposableEffect(q.id) { onDispose { player?.release() } }
-    Column(Modifier.fillMaxWidth().background(Color(0xFF1F2639), RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Web bg-[#1F2639] / #121724 / text #A6B2C8 / text-slate-950 as the site theme repaints them: surface, muted, ink (amber and red buttons keep their colour).
+    Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("PHẦN THI NGHE HIỂU (CHOUKAI)", color = ExamAmber, fontWeight = FontWeight.Black, fontSize = 11.sp)
-                Text(if (playing) "Đang phát âm thanh đề thi..." else "Nhấn nút phát bên dưới để nghe", color = Color(0xFFA6B2C8), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text("PHẦN THI NGHE HIỂU (CHOUKAI)", color = Poko.accent, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                Text(if (playing) "Đang phát âm thanh đề thi..." else "Nhấn nút phát bên dưới để nghe", color = Poko.muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -625,13 +674,13 @@ private fun AudioBar(q: ExamQ) {
                         prepareAsync(); playing = true
                     }
                 }
-            }, colors = ButtonDefaults.buttonColors(containerColor = if (playing) Bad else ExamAmber, contentColor = if (playing) Color.White else Color(0xFF0F172A)),
+            }, colors = ButtonDefaults.buttonColors(containerColor = if (playing) Bad else ExamAmber, contentColor = Poko.ink),
                 modifier = Modifier.height(44.dp)) { Text(if (playing) "■ Dừng phát" else "▶ Phát bài nghe", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
             Spacer(Modifier.weight(1f))
-            Row(Modifier.background(Color(0xFF121724), RoundedCornerShape(8.dp)).padding(6.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Tốc độ:", color = Color(0xFFA6B2C8), fontSize = 10.sp)
+            Row(Modifier.background(Poko.card, RoundedCornerShape(8.dp)).border(1.dp, Poko.line, RoundedCornerShape(8.dp)).padding(6.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Tốc độ:", color = Poko.muted, fontSize = 10.sp)
                 listOf(0.8f, 1f, 1.2f).forEach { r ->
-                    Text("${if (r == 1f) "1.0" else r.toString()}x", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (rate == r) Color(0xFF0F172A) else Color(0xFFA6B2C8),
+                    Text("${if (r == 1f) "1.0" else r.toString()}x", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (rate == r) Poko.ink else Poko.muted,
                         modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(4.dp)).background(if (rate == r) ExamAmber else Color.Transparent)
                             .clickable { rate = r; player?.let { p -> runCatching { if (p.isPlaying) p.playbackParams = p.playbackParams.setSpeed(r) } } }.padding(5.dp, 2.dp))
                 }
@@ -699,3 +748,11 @@ internal fun Results(exam: Exam, qs: List<ExamQ>, answers: Map<String, Int>, mod
         }
     }
 }
+
+/** web studyExperience.css .study-exam .study-chip-row / .study-skill-strip buttons: pill, ink when pressed. */
+@Composable
+private fun StudyChip(label: String, on: Boolean, skill: Boolean = false, onClick: () -> Unit) = Text(label,
+    color = if (on) Poko.cream else if (skill) Poko.ink else Poko.muted, fontSize = 12.sp, fontWeight = if (skill) FontWeight.Normal else FontWeight.SemiBold,
+    modifier = Modifier.heightIn(min = if (skill) 34.dp else 28.dp).clip(RoundedCornerShape(20.dp)).background(if (on) Poko.ink else if (skill) Poko.card else Color.Transparent)
+        .border(1.dp, if (on) Poko.ink else Poko.line, RoundedCornerShape(20.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .semantics { selected = on }.wrapContentHeight().padding(horizontal = 12.dp, vertical = 4.dp))

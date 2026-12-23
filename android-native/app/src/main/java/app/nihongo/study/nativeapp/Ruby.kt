@@ -3,6 +3,8 @@ package app.nihongo.study.nativeapp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -53,6 +55,8 @@ fun RubyText(
     furigana: Boolean = true,
     progress: Float? = null,
     litColor: Color = Poko.accent,
+    /** Measured karaoke (web karaokeVisualFill): how much of the character at a text offset is sung, 0..1; wins over [progress]. */
+    fill: ((Int) -> Float)? = null,
 ) {
     val cells = remember(parts) {
         parts.flatMap { p -> if (p.reading == null) cellsOf(p.base).map { Ruby(it, null) } else listOf(p) }
@@ -63,17 +67,28 @@ fun RubyText(
     // Lines without any reading take no room for furigana.
     val showRuby = furigana && cells.any { it.reading != null }
     FlowRow(modifier) {
-        // Karaoke (web KaraokeCaption, estimated timing): each cell weighs its reading's length; cells already sung take litColor.
+        // Karaoke (web KaraokeCaption, estimated timing): each cell weighs its reading's length and fills character by character, like the web's --karaoke-fill.
         val weights = cells.map { maxOf(1, (it.reading ?: it.base).length) }
         val total = weights.sum().toFloat()
         var acc = 0
+        var offset = 0
         for ((i, c) in cells.withIndex()) {
-            val from = acc / total; acc += weights[i]
-            val lit = progress != null && progress >= acc / total
-            val current = progress != null && !lit && progress >= from
+            val from = acc / total; acc += weights[i]; val to = acc / total
+            val at = offset; offset += c.base.length
+            val chars = cellsOf(c.base)
+            val fills: List<Float>? = when {
+                fill != null -> { var o = at; chars.map { ch -> fill(o).also { o += ch.length } } }
+                progress != null -> { val cf = ((progress - from) / (to - from)).coerceIn(0f, 1f); chars.indices.map { k -> (cf * chars.size - k).coerceIn(0f, 1f) } }
+                else -> null
+            }
+            val lit = fills != null && fills.all { it >= 1f }
+            val current = fills != null && !lit && fills.first() > 0f
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = if (current) Modifier.offset(y = (-2).dp) else Modifier) {
                 if (showRuby) Text(c.reading ?: "", style = top, maxLines = 1)
-                Text(c.base, style = if (lit || current) base.copy(color = litColor) else base)
+                if (current) Row { chars.forEachIndexed { k, ch -> val f = fills!![k]
+                    Text(ch, style = if (f >= 1f) base.copy(color = litColor) else if (f <= 0f) base
+                        else base.copy(brush = Brush.horizontalGradient(0f to litColor, f to litColor, f to color, 1f to color))) } }
+                else Text(c.base, style = if (lit) base.copy(color = litColor) else base)
             }
         }
     }

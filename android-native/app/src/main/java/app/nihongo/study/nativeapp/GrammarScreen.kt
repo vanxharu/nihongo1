@@ -321,8 +321,8 @@ internal fun GrammarLesson(level: String, n: Int, theme: (String, Int) -> String
                         Text(g.meaning, color = Poko.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                     Text("›", color = Poko.muted, fontSize = 18.sp)
-                    Box(Modifier.padding(start = 8.dp, end = 10.dp).size(32.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2563EB)).clickable(role = Role.Button) { onPractice(g) }
-                        .a11y("Luyện tập: ${g.structure}"), contentAlignment = Alignment.Center) { Text("✎", color = Color.White, fontSize = 15.sp) }
+                    Box(Modifier.padding(start = 8.dp, end = 10.dp).size(32.dp).clip(RoundedCornerShape(8.dp)).background(Poko.brand).clickable(role = Role.Button) { onPractice(g) }
+                        .a11y("Luyện tập: ${g.structure}"), contentAlignment = Alignment.Center) { Text("✎", color = Poko.onBrand, fontSize = 15.sp) }
                 }
                 if (g.explanation.isNotEmpty() || g.example.isNotEmpty()) Column(Modifier.padding(15.dp, 0.dp, 15.dp, 15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (g.explanation.isNotEmpty()) Text(g.explanation, color = Poko.ink.copy(alpha = 0.85f), fontSize = 12.sp, lineHeight = 19.sp)
@@ -402,8 +402,9 @@ internal fun GrammarDetail(g: Grammar, ai: JsonObject?, modifier: Modifier, onPr
                 modifier = Modifier.clickable(role = Role.Button, onClick = onBack).padding(vertical = 6.dp))
             Box(Modifier.weight(1f))
             FuriganaToggle(furigana, onFurigana)
-            onPractice?.let { Text("✎ Làm bài tập", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF2563EB)).clickable(role = Role.Button, onClick = it).padding(12.dp, 6.dp)) }
+            // Web bg-blue-600 + text-white: the site theme paints it primary with on-primary text.
+            onPractice?.let { Text("✎ Làm bài tập", color = Poko.onBrand, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                .background(Poko.brand).clickable(role = Role.Button, onClick = it).padding(12.dp, 6.dp)) }
         }
         Row(verticalAlignment = Alignment.Top) {
             PokoMascot(0, 42.dp)
@@ -417,8 +418,8 @@ internal fun GrammarDetail(g: Grammar, ai: JsonObject?, modifier: Modifier, onPr
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val chip = Modifier.clip(RoundedCornerShape(6.dp))
-            Text((if (bookmarked) "🔖 Đã lưu ghi nhớ" else "🔖 Thêm vào ghi nhớ"), color = if (bookmarked) Color(0xFFD97706) else Poko.muted, fontSize = 12.sp,
-                modifier = chip.background(if (bookmarked) Color(0x33D97706) else Poko.card).border(1.dp, if (bookmarked) Color(0x99D97706) else Poko.line, RoundedCornerShape(6.dp))
+            Text((if (bookmarked) "🔖 Đã lưu ghi nhớ" else "🔖 Thêm vào ghi nhớ"), color = if (bookmarked) Poko.accent else Poko.muted, fontSize = 12.sp,
+                modifier = chip.background(if (bookmarked) androidx.compose.ui.graphics.lerp(Poko.card, Poko.accent, 0.12f).copy(alpha = 0.6f) else Poko.card).border(1.dp, if (bookmarked) Color(0x99D97706) else Poko.line, RoundedCornerShape(6.dp))
                     .clickable(role = Role.Button) { profile.setStatus("grammarStatus", g.id, grammarBookmark(st ?: grammarStatus(profile.map("grammarStatus"), g), g.id)) }.padding(10.dp, 4.dp))
             Text("↻ Lặp lại ngắt quãng ${if (stage > 0) "(Cấp $stage)" else ""}".trim(), color = if (stage > 0) Poko.success else Poko.muted, fontSize = 12.sp,
                 modifier = chip.background(if (stage > 0) Poko.successSoft else Poko.card).border(1.dp, if (stage > 0) Poko.success.copy(alpha = 0.6f) else Poko.line, RoundedCornerShape(6.dp))

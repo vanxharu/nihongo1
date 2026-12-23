@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.math.cos
@@ -42,9 +43,11 @@ class WordLinkData(val index: Map<String, List<Pair<Int, List<Int>>>>, val snipp
 
 object WordLinks {
     private var data: WordLinkData? = null
+    private val lock = kotlinx.coroutines.sync.Mutex()
     /** assets/data/wordLinks.json: the web's wordLinksIndex + wordLinksSnippets + the kanji part of kanjiDictionary, read once. */
-    suspend fun load(c: Context): WordLinkData = data ?: withContext(Dispatchers.Default) {
-        parse(c.assets.open("data/wordLinks.json").use { it.readBytes().decodeToString() }).also { data = it }
+    // Locked: every visible word row asks at once, and the 0.5 MB file must be parsed only once.
+    suspend fun load(c: Context): WordLinkData = lock.withLock {
+        data ?: withContext(Dispatchers.Default) { parse(c.assets.open("data/wordLinks.json").use { it.readBytes().decodeToString() }) }.also { data = it }
     }
 
     fun parse(text: String): WordLinkData {
@@ -152,11 +155,13 @@ object WordLinks {
     }
 }
 
-private data class KindMeta(val label: String, val short: String, val color: Color)
-private val KIND = mapOf('k' to KindMeta("Kanji", "漢", Color(0xFFF472B6)), 'g' to KindMeta("Ngữ pháp", "文", Color(0xFF2DD4BF)),
-    'r' to KindMeta("Đọc hiểu", "読", Color(0xFF818CF8)), 'd' to KindMeta("Nghe chép", "聴", Color(0xFF38BDF8)))
-private val LinkBg = Color(0xFF1E212E)
-private val Slate = Color(0xFF94A3B8)
+// color: the inline style / SVG colour (kept); text: the meta.text class as the site theme repaints it (pink → error, teal → success, indigo → primary, sky → info).
+private data class KindMeta(val label: String, val short: String, val color: Color, val themed: () -> Color) { val text get() = themed() }
+private val KIND = mapOf('k' to KindMeta("Kanji", "漢", Color(0xFFF472B6)) { Poko.error }, 'g' to KindMeta("Ngữ pháp", "文", Color(0xFF2DD4BF)) { Poko.success },
+    'r' to KindMeta("Đọc hiểu", "読", Color(0xFF818CF8)) { Poko.brand }, 'd' to KindMeta("Nghe chép", "聴", Color(0xFF38BDF8)) { Poko.info })
+// The bar sits inside the page, so the site theme repaints it: #1E212E → surface, slate-400 → muted (the map below opens outside it and keeps the raw colours).
+private val LinkBg get() = Poko.card
+private val Slate get() = Poko.muted
 
 @Composable
 private fun rememberWordLinks(): WordLinkData? {
@@ -189,12 +194,12 @@ fun WordLinksBar(w: Word, onKanji: (String) -> Unit) {
                 Text(buildAnnotatedString {
                     withStyle(SpanStyle(color = m.color)) { append(m.short) }; append(m.label); append(" ")
                     withStyle(SpanStyle(color = Slate)) { append("${counts[k]}") }
-                }, color = if (on) m.color else Color(0xFFCBD5E1), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                }, color = if (on) m.text else Poko.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clip(CircleShape).background(if (on) m.color.copy(alpha = 0.1f) else Color.Transparent)
-                        .border(1.dp, if (on) m.color.copy(alpha = 0.5f) else Color(0xFF334155), CircleShape).clickable { open = if (on) null else k }.padding(horizontal = 8.dp, vertical = 2.dp))
+                        .border(1.dp, if (on) m.color.copy(alpha = 0.5f) else Poko.line, CircleShape).clickable { open = if (on) null else k }.padding(horizontal = 8.dp, vertical = 2.dp))
             }
-            Text("⌘ Xem sơ đồ", color = Color(0xFFFCD34D), fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(CircleShape).background(Color(0x1AF59E0B)).border(1.dp, Color(0x66FBBF24), CircleShape).clickable { map = true }.padding(horizontal = 8.dp, vertical = 2.dp))
+            Text("⌘ Xem sơ đồ", color = Poko.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(CircleShape).background(Color(0x1AF59E0B)).border(1.dp, androidx.compose.ui.graphics.lerp(Poko.line, Poko.accent, 0.45f).copy(alpha = 0.4f), CircleShape).clickable { map = true }.padding(horizontal = 8.dp, vertical = 2.dp))
         }
         open?.let { k ->
             if (k == 'k') WordLinks.kanjiChars(w.word).forEach { ch -> KanjiLinkCard(ch, d.kanji[ch], onKanji) }
@@ -215,21 +220,21 @@ internal fun SnippetCard(s: LinkSnippet, w: Word, open: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text(s.title, color = m.color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(s.title, color = m.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(s.sub, color = Slate, fontSize = 11.sp)
             }
-            Text("Mở bài đầy đủ →", color = Color(0xFFF1F5F9), fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF1E293B)).border(1.dp, Color(0xFF475569), RoundedCornerShape(6.dp))
+            Text("Mở bài đầy đủ →", color = Poko.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp)).background(Poko.soft).border(1.dp, Poko.line, RoundedCornerShape(6.dp))
                     .clickable { open(s.url) }.padding(horizontal = 8.dp, vertical = 4.dp))
         }
         val r = WordLinks.highlightRange(w.word, w.reading, s.jp)
         Text(buildAnnotatedString {
             if (r == null) append(s.jp) else {
                 append(s.jp.substring(0, r.first))
-                withStyle(SpanStyle(background = Color(0x40FBBF24), color = Color(0xFFFDE68A))) { append(s.jp.substring(r.first, r.last + 1)) }
+                withStyle(SpanStyle(background = Color(0x40FBBF24), color = Poko.accent)) { append(s.jp.substring(r.first, r.last + 1)) }
                 append(s.jp.substring(r.last + 1))
             }
-        }, color = Color(0xFFF1F5F9), fontSize = 14.sp, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
+        }, color = Poko.ink, fontSize = 14.sp, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
         if (s.vi.isNotEmpty()) Text(s.vi, color = Slate, fontSize = 12.sp)
     }
 }
@@ -239,20 +244,20 @@ private fun KanjiLinkCard(ch: String, k: KanjiBrief?, open: (String) -> Unit) {
     val m = KIND.getValue('k')
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(m.color.copy(alpha = 0.1f)).border(1.dp, m.color.copy(alpha = 0.5f), RoundedCornerShape(8.dp)).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(ch, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(40.dp))
+        Text(ch, color = Poko.ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(40.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             if (k != null) {
-                Text(buildAnnotatedString { append(k.hanViet.uppercase()); withStyle(SpanStyle(color = Color(0xFFCBD5E1), fontWeight = FontWeight.Medium)) { append(" · ${k.meaning}") } },
-                    color = Color(0xFFF9A8D4), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(buildAnnotatedString { append(k.hanViet.uppercase()); withStyle(SpanStyle(color = Poko.ink, fontWeight = FontWeight.Medium)) { append(" · ${k.meaning}") } },
+                    color = Poko.error, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(buildAnnotatedString {
-                    if (k.on.isNotEmpty()) { withStyle(SpanStyle(color = Color(0xFF7DD3FC), fontWeight = FontWeight.Bold)) { append("音 ") }; append(k.on) }
-                    if (k.on.isNotEmpty() && k.kun.isNotEmpty()) withStyle(SpanStyle(color = Color(0xFF475569))) { append(" | ") }
-                    if (k.kun.isNotEmpty()) { withStyle(SpanStyle(color = Color(0xFFFCD34D), fontWeight = FontWeight.Bold)) { append("訓 ") }; append(k.kun) }
+                    if (k.on.isNotEmpty()) { withStyle(SpanStyle(color = Poko.info, fontWeight = FontWeight.Bold)) { append("音 ") }; append(k.on) }
+                    if (k.on.isNotEmpty() && k.kun.isNotEmpty()) withStyle(SpanStyle(color = Poko.muted)) { append(" | ") }
+                    if (k.kun.isNotEmpty()) { withStyle(SpanStyle(color = Poko.accent, fontWeight = FontWeight.Bold)) { append("訓 ") }; append(k.kun) }
                 }, color = Slate, fontSize = 11.sp)
             } else Text("Chưa có trong từ điển kanji, mở chi tiết để xem cách viết.", color = Slate, fontSize = 12.sp)
         }
-        Text("Chi tiết Kanji →", color = Color(0xFFF1F5F9), fontSize = 11.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF1E293B)).border(1.dp, Color(0xFF475569), RoundedCornerShape(6.dp)).clickable { open(ch) }.padding(horizontal = 8.dp, vertical = 4.dp))
+        Text("Chi tiết Kanji →", color = Poko.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Poko.soft).border(1.dp, Poko.line, RoundedCornerShape(6.dp)).clickable { open(ch) }.padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }
 

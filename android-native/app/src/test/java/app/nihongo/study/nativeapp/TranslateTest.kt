@@ -428,3 +428,28 @@ class WordLinksTest {
         org.junit.Assert.assertNull(takeDeep("/doc-hieu"))
     }
 }
+
+class ExamPrintTest {
+    @org.junit.Test fun pageHasPaperSheetAndKey() {
+        val q = ExamQ("q1", "A<b>", "", listOf("x", "y", "z", "w"), 2, "goi", "", emptyList(), null, "", null, "", "問題1", 7)
+        val h = ExamPrint.html(Exam("e", "Đề thử", "N4", "", 30, listOf(q)))
+        org.junit.Assert.assertTrue(h.contains("A&lt;b&gt;"))
+        org.junit.Assert.assertTrue(h.contains("<b class=\"n\">7</b>"))
+        org.junit.Assert.assertTrue(h.contains("Phiếu tô đáp án") && h.contains("<p>7:3</p>"))
+    }
+}
+
+class KaraokeTimingTest {
+    @org.junit.Test fun measuredTimingsFromTheWebCaptionFile() {
+        val cues = parseCues(kotlinx.serialization.json.Json.parseToJsonElement(java.io.File("src/test/resources/captions-7vv2YNmlROc.json").readText()))
+        val c = cues.first { it.text == "これからN4の聴解試験を始めます。" }
+        org.junit.Assert.assertTrue(c.timings.isNotEmpty())
+        // Same per-character fill (percent) as the web's karaokeVisualFill at these times.
+        val web = mapOf(4.0 to "0,0,0,0,0,0,0,0", 5.0 to "67,0,0,0,0,0,0,0", 5.1 to "100,50,0,0,0,0,0,0", 5.2 to "100,100,10,0,0,0,0,0",
+            5.5 to "100,100,85,0,0,0,0,0", 6.3 to "100,100,100,100,100,59,0,0")
+        for ((t, want) in web) org.junit.Assert.assertEquals("t=$t", want, (0..7).joinToString(",") { o -> Math.round(c.fillAt(t, o)!! * 100).toString() })
+        // A timing that does not spell the line is dropped (estimated karaoke instead).
+        val bad = kotlinx.serialization.json.Json.parseToJsonElement("""[{"text":"あ","textStart":0,"textEnd":1,"start":0,"end":0}]""")
+        org.junit.Assert.assertTrue(parseTimings("あい", 0.0, 1.0, bad).isEmpty())
+    }
+}

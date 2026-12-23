@@ -1,5 +1,7 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.res.imageResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -73,6 +75,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 private val LEVELS = listOf("N5", "N4", "N3", "N2", "N1")
 
@@ -96,15 +99,16 @@ fun ChatScreen(modifier: Modifier) {
     ChatRoom(personas, modifier)
 }
 
-/** Web JapaneseAiChat dark Messenger colours. */
-private val Feed = Color(0xFF0A0E1A)
-private val Bar = Color(0xFF0F1424)
-private val AiBubble = Color(0xFF1B223C)
-private val AiBorder = Color(0xFF2B355A)
-private val Slate300 = Color(0xFFCBD5E1)
-private val Slate400 = Color(0xFF94A3B8)
-private val Slate800 = Color(0xFF1E293B)
-private val Blue = Color(0xFF2563EB)
+/** Web JapaneseAiChat as the site paints it (aiChat.css + the theme's repaint of its dark Tailwind classes):
+ *  feed canvas, header / composer surface, AI bubble soft + ink, own bubble primary + on-primary, slate text → ink / muted, blue → primary. */
+private val Feed get() = Poko.cream
+private val Bar get() = Poko.card
+private val AiBubble get() = Poko.soft
+private val AiBorder get() = Poko.line
+private val Slate300 get() = Poko.ink
+private val Slate400 get() = Poko.muted
+private val Slate800 get() = Poko.soft
+private val Blue get() = Poko.brand
 
 /** Web PersonaPortrait: Poko for the mascot, else one square of the three-portrait strip (Tanaka, Yuki, Sato). */
 @Composable
@@ -149,7 +153,9 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
     var input by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    fun stop() { job?.cancel(); busy = false }
+    // Web typewriter: a new reply appears one or two characters at a time (message index to characters shown); "Dừng" cuts it there.
+    var streaming by remember(threadKey) { mutableStateOf<Pair<Int, Int>?>(null) }
+    fun stop() { job?.cancel(); busy = false; streaming = null }
     var error by remember { mutableStateOf<String?>(null) }
     var replyTo by remember(threadKey) { mutableStateOf<String?>(null) }
     var archive by remember { mutableStateOf(runCatching { Json.parseToJsonElement(pr.getString("archive", "[]")!!).arr().mapNotNull { it.obj() } }.getOrDefault(emptyList())) }
@@ -165,6 +171,22 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
     val list = rememberLazyListState()
     LaunchedEffect(messages.size, busy) { if (messages.isNotEmpty()) list.animateScrollToItem(messages.size - (if (busy) 0 else 1)) }
     fun store(m: List<JsonObject>) { messages = m; pr.edit().putString(threadKey, JsonArray(m.takeLast(60)).toString()).apply() }
+    LaunchedEffect(streaming) {
+        val (i, n) = streaming ?: return@LaunchedEffect
+        val total = messages.getOrNull(i)?.str("text")?.let { it.codePointCount(0, it.length) } ?: 0
+        if (n >= total) { kotlinx.coroutines.delay(400); streaming = null; return@LaunchedEffect }
+        kotlinx.coroutines.delay(45L + (0..60).random())
+        streaming = i to n + 1 + (0..1).random()
+    }
+    /** Web stopStream: keep only the characters shown, drop the reply's extras, and mark it "— Đã dừng tại đây". */
+    fun stopStream() {
+        val (i, n) = streaming ?: return
+        val m = messages.getOrNull(i) ?: return
+        val t = m.str("text"); val cut = t.substring(0, t.offsetByCodePoints(0, minOf(n, t.codePointCount(0, t.length))))
+        store(messages.toMutableList().also { it[i] = JsonObject(m - setOf("furigana", "furiganaHtml", "vietnameseTranslation", "explanation", "correctionAdvice", "grammarDetail") +
+            mapOf("text" to JsonPrimitive(cut), "stopped" to JsonPrimitive(true))) })
+        streaming = null
+    }
     // Greeting readings: the web asks /api/furigana once for a greeting without them.
     LaunchedEffect(threadKey) {
         val first = messages.firstOrNull() ?: return@LaunchedEffect
@@ -201,12 +223,13 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
                     val next = history + msg("ai", reply, mapOf("furigana" to d.str("furiganaText"), "furiganaHtml" to d.str("furiganaHtml"),
                         "vietnameseTranslation" to d.str("vietnameseTranslation"), "correctionAdvice" to d.str("correctionAdvice"),
                         "explanation" to d.str("japaneseExplanation"), "provider" to d.str("provider").ifEmpty { "AI" }, "time" to now()))
-                    store(next)
+                    store(next); streaming = next.lastIndex to 0
                     d.strs("hints").takeIf { it.isNotEmpty() }?.let { hints = it }
                     if (autoSpeech || calling) play(next.lastIndex, reply) { if (calling) listenRef[0]?.invoke() }
                 }
                 // Never keep a made-up answer: the unsent text goes back to the box.
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; calling = false; error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không thể kết nối với dịch vụ AI. Vui lòng thử gửi lại."; store(messages.dropLast(1)); input = text; replyTo = quote }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; calling = false; error = it.message?.takeIf { m -> !m.startsWith("HTTP") }
+                    ?: if (it.message?.startsWith("HTTP 429") == true) "AI đang bị giới hạn lượt gọi. Bạn hãy gửi lại sau." else "Không thể kết nối với dịch vụ AI. Vui lòng thử gửi lại."; store(messages.dropLast(1)); input = text; replyTo = quote }
             busy = false
         }
     }
@@ -271,16 +294,16 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("concise" to "Ngắn gọn", "natural" to "Tự nhiên", "detailed" to "Chi tiết").forEach { (v, l) -> Pill(l, responseLength == v, Modifier.weight(1f)) { responseLength = v; setting("responseLength", v) } }
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF020617)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.soft).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("🔊", modifier = Modifier.padding(end = 10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Tự động phát âm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Tự động phát âm", color = Poko.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text("Đọc to câu trả lời của AI khi nhận tin", color = Slate400, fontSize = 11.sp)
             }
             Switch(autoSpeech, { autoSpeech = it; setting("autoSpeech", it) }, Modifier.semantics { contentDescription = "Tự động phát âm" },
-                colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF10B981)))
+                colors = SwitchDefaults.colors(checkedTrackColor = Poko.success))
         }
-        Text("↺ Cuộc trò chuyện mới (giữ lịch sử cũ)", color = Color(0xFFFDA4AF), fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.Center,
+        Text("↺ Cuộc trò chuyện mới (giữ lịch sử cũ)", color = Poko.error, fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Color(0x66F43F5E), RoundedCornerShape(12.dp))
                 .clickable(role = Role.Button) {
                     showSettings = false; stop(); saveArchive(archiveThread(archive, persona.str("id"), level, messages)); store(fresh()); hints = greeting.strs("hints"); replyTo = null
@@ -294,16 +317,16 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
         DialogLabel("Chọn đối tác AI:")
         personas.forEach { p ->
             val on = p.str("id") == persona.str("id")
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) Color(0x332563EB) else Color(0xFF020617))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) androidx.compose.ui.graphics.lerp(Poko.card, Poko.info, 0.12f) else Poko.soft)
                 .border(1.dp, if (on) Blue else Slate800, RoundedCornerShape(12.dp))
                 .clickable(role = Role.Button) { stop(); personaId = p.str("id"); setting("persona", personaId); showPersonas = false }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 PersonaAvatar(p.str("id"), 40.dp)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text("${p.str("japaneseName")} (${p.str("name")})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = TextStyle(localeList = JaLocale))
+                    Text("${p.str("japaneseName")} (${p.str("name")})", color = Poko.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = TextStyle(localeList = JaLocale))
                     Text(p.str("role"), color = Slate400, fontSize = 12.sp)
                 }
-                if (on) Text("✓", color = Color(0xFF60A5FA), fontWeight = FontWeight.Black)
+                if (on) Text("✓", color = Poko.info, fontWeight = FontWeight.Black)
             }
         }
     }
@@ -311,40 +334,41 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
     listenRef[0] = listen
     Column(modifier.fillMaxSize().background(Feed)) {
         // 1. Messenger header: partner (tap to change), Live Call, history, あ furigana, 🌐 translation, settings.
-        Row(Modifier.fillMaxWidth().background(Bar).padding(10.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).background(Bar).padding(12.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { showPersonas = true }.semantics { contentDescription = "Chạm để đổi đối tác AI & Cấp độ" },
                 verticalAlignment = Alignment.CenterVertically) {
                 Box { PersonaAvatar(persona.str("id"), 36.dp)
-                    Box(Modifier.align(Alignment.BottomEnd).size(10.dp).clip(CircleShape).background(Color(0xFF10B981)).border(2.dp, Bar, CircleShape)) }
+                    Box(Modifier.align(Alignment.BottomEnd).size(10.dp).clip(CircleShape).background(Poko.success).border(2.dp, Bar, CircleShape)) }
                 Column(Modifier.padding(start = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(persona.str("japaneseName"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, style = TextStyle(localeList = JaLocale))
+                        Text(persona.str("japaneseName"), color = Poko.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, style = TextStyle(localeList = JaLocale))
                         Text(" (${persona.str("name")})", color = Slate400, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Text(level, color = Color(0xFF93C5FD), fontSize = 10.sp, fontWeight = FontWeight.Black,
-                            modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x332563EB)).padding(5.dp, 1.dp))
+                        Text(level, color = Poko.info, fontSize = 10.sp, fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(6.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.info, 0.12f)).padding(5.dp, 1.dp))
                     }
-                    Text("● Đang hoạt động • Đổi ▾", color = Color(0xFF34D399), fontSize = 11.sp)
+                    Text("● Đang hoạt động • Đổi ▾", color = Poko.success, fontSize = 11.sp)
                 }
             }
-            if (listen != null) Text("📞 Live Call", color = Color(0xFFFDA4AF), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            if (listen != null) Text("📞 Live Call", color = Poko.error, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x33E11D48)).border(1.dp, Color(0x66F43F5E), RoundedCornerShape(50))
                     .clickable(role = Role.Button) { calling = true; listen() }.padding(8.dp, 5.dp).semantics { contentDescription = "Gọi thoại Live với AI" })
             HeadIcon("🕘", false, "Mở lịch sử trò chuyện") { showHistory = true }
-            HeadIcon("あ", showFurigana, if (showFurigana) "Tắt Furigana" else "Bật Furigana", Color(0xFFFCD34D)) { showFurigana = !showFurigana; setting("showFurigana", showFurigana) }
-            HeadIcon("🌐", showVietnamese, if (showVietnamese) "Tắt dịch tiếng Việt" else "Bật dịch tiếng Việt", Color(0xFF7DD3FC)) { showVietnamese = !showVietnamese; setting("showVietnamese", showVietnamese) }
+            HeadIcon("あ", showFurigana, if (showFurigana) "Tắt Furigana" else "Bật Furigana", Poko.accent) { showFurigana = !showFurigana; setting("showFurigana", showFurigana) }
+            HeadIcon("🌐", showVietnamese, if (showVietnamese) "Tắt dịch tiếng Việt" else "Bật dịch tiếng Việt", Poko.info) { showVietnamese = !showVietnamese; setting("showVietnamese", showVietnamese) }
             HeadIcon("⚙", false, "Cài đặt trò chuyện") { showSettings = true }
         }
-        if (calling && listen != null) Row(Modifier.fillMaxWidth().padding(12.dp, 6.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x3310B981)).padding(12.dp, 8.dp),
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Poko.line))
+        if (calling && listen != null) Row(Modifier.fillMaxWidth().padding(12.dp, 6.dp).clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.success, 0.12f)).padding(12.dp, 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             PersonaAvatar(persona.str("id"), 28.dp)
-            Text(if (busy) "Đang xử lý hội thoại..." else "Đang gọi thoại với ${persona.str("japaneseName")}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            Text(if (busy) "Đang xử lý hội thoại..." else "Đang gọi thoại với ${persona.str("japaneseName")}", color = Poko.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(start = 8.dp))
-            TextButton({ calling = false; speech.say("") }) { Text("Kết thúc", color = Color(0xFFFDA4AF), fontWeight = FontWeight.Bold) }
+            TextButton({ calling = false; speech.say("") }) { Text("Kết thúc", color = Poko.error, fontWeight = FontWeight.Bold) }
         }
         // 2. Message feed.
-        LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(10.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(messages) { i, m ->
-                Bubble(m, persona.str("id"), showFurigana, transOpen[i] ?: showVietnamese, grammarOpen[i] == true, speaking == i,
+                Bubble(m, streaming?.takeIf { it.first == i }?.second, persona.str("id"), showFurigana, transOpen[i] ?: showVietnamese, grammarOpen[i] == true, speaking == i,
                     assist["$i:translation"], assist["$i:grammar"], onPlay = { play(i, m.str("text")) },
                     onTranslate = { assistFor(i, "translation") }, onGrammar = { assistFor(i, "grammar") }) { replyTo = m.str("text") }
             }
@@ -356,9 +380,9 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
                 }
             }
         }
-        // 3. Quick suggestions.
-        LazyRow(contentPadding = PaddingValues(12.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(hints) { h -> Text(h, color = Color(0xFF93C5FD), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(localeList = JaLocale),
+        // 3. Quick suggestions: aiChat.css hides them below 1024 px wide.
+        if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1024) LazyRow(contentPadding = PaddingValues(12.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(hints) { h -> Text(h, color = Poko.info, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(localeList = JaLocale),
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x1A3B82F6)).border(1.dp, Color(0x4D3B82F6), RoundedCornerShape(50))
                     .clickable(role = Role.Button) { send(h) }.padding(12.dp, 6.dp)) }
         }
@@ -370,34 +394,35 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
             }
         }
         error?.let { e ->
-            Row(Modifier.fillMaxWidth().padding(12.dp, 4.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x33E11D48)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$e Tin nhắn đã được giữ lại.", color = Color(0xFFFECDD3), fontSize = 12.sp, modifier = Modifier.weight(1f))
-                TextButton({ send() }, enabled = !busy && input.isNotBlank()) { Text("Gửi lại", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+            Row(Modifier.fillMaxWidth().padding(12.dp, 4.dp).clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.error, 0.12f)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("$e Tin nhắn đã được giữ lại.", color = Poko.error, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                TextButton({ send() }, enabled = !busy && input.isNotBlank()) { Text("Gửi lại", color = Poko.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
             }
         }
         // 5. Composer: mic, input (max 500), send or stop.
-        Row(Modifier.fillMaxWidth().background(Bar).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Poko.line))
+        Row(Modifier.fillMaxWidth().background(Bar).padding(7.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
             MicButton { input = (if (input.isBlank()) it else "$input $it").take(500) }
             OutlinedTextField(input, { input = it.take(500) }, placeholder = { Text("Nhắn tin bằng tiếng Nhật (日本語)...", color = Slate400, fontSize = 14.sp) }, maxLines = 4,
-                shape = RoundedCornerShape(20.dp), modifier = Modifier.weight(1f).semantics { contentDescription = "Tin nhắn tiếng Nhật" },
-                textStyle = TextStyle(fontSize = 15.sp, localeList = JaLocale),
-                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Slate800, unfocusedContainerColor = Slate800, focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White, unfocusedBorderColor = Color.Transparent, focusedBorderColor = Blue))
-            if (busy) Text("■ Dừng", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE11D48)).clickable(role = Role.Button) { stop() }
+                shape = RoundedCornerShape(24.dp), modifier = Modifier.weight(1f).semantics { contentDescription = "Tin nhắn tiếng Nhật" },
+                textStyle = TextStyle(fontSize = 16.sp, localeList = JaLocale),
+                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Slate800, unfocusedContainerColor = Slate800, focusedTextColor = Poko.ink,
+                    unfocusedTextColor = Poko.ink, unfocusedBorderColor = Color.Transparent, focusedBorderColor = Color.Transparent))
+            if (streaming != null) Text("■ Dừng", color = Poko.onBrand, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(50)).background(Poko.error).clickable(role = Role.Button) { stopStream() }
                     .padding(12.dp, 10.dp).semantics { contentDescription = "Dừng câu trả lời" })
-            else Box(Modifier.padding(start = 6.dp).size(40.dp).clip(CircleShape).background(if (input.isNotBlank()) Blue else Slate800)
-                .clickable(enabled = input.isNotBlank(), role = Role.Button) { send() }.semantics { contentDescription = "Gửi" }, contentAlignment = Alignment.Center) {
-                Text("➤", color = Color.White, fontSize = 16.sp)
+            else Box(Modifier.padding(start = 6.dp).size(40.dp).clip(CircleShape).background(if (input.isNotBlank() && !busy) Blue else Slate800)
+                .clickable(enabled = input.isNotBlank() && !busy, role = Role.Button) { send() }.semantics { contentDescription = "Gửi" }, contentAlignment = Alignment.Center) {
+                Text("➤", color = if (input.isNotBlank() && !busy) Poko.onBrand else Poko.muted, fontSize = 16.sp)
             }
         }
     }
 }
 
 @Composable
-private fun HeadIcon(icon: String, on: Boolean, label: String, onColor: Color = Color.White, onClick: () -> Unit) {
+private fun HeadIcon(icon: String, on: Boolean, label: String, onColor: Color = Poko.ink, onClick: () -> Unit) {
     Box(Modifier.padding(start = 4.dp).size(32.dp).clip(CircleShape).background(if (on) onColor.copy(alpha = 0.2f) else Slate800)
-        .border(1.dp, if (on) onColor.copy(alpha = 0.5f) else Color(0x99334155), CircleShape)
+        .border(1.dp, if (on) onColor.copy(alpha = 0.5f) else Poko.line, CircleShape)
         .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Text(icon, color = if (on) onColor else Slate400, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
@@ -406,10 +431,10 @@ private fun HeadIcon(icon: String, on: Boolean, label: String, onColor: Color = 
 @Composable
 private fun ChatDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     androidx.compose.ui.window.Dialog(onClose) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF0F172A)).border(1.dp, Slate800, RoundedCornerShape(24.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(24.dp))
             .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text(title, color = Poko.ink, fontWeight = FontWeight.Black, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 Text("✕", color = Slate400, fontSize = 18.sp, modifier = Modifier.clickable(role = Role.Button, onClick = onClose).padding(8.dp).a11y("Đóng"))
             }
             content()
@@ -422,8 +447,8 @@ private fun DialogLabel(t: String) = Text(t, color = Slate300, fontWeight = Font
 
 @Composable
 private fun Pill(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Text(label, color = if (on) Color.White else Slate400, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-        modifier = modifier.clip(RoundedCornerShape(12.dp)).background(if (on) Blue else Color(0xFF0F172A)).border(1.dp, if (on) Color(0xFF3B82F6) else Slate800, RoundedCornerShape(12.dp))
+    Text(label, color = if (on) Poko.onBrand else Slate400, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+        modifier = modifier.clip(RoundedCornerShape(12.dp)).background(if (on) Blue else Poko.soft).border(1.dp, if (on) Blue else Poko.line, RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp))
 }
 
@@ -432,16 +457,16 @@ private fun Pill(label: String, on: Boolean, modifier: Modifier, onClick: () -> 
 private fun GrammarDetail(text: String) {
     text.split('\n').map { it.trim() }.filter { it.isNotEmpty() && !Regex("^[-─—*=]{3,}$").matches(it) }.forEachIndexed { i, l ->
         when {
-            l.startsWith("「") -> Text(l, color = Color(0xFFFDE68A), fontWeight = FontWeight.Bold, fontSize = 12.sp, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(top = if (i > 0) 6.dp else 0.dp))
-            l.startsWith("■") -> Text(l.drop(1).trim(), color = Color(0xFFC7D2FE), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            else -> Text(l, color = Color(0xFFE2E8F0), fontSize = 12.sp, lineHeight = 18.sp, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(start = 12.dp))
+            l.startsWith("「") -> Text(l, color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 12.sp, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(top = if (i > 0) 6.dp else 0.dp))
+            l.startsWith("■") -> Text(l.drop(1).trim(), color = Poko.brand, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            else -> Text(l, color = Poko.ink, fontSize = 12.sp, lineHeight = 18.sp, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(start = 12.dp))
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Bubble(m: JsonObject, personaId: String, furigana: Boolean, transOpen: Boolean, grammarOpen: Boolean, speaking: Boolean,
+private fun Bubble(m: JsonObject, shown: Int?, personaId: String, furigana: Boolean, transOpen: Boolean, grammarOpen: Boolean, speaking: Boolean,
                    transStatus: String?, grammarStatus: String?, onPlay: () -> Unit, onTranslate: () -> Unit, onGrammar: () -> Unit, onReply: () -> Unit) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val mine = m.str("sender") == "user"
@@ -450,44 +475,48 @@ private fun Bubble(m: JsonObject, personaId: String, furigana: Boolean, transOpe
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         if (!mine) Box(Modifier.padding(end = 8.dp, top = 2.dp)) { PersonaAvatar(personaId, 26.dp) }
         Column(Modifier.widthIn(max = 300.dp)) {
-            Column(Modifier.clip(RoundedCornerShape(topStart = if (mine) 16.dp else 2.dp, topEnd = if (mine) 2.dp else 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp))
-                .then(if (mine) Modifier.background(Brush.horizontalGradient(listOf(Blue, Color(0xFF4F46E5)))) else Modifier.background(AiBubble).border(1.dp, AiBorder.copy(alpha = 0.6f),
-                    RoundedCornerShape(topStart = 2.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp)))
-                .padding(12.dp)) {
-                if (m.str("quote").isNotEmpty()) Text(m.str("quote"), fontSize = 11.sp, color = if (mine) Color(0xCCFFFFFF) else Slate400, maxLines = 2,
+            // aiChat.css .ai-bubble: 20 px corners with the speaker's bottom corner at 5 px, no border, 12 / 16 px padding.
+            Column(Modifier.clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = if (mine) 20.dp else 5.dp, bottomEnd = if (mine) 5.dp else 20.dp))
+                .background(if (mine) Blue else AiBubble).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                if (m.str("quote").isNotEmpty()) Text(m.str("quote"), fontSize = 11.sp, color = if (mine) Poko.onBrand else Slate400, maxLines = 2,
                     overflow = TextOverflow.Ellipsis, style = TextStyle(localeList = JaLocale),
-                    modifier = Modifier.padding(bottom = 6.dp).border(width = 0.dp, color = Color.Transparent).background(Color(0x1AFFFFFF), RoundedCornerShape(6.dp)).padding(6.dp, 3.dp))
+                    modifier = Modifier.padding(bottom = 6.dp).border(width = 0.dp, color = Color.Transparent).background(Poko.ink.copy(alpha = 0.1f), RoundedCornerShape(6.dp)).padding(6.dp, 3.dp))
                 if (!mine && m.str("provider").isNotEmpty()) Text(when (m.str("provider")) { "Lời chào mẫu" -> "Lời chào có sẵn"; "AI" -> "AI"; else -> "AI trực tuyến · ${m.str("provider")}" },
                     color = Slate400, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, modifier = Modifier.padding(bottom = 4.dp))
                 val html = m.str("furiganaHtml")
-                if (!mine && furigana && html.isNotEmpty()) RubyText(parseFuriganaHtml(html), size = 15.sp, color = Color(0xFFF1F5F9), rubyColor = Slate400)
-                else Text(m.str("text"), color = Color.White, fontSize = 15.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale))
-                if (!mine && transOpen && (m.str("vietnameseTranslation").isNotEmpty() || transStatus != null)) {
+                val stopped = (m["stopped"] as? JsonPrimitive)?.booleanOrNull == true
+                if (shown != null) { val t = m.str("text"); Text(androidx.compose.ui.text.buildAnnotatedString { append(t.substring(0, t.offsetByCodePoints(0, minOf(shown, t.codePointCount(0, t.length)))))
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.info)); append("▍"); pop() },
+                    color = if (mine) Poko.onBrand else Poko.ink, fontSize = 15.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale)) }
+                else if (!mine && furigana && html.isNotEmpty()) RubyText(parseFuriganaHtml(html), size = 15.sp, color = Poko.ink, rubyColor = Slate400)
+                else Text(m.str("text"), color = if (mine) Poko.onBrand else Poko.ink, fontSize = 15.sp, lineHeight = 24.sp, style = TextStyle(localeList = JaLocale))
+                if (stopped) Text("— Đã dừng tại đây", color = Slate400, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                if (shown == null && !mine && transOpen && (m.str("vietnameseTranslation").isNotEmpty() || transStatus != null)) {
                     val t = m.str("vietnameseTranslation").ifEmpty { if (transStatus == "…") "Đang dịch bằng AI..." else "$transStatus Nhấn Dịch để thử lại." }
-                    Text("🌐 $t", color = Color(0xFFBAE6FD), fontSize = 12.sp, lineHeight = 18.sp,
-                        modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0x1A0EA5E9)).padding(8.dp))
+                    Text("🌐 $t", color = Poko.info, fontSize = 12.sp, lineHeight = 18.sp,
+                        modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Poko.info.copy(alpha = 0.1f)).padding(8.dp))
                 }
-                if (!mine) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip(if (speaking) "🔊 Đang đọc..." else "🔊 Nghe", speaking, Color(0xFF6EE7B7), if (speaking) "Dừng đọc" else "Nghe phát âm", onPlay)
-                    Chip("🌐 " + when { transStatus == "…" -> "Đang dịch..."; transOpen && m.str("vietnameseTranslation").isNotEmpty() -> "Ẩn dịch"; else -> "Dịch" }, transOpen, Color(0xFF7DD3FC), null, onTranslate)
-                    Chip("💡 " + if (grammarStatus == "…") "Đang phân tích..." else "Ngữ pháp", grammarOpen, Color(0xFFA5B4FC), null, onGrammar)
+                if (!mine && shown == null) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip(if (speaking) "🔊 Đang đọc..." else "🔊 Nghe", speaking, Poko.success, if (speaking) "Dừng đọc" else "Nghe phát âm", onPlay)
+                    Chip("🌐 " + when { transStatus == "…" -> "Đang dịch..."; transOpen && m.str("vietnameseTranslation").isNotEmpty() -> "Ẩn dịch"; else -> "Dịch" }, transOpen, Poko.info, null, onTranslate)
+                    Chip("💡 " + if (grammarStatus == "…") "Đang phân tích..." else "Ngữ pháp", grammarOpen, Poko.brand, null, onGrammar)
                     Chip(if (copied) "✓" else "⧉", false, Slate300, "Sao chép") { clipboard.setText(androidx.compose.ui.text.AnnotatedString(m.str("text"))); copied = true }
                     Chip("↩", false, Slate300, "Trả lời", onReply)
                 }
-                Text(m.str("time"), color = if (mine) Color(0xB3FFFFFF) else Color(0xFF64748B), fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
+                Text(m.str("time"), color = if (mine) Poko.onBrand.copy(alpha = 0.7f) else Color(0xFF64748B), fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
             }
             if (!mine && m.str("correctionAdvice").isNotEmpty()) Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(Color(0x1A10B981)).border(1.dp, Color(0x4D10B981), RoundedCornerShape(12.dp)).padding(10.dp)) {
-                Text("✓ Gợi ý cách diễn đạt tự nhiên hơn:", color = Color(0xFF6EE7B7), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text(m.str("correctionAdvice"), color = Color(0xFFD1FAE5), fontSize = 12.sp, lineHeight = 18.sp, style = TextStyle(localeList = JaLocale))
+                .background(Poko.success.copy(alpha = 0.1f)).border(1.dp, Poko.success.copy(alpha = 0.3f), RoundedCornerShape(12.dp)).padding(10.dp)) {
+                Text("✓ Gợi ý cách diễn đạt tự nhiên hơn:", color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text(m.str("correctionAdvice"), color = Poko.success, fontSize = 12.sp, lineHeight = 18.sp, style = TextStyle(localeList = JaLocale))
             }
             if (!mine && grammarOpen && (m.str("grammarDetail") + m.str("explanation")).isNotEmpty() || (!mine && grammarOpen && grammarStatus != null))
                 Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x1A6366F1))
                     .border(1.dp, Color(0x4D6366F1), RoundedCornerShape(12.dp)).padding(10.dp)) {
-                    Text("💡 Phân tích ngữ pháp:", color = Color(0xFFA5B4FC), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("💡 Phân tích ngữ pháp:", color = Poko.brand, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     if (m.str("grammarDetail").isNotEmpty()) GrammarDetail(m.str("grammarDetail"))
                     else Text(when { grammarStatus == "…" -> "Đang phân tích chi tiết từng cụm…"; grammarStatus != null -> "$grammarStatus Nhấn Ngữ pháp để thử lại."; else -> m.str("explanation") },
-                        color = Color(0xFFE2E8F0), fontSize = 12.sp, lineHeight = 18.sp, style = TextStyle(localeList = JaLocale))
+                        color = Poko.ink, fontSize = 12.sp, lineHeight = 18.sp, style = TextStyle(localeList = JaLocale))
                 }
         }
     }
@@ -496,7 +525,7 @@ private fun Bubble(m: JsonObject, personaId: String, furigana: Boolean, transOpe
 @Composable
 private fun Chip(label: String, on: Boolean, onColor: Color, description: String?, onClick: () -> Unit) {
     Text(label, color = if (on) onColor else Slate300, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) onColor.copy(alpha = 0.18f) else Color(0xCC0F172A))
-            .border(1.dp, if (on) onColor.copy(alpha = 0.45f) else Color(0x99334155), RoundedCornerShape(50))
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) onColor.copy(alpha = 0.18f) else Poko.soft)
+            .border(1.dp, if (on) onColor.copy(alpha = 0.45f) else Poko.line, RoundedCornerShape(50))
             .clickable(role = Role.Button, onClick = onClick).padding(9.dp, 4.dp).then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier))
 }

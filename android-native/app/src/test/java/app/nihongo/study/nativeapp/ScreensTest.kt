@@ -126,6 +126,20 @@ class ScreensTest {
         val s = Srs.parseIso("2026-12-22T16:00:00Z")!!
         paparazzi.snapshot { App { MaintenanceScreen(MaintInfo(s, s + 80 * 60_000L, "Nâng cấp máy chủ đề thi."), s + 30 * 60_000L) {} } }
     }
+    @Test fun quizAnswered() {
+        val deck = listOf(Word("a", "学校", "がっこう", "trường học", "N5", "学校へ行きます。", "Tôi đi đến trường.", listOf(Ruby("学校", "がっこう")), listOf(Ruby("学校", "がっこう"), Ruby("へ行きます。", "")), null, hanViet = "học hiệu"),
+            Word("b", "会話", "かいわ", "hội thoại", "N4", "", "", emptyList(), emptyList(), null), Word("c", "会議", "かいぎ", "cuộc họp", "N3", "", "", emptyList(), emptyList(), null),
+            Word("d", "会社", "かいしゃ", "công ty", "N2", "", "", emptyList(), emptyList(), null))
+        paparazzi.snapshot { App { val c = LocalContext.current
+            Quiz(deck[0], deck, ModeSettings(c.getSharedPreferences("q", android.content.Context.MODE_PRIVATE), "quiz"), Speech(c), { _, _ -> }, {}, preset = "công ty") } }
+    }
+    @Test fun dokkai() {
+        val deck = listOf(Word("a", "学校", "がっこう", "trường học", "N5", "毎日学校へ行きます。", "Ngày nào tôi cũng đi học.", emptyList(), emptyList(), null),
+            Word("b", "会話", "かいわ", "hội thoại", "N4", "", "", emptyList(), emptyList(), null), Word("c", "会議", "かいぎ", "cuộc họp", "N3", "", "", emptyList(), emptyList(), null),
+            Word("d", "会社", "かいしゃ", "công ty", "N2", "", "", emptyList(), emptyList(), null))
+        paparazzi.snapshot { App { val c = LocalContext.current
+            Dokkai(deck[0], deck, ModeSettings(c.getSharedPreferences("d", android.content.Context.MODE_PRIVATE), "dokkai"), Speech(c), { _, _ -> }, {}) } }
+    }
     @Test fun wordLinksMap() {
         val d = WordLinks.parse(File("src/main/assets/data/wordLinks.json").readText())
         val w = Word("tango_n5_4", "学校", "がっこう", "trường học", "N5", "", "", listOf(Ruby("学校", "がっこう")), emptyList(), null)
@@ -193,6 +207,12 @@ class ScreensTest {
         paparazzi.snapshot { App { Card { GradeView(g, "友達に約束があります。", true) } } }
     }
 
+    @Test fun dictationList() {
+        val lessons = parseDictation(json("data/dictation.json"))
+        val done = Json.parseToJsonElement("""{"${lessons[1].id}":{"best":86,"ratio":0.8}}""").jsonObject
+        paparazzi.snapshot { App { DictationList(lessons, Modifier, "N4", done, {}) {} } }
+    }
+
     @Test fun dictation() {
         val lesson = parseDictation(json("data/dictation.json")).first()
         paparazzi.snapshot { App { DictationLesson(lesson, Modifier, { _, _ -> }, {}) } }
@@ -223,6 +243,30 @@ class ScreensTest {
         paparazzi.snapshot { App { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { PaymentBox(t, bank) {} } } }
     }
 
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    @Test fun badgeGlyphs() = paparazzi.snapshot { PokoTheme { androidx.compose.foundation.layout.FlowRow {
+        listOf("days", "streak", "vocab", "kanji", "grammar", "tests", "perfect", "roadmap", "notebook", "xp").forEachIndexed { i, m -> BadgeEmblem(i * 10 + 9, m, 100, true, 120.dp) } } } }
+    @Test fun vocabListCards() {
+        val all = json("words.json").jsonArray.map { Words.parse(it.jsonArray) }
+        val pick = listOf(all.first { it.id == "tango_n5_1" }, all.first { it.synonyms.isNotEmpty() }, all.first { it.pos.isNotEmpty() && it.english.isNotEmpty() }, all.first { it.word.none { c -> c in '\u4e00'..'\u9faf' } })
+        val t = KanjiLocal.parse(java.io.File("src/main/assets/data/kanji-local.json").readText())
+        paparazzi.snapshot { App { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            pick.forEachIndexed { i, w -> VocabListCard(w, w.number, i == 1, i == 0, { c -> KanjiLocal.get(t, c.toString()).hanViet.takeIf { it != c.toString() }.orEmpty() }, {}, {}) {} }
+        } } }
+    }
+    @Test fun kanjiListCard() {
+        val rows = listOf(KanjiRow(1, "Cơ bản", 1, "Người", "人", "ジン、ニン", "ひと", "NHÂN", "người", 2, "Hình người đang đi.", "日本人", "にほんじん", "người Nhật", "あの人{ひと}は日本人{にほんじん}です。", "Người kia là người Nhật."),
+            KanjiRow(1, "Cơ bản", 1, "Người", "人", "", "", "", "", 0, "", "三人", "さんにん", "ba người", "", ""))
+        val w = kanjiDeck(rows).first.first()
+        paparazzi.snapshot { App { androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) {
+            KanjiListCard(w, kanjiCards(rows).getValue(w.id), 1, false, false, { "NHẬT BẢN NHÂN" }, {}, {}) {} } } }
+    }
+    @Test fun kanjiDetail() {
+        val t = KanjiLocal.parse(java.io.File("src/main/assets/data/kanji-local.json").readText())
+        val all = listOf(Word("a", "会う", "あう", "gặp", "N5", "", "", emptyList(), emptyList(), null), Word("b", "会話", "かいわ", "hội thoại", "N4", "", "", emptyList(), emptyList(), null),
+            Word("c", "会議", "かいぎ", "cuộc họp", "N3", "", "", emptyList(), emptyList(), null), Word("d", "会社", "かいしゃ", "công ty", "N2", "", "", emptyList(), emptyList(), null))
+        paparazzi.snapshot { App { KanjiDetailCard("会", KanjiLocal.get(t, "会"), KanjiLocal.family(all, "会"), {}, {}) {} } }
+    }
     @Test fun reading() {
         val e = json("data/reading.json").jsonArray.first() as JsonObject
         paparazzi.snapshot { App { ReadingTest(e, Modifier) {} } }
@@ -230,7 +274,22 @@ class ScreensTest {
 
     @Test fun shadowingCues() {
         val cues = parseCues(Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText())).take(12)
-        paparazzi.snapshot { App { CueList(cues, cues[2].start + (cues[2].end - cues[2].start) * 0.5, "Bài 01 · 2025", Modifier, {}, {}) } }
+        // Chính tả with the answer shown: the same stage, at the chosen line, with "Ẩn đáp án".
+        paparazzi.snapshot { App { KaraokeStage(cues, 5, cues[2].start, false, false, emptyMap(), Modifier.padding(12.dp), hideAnswer = {}, onInsight = {}) {} } }
+    }
+
+    @Test fun karaokeStage() {
+        val cues = parseCues(Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText())).take(12)
+        val t = cues[2].start + (cues[2].end - cues[2].start) * 0.43
+        paparazzi.snapshot { App { Column(Modifier.padding(vertical = 8.dp)) {
+            ShadowingShowPills(true, true, {}, {}, Modifier.padding(horizontal = 12.dp))
+            KaraokeStage(cues, visibleCue(cues, t), t, true, true, emptyMap(), Modifier.padding(12.dp), onInsight = {}) {}
+        } } }
+    }
+
+    @Test fun subtitleEditor() {
+        val raw = Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText()).jsonObject["cues"]!!.jsonArray.take(3).map { it.jsonObject }
+        paparazzi.snapshot { App { SubtitleEditor("abc", "Bài 01 · 2025", raw, 1, null, Modifier, onChange = {}) { _, _ -> } } }
     }
 
     @Test fun kaiwa() {

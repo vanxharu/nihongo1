@@ -13,6 +13,8 @@ import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -63,15 +65,51 @@ import kotlinx.serialization.json.doubleOrNull
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.heightIn
 
-data class Cue(val text: String, val start: Double, val end: Double, val translation: String, val parts: List<Ruby>)
+/** A measured word of a caption (web ShadowingTextTiming). */
+data class WordTiming(val textStart: Int, val textEnd: Int, val start: Double, val end: Double)
+data class Cue(val text: String, val start: Double, val end: Double, val translation: String, val parts: List<Ruby>, val timings: List<WordTiming> = emptyList()) {
+    /** web karaokeVisualFill: how much of the character at [offset] is sung at [time], 0..1 (null without measured timings). */
+    fun fillAt(time: Double, offset: Int): Float? {
+        if (timings.isEmpty()) return null
+        val i = timings.indexOfFirst { offset >= it.textStart && offset < it.textEnd }
+        if (i < 0) return 0f
+        val w = timings[i]
+        if (time < w.start) return 0f
+        val finish = if (w.end > w.start) w.end else minOf(timings.getOrNull(i + 1)?.start ?: end, end, w.start + 0.9)
+        if (finish <= w.start || time >= finish) return 1f
+        val chars = cellsOf(text.substring(w.textStart, w.textEnd))
+        var pos = 0; var k = 0
+        for (ch in chars) { if (pos >= offset - w.textStart) break; pos += ch.length; k++ }
+        return (((time - w.start) / (finish - w.start)) * chars.size - k).toFloat().coerceIn(0f, 1f)
+    }
+}
+
+/** web validShadowingTimings: in order, inside the cue, and together spelling the whole line; otherwise the line falls back to estimated timing. */
+internal fun parseTimings(text: String, start: Double, end: Double, e: JsonElement?): List<WordTiming> {
+    val raw = e.arr().map { it.obj() ?: return emptyList() }
+    if (raw.isEmpty()) return emptyList()
+    var prevOffset = 0; var prevTime = start
+    val out = raw.map { t ->
+        val s = t.int("textStart"); val en = t.int("textEnd")
+        val ts = (t["start"] as? JsonPrimitive)?.doubleOrNull; val te = (t["end"] as? JsonPrimitive)?.doubleOrNull
+        if (s == null || en == null || ts == null || te == null || s < prevOffset || en <= s || en > text.length || text.substring(s, en) != t.str("text") ||
+            ts < prevTime || te < ts || te > end + 0.001) return emptyList()
+        prevOffset = en; prevTime = te
+        WordTiming(s, en, ts, te)
+    }
+    return if (text.filterNot(Char::isWhitespace) == raw.joinToString("") { it.str("text") }.filterNot(Char::isWhitespace)) out else emptyList()
+}
 
 /** Sentence captions as the site stores them (/api/shadowing/video or /shadowing-captions/<id>.json). */
 internal fun parseCues(e: JsonElement?): List<Cue> = e.obj()?.get("cues").arr().mapNotNull { it.obj() }.mapNotNull { c ->
     val start = (c["start"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
     val end = (c["end"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
     val text = c.str("text")
-    Cue(text, start, end, c.str("translation"), readingParts(text, c["readings"].arr().mapNotNull { it.obj() }))
-}.sortedBy { it.start }
+    Cue(text, start, end, c.str("translation"), readingParts(text, c["readings"].arr().mapNotNull { it.obj() }), parseTimings(text, start, end, c["timings"]))
+}.sortedBy { it.start }.let { sorted ->
+    // web normalizeShadowingTimeline: overlapping captions end where the next one starts (measured lines keep their own end).
+    sorted.mapIndexed { i, c -> if (c.timings.isNotEmpty()) c else sorted.drop(i + 1).firstOrNull { it.start > c.start }?.let { n -> c.copy(end = minOf(c.end, n.start)) } ?: c }
+}
 
 /** Furigana from [{word, reading, offset}]: each word placed at its offset (or its first unused place). */
 internal fun readingParts(text: String, readings: List<JsonObject>): List<Ruby> {
@@ -103,13 +141,20 @@ fun ShadowingScreen(modifier: Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var openMode by rememberSaveable { mutableStateOf("shadowing") }
+    // Web /shadowing?v=<id>&edit=1&catalog=1 (Quản trị → "Sửa phụ đề"): open the video with the subtitle editor.
+    var editOpen by rememberSaveable { mutableStateOf(false) }
+    var catalogEdit by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(deepLink.value) {
+        takeDeep("/shadowing")?.let { p -> queryParam(p, "v")?.let { parseVideoId(it) }?.let { v ->
+            openMode = "shadowing"; editOpen = queryParam(p, "edit") == "1"; catalogEdit = editOpen && queryParam(p, "catalog") == "1"; open = v } }
+    }
     var progress by remember { mutableStateOf(WatchProgress.all(context)) }
     val personal = rememberData("/api/shadowing/video") { e: JsonElement -> e.obj()?.get("videos").arr().mapNotNull { it.obj() } }.orEmpty()
     open?.let { id ->
         BackHandler { open = null; progress = WatchProgress.all(context) }
         val v = videos.firstOrNull { it.str("id") == id }
         ShadowingPlayer(id, v?.str("title") ?: personal.firstOrNull { it.str("videoId") == id }?.str("title").orEmpty(), v?.int("durationSeconds")?.toDouble() ?: 0.0,
-            openMode, modifier) { open = null; progress = WatchProgress.all(context) }
+            openMode, modifier, editOpen, catalogEdit) { open = null; editOpen = false; catalogEdit = false; progress = WatchProgress.all(context) }
         return
     }
     ShadowingLibrary(videos, personal, progress, modifier, onOpen = { id, m -> openMode = m; open = id }) { input ->
@@ -121,34 +166,88 @@ fun ShadowingScreen(modifier: Modifier) {
 private class YouTube(private val onTime: (Double) -> Unit) {
     var web: WebView? = null
     private val main = Handler(Looper.getMainLooper())
+    /** Web ShadowingPlayer status line: "Đang tải video…" until ready, or why the video cannot play. */
+    var message by mutableStateOf("Đang tải video…")
+    var ready by mutableStateOf(false)
     @JavascriptInterface fun time(t: Double) = main.post { onTime(t) }.let { }
+    @JavascriptInterface fun onReady() = main.post { ready = true; message = "" }.let { }
+    @JavascriptInterface fun onError(code: Int) = main.post {
+        ready = false
+        message = when (code) {
+            -1 -> "Không tải được trình phát YouTube. Hãy kiểm tra mạng và thử lại."
+            -2 -> "Video tải quá lâu. Hãy bấm ↻ để thử lại hoặc mở trên YouTube."
+            101, 150 -> "Video không cho phép nhúng. Hãy mở trên YouTube hoặc chọn video khác."
+            else -> "Không phát được video. Video có thể riêng tư, bị gỡ hoặc bị giới hạn."
+        }
+    }.let { }
+    fun reload(id: String) { ready = false; message = "Đang tải video…"; web?.loadDataWithBaseURL(BuildConfig.SITE, playerHtml(id), "text/html", "utf-8", null) }
     fun play(from: Double? = null) = web?.evaluateJavascript((from?.let { "p.seekTo($it,true);" } ?: "") + "p.playVideo();", null)
     fun pause() = web?.evaluateJavascript("p.pauseVideo();", null)
     fun seek(t: Double) = web?.evaluateJavascript("p.seekTo($t,true);", null)
-    fun speed(v: Float) = web?.evaluateJavascript("p.setPlaybackRate($v);", null)
+    /** Web: a rate the video does not offer falls back to 1× with a note. */
+    fun speed(v: Float, fellBack: () -> Unit) = web?.evaluateJavascript(
+        "(function(){var r=p.getAvailablePlaybackRates?p.getAvailablePlaybackRates():[1];if(r.indexOf($v)<0){p.setPlaybackRate(1);return false}p.setPlaybackRate($v);return true})()") {
+        if (it == "false") { fellBack(); message = "Video này chưa hỗ trợ tốc độ đã chọn. Đã dùng tốc độ 1×." }
+    }
 }
 
 private fun playerHtml(id: String) = """
 <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <style>html,body{margin:0;background:#000;height:100%}#p{width:100%;height:100%}</style></head><body><div id="p"></div>
-<script src="https://www.youtube.com/iframe_api"></script>
-<script>var p;function onYouTubeIframeAPIReady(){p=new YT.Player('p',{videoId:'$id',playerVars:{playsinline:1,rel:0,cc_load_policy:0}});
+<script>var t=setTimeout(function(){Android.onError(-1)},15000);</script>
+<script src="https://www.youtube.com/iframe_api" onerror="Android.onError(-1)"></script>
+<script>var p;function onYouTubeIframeAPIReady(){clearTimeout(t);t=setTimeout(function(){Android.onError(-2)},20000);
+p=new YT.Player('p',{videoId:'$id',playerVars:{playsinline:1,rel:0,origin:'${BuildConfig.SITE}',cc_lang_pref:'ja',cc_load_policy:1},
+events:{onReady:function(){clearTimeout(t);Android.onReady()},onError:function(e){clearTimeout(t);Android.onError(e.data)}}});
 setInterval(function(){if(p&&p.getCurrentTime)Android.time(p.getCurrentTime())},200)}</script></body></html>"""
 
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface") // YouTube.time is annotated; lint sees remember's T
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ShadowingPlayer(id: String, title: String, duration: Double, initialMode: String, modifier: Modifier, onBack: () -> Unit) {
+private fun ShadowingPlayer(id: String, title: String, duration: Double, initialMode: String, modifier: Modifier, editInit: Boolean = false, catalog: Boolean = false, onBack: () -> Unit) {
     val api = LocalApi.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var time by remember { mutableDoubleStateOf(0.0) }
     var stopAt by remember { mutableStateOf<Double?>(null) }
     val yt: YouTube = remember { YouTube { t -> time = t } }
     var cues by remember(id) { mutableStateOf<List<Cue>?>(null) }
+    // Raw caption objects (id, readings, timings) kept for the subtitle editor; revision of the learner's own copy, like the web.
+    var raw by remember(id) { mutableStateOf<List<JsonObject>>(emptyList()) }
+    var revision by remember(id) { mutableStateOf<String?>(null) }
+    var editing by remember(id) { mutableStateOf(editInit) }
+    var titleNow by remember(id) { mutableStateOf(title) }
+    val draftKey = "${LocalProfile.current.user.str("uid").ifEmpty { "guest" }}:$id"
+    // Same order and lines as parseCues, so a line picked in the list is the line the editor changes.
+    fun apply(list: List<JsonObject>) {
+        raw = list.filter { (it["start"] as? JsonPrimitive)?.doubleOrNull != null && (it["end"] as? JsonPrimitive)?.doubleOrNull != null }
+            .sortedBy { (it["start"] as JsonPrimitive).doubleOrNull }
+        cues = parseCues(JsonObject(mapOf("cues" to kotlinx.serialization.json.JsonArray(raw))))
+        if (raw.isNotEmpty()) ShadowingCaptions.save(context, draftKey, raw)
+    }
+    var notice by remember(id) { mutableStateOf("") }
     LaunchedEffect(id) {
-        // Shared captions first, then the bundled file of the site; no automatic YouTube captions in the app yet.
-        cues = runCatching { parseCues(Json.parseToJsonElement(api.get("/api/shadowing/video?videoId=$id"))) }.getOrNull()?.takeIf { it.isNotEmpty() }
-            ?: runCatching { parseCues(Json.parseToJsonElement(api.get("/shadowing-captions/$id.json"))) }.getOrNull().orEmpty()
+        // Web order: the last captions kept on this device, then the shared / personal copy, the site's caption file,
+        // the measured alignment file, and only when none of these exist YouTube's own captions (/api/shadowing/transcript).
+        val saved = ShadowingCaptions.saved(context, draftKey)?.also { apply(it) }
+        val stored = runCatching { Json.parseToJsonElement(api.get("/api/shadowing/video?videoId=$id")).obj() }.getOrNull()
+        val list = stored?.get("cues").arr().mapNotNull { it.obj() }.takeIf { it.isNotEmpty() }?.let(ShadowingCaptions::prepare)
+            ?: runCatching { Json.parseToJsonElement(api.get("/shadowing-captions/$id.json")).obj()?.takeIf { it.str("videoId") == id }?.get("cues").arr().mapNotNull { it.obj() } }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: runCatching { ShadowingCaptions.alignment(Json.parseToJsonElement(api.get("/shadowing-alignments/$id.json")), id) }.getOrNull()
+            ?: if (saved != null) null else {
+                val r = runCatching { kotlinx.coroutines.withTimeoutOrNull(40_000) { Json.parseToJsonElement(api.get("/api/shadowing/transcript?videoId=$id")).obj() } }
+                val cuesNow = r.getOrNull()?.get("cues").arr().mapNotNull { it.obj() }
+                when {
+                    r.isFailure -> { notice = r.exceptionOrNull()?.message?.takeIf { !it.startsWith("HTTP") && it.isNotBlank() } ?: "Không lấy được phụ đề."; emptyList() }
+                    r.getOrNull() == null -> { notice = "Tải phụ đề quá lâu. Hãy tải lại trang để thử lại."; emptyList() }
+                    cuesNow.isEmpty() -> { notice = "Video không có phụ đề tiếng Nhật."; emptyList() }
+                    else -> ShadowingCaptions.prepare(cuesNow)
+                }
+            }
+        if (stored?.str("personal") == "true") revision = stored.str("revision").ifEmpty { null }
+        stored?.str("title")?.takeIf { it.isNotEmpty() }?.let { titleNow = it }
+        if (list != null) apply(list)
+        ShadowingDraft.load(context, draftKey)?.let { (d, rev) -> revision = rev; apply(d); editing = true }
     }
     // Shared sentence analysis of this video (web /api/shadowing/analysis-file); optional.
     var analysis by remember(id) { mutableStateOf<Map<String, JsonObject>>(emptyMap()) }
@@ -170,6 +269,8 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
         AndroidView({ ctx ->
             WebView(ctx).apply {
                 settings.javaScriptEnabled = true
+                // The YouTube embed keeps its player state in localStorage; without DOM storage the video stays black and never becomes ready.
+                settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
                 webChromeClient = WebChromeClient()
                 addJavascriptInterface(yt, "Android")
@@ -178,6 +279,10 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
                 yt.web = this
             }
         }, Modifier.fillMaxWidth().aspectRatio(16 / 9f))
+        if (yt.message.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(12.dp, 4.dp, 12.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(yt.message, color = Color(0xFFFDE68A).takeIf { Poko.dark } ?: Color(0xFFB45309), fontSize = 12.sp, modifier = Modifier.weight(1f))
+            if (!yt.ready) TextButton({ yt.reload(id) }, contentPadding = PaddingValues(4.dp)) { Text("↻", fontSize = 16.sp, modifier = Modifier.a11y("Tải lại video")) }
+        }
         // Web ShadowingHub modes: Bắt chước (karaoke list) and Chính tả (DictationPanel, list hidden until revealed).
         var mode by rememberSaveable(id) { mutableStateOf(initialMode) }
         var showSettings by remember { mutableStateOf(false) }
@@ -208,9 +313,12 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
             Spacer(Modifier.weight(1f))
             TextButton({ showSettings = !showSettings }, contentPadding = PaddingValues(4.dp)) { Text("⚙", fontSize = 18.sp, modifier = Modifier.a11y("Cài đặt")) }
         }
+        var furi by rememberSaveable { mutableStateOf(true) }
+        var vi by rememberSaveable { mutableStateOf(true) }
+        ShadowingShowPills(furi, vi, { furi = !furi }, { vi = !vi }, Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
         if (showSettings) FlowRow(Modifier.fillMaxWidth().padding(12.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Tốc độ", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterVertically))
-            listOf(0.5f, 0.75f, 1f, 1.25f).forEach { n -> FilterChip(speed == n, { speed = n; yt.speed(n) }, { Text("${if (n == n.toInt().toFloat()) n.toInt().toString() else n.toString()}×", fontSize = 12.sp) }) }
+            listOf(0.5f, 0.75f, 1f, 1.25f).forEach { n -> FilterChip(speed == n, { speed = n; yt.speed(n) { speed = 1f } }, { Text("${if (n == n.toInt().toFloat()) n.toInt().toString() else n.toString()}×", fontSize = 12.sp) }) }
             Text("↗ Mở trên YouTube", color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.CenterVertically).clickable { runCatching { uri.openUri("https://www.youtube.com/watch?v=$id") } }.padding(6.dp))
         }
@@ -222,52 +330,30 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
                 { selected = i - 1 }, { selected = i + 1 }, i > 0, i < list.lastIndex,
                 onCorrect = { profile.earnOnce("dictation:$id:${jsNum(c.start)}:${c.text}", 20) },
                 modifier = if (revealed) Modifier.fillMaxWidth().heightIn(max = 420.dp) else Modifier.weight(1f))
-            if (revealed) CueList(list, time, title, Modifier.weight(1f), onRepeat = { x -> stopAt = x.end; yt.play(x.start) }, onSeek = { x -> stopAt = null; yt.play(x.start) })
+            if (revealed) KaraokeStage(list, i, time, furi, vi, analysis, Modifier.padding(horizontal = 12.dp).weight(1f, fill = false), hideAnswer = { revealed = false },
+                onInsight = { insight = it }) { j -> selected = j; stopAt = null; yt.play(list[j].start) }
         } else if (mode == "analysis" && !list.isNullOrEmpty()) {
             val shown = list.indexOfLast { time >= it.start }.coerceAtLeast(0)
             insight?.let { c -> SentenceInsights(c.text, analysis[c.text]) { insight = null } }
             VideoLearning(id, list, shown, time, analysis, true, true, Modifier.weight(1f)) { insight = it }
-        } else {
-            insight?.let { c -> Box(Modifier.padding(12.dp, 6.dp)) { SentenceInsights(c.text, analysis[c.text]) { insight = null } } }
-            CueList(cues, time, title, Modifier.weight(1f), onRepeat = { c -> stopAt = c.end; yt.play(c.start) }, onSeek = { c -> stopAt = null; yt.play(c.start) },
-                onInsight = { insight = it })
+        } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Web phone order: the karaoke stage (the full transcript list is desktop-only there), the sentence insights, then the editor.
+            val cs = cues
+            when {
+                cs == null -> Text("Đang tải phụ đề…", color = Poko.muted, modifier = Modifier.padding(16.dp))
+                cs.isEmpty() && notice.isNotEmpty() -> Text(notice, color = Color(0xFFFDE68A).takeIf { Poko.dark } ?: Color(0xFFB45309), fontSize = 14.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x1AF59E0B))
+                        .border(1.dp, Color(0x4DF59E0B), RoundedCornerShape(12.dp)).padding(12.dp))
+                cs.isEmpty() -> Text("Video này chưa có phụ đề từng câu. Bấm \"Soạn phụ đề video\" để thêm.", color = Poko.muted, modifier = Modifier.padding(16.dp))
+                else -> KaraokeStage(cs, visibleCue(cs, time), time, furi, vi, analysis, Modifier.padding(horizontal = 12.dp),
+                    onInsight = { if (!editing) insight = it }) { j -> stopAt = null; yt.play(cs[j].start); if (editing) selected = j }
+            }
+            insight?.let { c -> Box(Modifier.padding(horizontal = 12.dp)) { SentenceInsights(c.text, analysis[c.text]) { insight = null } } }
+            TextButton({ yt.pause(); editing = !editing }, Modifier.padding(start = 8.dp)) { Text(if (editing) "Đóng soạn phụ đề" else "Soạn phụ đề video", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            if (editing) SubtitleEditor(id, titleNow, raw, selected.coerceIn(0, maxOf(0, raw.lastIndex)), revision, Modifier.padding(horizontal = 12.dp).heightIn(max = 380.dp),
+                catalog = catalog, onChange = { next -> apply(next); ShadowingDraft.save(context, draftKey, next, revision) },
+                onSaved = { rev, t -> revision = rev; titleNow = t; ShadowingDraft.clear(context, draftKey) })
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun CueList(cues: List<Cue>?, time: Double, title: String, modifier: Modifier, onRepeat: (Cue) -> Unit, onSeek: (Cue) -> Unit, onInsight: ((Cue) -> Unit)? = null) {
-    var furi by rememberSaveable { mutableStateOf(true) }
-    var vi by rememberSaveable { mutableStateOf(true) }
-    val active = cues?.indexOfLast { time >= it.start && time < it.end + 0.4 } ?: -1
-    val list = rememberLazyListState()
-    LaunchedEffect(active) { if (active >= 0) list.animateScrollToItem(maxOf(0, active)) }
-    Column(modifier) {
-        Row(Modifier.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
-            FilterChip(furi, { furi = !furi }, { Text("Furigana") })
-            FilterChip(vi, { vi = !vi }, { Text("Dịch") }, modifier = Modifier.padding(start = 6.dp))
-        }
-        when {
-            cues == null -> Text("Đang tải phụ đề…", color = Poko.muted, modifier = Modifier.padding(16.dp))
-            cues.isEmpty() -> Text("Video này chưa có phụ đề từng câu trong app. Mở trên web để tạo phụ đề.", color = Poko.muted, modifier = Modifier.padding(16.dp))
-            else -> LazyColumn(state = list, contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                itemsIndexed(cues) { i, c ->
-                    val on = i == active
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Poko.brand.copy(alpha = 0.14f) else Poko.card)
-                        // Web: tapping the playing line opens its meaning and analysis; other lines jump there.
-                        .clickable { if (on && onInsight != null) onInsight(c) else onSeek(c) }.padding(12.dp)) {
-                        RubyText(c.parts, size = if (on) 20.sp else 16.sp, bold = on, furigana = furi,
-                            progress = if (on && c.end > c.start) ((time - c.start) / (c.end - c.start)).toFloat().coerceIn(0f, 1f) else null)
-                        if (vi && c.translation.isNotEmpty()) Text(c.translation, color = Poko.muted, fontSize = 13.sp)
-                        if (on) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                            Button({ onRepeat(c) }, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("🔁 Nghe lại câu") }
-                            cues.getOrNull(i + 1)?.let { n -> OutlinedButton({ onRepeat(n) }) { Text("Câu tiếp ›") } }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
