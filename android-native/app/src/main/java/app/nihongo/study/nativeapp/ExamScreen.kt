@@ -380,6 +380,25 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
     }
 }
 
+/** Web getSectionStandardDuration: JLPT minutes for one section by level. */
+internal fun examSectionMinutes(section: String, level: String): Int {
+    val i = listOf("N5", "N4", "N3", "N2").indexOf(level.uppercase()).let { if (it < 0) 4 else it }
+    return when (section) {
+        "moji-goi" -> listOf(25, 25, 30, 30, 25); "bunpou" -> listOf(25, 30, 30, 35, 40)
+        "dokkai" -> listOf(25, 30, 40, 50, 60); "choukai" -> listOf(30, 35, 40, 50, 60)
+        else -> listOf(105, 115, 140, 155, 170)
+    }[i]
+}
+
+/** Web getPartsByLevel: the timed parts of a whole JLPT exam (sections, minutes). Unknown levels count as N4, like the web. */
+internal fun examParts(level: String): List<Pair<Set<String>, Int>> = when (level.uppercase()) {
+    "N1" -> listOf(setOf("moji-goi", "bunpou", "dokkai") to 110, setOf("choukai") to 60)
+    "N2" -> listOf(setOf("moji-goi", "bunpou", "dokkai") to 105, setOf("choukai") to 50)
+    "N3" -> listOf(setOf("moji-goi") to 30, setOf("bunpou", "dokkai") to 70, setOf("choukai") to 40)
+    "N5" -> listOf(setOf("moji-goi") to 25, setOf("bunpou", "dokkai") to 50, setOf("choukai") to 30)
+    else -> listOf(setOf("moji-goi") to 25, setOf("bunpou", "dokkai") to 55, setOf("choukai") to 35)
+}
+
 /** Plays one exam part: practice (answer shown at once) or timed test (results at the end). */
 @Composable
 internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: Modifier, resume: JsonObject? = null, onRestart: ((String) -> Unit)? = null, onExit: () -> Unit) {
@@ -391,8 +410,20 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
     // web "Hiện đáp án" (localStorage exam-instant, off by default): show right/wrong as soon as an option is picked.
     var instant by remember { mutableStateOf(uiPrefs.getBoolean("instant", false)) }
     var submitted by rememberSaveable { mutableStateOf(false) }
-    val totalSec = remember { (exam.minutes * 60L * qs.size / exam.questions.size.coerceAtLeast(1)).coerceAtLeast(60) }
-    var left by remember { mutableStateOf(totalSec) }
+    // Web DailyExamQuiz timing: an authored shortened test (fixed) counts down once (a part gets its share); one section gets the JLPT
+    // standard minutes for it; a whole exam runs one clock per JLPT part (the part of the question on screen counts down).
+    val parts = remember(exam, section) {
+        when {
+            exam.fixed -> listOf(qs.map { it.section }.toSet() to if (section == "ALL") exam.minutes * 60L
+                else Math.ceil(exam.minutes * 60.0 * qs.size / exam.questions.size.coerceAtLeast(1)).toLong())
+            section != "ALL" -> listOf(setOf(section) to examSectionMinutes(section, exam.level) * 60L)
+            else -> examParts(exam.level).map { (sections, min) -> sections to min * 60L }
+        }
+    }
+    val partLeft = remember(parts) { androidx.compose.runtime.mutableStateListOf<Long>().apply { addAll(parts.map { it.second }) } }
+    val part = parts.indexOfFirst { qs.getOrNull(index)?.section in it.first }.coerceAtLeast(0)
+    val left = partLeft.getOrElse(part) { 0L }
+    val onPart by androidx.compose.runtime.rememberUpdatedState(part)
     val profile = LocalProfile.current
     val context = LocalContext.current
 
@@ -430,7 +461,10 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
         if (!submitted && answers.isNotEmpty() && exam.id != ExamSrs.REVIEW_ID) ExamProgress.save(context, exam.id, section, answers, index, qs.map { it.id })
     }
 
-    if (timed) LaunchedEffect(submitted) { while (!submitted && left > 0) { delay(1000); left-- }; if (left <= 0L) { submit(); index = qs.size } }
+    if (timed) LaunchedEffect(submitted) {
+        while (!submitted && partLeft.any { it > 0 }) { delay(1000); val p = onPart; if (partLeft[p] > 0) partLeft[p] = partLeft[p] - 1 }
+        if (!submitted) { submit(); index = qs.size }
+    }
 
     // web: Back asks first ("Thoát bài thi?") until the test is handed in; the answers stay for "Tiếp tục".
     var askExit by remember { mutableStateOf(false) }

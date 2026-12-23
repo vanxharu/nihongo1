@@ -13,3 +13,11 @@ class ModeFillTest {
         mapOf("event_start" to "24/12", "event_end" to "31/12/2026", "challenge_goal" to "đạt 1.000 EXP", "challenge_reward" to "khung avatar \"Sao thử thách\" + huy hiệu thử thách"),
         modeFillVars(null, listOf("xp", "1000", "2026-12-24T03:00:00.000Z", "2026-12-31T16:59:00.000Z", "frame_event_star")))
 }
+
+class ExamTimingTest {
+    @Test fun sectionMinutesLikeWeb() {
+        assertEquals(25, examSectionMinutes("moji-goi", "N4")); assertEquals(30, examSectionMinutes("bunpou", "N4"))
+        assertEquals(50, examSectionMinutes("dokkai", "N2")); assertEquals(60, examSectionMinutes("choukai", "N1"))
+    }
+    @Test fun n4PartsAddUpTo115() = assertEquals(listOf(25, 55, 35), examParts("N4").map { it.second })
+}
