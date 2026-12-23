@@ -2,6 +2,10 @@ package app.nihongo.study.nativeapp
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -433,9 +437,10 @@ internal fun AdminMail(modifier: Modifier) {
     var sending by remember { mutableStateOf(false) }
     var sure by remember { mutableStateOf("") }
     var schedule by remember { mutableStateOf<JsonObject?>(null) }
+    var sample by remember { mutableStateOf<JsonObject?>(null) }
     var savedSchedule by remember { mutableStateOf<JsonObject?>(null) }
     LaunchedEffect(Unit) {
-        runCatching { api.admin("/api/admin/mail-templates") }.onSuccess { r -> all = r["templates"].obj(); custom.clear(); custom += r.strs("customized") }
+        runCatching { api.admin("/api/admin/mail-templates") }.onSuccess { r -> all = r["templates"].obj(); sample = r["sample"].obj(); custom.clear(); custom += r.strs("customized") }
             .onFailure { toast(it.friendly("Không tải được mẫu mail.")) }
         runCatching { api.admin("/api/admin/mail-schedule") }.onSuccess { r -> schedule = r["schedule"].obj(); savedSchedule = schedule }
     }
@@ -543,8 +548,21 @@ internal fun AdminMail(modifier: Modifier) {
             }
             if (dirty) Text("Chưa lưu", color = Poko.accent, fontSize = 12.sp)
         }
+        val preview = remember(t, key, sample) { runCatching { MailPreview.render(t, def, sample, BuildConfig.SITE) }.getOrNull() }
+        if (preview != null) Section("Xem trước (dữ liệu mẫu)") {
+            Text(preview.first, color = Poko.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            MailFrame(preview.second)
+        }
         if (sending) MailSendNow(key, def.str("label")) { sending = false }
     }
+}
+
+/** The web shows the mail in a sandboxed iframe; Android shows the same HTML in a WebView with JavaScript off (only for this preview). */
+@Composable
+private fun MailFrame(html: String) {
+    androidx.compose.ui.viewinterop.AndroidView({ c -> android.webkit.WebView(c).apply { settings.javaScriptEnabled = false; isVerticalScrollBarEnabled = true } },
+        Modifier.fillMaxWidth().height(620.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, Poko.line, RoundedCornerShape(8.dp)),
+        update = { w -> if (w.tag != html) { w.tag = html; w.loadDataWithBaseURL(BuildConfig.SITE, html, "text/html", "utf-8", null) } })
 }
 
 @Composable
