@@ -107,7 +107,7 @@ internal fun AdminData(kind: String, modifier: Modifier) {
     }
     AdminColumn(modifier) {
         OutlinedTextField(q, { q = it }, label = { Text("Tìm từ, kanji, nghĩa…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        if (lessons.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (lessons.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             WebChip(lesson.isEmpty(), "Tất cả bài") { lesson = "" }
             lessons.take(60).forEach { l -> WebChip(lesson == l, "Bài $l") { lesson = l } }
         }
@@ -318,8 +318,8 @@ internal fun AdminShadowing(modifier: Modifier) {
                 if (d.editable) {
                     Field("Tên video", d.title) { d.title = it }
                     Field("Chủ đề (nhóm trên kệ)", d.source) { d.source = it }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_LEVELS.forEach { l -> WebChip(d.level == l, l) { d.level = l } } }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_CATEGORIES.forEach { (c, l) -> WebChip(d.category == c, l) { d.category = c } } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { SH_LEVELS.forEach { l -> WebChip(d.level == l, l) { d.level = l } } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { SH_CATEGORIES.forEach { (c, l) -> WebChip(d.category == c, l) { d.category = c } } }
                     Field("Mô tả ngắn", d.description, lines = 2) { d.description = it }
                     if (d.cues.isEmpty()) Field("Dán nội dung SRT/VTT tiếng Nhật…", d.srt, lines = 4) { d.srt = it }
                     Check("Tạo furigana và bản dịch tiếng Việt trước khi lưu", d.prepare) { d.prepare = it }
@@ -380,8 +380,8 @@ private fun ShadowingEdit(v: JsonObject, busy: Boolean, onSave: (Map<String, Jso
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Field("Tên video", title) { title = it }
         Field("Chủ đề", source) { source = it }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_LEVELS.forEach { l -> WebChip(level == l, l) { level = l } } }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_CATEGORIES.forEach { (c, l) -> WebChip(category == c, l) { category = c } } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { SH_LEVELS.forEach { l -> WebChip(level == l, l) { level = l } } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { SH_CATEGORIES.forEach { (c, l) -> WebChip(category == c, l) { category = c } } }
         Field("Mô tả", description, lines = 2) { description = it }
         Button({ onSave(body("title" to title, "source" to source, "level" to level, "category" to category, "description" to description)) }, enabled = !busy) { Text("Lưu thông tin") }
     }
@@ -454,7 +454,7 @@ internal fun AdminMail(modifier: Modifier) {
                     val job = s.at(j)
                     Check("$name · $mails", job.bool("on")) { schedule = s.put(listOf(j, "on"), JsonPrimitive(it)) }
                     if (job.bool("on")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (j == "weekly") FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (j == "weekly") FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             WEEK_DAYS.forEachIndexed { d, l -> WebChip(job.int("day") == d, l) { schedule = s.put(listOf(j, "day"), JsonPrimitive(d)) } }
                         }
                         NumField("Giờ (0–23)", job.int("hour"), Modifier.size(width = 120.dp, height = 64.dp)) { h -> schedule = s.put(listOf(j, "hour"), JsonPrimitive(h.coerceIn(0, 23))) }
@@ -474,7 +474,7 @@ internal fun AdminMail(modifier: Modifier) {
         if (all == null || t == null || def == null) { Text("Đang tải mẫu mail…", color = Poko.muted); return@AdminColumn }
         defs.groupBy { it.str("group") }.forEach { (group, items) ->
             Text(group, color = Poko.brandDeep, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items.forEach { m ->
                     val k = m.str("key")
                     val off = all?.at(k)?.str("enabled") == "false"
@@ -491,7 +491,7 @@ internal fun AdminMail(modifier: Modifier) {
             }
             Text("Ngôn ngữ gửi (bấm theo thứ tự muốn hiện; nhiều ngôn ngữ = nối tiếp trong 1 mail)", color = Poko.muted, fontSize = 12.sp)
             val on = t.strs("langs")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 langs.forEach { l ->
                     val id = l.str("id")
                     val i = on.indexOf(id)
@@ -508,7 +508,7 @@ internal fun AdminMail(modifier: Modifier) {
                 Field("HTML toàn bộ mail", t.at("html").str("html"), lines = 12) { tpl = t.put(listOf("html", "html"), JsonPrimitive(it)) }
                 Text("Ở chế độ HTML, phần chọn ngôn ngữ phía trên không áp dụng: bạn tự viết các khối ngôn ngữ trong HTML. Bản HTML ban đầu tạo từ bản chữ trên trang web.", color = Poko.muted, fontSize = 11.sp)
             } else {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     langs.forEach { l -> WebChip(lang == l.str("id"), l.str("label") + if (l.str("id") !in on) " (không gửi)" else "") { lang = l.str("id") } }
                 }
                 val text = t.at("text", lang)
@@ -518,7 +518,7 @@ internal fun AdminMail(modifier: Modifier) {
                 Field("Nội dung (dòng trống = đoạn mới · **đậm** · \"- \" gạch đầu dòng)", text.str("body"), lines = 8) { set("body", it) }
                 if (def["path"] !is kotlinx.serialization.json.JsonNull && def["path"] != null) Field("Chữ trên nút (mở ${def.str("path")}; để trống = không có nút)", text.str("cta")) { set("cta", it) }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({
                     busy = true
                     scope.launch {
@@ -721,7 +721,7 @@ internal fun AdminPromo(modifier: Modifier) {
             Field("Nội dung (dòng trống = đoạn mới, **đậm**, - gạch đầu dòng)", content, lines = 7) { content = it.take(5000) }
             Check("Đăng luôn lên Thông báo (cửa sổ khi mở web + bảng tin trang chủ)", announce) { announce = it }
             val ok = busy.isEmpty() && subject.isNotBlank() && content.isNotBlank()
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ sendPromo(true) }, enabled = ok, colors = ButtonDefaults.buttonColors(containerColor = Poko.muted)) { Text("Gửi thử cho tôi") }
                 Button({ if (!sure) { sure = true; return@Button }; sure = false; sendPromo(false) }, enabled = ok) { Text(if (sure) "Gửi cho mọi học viên chưa huỷ nhận? Bấm lần nữa" else "Gửi tất cả học viên") }
                 nextOffset?.let { n -> Button({ sendPromo(false, n) }, enabled = busy.isEmpty(), colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFFF59E0B))) { Text("Gửi tiếp từ người thứ ${n + 1}") } }
@@ -787,7 +787,7 @@ internal fun AdminSystem(modifier: Modifier) {
         }
         items.groupBy { it.str("group") }.forEach { (group, list) ->
             Section(group) {
-                if (group == "Gửi mail") FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (group == "Gửi mail") FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     cfg?.get("smtp").arr().mapNotNull { it.obj() }.forEach { p ->
                         WebChip(draft["SMTP_HOST"] == p.str("host"), p.str("name")) {
                             draft["SMTP_HOST"] = p.str("host"); draft["SMTP_PORT"] = p.str("port")
@@ -812,7 +812,7 @@ internal fun AdminSystem(modifier: Modifier) {
                             val cur = draft[k] ?: i.str("value")
                             Text("Đang chọn: " + (banks.firstOrNull { it.first == cur }?.second ?: cur.ifEmpty { "chưa có" }), fontSize = 13.sp)
                             OutlinedTextField(bankQ, { bankQ = it }, label = { Text("Tìm ngân hàng") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            if (bankQ.isNotBlank()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (bankQ.isNotBlank()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 banks.filter { upperNoMarks("${it.second} ${it.first}").contains(upperNoMarks(bankQ)) }.take(12).forEach { (bin, name) ->
                                     WebChip(cur == bin, name) { draft[k] = bin; bankQ = "" }
                                 }

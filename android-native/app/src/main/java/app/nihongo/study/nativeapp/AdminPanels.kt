@@ -160,7 +160,7 @@ internal fun AdminGifts(modifier: Modifier) {
             }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(lifetime, { lifetime = it }); Text("Tặng VIP trọn đời (thay cho số ngày)", fontSize = 13.sp) }
             Text("Đồ trang trí (ai đã có thì bỏ qua món đó)", color = Poko.muted, fontSize = 12.sp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items.forEach { it -> val id = it.str("id"); WebChip(id in picked, "${it.str("icon")} ${it.str("name")}") { if (id in picked) picked.remove(id) else picked.add(id) } }
             }
             WebField(message, { message = it.take(500) }, "Lời nhắn (không bắt buộc)", minLines = 2, fontSize = 14)
@@ -262,7 +262,7 @@ internal fun AdminCoupons(modifier: Modifier) {
                 if (percentOff) OutlinedTextField(percent, { percent = it.filter(Char::isDigit) }, label = { Text("% (1–90)") }, singleLine = true, keyboardOptions = digits, modifier = Modifier.fillMaxWidth())
                 else OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("Số tiền (₫)") }, singleLine = true, keyboardOptions = digits, modifier = Modifier.fillMaxWidth())
                 Text("Áp cho (không chọn = mọi gói)", color = Poko.muted, fontSize = 12.sp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { PLANS.forEach { (id, l) -> WebChip(id in plans, l) { if (id in plans) plans.remove(id) else plans.add(id) } } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { PLANS.forEach { (id, l) -> WebChip(id in plans, l) { if (id in plans) plans.remove(id) else plans.add(id) } } }
             } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(giftYen, { giftYen = it.filter(Char::isDigit) }, label = { Text("Tặng ¥") }, singleLine = true, keyboardOptions = digits, modifier = Modifier.weight(1f))
                 OutlinedTextField(giftDays, { giftDays = it.filter(Char::isDigit) }, label = { Text("+ ngày VIP") }, singleLine = true, keyboardOptions = digits, modifier = Modifier.weight(1f))
@@ -306,7 +306,7 @@ internal fun AdminCoupons(modifier: Modifier) {
                     Text(c.str("text"), fontSize = 13.sp)
                     Text("Đã dùng $used${max?.let { "/$it" } ?: ""}${c.str("expiresAt").let { if (it.isEmpty()) "" else " · hạn ${vnTime(it)}" }}", color = Poko.muted, fontSize = 12.sp)
                     if (c.str("note").isNotEmpty()) Text(c.str("note"), color = Poko.muted, fontSize = 12.sp)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton({
                             if (open == cc) open = null else { open = cc; uses = emptyList()
                                 scope.launch { runCatching { api.admin("/api/admin/coupons/${java.net.URLEncoder.encode(cc, "UTF-8")}/redemptions") }.onSuccess { uses = it["redemptions"].arr().mapNotNull { u -> u.obj() } } } }
@@ -348,7 +348,7 @@ internal fun AdminTopups(modifier: Modifier) {
     var sure by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(status, reload) { runCatching { api.admin("/api/admin/topups?status=$status") }.onSuccess { rows = it["topups"].arr().mapNotNull { t -> t.obj() } }.onFailure { toast(it.friendly("Không tải được.")) } }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { TOPUP_STATUS.forEach { (s, l) -> WebChip(status == s, l) { status = s; sure = null } } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { TOPUP_STATUS.forEach { (s, l) -> WebChip(status == s, l) { status = s; sure = null } } }
         Text("Mở app ngân hàng, tìm khoản chuyển có đúng nội dung (mã) và số tiền, rồi bấm Duyệt. Ví được cộng và học viên nhận mail. Yêu cầu mục đích VIP: duyệt xong tự mua gói nếu ví đủ.", color = Poko.muted, fontSize = 12.sp)
         if (rows.isEmpty()) Text("Không có yêu cầu.", color = Poko.muted)
         rows.forEach { t ->
@@ -447,7 +447,7 @@ internal fun AdminActivity(modifier: Modifier) {
             Text(if (sale != null) "Đang chạy: giảm ${sale.int("percent")}% đến ${vnDateTime(sale.str("until"))}" else "Hiện không có đợt giảm giá (bật ở Gửi khuyến mãi).", fontSize = 12.sp)
             Text("Quảng bá mã coupon", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             val chosen = s.str("promoCoupon")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 WebChip(chosen.isEmpty(), "Không") { s = s.with("promoCoupon", "") }
                 coupons.filter { it.str("code") == chosen || (it.str("active") != "false" && it.int("maxUses") != null) }.forEach { c ->
                     val max = c.int("maxUses") ?: 0
@@ -499,7 +499,7 @@ internal fun AdminLeaderboard(modifier: Modifier) {
                 OutlinedTextField(total, { total = it.filter(Char::isDigit) }, label = { Text("Tổng") }, singleLine = true, keyboardOptions = digits, modifier = Modifier.weight(1f))
             }
             OutlinedTextField(seen, { seen = it }, label = { Text("Online gần nhất (dd/MM/yyyy HH:mm)") }, isError = badSeen, singleLine = true, modifier = Modifier.fillMaxWidth())
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("" to "Giữ nguyên", "hide" to "Ẩn khỏi bảng", "show" to "Hiện trên bảng").forEach { (v, l) -> WebChip(hide == v, l) { hide = v } }
             }
             Text("Ô để trống thì giữ nguyên.", color = Poko.muted, fontSize = 12.sp)
@@ -519,7 +519,7 @@ internal fun AdminLeaderboard(modifier: Modifier) {
             }, enabled = !busy && picked.isNotEmpty() && !badSeen, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Áp dụng cho ${picked.size} người") }
         }
         WebField(query, { query = it }, "Tìm tên / email", fontSize = 14)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { BOARD_SORT.forEach { (k, l) -> WebChip(sort == k, l) { sort = k } } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { BOARD_SORT.forEach { (k, l) -> WebChip(sort == k, l) { sort = k } } }
         val allPicked = shown.isNotEmpty() && shown.all { it.str("uid") in picked }
         Check("Chọn tất cả (${shown.size})", allPicked) { on -> shown.forEach { val id = it.str("uid"); if (on) { if (id !in picked) picked.add(id) } else picked.remove(id) } }
         shown.forEach { r ->
@@ -580,7 +580,7 @@ internal fun AdminAffiliate(modifier: Modifier) {
             }
         }
         Section("Yêu cầu rút hoa hồng") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { PAYOUT_STATUS.forEach { (s, l) -> WebChip(status == s, l) { status = s } } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { PAYOUT_STATUS.forEach { (s, l) -> WebChip(status == s, l) { status = s } } }
             if (rows.isEmpty()) Text("Không có yêu cầu.", color = Poko.muted)
             rows.forEach { r ->
                 val id = r.str("id")
@@ -738,12 +738,12 @@ internal fun AdminModes(modifier: Modifier) {
             }
         }
         Section("Tạo thử thách mới") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { METRICS.forEach { mm -> WebChip(cMetric == mm[0], mm[1] as String) { cMetric = mm[0] as String; cGoal = mm[3].toString() } } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { METRICS.forEach { mm -> WebChip(cMetric == mm[0], mm[1] as String) { cMetric = mm[0] as String; cGoal = mm[3].toString() } } }
             OutlinedTextField(cGoal, { cGoal = it.filter(Char::isDigit) }, label = { Text("Mục tiêu (${metric[2]}, tối đa ${metric[4]})") }, singleLine = true, keyboardOptions = digits, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(cStart, { cStart = it }, label = { Text("Từ (dd/MM/yyyy HH:mm, trống = ngay)") }, singleLine = true, isError = cStart.isNotBlank() && vnToIso(cStart) == null, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(cEnd, { cEnd = it }, label = { Text("Đến") }, singleLine = true, isError = vnToIso(cEnd) == null, modifier = Modifier.fillMaxWidth())
             Text("Thưởng khung (+ huy hiệu thử thách, không cộng EXP)", color = Poko.muted, fontSize = 12.sp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { CHALLENGE_FRAMES.forEach { (id, l) -> WebChip(cFrame == id, l) { cFrame = id } } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { CHALLENGE_FRAMES.forEach { (id, l) -> WebChip(cFrame == id, l) { cFrame = id } } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(cEmoji, { cEmoji = it.take(4) }, label = { Text("Biểu tượng") }, singleLine = true, modifier = Modifier.weight(0.3f))
                 OutlinedTextField(cTitle, { cTitle = it.take(60) }, label = { Text("Tên thử thách") }, placeholder = { Text(goalText(cMetric, goal).replaceFirstChar { it.uppercase() }) }, singleLine = true, modifier = Modifier.weight(0.7f))
