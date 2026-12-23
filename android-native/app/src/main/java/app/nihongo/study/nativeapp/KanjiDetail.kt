@@ -66,9 +66,13 @@ object KanjiLocal {
     }
 }
 
-private val AmberBg = Color(0xB3FFFBEB); private val AmberLine = Color(0x99FDE68A); private val AmberLabel = Color(0xFF92400E); private val AmberInk = Color(0xFF451A03)
-private val GreenBg = Color(0xB3ECFDF5); private val GreenLine = Color(0x99A7F3D0); private val GreenLabel = Color(0xFF065F46); private val GreenInk = Color(0xFF022C22)
-private val Sky get() = if (Poko.dark) Color(0xFF38BDF8) else Color(0xFF0284C7) // sky-600 / dark:sky-400
+// Web classes as the site theme repaints them (brandUtilities.css): amber-50/70 → 12% accent over surface at 70%, amber-200/60 → 45% accent over line at 60%,
+// amber-800 / 950 text → accent; the same with success for emerald; sky-600 → info.
+private fun mixSurface(c: Color, a: Float) = androidx.compose.ui.graphics.lerp(Poko.card, c, 0.12f).copy(alpha = a)
+private fun mixLine(c: Color, a: Float) = androidx.compose.ui.graphics.lerp(Poko.line, c, 0.45f).copy(alpha = a)
+private val AmberBg get() = mixSurface(Poko.accent, 0.7f); private val AmberLine get() = mixLine(Poko.accent, 0.6f); private val AmberLabel get() = Poko.accent; private val AmberInk get() = Poko.accent
+private val GreenBg get() = mixSurface(Poko.success, 0.7f); private val GreenLine get() = mixLine(Poko.success, 0.6f); private val GreenLabel get() = Poko.success; private val GreenInk get() = Poko.success
+private val Sky get() = Poko.info
 
 /** web KanjiDetailModal (one kanji): Hán Việt, meaning, On / Kun, strokes, its topic group and the course words that use it. */
 @Composable
@@ -108,7 +112,7 @@ fun KanjiDetailDialog(ch: String, all: List<Word>, onClose: () -> Unit, onSelect
 internal fun KanjiDetailCard(ch: String, d: KanjiLocalInfo?, family: List<Pair<String, List<Word>>>, onClose: () -> Unit, speak: () -> Unit, onSelectWord: (Word) -> Unit) {
             Column(Modifier.widthIn(max = 512.dp).fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(24.dp)).background(Poko.card)
                 .clickable(interactionSource = null, indication = null) {}.a11y("Chi tiết Kanji")) {
-                Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0xFF1E293B)))
+                Box(Modifier.fillMaxWidth().height(6.dp).background(Poko.soft))  // category.bg = bg-slate-800 → --ui-soft
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Box(Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)).background(Poko.soft).border(1.dp, Poko.line, RoundedCornerShape(16.dp))

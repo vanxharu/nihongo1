@@ -17,18 +17,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val CardTop = Color(0xFF272B3C)
-private val CardBottom = Color(0xFF1E212E)
-private val CardLine = Color(0xB3334155)   // slate-700/70
-private val Slate100 = Color(0xFFF1F5F9); private val Slate200 = Color(0xFFE2E8F0); private val Slate300 = Color(0xFFCBD5E1)
-private val Slate400 = Color(0xFF94A3B8); private val Slate700 = Color(0xFF334155); private val Slate900 = Color(0xFF0F172A)
-private val Furi = Color(0xFF43EEF7)
+// The web card is written in dark Tailwind colours, but the site's theme (brandUtilities.css, always on) repaints them:
+// #272B3C / #1E212E → surface, slate text → ink / muted, #43EEF7 → primary, slate borders → line, x-900/60 badges → 12% of the hue over surface.
+private val CardTop get() = Poko.card
+private val CardBottom get() = Poko.card
+private val CardLine get() = Poko.line.copy(alpha = 0.7f)
+private val Slate100 get() = Poko.ink; private val Slate200 get() = Poko.ink; private val Slate300 get() = Poko.ink
+private val Slate400 get() = Poko.muted; private val Slate700 get() = Poko.line; private val Slate900 get() = Poko.ink
+private val Furi get() = Poko.brand
+/** color-mix(in srgb, [c] 12%, var(--ui-surface)) at 60% (the theme's bg-*-900/60). */
+private fun tint(c: Color) = androidx.compose.ui.graphics.lerp(Poko.card, c, 0.12f).copy(alpha = 0.6f)
 
 private fun isKanji(c: Char) = c in '\u4e00'..'\u9faf'
 
 /** Uniform kanji tile colours of the web (UNIFORM_KANJI_THEME), light or dark: bg, text, border, badge bg, badge text, badge border. */
-private fun tileColors() = if (Poko.dark) listOf(Color(0x660F172A), Slate100, Color(0xCC334155), Color(0x801E293B), Slate200, Slate700)
-    else listOf(Color(0xFFF8FAFC), Slate900, Slate200, Color(0xFFF1F5F9), Slate900, Slate300)
+/** UNIFORM_KANJI_THEME under the site theme: bg / badge bg → surface, text → ink, borders → line (the dark: variants lose to the theme's !important). */
+private fun tileColors() = listOf(Poko.card, Poko.ink, Poko.line, Poko.card, Poko.ink, Poko.line)
 
 /**
  * web VocabListItemCard (phone layout): number, the word as kanji tiles (furigana above, Hán Việt below; a tile opens Chi tiết Kanji),
@@ -64,7 +68,7 @@ fun VocabListCard(w: Word, number: Int, mastered: Boolean, starred: Boolean, hv:
             Box(Modifier.fillMaxWidth().height(1.dp).background(CardLine))
             Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (w.pos.isNotEmpty()) Text(w.pos, color = Slate200, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, style = ja,
-                    modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(4.dp)).background(Slate900).border(1.dp, Slate700, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                    modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(4.dp)).background(Poko.soft).border(1.dp, Slate700, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (w.english.isNotEmpty()) Text(w.english, color = Slate400, fontSize = 12.sp)
                     Text(w.meaning, color = Slate200, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -78,10 +82,10 @@ fun VocabListCard(w: Word, number: Int, mastered: Boolean, starred: Boolean, hv:
         if (w.synonyms.isNotEmpty() || w.antonyms.isNotEmpty() || w.related.isNotEmpty() || w.listNotes.ifEmpty { w.notes }.isNotEmpty()) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(CardLine))
             Column(Modifier.fillMaxWidth().background(CardTop).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (w.synonyms.isNotEmpty()) NoteRow("🟰 Đồng nghĩa", Color(0x99312E81), Color(0x806366F1), Color(0xFFA5B4FC), w.synonyms, Color(0xFFC7D2FE))
-                if (w.antonyms.isNotEmpty()) NoteRow("↔ Trái nghĩa", Color(0x9978350F), Color(0x80F59E0B), Color(0xFFFCD34D), w.antonyms, Color(0xFFFDE68A))
-                if (w.related.isNotEmpty()) NoteRow("+ Liên quan", Color(0x99064E3B), Color(0x8010B981), Color(0xFF6EE7B7), w.related, Slate200)
-                w.listNotes.ifEmpty { w.notes }.takeIf { it.isNotEmpty() }?.let { NoteRow("👉 Lưu ý", Color(0x990C4A6E), Color(0x800EA5E9), Color(0xFF7DD3FC), it, Slate300) }
+                if (w.synonyms.isNotEmpty()) NoteRow("🟰 Đồng nghĩa", tint(Poko.brand), Color(0x806366F1), Poko.brand, w.synonyms, Poko.brand)
+                if (w.antonyms.isNotEmpty()) NoteRow("↔ Trái nghĩa", tint(Poko.accent), Color(0x80F59E0B), Poko.accent, w.antonyms, Poko.accent)
+                if (w.related.isNotEmpty()) NoteRow("+ Liên quan", tint(Poko.success), Color(0x8010B981), Poko.success, w.related, Slate200)
+                w.listNotes.ifEmpty { w.notes }.takeIf { it.isNotEmpty() }?.let { NoteRow("👉 Lưu ý", tint(Poko.info), Color(0x800EA5E9), Poko.info, it, Slate300) }
             }
         }
         links()
@@ -103,7 +107,7 @@ private fun WordTiles(w: Word, hv: (Char) -> String, onKanji: (String) -> Unit) 
     val ja = TextStyle(localeList = JaLocale)
     val kanji = w.word.filter(::isKanji)
     if (kanji.isEmpty()) {
-        Text(w.word, color = Color.White, fontSize = if (w.word.length > 5) 18.sp else 20.sp, fontWeight = FontWeight.Bold, style = ja, softWrap = false)
+        Text(w.word, color = Poko.ink, fontSize = if (w.word.length > 5) 18.sp else 20.sp, fontWeight = FontWeight.Bold, style = ja, softWrap = false)
         return
     }
     val parts = w.hanViet.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -115,7 +119,7 @@ private fun WordTiles(w: Word, hv: (Char) -> String, onKanji: (String) -> Unit) 
         w.wordRuby.forEach { r ->
             if (r.base.none(::isKanji)) {
                 Column(Modifier.align(Alignment.Bottom).padding(bottom = if (anyHv) 18.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(r.base, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = ja, softWrap = false)
+                    Text(r.base, color = Poko.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = ja, softWrap = false)
                 }
                 return@forEach
             }
@@ -125,12 +129,12 @@ private fun WordTiles(w: Word, hv: (Char) -> String, onKanji: (String) -> Unit) 
                     r.base.forEach { c ->
                         val badge = if (isKanji(c)) hvOf.getOrElse(k++) { "" } else null
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(c.toString(), color = if (isKanji(c)) ink else Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black, style = ja,
+                            Text(c.toString(), color = if (isKanji(c)) ink else Poko.ink, fontSize = 21.sp, fontWeight = FontWeight.Black, style = ja,
                                 modifier = if (isKanji(c)) Modifier.clip(RoundedCornerShape(6.dp)).background(bg).border(1.dp, border, RoundedCornerShape(6.dp))
                                     .clickable { onKanji(c.toString()) }.a11y("Bấm xem chi tiết chữ $c").padding(horizontal = 6.dp, vertical = 2.dp) else Modifier)
                             if (anyHv) Text(badge?.ifEmpty { "—" } ?: "", color = if (badge.isNullOrEmpty()) Slate400 else badgeInk, fontSize = 9.sp, fontWeight = FontWeight.Bold, softWrap = false,
                                 modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(4.dp)).then(if (badge == null) Modifier else Modifier
-                                    .background(if (badge.isEmpty()) Color(0xFF1E293B) else badgeBg).border(1.dp, if (badge.isEmpty()) Slate700 else badgeBorder, RoundedCornerShape(4.dp)))
+                                    .background(if (badge.isEmpty()) Poko.soft else badgeBg).border(1.dp, if (badge.isEmpty()) Slate700 else badgeBorder, RoundedCornerShape(4.dp)))
                                     .padding(horizontal = 4.dp, vertical = 1.dp))
                         }
                     }
@@ -167,12 +171,12 @@ fun KanjiListCard(w: Word, k: KanjiCard, number: Int, mastered: Boolean, starred
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (k.strokes > 0) "${k.strokes} nét" else "Kanji", color = Slate200, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Slate900).border(1.dp, Slate700, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Poko.soft).border(1.dp, Slate700, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                 Text(w.meaning, color = Slate200, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 if (k.on.isNotEmpty() || k.kun.isNotEmpty()) Text(androidx.compose.ui.text.buildAnnotatedString {
-                    if (k.on.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF7DD3FC), fontWeight = FontWeight.Bold)); append("音"); pop(); append(" ${k.on}") }
+                    if (k.on.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.info, fontWeight = FontWeight.Bold)); append("音"); pop(); append(" ${k.on}") }
                     if (k.on.isNotEmpty() && k.kun.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF64748B))); append("  |  "); pop() }
-                    if (k.kun.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFFCD34D), fontWeight = FontWeight.Bold)); append("訓"); pop(); append(" ${k.kun}") }
+                    if (k.kun.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.accent, fontWeight = FontWeight.Bold)); append("訓"); pop(); append(" ${k.kun}") }
                 }, color = Slate300, fontSize = 12.sp, style = ja)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,7 +195,7 @@ fun KanjiListCard(w: Word, k: KanjiCard, number: Int, mastered: Boolean, starred
                     Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         if (x.word.any { it in '\u4e00'..'\u9faf' }) hv(x.word).takeIf { it.isNotEmpty() }?.let { Text(it, color = Color(0xFFF43F5E), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                         if (x.word.isNotEmpty()) Text(androidx.compose.ui.text.buildAnnotatedString {
-                            pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF6EE7B7), fontWeight = FontWeight.Bold, fontSize = 16.sp)); append(x.word); pop()
+                            pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 16.sp)); append(x.word); pop()
                             pushStyle(androidx.compose.ui.text.SpanStyle(color = Slate400)); append(" （${x.wordReading}） "); pop(); append(x.wordMeaning)
                         }, color = Slate200, fontSize = 14.sp, style = ja)
                         if (x.sentence.isNotEmpty()) Row(verticalAlignment = Alignment.Top) {
@@ -204,7 +208,7 @@ fun KanjiListCard(w: Word, k: KanjiCard, number: Int, mastered: Boolean, starred
                     }
                 }
             }
-            if (k.mnemonic.isNotEmpty()) NoteRow("🧩 Mẹo nhớ", Color(0x990C4A6E), Color(0x800EA5E9), Color(0xFF7DD3FC), k.mnemonic, Slate300)
+            if (k.mnemonic.isNotEmpty()) NoteRow("🧩 Mẹo nhớ", tint(Poko.info), Color(0x800EA5E9), Poko.info, k.mnemonic, Slate300)
         }
         links()
     }

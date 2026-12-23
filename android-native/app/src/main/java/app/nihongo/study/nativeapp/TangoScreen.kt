@@ -779,44 +779,48 @@ private fun BuildSentence(w: Word, speech: Speech, onResult: (Boolean) -> Unit, 
     }
 }
 
-private class ModeTab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Color, val modes: List<Pair<String, String>>)
+private class ModeTab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val bg: Color, val fg: Color, val modes: List<Pair<String, String>>)
 
-/** web VocabularyPractice .vp-modes: one dark tab bar (7 tabs for words, 5 groups for kanji with a row of small pills when a group has 2 modes).
+/** web VocabularyPractice .vp-modes: one tab bar with icons (7 tabs for words, 5 groups for kanji with a row of small pills when a group has 2 modes).
+ *  Colours as the site theme repaints them (brandUtilities.css): bar #151a2e → surface, blue / violet / purple-600 → primary,
+ *  emerald / teal-600 → 12% success over surface, amber-600 → 12% accent, rose-600 → 12% error (text ink), slate-400 → muted.
  *  Android: "Danh sách" is one more tab, because the web shows the word list below the practice on the same long page. */
 @Composable
 private fun TangoModeBar(kanji: Boolean, mode: String, modifier: Modifier, onMode: (String) -> Unit) {
-    val blue = Color(0xFF2563EB)
+    fun mix(c: Color) = androidx.compose.ui.graphics.lerp(Poko.card, c, 0.12f)
+    val primary = Poko.brand to Poko.onBrand
+    val green = mix(Poko.success) to Poko.ink
     val tabs = if (kanji) listOf(
-        ModeTab("Lật thẻ", Lucide.BookOpen, blue, listOf("flashcard" to "Lật thẻ")),
-        ModeTab("Trắc nghiệm", Lucide.Layers, blue, listOf("quiz" to "Trắc nghiệm", "dokkai" to "Đọc hiểu")),
-        ModeTab("Luyện gõ", Lucide.TrendingUp, blue, listOf("cram" to "Gõ cách đọc", "write" to "Viết Hán")),
-        ModeTab("Luyện câu", Lucide.PenLine, blue, listOf("sentence" to "Điền từ", "build" to "Ghép câu")),
-        ModeTab("Danh sách", Lucide.ListIcon, blue, listOf("list" to "Danh sách")),
+        ModeTab("Lật thẻ", Lucide.BookOpen, primary.first, primary.second, listOf("flashcard" to "Lật thẻ")),
+        ModeTab("Trắc nghiệm", Lucide.Layers, primary.first, primary.second, listOf("quiz" to "Trắc nghiệm", "dokkai" to "Đọc hiểu")),
+        ModeTab("Luyện gõ", Lucide.TrendingUp, primary.first, primary.second, listOf("cram" to "Gõ cách đọc", "write" to "Viết Hán")),
+        ModeTab("Luyện câu", Lucide.PenLine, primary.first, primary.second, listOf("sentence" to "Điền từ", "build" to "Ghép câu")),
+        ModeTab("Danh sách", Lucide.ListIcon, primary.first, primary.second, listOf("list" to "Danh sách")),
     ) else listOf(
-        ModeTab("Lật thẻ", Lucide.BookOpen, blue, listOf("flashcard" to "Lật thẻ")),
-        ModeTab("Trắc nghiệm", Lucide.Layers, Color(0xFF059669), listOf("quiz" to "Trắc nghiệm")),
-        ModeTab("Luyện gõ", Lucide.TrendingUp, Color(0xFFD97706), listOf("cram" to "Luyện gõ")),
-        ModeTab("Chia từ", Lucide.Layers, Color(0xFF7C3AED), listOf("conjugate" to "Chia từ")),
-        ModeTab("Điền từ", Lucide.PenLine, Color(0xFF0D9488), listOf("sentence" to "Điền từ")),
-        ModeTab("Đọc hiểu", Lucide.BookOpen, Color(0xFF9333EA), listOf("dokkai" to "Đọc hiểu")),
-        ModeTab("Ghép câu", Lucide.Music, Color(0xFFE11D48), listOf("build" to "Ghép câu")),
-        ModeTab("Danh sách", Lucide.ListIcon, Color(0xFF475569), listOf("list" to "Danh sách")),
+        ModeTab("Lật thẻ", Lucide.BookOpen, primary.first, primary.second, listOf("flashcard" to "Lật thẻ")),
+        ModeTab("Trắc nghiệm", Lucide.Layers, green.first, green.second, listOf("quiz" to "Trắc nghiệm")),
+        ModeTab("Luyện gõ", Lucide.TrendingUp, mix(Poko.accent), Poko.ink, listOf("cram" to "Luyện gõ")),
+        ModeTab("Chia từ", Lucide.Layers, primary.first, primary.second, listOf("conjugate" to "Chia từ")),
+        ModeTab("Điền từ", Lucide.PenLine, green.first, green.second, listOf("sentence" to "Điền từ")),
+        ModeTab("Đọc hiểu", Lucide.BookOpen, primary.first, primary.second, listOf("dokkai" to "Đọc hiểu")),
+        ModeTab("Ghép câu", Lucide.Music, mix(Poko.error), Poko.ink, listOf("build" to "Ghép câu")),
+        ModeTab("Danh sách", Lucide.ListIcon, primary.first, primary.second, listOf("list" to "Danh sách")),
     )
     val cur = tabs.firstOrNull { t -> t.modes.any { it.first == mode } } ?: tabs[0]
     Column(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Android: on a narrow screen or with large text the tabs keep a readable width and the bar scrolls sideways.
-        val minTab = 52.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF151A2E)).border(1.dp, Color(0xFF2B3353), RoundedCornerShape(12.dp))) {
+        val minTab = 44.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(12.dp))) {
         val fits = maxWidth / tabs.size >= minTab
         Row(Modifier.fillMaxWidth().then(if (fits) Modifier else Modifier.horizontalScroll(rememberScrollState(maxOf(0, tabs.indexOf(cur) - 1) * 150))).padding(2.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             tabs.forEach { t ->
                 val on = t === cur
-                Column((if (fits) Modifier.weight(1f) else Modifier.width(minTab + 8.dp)).clip(RoundedCornerShape(8.dp)).background(if (on) t.color else Color.Transparent)
+                Column((if (fits) Modifier.weight(1f) else Modifier.width(minTab + 8.dp)).clip(RoundedCornerShape(8.dp)).background(if (on) t.bg else Color.Transparent)
                     .clickable(role = androidx.compose.ui.semantics.Role.Tab) { if (!on) onMode(t.modes[0].first) }
                     .semantics { selected = on }.padding(vertical = 6.dp, horizontal = 1.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    androidx.compose.material3.Icon(t.icon, null, tint = if (on) Color.White else Color(0xFF94A3B8), modifier = Modifier.size(14.dp))
-                    Text(t.label, color = if (on) Color.White else Color(0xFF94A3B8), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    androidx.compose.material3.Icon(t.icon, null, tint = if (on) t.fg else Poko.muted, modifier = Modifier.size(14.dp))
+                    Text(t.label, color = if (on) t.fg else Poko.muted, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 }
             }
@@ -825,8 +829,9 @@ private fun TangoModeBar(kanji: Boolean, mode: String, modifier: Modifier, onMod
         if (cur.modes.size > 1) Row(Modifier.fillMaxWidth().semantics { contentDescription = "Kiểu luyện" }, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             cur.modes.forEach { (id, label) ->
                 val on = mode == id
-                Text(label, color = if (on) Color.White else Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(CircleShape).background(if (on) Color(0xFF2563EB) else Color.Transparent).border(1.dp, if (on) Color(0xFF60A5FA) else Color(0xFF2B3353), CircleShape)
+                Text(label, color = if (on) Poko.onBrand else Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(CircleShape).background(if (on) Poko.brand else Color.Transparent)
+                        .border(1.dp, if (on) androidx.compose.ui.graphics.lerp(Poko.line, Poko.info, 0.45f) else Poko.line, CircleShape)
                         .clickable(role = androidx.compose.ui.semantics.Role.Button) { onMode(id) }.semantics { selected = on }.padding(12.dp, 4.dp))
             }
         }
