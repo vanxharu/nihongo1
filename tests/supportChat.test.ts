@@ -133,3 +133,16 @@ test('webhook routes button presses to the callback handler', async () => {
   assert.equal(await handleTelegramUpdate({ callback_query: { id: 'x', data: 'tp:a:T1' } }, { ...d, callback: async c => { seen.push(c); return 'ok'; } }), 'ok');
   assert.equal(seen.length, 1);
 });
+
+// ---- Tự đăng ký webhook khi chưa có / hỏng ----
+import { webhookFix } from '../src/server/topupTelegram';
+
+test('webhook is registered when missing or broken elsewhere, and left alone when healthy', () => {
+  const url = 'https://web.vn/api/telegram/webhook', both = ['message', 'callback_query'];
+  assert.deepEqual(webhookFix({ url: '' }, url), { url, allowed_updates: both });
+  assert.equal(webhookFix({ url: '' }, 'http://localhost:3000/api/telegram/webhook'), null);
+  const old = 'https://old.vn/api/telegram/webhook';
+  assert.equal(webhookFix({ url: old, allowed_updates: both, pending_update_count: 0 }, url), null);
+  assert.deepEqual(webhookFix({ url: old, allowed_updates: both, pending_update_count: 2, last_error_message: '404 Not Found' }, url), { url, allowed_updates: both });
+  assert.deepEqual(webhookFix({ url, allowed_updates: ['message'] }, url), { url, allowed_updates: both });
+});
