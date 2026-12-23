@@ -5,6 +5,10 @@
 - Nhánh android/web-parity tách lại từ main @ 30ad1bf4 (đã gộp đợt 1). Không push, không phát hành; bản sao lưu bằng git bundle vào thư mục dự án.
 - Kết quả gốc (main @ 30ad1bf4): assembleDebug, lintRelease, testReleaseUnitTest đạt.
 - Việc còn lại từ đợt 1 (AUDIT_REPORT.md): In đề (P1), Soạn phụ đề Shadowing (Chờ duyệt), nhãn Quản trị (P2), karaoke theo mốc đo (P2), Thích trong cửa sổ thông báo (P2).
+- Nhật ký đợt 2:
+  - Vòng 1 (việc còn lại): Đề thi có "In đề" (đề, phiếu tô, đáp án, qua hộp in của Android); thả cảm xúc khi giữ nút Thích trong cửa sổ Thông báo; karaoke Shadowing theo mốc đo từng chữ; tệp liên kết từ chỉ đọc một lần.
+  - Vòng 2 (kiểm tra F, chữ lớn 150% trên máy 360dp): thanh nút đề thi bị cắt mất nút, nay vuốt ngang được; hộp Lưu vào Sổ tay giữ nguyên chữ Hán; thêm ảnh chụp chữ lớn cho 6 màn.
+  - Vòng 3 (C, J, K, I, A): SRS, chấm điểm câu dịch, chuỗi ngày khớp web; quyền, exported, http, edge-to-edge ổn; dữ liệu mở lần đầu khi mất mạng tự thử lại. Huy hiệu: ký hiệu góc vẽ đúng hình web (hết P3). Quản trị: Mẫu mail có Xem trước như web (test so khớp từng ký tự với renderMail của web).
 
 ## Đợt 1 (22/12)
 
