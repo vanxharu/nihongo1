@@ -94,7 +94,10 @@ internal fun parseCues(e: JsonElement?): List<Cue> = e.obj()?.get("cues").arr().
     val end = (c["end"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
     val text = c.str("text")
     Cue(text, start, end, c.str("translation"), readingParts(text, c["readings"].arr().mapNotNull { it.obj() }), parseTimings(text, start, end, c["timings"]))
-}.sortedBy { it.start }
+}.sortedBy { it.start }.let { sorted ->
+    // web normalizeShadowingTimeline: overlapping captions end where the next one starts (measured lines keep their own end).
+    sorted.mapIndexed { i, c -> if (c.timings.isNotEmpty()) c else sorted.drop(i + 1).firstOrNull { it.start > c.start }?.let { n -> c.copy(end = minOf(c.end, n.start)) } ?: c }
+}
 
 /** Furigana from [{word, reading, offset}]: each word placed at its offset (or its first unused place). */
 internal fun readingParts(text: String, readings: List<JsonObject>): List<Ruby> {
@@ -205,15 +208,30 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
         raw = list.filter { (it["start"] as? JsonPrimitive)?.doubleOrNull != null && (it["end"] as? JsonPrimitive)?.doubleOrNull != null }
             .sortedBy { (it["start"] as JsonPrimitive).doubleOrNull }
         cues = parseCues(JsonObject(mapOf("cues" to kotlinx.serialization.json.JsonArray(raw))))
+        if (raw.isNotEmpty()) ShadowingCaptions.save(context, draftKey, raw)
     }
+    var notice by remember(id) { mutableStateOf("") }
     LaunchedEffect(id) {
-        // Shared captions first, then the bundled file of the site; no automatic YouTube captions in the app yet.
+        // Web order: the last captions kept on this device, then the shared / personal copy, the site's caption file,
+        // the measured alignment file, and only when none of these exist YouTube's own captions (/api/shadowing/transcript).
+        val saved = ShadowingCaptions.saved(context, draftKey)?.also { apply(it) }
         val stored = runCatching { Json.parseToJsonElement(api.get("/api/shadowing/video?videoId=$id")).obj() }.getOrNull()
-        val list = stored?.get("cues").arr().mapNotNull { it.obj() }.takeIf { it.isNotEmpty() }
-            ?: runCatching { Json.parseToJsonElement(api.get("/shadowing-captions/$id.json")).obj()?.get("cues").arr().mapNotNull { it.obj() } }.getOrNull().orEmpty()
+        val list = stored?.get("cues").arr().mapNotNull { it.obj() }.takeIf { it.isNotEmpty() }?.let(ShadowingCaptions::prepare)
+            ?: runCatching { Json.parseToJsonElement(api.get("/shadowing-captions/$id.json")).obj()?.takeIf { it.str("videoId") == id }?.get("cues").arr().mapNotNull { it.obj() } }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: runCatching { ShadowingCaptions.alignment(Json.parseToJsonElement(api.get("/shadowing-alignments/$id.json")), id) }.getOrNull()
+            ?: if (saved != null) null else {
+                val r = runCatching { kotlinx.coroutines.withTimeoutOrNull(40_000) { Json.parseToJsonElement(api.get("/api/shadowing/transcript?videoId=$id")).obj() } }
+                val cuesNow = r.getOrNull()?.get("cues").arr().mapNotNull { it.obj() }
+                when {
+                    r.isFailure -> { notice = r.exceptionOrNull()?.message?.takeIf { !it.startsWith("HTTP") && it.isNotBlank() } ?: "Không lấy được phụ đề."; emptyList() }
+                    r.getOrNull() == null -> { notice = "Tải phụ đề quá lâu. Hãy tải lại trang để thử lại."; emptyList() }
+                    cuesNow.isEmpty() -> { notice = "Video không có phụ đề tiếng Nhật."; emptyList() }
+                    else -> ShadowingCaptions.prepare(cuesNow)
+                }
+            }
         if (stored?.str("personal") == "true") revision = stored.str("revision").ifEmpty { null }
         stored?.str("title")?.takeIf { it.isNotEmpty() }?.let { titleNow = it }
-        apply(list)
+        if (list != null) apply(list)
         ShadowingDraft.load(context, draftKey)?.let { (d, rev) -> revision = rev; apply(d); editing = true }
     }
     // Shared sentence analysis of this video (web /api/shadowing/analysis-file); optional.
@@ -306,6 +324,9 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
             val cs = cues
             when {
                 cs == null -> Text("Đang tải phụ đề…", color = Poko.muted, modifier = Modifier.padding(16.dp))
+                cs.isEmpty() && notice.isNotEmpty() -> Text(notice, color = Color(0xFFFDE68A).takeIf { Poko.dark } ?: Color(0xFFB45309), fontSize = 14.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x1AF59E0B))
+                        .border(1.dp, Color(0x4DF59E0B), RoundedCornerShape(12.dp)).padding(12.dp))
                 cs.isEmpty() -> Text("Video này chưa có phụ đề từng câu. Bấm \"Soạn phụ đề video\" để thêm.", color = Poko.muted, modifier = Modifier.padding(16.dp))
                 else -> KaraokeStage(cs, visibleCue(cs, time), time, furi, vi, analysis, Modifier.padding(horizontal = 12.dp),
                     onInsight = { if (!editing) insight = it }) { j -> stopAt = null; yt.play(cs[j].start); if (editing) selected = j }
