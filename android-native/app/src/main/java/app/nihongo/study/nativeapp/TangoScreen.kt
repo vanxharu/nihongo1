@@ -12,6 +12,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -354,7 +357,8 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
     }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${index + 1} / ${order.size}", color = Poko.muted, fontSize = 13.sp, maxLines = 1, softWrap = false)
+            // Lật thẻ shows the count between ✗ and ✓ like the web.
+            if (mode != "flashcard") Text("${index + 1} / ${order.size}", color = Poko.muted, fontSize = 13.sp, maxLines = 1, softWrap = false)
             Box(Modifier.weight(1f))
             TextButton({ index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp), contentPadding = PaddingValues(6.dp)) { Text("↺", fontSize = 18.sp, modifier = Modifier.a11y("Học lại từ đầu")) }
             TextButton({ shuffle = !shuffle; index = 0 }, Modifier.defaultMinSize(36.dp, 36.dp).semantics { selected = shuffle }, contentPadding = PaddingValues(6.dp)) { Text("🔀", fontSize = 16.sp, color = if (shuffle) Poko.success else Poko.muted, modifier = Modifier.a11y("Đổi thứ tự ngẫu nhiên")) }
@@ -366,7 +370,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
         Box(Modifier.weight(1f)) {
             key(w.id, index) {
                 when (mode) {
-                    "flashcard" -> Flashcard(w, settings, speech, { index = (index - 1).coerceAtLeast(0) }, next) { known ->
+                    "flashcard" -> Flashcard(w, settings, speech, { index = (index - 1).coerceAtLeast(0) }, next, pos = "${index + 1} / ${order.size}") { known ->
                         profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, known))
                         profile.earnXp(if (known) 10 else 2)
                         next()
@@ -446,7 +450,7 @@ private fun AnswerFace(w: Word, s: ModeSettings, speech: Speech) = Column(horizo
 /** Lật thẻ: tap to flip; tabs Từ / Câu ví dụ; Chưa thuộc / Đã thuộc rate the card (SM-2, 10 or 2 EXP) and move on. */
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Unit, next: () -> Unit, startFlipped: Boolean = false, mark: (Boolean) -> Unit) {
+internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Unit, next: () -> Unit, startFlipped: Boolean = false, pos: String = "", mark: (Boolean) -> Unit) {
     var flipped by remember { mutableStateOf(startFlipped) }
     var view by rememberSaveable { mutableStateOf("word") }
     var auto by rememberSaveable { mutableStateOf(false) }
@@ -456,52 +460,65 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
         delay(2500)
         if (!flipped) flipped = true else next()
     }
-    Column(Modifier.fillMaxSize().padding(16.dp, 4.dp)) {
-    // The card scrolls; the answer buttons stay in view above the bottom bar.
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-            TangoChip(view == "word", "Từ đơn") { view = "word"; flipped = false }
-            TangoChip(view == "example", "Ví dụ") { view = "example"; flipped = false }
-            TangoChip(auto, if (auto) "⏸ Dừng tự động lật thẻ" else "▶ Tự động lật thẻ") { auto = !auto }
-            // ★ like the web: saves the word to the "Yêu thích" notebook (Sổ tay), tap again to remove it.
-            if (!w.id.startsWith("my_")) {
-                val profile = LocalProfile.current
-                val saved = MyWords.all(profile).firstOrNull { it.str("notebookId") == "default_fav" && it.str("kanji") == w.word }
-                TangoChip(saved != null, if (saved != null) "★" else "☆") {
+    val profile = LocalProfile.current
+    val saved = if (w.id.startsWith("my_")) null else MyWords.all(profile).firstOrNull { it.str("notebookId") == "default_fav" && it.str("kanji") == w.word }
+    // Web layout: one block = card face (☆ top right, ‹ › at the sides) + a control bar (tabs · ✗ n/total ✓ · tools).
+    Column(Modifier.fillMaxSize().padding(12.dp, 4.dp).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(8.dp))) {
+        var drag by remember { mutableStateOf(0f) }
+        Box(Modifier.fillMaxWidth().heightIn(min = 250.dp)
+            // Vuốt phải = đã thuộc, vuốt trái = chưa thuộc (web: offset > 90px).
+            .pointerInput(w.id) { detectHorizontalDragGestures(onDragEnd = { if (drag > 90) mark(true) else if (drag < -90) mark(false); drag = 0f },
+                onDragCancel = { drag = 0f }) { _, d -> drag += d } }
+            .clickable { flipped = !flipped }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = if (flipped) 24.dp else 40.dp).align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                if (!flipped) {
+                    if (view == "word" && w.image != null) AsyncImage(w.image, null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth(0.6f).aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Poko.cream))
+                    when {
+                        view == "example" && w.exampleRuby.isNotEmpty() ->
+                            if (s.viJp) Text(w.exampleVi, fontSize = 20.sp, textAlign = TextAlign.Center)
+                            else RubyText(w.exampleRuby, size = 20.sp, rubyColor = Poko.muted, furigana = s.exampleFurigana)
+                        s.viJp -> Text(w.meaning, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Poko.info, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                        else -> { RubyText(w.wordRuby, size = 36.sp, bold = true, furigana = s.furigana, modifier = Modifier.padding(top = 8.dp))
+                            if (s.pitch) Box(Modifier.padding(top = 2.dp)) { PitchAccentDisplay(w.word, w.reading, w.meaning) } }
+                    }
+                    Text("🔊", fontSize = 18.sp, modifier = Modifier.padding(top = 16.dp).clip(RoundedCornerShape(6.dp))
+                        .clickable(role = Role.Button) { speech.sayWord(w, view == "example" && w.example.isNotEmpty()) }.padding(6.dp).a11y("Phát âm"))
+                } else AnswerFace(w, s, speech)
+            }
+            if (!w.id.startsWith("my_")) Text(if (saved != null) "★" else "☆", fontSize = 24.sp, color = if (saved != null) Color(0xFFF59E0B) else Poko.muted,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(40.dp).clip(CircleShape).clickable(role = Role.Button) {
                     if (saved != null) MyWords.delete(profile, saved.str("id"))
                     else MyWords.add(profile, mapOf("kanji" to w.word, "furigana" to w.reading, "meaning" to w.meaning, "hanViet" to w.hanViet,
                         "example" to w.example, "exampleMeaning" to w.exampleVi, "level" to w.level, "source" to "lesson"))
-                }
+                }.wrapContentSize().a11y(if (saved != null) "Bỏ yêu thích" else "Yêu thích"))
+            listOf(Alignment.CenterStart to ("‹" to prev), Alignment.CenterEnd to ("›" to next)).forEach { (at, b) ->
+                Text(b.first, fontSize = 22.sp, color = Poko.muted, modifier = Modifier.align(at).padding(8.dp).size(36.dp).clip(CircleShape).background(Poko.soft)
+                    .clickable(role = Role.Button, onClick = b.second).wrapContentSize().a11y(if (b.first == "‹") "Thẻ trước" else "Thẻ tiếp theo"))
             }
         }
-        Column(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 220.dp).clip(RoundedCornerShape(24.dp)).background(Poko.card)
-            .border(1.dp, Poko.line, RoundedCornerShape(24.dp)).clickable { flipped = !flipped }.padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            if (!flipped) {
-                if (view == "word" && w.image != null) AsyncImage(w.image, null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth(0.55f).aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Poko.cream))
-                when {
-                    view == "example" && w.exampleRuby.isNotEmpty() ->
-                        if (s.viJp) Text(w.exampleVi, fontSize = 20.sp, textAlign = TextAlign.Center)
-                        else RubyText(w.exampleRuby, size = 22.sp, rubyColor = Poko.muted, furigana = s.exampleFurigana)
-                    s.viJp -> Text(w.meaning, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
-                    else -> { RubyText(w.wordRuby, size = 42.sp, bold = true, furigana = s.furigana, modifier = Modifier.padding(top = 12.dp))
-                        if (s.pitch) Box(Modifier.padding(top = 2.dp)) { PitchAccentDisplay(w.word, w.reading, w.meaning) } }
-                }
-                Text("Chạm để lật thẻ", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
-            } else AnswerFace(w, s, speech)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Poko.line))
+        Row(Modifier.fillMaxWidth().padding(8.dp).heightIn(min = 40.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            listOf("word" to "Từ đơn", "example" to "Ví dụ").forEach { (v, label) ->
+                Text(label, fontSize = 12.sp, color = if (view == v) Poko.onBrand else Poko.muted, modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                    .background(if (view == v) Poko.brand else Color.Transparent).clickable(role = Role.Button) { view = v; flipped = false }
+                    .semantics { selected = view == v }.padding(8.dp, 4.dp))
+            }
+            Box(Modifier.weight(1f))
+            Text("✗", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Poko.error, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
+                .background(Poko.errorSoft).clickable(role = Role.Button) { mark(false) }.wrapContentSize().a11y("Chưa thuộc"))
+            Text(pos, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Poko.ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 10.dp))
+            Text("✓", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Poko.success, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
+                .background(Poko.successSoft).clickable(role = Role.Button) { mark(true) }.wrapContentSize().a11y("Đã thuộc"))
+            Box(Modifier.weight(1f))
+            Text(if (auto) "⏸" else "▶", fontSize = 16.sp, color = if (auto) Color(0xFFF59E0B) else Poko.muted, modifier = Modifier.size(32.dp, 36.dp)
+                .clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { auto = !auto }.semantics { selected = auto }.wrapContentSize()
+                .a11y(if (auto) "Dừng tự động lật thẻ" else "Tự động lật thẻ"))
         }
-        if (!flipped) TextButton({ speech.sayWord(w, view == "example" && w.example.isNotEmpty()) }) { Text("🔊 Nghe") }
     }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val pad = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-            OutlinedButton(prev, Modifier.defaultMinSize(40.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("‹", modifier = Modifier.a11y("Thẻ trước")) }
-            Button({ mark(false) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad,
-                colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("✗ Chưa thuộc", textAlign = TextAlign.Center) }
-            Button({ mark(true) }, Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad,
-                colors = ButtonDefaults.buttonColors(containerColor = Poko.success)) { Text("✓ Đã thuộc", textAlign = TextAlign.Center) }
-            OutlinedButton(next, Modifier.defaultMinSize(40.dp), shape = RoundedCornerShape(14.dp), contentPadding = pad) { Text("›", modifier = Modifier.a11y("Thẻ sau")) }
-        }
     }
 }
 
