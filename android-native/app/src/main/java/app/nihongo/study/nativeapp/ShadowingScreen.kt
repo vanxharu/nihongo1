@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -311,12 +310,16 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
         var revealed by remember(id, selected) { mutableStateOf(false) }
         var autoPause by rememberSaveable { mutableStateOf(true) }
         val profile = LocalProfile.current
-        Row(Modifier.fillMaxWidth().padding(4.dp, 0.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(4.dp, 0.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onBack, contentPadding = PaddingValues(4.dp)) { Text("‹", fontSize = 22.sp, modifier = Modifier.a11y("Về thư viện")) }
             listOf("shadowing" to "Bắt chước", "dictation" to "Chính tả", "analysis" to "Phân tích").forEach { (m, label) ->
-                FilterChip(mode == m, { mode = m; revealed = false; if (m == "dictation") { yt.pause(); stopAt = null } }, { Text(label, fontWeight = FontWeight.Bold) })
+                val on = mode == m
+                Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (on) Poko.onBrand else Poko.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (on) Poko.brand else Color.Transparent)
+                        .border(1.dp, if (on) Poko.brand else Poko.line.copy(alpha = 0.2f), RoundedCornerShape(99.dp))
+                        .clickable(role = androidx.compose.ui.semantics.Role.Tab) { mode = m; revealed = false; if (m == "dictation") { yt.pause(); stopAt = null } }
+                        .padding(horizontal = 3.dp, vertical = 9.dp))
             }
-            Spacer(Modifier.weight(1f))
             TextButton({ showSettings = !showSettings }, contentPadding = PaddingValues(4.dp)) { Text("⚙", fontSize = 18.sp, modifier = Modifier.a11y("Cài đặt")) }
         }
         var furi by rememberSaveable { mutableStateOf(true) }
@@ -324,7 +327,7 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
         ShadowingShowPills(furi, vi, { furi = !furi }, { vi = !vi }, Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
         if (showSettings) FlowRow(Modifier.fillMaxWidth().padding(12.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Tốc độ", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterVertically))
-            listOf(0.5f, 0.75f, 1f, 1.25f).forEach { n -> FilterChip(speed == n, { speed = n; yt.speed(n) { speed = 1f } }, { Text("${if (n == n.toInt().toFloat()) n.toInt().toString() else n.toString()}×", fontSize = 12.sp) }) }
+            listOf(0.5f, 0.75f, 1f, 1.25f).forEach { n -> WebChip(speed == n, "${if (n == n.toInt().toFloat()) n.toInt().toString() else n.toString()}×") { speed = n; yt.speed(n) { speed = 1f } } }
             Text("↗ Mở trên YouTube", color = Poko.brandDeep, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.CenterVertically).clickable { runCatching { uri.openUri("https://www.youtube.com/watch?v=$id") } }.padding(6.dp))
         }
