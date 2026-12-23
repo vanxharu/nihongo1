@@ -151,28 +151,29 @@ internal fun ToastCard(t: ActToast, close: () -> Unit = {}, open: (String) -> Un
         .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(bg), Alignment.Center) { Text(Activity.ICON[t.kind] ?: "🔔", fontSize = 16.sp) }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            val amber = Color(0xFFFCD34D)
+            // Web text-amber-50 / -200 / -300 and text-sky-200 as the site theme repaints them (accent, info); the dark #1B223C card and amber-100/80 stay raw.
+            val amber = Poko.accent
             val sub = Color(0xFFFEF3C7).copy(alpha = 0.8f)
             when (t.kind) {
                 "sale" -> {
-                    Text("Giảm ${t.percent}% tất cả gói VIP 🔥", color = Color(0xFFFFFBEB), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Giảm ${t.percent}% tất cả gói VIP 🔥", color = Poko.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(buildAnnotatedString {
                         append("Kết thúc sau "); withStyle(SpanStyle(color = amber, fontWeight = FontWeight.Bold)) { append(Activity.countdown(t.until, now)) }
-                        append(" · "); withStyle(SpanStyle(color = Color(0xFFFDE68A), fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)) { append("Xem giá") }
+                        append(" · "); withStyle(SpanStyle(color = Poko.accent, fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)) { append("Xem giá") }
                     }, color = sub, fontSize = 11.sp, modifier = Modifier.clickable { open("/nang-cap") })
                 }
                 "coupon" -> {
                     Text(buildAnnotatedString {
-                        append("Mã "); withStyle(SpanStyle(color = Color(0xFFBAE6FD), fontWeight = FontWeight.Black)) { append(t.code) }; append(": ${t.text}")
-                    }, color = Color(0xFFFFFBEB), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        append("Mã "); withStyle(SpanStyle(color = Poko.info, fontWeight = FontWeight.Black)) { append(t.code) }; append(": ${t.text}")
+                    }, color = Poko.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(buildAnnotatedString {
                         append("Chỉ còn "); withStyle(SpanStyle(color = amber, fontWeight = FontWeight.Bold)) { append("%,d suất".format(t.left).replace(',', '.')) }
                         if (t.until > 0) { append(" · hết hạn sau "); withStyle(SpanStyle(color = amber, fontWeight = FontWeight.Bold)) { append(Activity.countdown(t.until, now)) } }
-                        append(" · "); withStyle(SpanStyle(color = Color(0xFFFDE68A), fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)) { append("Dùng ngay") }
+                        append(" · "); withStyle(SpanStyle(color = Poko.accent, fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)) { append("Dùng ngay") }
                     }, color = sub, fontSize = 11.sp, modifier = Modifier.clickable { open("/nang-cap?ma=${t.code}") })
                 }
                 else -> {
-                    Text("${t.text} ${Activity.ICON[t.kind].orEmpty()}", color = Color(0xFFFFFBEB), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("${t.text} ${Activity.ICON[t.kind].orEmpty()}", color = Poko.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(Activity.ago(t.at, System.currentTimeMillis()), color = Color(0xFFFEF3C7).copy(alpha = 0.6f), fontSize = 10.sp)
                 }
             }
