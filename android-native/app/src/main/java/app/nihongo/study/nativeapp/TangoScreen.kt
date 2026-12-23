@@ -437,22 +437,30 @@ private fun ModeOptions(mode: String, s: ModeSettings) = Column(Modifier.fillMax
 private fun AnswerFace(w: Word, s: ModeSettings, speech: Speech) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
     RubyText(w.wordRuby, size = 34.sp, bold = true)
     if (s.pitch) Box(Modifier.padding(top = 2.dp)) { PitchAccentDisplay(w.word, w.reading, w.meaning) }
-    if (w.hanViet.isNotEmpty()) Text(w.hanViet, color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    Text(w.meaning, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Poko.success, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-    TextButton({ speech.sayWord(w, false) }) { Text("🔊 Nghe từ") }
-    if (w.exampleRuby.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 4.dp).background(Poko.cream, RoundedCornerShape(16.dp)).padding(14.dp)) {
-        RubyText(w.exampleRuby, size = 17.sp, rubyColor = Poko.muted, furigana = s.exampleFurigana)
-        if (w.exampleVi.isNotEmpty()) Text(w.exampleVi, color = Poko.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
-        TextButton({ speech.sayWord(w, true) }) { Text("🔊 Nghe câu") }
+    if (w.hanViet.isNotEmpty()) Text(w.hanViet.uppercase(), color = Poko.success, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+    Text(w.meaning, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Poko.success, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+    SpeakIcon("Phát âm từ vựng") { speech.sayWord(w, false) }
+    // Web: the example sits under a thin rule, left aligned, with its 🔊 at the right.
+    if (w.exampleRuby.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Poko.line))
+        Row(Modifier.padding(top = 12.dp)) {
+            RubyText(w.exampleRuby, Modifier.weight(1f), size = 17.sp, rubyColor = Poko.muted, furigana = s.exampleFurigana)
+            SpeakIcon("Phát âm câu ví dụ") { speech.sayWord(w, true) }
+        }
+        if (w.exampleVi.isNotEmpty()) Text(w.exampleVi, color = Poko.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
+
+@Composable
+private fun SpeakIcon(label: String, onClick: () -> Unit) = Text("🔊", fontSize = 16.sp, color = Poko.muted,
+    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onClick).padding(6.dp).a11y(label))
 
 /** Lật thẻ: tap to flip; tabs Từ / Câu ví dụ; Chưa thuộc / Đã thuộc rate the card (SM-2, 10 or 2 EXP) and move on. */
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Unit, next: () -> Unit, startFlipped: Boolean = false, pos: String = "", mark: (Boolean) -> Unit) {
+internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Unit, next: () -> Unit, startFlipped: Boolean = false, pos: String = "", startView: String = "word", mark: (Boolean) -> Unit) {
     var flipped by remember { mutableStateOf(startFlipped) }
-    var view by rememberSaveable { mutableStateOf("word") }
+    var view by rememberSaveable { mutableStateOf(startView) }
     var auto by rememberSaveable { mutableStateOf(false) }
     // Tự động lật: show the front, flip, then go on.
     LaunchedEffect(auto, flipped) {
@@ -477,15 +485,25 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
                     if (view == "word" && w.image != null) AsyncImage(w.image, null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth(0.6f).aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Poko.cream))
                     when {
-                        view == "example" && w.exampleRuby.isNotEmpty() ->
-                            if (s.viJp) Text(w.exampleVi, fontSize = 20.sp, textAlign = TextAlign.Center)
-                            else RubyText(w.exampleRuby, size = 20.sp, rubyColor = Poko.muted, furigana = s.exampleFurigana)
+                        // Web: the example front is a cloze (studied word as ＿) over its translation.
+                        view == "example" && w.exampleRuby.isNotEmpty() -> {
+                            val blank = remember(w.id) { findBlank(w.example, w) }
+                            if (blank == null) RubyText(w.exampleRuby, size = 20.sp, rubyColor = Poko.muted, furigana = s.exampleFurigana, center = true)
+                            else {
+                                val (before, target, after) = blank
+                                val rubies = if (w.exampleRuby.joinToString("") { it.base } == w.example) cutRuby(w.exampleRuby, before.length, before.length + target.length)
+                                    else listOf(Ruby(before, null), Ruby(after, null))
+                                val n = target.replace(Regex("\\s"), "").let { it.codePointCount(0, it.length) }
+                                RubyText(rubies, size = 20.sp, rubyColor = Poko.muted, furigana = s.exampleFurigana, insertAt = before.length, center = true,
+                                    insert = { Text("＿".repeat(n), fontSize = 20.sp) })
+                            }
+                            if (w.exampleVi.isNotEmpty()) Text(w.exampleVi, color = Poko.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
+                        }
                         s.viJp -> Text(w.meaning, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Poko.info, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                         else -> { RubyText(w.wordRuby, size = 36.sp, bold = true, furigana = s.furigana, modifier = Modifier.padding(top = 8.dp))
                             if (s.pitch) Box(Modifier.padding(top = 2.dp)) { PitchAccentDisplay(w.word, w.reading, w.meaning) } }
                     }
-                    Text("🔊", fontSize = 18.sp, modifier = Modifier.padding(top = 16.dp).clip(RoundedCornerShape(6.dp))
-                        .clickable(role = Role.Button) { speech.sayWord(w, view == "example" && w.example.isNotEmpty()) }.padding(6.dp).a11y("Phát âm"))
+                    Box(Modifier.padding(top = 16.dp)) { SpeakIcon("Phát âm") { speech.sayWord(w, view == "example" && w.example.isNotEmpty()) } }
                 } else AnswerFace(w, s, speech)
             }
             if (!w.id.startsWith("my_")) Text(if (saved != null) "★" else "☆", fontSize = 24.sp, color = if (saved != null) Color(0xFFF59E0B) else Poko.muted,
