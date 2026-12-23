@@ -254,7 +254,8 @@ class ScreensTest {
 
     @Test fun shadowingCues() {
         val cues = parseCues(Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText())).take(12)
-        paparazzi.snapshot { App { CueList(cues, cues[2].start + (cues[2].end - cues[2].start) * 0.5, "Bài 01 · 2025", Modifier, {}, {}) } }
+        // Chính tả with the answer shown: the same stage, at the chosen line, with "Ẩn đáp án".
+        paparazzi.snapshot { App { KaraokeStage(cues, 5, cues[2].start, false, false, emptyMap(), Modifier.padding(12.dp), hideAnswer = {}, onInsight = {}) {} } }
     }
 
     @Test fun karaokeStage() {
