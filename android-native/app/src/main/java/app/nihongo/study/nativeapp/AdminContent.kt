@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -109,8 +108,8 @@ internal fun AdminData(kind: String, modifier: Modifier) {
     AdminColumn(modifier) {
         OutlinedTextField(q, { q = it }, label = { Text("Tìm từ, kanji, nghĩa…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (lessons.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(lesson.isEmpty(), { lesson = "" }, { Text("Tất cả bài") })
-            lessons.take(60).forEach { l -> FilterChip(lesson == l, { lesson = l }, { Text("Bài $l") }) }
+            WebChip(lesson.isEmpty(), "Tất cả bài") { lesson = "" }
+            lessons.take(60).forEach { l -> WebChip(lesson == l, "Bài $l") { lesson = l } }
         }
         Text(if (rows == null) "Đang tải…" else "${shown.size} / ${all.size} mục" + if (shown.size > 100) " · hiện 100 mục đầu" else "", color = Poko.muted, fontSize = 12.sp)
         if (kind == "vocab") Text("Nhập từ vựng từ file Excel làm trên trang web (mục Từ vựng → Nhập Excel).", color = Poko.muted, fontSize = 12.sp)
@@ -319,8 +318,8 @@ internal fun AdminShadowing(modifier: Modifier) {
                 if (d.editable) {
                     Field("Tên video", d.title) { d.title = it }
                     Field("Chủ đề (nhóm trên kệ)", d.source) { d.source = it }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_LEVELS.forEach { l -> FilterChip(d.level == l, { d.level = l }, { Text(l) }) } }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_CATEGORIES.forEach { (c, l) -> FilterChip(d.category == c, { d.category = c }, { Text(l) }) } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_LEVELS.forEach { l -> WebChip(d.level == l, l) { d.level = l } } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_CATEGORIES.forEach { (c, l) -> WebChip(d.category == c, l) { d.category = c } } }
                     Field("Mô tả ngắn", d.description, lines = 2) { d.description = it }
                     if (d.cues.isEmpty()) Field("Dán nội dung SRT/VTT tiếng Nhật…", d.srt, lines = 4) { d.srt = it }
                     Check("Tạo furigana và bản dịch tiếng Việt trước khi lưu", d.prepare) { d.prepare = it }
@@ -381,8 +380,8 @@ private fun ShadowingEdit(v: JsonObject, busy: Boolean, onSave: (Map<String, Jso
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Field("Tên video", title) { title = it }
         Field("Chủ đề", source) { source = it }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_LEVELS.forEach { l -> FilterChip(level == l, { level = l }, { Text(l) }) } }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_CATEGORIES.forEach { (c, l) -> FilterChip(category == c, { category = c }, { Text(l) }) } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_LEVELS.forEach { l -> WebChip(level == l, l) { level = l } } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SH_CATEGORIES.forEach { (c, l) -> WebChip(category == c, l) { category = c } } }
         Field("Mô tả", description, lines = 2) { description = it }
         Button({ onSave(body("title" to title, "source" to source, "level" to level, "category" to category, "description" to description)) }, enabled = !busy) { Text("Lưu thông tin") }
     }
@@ -456,7 +455,7 @@ internal fun AdminMail(modifier: Modifier) {
                     Check("$name · $mails", job.bool("on")) { schedule = s.put(listOf(j, "on"), JsonPrimitive(it)) }
                     if (job.bool("on")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (j == "weekly") FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            WEEK_DAYS.forEachIndexed { d, l -> FilterChip(job.int("day") == d, { schedule = s.put(listOf(j, "day"), JsonPrimitive(d)) }, { Text(l) }) }
+                            WEEK_DAYS.forEachIndexed { d, l -> WebChip(job.int("day") == d, l) { schedule = s.put(listOf(j, "day"), JsonPrimitive(d)) } }
                         }
                         NumField("Giờ (0–23)", job.int("hour"), Modifier.size(width = 120.dp, height = 64.dp)) { h -> schedule = s.put(listOf(j, "hour"), JsonPrimitive(h.coerceIn(0, 23))) }
                     }
@@ -479,7 +478,7 @@ internal fun AdminMail(modifier: Modifier) {
                 items.forEach { m ->
                     val k = m.str("key")
                     val off = all?.at(k)?.str("enabled") == "false"
-                    FilterChip(k == key, { key = k; sure = "" }, { Text(m.str("label") + (if (k in custom) " ✎" else "") + (if (off) " (tắt)" else "")) })
+                    WebChip(k == key, m.str("label") + (if (k in custom) " ✎" else "") + (if (off) " (tắt)" else "")) { key = k; sure = "" }
                 }
             }
         }
@@ -487,8 +486,8 @@ internal fun AdminMail(modifier: Modifier) {
         Section(def.str("label")) {
             Check("Đang gửi", t.str("enabled") != "false") { tpl = t.put(listOf("enabled"), JsonPrimitive(it)) }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(t.str("mode") != "html", { tpl = t.put(listOf("mode"), JsonPrimitive("text")) }, { Text("Chữ + khung") })
-                FilterChip(t.str("mode") == "html", { tpl = t.put(listOf("mode"), JsonPrimitive("html")) }, { Text("HTML") })
+                WebChip(t.str("mode") != "html", "Chữ + khung") { tpl = t.put(listOf("mode"), JsonPrimitive("text")) }
+                WebChip(t.str("mode") == "html", "HTML") { tpl = t.put(listOf("mode"), JsonPrimitive("html")) }
             }
             Text("Ngôn ngữ gửi (bấm theo thứ tự muốn hiện; nhiều ngôn ngữ = nối tiếp trong 1 mail)", color = Poko.muted, fontSize = 12.sp)
             val on = t.strs("langs")
@@ -496,10 +495,10 @@ internal fun AdminMail(modifier: Modifier) {
                 langs.forEach { l ->
                     val id = l.str("id")
                     val i = on.indexOf(id)
-                    FilterChip(i >= 0, {
+                    WebChip(i >= 0, (if (i >= 0) "${i + 1}. " else "") + l.str("label")) {
                         val next = if (i >= 0) on - id else on + id
                         if (next.isEmpty()) toast("Cần ít nhất 1 ngôn ngữ.") else { tpl = t.put(listOf("langs"), JsonArray(next.map(::JsonPrimitive))); if (lang !in next) lang = next[0] }
-                    }, { Text((if (i >= 0) "${i + 1}. " else "") + l.str("label")) })
+                    }
                 }
             }
             Text("Biến tự điền (gõ đúng như dưới vào nội dung): " + def.strs("vars").joinToString(" · ") { "{$it} ${varLabels.str(it)}" } +
@@ -510,7 +509,7 @@ internal fun AdminMail(modifier: Modifier) {
                 Text("Ở chế độ HTML, phần chọn ngôn ngữ phía trên không áp dụng: bạn tự viết các khối ngôn ngữ trong HTML. Bản HTML ban đầu tạo từ bản chữ trên trang web.", color = Poko.muted, fontSize = 11.sp)
             } else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    langs.forEach { l -> FilterChip(lang == l.str("id"), { lang = l.str("id") }, { Text(l.str("label") + if (l.str("id") !in on) " (không gửi)" else "") }) }
+                    langs.forEach { l -> WebChip(lang == l.str("id"), l.str("label") + if (l.str("id") !in on) " (không gửi)" else "") { lang = l.str("id") } }
                 }
                 val text = t.at("text", lang)
                 fun set(f: String, v: String) { tpl = t.put(listOf("text", lang, f), JsonPrimitive(v)) }
@@ -584,8 +583,8 @@ private fun MailSendNow(key: String, label: String, onDone: () -> Unit) {
     Section("Gửi ngay: $label") {
         Text("Gửi bản mẫu đã lưu. Biến như {due}, {streak}, {balance} lấy đúng số của từng người.", color = Poko.muted, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(all, { all = true }, { Text("Tất cả học viên (${users?.size ?: "…"})") })
-            FilterChip(!all, { all = false }, { Text("Chọn từng người (${picked.size})") })
+            WebChip(all, "Tất cả học viên (${users?.size ?: "…"})") { all = true }
+            WebChip(!all, "Chọn từng người (${picked.size})") { all = false }
         }
         if (!all) {
             OutlinedTextField(q, { q = it }, label = { Text("Tìm tên hoặc email…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -790,10 +789,10 @@ internal fun AdminSystem(modifier: Modifier) {
             Section(group) {
                 if (group == "Gửi mail") FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     cfg?.get("smtp").arr().mapNotNull { it.obj() }.forEach { p ->
-                        FilterChip(draft["SMTP_HOST"] == p.str("host"), {
+                        WebChip(draft["SMTP_HOST"] == p.str("host"), p.str("name")) {
                             draft["SMTP_HOST"] = p.str("host"); draft["SMTP_PORT"] = p.str("port")
                             if (email.isNotEmpty()) { if (draft["SMTP_USER"].isNullOrBlank()) draft["SMTP_USER"] = email; if (draft["MAIL_FROM"].isNullOrBlank()) draft["MAIL_FROM"] = "PokoNihongo <$email>" }
-                        }, { Text(p.str("name")) })
+                        }
                     }
                 }
                 list.forEach { i ->
@@ -815,7 +814,7 @@ internal fun AdminSystem(modifier: Modifier) {
                             OutlinedTextField(bankQ, { bankQ = it }, label = { Text("Tìm ngân hàng") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             if (bankQ.isNotBlank()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 banks.filter { upperNoMarks("${it.second} ${it.first}").contains(upperNoMarks(bankQ)) }.take(12).forEach { (bin, name) ->
-                                    FilterChip(cur == bin, { draft[k] = bin; bankQ = "" }, { Text(name) })
+                                    WebChip(cur == bin, name) { draft[k] = bin; bankQ = "" }
                                 }
                             }
                         }
