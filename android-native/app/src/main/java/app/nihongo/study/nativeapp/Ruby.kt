@@ -29,7 +29,7 @@ val JaLocale = LocaleList("ja")
  */
 /** Japanese wraps per character; other text (Vietnamese) wraps per word, keeping its trailing space. */
 // Closing punctuation and small kana ride with the character before them, so 。 or っ never starts a line on its own (Japanese kinsoku).
-private val CELL = Regex("""[\u3000-\u9FFF\uFF00-\uFFEF][、。，．！？」』）〕】ー…ぁぃぅぇぉっゃゅょァィゥェォッャュョ!?.,)]*|[^\s\u3000-\u9FFF\uFF00-\uFFEF]+\s*|\s+""")
+private val CELL = Regex("""[(（][\s\u3000]*[)）][、。]*|[「『（〔【(]*[\u3000-\u9FFF\uFF00-\uFFEF][、。，．！？」』）〕】ー…ぁぃぅぇぉっゃゅょァィゥェォッャュョ!?.,)]*|[^\s\u3000-\u9FFF\uFF00-\uFFEF]+\s*|\s+""")
 internal fun cellsOf(text: String): List<String> = CELL.findAll(text).map { it.value }.toList()
 
 /** Text marked like {漢字|よみ} (the web's keigo furigana format) as ruby parts. */
