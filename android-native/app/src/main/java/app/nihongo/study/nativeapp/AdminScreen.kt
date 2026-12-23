@@ -290,7 +290,7 @@ internal fun AdminUserEdit(start: JsonObject, modifier: Modifier, onChanged: () 
                 OutlinedTextField(yen, { v -> yen = v.filterIndexed { i, c -> c.isDigit() || (i == 0 && c == '-') } }, label = { Text("Số Yên (âm để trừ)") }, singleLine = true, modifier = Modifier.weight(1f))
                 val amount = yen.toIntOrNull() ?: 0
                 Button({ call("/api/admin/users/coins", mapOf("amount" to JsonPrimitive(amount))) { d -> u = JsonObject(u + ("coins" to (d["coins"] ?: JsonPrimitive(0)))); toast("Đã ${if (amount > 0) "cộng" else "trừ"} ¥${kotlin.math.abs(amount)}.") } },
-                    enabled = !busy && amount != 0, colors = primary) { Text(if (amount < 0) "Trừ" else "Cộng") }
+                    enabled = !busy && amount != 0, colors = primary) { Text(if (amount < 0) "Trừ ¥" else "Cộng ¥") }
             }
         }
         Section("Tài khoản VIP") {

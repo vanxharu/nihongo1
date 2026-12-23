@@ -439,7 +439,7 @@ internal fun AdminActivity(modifier: Modifier) {
             Check("Báo khi có người lên cấp", s.bool("levelToasts")) { s = s.with("levelToasts", it) }
             NumField("Chỉ báo từ cấp", s.int("levelMin")) { s = s.with("levelMin", maxOf(1, it)) }
             Check("Báo khi có người lên top 1-3 bảng xếp hạng tuần", s.bool("rankToasts")) { s = s.with("rankToasts", it) }
-            Check("Báo riêng cho học viên khi bị vượt trên bảng tuần", s.bool("overtakeAlerts")) { s = s.with("overtakeAlerts", it) }
+            Check("Báo riêng cho học viên khi bị người khác vượt trên bảng tuần", s.bool("overtakeAlerts")) { s = s.with("overtakeAlerts", it) }
         }
         Section("Thông báo khuyến mãi") {
             Text("Chỉ dùng số liệu thật, không có gì đang chạy thì không hiện. Mỗi khuyến mãi nhắc lại tối đa 15 phút một lần, người có VIP trọn đời không thấy.", color = Poko.muted, fontSize = 12.sp)
