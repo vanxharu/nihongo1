@@ -225,7 +225,8 @@ internal fun ChatRoom(personas: List<JsonObject>, modifier: Modifier) {
                     if (autoSpeech || calling) play(next.lastIndex, reply) { if (calling) listenRef[0]?.invoke() }
                 }
                 // Never keep a made-up answer: the unsent text goes back to the box.
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; calling = false; error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không thể kết nối với dịch vụ AI. Vui lòng thử gửi lại."; store(messages.dropLast(1)); input = text; replyTo = quote }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; calling = false; error = it.message?.takeIf { m -> !m.startsWith("HTTP") }
+                    ?: if (it.message?.startsWith("HTTP 429") == true) "AI đang bị giới hạn lượt gọi. Bạn hãy gửi lại sau." else "Không thể kết nối với dịch vụ AI. Vui lòng thử gửi lại."; store(messages.dropLast(1)); input = text; replyTo = quote }
             busy = false
         }
     }
