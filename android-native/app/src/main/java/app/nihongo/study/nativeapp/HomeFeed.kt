@@ -420,6 +420,7 @@ internal fun AnnouncementPopup(hidden: Boolean, onComments: (String) -> Unit) {
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 internal fun PopupLetter(post: JsonObject, onChange: (JsonObject) -> Unit, close: () -> Unit, onComments: (String) -> Unit) {
     val api = LocalApi.current
     val go = rememberGo(LocalGo.current)
@@ -459,14 +460,22 @@ internal fun PopupLetter(post: JsonObject, onChange: (JsonObject) -> Unit, close
                         if (comments > 0) Text("$comments bình luận", color = SOFT, fontSize = 12.sp, modifier = Modifier.clickable { close(); onComments(post.str("id")) })
                     }
                     Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(2.dp).background(Color(0xFFF1E3D0)))
+                    var picker by remember { mutableStateOf(false) }
+                    fun react(type: String?) {
+                        picker = false; val before = post
+                        onChange(JsonObject(post + ("reactions" to JsonObject(applyReaction(counts, mine, type).mapValues { JsonPrimitive(it.value) })) + ("myReaction" to JsonPrimitive(type))))
+                        scope.launch {
+                            runCatching { api.post("/api/announcements/${Uri.encode(post.str("id"))}/react", buildJsonObject { put("type", type) }.toString()) }
+                                .onFailure { onChange(before); toast(it.friendly("Không lưu được cảm xúc.")) }
+                        }
+                    }
+                    // web ReactionButton: tap for Thích, hold (web: hover) to pick another reaction.
+                    if (picker) Row(Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).border(1.dp, Color(0xFFF1E3D0), RoundedCornerShape(24.dp)).padding(4.dp)) {
+                        for ((rid, emoji) in REACTIONS) Text(emoji, fontSize = 26.sp, modifier = Modifier.clip(CircleShape).clickable { react(if (rid == mine) null else rid) }.padding(6.dp))
+                    }
                     Row(Modifier.fillMaxWidth()) {
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable {
-                            val type = if (mine != null) null else "like"; val before = post
-                            onChange(JsonObject(post + ("reactions" to JsonObject(applyReaction(counts, mine, type).mapValues { JsonPrimitive(it.value) })) + ("myReaction" to JsonPrimitive(type))))
-                            scope.launch {
-                                runCatching { api.post("/api/announcements/${Uri.encode(post.str("id"))}/react", buildJsonObject { put("type", type) }.toString()) }
-                                    .onFailure { onChange(before); toast(it.friendly("Không lưu được cảm xúc.")) }
-                            }
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).combinedClickable(onLongClick = { picker = !picker }) {
+                            if (picker) picker = false else react(if (mine != null) null else "like")
                         }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                             Text(mine?.let { m -> "${REACTIONS.firstOrNull { it.first == m }?.second ?: "👍"} ${REACTION_LABEL[m] ?: "Thích"}" } ?: "👍 Thích",
                                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (mine != null) RED else Color(0xFF3B3F5C))
