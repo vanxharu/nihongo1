@@ -31,7 +31,7 @@ object ExamPrint {
      * Android: the web's print() becomes the system print dialog (save as PDF or a printer).
      * The off-screen WebView only lays the page out for printing; it is never shown.
      */
-    // Kept until the next print: the print job reads from this view after print() returns.
+    // Kept until the print job finishes: it reads from this view after print() returns.
     private var job: WebView? = null
 
     fun print(c: Context, exam: Exam) {
@@ -39,8 +39,16 @@ object ExamPrint {
         web.settings.javaScriptEnabled = false
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
+                val inner = view.createPrintDocumentAdapter(exam.title)
+                // Let go of the view (and the screen it was made from) once the print job is done.
+                val adapter = object : android.print.PrintDocumentAdapter() {
+                    override fun onStart() = inner.onStart()
+                    override fun onLayout(o: PrintAttributes?, n: PrintAttributes?, s: android.os.CancellationSignal?, cb: LayoutResultCallback?, e: android.os.Bundle?) = inner.onLayout(o, n, s, cb, e)
+                    override fun onWrite(p: Array<out android.print.PageRange>?, d: android.os.ParcelFileDescriptor?, s: android.os.CancellationSignal?, cb: WriteResultCallback?) = inner.onWrite(p, d, s, cb)
+                    override fun onFinish() { inner.onFinish(); if (job === view) { job = null; view.destroy() } }
+                }
                 (c.getSystemService(Context.PRINT_SERVICE) as PrintManager)
-                    .print(exam.title, view.createPrintDocumentAdapter(exam.title), PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
+                    .print(exam.title, adapter, PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
             }
         }
         web.loadDataWithBaseURL(BuildConfig.SITE, html(exam), "text/html", "utf-8", null)
