@@ -1,0 +1,20 @@
+# AUDIT_STATE
+
+- Bắt đầu: 2026-12-22 22:16 (giờ Việt Nam, UTC+7) = 15:16 UTC
+- Kết thúc: 2026-12-23 07:00 (giờ Việt Nam) = 00:00 UTC (Văn kéo dài "tới sáng" lúc 23:34; trước đó 01:16)
+- Nhánh: android/web-parity (tách từ claude/android-native @ 38b5210, v26.12.22.05)
+- Web chuẩn: mã nguồn Next.js trong cùng repo (src/), chỉ đọc.
+
+## Kết quả gốc (trước vòng 1)
+- assembleRelease, testReleaseUnitTest, lintRelease: đạt (38b5210).
+
+## Nhật ký vòng
+- 22:16–22:43 Vòng 1: theme màu web sáng/tối + nút đổi, font Plus Jakarta Sans; thay màu gõ cứng bằng token; Xếp hạng (dòng thưởng, đếm ngược, băng rôn phần thưởng); Luyện viết (lịch sử 30 bài); âm thanh đúng/sai như web (Tango, Ngữ pháp, Nghe chép) + công tắc "Âm thanh học tập"; trang Cá nhân theo MobileProfileView.
+- 22:43–23:05 Vòng 2: màn Đăng nhập theo AuthModal (so bằng ảnh 390px với web), thanh điều hướng icon Lucide, Shadowing thêm chế độ Chính tả (DictationPanel), Cửa hàng (26 món, khung, màu nhấn) — các màn khác chưa so bằng ảnh (web cần đăng nhập).
+- 23:05–23:25 Vòng 3: bảo mật (quyền, exported, http, khóa), Google Play: targetSdk 36 + tắt sao lưu đám mây; SRS: sửa đọc ngày ISO không có mili giây (thẻ không bao giờ đến hạn); giọng đọc như web: giọng thu sẵn /api/voice → Azure /api/tts → giọng máy, báo khi máy thiếu giọng Nhật; Tango/Từ vựng phát file thu âm /audio/tango như web.
+- 23:20–23:30 Vòng 3 (tiếp): nút ¥/₫, "Đổi khung" mở Cửa hàng (xếp hạng, thử thách), linh vật Poko + phụ kiện; Sổ tay: Trắc nghiệm, Thêm từ thủ công (WEB_PARITY ghi "Đủ" trước đó là sai, đã sửa).
+- Vòng 4 (góc nhìn mới: xoay màn hình / mất tiến trình): sửa thứ tự trộn thẻ Tango bị trộn lại khi xoay (sai thẻ); đáp án trắc nghiệm sổ tay giữ đúng khi xoay.
+- Vòng 5 (so từng chữ, từng nút với web): Luyện dịch; Nghe chép (tốc độ, tự phát, câu đệm, câu hỏi đề +10 EXP); Thành tựu (huy hiệu vẽ như web, lọc, hộp chi tiết); Đọc hiểu (thư viện nhóm hàng, nguồn N4); Đề thi (13 đề N4 theo năm, Gợi ý, Lịch sử, lọc, Luyện theo, SRS bật/tắt, Tiếp tục, Hiện đáp án; bỏ Builder không có trên web; sửa SRS câu bỏ trống); Gợi ý 50/50 ở Trắc nghiệm từ vựng và Chia động từ.
+- Vòng 5 (tiếp): Kính ngữ (Hỏi AI theo ngữ cảnh, nguồn PDF gốc, tiêu đề trợ lý); Từ điển (khung Todaii, thịnh hành, xóa lịch sử, bố cục kết quả); Bảng xếp hạng (lỗi tải + Thử lại); Luyện viết (tab, thẻ đề, hộp chấm điểm, trình tạo đề).
+- Vòng 6: Chat AI (giao diện Messenger tối, cài đặt, gợi ý diễn đạt, phân tích ngữ pháp); Shadowing (thư viện, tiến độ xem, tab Phân tích, thẻ ghi nhớ theo video); Kaiwa (đầu trang, ngăn Thiết lập hội thoại, Chế độ Thử thách, bật/tắt gợi ý và sửa lỗi); Ngữ pháp (trang mở đầu, trang bài, trang mẫu có ghi nhớ / lặp lại ngắt quãng / EXP đọc bài) và trang luyện tập; Từ vựng (bảng Tùy chọn hiển thị & Cài đặt, Dấu nhấn âm); Sổ tay (tạo/xóa sổ, lọc, Flashcard 3D).
+- Vòng 7: Nâng cấp VIP (VipPricing), Nạp tiền (TopupPage), dòng AccountSecurity ở Cá nhân. Tiến độ (Ôn hôm nay, vòng kỹ năng, Lịch sử, Từ vựng mỗi ngày, Nhịp học). EXP như web (nhân chuỗi ngày, answerXp theo cấp, giới hạn 400) + "+EXP" bay lên, chúc mừng chuỗi ngày/lên cấp/50 EXP, hộp quà admin. Tab Nạp tiền chưa so bằng ảnh (màn này tải dữ liệu từ server, Paparazzi không tải được). Cá nhân: huy hiệu thử thách, hộp xác nhận đăng xuất/đặt lại; Tài khoản: tải ảnh + cắt ảnh, ảnh Google. Đề JLPT: màn làm đề + kết quả như web. Phân tích AI: tô màu từ/cụm/ngữ pháp như analysisHighlights. Đọc hiểu đề: chạm từ xem nghĩa. Cửa sổ Thông báo mới. Karaoke Shadowing. Tài khoản: tên đăng nhập + 3 ô tổng kết. Màn Bảo trì. Lint sạch (sửa lỗi Android 7).

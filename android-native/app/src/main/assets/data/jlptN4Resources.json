@@ -1,0 +1,93 @@
+{
+  "checkedOn": "2026-11-26",
+  "resources": [
+    {
+      "id": "official-workbooks",
+      "title": "JLPT · Đề mẫu chính thức 2012 & 2018",
+      "url": "https://www.jlpt.jp/e/samples/sampleindex.html",
+      "kind": "official",
+      "format": "PDF · Đáp án · File nghe",
+      "description": "Hai bộ đề do đơn vị tổ chức JLPT công bố. Chọn hàng N4 trên trang nguồn để xem tài liệu và nghe.",
+      "access": "Tài liệu công khai tại JLPT",
+      "reading": true,
+      "exam": true
+    },
+    {
+      "id": "seikai",
+      "title": "Seikai · Thi thử N4",
+      "url": "https://seikailearn.com/jlpt-n4-practice-test/",
+      "kind": "mock",
+      "format": "Trực tuyến · Có nghe",
+      "description": "Thi thử theo từng phần, có thời gian, điểm tham khảo và giải thích sau khi làm.",
+      "access": "Nguồn giới thiệu 15 đề miễn phí, không cần tài khoản",
+      "reading": false,
+      "exam": true
+    },
+    {
+      "id": "dozo",
+      "title": "Dozo · Đề thi thử N4 có nghe",
+      "url": "https://nihongodozo.com/jlpt/n4/practice-test/",
+      "kind": "mock",
+      "format": "Trực tuyến · Có nghe",
+      "description": "Chọn chế độ luyện tập hoặc thi thử theo thời gian. Có đáp án và giải thích.",
+      "access": "Một đề công khai miễn phí; các đề khác theo gói của nguồn",
+      "reading": false,
+      "exam": true
+    },
+    {
+      "id": "unagibun",
+      "title": "Unagibun · Mô phỏng JLPT N4",
+      "url": "https://www.unagibun.com/jlpt-online/",
+      "kind": "mock",
+      "format": "Trực tuyến · Có nghe",
+      "description": "Chọn N4 để làm lần lượt các phần và xem kết quả mô phỏng.",
+      "access": "Trang nguồn yêu cầu nhập email trước khi bắt đầu",
+      "reading": false,
+      "exam": true
+    },
+    {
+      "id": "testnihongo",
+      "title": "TestNihongo · Đề N4 rút gọn",
+      "url": "https://testnihongo.com/free",
+      "kind": "mock",
+      "format": "PDF · 20 câu",
+      "description": "Đề in gồm từ vựng, ngữ pháp và đọc hiểu, kèm đáp án và giải thích tiếng Anh.",
+      "access": "PDF miễn phí tại nguồn",
+      "reading": false,
+      "exam": true
+    },
+    {
+      "id": "test4you",
+      "title": "Japanesetest4you · Đọc hiểu N4",
+      "url": "https://japanesetest4you.com/category/jlpt-n4/jlpt-n4-reading-test/",
+      "kind": "practice",
+      "format": "Bài tập đọc hiểu",
+      "description": "Danh mục nhiều bài đọc N4 riêng lẻ để luyện thêm theo từng đoạn.",
+      "access": "Đọc và làm bài trên trang nguồn",
+      "reading": true,
+      "exam": true
+    },
+    {
+      "id": "freetag",
+      "title": "FreeTag · Luyện N4 theo dạng câu",
+      "url": "https://www.freetag.jp/jlpt/practice/n4.html",
+      "kind": "practice",
+      "format": "Từ vựng · Ngữ pháp · Đọc · Nghe",
+      "description": "Chọn từng bộ câu hỏi theo kỹ năng, có phần giải thích và ôn tập.",
+      "access": "Bài luyện miễn phí; không phải đề JLPT chính thức",
+      "reading": true,
+      "exam": true
+    },
+    {
+      "id": "jlptbooks",
+      "title": "JLPTBooks · Thư viện đọc N4",
+      "url": "https://www.jlptbooks.com/ja/reading/?level=N4",
+      "kind": "practice",
+      "format": "Bài đọc · Câu hỏi",
+      "description": "Các bài đọc theo chủ đề sinh hoạt như đi lại, công việc, nhà ở và học tập. Chọn N4 trên trang nguồn.",
+      "access": "Mở thư viện bài đọc của nguồn",
+      "reading": true,
+      "exam": false
+    }
+  ]
+}

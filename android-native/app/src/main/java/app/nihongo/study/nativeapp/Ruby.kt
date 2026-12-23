@@ -1,0 +1,80 @@
+package app.nihongo.study.nativeapp
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+
+/** Japanese locale, so kanji use Japanese glyph shapes on Vietnamese phones. */
+val JaLocale = LocaleList("ja")
+
+/**
+ * Text with furigana above the kanji. Plain parts are split per character so long sentences wrap;
+ * each kanji group stays together with its reading.
+ */
+/** Japanese wraps per character; other text (Vietnamese) wraps per word, keeping its trailing space. */
+private val CELL = Regex("""[\u3000-\u9FFF\uFF00-\uFFEF]|[^\s\u3000-\u9FFF\uFF00-\uFFEF]+\s*|\s+""")
+internal fun cellsOf(text: String): List<String> = CELL.findAll(text).map { it.value }.toList()
+
+/** Text marked like {漢字|よみ} (the web's keigo furigana format) as ruby parts. */
+private val MARK = Regex("""\{([^|{}]+)\|([^{}]+)\}""")
+fun parseMarked(text: String): List<Ruby> {
+    val src = text.replace(Regex("""\{([^|{}]+)\}"""), "$1")
+    val out = mutableListOf<Ruby>(); var last = 0
+    for (m in MARK.findAll(src)) {
+        if (m.range.first > last) out += Ruby(src.substring(last, m.range.first), null)
+        out += Ruby(m.groupValues[1], m.groupValues[2]); last = m.range.last + 1
+    }
+    if (last < src.length) out += Ruby(src.substring(last), null)
+    return out
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RubyText(
+    parts: List<Ruby>,
+    modifier: Modifier = Modifier,
+    size: TextUnit = 18.sp,
+    color: Color = Poko.ink,
+    rubyColor: Color = Poko.brandDeep,
+    bold: Boolean = false,
+    furigana: Boolean = true,
+    progress: Float? = null,
+    litColor: Color = Poko.accent,
+) {
+    val cells = remember(parts) {
+        parts.flatMap { p -> if (p.reading == null) cellsOf(p.base).map { Ruby(it, null) } else listOf(p) }
+    }
+    val base = TextStyle(fontSize = size, color = color, localeList = JaLocale,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = size * 1.25f)
+    val top = TextStyle(fontSize = size * 0.45f, color = rubyColor, localeList = JaLocale, lineHeight = size * 0.5f)
+    // Lines without any reading take no room for furigana.
+    val showRuby = furigana && cells.any { it.reading != null }
+    FlowRow(modifier) {
+        // Karaoke (web KaraokeCaption, estimated timing): each cell weighs its reading's length; cells already sung take litColor.
+        val weights = cells.map { maxOf(1, (it.reading ?: it.base).length) }
+        val total = weights.sum().toFloat()
+        var acc = 0
+        for ((i, c) in cells.withIndex()) {
+            val from = acc / total; acc += weights[i]
+            val lit = progress != null && progress >= acc / total
+            val current = progress != null && !lit && progress >= from
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = if (current) Modifier.offset(y = (-2).dp) else Modifier) {
+                if (showRuby) Text(c.reading ?: "", style = top, maxLines = 1)
+                Text(c.base, style = if (lit || current) base.copy(color = litColor) else base)
+            }
+        }
+    }
+}
