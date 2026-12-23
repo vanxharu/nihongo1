@@ -113,6 +113,19 @@ internal fun AdminAnnouncements(modifier: Modifier) {
     var sale by remember { mutableStateOf(false) }
     var salePercent by remember { mutableStateOf("30") }
     var saleUntil by remember { mutableStateOf(vnAt(3, 23, 59)) }
+    // Web AutoBox: maintenance / challenge templates posted once can turn the real mode on (ModeFields MAINT0 / CHAL0).
+    var maint by remember { mutableStateOf(false) }
+    var mStart by remember { mutableStateOf(vnAt(1, 23)) }
+    var mEnd by remember { mutableStateOf(vnAt(2, 1)) }
+    var mMsg by remember { mutableStateOf("") }
+    var chal by remember { mutableStateOf(false) }
+    var cMetric by remember { mutableStateOf("streak") }
+    var cGoal by remember { mutableStateOf("7") }
+    var cStart by remember { mutableStateOf("") }
+    var cEnd by remember { mutableStateOf(vnAt(6, 23, 59)) }
+    var cFrame by remember { mutableStateOf(CHALLENGE_FRAMES[0].first) }
+    var cEmoji by remember { mutableStateOf("🏆") }
+    var cTitle by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var sure by remember { mutableStateOf("") }
     var openComments by remember { mutableStateOf<String?>(null) }
@@ -130,7 +143,15 @@ internal fun AdminAnnouncements(modifier: Modifier) {
     val t = template
     val isSale = t?.str("sale") == "true"
     // Sale templates posted once preview the sale that will be turned on.
-    fun extra(): Map<String, String> = if (isSale && freq == "none" && sale) mapOf("percent" to salePercent, "sale_until" to saleUntil) else emptyMap()
+    val maintOn = t?.str("maintenance") == "true" && maint && freq == "none"
+    val chalOn = t?.str("challenge") == "true" && chal && freq == "none"
+    fun nowIso() = Srs.iso(java.util.Date())
+    fun extra(): Map<String, String> = when {
+        maintOn -> modeFillVars((vnToIso(mStart) ?: nowIso()) to (vnToIso(mEnd) ?: ""), null)
+        chalOn -> vnToIso(cEnd)?.let { modeFillVars(null, listOf(cMetric, cGoal, vnToIso(cStart) ?: nowIso(), it, cFrame)) } ?: emptyMap()
+        isSale && freq == "none" && sale -> mapOf("percent" to salePercent, "sale_until" to saleUntil)
+        else -> emptyMap()
+    }
     fun fill(r: Pair<String, String>, b: String = board): Pair<String, String> { val all = vars[b].orEmpty() + extra(); return fillTokens(r.first, all) to fillTokens(r.second, all) }
     fun refill(b: String = board) {
         val r = raw ?: return; val f0 = filled ?: return
@@ -139,30 +160,41 @@ internal fun AdminAnnouncements(modifier: Modifier) {
         filled = f
     }
     LaunchedEffect(vars.size) { refill() }
-    fun reset() { d = Draft(); template = null; raw = null; filled = null; freq = "none"; mail = false; ends = false; sale = false; holes.clear() }
+    fun reset() { d = Draft(); template = null; raw = null; filled = null; freq = "none"; mail = false; ends = false; sale = false; maint = false; chal = false; holes.clear() }
     fun apply(tp: JsonObject) {
         template = tp
         sale = tp.str("sale") == "true"; salePercent = vars["week"]?.get("percent")?.ifEmpty { null } ?: "30"
+        maint = tp.str("maintenance") == "true"; mStart = vnAt(1, 23); mEnd = vnAt(2, 1); mMsg = ""
+        chal = tp.str("challenge") == "true"; cMetric = "streak"; cGoal = "7"; cStart = ""; cEnd = vnAt(6, 23, 59); cFrame = CHALLENGE_FRAMES[0].first; cEmoji = "🏆"; cTitle = ""
         mail = tp.str("mail") == "true"; ends = tp.str("ends") == "true"; endsAt = vnAt(if (tp.str("id") == "event") 6 else 1, 23, 59)
         val r = tp.str("title") to tp.str("body"); raw = r
         val f = fill(r); filled = f
         d = Draft(title = f.first, body = f.second, emoji = tp.str("emoji"), pose = tp.str("pose"), kicker = tp.str("kicker"), tone = tp.str("tone"),
             linkUrl = tp.str("linkUrl"), linkLabel = tp.str("linkLabel"), pinned = tp.str("pinned") == "true")
     }
-    val timed = isSale && sale
+    val saleOn = isSale && sale
+    val timed = saleOn || maintOn || chalOn
+    val cGoalN = cGoal.toIntOrNull() ?: 0
     val autoSummary = buildList {
-        if (timed) add("bật giảm $salePercent% VIP đến $saleUntil")
+        if (saleOn) add("bật giảm $salePercent% VIP đến $saleUntil")
+        if (maintOn) add("bật bảo trì ${if (mStart.isBlank()) "ngay" else "từ $mStart"} đến $mEnd")
+        if (chalOn) add("tạo thử thách \"${goalText(cMetric, cGoalN)}\" đến $cEnd")
         if (mail) add("gửi mail cho học viên")
         if (!timed && ends) add("tự kết thúc lúc $endsAt")
     }
-    val badTime = (timed && vnToIso(saleUntil) == null) || (!timed && ends && vnToIso(endsAt) == null)
+    val badTime = (saleOn && vnToIso(saleUntil) == null) || (!timed && ends && vnToIso(endsAt) == null) ||
+        (maintOn && ((mStart.isNotBlank() && vnToIso(mStart) == null) || vnToIso(mEnd) == null)) ||
+        (chalOn && ((cStart.isNotBlank() && vnToIso(cStart) == null) || vnToIso(cEnd) == null || cGoalN < 1 || cGoalN > (METRICS.first { it[0] == cMetric }[4] as Int)))
 
     fun save(draft: Draft, confirm: Boolean = true, done: () -> Unit = {}) {
         val fresh = draft.id == null
         if (fresh && confirm && autoSummary.isNotEmpty() && sure != "post") { sure = "post"; return }
         sure = ""; busy = true
         scope.launch {
-            val auto = obj("mail" to mail) + (if (timed) obj("sale" to JsonObject(obj("percent" to (salePercent.toIntOrNull() ?: 0), "until" to vnToIso(saleUntil)))) else emptyMap()) +
+            val auto = obj("mail" to mail) + (if (saleOn) obj("sale" to JsonObject(obj("percent" to (salePercent.toIntOrNull() ?: 0), "until" to vnToIso(saleUntil)))) else emptyMap()) +
+                (if (maintOn) obj("maintenance" to JsonObject(obj("startsAt" to (vnToIso(mStart) ?: ""), "endsAt" to vnToIso(mEnd), "message" to mMsg.trim()))) else emptyMap()) +
+                (if (chalOn) obj("challenge" to JsonObject(obj("title" to cTitle.trim(), "emoji" to cEmoji, "metric" to cMetric, "goal" to cGoalN, "startsAt" to (vnToIso(cStart) ?: ""),
+                    "endsAt" to vnToIso(cEnd), "frame" to cFrame))) else emptyMap()) +
                 (if (!timed && ends) obj("endsAt" to vnToIso(endsAt)) else emptyMap())
             runCatching { api.admin("/api/admin/announcements", if (fresh) draft.json() + obj("templateId" to (t?.str("id") ?: ""), "auto" to JsonObject(auto)) else draft.json()) }
                 .onSuccess { r ->
@@ -170,6 +202,8 @@ internal fun AdminAnnouncements(modifier: Modifier) {
                     val m = a?.get("mail")
                     val parts = listOfNotNull(a?.get("sale").obj()?.let { "đã bật giảm ${it.int("percent")}% VIP" },
                         when { m == null || m is JsonNull -> null; (m as? JsonPrimitive)?.content == "sale" -> "mail mở bán đã gửi"; m is JsonObject -> "đã gửi ${m.int("sent") ?: 0}/${m.int("total") ?: 0} mail"; else -> null },
+                        a?.get("maintenance").obj()?.let { "đã hẹn bảo trì ${vnDateTime(it.str("startsAt"))} – ${vnDateTime(it.str("endsAt"))}" },
+                        a?.get("challenge").obj()?.let { "đã tạo thử thách \"${it.str("title")}\"" },
                         a.str("endsAt").takeIf { it.isNotEmpty() }?.let { "tự kết thúc ${vnDateTime(it)}" })
                     toast(if (!fresh) "Đã lưu ✓" else "Đã đăng thông báo ✓" + parts.joinToString("") { " · $it" })
                     r.str("autoError").takeIf { it.isNotEmpty() }?.let(toast)
@@ -269,7 +303,32 @@ internal fun AdminAnnouncements(modifier: Modifier) {
                         OutlinedTextField(saleUntil, { saleUntil = it; refill() }, label = { Text("Đến (dd/MM/yyyy HH:mm)") }, singleLine = true, isError = vnToIso(saleUntil) == null, modifier = Modifier.weight(0.65f))
                     }
                 }
-                if (t?.str("maintenance") == "true" || t?.str("challenge") == "true") Text("Bật bảo trì / tạo thử thách thật ở mục Bảo trì & thử thách (ở đó có tick đăng thông báo).", color = Poko.muted, fontSize = 12.sp)
+                if (t?.str("maintenance") == "true" && freq == "none") {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(maint, { maint = it; refill() }); Text("Bật chế độ bảo trì thật (học viên thấy màn hình bảo trì có Poko trong khung giờ này, admin vẫn vào được)", fontSize = 13.sp) }
+                    if (maint) {
+                        OutlinedTextField(mStart, { mStart = it; refill() }, label = { Text("Từ (dd/MM/yyyy HH:mm, trống = ngay)") }, singleLine = true, isError = mStart.isNotBlank() && vnToIso(mStart) == null, modifier = Modifier.fillMaxWidth())
+                        if (mStart.isBlank()) Text("Bỏ trống giờ bắt đầu = bảo trì ngay khi lưu.", color = Poko.brandDeep, fontSize = 12.sp) else TextButton({ mStart = ""; refill() }) { Text("Bắt đầu ngay") }
+                        OutlinedTextField(mEnd, { mEnd = it; refill() }, label = { Text("Đến") }, singleLine = true, isError = vnToIso(mEnd) == null, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(mMsg, { mMsg = it.take(200) }, placeholder = { Text("Lời nhắn thêm trên màn hình bảo trì (không bắt buộc), vd: Nâng cấp máy chủ cho kỳ thi JLPT") }, modifier = Modifier.fillMaxWidth())
+                        Text("Hết giờ app tự mở lại, bài tự ghi \"(Đã xong)\". Xoá bài này là huỷ luôn lịch bảo trì. Lịch bảo trì cũ (nếu có) sẽ bị thay.", color = Poko.muted, fontSize = 12.sp)
+                    }
+                }
+                if (t?.str("challenge") == "true" && freq == "none") {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(chal, { chal = it; refill() }); Text("Tạo thử thách thật (học viên thấy tiến độ ở trang chủ, hoàn thành nhận khung + huy hiệu)", fontSize = 13.sp) }
+                    if (chal) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { METRICS.forEach { mm -> FilterChip(cMetric == mm[0], { cMetric = mm[0] as String; cGoal = mm[3].toString(); refill() }, { Text(mm[1] as String) }) } }
+                        val mx = METRICS.first { it[0] == cMetric }
+                        OutlinedTextField(cGoal, { cGoal = it.filter(Char::isDigit); refill() }, label = { Text("Mục tiêu (${mx[2]}, tối đa ${mx[4]})") }, singleLine = true, keyboardOptions = num, isError = cGoalN < 1 || cGoalN > (mx[4] as Int), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(cStart, { cStart = it; refill() }, label = { Text("Từ (dd/MM/yyyy HH:mm, trống = ngay)") }, singleLine = true, isError = cStart.isNotBlank() && vnToIso(cStart) == null, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(cEnd, { cEnd = it; refill() }, label = { Text("Đến") }, singleLine = true, isError = vnToIso(cEnd) == null, modifier = Modifier.fillMaxWidth())
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { CHALLENGE_FRAMES.forEach { (id, l) -> FilterChip(cFrame == id, { cFrame = id; refill() }, { Text(l) }) } }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(cEmoji, { cEmoji = it.take(4) }, label = { Text("Biểu tượng") }, singleLine = true, modifier = Modifier.weight(0.3f))
+                            OutlinedTextField(cTitle, { cTitle = it.take(60) }, label = { Text("Tên thử thách") }, placeholder = { Text(goalText(cMetric, cGoalN).replaceFirstChar { it.uppercase() }) }, singleLine = true, modifier = Modifier.weight(0.7f))
+                        }
+                        Text("Hết hạn bài tự kết thúc. Kết thúc sớm hoặc xem số người hoàn thành ở Quản trị → Bảo trì & thử thách.", color = Poko.muted, fontSize = 12.sp)
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(mail, { mail = it }); Text("Gửi mail cho học viên", fontSize = 13.sp) }
                 if (freq == "none" && !timed) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(ends, { ends = it }); Text("Tự kết thúc (bỏ ghim, tắt cửa sổ)", fontSize = 13.sp) }
