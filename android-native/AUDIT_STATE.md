@@ -1,5 +1,13 @@
 # AUDIT_STATE
 
+## Đợt 2 (23/12)
+- Bắt đầu: 2026-12-23 08:37 (giờ Việt Nam) = 01:37 UTC. Kết thúc: 11:37 (giờ Việt Nam) = 04:37 UTC.
+- Nhánh android/web-parity tách lại từ main @ 30ad1bf4 (đã gộp đợt 1). Không push, không phát hành; bản sao lưu bằng git bundle vào thư mục dự án.
+- Kết quả gốc (main @ 30ad1bf4): assembleDebug, lintRelease, testReleaseUnitTest đạt.
+- Việc còn lại từ đợt 1 (AUDIT_REPORT.md): In đề (P1), Soạn phụ đề Shadowing (Chờ duyệt), nhãn Quản trị (P2), karaoke theo mốc đo (P2), Thích trong cửa sổ thông báo (P2).
+
+## Đợt 1 (22/12)
+
 - Bắt đầu: 2026-12-22 22:16 (giờ Việt Nam, UTC+7) = 15:16 UTC
 - Kết thúc: 2026-12-23 07:00 (giờ Việt Nam) = 00:00 UTC (Văn kéo dài "tới sáng" lúc 23:34; trước đó 01:16)
 - Nhánh: android/web-parity (tách từ claude/android-native @ 38b5210, v26.12.22.05)

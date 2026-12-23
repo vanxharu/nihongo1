@@ -466,6 +466,8 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
                 if (timed && !submitted) BarChip("Hiện đáp án", instant) { instant = !instant; uiPrefs.edit().putBoolean("instant", instant).apply() }
                 BarChip("Từ khóa", keywords, Color(0xFFF59E0B)) { keywords = !keywords }
                 BarChip("Thẻ nhớ") { cardsOpen = true }
+                val printCtx = androidx.compose.ui.platform.LocalContext.current
+                BarChip("In đề") { ExamPrint.print(printCtx, exam) }
                 Text("$answered/${qs.size}", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, softWrap = false, modifier = Modifier.a11y("Số câu đã làm $answered/${qs.size}"))
                 if (submitted) BarChip("📜 Kết quả") { index = qs.size }
             }

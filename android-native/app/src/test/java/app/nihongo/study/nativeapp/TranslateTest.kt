@@ -428,3 +428,13 @@ class WordLinksTest {
         org.junit.Assert.assertNull(takeDeep("/doc-hieu"))
     }
 }
+
+class ExamPrintTest {
+    @org.junit.Test fun pageHasPaperSheetAndKey() {
+        val q = ExamQ("q1", "A<b>", "", listOf("x", "y", "z", "w"), 2, "goi", "", emptyList(), null, "", null, "", "問題1", 7)
+        val h = ExamPrint.html(Exam("e", "Đề thử", "N4", "", 30, listOf(q)))
+        org.junit.Assert.assertTrue(h.contains("A&lt;b&gt;"))
+        org.junit.Assert.assertTrue(h.contains("<b class=\"n\">7</b>"))
+        org.junit.Assert.assertTrue(h.contains("Phiếu tô đáp án") && h.contains("<p>7:3</p>"))
+    }
+}
