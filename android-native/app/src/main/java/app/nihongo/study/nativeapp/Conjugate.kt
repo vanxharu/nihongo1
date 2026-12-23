@@ -221,21 +221,24 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
             Text(verb.vi, color = Poko.muted, fontSize = 13.sp)
             Text("→ ${names.first} (${names.second})", fontWeight = FontWeight.Bold, fontSize = 17.sp, style = ja, modifier = Modifier.padding(top = 8.dp))
         }
-        if (showRule || res == false) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFFBEB)).border(1.dp, Color(0xFFFDE68A), RoundedCornerShape(12.dp)).padding(10.dp)) {
+        if (showRule || res == false) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.accent, 0.12f)).border(1.dp, androidx.compose.ui.graphics.lerp(Poko.line, Poko.accent, 0.45f), RoundedCornerShape(12.dp)).padding(10.dp)) {
             ruleRows(verb, form).filter { (t, _) -> res == false || "ngoại lệ" !in t }.forEach { (t, hit) ->
                 Text(t, style = ja, fontSize = 14.sp, fontWeight = if (res != false || hit) FontWeight.Bold else FontWeight.Normal,
-                    color = if (res != false || hit) Color(0xFF451A03) else Color(0x99451A03))
+                    color = if (res != false || hit) Poko.accent else Poko.accent.copy(alpha = 0.6f))
             }
         }
         if (!typing) {
             options.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { o ->
-                        val tone = when { res == null -> Poko.line; o == kanaAns -> Color(0xFF0F9F8F); o == chosen -> Poko.error; else -> Poko.line }
+                        // Web: emerald-500 / rose-400 borders over emerald-50 / rose-50, as the site theme repaints them (12% hue fills, rose border 45% over line).
+                        val tone = when { res == null -> Poko.line; o == kanaAns -> Color(0xFF10B981); o == chosen -> androidx.compose.ui.graphics.lerp(Poko.line, Poko.error, 0.45f); else -> Poko.line }
+                        val fill = when { res == null -> Poko.card; o == kanaAns -> androidx.compose.ui.graphics.lerp(Poko.card, Poko.success, 0.12f); o == chosen -> androidx.compose.ui.graphics.lerp(Poko.card, Poko.error, 0.12f); else -> Poko.card }
+                        val ink = when { res == null -> Poko.ink; o == kanaAns -> Poko.success; o == chosen -> Poko.error; else -> Color(0xFF64748B) }
                         val gone = res == null && hinted?.contains(o) == true
-                        Text(o, style = ja, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        Text(o, style = ja, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             textDecoration = if (gone) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
-                            modifier = Modifier.weight(1f).alpha(if (gone) 0.25f else 1f).clip(RoundedCornerShape(12.dp)).border(2.dp, tone, RoundedCornerShape(12.dp))
+                            modifier = Modifier.weight(1f).alpha(if (gone) 0.25f else 1f).clip(RoundedCornerShape(12.dp)).background(fill).border(2.dp, tone, RoundedCornerShape(12.dp))
                                 .clickable(enabled = res == null && !gone) { chosen = o; grade(o == kanaAns) }.padding(vertical = 14.dp))
                     }
                 }
@@ -251,12 +254,12 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
             }
             if (typing) OutlinedButton({ text = kanaAns; chosen = null; grade(false) }) { Text("Xem đáp án") }
             if (typing) Button({ grade(Kana.isCorrect(text, kanjiAns, kanaAns)) }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEC4899))) { Text("Kiểm tra") }
+                shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEC4899), contentColor = Poko.ink)) { Text("Kiểm tra", fontWeight = FontWeight.Bold) }
         }
         res?.let { right ->
             Text(if (right) "Chính xác!" else "Đáp án: ${if (kanjiAns == kanaAns) kanaAns else "$kanjiAns（$kanaAns）"}", style = ja,
-                color = if (right) Color(0xFF0F9F8F) else Poko.error, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Button({ i++; text = ""; chosen = null; res = null; hinted = null }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A))) { Text("Tiếp") }
+                color = if (right) Poko.success else Poko.error, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Button({ i++; text = ""; chosen = null; res = null; hinted = null }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Poko.soft, contentColor = Poko.ink)) { Text("Tiếp", fontWeight = FontWeight.Bold) }
         }
     }
 }
