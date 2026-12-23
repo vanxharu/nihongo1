@@ -148,3 +148,12 @@ fun Modifier.fadingHorizontalScroll(state: ScrollState, edge: Color, reverse: Bo
     if (hiddenEnd) drawRect(Brush.horizontalGradient(listOf(edge.copy(alpha = 0f), edge), startX = size.width - w, endX = size.width),
         topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f), size = size.copy(width = w))
 }.horizontalScroll(state, reverseScrolling = reverse)
+
+/** Same fade for a LazyRow. */
+fun Modifier.fadeEdges(state: androidx.compose.foundation.lazy.LazyListState, edge: Color): Modifier = drawWithContent {
+    drawContent()
+    val w = 20.dp.toPx()
+    if (state.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(edge, edge.copy(alpha = 0f)), endX = w), size = size.copy(width = w))
+    if (state.canScrollForward) drawRect(Brush.horizontalGradient(listOf(edge.copy(alpha = 0f), edge), startX = size.width - w, endX = size.width),
+        topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f), size = size.copy(width = w))
+}
