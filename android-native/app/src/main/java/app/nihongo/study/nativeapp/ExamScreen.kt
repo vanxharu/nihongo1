@@ -1,6 +1,11 @@
 package app.nihongo.study.nativeapp
 
 import android.content.Context
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.drawBehind
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import androidx.activity.compose.BackHandler
@@ -254,11 +259,10 @@ fun ExamScreen(modifier: Modifier) {
                 val saved = remember(paper.id, mode, tick) { readAttempt(context, paper, mode) }
                 val linked = all.firstOrNull { it.id == paper.linkedInteractiveId }
                 ExamCard("N4", paper.title, listOf("📄 $n câu · ${paperMinutes(paper, mode)} phút", if (paper.audioUrl != null) "🎧 Có file nghe" else "🎧 Chưa có file nghe")) {
-                    Button({ paperRun = Triple(paper, mode, null) }, enabled = n > 0, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = StudyAccent, contentColor = Poko.ink)) {
-                        Text(saved?.let { if (it.submitted) "Xem bài đã làm" else "Tiếp tục" } ?: "Làm bài trắc nghiệm", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                    }
-                    if (linked != null) OutlinedButton({ start(linked, mode) }, shape = RoundedCornerShape(12.dp)) { Text("Đề mẫu có giải thích", fontSize = 12.sp) }
+                    // Web order: the linked button is first (outlined), so the main one is a plain outlined button too.
+                    if (linked != null) ExamAction("Đề mẫu có giải thích", first = false, height = 40) { start(linked, mode) }
+                    ExamAction(saved?.let { if (it.submitted) "Xem bài đã làm" else "Tiếp tục" } ?: "Làm bài trắc nghiệm", first = linked == null, enabled = n > 0, height = 40) {
+                        paperRun = Triple(paper, mode, null) }
                 }
             }
         }
@@ -268,7 +272,8 @@ fun ExamScreen(modifier: Modifier) {
                 Text("Không tìm thấy đề thi phù hợp", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text(if (level != "ALL" && all.none { it.level == level }) "Hiện chưa có đề $level." else "Thử chọn trình độ khác hoặc tìm kiếm với từ khóa khác.",
                     color = Poko.muted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                if (level != "ALL" || query.isNotEmpty() || category != "ALL") OutlinedButton({ level = "ALL"; query = ""; category = "ALL" }, modifier = Modifier.padding(top = 8.dp)) { Text("Xem tất cả đề") }
+                if (level != "ALL" || query.isNotEmpty() || category != "ALL") Text("Xem tất cả đề", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)
+                    .clip(RoundedCornerShape(8.dp)).border(1.dp, Poko.line, RoundedCornerShape(8.dp)).clickable(role = Role.Button) { level = "ALL"; query = ""; category = "ALL" }.padding(12.dp, 6.dp))
             }
         }
         items(visibleExams, key = { it.id }) { e ->
@@ -276,10 +281,8 @@ fun ExamScreen(modifier: Modifier) {
             val saved = remember(e.id, mode, tick) { ExamProgress.get(context, e.id, mode) }
             val spec = if (e.category == "ai_generated") "Đề do AI soạn" else e.session.ifEmpty { if (e.year.isNotEmpty()) "Năm ${e.year}" else "Đề luyện tập" }
             ExamCard(e.level, e.title, listOf(spec, "📄 ${pickBatch(e.copy(questions = qs)).questions.size} câu")) {
-                if (saved != null) Button({ resume(e, mode) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = StudyAccent, contentColor = Poko.ink)) { Text("Tiếp tục", fontWeight = FontWeight.ExtraBold) }
-                else Button({ start(e, mode) }, enabled = qs.isNotEmpty(), shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = StudyAccent, contentColor = Poko.ink)) { Text("Luyện", fontWeight = FontWeight.ExtraBold) }
+                if (saved != null) ExamAction("Tiếp tục") { resume(e, mode) }
+                else ExamAction("Luyện", enabled = qs.isNotEmpty()) { start(e, mode) }
             }
         }
         if (level == "ALL" || level == "N4") item { JlptN4Resources("exam", category, query) }
@@ -293,16 +296,33 @@ fun ExamScreen(modifier: Modifier) {
 
 /** web .study-exam-card: level tag, title, spec line and the action buttons. */
 @Composable
-private fun ExamCard(level: String, title: String, spec: List<String>, actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(22.dp)).padding(18.dp),
+internal fun ExamCard(level: String, title: String, spec: List<String>, actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    // Web .study-exam .study-exam-card on phones: a 5px level stripe, level pill + title/spec on one row, actions full width below.
+    val lv = LEVEL_HUE[level] ?: StudyAccent
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(12.dp))
+        .drawBehind { drawRect(lv, size = androidx.compose.ui.geometry.Size(5.dp.toPx(), size.height)) }.padding(start = 17.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(level, color = Poko.accent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.clip(RoundedCornerShape(10.dp))
-            .background(StudyAccent.copy(alpha = 0.1f)).border(1.dp, StudyAccent.copy(alpha = 0.2f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
-        Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { spec.forEach { Text(it, color = Poko.muted, fontSize = 12.sp) } }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(level, color = Color(0xFF1D1613), fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 0.6.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(lv).padding(horizontal = 12.dp, vertical = 4.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { spec.forEach { Text(it, color = Poko.muted, fontSize = 11.sp) } }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
+
+/** .study-exam-actions button: the first one is ink with canvas text and takes the row; the rest are outlined. */
+@Composable
+internal fun androidx.compose.foundation.layout.RowScope.ExamAction(label: String, first: Boolean = true, enabled: Boolean = true, height: Int = 32, onClick: () -> Unit) =
+    Text(label, color = if (first) Poko.cream else Poko.ink, fontSize = 12.sp, fontWeight = if (first) FontWeight.ExtraBold else FontWeight.Normal, textAlign = TextAlign.Center,
+        maxLines = 1, softWrap = false, modifier = (if (first) Modifier.weight(1f) else Modifier.weight(1f, fill = false)).heightIn(min = height.dp).alpha(if (enabled) 1f else 0.4f)
+            .clip(RoundedCornerShape(12.dp)).background(if (first) Poko.ink else Color.Transparent).border(1.dp, if (first) Poko.ink else Poko.line, RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).wrapContentHeight().padding(horizontal = 12.dp))
+
+private val LEVEL_HUE = mapOf("N5" to Color(0xFF7BDDC4), "N4" to Color(0xFF7CC4FA), "N3" to Color(0xFFFBC66A), "N2" to Color(0xFFFBAD92), "N1" to Color(0xFFD49CF5))
 
 /** web ExamHistoryModal: saved tries grouped by day; open one to see it again, delete with undo. No PDF on Android (see WEB_PARITY.md). */
 @Composable

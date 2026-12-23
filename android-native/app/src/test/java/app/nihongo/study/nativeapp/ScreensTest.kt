@@ -156,6 +156,12 @@ class ScreensTest {
             ToastCard(ActToast("4", now, "coupon", "Giảm thêm 10%", code = "TET2027", left = 1200, until = now + 2 * 86_400_000L)) {}
         } } }
     }
+    @Test fun examList() = paparazzi.snapshot { App { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ExamCard("N4", "JLPT N4 Đề thi năm 2023 tháng 12", listOf("Năm 2023", "📄 35 câu")) { ExamAction("Luyện") {} }
+        ExamCard("N3", "Đề luyện tập Ngữ pháp N3", listOf("Đề do AI soạn", "📄 20 câu")) { ExamAction("Tiếp tục") {} }
+        ExamCard("N4", "Đề N4 năm 2019", listOf("📄 115 câu · 125 phút", "🎧 Có file nghe")) {
+            ExamAction("Đề mẫu có giải thích", first = false, height = 40) {}; ExamAction("Làm bài trắc nghiệm", first = false, height = 40) {} }
+    } } }
     @Test fun examSubmitConfirm() = paparazzi.snapshot { App { SubmitConfirm(3, 30, {}, {}) } }
     @Test fun examCards() { val exam = parseExams(json("data/exams.json")).first(); paparazzi.snapshot { PokoTheme { ExamCardsDialog(examCards(exam.questions)) {} } } }
     @Test fun examPalette() {
