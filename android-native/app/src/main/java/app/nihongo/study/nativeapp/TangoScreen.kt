@@ -401,21 +401,23 @@ private fun ModeOptions(mode: String, s: ModeSettings) = Column(Modifier.fillMax
     }
     Text("↺ Khôi phục mặc định chế độ", color = Poko.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Poko.soft)
         .border(1.dp, Poko.line, RoundedCornerShape(10.dp)).clickable(role = Role.Button) { s.reset() }.padding(12.dp, 6.dp).a11y("Khôi phục thiết lập tối ưu cho chế độ này"))
-    @Composable fun Opt(label: String, on: Boolean, dot: Color, desc: String, set: () -> Unit) = Row(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) dot.copy(alpha = 0.12f) else Poko.cream)
+    // Web on-state: bg-x-950/80 + text-x-300 + border-x-500; the site theme repaints the first two as 12% of its hue over surface and the hue itself.
+    @Composable fun Opt(label: String, on: Boolean, dot: Color, hue: Color, desc: String, set: () -> Unit) = Row(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) androidx.compose.ui.graphics.lerp(Poko.card, hue, 0.12f).copy(alpha = 0.8f) else Poko.cream)
         .border(1.dp, if (on) dot else Poko.line, RoundedCornerShape(12.dp)).clickable(role = Role.Switch) { set(); s.save() }.padding(12.dp, 6.dp).semantics { contentDescription = desc; selected = on },
         verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = if (on) Poko.ink else Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = if (on) hue else Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Box(Modifier.padding(start = 8.dp).size(8.dp).clip(CircleShape).background(if (on) dot else Poko.muted.copy(alpha = 0.5f)))
     }
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (mode !in setOf("cram", "write", "sentence", "build"))
-            Text(if (s.viJp) "🇻🇳➔🇯🇵 Việt-Nhật" else "🇯🇵➔🇻🇳 Nhật-Việt", color = if (s.viJp) Color(0xFF9333EA) else Color(0xFF0284C7), fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, if (s.viJp) Color(0xFF9333EA) else Color(0xFF0284C7), RoundedCornerShape(12.dp))
+            Text(if (s.viJp) "🇻🇳➔🇯🇵 Việt-Nhật" else "🇯🇵➔🇻🇳 Nhật-Việt", color = if (s.viJp) Poko.brand else Poko.info, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, if (s.viJp) Poko.brand else Poko.info, 0.12f).copy(alpha = 0.8f))
+                    .border(1.dp, if (s.viJp) Color(0xFFA855F7) else Color(0xFF0EA5E9), RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button) { s.viJp = !s.viJp; s.save() }.padding(12.dp, 6.dp).a11y("Đổi chiều học: Nhật - Việt hoặc Việt - Nhật"))
-        if (mode != "flashcard") Opt("⏩ Tự chuyển câu", s.autoAdvance, Color(0xFF10B981), "Tự động chuyển câu tiếp theo sau khi trả lời") { s.autoAdvance = !s.autoAdvance }
-        if (mode != "sentence") Opt("Furigana từ", s.furigana, Color(0xFFF59E0B), "Bật/Tắt Furigana âm đọc trên Kanji của từ") { s.furigana = !s.furigana }
-        Opt("Furigana ví dụ", s.exampleFurigana, Color(0xFFF59E0B), "Bật/Tắt Furigana âm đọc trong câu ví dụ") { s.exampleFurigana = !s.exampleFurigana }
-        Opt("Dấu nhấn âm", s.pitch, Color(0xFF38BDF8), "Bật/Tắt biểu đồ dấu nhấn cao độ Pitch Accent") { s.pitch = !s.pitch }
+        if (mode != "flashcard") Opt("⏩ Tự chuyển câu", s.autoAdvance, Color(0xFF10B981), Poko.success, "Tự động chuyển câu tiếp theo sau khi trả lời") { s.autoAdvance = !s.autoAdvance }
+        if (mode != "sentence") Opt("Furigana từ", s.furigana, Color(0xFFF59E0B), Poko.accent, "Bật/Tắt Furigana âm đọc trên Kanji của từ") { s.furigana = !s.furigana }
+        Opt("Furigana ví dụ", s.exampleFurigana, Color(0xFFF59E0B), Poko.accent, "Bật/Tắt Furigana âm đọc trong câu ví dụ") { s.exampleFurigana = !s.exampleFurigana }
+        Opt("Dấu nhấn âm", s.pitch, Color(0xFF38BDF8), Poko.info, "Bật/Tắt biểu đồ dấu nhấn cao độ Pitch Accent") { s.pitch = !s.pitch }
     }
 }
 
