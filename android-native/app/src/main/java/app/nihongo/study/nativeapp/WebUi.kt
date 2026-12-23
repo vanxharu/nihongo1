@@ -51,10 +51,11 @@ fun WebChip(on: Boolean, label: String, onClick: () -> Unit) =
 /** The site's textarea / input: line border, primary border when focused, muted placeholder. */
 @Composable
 fun WebField(value: String, onValue: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, minLines: Int = 1, fontSize: Int = 16,
-             ja: Boolean = false, enabled: Boolean = true) {
+             ja: Boolean = false, enabled: Boolean = true, password: Boolean = false) {
     val focus = remember { MutableInteractionSource() }
     val focused by focus.collectIsFocusedAsState()
     BasicTextField(value, onValue, enabled = enabled, singleLine = minLines == 1, minLines = minLines, interactionSource = focus,
+        visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         textStyle = TextStyle(color = Poko.ink, fontSize = fontSize.sp, lineHeight = (fontSize * 1.5f).sp, localeList = if (ja) JaLocale else androidx.compose.ui.text.intl.LocaleList.current),
         cursorBrush = SolidColor(Poko.brand),
         modifier = modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(Poko.card)
