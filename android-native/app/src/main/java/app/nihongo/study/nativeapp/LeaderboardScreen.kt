@@ -21,8 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -119,8 +117,7 @@ fun LeaderboardScreen(modifier: Modifier) {
     val data = fresh
     Column(modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(TABS) { (k, label) -> FilterChip(tab == k, { tab = k }, { Text(label) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f))) }
+            items(TABS) { (k, label) -> WebChip(tab == k, label) { tab = k } }
         }
         Text(rewardLine(tab) + (data?.str("endsAt")?.takeIf { it.isNotEmpty() }?.let { " · " + countdown(it) } ?: ""),
             color = Poko.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp))

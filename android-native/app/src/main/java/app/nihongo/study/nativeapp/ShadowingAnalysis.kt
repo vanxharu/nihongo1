@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -219,7 +218,7 @@ internal fun VideoLearning(videoId: String, cues: List<Cue>, selected: Int, time
                     Text("Đúng $correct/$total", color = Poko.muted, fontSize = 12.sp)
                     Text(q.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = ja())
                     Text("Nhập nghĩa hoặc bản dịch của thẻ này", color = Poko.muted, fontSize = 12.sp)
-                    OutlinedTextField(answer, { answer = it; checked = false }, placeholder = { Text("Nhập câu trả lời...") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                    WebField(answer, { answer = it; checked = false }, "Nhập câu trả lời...", fontSize = 14)
                     if (checked) Text("Đáp án đã lưu: ${q.translation}", fontSize = 13.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (checked) "Câu tiếp theo →" else "Hiện đáp án", color = Poko.onBrand, fontWeight = FontWeight.Bold, fontSize = 13.sp,

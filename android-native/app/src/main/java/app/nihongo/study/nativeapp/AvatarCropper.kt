@@ -81,9 +81,8 @@ fun AvatarCropper(src: Bitmap, onDone: (String) -> Unit, onCancel: () -> Unit) {
             Slider(zoom, { zoom = it; pos = clamp(pos, V / min(src.width, src.height).toFloat() * it) }, valueRange = 1f..3f,
                 modifier = Modifier.fillMaxWidth().a11y("Phóng to"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onCancel, Modifier.weight(1f)) { Text("Hủy", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
-                Button({ onDone(cropAvatar(src, zoom, pos.first, pos.second)) }, Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Poko.brand, contentColor = Poko.onBrand)) { Text("Dùng ảnh này", fontWeight = FontWeight.Black, fontSize = 13.sp) }
+                WebButton("Hủy", Modifier.weight(1f), ghost = true, onClick = onCancel)
+                WebButton("Dùng ảnh này", Modifier.weight(1f)) { onDone(cropAvatar(src, zoom, pos.first, pos.second)) }
             }
         }
     }
