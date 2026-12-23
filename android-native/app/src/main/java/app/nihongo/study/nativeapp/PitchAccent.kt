@@ -34,7 +34,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /** web utils/pitchAccent.ts: dictionary pitch accent (Kanjium, CC BY-SA 4.0); words not in it get no contour. */
 internal object Pitch {
-    @Volatile private var data: JsonObject? = null
+    @Volatile var data: JsonObject? = null; private set
     fun load(context: android.content.Context): JsonObject = data ?: synchronized(this) {
         data ?: runCatching { Json.parseToJsonElement(context.assets.open("data/pitch-accents.json").bufferedReader().readText()) as JsonObject }
             .getOrDefault(JsonObject(emptyMap())).also { data = it }
@@ -81,7 +81,9 @@ internal object Pitch {
 fun PitchAccentDisplay(kanji: String, reading: String, meaning: String = "") {
     val context = LocalContext.current
     val speech = LocalSpeech.current
-    val a = remember(kanji, reading, meaning) { Pitch.accent(Pitch.load(context), kanji, reading, meaning) }
+    // 85 KB of JSON: parsed off the main thread the first time, so the first card doesn't stutter.
+    val table by androidx.compose.runtime.produceState(Pitch.data) { if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Pitch.load(context) } }
+    val a = remember(table, kanji, reading, meaning) { table?.let { Pitch.accent(it, kanji, reading, meaning) } } ?: Pitch.Accent(null, "", "", "")
     val mono = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, localeList = JaLocale)
     val type = a.type
     if (type == null) { Text(reading, color = Poko.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, style = mono); return }
