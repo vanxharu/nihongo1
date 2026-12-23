@@ -209,6 +209,7 @@ internal fun AdminShadowing(modifier: Modifier) {
     val api = LocalApi.current
     val toast = rememberToast()
     val scope = rememberCoroutineScope()
+    val go = LocalGo.current
     val builtin = rememberData(null, "data/shadowing.json") { e: JsonElement -> e.arr().mapNotNull { it.obj() } }.orEmpty()
     var entries by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var listError by remember { mutableStateOf("") }
@@ -349,6 +350,7 @@ internal fun AdminShadowing(modifier: Modifier) {
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.Center) {
+                    if (added) TextButton({ go("/shadowing?v=$id&edit=1&catalog=1") }) { Text("Sửa phụ đề") }
                     TextButton({ move(i, -1) }, enabled = busy.isEmpty() && i > 0) { Text("↑ Lên") }
                     TextButton({ move(i, 1) }, enabled = busy.isEmpty() && i < videos.lastIndex) { Text("↓ Xuống") }
                     TextButton({ update(id, body("status" to if (hidden) "active" else "hidden")) }, enabled = busy != id) { Text(if (hidden) "Hiện" else "Ẩn") }

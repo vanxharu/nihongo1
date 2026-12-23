@@ -62,7 +62,7 @@ internal object ShadowingDraft {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SubtitleEditor(videoId: String, title: String, cues: List<JsonObject>, selected: Int, revision: String?, modifier: Modifier,
-                            onChange: (List<JsonObject>) -> Unit, onSaved: (String, String) -> Unit) {
+                            catalog: Boolean = false, onChange: (List<JsonObject>) -> Unit, onSaved: (String, String) -> Unit) {
     val api = LocalApi.current
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(title.ifEmpty { "Video Shadowing của tôi" }) }
@@ -106,10 +106,13 @@ internal fun SubtitleEditor(videoId: String, title: String, cues: List<JsonObjec
                     next = (next.subList(0, i) + got + next.subList(minOf(i + got.size, next.size), next.size)).toMutableList()
                     onChange(next.toList())
                 }
-                val r = Json.parseToJsonElement(api.post("/api/shadowing/video", JsonObject(mapOf("videoId" to JsonPrimitive(videoId), "title" to JsonPrimitive(name),
+                // Admin editing a library video saves to the shared catalog instead of the learner's own copy.
+                val r = Json.parseToJsonElement(if (catalog) api.send("PUT", "/api/admin/shadowing/catalog/$videoId/captions", JsonObject(mapOf("cues" to JsonArray(next))).toString())
+                    else api.post("/api/shadowing/video", JsonObject(mapOf("videoId" to JsonPrimitive(videoId), "title" to JsonPrimitive(name),
                     "cues" to JsonArray(next), "revision" to JsonPrimitive(revision))).toString())).obj()
+                if (r.str("success") == "false") error(r.str("error").ifEmpty { "Chưa lưu được phụ đề." })
                 onSaved(r.str("revision").ifEmpty { revision ?: "" }, name)
-                notice = "Đã lưu ${next.size} câu vào database của bạn."
+                notice = if (catalog) "Đã lưu ${next.size} câu vào thư viện chung." else "Đã lưu ${next.size} câu vào database của bạn."
             }.onFailure { notice = it.friendly("Chưa lưu được dữ liệu. Bản nháp vẫn được giữ.") }
             busy = false
         }
@@ -122,7 +125,7 @@ internal fun SubtitleEditor(videoId: String, title: String, cues: List<JsonObjec
         Button(on, enabled = enabled, shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(containerColor = color)) { Text(label, fontSize = 13.sp) }
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1E293B)).verticalScroll(rememberScrollState()).padding(14.dp)
         .a11y("Soạn phụ đề video"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Soạn phụ đề", color = Color.White, fontWeight = FontWeight.Bold)
+        Text(if (catalog) "Sửa phụ đề thư viện chung" else "Soạn phụ đề", color = Color.White, fontWeight = FontWeight.Bold)
         OutlinedTextField(name, { name = it }, label = { Text("Tên video") }, singleLine = true, colors = fc, modifier = Modifier.fillMaxWidth())
         // Android: no file picker here; paste the SRT / VTT text (the web also takes a file).
         TextButton({ showBulk = !showBulk }) { Text((if (showBulk) "▾ " else "▸ ") + "Nhập SRT / VTT", color = Color(0xFFCBD5E1), fontSize = 13.sp) }

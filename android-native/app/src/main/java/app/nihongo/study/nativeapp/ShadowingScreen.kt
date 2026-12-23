@@ -124,13 +124,20 @@ fun ShadowingScreen(modifier: Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var openMode by rememberSaveable { mutableStateOf("shadowing") }
+    // Web /shadowing?v=<id>&edit=1&catalog=1 (Quản trị → "Sửa phụ đề"): open the video with the subtitle editor.
+    var editOpen by rememberSaveable { mutableStateOf(false) }
+    var catalogEdit by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(deepLink.value) {
+        takeDeep("/shadowing")?.let { p -> queryParam(p, "v")?.let { parseVideoId(it) }?.let { v ->
+            openMode = "shadowing"; editOpen = queryParam(p, "edit") == "1"; catalogEdit = editOpen && queryParam(p, "catalog") == "1"; open = v } }
+    }
     var progress by remember { mutableStateOf(WatchProgress.all(context)) }
     val personal = rememberData("/api/shadowing/video") { e: JsonElement -> e.obj()?.get("videos").arr().mapNotNull { it.obj() } }.orEmpty()
     open?.let { id ->
         BackHandler { open = null; progress = WatchProgress.all(context) }
         val v = videos.firstOrNull { it.str("id") == id }
         ShadowingPlayer(id, v?.str("title") ?: personal.firstOrNull { it.str("videoId") == id }?.str("title").orEmpty(), v?.int("durationSeconds")?.toDouble() ?: 0.0,
-            openMode, modifier) { open = null; progress = WatchProgress.all(context) }
+            openMode, modifier, editOpen, catalogEdit) { open = null; editOpen = false; catalogEdit = false; progress = WatchProgress.all(context) }
         return
     }
     ShadowingLibrary(videos, personal, progress, modifier, onOpen = { id, m -> openMode = m; open = id }) { input ->
@@ -159,7 +166,7 @@ setInterval(function(){if(p&&p.getCurrentTime)Android.time(p.getCurrentTime())},
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface") // YouTube.time is annotated; lint sees remember's T
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ShadowingPlayer(id: String, title: String, duration: Double, initialMode: String, modifier: Modifier, onBack: () -> Unit) {
+private fun ShadowingPlayer(id: String, title: String, duration: Double, initialMode: String, modifier: Modifier, editInit: Boolean = false, catalog: Boolean = false, onBack: () -> Unit) {
     val api = LocalApi.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var time by remember { mutableDoubleStateOf(0.0) }
@@ -169,7 +176,7 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
     // Raw caption objects (id, readings, timings) kept for the subtitle editor; revision of the learner's own copy, like the web.
     var raw by remember(id) { mutableStateOf<List<JsonObject>>(emptyList()) }
     var revision by remember(id) { mutableStateOf<String?>(null) }
-    var editing by remember(id) { mutableStateOf(false) }
+    var editing by remember(id) { mutableStateOf(editInit) }
     var titleNow by remember(id) { mutableStateOf(title) }
     val draftKey = "${LocalProfile.current.user.str("uid").ifEmpty { "guest" }}:$id"
     fun apply(list: List<JsonObject>) { raw = list; cues = parseCues(JsonObject(mapOf("cues" to kotlinx.serialization.json.JsonArray(list)))) }
@@ -264,7 +271,7 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
             insight?.let { c -> Box(Modifier.padding(12.dp, 6.dp)) { SentenceInsights(c.text, analysis[c.text]) { insight = null } } }
             TextButton({ yt.pause(); editing = !editing }, Modifier.padding(start = 8.dp)) { Text(if (editing) "Đóng soạn phụ đề" else "Soạn phụ đề video", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             if (editing) SubtitleEditor(id, titleNow, raw, selected.coerceIn(0, maxOf(0, raw.lastIndex)), revision, Modifier.padding(horizontal = 12.dp).heightIn(max = 380.dp),
-                onChange = { next -> apply(next); ShadowingDraft.save(context, draftKey, next, revision) },
+                catalog = catalog, onChange = { next -> apply(next); ShadowingDraft.save(context, draftKey, next, revision) },
                 onSaved = { rev, t -> revision = rev; titleNow = t; ShadowingDraft.clear(context, draftKey) })
             CueList(cues, time, titleNow, Modifier.weight(1f), onRepeat = { c -> stopAt = c.end; yt.play(c.start) },
                 onSeek = { c -> stopAt = null; yt.play(c.start); if (editing) cues?.indexOf(c)?.takeIf { it >= 0 }?.let { selected = it } },

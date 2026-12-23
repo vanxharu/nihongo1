@@ -238,7 +238,7 @@ class ScreensTest {
 
     @Test fun subtitleEditor() {
         val raw = Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText()).jsonObject["cues"]!!.jsonArray.take(3).map { it.jsonObject }
-        paparazzi.snapshot { App { SubtitleEditor("abc", "Bài 01 · 2025", raw, 1, null, Modifier, {}) { _, _ -> } } }
+        paparazzi.snapshot { App { SubtitleEditor("abc", "Bài 01 · 2025", raw, 1, null, Modifier, onChange = {}) { _, _ -> } } }
     }
 
     @Test fun kaiwa() {
