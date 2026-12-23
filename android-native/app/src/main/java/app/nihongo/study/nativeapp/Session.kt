@@ -37,15 +37,22 @@ class Session(private val context: Context) {
 
     suspend fun signIn(identifier: String, password: String) = withContext(Dispatchers.IO) {
         val id = identifier.trim()
-        if (id.isEmpty() || password.isEmpty()) throw AuthException("Vui lòng nhập tên đăng nhập và mật khẩu.")
+        if (id.isEmpty() || password.isEmpty()) throw AuthException("Vui lòng nhập tên đăng nhập hoặc email và mật khẩu.")
         val email = if ('@' in id) id.lowercase() else {
             val r = post("${BuildConfig.SITE}/api/auth/resolve-identifier",
                 buildJsonObject { put("identifier", id); put("password", password) }.toString(), json = true)
-            r["email"]?.jsonPrimitive?.content ?: throw AuthException(error(r) ?: "Sai tên đăng nhập hoặc mật khẩu.")
+            r["email"]?.jsonPrimitive?.content ?: throw AuthException(if (r.status == 401) WRONG else error(r) ?: "Sai tên đăng nhập hoặc mật khẩu.")
         }
         val r = post("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${BuildConfig.FIREBASE_KEY}",
             buildJsonObject { put("email", email); put("password", password); put("returnSecureToken", true) }.toString(), json = true)
-        val token = r["idToken"]?.jsonPrimitive?.content ?: throw AuthException("Sai tên đăng nhập hoặc mật khẩu.")
+        // Web AuthModal explain(): the Firebase codes it names get its words; the rest stay in Vietnamese (the web shows Firebase's English text).
+        val token = r["idToken"]?.jsonPrimitive?.content ?: throw AuthException(when (firebaseCode(r)) {
+            "EMAIL_NOT_FOUND" -> "Tài khoản không tồn tại. Vui lòng kiểm tra lại tên đăng nhập hoặc email."
+            "INVALID_EMAIL" -> "Địa chỉ email hoặc tên đăng nhập không hợp lệ."
+            "TOO_MANY_ATTEMPTS_TRY_LATER" -> "Thử quá nhiều lần. Đợi một lát rồi thử lại."
+            "USER_DISABLED" -> "Tài khoản này đã bị khóa."
+            else -> WRONG
+        })
         save(token, r["refreshToken"]!!.jsonPrimitive.content, r["expiresIn"]?.jsonPrimitive?.content)
         prefs.edit().putString("name", r["displayName"]?.jsonPrimitive?.content?.ifEmpty { null } ?: email.substringBefore('@')).apply()
         reportLogin(token)
@@ -77,9 +84,9 @@ class Session(private val context: Context) {
         val key = BuildConfig.FIREBASE_KEY
         val r = post("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$key",
             buildJsonObject { put("email", mail); put("password", password); put("returnSecureToken", true) }.toString(), json = true)
-        val token = r["idToken"]?.jsonPrimitive?.content ?: throw AuthException(when ((r["error"] as? JsonObject)?.get("message")?.jsonPrimitive?.content.orEmpty().substringBefore(' ')) {
-            "EMAIL_EXISTS" -> "Email này đã có tài khoản. Hãy đăng nhập."
-            "INVALID_EMAIL" -> "Đây chưa phải email · vd: ten@example.com"
+        val token = r["idToken"]?.jsonPrimitive?.content ?: throw AuthException(when (firebaseCode(r)) {
+            "EMAIL_EXISTS" -> "Email này đã được sử dụng bởi một tài khoản khác."
+            "INVALID_EMAIL" -> "Địa chỉ email hoặc tên đăng nhập không hợp lệ."
             "WEAK_PASSWORD" -> "Mật khẩu cần ít nhất 6 ký tự."
             "TOO_MANY_ATTEMPTS_TRY_LATER" -> "Thử quá nhiều lần. Đợi một lát rồi thử lại."
             else -> "Không tạo được tài khoản. Thử lại sau."
@@ -154,6 +161,10 @@ class Session(private val context: Context) {
             .putLong("expires", System.currentTimeMillis() + ttl * 1000).apply()
     }
 
+    private val WRONG = "Sai thông tin đăng nhập hoặc mật khẩu. Vui lòng kiểm tra lại."
+    private val JsonObject.status get() = this["_status"]?.jsonPrimitive?.content?.toIntOrNull()
+    private fun firebaseCode(o: JsonObject) = (o["error"] as? JsonObject)?.get("message")?.jsonPrimitive?.content.orEmpty().substringBefore(' ')
+
     private fun error(o: JsonObject): String? = o["error"]?.let { e ->
         runCatching { e.jsonPrimitive.content }.getOrNull()
     }
@@ -171,7 +182,8 @@ class Session(private val context: Context) {
             c.outputStream.use { it.write(body.toByteArray()) }
             val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
             val text = stream?.use { it.readBytes().decodeToString() }.orEmpty()
-            return runCatching { Json.parseToJsonElement(text).jsonObject }.getOrDefault(JsonObject(emptyMap()))
+            val o = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrDefault(JsonObject(emptyMap()))
+            return JsonObject(o + ("_status" to kotlinx.serialization.json.JsonPrimitive(c.responseCode)))
         } catch (e: IOException) {
             throw AuthException("Không kết nối được. Kiểm tra mạng rồi thử lại.")
         } finally {

@@ -91,7 +91,7 @@ fun LoginScreen(session: Session, onSignedIn: () -> Unit) {
                 Text("日本語", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 6.dp).background(Color(0xFFDC2626), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
             }
-            Text(if (signup) "Tạo tài khoản để lưu từ vựng, ngữ pháp và tiến độ học." else "Đăng nhập để vào trang học.", color = Poko.muted, fontSize = 13.sp,
+            Text(if (signup) "Tạo tài khoản để lưu từ vựng, ngữ pháp, chữ Hán và tiến độ học." else "Đăng nhập để vào trang học.", color = Poko.muted, fontSize = 13.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Poko.soft).padding(3.dp)) {
                 listOf(false to "Đăng nhập", true to "Đăng ký").forEach { (v, label) ->
