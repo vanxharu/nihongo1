@@ -115,8 +115,8 @@ fun ReadingHelper(qid: String, passage: String, revealed: Boolean) {
     LaunchedEffect(passage) { data = runCatching { JaStudy.sentences(c, passage) }.getOrNull() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (open) "Ẩn trợ giúp bài đọc" else "Học từ vựng & dịch bài đọc", fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Poko.cream).border(1.dp, Poko.line, RoundedCornerShape(8.dp)).clickable { open = !open }.padding(12.dp, 8.dp))
-        if (open) Column(Modifier.fillMaxWidth().background(Poko.cream, RoundedCornerShape(12.dp)).border(1.dp, Poko.line, RoundedCornerShape(12.dp)).padding(12.dp),
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(8.dp)).clickable { open = !open }.padding(12.dp, 8.dp))
+        if (open) Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(12.dp)).border(1.dp, Poko.line, RoundedCornerShape(12.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val ctx = data?.joinToString(" ") { it.vi }.orEmpty()
             val words = rememberSpans(passage, ctx)?.mapNotNull { it.hit }?.distinctBy { it.surface }.orEmpty()
@@ -133,9 +133,10 @@ fun ReadingHelper(qid: String, passage: String, revealed: Boolean) {
                 val lead = revealed && qid in s.forIds
                 Column {
                     Text(buildAnnotatedString { append(s.ja); if (lead) withStyle(SpanStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))) { append("  ← dẫn tới đáp án") } },
-                        fontSize = 14.sp, lineHeight = 26.sp, style = TextStyle(localeList = JaLocale),
+                        // Web inline style: both highlights carry #1F2639 text, so the sentence stays readable on yellow in the dark theme too.
+                        fontSize = 14.sp, lineHeight = 26.sp, style = TextStyle(localeList = JaLocale), color = if (lead || sent == i) Color(0xFF1F2639) else Color.Unspecified,
                         modifier = Modifier.background(if (lead) Mark else if (sent == i) MarkSoft else Color.Transparent).clickable { sent = if (sent == i) null else i })
-                    if (sent == i) Text(s.vi.ifEmpty { "Chưa có bản dịch cho câu này." }, color = Color(0xFF10B981), fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
+                    if (sent == i) Text(s.vi.ifEmpty { "Chưa có bản dịch cho câu này." }, color = Poko.success, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
                 }
             }
         }

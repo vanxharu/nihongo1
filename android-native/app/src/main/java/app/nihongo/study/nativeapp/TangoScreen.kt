@@ -754,7 +754,7 @@ private fun BuildSentence(w: Word, speech: Speech, onResult: (Boolean) -> Unit, 
         Text(w.exampleVi, fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(picked.joinToString("") { chips[it] }.ifEmpty { "…" }, style = ja, fontSize = 20.sp,
             modifier = Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(14.dp))
-                .border(2.dp, when (result) { true -> Color(0xFF0F9F8F); false -> Poko.error; null -> Poko.line }, RoundedCornerShape(14.dp)).padding(14.dp))
+                .border(2.dp, when (result) { true -> Poko.success; false -> Poko.error; null -> Poko.line }, RoundedCornerShape(14.dp)).padding(14.dp))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             chips.forEachIndexed { i, c ->
                 val used = i in picked
@@ -774,7 +774,7 @@ private fun BuildSentence(w: Word, speech: Speech, onResult: (Boolean) -> Unit, 
             if (result == false) TextButton({ picked = emptyList(); result = null }) { Text("Làm lại") }
         }
         result?.let { ok ->
-            Text(if (ok) "✓ Tuyệt vời! +25 EXP" else "✗ Chưa đúng", color = if (ok) Color(0xFF0F9F8F) else Poko.error, fontWeight = FontWeight.Bold)
+            Text(if (ok) "✓ Tuyệt vời! +25 EXP" else "✗ Chưa đúng", color = if (ok) Poko.success else Poko.error, fontWeight = FontWeight.Bold)
             if (!ok) RubyText(w.exampleRuby, size = 17.sp)
             Button(next, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand)) { Text("Câu tiếp ›") }
         }
