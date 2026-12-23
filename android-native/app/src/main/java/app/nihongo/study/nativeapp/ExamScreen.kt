@@ -549,13 +549,14 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
                         .clip(RoundedCornerShape(14.dp)).border(if (color == Poko.line) 1.dp else 2.dp, color, RoundedCornerShape(14.dp))
                         .background(when { reveal && i == q.correct -> Poko.successSoft; reveal && i == chosen -> Poko.errorSoft; else -> Poko.card })
                         .clickable(enabled = !reveal && i !in gone) { answers[q.id] = i }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${i + 1}", fontWeight = FontWeight.Black, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = if (i == chosen) ExamAmber else Poko.muted,
+                        Text("${i + 1}", fontWeight = FontWeight.Black, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = if (i == chosen) Poko.accent else Poko.muted,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.size(28.dp).background(if (i == chosen) Poko.ink else Poko.soft, RoundedCornerShape(8.dp)).wrapContentHeight())
+                            // Web bg-[#1F2639]/#F4EDE2 with their borders: the site theme paints both as surface + line.
+                            modifier = Modifier.size(28.dp).background(Poko.card, RoundedCornerShape(8.dp)).border(1.dp, Poko.line, RoundedCornerShape(8.dp)).wrapContentHeight())
                         Spacer(Modifier.width(14.dp))
                         Text(opt, fontSize = 17.sp, style = TextStyle(localeList = JaLocale), textDecoration = if (i in gone) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f))
                         when {
-                            !reveal && i == chosen -> Text("✓", color = ExamAmber, fontWeight = FontWeight.Black)
+                            !reveal && i == chosen -> Text("✓", color = Poko.accent, fontWeight = FontWeight.Black)
                             reveal && i == q.correct -> Text("✓ Đúng", color = Good, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             reveal && i == chosen -> Text("✗ Bạn chọn", color = Bad, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
