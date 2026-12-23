@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.math.cos
@@ -42,9 +43,11 @@ class WordLinkData(val index: Map<String, List<Pair<Int, List<Int>>>>, val snipp
 
 object WordLinks {
     private var data: WordLinkData? = null
+    private val lock = kotlinx.coroutines.sync.Mutex()
     /** assets/data/wordLinks.json: the web's wordLinksIndex + wordLinksSnippets + the kanji part of kanjiDictionary, read once. */
-    suspend fun load(c: Context): WordLinkData = data ?: withContext(Dispatchers.Default) {
-        parse(c.assets.open("data/wordLinks.json").use { it.readBytes().decodeToString() }).also { data = it }
+    // Locked: every visible word row asks at once, and the 0.5 MB file must be parsed only once.
+    suspend fun load(c: Context): WordLinkData = lock.withLock {
+        data ?: withContext(Dispatchers.Default) { parse(c.assets.open("data/wordLinks.json").use { it.readBytes().decodeToString() }) }.also { data = it }
     }
 
     fun parse(text: String): WordLinkData {
