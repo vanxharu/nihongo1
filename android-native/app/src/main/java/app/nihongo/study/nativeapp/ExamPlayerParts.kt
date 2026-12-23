@@ -111,9 +111,7 @@ internal fun QuestionPalette(qs: List<ExamQ>, answers: Map<String, Int>, current
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClose) { Text("Đóng lại", color = Poko.muted, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 Spacer(Modifier.weight(1f))
-                if (onSubmit != null) Button({ onClose(); onSubmit() }, colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)) {
-                    Text("Nộp bài thi ngay", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
+                if (onSubmit != null) WebButton("Nộp bài thi ngay", bg = Red, fg = Color.White) { onClose(); onSubmit() }
             }
         }
     }
@@ -141,7 +139,7 @@ internal fun SubmitConfirm(answered: Int, total: Int, onSubmit: () -> Unit, onCl
                 Text("⚠ Bạn còn $left câu chưa chọn đáp án!", color = Color(0xFF92400E), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text("Điểm của các câu chưa làm sẽ tính là 0 điểm.", color = Color(0xFF92400E), fontSize = 11.sp)
             }
-            Button(onSubmit, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Red, contentColor = Color.White)) { Text("Xác nhận nộp bài", fontWeight = FontWeight.Black) }
+            WebButton("Xác nhận nộp bài", Modifier.fillMaxWidth(), bg = Red, fg = Color.White, onClick = onSubmit)
             TextButton(onClose) { Text("Quay lại làm tiếp", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Poko.ink) }
         }
     }
@@ -169,12 +167,10 @@ internal fun ExamCardsDialog(cards: List<ExamCard>, onClose: () -> Unit) {
                 if (!flip) Text("Chạm để xem đáp án", fontSize = 11.sp, color = Poko.muted)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ idx--; flip = false }, Modifier.a11y("Thẻ trước"), enabled = idx > 0) { Text("‹", fontWeight = FontWeight.Bold) }
+                WebButton("‹", Modifier.a11y("Thẻ trước"), ghost = true, enabled = idx > 0) { idx--; flip = false }
                 val on = c != null && known[c.id] == true
-                Button({ c?.let { known[it.id] = !on } }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (on) Green else Poko.soft, contentColor = if (on) Color.White else Poko.ink)) {
-                    Text(if (on) "Đã nhớ ✓" else "Đã nhớ", fontWeight = FontWeight.Bold)
-                }
-                OutlinedButton({ idx++; flip = false }, Modifier.a11y("Thẻ tiếp theo"), enabled = idx < cards.size - 1) { Text("›", fontWeight = FontWeight.Bold) }
+                WebButton(if (on) "Đã nhớ ✓" else "Đã nhớ", Modifier.weight(1f), bg = if (on) Green else Poko.soft, fg = if (on) Color.White else Poko.ink) { c?.let { known[it.id] = !on } }
+                WebButton("›", Modifier.a11y("Thẻ tiếp theo"), ghost = true, enabled = idx < cards.size - 1) { idx++; flip = false }
             }
         }
     }
