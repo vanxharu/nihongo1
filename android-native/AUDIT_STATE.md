@@ -13,6 +13,12 @@
   - df0eacdb Đọc hiểu bài dài: tab gạch chân, ô tìm trần, tiêu đề hàng, bài làm (hộp đoạn văn, nút radio, thanh Nộp bài).
   - 55c82d11 Gõ từ làm như web cram: hiện nghĩa, ô từng chữ kana, 💡 Gợi ý (trước đây hiện chữ và hỏi cách đọc).
   - bdc2ec55 Chia từ theo web: chọn kiểu trả lời, viên thể, thanh tiến độ hồng, NHÓM, động từ ở thể ます (trước đây thể từ điển).
+  - 1613da5b Danh sách đề thi: thẻ hàng gọn có sọc màu cấp độ như web.
+  - CI PR 210: ShadowingPlayerTest đạt trên giả lập API 33 (domStorage bật → ready; tắt → lỗi -1). Đã báo Văn.
+  - ab1ea21a Tài khoản: phần hồ sơ theo hộp hồ sơ của web.
+  - 4484263b Điền từ (ô nhập nằm trong câu), Ghép câu (khay nét đứt, mảnh đánh số), Viết Hán theo web.
+  - c05b4ad7 VIP: ô mã giảm giá, số tiền và nút mua không còn kiểu Material.
+  - Giấy đề N4: màu app đã khớp n4PaperPractice.css (web dùng mã màu riêng, không phải lớp Tailwind), không cần sửa. Quản trị: chỉ còn 1 màu gốc (amber, web cũng giữ); nút/ô Material ở Quản trị để lại (chỉ admin dùng).
 
 ## Đợt 2 (23/12)
 - Bắt đầu: 2026-12-23 08:37 (giờ Việt Nam) = 01:37 UTC. Kết thúc: 11:37 (giờ Việt Nam) = 04:37 UTC.
