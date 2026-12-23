@@ -84,7 +84,7 @@ fun KaraokeStage(cues: List<Cue>, index: Int, time: Double, furigana: Boolean, t
                         Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onInsight(shown) }.a11y("Xem nghĩa và phân tích câu đang phát")) {
                             RubyText(shown.parts, size = 20.8.sp, bold = true, furigana = furigana,
                                 progress = if (shown.end > shown.start) ((time - shown.start) / (shown.end - shown.start)).toFloat().coerceIn(0f, 1f) else null,
-                                spoken = shown.spokenAt(time))
+                                fill = if (shown.timings.isEmpty()) null else { o -> shown.fillAt(time, o) ?: 0f })
                         }
                         val tr = analysis[shown.text]?.str("translation")?.ifEmpty { null } ?: shown.translation
                         if (translation && tr.isNotEmpty()) {

@@ -444,9 +444,10 @@ class KaraokeTimingTest {
         val cues = parseCues(kotlinx.serialization.json.Json.parseToJsonElement(java.io.File("../../public/shadowing-captions/7vv2YNmlROc.json").readText()))
         val c = cues.first { it.text == "これからN4の聴解試験を始めます。" }
         org.junit.Assert.assertTrue(c.timings.isNotEmpty())
-        org.junit.Assert.assertEquals(0, c.spokenAt(4.0))
-        org.junit.Assert.assertEquals(2, c.spokenAt(5.0))   // これ
-        org.junit.Assert.assertEquals(4, c.spokenAt(5.2))   // これから
+        // Same per-character fill (percent) as the web's karaokeVisualFill at these times.
+        val web = mapOf(4.0 to "0,0,0,0,0,0,0,0", 5.0 to "67,0,0,0,0,0,0,0", 5.1 to "100,50,0,0,0,0,0,0", 5.2 to "100,100,10,0,0,0,0,0",
+            5.5 to "100,100,85,0,0,0,0,0", 6.3 to "100,100,100,100,100,59,0,0")
+        for ((t, want) in web) org.junit.Assert.assertEquals("t=$t", want, (0..7).joinToString(",") { o -> Math.round(c.fillAt(t, o)!! * 100).toString() })
         // A timing that does not spell the line is dropped (estimated karaoke instead).
         val bad = kotlinx.serialization.json.Json.parseToJsonElement("""[{"text":"あ","textStart":0,"textEnd":1,"start":0,"end":0}]""")
         org.junit.Assert.assertTrue(parseTimings("あい", 0.0, 1.0, bad).isEmpty())

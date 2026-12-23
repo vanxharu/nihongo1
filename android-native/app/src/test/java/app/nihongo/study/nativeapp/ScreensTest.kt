@@ -260,7 +260,7 @@ class ScreensTest {
 
     @Test fun karaokeStage() {
         val cues = parseCues(Json.parseToJsonElement(javaClass.getResource("/shadowing-sample.json")!!.readText())).take(12)
-        val t = cues[2].start + (cues[2].end - cues[2].start) * 0.5
+        val t = cues[2].start + (cues[2].end - cues[2].start) * 0.43
         paparazzi.snapshot { App { Column(Modifier.padding(vertical = 8.dp)) {
             ShadowingShowPills(true, true, {}, {}, Modifier.padding(horizontal = 12.dp))
             KaraokeStage(cues, visibleCue(cues, t), t, true, true, emptyMap(), Modifier.padding(12.dp), onInsight = {}) {}

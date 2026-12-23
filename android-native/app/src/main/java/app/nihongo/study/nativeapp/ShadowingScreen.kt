@@ -68,8 +68,20 @@ import androidx.compose.foundation.layout.heightIn
 /** A measured word of a caption (web ShadowingTextTiming). */
 data class WordTiming(val textStart: Int, val textEnd: Int, val start: Double, val end: Double)
 data class Cue(val text: String, val start: Double, val end: Double, val translation: String, val parts: List<Ruby>, val timings: List<WordTiming> = emptyList()) {
-    /** web shadowingTextFill: characters whose word has started by [time]. */
-    fun spokenAt(time: Double): Int? = if (timings.isEmpty()) null else timings.filter { time >= it.start }.maxOfOrNull { it.textEnd } ?: 0
+    /** web karaokeVisualFill: how much of the character at [offset] is sung at [time], 0..1 (null without measured timings). */
+    fun fillAt(time: Double, offset: Int): Float? {
+        if (timings.isEmpty()) return null
+        val i = timings.indexOfFirst { offset >= it.textStart && offset < it.textEnd }
+        if (i < 0) return 0f
+        val w = timings[i]
+        if (time < w.start) return 0f
+        val finish = if (w.end > w.start) w.end else minOf(timings.getOrNull(i + 1)?.start ?: end, end, w.start + 0.9)
+        if (finish <= w.start || time >= finish) return 1f
+        val chars = cellsOf(text.substring(w.textStart, w.textEnd))
+        var pos = 0; var k = 0
+        for (ch in chars) { if (pos >= offset - w.textStart) break; pos += ch.length; k++ }
+        return (((time - w.start) / (finish - w.start)) * chars.size - k).toFloat().coerceIn(0f, 1f)
+    }
 }
 
 /** web validShadowingTimings: in order, inside the cue, and together spelling the whole line; otherwise the line falls back to estimated timing. */
