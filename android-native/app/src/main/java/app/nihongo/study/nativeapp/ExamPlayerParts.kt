@@ -62,9 +62,10 @@ internal fun TimerPill(left: Long) {
 
 @Composable
 internal fun BarChip(label: String, on: Boolean = false, onColor: Color = Green, onClick: () -> Unit) =
-    Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Poko.muted, maxLines = 1,
+    // web mobile size (text-[10px] px-1.5), so the whole bar fits a phone without scrolling.
+    Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Poko.muted, maxLines = 1, softWrap = false,
         modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) onColor else Poko.card).border(1.dp, if (on) onColor else Poko.line, RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick).padding(7.dp, 6.dp))
+            .clickable(onClick = onClick).padding(6.dp, 7.dp))
 
 /** Answered share of the part, amber to red like the web's progress meter. */
 @Composable

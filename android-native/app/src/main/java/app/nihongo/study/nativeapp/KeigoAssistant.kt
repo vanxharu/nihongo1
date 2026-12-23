@@ -120,7 +120,7 @@ internal fun KeigoAssistant(modifier: Modifier, initialDraft: String = "", initi
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Poko.line))
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WebField(draft, { draft = it.take(1500) }, "Nhập câu hỏi hoặc câu tiếng Nhật cần kiểm tra…", Modifier.weight(1f), fontSize = 14, ja = true)
+            WebField(draft, { draft = it.take(1500) }, "Nhập câu hỏi hoặc câu tiếng Nhật cần kiểm tra…", Modifier.weight(1f), fontSize = 14, ja = true, maxLines = 4)
             val can = !busy && draft.isNotBlank()
             Box(Modifier.size(44.dp).alpha(if (can) 1f else 0.4f).clip(RoundedCornerShape(12.dp)).background(Poko.brand)
                 .clickable(enabled = can, role = androidx.compose.ui.semantics.Role.Button) { send() }.a11y("Gửi"), contentAlignment = Alignment.Center) {

@@ -1,6 +1,8 @@
 package app.nihongo.study.nativeapp
 
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.horizontalScroll
@@ -214,12 +216,17 @@ fun TranslateScreen(modifier: Modifier) {
                 Text("Luyện tập · Dịch câu", color = Poko.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Luyện dịch câu", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Equal-height boxes: on a 320dp phone a label wraps to two lines and the value sits at the bottom of each.
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val avg = if (sessionN > 0) sessionSum / sessionN else null
                 listOf(Triple("Đến hạn ôn", "↺ ${dueList.size}", Poko.ink), Triple("Hôm nay", "${history.count { (it.str("at").toLongOrNull() ?: 0L) >= todayStart }} câu", Poko.ink),
                     Triple("Điểm TB", avg?.toString() ?: "—", avg?.let(::scoreColor) ?: Poko.ink)).forEach { (l, v, c) ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(14.dp)).padding(10.dp, 8.dp)) {
-                        Text(l, color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold); Text(v, color = c, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(14.dp)).padding(10.dp, 8.dp)) {
+                        Text(l, color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 15.sp, maxLines = 2, modifier = Modifier.weight(1f))
+                        // The unit ("câu") smaller so "12 câu" still fits one line on a narrow phone with large text.
+                        Text(androidx.compose.ui.text.buildAnnotatedString { val k = v.indexOf(" câu"); if (k < 0) append(v) else { append(v.take(k))
+                            pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold)); append(v.drop(k)); pop() } },
+                            color = c, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -227,7 +234,7 @@ fun TranslateScreen(modifier: Modifier) {
         // Web tp-controls (labels hidden on phones): level chips scroll sideways, direction button + source segment, topic chips.
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(16.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fadingHorizontalScroll(rememberScrollState(), Poko.card), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TRANSLATE_LEVELS.forEach { l -> WebChip(level == l, if (l == "BIZ") "Công sở" else l) { level = l } }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -245,7 +252,7 @@ fun TranslateScreen(modifier: Modifier) {
                     }
                 }
             }
-            if (aiSource && level != "BIZ") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (aiSource && level != "BIZ") Row(Modifier.fadingHorizontalScroll(rememberScrollState(), Poko.card), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (listOf("" to "🔀 Theo từ đang học") + TOPICS).forEach { (id, label) ->
                     WebChip(topic == id, label) { topic = id; prefs(context).edit().putString("topic", id).apply() }
                 }

@@ -196,7 +196,7 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
                 Text("⚠️ $it", color = Poko.error, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 Text("Đóng", color = Poko.error, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { error = null }.padding(4.dp)) } }
             Row(Modifier.padding(12.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                WebField(input, { input = it }, "Nhập hoặc nói câu trả lời tiếng Nhật...", Modifier.weight(1f), fontSize = 14, ja = true)
+                WebField(input, { input = it }, "Nhập hoặc nói câu trả lời tiếng Nhật...", Modifier.weight(1f), fontSize = 14, ja = true, maxLines = 4)
                 Text("➤", fontSize = 18.sp, color = if (!busy && input.isNotBlank()) Poko.brand else Poko.muted, modifier = Modifier.clickable(enabled = !busy && input.isNotBlank(), role = Role.Button) { send() }.padding(8.dp).a11y("Gửi"))
                 MicButton { input = if (input.isBlank()) it else "$input $it" }
             }

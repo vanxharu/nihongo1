@@ -91,6 +91,7 @@ internal fun SentencePuzzle(s: GameSentence, modifier: Modifier, start: List<Int
         val rest = answer - i
         edit(if (at.y <= box.bottom + 12f) rest.toMutableList().apply { add(dropIndex(rest.mapNotNull(spots::get), at), i) } else rest)
     }
+    val anyRuby = remember(s) { s.pieces.any { p -> p.any { it.reading != null } } }
     @Composable fun Piece(i: Int) = key(i) {
         val wrong = state == "bad" && s.texts[i] != s.texts[answer.indexOf(i).coerceAtLeast(0)]
         val enabled by rememberUpdatedState(!done)
@@ -106,7 +107,7 @@ internal fun SentencePuzzle(s: GameSentence, modifier: Modifier, start: List<Int
                     onDragEnd = { if (drag == i) { if (enabled) drop(i); drag = null } }) { change, by -> change.consume(); moved += by }
             }
             .clickable(enabled = !done) { edit(if (i in answer) answer - i else answer + i) }
-            .padding(12.dp, 8.dp)) { RubyText(s.pieces[i], size = 20.sp, rubyColor = Poko.muted) }
+            .padding(12.dp, 8.dp)) { RubyText(s.pieces[i], size = 20.sp, rubyColor = Poko.muted, reserveRuby = anyRuby) }
     }
 
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

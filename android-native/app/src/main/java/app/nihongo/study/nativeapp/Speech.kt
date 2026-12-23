@@ -13,7 +13,8 @@ import java.util.Locale
 /**
  * Japanese pronunciation in the web's order (utils/audio.ts speakSingle): the site's pre-made AivisSpeech voice
  * (/api/voice), then Azure (/api/tts), then the phone's own Japanese voice.
- * shortcut: no dialogue split into two voices and no /api/voice/miss report; add them if dialogue audio matters.
+ * A dialogue ("男：…\n女：…", "A「…」 B「…」") is read turn by turn in a male and a female voice, like the web's speakJapanese.
+ * A sentence with no pre-made voice is reported once per session (web reportVoiceMiss), so the server queues it.
  */
 class Speech(context: Context) {
     private val app = context.applicationContext
@@ -37,6 +38,13 @@ class Speech(context: Context) {
                 @Deprecated("Deprecated in Java") override fun onError(id: String?) = done()
             })
         }
+    }
+
+    /** POST /api/voice/miss, set by the screen that owns the signed-in Api: (text, "f" | "m", both voices needed). */
+    var onVoiceMiss: ((String, String, Boolean) -> Unit)? = null
+    private val reportedMiss = HashSet<String>()
+    private fun reportMiss(text: String, g: String, both: Boolean) {
+        if (reportedMiss.add("$g|$both|$text")) onVoiceMiss?.invoke(text, g, both)
     }
 
     /** id → [clip number, 1 if split into word/sentence files]: assets/data/tango-clips.json (scripts/export-clips.ts). */
@@ -63,12 +71,23 @@ class Speech(context: Context) {
 
     /** [rate]: the web's speakJapanese rate (Chat AI "Tốc độ giọng đọc"); null keeps the default pace. */
     fun say(text: String, then: (() -> Unit)? = null, rate: Float? = null) {
+        val turns = dialogueTurns(text) ?: return sayOne(text, null, rate, then)
+        val males = dialogueVoices(turns.map { it.first })
+        // Each turn in its voice, 250 ms apart like the web; stop() drops the pending next turn.
+        fun step(i: Int) {
+            if (i >= turns.size) { then?.invoke(); return }
+            sayOne(turns[i].second, males[i], rate) { main.postDelayed({ step(i + 1) }, 250) }
+        }
+        step(0)
+    }
+
+    private fun sayOne(text: String, maleVoice: Boolean?, rate: Float?, then: (() -> Unit)?) {
         val clean = cleanForSpeech(text)
         stop()
         onDone = then
         if (clean.isEmpty()) { done(); return }
         val q = URLEncoder.encode(clean, "UTF-8").replace("+", "%20")
-        val male = Math.random() < 0.5
+        val male = maleVoice ?: (Math.random() < 0.5)
         val voice = if (male) "ja-JP-KeitaNeural" else "ja-JP-NanamiNeural"
         val pct = rate?.let { Math.round((it - 1) * 100) } ?: if (clean.length > 8 || Regex("[。！？、]").containsMatchIn(clean)) 0 else -4
         val azure = "${BuildConfig.SITE}/api/tts?text=$q&voice=$voice&rate=" + URLEncoder.encode(if (pct >= 0) "+$pct%" else "$pct%", "UTF-8")
@@ -77,7 +96,8 @@ class Speech(context: Context) {
             if (System.currentTimeMillis() < azureDownUntil) device()
             else play(azure, 5000) { azureDownUntil = System.currentTimeMillis() + 5 * 60_000; device() }
         }
-        play("${BuildConfig.SITE}/api/voice?text=$q&g=${if (male) "m" else "f"}", 4000, rate, runAzure)
+        val g = if (male) "m" else "f"
+        play("${BuildConfig.SITE}/api/voice?text=$q&g=$g", 4000, rate) { reportMiss(clean, g, maleVoice == null); runAzure() }
     }
 
     private fun play(url: String, stallMs: Long, speed: Float? = null, next: () -> Unit) {
@@ -117,6 +137,45 @@ class Speech(context: Context) {
     fun close() { stop(); tts.shutdown() }
 
     companion object {
+        private val MALE = setOf("男", "男の人", "男性", "A", "Ａ", "山田", "佐藤", "Keita", "Nam")
+        private val FEMALE = setOf("女", "女の人", "女性", "B", "Ｂ", "田中", "鈴木", "Nanami", "Nữ")
+        private val NOT_SPEAKERS = setOf("例", "問", "問題", "答え", "解答", "注", "注意", "意味", "訳", "ポイント", "質問", "Q", "N", "ヒント", "読み", "説明")
+        private val LABEL = Regex("""^\s*(男の人|女の人|男性|女性|男|女|[ABＡＢ]|[^\s:：「」（）()\d]{1,6})\s*[:：]\s*(.*)$""")
+        private val QUOTED = Regex("""^\s*(男の人|女の人|男性|女性|男|女|[ABＡＢ])\s*「(.*)」\s*$""")
+
+        /** web parseDialogueTurns (utils/ttsStatic.ts): (speaker, text) turns, or null when the text is not a dialogue of two or more people. */
+        fun dialogueTurns(raw: String): List<Pair<String, String>>? {
+            if (raw.isEmpty() || !Regex("[:：「]").containsMatchIn(raw)) return null
+            var t = raw
+            if ('<' in t) t = t.replace(Regex("(?is)<rt[^>]*>.*?</rt>"), "").replace(Regex("(?is)<rp[^>]*>.*?</rp>"), "").replace(Regex("<[^>]+>"), "")
+            t = t.replace(Regex("[①-⑳]\\s*"), "")
+            t = t.replace(Regex("([。！？!?」])\\s*((?:男の人|女の人|男性|女性|男|女|[ABＡＢ])\\s*[:：「])"), "$1\n$2")
+            val turns = mutableListOf<Pair<String, String>>()
+            var labeled = 0
+            for (line in t.split(Regex("\r?\n+"))) {
+                val m = LABEL.find(line) ?: QUOTED.find(line)
+                if (m != null && m.groupValues[1] !in NOT_SPEAKERS) { turns += m.groupValues[1] to m.groupValues[2].trim(); labeled++ }
+                else if (turns.isNotEmpty() && turns.last().first.isNotEmpty() && line.isNotBlank()) turns[turns.lastIndex] = turns.last().let { it.first to it.second + " " + line.trim() }
+                else if (line.isNotBlank()) turns += "" to line.trim()
+            }
+            val spoken = turns.filter { it.second.isNotEmpty() }
+            if (labeled < 2 || spoken.filter { it.first.isNotEmpty() }.map { it.first }.toSet().size < 2) return null
+            return spoken
+        }
+
+        /** web assignDialogueVoices: true = male voice; two people speaking in turn always get different voices. */
+        fun dialogueVoices(speakers: List<String>): List<Boolean> {
+            val by = HashMap<String, Boolean>()
+            var prev = ""
+            return speakers.map { sp ->
+                by.getOrPut(sp) {
+                    val prevMale = if (prev.isNotEmpty()) by[prev] else null
+                    var male = when (sp) { in MALE -> true; in FEMALE -> false; else -> prevMale == false }
+                    if (prevMale != null && male == prevMale) male = !prevMale
+                    male
+                }.also { prev = sp }
+            }
+        }
         /** Port of the web's cleanJapaneseTextForSpeech (utils/ttsStatic.ts). */
         fun cleanForSpeech(text: String): String {
             var s = text

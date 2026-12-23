@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -144,17 +148,18 @@ fun AccountScreen(modifier: Modifier) {
                 }
             }
             Label("Mục tiêu")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // web grid-cols-6 lets "Công sở" wrap to two lines; equal height keeps the row even.
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TARGETS.forEach { t ->
                     val on = target == t
                     Text(if (t == "BIZ") "Công sở" else t, color = if (on) Poko.onBrand else Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center,
-                        maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).then(if (on) Modifier.shadow(3.dp, RoundedCornerShape(12.dp)) else Modifier)
+                        lineHeight = 14.sp, maxLines = 2, modifier = Modifier.weight(1f).fillMaxHeight().then(if (on) Modifier.shadow(3.dp, RoundedCornerShape(12.dp)) else Modifier)
                             .clip(RoundedCornerShape(12.dp)).background(if (on) Poko.brand else Poko.card).then(if (on) Modifier else Modifier.border(1.dp, Poko.line, RoundedCornerShape(12.dp)))
                             .clickable(role = Role.RadioButton) {
                                 // Web's targetPatch: Công sở is a study track, the others a JLPT level.
                                 if (t == "BIZ") profile.setField("studyTrack", JsonPrimitive("business"))
                                 else { profile.setField("targetLevel", JsonPrimitive(t)); profile.setField("studyTrack", JsonPrimitive("jlpt")) }
-                            }.semantics { selected = on }.padding(vertical = 8.dp))
+                            }.semantics { selected = on }.padding(vertical = 8.dp).wrapContentHeight())
                 }
             }
             // web profile modal: quick stats recap

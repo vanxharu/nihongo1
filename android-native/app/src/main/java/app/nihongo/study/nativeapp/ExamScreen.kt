@@ -55,6 +55,8 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
@@ -238,7 +240,8 @@ fun ExamScreen(modifier: Modifier) {
                         decorationBox = { inner -> Box { if (query.isEmpty()) Text("Tìm đề theo tên, năm, kỳ thi…", fontSize = 14.sp, color = Poko.muted); inner() } })
                     if (query.isNotEmpty()) Text("✕", color = Poko.muted, modifier = Modifier.clip(CircleShape).clickable { query = "" }.semantics { contentDescription = "Xóa tìm kiếm" }.padding(6.dp))
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Trình độ" }) {
+                val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+                LazyRow(state = rowState, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fadeEdges(rowState, Poko.cream).semantics { contentDescription = "Trình độ" }) {
                     items(listOf("ALL", "N5", "N4", "N3", "N2", "N1")) { l -> StudyChip(if (l == "ALL") "Mọi cấp" else l, level == l) { level = l } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Loại đề" }) {
@@ -518,11 +521,12 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
     if (cardsOpen) ExamCardsDialog(remember(exam) { examCards(exam.questions) }) { cardsOpen = false }
     Column(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().background(Poko.card).padding(12.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("←", fontSize = 18.sp, color = Poko.ink, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = exit).a11y("Thoát bài thi về trang danh sách").padding(8.dp, 4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("←", fontSize = 18.sp, color = Poko.ink, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = exit).a11y("Thoát bài thi về trang danh sách").padding(6.dp, 4.dp))
                 if (timed && !submitted) TimerPill(left)
                 // Small phone or large system font: the controls scroll sideways instead of falling off the edge.
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
+                // hidden chips sit to the left: the fade hints the bar scrolls instead of looking cut.
+                Row(Modifier.weight(1f).fadingHorizontalScroll(rememberScrollState(), Poko.card, reverse = true), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically) {
                 if (timed && !submitted) BarChip("Hiện đáp án", instant) { instant = !instant; uiPrefs.edit().putBoolean("instant", instant).apply() }
                 BarChip("Từ khóa", keywords, Color(0xFFF59E0B)) { keywords = !keywords }

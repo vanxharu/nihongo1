@@ -116,7 +116,8 @@ fun ReadingScreen(modifier: Modifier) {
         item {
             // Web .reading-library-tools on phones: underlined tabs, then the bare search, over one bottom rule.
             Column(Modifier.drawBehind { drawLine(Poko.line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }) {
-                LazyRow(modifier = Modifier.semantics { contentDescription = "Danh mục bài đọc" }) {
+                val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+                LazyRow(state = rowState, modifier = Modifier.fadeEdges(rowState, Poko.cream).semantics { contentDescription = "Danh mục bài đọc" }) {
                     items(listOf("library" to "Thư viện", "mine" to "Bài của bạn") + listOf("N5", "N4", "N3", "N2", "N1").map { it to it }) { (k, label) ->
                         val on = tab == k
                         Text(label, color = if (on) Poko.brand else Poko.muted, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,

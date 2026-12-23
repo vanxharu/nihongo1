@@ -204,7 +204,7 @@ internal fun NotebookManager(words: List<JsonObject>, modifier: Modifier) {
                             levels.forEach { (id, t) -> androidx.compose.material3.DropdownMenuItem({ Text(t, color = Poko.ink, fontSize = 14.sp) }, { level = id; pick = false }) }
                         }
                     }
-                    WebTabs(status, listOf("all" to "Tất cả", "learning" to "Đang học", "mastered" to "Đã thuộc"), Modifier.horizontalScroll(rememberScrollState())) { status = it }
+                    WebTabs(status, listOf("all" to "Tất cả", "learning" to "Đang học", "mastered" to "Đã thuộc"), Modifier.fadingHorizontalScroll(rememberScrollState(), Poko.cream)) { status = it }
                 }
                 if (filtered.isEmpty()) {
                     val filteredOut = query.isNotEmpty() || status != "all" || level != "all"

@@ -21,6 +21,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
@@ -54,10 +58,10 @@ fun WebChip(on: Boolean, label: String, onClick: () -> Unit) =
 /** The site's textarea / input: line border, primary border when focused, muted placeholder. */
 @Composable
 fun WebField(value: String, onValue: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, minLines: Int = 1, fontSize: Int = 16,
-             ja: Boolean = false, enabled: Boolean = true, password: Boolean = false, number: Boolean = false) {
+             ja: Boolean = false, enabled: Boolean = true, password: Boolean = false, number: Boolean = false, maxLines: Int = if (minLines == 1) 1 else Int.MAX_VALUE) {
     val focus = remember { MutableInteractionSource() }
     val focused by focus.collectIsFocusedAsState()
-    BasicTextField(value, onValue, enabled = enabled, singleLine = minLines == 1, minLines = minLines, interactionSource = focus,
+    BasicTextField(value, onValue, enabled = enabled, singleLine = maxLines == 1, minLines = minLines, maxLines = maxLines, interactionSource = focus,
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = when { number -> androidx.compose.ui.text.input.KeyboardType.Number
             password -> androidx.compose.ui.text.input.KeyboardType.Password; else -> androidx.compose.ui.text.input.KeyboardType.Text }),
         visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
@@ -133,3 +137,23 @@ fun WebEmpty(title: String, description: String, action: String? = null, modifie
             .shadow(1.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(Poko.card).clickable(role = Role.Button, onClick = onAction).padding(16.dp, 8.dp))
     }
 
+
+/** A row that scrolls sideways when it doesn't fit, with a fade on each side that still hides chips, so they read as "more" and not as cut off. */
+fun Modifier.fadingHorizontalScroll(state: ScrollState, edge: Color, reverse: Boolean = false): Modifier = drawWithContent {
+    drawContent()
+    val w = 20.dp.toPx()
+    val hiddenStart = if (reverse) state.value < state.maxValue else state.value > 0
+    val hiddenEnd = if (reverse) state.value > 0 else state.value < state.maxValue
+    if (hiddenStart) drawRect(Brush.horizontalGradient(listOf(edge, edge.copy(alpha = 0f)), endX = w), size = size.copy(width = w))
+    if (hiddenEnd) drawRect(Brush.horizontalGradient(listOf(edge.copy(alpha = 0f), edge), startX = size.width - w, endX = size.width),
+        topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f), size = size.copy(width = w))
+}.horizontalScroll(state, reverseScrolling = reverse)
+
+/** Same fade for a LazyRow. */
+fun Modifier.fadeEdges(state: androidx.compose.foundation.lazy.LazyListState, edge: Color): Modifier = drawWithContent {
+    drawContent()
+    val w = 20.dp.toPx()
+    if (state.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(edge, edge.copy(alpha = 0f)), endX = w), size = size.copy(width = w))
+    if (state.canScrollForward) drawRect(Brush.horizontalGradient(listOf(edge.copy(alpha = 0f), edge), startX = size.width - w, endX = size.width),
+        topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f), size = size.copy(width = w))
+}

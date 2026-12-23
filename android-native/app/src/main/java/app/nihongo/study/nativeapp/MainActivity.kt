@@ -1,7 +1,9 @@
 package app.nihongo.study.nativeapp
 
 import android.content.Intent
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.net.Uri
+import kotlinx.coroutines.launch
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -106,6 +108,15 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     val api = remember { Api(context.applicationContext, session) }
     val profile = remember { Profile(context.applicationContext, api).also { it.refresh() } }
     DisposableEffect(Unit) { onDispose { speech.close(); profile.close() } }
+    val missScope = androidx.compose.runtime.rememberCoroutineScope()
+    DisposableEffect(speech, api) {
+        // web reportVoiceMiss: the server queues sentences that still need a pre-made voice (signed-in users only; failures are ignored).
+        speech.onVoiceMiss = { text, g, both ->
+            missScope.launch { runCatching { api.post("/api/voice/miss", kotlinx.serialization.json.buildJsonObject {
+                put("text", kotlinx.serialization.json.JsonPrimitive(text)); put("g", kotlinx.serialization.json.JsonPrimitive(g)); put("both", kotlinx.serialization.json.JsonPrimitive(both)) }.toString()) } }
+        }
+        onDispose { speech.onVoiceMiss = null }
+    }
     // Web html[data-accent]: the equipped "Màu giao diện" recolors the app.
     profile.user["equipped"].obj()?.str("accent")?.ifEmpty { null }.let { if (Poko.accentId != it) Poko.accentId = it }
     val open: (String) -> Unit = { section = it }
@@ -125,8 +136,18 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     // web MaintenanceGate: during maintenance learners see only Poko's maintenance screen; an admin keeps the app.
     val (maint, maintNow, reloadMaint) = rememberMaintenance()
     val admin = profile.user.str("role") == "admin"
+    // Scrolling down tucks the admin chat bubble aside, scrolling up shows it again.
+    val chatTucked = remember { mutableStateOf(false) }
+    val chatTuck = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (consumed.y < -1f) chatTucked.value = true else if (consumed.y > 1f) chatTucked.value = false
+            return androidx.compose.ui.geometry.Offset.Zero
+        } } }
+    // A new page starts with the bubble in view, even if it can't scroll.
+    androidx.compose.runtime.LaunchedEffect(section, tab) { chatTucked.value = false }
     if (maint != null && Maint.state(maint, maintNow) == "active" && !admin && profile.user.str("uid").isNotEmpty()) { MaintenanceScreen(maint, maintNow, reloadMaint); return@Box }
     Scaffold(
+        modifier = Modifier.nestedScroll(chatTuck),
         bottomBar = {
             NavigationBar(containerColor = Poko.card) {
                 Tab.entries.forEach { t ->
@@ -168,7 +189,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     if (maint != null && ((Maint.state(maint, maintNow) == "active" && admin) || (Maint.state(maint, maintNow) == "scheduled" && maint.startsAt - maintNow < 86_400_000L)))
         MaintenanceStrip(maint, maintNow, admin) { section = "admin" }
     ActivityToasts(hidden = section == "admin")
-    SupportChat(hidden = section == "admin", page = section?.let { "/$it" } ?: "/${tab.name.lowercase()}")
+    SupportChat(hidden = section == "admin", page = section?.let { "/$it" } ?: "/${tab.name.lowercase()}", tucked = chatTucked.value)
     RewardOverlay()
     GiftPopup(hidden = section == "admin")
     AnnouncementPopup(hidden = section == "admin") { id -> tab = Tab.Home; section = null; announcementFocus.value = id to "" }

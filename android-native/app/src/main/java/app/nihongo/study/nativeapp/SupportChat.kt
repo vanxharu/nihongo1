@@ -1,6 +1,8 @@
 package app.nihongo.study.nativeapp
 
 import androidx.compose.foundation.background
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -60,7 +62,7 @@ private val SupAdmin get() = Poko.card
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BoxScope.SupportChat(hidden: Boolean, page: String) {
+fun BoxScope.SupportChat(hidden: Boolean, page: String, tucked: Boolean = false) {
     val api = LocalApi.current
     val uid = LocalProfile.current.user.str("uid")
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -159,7 +161,9 @@ fun BoxScope.SupportChat(hidden: Boolean, page: String) {
     }
     // Android: with the keyboard up the round button would sit on a screen's send button, so it steps aside.
     if (WindowInsets.isImeVisible) return
-    Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 92.dp)) {
+    // Android (Văn: the bubble covered "Đặt lại tiến độ"): while the page scrolls down it slides mostly off the edge; scrolling up brings it back.
+    val shift by androidx.compose.animation.core.animateDpAsState(if (tucked && !open) 44.dp else 0.dp, label = "chatTuck")
+    Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 92.dp).offset(x = shift)) {
         Box(Modifier.size(48.dp).clip(CircleShape).background(SupPrimary).clickable { open = !open }
             .a11y(if (open) "Đóng chat với admin" else "Chat với admin" + if (unread > 0) " ($unread tin mới)" else ""), Alignment.Center) {
             Text(if (open) "✕" else "💬", color = Poko.onBrand, fontSize = 18.sp)

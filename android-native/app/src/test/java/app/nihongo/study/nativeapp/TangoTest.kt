@@ -53,7 +53,7 @@ class TangoTest {
 
     @Test fun flashcardDeck() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "flashcard") } }
     @Test fun flashcardPitch() = paparazzi.snapshot {
-        App { val c = LocalContext.current; val s = settings(c, "flashcard").apply { pitch = true }
+        App { val c = LocalContext.current; Pitch.load(c); val s = settings(c, "flashcard").apply { pitch = true }
             Flashcard(words.first { it.word == "最近" || it.reading == "さいきん" }, s, Speech(c), {}, {}, startFlipped = true) {} }
     }
     @Test fun flashcardExample() = paparazzi.snapshot {

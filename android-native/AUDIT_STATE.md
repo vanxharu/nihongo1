@@ -1,5 +1,24 @@
 # AUDIT_STATE
 
+## Đợt 4 (23/12, chiều tối, nối tiếp đợt 3)
+- Từ 17:00 đến khoảng 19:25 (giờ Việt Nam). Nhánh android/improve-4, tách từ đầu nhánh improve-3; sau khi Văn chọn "Gộp luôn" (PR 210 gộp lúc 17:14, f6de35d7) đã dời lên main.
+- Bản .04 trên main đã dựng và mời cập nhật (bước "Offer the update to installed apps" đạt).
+- Nhật ký đợt 4:
+  - 28ecc2fa Dịch câu: ba ô số liệu cao bằng nhau, chữ đơn vị nhỏ hơn, không cắt trên máy hẹp.
+  - 43f7bf7b, eb924aa1 Nút chat với admin lùi vào mép khi cuộn xuống, hiện lại khi cuộn lên hoặc sang trang khác. Khác web: web không có nút nổi che cuối trang. Chưa thử cuộn trên máy thật (Paparazzi không cuộn được).
+  - 7051af6b, c71f1106, 476da6eb Chữ Nhật có furigana: canh theo chân chữ; 。、 kana nhỏ không đứng đầu dòng; ngoặc mở dính chữ sau; chỗ trống ( ) không tách dòng (CellsTest).
+  - a0e3345c Ô nhập Kaiwa, Trợ lý kính ngữ giãn tới 4 dòng.
+  - 0fa93088, 50a539f9 Trò chơi, Sách của tôi: chip/nút/thẻ kiểu chung.
+  - de0b621d, b9791e3e Thanh bài thi: cỡ nút như web bản di động (10px, px-1.5) nên vừa điện thoại; chữ lớn thì mờ mép trái thay vì cắt nút.
+  - 7b80605a Hồ sơ: ô mục tiêu "Công sở" xuống dòng như lưới 6 cột của web khi chữ lớn.
+  - b5b1abd7 Bảng cao độ (85 KB) đọc ngoài luồng giao diện.
+  - b9b07301, 19e75b0c, 0ad93295 Hàng chip cuộn ngang mờ dần ở mép (Modifier.fadingHorizontalScroll / fadeEdges trong WebUi.kt). Khác web: web cắt thẳng; Android thêm gợi ý còn nội dung.
+  - 0abf708f Hộp gõ DAT LAI nhận cả "đặt lại" có dấu, chữ thường (ConfirmTest).
+  - df681f7f, 6a926710 Ô bình luận Bảng tin như web (hộp --ui-soft bo tròn, ➤ đỏ bên trong); hết ô Material ở Bảng tin.
+  - 0d7afdad Hội thoại đọc hai giọng như web speakJapanese (parseDialogueTurns / assignDialogueVoices, DialogueTest).
+  - e17b11e2 Câu chưa có giọng tạo sẵn báo /api/voice/miss một lần mỗi phiên như web.
+  - Đã xem lại, không sửa: thanh chế độ Từ vựng cắt chữ ("Trắc n…") giống web (truncate), app có thêm tab Danh sách (đã ghi ở WEB_PARITY). Chip nhỏ hơn 48dp như web.
+
 ## Đợt 3 (23/12, chiều)
 - Bắt đầu: 13:32 (giờ Việt Nam) = 06:32 UTC. Kết thúc: 17:32 (giờ Việt Nam) = 10:32 UTC.
 - Văn: "chạy xoay vòng 4 tiếng để cải tiến, fix lỗi app, tuần hoàn". Nhánh android/improve-3 từ main @ 9011c443 (bản 26.12.23.03, đã có cập nhật trong app).

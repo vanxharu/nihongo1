@@ -175,7 +175,8 @@ internal fun ShadowingLibrary(videos: List<JsonObject>, personal: List<JsonObjec
         }
         item {
             Column {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val tabsState = androidx.compose.foundation.lazy.rememberLazyListState()
+                LazyRow(Modifier.fadeEdges(tabsState, Poko.cream), tabsState, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(listOf("home" to "Trang chủ", "personal" to "Video của tôi") + sources.map { it to it }) { (id, label) ->
                         val on = tab == id
                         Column(Modifier.clickable(role = Role.Button) { tab = id }.semantics { contentDescription = "Chủ đề luyện nghe: $label" }) {
@@ -189,7 +190,8 @@ internal fun ShadowingLibrary(videos: List<JsonObject>, personal: List<JsonObjec
             }
         }
         if (tab != "personal" && levels.size > 1) item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Lọc theo cấp độ" }) {
+            val levelsState = androidx.compose.foundation.lazy.rememberLazyListState()
+            LazyRow(state = levelsState, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fadeEdges(levelsState, Poko.cream).semantics { contentDescription = "Lọc theo cấp độ" }) {
                 items(listOf("") + levels) { l ->
                     val on = level == l
                     Text(l.ifEmpty { "Mọi cấp độ" }, color = if (on) Poko.onBrand else Poko.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,

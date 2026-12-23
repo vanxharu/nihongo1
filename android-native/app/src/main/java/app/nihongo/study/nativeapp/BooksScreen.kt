@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
@@ -85,14 +84,13 @@ fun BooksScreen(modifier: Modifier) {
         item {
             Text("Thêm file PDF sách luyện thi (Soumatome N4…). File chỉ nằm trên máy của bạn, không tải lên máy chủ; sách hiển thị nguyên bản của nhà xuất bản.",
                 color = Poko.muted, fontSize = 13.sp)
-            Button({ pick.launch(arrayOf("application/pdf")) }, colors = ButtonDefaults.buttonColors(containerColor = Poko.brand),
-                modifier = Modifier.padding(top = 8.dp)) { Text("+ Thêm PDF") }
+            WebButton("+ Thêm PDF", Modifier.padding(top = 8.dp)) { pick.launch(arrayOf("application/pdf")) }
         }
         if (books.isEmpty()) item { Text("Chưa có sách nào.", color = Poko.muted) }
         items(books, key = { it.first.toString() }) { (uri, name) ->
-            Card(onClick = { open = uri.toString() }) {
+            WebCard(Modifier.clickable { open = uri.toString() }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("📖 $name", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("📖 $name", color = Poko.ink, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     var sure by remember(uri) { mutableStateOf(false) }
                     TextButton({ if (sure) { Books.remove(context, uri); books = Books.all(context) } else sure = true }) {
                         Text(if (sure) "Xoá thật?" else "Xoá", color = Poko.error)
