@@ -1,6 +1,7 @@
 package app.nihongo.study.nativeapp
 
 import android.content.Context
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.widthIn
@@ -599,13 +600,14 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().background(Poko.card).padding(16.dp, 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            WebButton("‹", Modifier.a11y("Câu trước"), ghost = true, enabled = index > 0, fg = ExamAmber) { index-- }
-            WebButton("▦ Bảng câu hỏi ($answered/${qs.size})", Modifier.weight(1f), ghost = true) { palette = true }
+        Row(Modifier.fillMaxWidth().background(Poko.card).padding(16.dp, 10.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val tall = Modifier.fillMaxHeight().heightIn(min = 48.dp)
+            WebButton("‹", tall.a11y("Câu trước"), ghost = true, enabled = index > 0, fg = ExamAmber) { index-- }
+            WebButton("▦ Bảng câu hỏi ($answered/${qs.size})", tall.weight(1f), ghost = true) { palette = true }
             when {
-                index < qs.size - 1 -> WebButton("›", Modifier.a11y("Câu tiếp"), bg = ExamAmber, fg = Color(0xFF0F172A)) { index++ }
-                timed && !submitted -> WebButton("✓ Nộp bài thi", bg = Bad, fg = Color.White) { confirm = true }
-                else -> WebButton("Xong", bg = Poko.ink, fg = Poko.cream) { submit(); index = qs.size }
+                index < qs.size - 1 -> WebButton("›", tall.a11y("Câu tiếp"), bg = ExamAmber, fg = Color(0xFF0F172A)) { index++ }
+                timed && !submitted -> WebButton("✓ Nộp bài thi", tall, bg = Bad, fg = Color.White) { confirm = true }
+                else -> WebButton("Xong", tall, bg = Poko.ink, fg = Poko.cream) { submit(); index = qs.size }
             }
         }
     }

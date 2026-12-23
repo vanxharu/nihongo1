@@ -1,6 +1,7 @@
 package app.nihongo.study.nativeapp
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,11 +35,13 @@ import androidx.compose.ui.unit.sp
 /** The site's plain buttons (tp-btn / tp-ghost and their kin): primary fill, or surface with a line border. */
 @Composable
 fun WebButton(label: String, modifier: Modifier = Modifier, ghost: Boolean = false, enabled: Boolean = true, bg: Color? = null, fg: Color? = null, onClick: () -> Unit) =
-    Text(label, color = fg ?: if (ghost) Poko.ink else Poko.onBrand, fontSize = if (ghost) 13.sp else 14.sp, fontWeight = if (ghost) FontWeight.Bold else FontWeight.ExtraBold,
-        textAlign = TextAlign.Center, maxLines = 2,
-        modifier = modifier.alpha(if (enabled) 1f else 0.5f).clip(RoundedCornerShape(12.dp)).background(bg ?: if (ghost) Poko.card else Poko.brand)
-            .then(if (ghost) Modifier.border(1.dp, Poko.line, RoundedCornerShape(12.dp)) else Modifier)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = if (ghost) 14.dp else 18.dp, vertical = 10.dp))
+    // A box so a button stretched to its row's height keeps the label centred.
+    Box(modifier.alpha(if (enabled) 1f else 0.5f).clip(RoundedCornerShape(12.dp)).background(bg ?: if (ghost) Poko.card else Poko.brand)
+        .then(if (ghost) Modifier.border(1.dp, Poko.line, RoundedCornerShape(12.dp)) else Modifier)
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = if (ghost) 14.dp else 18.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = fg ?: if (ghost) Poko.ink else Poko.onBrand, fontSize = if (ghost) 13.sp else 14.sp, fontWeight = if (ghost) FontWeight.Bold else FontWeight.ExtraBold,
+            textAlign = TextAlign.Center, maxLines = 2)
+    }
 
 /** The site's pill chips (tp-chip): surface + line border, primary fill when on. */
 @Composable
