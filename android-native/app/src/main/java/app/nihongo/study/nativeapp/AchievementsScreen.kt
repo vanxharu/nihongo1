@@ -76,14 +76,20 @@ private val CATEGORIES = listOf("all" to "Tất cả", "onboarding" to "Hành tr
 fun AchievementsScreen(modifier: Modifier) {
     val items = rememberData(null, "data/achievements.json") { e: JsonElement -> e.arr().mapNotNull { it.obj() } } ?: return
     val profile = LocalProfile.current
-    Achievements(items, achievementMetrics(profile), profile.list("unlockedBadges").mapNotNull { (it as? JsonPrimitive)?.content }.toSet(), modifier) {
-        // Web StudyStats (phone order): Ôn hôm nay, tuần này, lịch sử, từ vựng mỗi ngày.
-        DailyReview()
-        WeekStrip(profile)
-        ProgressSkills(profile)
-        StudyHistory(profile)
-        WordOfDay()
-        StudyRhythm(profile)
+    Achievements(items, achievementMetrics(profile), profile.list("unlockedBadges").mapNotNull { (it as? JsonPrimitive)?.content }.toSet(), modifier)
+}
+
+/** Web StudyStats (phone order): Ôn hôm nay, tuần này, lịch sử, từ vựng mỗi ngày; its own screen since Văn asked to split it from Thành tựu. */
+@Composable
+fun ProgressScreen(modifier: Modifier) {
+    val profile = LocalProfile.current
+    androidx.compose.foundation.lazy.LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { DailyReview() }
+        item { WeekStrip(profile) }
+        item { ProgressSkills(profile) }
+        item { StudyHistory(profile) }
+        item { WordOfDay() }
+        item { StudyRhythm(profile) }
     }
 }
 

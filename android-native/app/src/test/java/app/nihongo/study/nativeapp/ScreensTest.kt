@@ -315,6 +315,9 @@ class ScreensTest {
         paparazzi.snapshot { App { androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) { AccountScreen(Modifier) } } }
     }
 
+    @Test fun password() = paparazzi.snapshot { App { PasswordScreen(Modifier) } }
+    @Test fun resetConfirm() = paparazzi.snapshot { App { ConfirmModal("Xoá tiến độ?", {}, {}, "Đặt lại toàn bộ tiến độ?", "Xác nhận đặt lại", "Hủy bỏ", typeToConfirm = "DAT LAI") } }
+
     @Test fun adminUser() {
         val u = Json.parseToJsonElement("""{"uid":"x","name":"Văn Văn","email":"van@example.com","memberCode":"123456789012","role":"user",
           "xp":1563,"streak":4,"coins":250,"isVip":true,"vipUntil":"2099-01-01T00:00:00.000Z","avatar":"🦊"}""") as JsonObject

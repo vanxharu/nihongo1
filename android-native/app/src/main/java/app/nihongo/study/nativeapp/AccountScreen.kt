@@ -78,10 +78,6 @@ fun AccountScreen(modifier: Modifier) {
     val target = if (u.str("studyTrack") == "business") "BIZ" else u.str("targetLevel").ifEmpty { "N5" }
     var optOut by remember { mutableStateOf((u["emailOptOut"] as? JsonPrimitive)?.booleanOrNull == true) }
     var hideName by remember { mutableStateOf((u["hideActivity"] as? JsonPrimitive)?.booleanOrNull == true) }
-    var oldPw by remember { mutableStateOf("") }
-    var newPw by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var sureReset by remember { mutableStateOf(false) }
 
     fun pref(path: String, field: String, value: Boolean, undo: () -> Unit) = scope.launch {
         runCatching { api.post(path, JsonObject(mapOf(field to JsonPrimitive(value))).toString()) }.onFailure { undo(); toast(it.message ?: "Không lưu được.") }
@@ -179,7 +175,32 @@ fun AccountScreen(modifier: Modifier) {
             Toggle("Hiện tên tôi trong thông báo", "Khi bạn mua VIP hoặc lên cấp", !hideName) { on -> hideName = !on; pref("/api/user/activity-prefs", "hide", !on) { hideName = on } }
             TextButton({ context.startActivity(android.content.Intent(context, SettingsActivity::class.java)) }) { Text("Widget và nhắc từ vựng mỗi ngày") }
         }
-        if (u.str("email").isNotEmpty()) Section("Đổi mật khẩu") {
+    }
+}
+
+@Composable
+private fun Toggle(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically,
+    modifier = Modifier.padding(vertical = 4.dp)) {
+    Column(Modifier.weight(1f)) {
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(sub, color = Poko.muted, fontSize = 12.sp)
+    }
+    Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Poko.brand))
+}
+
+/** Đổi mật khẩu on its own screen (Văn, 2026-12-23), opened from Cá nhân › Mật khẩu. */
+@Composable
+fun PasswordScreen(modifier: Modifier) {
+    val api = LocalApi.current
+    val u = LocalProfile.current.user
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val toast = { m: String -> Toast.makeText(context, m, Toast.LENGTH_LONG).show() }
+    var oldPw by remember { mutableStateOf("") }
+    var newPw by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Section("Đổi mật khẩu") {
             WebField(oldPw, { oldPw = it }, "Mật khẩu hiện tại", fontSize = 14, password = true)
             WebField(newPw, { newPw = it }, "Mật khẩu mới (ít nhất 6 ký tự)", Modifier.padding(top = 6.dp), fontSize = 14, password = true)
             WebButton(if (busy) "Đang đổi…" else "Đổi mật khẩu", Modifier.padding(top = 8.dp), enabled = !busy && oldPw.isNotEmpty() && newPw.isNotEmpty()) {
@@ -192,21 +213,5 @@ fun AccountScreen(modifier: Modifier) {
                 }
             }
         }
-        Section("Đặt lại tiến độ") {
-            Text("Xoá EXP, Yên, ngày học và trạng thái từ vựng / ngữ pháp / kanji / bài thi. Tên, ảnh và mục tiêu giữ nguyên.", color = Poko.muted, fontSize = 13.sp)
-            TextButton({ sureReset = true }) { Text("Đặt lại toàn bộ tiến độ", color = Poko.error) }
-        }
     }
-    if (sureReset) ConfirmModal("EXP, trạng thái từ vựng, ngữ pháp, kanji và lịch sử bài thi sẽ bị xóa. Nếu bạn đã đăng nhập, những ngày đã học (chuỗi ngày) vẫn được giữ trên tài khoản. Bạn có chắc chắn muốn tiếp tục?",
-        { resetProgress(profile); toast("Đã đặt lại tiến độ") }, { sureReset = false }, "Đặt lại toàn bộ tiến độ?", "Xác nhận đặt lại", "Hủy bỏ")
-}
-
-@Composable
-private fun Toggle(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically,
-    modifier = Modifier.padding(vertical = 4.dp)) {
-    Column(Modifier.weight(1f)) {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text(sub, color = Poko.muted, fontSize = 12.sp)
-    }
-    Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Poko.brand))
 }
