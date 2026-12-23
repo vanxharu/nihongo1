@@ -11,6 +11,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -105,5 +113,15 @@ fun PokoTheme(content: @Composable () -> Unit) {
     }
     MaterialTheme(colorScheme = scheme, typography = Typography().withFont(Jakarta)) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Poko.ink, content = content)
+    }
+}
+
+/** The web's hand-made switch (Tailwind track + white knob), drawn only: the row around it owns the toggle and its label. */
+@Composable
+fun WebSwitch(on: Boolean, track: Color, off: Color = Poko.line, width: androidx.compose.ui.unit.Dp = 36.dp, height: androidx.compose.ui.unit.Dp = 20.dp) {
+    val knob = height - 4.dp
+    val x by androidx.compose.animation.core.animateDpAsState(if (on) width - knob - 4.dp else 0.dp, label = "switch")
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(width, height).clip(CircleShape).background(if (on) track else off).padding(2.dp)) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.offset(x = x).size(knob).shadow(1.dp, CircleShape).clip(CircleShape).background(Color.White))
     }
 }

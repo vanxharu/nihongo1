@@ -9,6 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,8 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,11 +53,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -185,7 +185,6 @@ fun ExamScreen(modifier: Modifier) {
         if (!srsOn) null else runCatching { Json.parseToJsonElement(examPrefs.getString("srs", "{}")!!).obj() }.getOrNull()
             ?.let { ExamSrs.due(it, all, profile.user.str("targetLevel").ifEmpty { "N4" }) }
     }
-    val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = StudyAccent.copy(alpha = 0.12f), selectedLabelColor = Poko.accent)
     val line = Poko.line
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -198,9 +197,8 @@ fun ExamScreen(modifier: Modifier) {
                     .clickable { srsOn = !srsOn; examPrefs.edit().putBoolean("srsAuto", srsOn).apply() }
                     .semantics { contentDescription = if (srsOn) "SRS tự động đang bật: tự ôn từ đến hạn" else "SRS tự động đang tắt" }
                     .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("🔁 SRS ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (srsOn) Poko.accent else Poko.muted)
-                    androidx.compose.material3.Switch(srsOn, null, Modifier.height(24.dp),
-                        colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Poko.accent))
+                    Text("🔁 SRS ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (srsOn) Poko.accent else Poko.muted, modifier = Modifier.padding(end = 4.dp))
+                    WebSwitch(srsOn, Poko.accent, Poko.soft, height = 24.dp)
                 }
                 TextButton({ showHistory = true }) { Text("🕘 Lịch sử", fontSize = 12.sp) }
             }
@@ -217,21 +215,29 @@ fun ExamScreen(modifier: Modifier) {
             }
             FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Luyện theo:", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterVertically))
-                SECTION_SHORT.forEach { (k, label) -> FilterChip(mode == k, { mode = k }, { Text(label, fontSize = 12.sp) }, colors = chip) }
+                SECTION_SHORT.forEach { (k, label) -> StudyChip(label, mode == k, skill = true) { mode = k } }
             }
         }
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Poko.card).border(1.dp, line, RoundedCornerShape(20.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Tìm đề theo tên, năm, kỳ thi…") }, shape = RoundedCornerShape(14.dp),
-                    leadingIcon = { Text("🔍") }, trailingIcon = { if (query.isNotEmpty()) TextButton({ query = "" }) { Text("✕", modifier = Modifier.semantics { contentDescription = "Xóa tìm kiếm" }) } },
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Tìm đề thi" })
+                // web .study-search: canvas field, 46dp, radius 14, line border (accent while typing).
+                var focused by remember { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(14.dp)).background(Poko.cream)
+                    .border(1.dp, if (focused) StudyAccent else line, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🔍", fontSize = 14.sp, color = Poko.muted, modifier = Modifier.padding(end = 10.dp))
+                    androidx.compose.foundation.text.BasicTextField(query, { query = it.take(100) }, singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = Poko.ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(Poko.ink),
+                        modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Tìm đề thi" },
+                        decorationBox = { inner -> Box { if (query.isEmpty()) Text("Tìm đề theo tên, năm, kỳ thi…", fontSize = 14.sp, color = Poko.muted); inner() } })
+                    if (query.isNotEmpty()) Text("✕", color = Poko.muted, modifier = Modifier.clip(CircleShape).clickable { query = "" }.semantics { contentDescription = "Xóa tìm kiếm" }.padding(6.dp))
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Trình độ" }) {
-                    items(listOf("ALL", "N5", "N4", "N3", "N2", "N1")) { l -> FilterChip(level == l, { level = l }, { Text(if (l == "ALL") "Mọi cấp" else l) }, colors = chip) }
+                    items(listOf("ALL", "N5", "N4", "N3", "N2", "N1")) { l -> StudyChip(if (l == "ALL") "Mọi cấp" else l, level == l) { level = l } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics { contentDescription = "Loại đề" }) {
                     listOf("ALL" to "Tất cả", "official_past" to "Đề có sẵn", "mock_daily" to "Thi thử").forEach { (k, label) ->
-                        FilterChip(category == k, { category = k }, { Text(label) }, colors = chip)
+                        StudyChip(label, category == k) { category = k }
                     }
                 }
             }
@@ -739,3 +745,11 @@ internal fun Results(exam: Exam, qs: List<ExamQ>, answers: Map<String, Int>, mod
         }
     }
 }
+
+/** web studyExperience.css .study-exam .study-chip-row / .study-skill-strip buttons: pill, ink when pressed. */
+@Composable
+private fun StudyChip(label: String, on: Boolean, skill: Boolean = false, onClick: () -> Unit) = Text(label,
+    color = if (on) Poko.cream else if (skill) Poko.ink else Poko.muted, fontSize = 12.sp, fontWeight = if (skill) FontWeight.Normal else FontWeight.SemiBold,
+    modifier = Modifier.heightIn(min = if (skill) 34.dp else 28.dp).clip(RoundedCornerShape(20.dp)).background(if (on) Poko.ink else if (skill) Poko.card else Color.Transparent)
+        .border(1.dp, if (on) Poko.ink else Poko.line, RoundedCornerShape(20.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .semantics { selected = on }.wrapContentHeight().padding(horizontal = 12.dp, vertical = 4.dp))

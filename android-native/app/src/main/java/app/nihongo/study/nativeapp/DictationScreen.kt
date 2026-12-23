@@ -380,9 +380,7 @@ internal fun DictationLesson(lesson: DLesson, modifier: Modifier, onDone: (Int, 
                     if (n == 0) tapToPlay = v else autoNext = v
                     prefs(context).edit().putBoolean(if (n == 0) "tapToPlay" else "autoNext", v).apply()
                 }) {
-                    Box(Modifier.size(36.dp, 20.dp).clip(CircleShape).background(if (on) Poko.brand else Poko.line).padding(2.dp), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
-                        Box(Modifier.size(16.dp).clip(CircleShape).background(Color.White))
-                    }
+                    WebSwitch(on, Poko.brand)
                     Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Poko.ink, modifier = Modifier.padding(start = 8.dp))
                 }
             }
