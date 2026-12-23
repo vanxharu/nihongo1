@@ -312,12 +312,13 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
     var undo by remember { mutableStateOf<JsonObject?>(null) }
     androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxWidth(0.95f).fillMaxSize(0.9f).clip(RoundedCornerShape(16.dp)).background(Poko.card).semantics { contentDescription = "Lịch sử bài thi" }) {
-            Row(Modifier.fillMaxWidth().background(Color(0xFF0F172A)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Web header bg-slate-900 text-amber-50, as the site theme repaints it (soft, accent).
+            Row(Modifier.fillMaxWidth().background(Poko.soft).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("🕘 Lịch Sử Làm Bài & Các Phiên Bản Lưu", color = Color(0xFFFFFBEB), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text("Tự động lưu theo ngày • Mở xem lại bất kỳ lúc nào", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    Text("🕘 Lịch Sử Làm Bài & Các Phiên Bản Lưu", color = Poko.accent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Tự động lưu theo ngày • Mở xem lại bất kỳ lúc nào", color = Poko.muted, fontSize = 12.sp)
                 }
-                TextButton(onClose) { Text("✕", color = Color.White, modifier = Modifier.semantics { contentDescription = "Đóng" }) }
+                TextButton(onClose) { Text("✕", color = Poko.muted, modifier = Modifier.semantics { contentDescription = "Đóng" }) }
             }
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (list.isEmpty()) item {
@@ -342,11 +343,11 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Poko.line, RoundedCornerShape(14.dp)).padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(rec.str("level"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF78350F),
-                                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFFEF3C7)).padding(horizontal = 8.dp, vertical = 2.dp))
+                                Text(rec.str("level"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.accent,
+                                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.accent, 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp))
                                 Spacer(Modifier.weight(1f))
                                 Text(when { paper -> "✓ ĐÃ CHẤM"; passed -> "✓ ĐỖ (合格)"; else -> "! CHƯA ĐỖ" }, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                    color = when { paper -> Color(0xFF334155); passed -> Color(0xFF065F46); else -> Color(0xFF9F1239) })
+                                    color = when { paper -> Poko.ink; passed -> Poko.success; else -> Poko.error })
                             }
                             Text(rec.str("examTitle"), fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2)
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Poko.cream).padding(8.dp)) {
@@ -354,13 +355,13 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
                                     "Tỷ lệ đúng" to "${rec.int("percentage")}%", "Thời gian" to "🕒 ${secs / 60}p${secs % 60}s").forEach { (k, v) ->
                                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(k, fontSize = 11.sp, color = Poko.muted)
-                                        Text(v, fontWeight = FontWeight.Bold, color = if (k == "Tỷ lệ đúng") (if (passed) Color(0xFF047857) else Color(0xFFBE123C)) else Poko.ink)
+                                        Text(v, fontWeight = FontWeight.Bold, color = if (k == "Tỷ lệ đúng") (if (passed) Poko.success else Poko.error) else Poko.ink)
                                     }
                                 }
                             }
                             Text("🕒 Lưu lúc: ${rec.str("formattedDate")}", fontSize = 12.sp, color = Poko.muted)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button({ onOpen(rec) }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A))) {
+                                Button({ onOpen(rec) }, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Poko.soft, contentColor = Poko.ink)) {
                                     Text(if (paper) "👁 Xem bài trên đề gốc" else "👁 Mở xem lại", fontSize = 12.sp)
                                 }
                                 OutlinedButton({ ExamHistory.delete(context, rec.str("id")); list = ExamHistory.read(context); undo = rec }) {
@@ -373,14 +374,14 @@ private fun ExamHistoryDialog(onClose: () -> Unit, onOpen: (JsonObject) -> Unit)
             }
             undo?.let { rec ->
                 Row(Modifier.fillMaxWidth().background(Poko.ink).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Đã xóa bản lưu bài thi", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("Đã xóa bản lưu bài thi", color = Poko.cream, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     TextButton({ ExamHistory.restore(context, rec); list = ExamHistory.read(context); undo = null }) { Text("Hoàn tác", color = StudyAccent) }
                 }
             }
             Row(Modifier.fillMaxWidth().background(Poko.cream).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Tổng số phiên bản đã lưu: ", fontSize = 12.sp, color = Poko.muted)
                 Text("${list.size}", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Button(onClose, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))) { Text("Đóng", fontWeight = FontWeight.Bold) }
+                Button(onClose, colors = ButtonDefaults.buttonColors(containerColor = Poko.soft, contentColor = Poko.ink)) { Text("Đóng", fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -648,11 +649,12 @@ private fun AudioBar(q: ExamQ) {
     var rate by rememberSaveable { mutableStateOf(1f) }
     fun stop() { player?.release(); player = null; if (playing && q.audioUrl == null) speech.say(""); playing = false }
     DisposableEffect(q.id) { onDispose { player?.release() } }
-    Column(Modifier.fillMaxWidth().background(Color(0xFF1F2639), RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Web bg-[#1F2639] / #121724 / text #A6B2C8 / text-slate-950 as the site theme repaints them: surface, muted, ink (amber and red buttons keep their colour).
+    Column(Modifier.fillMaxWidth().background(Poko.card, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("PHẦN THI NGHE HIỂU (CHOUKAI)", color = ExamAmber, fontWeight = FontWeight.Black, fontSize = 11.sp)
-                Text(if (playing) "Đang phát âm thanh đề thi..." else "Nhấn nút phát bên dưới để nghe", color = Color(0xFFA6B2C8), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text("PHẦN THI NGHE HIỂU (CHOUKAI)", color = Poko.accent, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                Text(if (playing) "Đang phát âm thanh đề thi..." else "Nhấn nút phát bên dưới để nghe", color = Poko.muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -671,13 +673,13 @@ private fun AudioBar(q: ExamQ) {
                         prepareAsync(); playing = true
                     }
                 }
-            }, colors = ButtonDefaults.buttonColors(containerColor = if (playing) Bad else ExamAmber, contentColor = if (playing) Color.White else Color(0xFF0F172A)),
+            }, colors = ButtonDefaults.buttonColors(containerColor = if (playing) Bad else ExamAmber, contentColor = Poko.ink),
                 modifier = Modifier.height(44.dp)) { Text(if (playing) "■ Dừng phát" else "▶ Phát bài nghe", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
             Spacer(Modifier.weight(1f))
-            Row(Modifier.background(Color(0xFF121724), RoundedCornerShape(8.dp)).padding(6.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Tốc độ:", color = Color(0xFFA6B2C8), fontSize = 10.sp)
+            Row(Modifier.background(Poko.card, RoundedCornerShape(8.dp)).border(1.dp, Poko.line, RoundedCornerShape(8.dp)).padding(6.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Tốc độ:", color = Poko.muted, fontSize = 10.sp)
                 listOf(0.8f, 1f, 1.2f).forEach { r ->
-                    Text("${if (r == 1f) "1.0" else r.toString()}x", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (rate == r) Color(0xFF0F172A) else Color(0xFFA6B2C8),
+                    Text("${if (r == 1f) "1.0" else r.toString()}x", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (rate == r) Poko.ink else Poko.muted,
                         modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(4.dp)).background(if (rate == r) ExamAmber else Color.Transparent)
                             .clickable { rate = r; player?.let { p -> runCatching { if (p.isPlaying) p.playbackParams = p.playbackParams.setSpeed(r) } } }.padding(5.dp, 2.dp))
                 }
