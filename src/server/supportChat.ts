@@ -3,6 +3,7 @@ import type { Express, Request, Response } from 'express';
 import { firebaseDb } from './firebaseStore';
 import { requireAuth, requireAdmin, verifiedToken } from '../middleware/auth';
 import { tooFast } from './rateLimit';
+import { ensureWebhook } from './topupTelegram';
 import { telegramApi, telegramChatIds, telegramConfigured, sendTelegram, userLines, vnNow } from './telegram';
 
 // Chat hỗ trợ: học viên nhắn trong cửa sổ nhỏ trên web → bot Telegram chuyển cho admin.
@@ -120,6 +121,7 @@ export async function handleTelegramUpdate(update: any, deps: TelegramDeps = liv
   return 'delivered';
 }
 
+export const webhookUrl = (req: Request) => `${baseUrl(req)}/api/telegram/webhook`;
 const baseUrl = (req: Request) => {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
   const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
@@ -155,7 +157,9 @@ export function registerSupportChat(app: Express) {
       const at = Date.now();
       const doc = await ref.collection('messages').add({ from: 'user', text, at });
       await ref.set({ uid: u.uid, name: u.name || u.username || '', email: u.email || '', updatedAt: at, lastFrom: 'user', lastText: text.slice(0, 200) }, { merge: true });
-      const sent = await sendTelegram(formatSupportForAdmin(u, text, page));
+      await ensureWebhook(webhookUrl(req), webhookSecret());
+      // force_reply: Telegram tự mở sẵn ô Trả lời vào đúng tin này.
+      const sent = await sendTelegram(formatSupportForAdmin(u, text, page), { reply_markup: { force_reply: true } });
       if (!sent) console.warn('[support] Telegram không nhận tin của', u.uid);
       res.json({ message: { id: doc.id, from: 'user', text, at }, delivered: sent });
     } catch (e) { console.error('[support]', e); res.status(500).json({ error: 'Không gửi được tin nhắn. Vui lòng thử lại.' }); }
@@ -171,13 +175,13 @@ export function registerSupportChat(app: Express) {
   // Admin: xem trạng thái / đăng ký webhook cho đúng tên miền đang mở trang admin.
   app.get('/api/admin/telegram/webhook', requireAuth, requireAdmin, async (req: Request, res: Response) => {
     const j = await telegramApi('getWebhookInfo', {}).catch(() => null);
-    const expected = `${baseUrl(req)}/api/telegram/webhook`;
+    const expected = webhookUrl(req);
     const info = j?.result || {};
     res.set('Cache-Control', 'no-store').json({ ok: !!j?.ok, url: info.url || '', expected, active: !!info.url && info.url === expected, pending: info.pending_update_count || 0, lastError: info.last_error_message || '' });
   });
   app.post('/api/admin/telegram/webhook', requireAuth, requireAdmin, async (req: Request, res: Response) => {
     if (!process.env.TELEGRAM_BOT_TOKEN) return res.json({ success: false, error: 'Chưa có Bot token.' });
-    const url = `${baseUrl(req)}/api/telegram/webhook`;
+    const url = webhookUrl(req);
     if (!/^https:\/\//.test(url)) return res.json({ success: false, error: `Telegram chỉ nhận webhook https (đang là ${url}). Mở trang admin trên tên miền thật rồi bấm lại.` });
     const j = await telegramApi('setWebhook', { url, secret_token: webhookSecret(), allowed_updates: ['message', 'callback_query'], drop_pending_updates: false }).catch((e: any) => ({ ok: false, description: String(e?.message || e) }));
     if (!j?.ok) return res.json({ success: false, error: `Telegram báo lỗi: ${j?.description || 'không trả lời'}` });

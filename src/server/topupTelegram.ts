@@ -76,18 +76,29 @@ export async function handleTopupCallback(cq: any, deps: TopupCallbackDeps): Pro
   return approve ? 'approved' : 'rejected';
 }
 
+/** Tham số setWebhook cần gửi để sửa webhook, null nếu đang ổn. Webhook chạy tốt ở tên miền khác thì giữ nguyên. */
+export function webhookFix(info: any, url: string): { url: string; allowed_updates: string[] } | null {
+  const broken = !info?.url || (info.url !== url && info.last_error_message && info.pending_update_count > 0);
+  if (broken) return url.startsWith('https://') ? { url, allowed_updates: ['message', 'callback_query'] } : null;
+  const allowed: string[] | undefined = info.allowed_updates;
+  if (!allowed || allowed.includes('callback_query')) return null;
+  return { url: info.url, allowed_updates: [...allowed, 'callback_query'] };
+}
+
 let checked = false;
 /**
- * Webhook đăng ký trước đây chỉ nhận "message". Nút bấm cần thêm "callback_query":
- * kiểm một lần mỗi tiến trình, thiếu thì đăng ký lại cùng URL (giữ secret cũ).
+ * Admin trả lời / bấm nút trên Telegram chỉ về được web khi webhook đã đăng ký.
+ * Kiểm một lần mỗi tiến trình; chưa có, hỏng hoặc thiếu "callback_query" thì tự đăng ký. Bản preview không được giành webhook của web thật.
  */
-export async function ensureCallbackUpdates(secret: string) {
-  if (checked) return;
+export async function ensureWebhook(url: string, secret: string) {
+  if (checked || (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production')) return;
   checked = true;
   try {
-    const info = (await telegramApi('getWebhookInfo', {}))?.result;
-    const allowed: string[] | undefined = info?.allowed_updates;
-    if (!info?.url || !allowed || allowed.includes('callback_query')) return;
-    await telegramApi('setWebhook', { url: info.url, secret_token: secret, allowed_updates: [...new Set([...allowed, 'callback_query'])], drop_pending_updates: false });
+    const info = await telegramApi('getWebhookInfo', {});
+    if (!info?.ok) { checked = false; return; }
+    const fix = webhookFix(info.result, url);
+    if (!fix) return;
+    const r = await telegramApi('setWebhook', { ...fix, secret_token: secret, drop_pending_updates: false });
+    if (!r?.ok) { checked = false; console.warn('[telegram-webhook]', r?.description); }
   } catch { checked = false; }
 }
