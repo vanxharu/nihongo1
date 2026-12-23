@@ -5,6 +5,14 @@
 - Văn: "chạy xoay vòng 4 tiếng để cải tiến, fix lỗi app, tuần hoàn". Nhánh android/improve-3 từ main @ 9011c443 (bản 26.12.23.03, đã có cập nhật trong app).
 - Merge vào main = mọi máy đã cài được mời cập nhật, nên cuối đợt chỉ mở PR, merge khi Văn duyệt.
 - Nhật ký đợt 3:
+  - 76810ec4 Test Shadowing trên giả lập CI (ShadowingPlayerTest, chạy trong emulator-smoke của PR).
+  - 7dba409f Đọc hiểu (từ vựng): furigana quanh chỗ trống.
+  - 2b0ab36d, 4cb1f8a7 Lật thẻ theo bố cục web (☆, ‹ ›, thanh ✗ n/tổng ✓, vuốt, mặt Ví dụ đục lỗ, mặt sau có vạch và 🔊).
+  - e51ebc02 Luyện dịch theo trang web; thêm WebButton/WebChip/WebField/WebCard (WebUi.kt).
+  - 575c163e Sổ tay: ô tìm, chọn cấp độ, tab trạng thái, ô trống có Poko như web.
+  - df0eacdb Đọc hiểu bài dài: tab gạch chân, ô tìm trần, tiêu đề hàng, bài làm (hộp đoạn văn, nút radio, thanh Nộp bài).
+  - 55c82d11 Gõ từ làm như web cram: hiện nghĩa, ô từng chữ kana, 💡 Gợi ý (trước đây hiện chữ và hỏi cách đọc).
+  - bdc2ec55 Chia từ theo web: chọn kiểu trả lời, viên thể, thanh tiến độ hồng, NHÓM, động từ ở thể ます (trước đây thể từ điển).
 
 ## Đợt 2 (23/12)
 - Bắt đầu: 2026-12-23 08:37 (giờ Việt Nam) = 01:37 UTC. Kết thúc: 11:37 (giờ Việt Nam) = 04:37 UTC.
