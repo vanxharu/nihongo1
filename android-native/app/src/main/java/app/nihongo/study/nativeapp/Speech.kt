@@ -14,7 +14,7 @@ import java.util.Locale
  * Japanese pronunciation in the web's order (utils/audio.ts speakSingle): the site's pre-made AivisSpeech voice
  * (/api/voice), then Azure (/api/tts), then the phone's own Japanese voice.
  * A dialogue ("男：…\n女：…", "A「…」 B「…」") is read turn by turn in a male and a female voice, like the web's speakJapanese.
- * shortcut: no /api/voice/miss report; add it if the site starts using those reports.
+ * A sentence with no pre-made voice is reported once per session (web reportVoiceMiss), so the server queues it.
  */
 class Speech(context: Context) {
     private val app = context.applicationContext
@@ -38,6 +38,13 @@ class Speech(context: Context) {
                 @Deprecated("Deprecated in Java") override fun onError(id: String?) = done()
             })
         }
+    }
+
+    /** POST /api/voice/miss, set by the screen that owns the signed-in Api: (text, "f" | "m", both voices needed). */
+    var onVoiceMiss: ((String, String, Boolean) -> Unit)? = null
+    private val reportedMiss = HashSet<String>()
+    private fun reportMiss(text: String, g: String, both: Boolean) {
+        if (reportedMiss.add("$g|$both|$text")) onVoiceMiss?.invoke(text, g, both)
     }
 
     /** id → [clip number, 1 if split into word/sentence files]: assets/data/tango-clips.json (scripts/export-clips.ts). */
@@ -89,7 +96,8 @@ class Speech(context: Context) {
             if (System.currentTimeMillis() < azureDownUntil) device()
             else play(azure, 5000) { azureDownUntil = System.currentTimeMillis() + 5 * 60_000; device() }
         }
-        play("${BuildConfig.SITE}/api/voice?text=$q&g=${if (male) "m" else "f"}", 4000, rate, runAzure)
+        val g = if (male) "m" else "f"
+        play("${BuildConfig.SITE}/api/voice?text=$q&g=$g", 4000, rate) { reportMiss(clean, g, maleVoice == null); runAzure() }
     }
 
     private fun play(url: String, stallMs: Long, speed: Float? = null, next: () -> Unit) {

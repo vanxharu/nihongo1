@@ -3,6 +3,7 @@ package app.nihongo.study.nativeapp
 import android.content.Intent
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.net.Uri
+import kotlinx.coroutines.launch
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -107,6 +108,15 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     val api = remember { Api(context.applicationContext, session) }
     val profile = remember { Profile(context.applicationContext, api).also { it.refresh() } }
     DisposableEffect(Unit) { onDispose { speech.close(); profile.close() } }
+    val missScope = androidx.compose.runtime.rememberCoroutineScope()
+    DisposableEffect(speech, api) {
+        // web reportVoiceMiss: the server queues sentences that still need a pre-made voice (signed-in users only; failures are ignored).
+        speech.onVoiceMiss = { text, g, both ->
+            missScope.launch { runCatching { api.post("/api/voice/miss", kotlinx.serialization.json.buildJsonObject {
+                put("text", kotlinx.serialization.json.JsonPrimitive(text)); put("g", kotlinx.serialization.json.JsonPrimitive(g)); put("both", kotlinx.serialization.json.JsonPrimitive(both)) }.toString()) } }
+        }
+        onDispose { speech.onVoiceMiss = null }
+    }
     // Web html[data-accent]: the equipped "Màu giao diện" recolors the app.
     profile.user["equipped"].obj()?.str("accent")?.ifEmpty { null }.let { if (Poko.accentId != it) Poko.accentId = it }
     val open: (String) -> Unit = { section = it }
