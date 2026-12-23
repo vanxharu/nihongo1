@@ -32,5 +32,6 @@ class BigFontTest {
     @Test fun menu() = paparazzi.snapshot { App { MenuScreen(Modifier, {}, {}) } }
     @Test fun personal() = paparazzi.snapshot { App { PersonalScreen(Modifier, {}) } }
     @Test fun flashcard() = paparazzi.snapshot { App { TangoDeck(words, lessons, Speech(LocalContext.current), Modifier, initialMode = "flashcard") } }
+    @Test fun examTimed() { val exam = parseExams(Json.parseToJsonElement(File("src/main/assets/data/exams.json").readText())).first(); paparazzi.snapshot { App { ExamPlayer(exam, "moji-goi", true, Modifier) {} } } }
     @Test fun shop() = paparazzi.snapshot { App { ShopScreen(Modifier) } }
 }

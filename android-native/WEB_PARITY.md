@@ -87,6 +87,8 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - Ôn hôm nay: số từ/câu đã ôn trong ngày lưu trên máy (web localStorage daily_review_<ngày>); chiều dịch dùng chung với Luyện dịch.
 - Thanh đầu trang web (Header) chỉ hiện ở màn ≥1280px; điện thoại không có, nên app không có thanh đầu trang tương ứng.
 
+- Màn làm đề: điện thoại nhỏ hoặc chữ hệ thống lớn thì hàng nút đầu trang (Hiện đáp án, Từ khóa, Thẻ nhớ, In đề, số câu) vuốt ngang được, giữ thứ tự, thay vì bị cắt mất như trước.
+
 ## 5. Lỗi web không chép sang app
 - App (không phải web): phép tính ngày dùng java.time làm app dừng trên Android 7 (minSdk 24); đã thay bằng phép tính ngày riêng (lint NewApi). Thư mục cache API của test bị đưa vào git; đã bỏ theo dõi.
 - Phiếu luyện viết Kanji (KanjiWorksheetModal) không được trang nào dùng; bảng Chi tiết Kanji (KanjiDetailModal) chỉ mở được từ nút "Chi tiết Kanji" của dải Liên kết (app mở tab Kanji thay vào đó), và khung vẽ nét KanjiStrokeCanvas chỉ nằm trong JlptWordDetailModal (không mở được). App không làm các phần này.

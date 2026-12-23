@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -462,7 +463,9 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("←", fontSize = 18.sp, color = Poko.ink, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = exit).a11y("Thoát bài thi về trang danh sách").padding(8.dp, 4.dp))
                 if (timed && !submitted) TimerPill(left)
-                Spacer(Modifier.weight(1f))
+                // Small phone or large system font: the controls scroll sideways instead of falling off the edge.
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically) {
                 if (timed && !submitted) BarChip("Hiện đáp án", instant) { instant = !instant; uiPrefs.edit().putBoolean("instant", instant).apply() }
                 BarChip("Từ khóa", keywords, Color(0xFFF59E0B)) { keywords = !keywords }
                 BarChip("Thẻ nhớ") { cardsOpen = true }
@@ -470,6 +473,7 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
                 BarChip("In đề") { ExamPrint.print(printCtx, exam) }
                 Text("$answered/${qs.size}", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp, softWrap = false, modifier = Modifier.a11y("Số câu đã làm $answered/${qs.size}"))
                 if (submitted) BarChip("📜 Kết quả") { index = qs.size }
+                }
             }
             ExamProgressBar(answered, qs.size)
         }
