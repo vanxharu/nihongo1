@@ -564,6 +564,7 @@ internal fun AdminMail(modifier: Modifier) {
 private fun MailFrame(html: String) {
     androidx.compose.ui.viewinterop.AndroidView({ c -> android.webkit.WebView(c).apply { settings.javaScriptEnabled = false; isVerticalScrollBarEnabled = true } },
         Modifier.fillMaxWidth().height(620.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, Poko.line, RoundedCornerShape(8.dp)),
+        onRelease = { it.destroy() },
         update = { w -> if (w.tag != html) { w.tag = html; w.loadDataWithBaseURL(BuildConfig.SITE, html, "text/html", "utf-8", null) } })
 }
 
