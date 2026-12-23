@@ -14,6 +14,7 @@
   - Vòng 6 (soi từng màn còn lệch): bảng Chi tiết Kanji; thẻ danh sách từ vựng và chữ Kanji như web; chữ báo lỗi Đăng nhập / Tạo tài khoản; Chat AI hiện chữ dần và nút Dừng; Shadowing: sân khấu karaoke, "Hiển thị" Furigana / Dịch, trình phát báo lỗi + tải lại, nhãn TalkBack Chính tả, chuỗi lấy phụ đề như web (bản trên máy, file mốc đo, phụ đề YouTube).
   - Vòng 7 (soi màu như người dùng thật thấy): web luôn bật giao diện (html[data-theme]) và brandUtilities.css / brandTheme.css / aiChat.css tô lại các lớp Tailwind tối thành màu giao diện, nên nhiều màn app chép màu tối gốc là lệch. Đã sửa: thẻ danh sách từ / Kanji, Chi tiết Kanji, thanh chế độ Từ vựng, Liên kết từ, Soạn phụ đề, Chat AI, Chat với admin, Luyện viết. Thêm: karaoke tô dần trong một chữ, Nghe chép bố cục như web, Đề thi bộ lọc / ô tìm / công tắc SRS kiểu web, Shadowing lấy phụ đề như web.
   - Vòng 8 (soi màu tiếp, 10:13–10:20): Đề thi (lịch sử, khung bài nghe, ô số đáp án), Trang chủ (Tuần này: vòng nét đứt ngày hôm nay, dấu ✓ tối; Lịch sử; Từ của ngày; Ôn hôm nay), Ngữ pháp (nút Làm bài tập, ghi nhớ), Chia từ (hộp quy tắc, đáp án, nút), tuỳ chọn chế độ Tango, nút Tiếp tục, trợ giúp bài đọc (câu tô vàng giữ chữ tối như web — trước đây ở giao diện tối chữ sáng trên nền vàng khó đọc).
+  - Vòng 8 (tiếp): sửa video Shadowing đen màn hình theo báo lỗi của Văn (DOM storage cho trình phát YouTube); Lưu vào Sổ tay, Từ điển, thông báo cộng đồng theo màu giao diện; Trắc nghiệm Từ vựng bố cục như web.
 
 ## Đợt 1 (22/12)
 
