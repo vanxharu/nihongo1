@@ -207,7 +207,7 @@ internal fun playerHtml(id: String) = """
 <script>var t=setTimeout(function(){Android.onError(-1)},15000);</script>
 <script src="https://www.youtube.com/iframe_api" onerror="Android.onError(-1)"></script>
 <script>var p;function onYouTubeIframeAPIReady(){clearTimeout(t);t=setTimeout(function(){Android.onError(-2)},20000);
-p=new YT.Player('p',{videoId:'$id',playerVars:{playsinline:1,rel:0,origin:'${BuildConfig.SITE}',cc_lang_pref:'ja',cc_load_policy:1},
+p=new YT.Player('p',{videoId:'$id',width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,origin:'${BuildConfig.SITE}',cc_lang_pref:'ja',cc_load_policy:1},
 events:{onReady:function(){clearTimeout(t);Android.onReady()},onError:function(e){clearTimeout(t);Android.onError(e.data)}}});
 setInterval(function(){if(p&&p.getCurrentTime)Android.time(p.getCurrentTime())},200)}</script></body></html>"""
 
