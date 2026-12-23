@@ -137,7 +137,7 @@ fun VocabScreen(speech: Speech, modifier: Modifier, focus: String? = null, onFoc
 internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Speech, modifier: Modifier, focus: String? = null,
                        onFocused: () -> Unit = {}, initialMode: String? = null, initialPicker: Boolean = false,
                        key: String = "tango", levels: List<String> = TANGO_LEVELS, expand: Map<String, List<Word>> = emptyMap(),
-                       extra: Pair<String, () -> Unit>? = null) {
+                       extra: Pair<String, () -> Unit>? = null, kanjiCards: Map<String, KanjiCard> = emptyMap()) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
     val profile = LocalProfile.current
@@ -210,7 +210,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
         }
         key(session, mode) {
             when (mode) {
-                "list" -> WordList(deck, status, Modifier.weight(1f), all, jump = { w ->
+                "list" -> WordList(deck, status, Modifier.weight(1f), all, kanjiCards, jump = { w ->
                     // web jumpToVocabularyById: a word of this lesson opens at once; one of another lesson opens that lesson.
                     if (w in deck) startAt = deck.indexOf(w)
                     else { level = w.level.takeIf { it in levels } ?: level; lessonId = w.lessonId; review = false; startAt = all.filter { it.lessonId == w.lessonId }.indexOf(w).coerceAtLeast(0) }
@@ -256,7 +256,7 @@ private fun LessonPicker(lessons: List<TangoLesson>, all: List<Word>, status: Js
 }
 
 @Composable
-private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, all: List<Word>, jump: (Word) -> Unit, onOpen: (Int) -> Unit) {
+private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, all: List<Word>, kanjiCards: Map<String, KanjiCard>, jump: (Word) -> Unit, onOpen: (Int) -> Unit) {
     var kanji by remember { mutableStateOf<String?>(null) }
     kanji?.let { KanjiDetailDialog(it, all, { kanji = null }, jump) }
     val context = LocalContext.current
@@ -279,6 +279,14 @@ private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, 
         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(shown, key = { it.value.id }) { (i, w) ->
                 // web VocabListItemCard (kanji cards keep the app's own row); Android: tapping the card opens it as a flashcard.
+                val kc = kanjiCards[w.id]
+                val hvWord = { t: String -> t.filter { c -> c in '\u4e00'..'\u9faf' }.mapNotNull { c -> table?.let { KanjiLocal.get(it, c.toString()).hanViet.takeIf { h -> h != c.toString() } } }.joinToString(" ") }
+                if (kc != null) {
+                    val saved = MyWords.all(profile).firstOrNull { it.str("notebookId") == "default_fav" && it.str("kanji") == w.word }
+                    KanjiListCard(w, kc, i + 1, status[w.id].isMastered(), saved != null, hvWord, onStar = { toggleFav(w, saved) }, onKanji = { kanji = it },
+                        links = { WordLinksBar(w) { kanji = it } }) { onOpen(i) }
+                    return@items
+                }
                 if (!w.id.startsWith("kj_")) {
                     val saved = MyWords.all(profile).firstOrNull { it.str("notebookId") == "default_fav" && it.str("kanji") == w.word }
                     VocabListCard(w, w.number.takeIf { it > 0 } ?: (i + 1), status[w.id].isMastered(), saved != null || w.id.startsWith("my_"),

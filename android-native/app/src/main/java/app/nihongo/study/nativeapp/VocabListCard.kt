@@ -139,3 +139,73 @@ private fun WordTiles(w: Word, hv: (Char) -> String, onKanji: (String) -> Unit) 
         }
     }
 }
+
+/** What the web's kj_ list card shows of a kanji besides its Word: readings, strokes, mnemonic and each word with its sentence. */
+data class KanjiCard(val on: String, val kun: String, val strokes: Int, val mnemonic: String, val words: List<KanjiRow>)
+
+/** Per kanji card id ("kj_<chapter>-<lesson>_<kanji>"), grouped like kanjiDeck / the web's kanjiRowsToVocab. */
+internal fun kanjiCards(rows: List<KanjiRow>): Map<String, KanjiCard> = rows.groupBy { "kj_${it.chapter}-${it.lesson}_${it.kanji}" }.mapValues { (_, g) ->
+    val r = g.firstOrNull { it.onyomi.isNotEmpty() || it.kunyomi.isNotEmpty() || it.meaning.isNotEmpty() } ?: g.first()
+    KanjiCard(r.onyomi, r.kunyomi, r.strokes, r.mnemonic, g.filter { it.word.isNotEmpty() || it.sentence.isNotEmpty() })
+}
+
+/** web VocabListItemCard for a kanji (kj_): Hán Việt over the kanji, strokes, meaning, 音 / 訓, then each word and its sentence, then 🧩 Mẹo nhớ. */
+@Composable
+fun KanjiListCard(w: Word, k: KanjiCard, number: Int, mastered: Boolean, starred: Boolean, hv: (String) -> String, onStar: () -> Unit, onKanji: (String) -> Unit,
+                  modifier: Modifier = Modifier, links: @Composable () -> Unit = {}, onOpen: () -> Unit) {
+    val speech = LocalSpeech.current
+    val ja = TextStyle(localeList = JaLocale)
+    val t = tileColors()
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, if (mastered) Color(0x4D10B981) else CardLine, RoundedCornerShape(12.dp))) {
+        Row(Modifier.fillMaxWidth().background(CardTop).clickable(onClick = onOpen).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("$number", color = Slate100, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Serif)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (w.hanViet.isNotEmpty()) Text(w.hanViet.uppercase(), color = Color(0xFFF43F5E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(w.word, color = t[1], fontSize = 21.sp, fontWeight = FontWeight.Black, style = ja,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(t[0]).border(1.dp, t[2], RoundedCornerShape(6.dp))
+                        .clickable { onKanji(w.word) }.a11y("Bấm xem chi tiết chữ ${w.word}").padding(horizontal = 6.dp, vertical = 2.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (k.strokes > 0) "${k.strokes} nét" else "Kanji", color = Slate200, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Slate900).border(1.dp, Slate700, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                Text(w.meaning, color = Slate200, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                if (k.on.isNotEmpty() || k.kun.isNotEmpty()) Text(androidx.compose.ui.text.buildAnnotatedString {
+                    if (k.on.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF7DD3FC), fontWeight = FontWeight.Bold)); append("音"); pop(); append(" ${k.on}") }
+                    if (k.on.isNotEmpty() && k.kun.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF64748B))); append("  |  "); pop() }
+                    if (k.kun.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFFCD34D), fontWeight = FontWeight.Bold)); append("訓"); pop(); append(" ${k.kun}") }
+                }, color = Slate300, fontSize = 12.sp, style = ja)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (starred) "♥" else "♡", color = if (starred) Color(0xFFF43F5E) else Slate400, fontSize = 20.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onStar).a11y(if (starred) "Bỏ yêu thích" else "Yêu thích").padding(4.dp))
+                Text("🔊", color = Slate400, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { speech.say(w.word) }.a11y("Phát âm chữ Hán").padding(4.dp))
+                AiAnalyzeButton("vocab", w.word, "${w.reading} — ${w.meaning}")
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(CardLine))
+        Column(Modifier.fillMaxWidth().background(CardTop).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val words = k.words.ifEmpty { listOf(KanjiRow(0, "", 0, "", w.word, "", "", "", "", 0, "", "", "", "", w.example, w.exampleVi)) }
+            words.forEach { x ->
+                Row(Modifier.height(IntrinsicSize.Min)) {
+                    Box(Modifier.width(2.dp).fillMaxHeight().background(Color(0x8010B981)))
+                    Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (x.word.any { it in '\u4e00'..'\u9faf' }) hv(x.word).takeIf { it.isNotEmpty() }?.let { Text(it, color = Color(0xFFF43F5E), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                        if (x.word.isNotEmpty()) Text(androidx.compose.ui.text.buildAnnotatedString {
+                            pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF6EE7B7), fontWeight = FontWeight.Bold, fontSize = 16.sp)); append(x.word); pop()
+                            pushStyle(androidx.compose.ui.text.SpanStyle(color = Slate400)); append(" （${x.wordReading}） "); pop(); append(x.wordMeaning)
+                        }, color = Slate200, fontSize = 14.sp, style = ja)
+                        if (x.sentence.isNotEmpty()) Row(verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) { RubyText(braceRuby(x.sentence), size = 15.sp, color = Slate100, rubyColor = Furi) }
+                            val plain = stripRuby(x.sentence)
+                            Text("🔊", color = Slate400, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { speech.say(plain) }.a11y("Nghe câu ví dụ").padding(4.dp))
+                            AiAnalyzeButton("sentence", plain, x.sentenceVi)
+                        }
+                        if (x.sentenceVi.isNotEmpty()) Text(x.sentenceVi, color = Slate400, fontSize = 12.sp)
+                    }
+                }
+            }
+            if (k.mnemonic.isNotEmpty()) NoteRow("🧩 Mẹo nhớ", Color(0x990C4A6E), Color(0x800EA5E9), Color(0xFF7DD3FC), k.mnemonic, Slate300)
+        }
+        links()
+    }
+}

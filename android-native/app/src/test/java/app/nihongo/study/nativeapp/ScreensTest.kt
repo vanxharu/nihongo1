@@ -234,6 +234,13 @@ class ScreensTest {
             pick.forEachIndexed { i, w -> VocabListCard(w, w.number, i == 1, i == 0, { c -> KanjiLocal.get(t, c.toString()).hanViet.takeIf { it != c.toString() }.orEmpty() }, {}, {}) {} }
         } } }
     }
+    @Test fun kanjiListCard() {
+        val rows = listOf(KanjiRow(1, "Cơ bản", 1, "Người", "人", "ジン、ニン", "ひと", "NHÂN", "người", 2, "Hình người đang đi.", "日本人", "にほんじん", "người Nhật", "あの人{ひと}は日本人{にほんじん}です。", "Người kia là người Nhật."),
+            KanjiRow(1, "Cơ bản", 1, "Người", "人", "", "", "", "", 0, "", "三人", "さんにん", "ba người", "", ""))
+        val w = kanjiDeck(rows).first.first()
+        paparazzi.snapshot { App { androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) {
+            KanjiListCard(w, kanjiCards(rows).getValue(w.id), 1, false, false, { "NHẬT BẢN NHÂN" }, {}, {}) {} } } }
+    }
     @Test fun kanjiDetail() {
         val t = KanjiLocal.parse(java.io.File("src/main/assets/data/kanji-local.json").readText())
         val all = listOf(Word("a", "会う", "あう", "gặp", "N5", "", "", emptyList(), emptyList(), null), Word("b", "会話", "かいわ", "hội thoại", "N4", "", "", emptyList(), emptyList(), null),
