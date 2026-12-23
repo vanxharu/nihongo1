@@ -656,18 +656,24 @@ internal fun Dokkai(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, 
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
                 val (before, target, after) = blank
                 val ok = picked == w.word
-                Text(buildAnnotatedString {
-                    append(before)
+                val tl = target.replace(Regex("\\s"), "")
+                val chip: @Composable () -> Unit = {
+                    val soft = { c: Color -> androidx.compose.ui.graphics.lerp(Poko.card, c, 0.12f) }
                     when {
-                        !done -> append(" " + "＿".repeat(maxOf(2, target.replace(Regex("\\s"), "").codePointCount(0, target.replace(Regex("\\s"), "").length))) + " ")
-                        ok -> withStyle(SpanStyle(background = androidx.compose.ui.graphics.lerp(Poko.card, Poko.success, 0.12f), color = Poko.success, fontWeight = FontWeight.ExtraBold)) { append(" （$target ✓） ") }
-                        else -> withStyle(SpanStyle(background = androidx.compose.ui.graphics.lerp(Poko.card, Poko.error, 0.12f), color = Poko.error, fontWeight = FontWeight.Bold)) {
-                            append(" （"); withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)) { append(picked.orEmpty().ifEmpty { "—" }) }
-                            withStyle(SpanStyle(color = Poko.muted)) { append(" ➔ ") }; withStyle(SpanStyle(color = Poko.success, fontWeight = FontWeight.Black)) { append(target) }; append("） ")
-                        }
+                        !done -> Text("＿".repeat(maxOf(2, tl.codePointCount(0, tl.length))), fontSize = 20.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                        ok -> Text("（$target ✓）", color = Poko.success, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, style = ja, modifier = Modifier.padding(horizontal = 6.dp)
+                            .background(soft(Poko.success).copy(alpha = 0.9f), RoundedCornerShape(16.dp)).border(2.dp, Color(0xFF10B981), RoundedCornerShape(16.dp)).padding(14.dp, 4.dp))
+                        else -> Text(buildAnnotatedString {
+                            append("（"); withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough, color = Poko.error.copy(alpha = 0.8f))) { append(picked.orEmpty().ifEmpty { "—" }) }
+                            withStyle(SpanStyle(color = Poko.muted, fontSize = 12.sp)) { append(" ➔ ") }; withStyle(SpanStyle(color = Poko.success, fontWeight = FontWeight.Black)) { append(target) }; append("）")
+                        }, color = Poko.error, fontSize = 15.sp, fontWeight = FontWeight.Bold, style = ja, modifier = Modifier.padding(horizontal = 4.dp)
+                            .background(soft(Poko.error), RoundedCornerShape(16.dp)).border(2.dp, androidx.compose.ui.graphics.lerp(Poko.line, Poko.error, 0.45f), RoundedCornerShape(16.dp)).padding(12.dp, 4.dp))
                     }
-                    append(after)
-                }, fontSize = 20.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, style = ja)
+                }
+                // Web renders the sentence around the blank with furigana (renderExampleSentenceWithFurigana) when Furigana ví dụ is on.
+                val rubies = if (w.exampleRuby.joinToString("") { it.base } == w.example) cutRuby(w.exampleRuby, before.length, before.length + target.length)
+                    else listOf(Ruby(before, null), Ruby(after, null))
+                RubyText(rubies, size = 20.sp, furigana = s.exampleFurigana, insertAt = before.length, insert = chip, center = true)
                 if (showVi || done) Text(w.exampleVi, color = Poko.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
             }
             // responsive.css .vocab-dokkai-choice: raised + line + ink; correct / incorrect in the soft success / error colours; the rest at 50%.
