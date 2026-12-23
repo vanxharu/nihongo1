@@ -12,6 +12,7 @@
   - Vòng 4 (góc nhìn người luyện thi JLPT, máy tính bảng, người dùng TalkBack): giờ làm đề theo chuẩn JLPT từng phần như web (trước đây chia đều theo số câu); máy tính bảng giữ cột nội dung đọc được, hộp đăng nhập 400dp, nút con mắt mật khẩu như web; tên cho nút ‹ › với TalkBack; Bảng xếp hạng không báo "chưa có ai" khi đang tải; ELF 16 KB đạt.
   - Vòng 5 (việc còn lại, Chờ duyệt cũ): Soạn phụ đề Shadowing cho học viên và "Sửa phụ đề" của Quản trị (chưa thử lưu lên server thật); đăng thông báo bảo trì / sự kiện bật chế độ thật; chữ Quản trị theo web.
   - Vòng 6 (soi từng màn còn lệch): bảng Chi tiết Kanji; thẻ danh sách từ vựng và chữ Kanji như web; chữ báo lỗi Đăng nhập / Tạo tài khoản; Chat AI hiện chữ dần và nút Dừng; Shadowing: sân khấu karaoke, "Hiển thị" Furigana / Dịch, trình phát báo lỗi + tải lại, nhãn TalkBack Chính tả, chuỗi lấy phụ đề như web (bản trên máy, file mốc đo, phụ đề YouTube).
+  - Vòng 7 (soi màu như người dùng thật thấy): web luôn bật giao diện (html[data-theme]) và brandUtilities.css / brandTheme.css / aiChat.css tô lại các lớp Tailwind tối thành màu giao diện, nên nhiều màn app chép màu tối gốc là lệch. Đã sửa: thẻ danh sách từ / Kanji, Chi tiết Kanji, thanh chế độ Từ vựng, Liên kết từ, Soạn phụ đề, Chat AI, Chat với admin, Luyện viết. Thêm: karaoke tô dần trong một chữ, Nghe chép bố cục như web, Đề thi bộ lọc / ô tìm / công tắc SRS kiểu web, Shadowing lấy phụ đề như web.
 
 ## Đợt 1 (22/12)
 
