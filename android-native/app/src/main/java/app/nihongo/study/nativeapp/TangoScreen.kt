@@ -1,5 +1,12 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.SpanStyle
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -511,29 +518,42 @@ internal fun quizOptions(w: Word, deck: List<Word>, value: (Word) -> String): Li
 }
 
 @Composable
-private fun OptionButtons(opts: List<String>, right: String, picked: String?, ja: Boolean, hidden: List<String> = emptyList(), onPick: (String) -> Unit) =
+private fun OptionButtons(opts: List<String>, right: String, picked: String?, ja: Boolean, hidden: List<String> = emptyList(), grid: Boolean = false, onPick: (String) -> Unit) =
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        opts.forEach { o ->
-            if (picked == null && o in hidden) return@forEach // web 50/50: the two removed options disappear
-            val color = when {
-                picked == null -> Poko.card
-                o == right -> Poko.successSoft
-                o == picked -> Poko.errorSoft
-                else -> Poko.card
-            }
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(color).border(1.dp, Poko.line, RoundedCornerShape(14.dp))
-                .clickable(enabled = picked == null) { onPick(o) }.padding(14.dp)) {
-                Text(o, fontSize = if (ja) 20.sp else 16.sp, style = TextStyle(localeList = JaLocale))
+        // Web quiz choices (2×2 grid) under the site theme: soft 70% + line; right 12% success with emerald-500 border, wrong 12% error with rose-500,
+        // the rest faded; 50/50 leaves the removed two struck through and faded.
+        opts.withIndex().chunked(if (grid) 2 else 1).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (i, o) ->
+                    val gone = o in hidden
+                    val (bg, line, ink) = when {
+                        picked == null && gone -> Triple(Poko.card.copy(alpha = 0.4f), Poko.line.copy(alpha = 0.4f), Color(0xFF64748B))
+                        picked == null -> Triple(Poko.soft.copy(alpha = 0.7f), Poko.line, Poko.ink)
+                        o == right -> Triple(androidx.compose.ui.graphics.lerp(Poko.card, Poko.success, 0.12f).copy(alpha = 0.7f), Color(0xFF10B981), Poko.success)
+                        o == picked -> Triple(androidx.compose.ui.graphics.lerp(Poko.card, Poko.error, 0.12f).copy(alpha = 0.7f), Color(0xFFF43F5E), Poko.error)
+                        else -> Triple(Poko.card.copy(alpha = 0.4f), Poko.line.copy(alpha = 0.4f), Color(0xFF64748B))
+                    }
+                    val fade = when { picked == null && gone -> 0.25f; picked != null && o != right && o != picked -> 0.35f; else -> 1f }
+                    Row(Modifier.weight(1f).fillMaxHeight().alpha(fade).clip(RoundedCornerShape(6.dp)).background(bg).border(1.dp, line, RoundedCornerShape(6.dp))
+                        .clickable(enabled = picked == null && !gone) { onPick(o) }.padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${i + 1}", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                        Text(o, color = ink, fontSize = if (ja) 18.sp else 14.sp, fontWeight = if (picked != null && (o == right || o == picked)) FontWeight.Bold else FontWeight.Medium,
+                            style = TextStyle(localeList = JaLocale), textDecoration = if (picked == null && gone) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+                            modifier = Modifier.weight(1f).padding(start = 10.dp))
+                        if (picked != null && o == right) Text("✓", color = Poko.success, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (row.size < (if (grid) 2 else 1)) Spacer(Modifier.weight(1f))
             }
         }
     }
 
 @Composable
-private fun Feedback(ok: Boolean?, auto: Boolean, next: () -> Unit) {
+private fun Feedback(ok: Boolean?, auto: Boolean, next: () -> Unit, say: Boolean = true) {
     if (ok == null) return
     // web: with Tự chuyển câu on, any answer (right, wrong or given up) moves on after 1.5 s.
     LaunchedEffect(ok) { if (auto) { delay(1500); next() } }
-    Text(if (ok) "🎉 Chính xác!" else "😅 Chưa đúng, xem đáp án bên dưới.", color = if (ok) Poko.success else Poko.brandDeep,
+    if (say) Text(if (ok) "🎉 Chính xác!" else "😅 Chưa đúng, xem đáp án bên dưới.", color = if (ok) Poko.success else Poko.brandDeep,
         fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
     Button(next, Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C975), contentColor = Poko.onBrand)) {
         Text(if (auto) "⏳ Tự chuyển sau 1.5s... hoặc Bấm Tiếp tục ›" else "Tiếp tục ›", fontWeight = FontWeight.Bold)
@@ -556,13 +576,31 @@ internal fun Quiz(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, an
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             listOf("meaning" to "Nghĩa", "reading" to "Cách đọc", "kanji" to "Chữ Hán").forEach { (id, l) -> TangoChip(type == id, l) { type = id } }
         }
-        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (s.viJp || type == "kanji") Text(w.meaning, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            if (!s.viJp && type == "kanji") Text(reading, fontSize = 20.sp, color = Poko.muted, style = TextStyle(localeList = JaLocale))
-            if (!s.viJp && type != "kanji") RubyText(w.wordRuby, size = 38.sp, bold = true, furigana = s.furigana && type != "reading")
-            TextButton({ speech.sayWord(w, false) }) { Text("🔊", modifier = Modifier.a11y("Nghe")) }
+        // Web quiz card: the question, then on answering the reading, Hán Việt (#38bdf8, painted primary), meaning and pitch accent appear in place.
+        val done = picked != null
+        val hasKanji = w.word != reading
+        val ja = TextStyle(localeList = JaLocale)
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (s.viJp) {
+                Text(w.meaning, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                if (done) {
+                    Text(w.word, fontSize = 22.sp, fontWeight = FontWeight.Bold, style = ja)
+                    if (hasKanji) Text(buildAnnotatedString {
+                        withStyle(SpanStyle(color = Poko.muted)) { append("Cách đọc: ") }; withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(reading) }
+                        if (w.hanViet.isNotEmpty()) withStyle(SpanStyle(color = Poko.brand, fontWeight = FontWeight.Bold)) { append("  [${w.hanViet.uppercase()}]") }
+                    }, fontSize = 12.sp, style = ja)
+                }
+            } else {
+                Text(if (type == "kanji" && !done) reading else w.word, fontSize = 32.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, style = ja)
+                if ((type == "meaning" || done || (s.furigana && type == "reading")) && hasKanji) Text(reading, fontSize = 14.sp, style = ja)
+                if (hasKanji && (type != "meaning" || done) && w.hanViet.isNotEmpty())
+                    Text(w.hanViet.uppercase(), color = Poko.brand, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, textAlign = TextAlign.Center)
+                if (done || type != "meaning") Text(w.meaning, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                if (s.pitch && done) PitchAccentDisplay(w.word, w.reading, w.meaning)
+            }
+            TextButton({ speech.sayWord(w, false) }) { Text("🔊", modifier = Modifier.a11y("Nghe phát âm")) }
         }
-        OptionButtons(opts, right, picked, ja = s.viJp || type != "meaning", hidden) { o ->
+        OptionButtons(opts, right, picked, ja = s.viJp || type != "meaning", hidden, grid = true) { o ->
             picked = o; answer(o == right, "vocab:$type:${if (s.viJp) "VI_JP" else "JP_VI"}:${w.id}")
         }
         if (picked == null) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -570,9 +608,24 @@ internal fun Quiz(w: Word, deck: List<Word>, s: ModeSettings, speech: Speech, an
             TextButton({ picked = ""; answer(false, "") }) { Text("♡ Câu này bó tay", color = Poko.muted, fontSize = 13.sp) }
         }
         else {
-            Feedback(picked == right, s.autoAdvance, next)
-            Box(Modifier.padding(top = 10.dp)) { AnswerFace(w, s, speech) }
+            QuizExample(w, s, speech)
+            Feedback(picked == right, s.autoAdvance, next, say = false)
         }
+    }
+}
+
+/** Web quiz "Ví dụ minh họa:" box shown after answering, above Tiếp tục. */
+@Composable
+private fun QuizExample(w: Word, s: ModeSettings, speech: Speech) {
+    if (w.exampleRuby.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(Poko.card.copy(alpha = 0.8f))
+        .border(1.dp, Poko.line, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("VÍ DỤ MINH HỌA:", color = Poko.info, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("🔊 Nghe câu", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { speech.sayWord(w, true) }.padding(6.dp, 2.dp))
+        }
+        RubyText(w.exampleRuby, size = 14.sp, furigana = s.exampleFurigana)
+        if (w.exampleVi.isNotEmpty()) Text(w.exampleVi, color = Poko.muted, fontSize = 11.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
     }
 }
 
