@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 /**
  * web SaveToNotebookModal: pick the notebook (or make one), add a note, save.
  * [word] uses the web payload keys: kanji, furigana, meaning, hanViet, level, example, exampleMeaning, source.
+ * Colours are the web's after the site theme repaints them (indigo-50 / emerald-600 / amber-100 → 12% of the hue over surface, indigo / amber text → primary / accent).
  */
 @Composable
 fun SaveToNotebookDialog(word: Map<String, String>, close: () -> Unit) {
@@ -45,7 +46,7 @@ fun SaveToNotebookDialog(word: Map<String, String>, close: () -> Unit) {
     AlertDialog(close,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEEF2FF)), Alignment.Center) { Text("🔖", fontSize = 16.sp) }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.brand, 0.12f)), Alignment.Center) { Text("🔖", fontSize = 16.sp) }
                 Column(Modifier.padding(start = 8.dp)) {
                     Text("Lưu vào Sổ tay", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text("Ghi chép từ vựng để ôn tập qua Flashcard & Trắc nghiệm", fontSize = 12.sp, color = Poko.muted)
@@ -61,26 +62,26 @@ fun SaveToNotebookDialog(word: Map<String, String>, close: () -> Unit) {
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                toast?.let { Text("✓ $it", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF059669)).padding(12.dp)) }
+                toast?.let { Text("✓ $it", color = Poko.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.success, 0.12f)).padding(12.dp)) }
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.soft).border(1.dp, Poko.line, RoundedCornerShape(12.dp)).padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(kanji, color = Poko.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        word["furigana"]?.takeIf { it.isNotEmpty() && it != kanji }?.let { Text("【$it】", color = Color(0xFF4F46E5), fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp).weight(1f)) }
+                        word["furigana"]?.takeIf { it.isNotEmpty() && it != kanji }?.let { Text("【$it】", color = Poko.brand, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp).weight(1f)) }
                             ?: Spacer(Modifier.weight(1f))
-                        word["level"]?.takeIf { it.isNotEmpty() }?.let { Text(it, color = Color(0xFFB45309), fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(CircleShape).background(Color(0xFFFEF3C7)).padding(horizontal = 8.dp, vertical = 2.dp)) }
+                        word["level"]?.takeIf { it.isNotEmpty() }?.let { Text(it, color = Poko.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clip(CircleShape).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.accent, 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp)) }
                     }
                     word["hanViet"]?.takeIf { it.isNotEmpty() }?.let { Text("HÁN VIỆT: ${it.uppercase()}", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp)) }
                     Text(word["meaning"].orEmpty(), color = Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("CHỌN SỔ TAY LƯU:", color = Poko.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(if (creating) "hủy tạo mới" else "+ tạo sổ mới", color = Color(0xFF4F46E5), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    Text(if (creating) "hủy tạo mới" else "+ tạo sổ mới", color = Poko.brand, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clickable(role = Role.Button) { creating = !creating }.padding(4.dp))
                 }
                 if (creating) {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFEEF2FF)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.lerp(Poko.card, Poko.brand, 0.12f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Tên sổ tay mới (vd: Từ vựng N3)...", fontSize = 14.sp) })
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             listOf(0xFF3B82F6, 0xFF10B981, 0xFFEF4444, 0xFF8B5CF6, 0xFFF59E0B).forEach { c ->
@@ -96,12 +97,12 @@ fun SaveToNotebookDialog(word: Map<String, String>, close: () -> Unit) {
                 } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (f in folders) {
                         val on = f.id == selected
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) Color(0xFFEEF2FF) else Color.Transparent)
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) androidx.compose.ui.graphics.lerp(Poko.card, Poko.brand, 0.12f) else Color.Transparent)
                             .border(1.dp, if (on) Color(0xFF6366F1) else Poko.line, RoundedCornerShape(12.dp)).clickable(role = Role.RadioButton) { selected = f.id }.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(12.dp).clip(CircleShape).background(Color(f.color)))
                             Text(f.name, color = Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 10.dp))
-                            if (on) Text("✓", color = Color(0xFF4F46E5), fontWeight = FontWeight.Bold)
+                            if (on) Text("✓", color = Poko.brand, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
