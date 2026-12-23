@@ -226,6 +226,14 @@ class ScreensTest {
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     @Test fun badgeGlyphs() = paparazzi.snapshot { PokoTheme { androidx.compose.foundation.layout.FlowRow {
         listOf("days", "streak", "vocab", "kanji", "grammar", "tests", "perfect", "roadmap", "notebook", "xp").forEachIndexed { i, m -> BadgeEmblem(i * 10 + 9, m, 100, true, 120.dp) } } } }
+    @Test fun vocabListCards() {
+        val all = json("words.json").jsonArray.map { Words.parse(it.jsonArray) }
+        val pick = listOf(all.first { it.id == "tango_n5_1" }, all.first { it.synonyms.isNotEmpty() }, all.first { it.pos.isNotEmpty() && it.english.isNotEmpty() }, all.first { it.word.none { c -> c in '\u4e00'..'\u9faf' } })
+        val t = KanjiLocal.parse(java.io.File("src/main/assets/data/kanji-local.json").readText())
+        paparazzi.snapshot { App { androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            pick.forEachIndexed { i, w -> VocabListCard(w, w.number, i == 1, i == 0, { c -> KanjiLocal.get(t, c.toString()).hanViet.takeIf { it != c.toString() }.orEmpty() }, {}, {}) {} }
+        } } }
+    }
     @Test fun kanjiDetail() {
         val t = KanjiLocal.parse(java.io.File("src/main/assets/data/kanji-local.json").readText())
         val all = listOf(Word("a", "会う", "あう", "gặp", "N5", "", "", emptyList(), emptyList(), null), Word("b", "会話", "かいわ", "hội thoại", "N4", "", "", emptyList(), emptyList(), null),

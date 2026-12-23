@@ -259,6 +259,17 @@ private fun LessonPicker(lessons: List<TangoLesson>, all: List<Word>, status: Js
 private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, all: List<Word>, jump: (Word) -> Unit, onOpen: (Int) -> Unit) {
     var kanji by remember { mutableStateOf<String?>(null) }
     kanji?.let { KanjiDetailDialog(it, all, { kanji = null }, jump) }
+    val context = LocalContext.current
+    val profile = LocalProfile.current
+    var table by remember { mutableStateOf<Map<String, KanjiLocalInfo>?>(null) }
+    LaunchedEffect(Unit) { table = runCatching { KanjiLocal.load(context) }.getOrNull() }
+    // ♥ like the web: saves the word to the "Yêu thích" notebook (Sổ tay); in Sổ tay itself it removes the word.
+    fun toggleFav(w: Word, saved: JsonObject?) = when {
+        w.id.startsWith("my_") -> MyWords.delete(profile, w.id.removePrefix("my_"))
+        saved != null -> MyWords.delete(profile, saved.str("id"))
+        else -> MyWords.add(profile, mapOf("kanji" to w.word, "furigana" to w.reading, "meaning" to w.meaning, "hanViet" to w.hanViet,
+            "example" to w.example, "exampleMeaning" to w.exampleVi, "level" to w.level, "source" to "lesson"))
+    }
     var q by rememberSaveable { mutableStateOf("") }
     val k = q.trim().lowercase()
     val shown = items.withIndex().filter { k.isEmpty() || k in it.value.searchKey }
@@ -267,6 +278,14 @@ private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, 
             shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(shown, key = { it.value.id }) { (i, w) ->
+                // web VocabListItemCard (kanji cards keep the app's own row); Android: tapping the card opens it as a flashcard.
+                if (!w.id.startsWith("kj_")) {
+                    val saved = MyWords.all(profile).firstOrNull { it.str("notebookId") == "default_fav" && it.str("kanji") == w.word }
+                    VocabListCard(w, w.number.takeIf { it > 0 } ?: (i + 1), status[w.id].isMastered(), saved != null || w.id.startsWith("my_"),
+                        { c -> table?.let { KanjiLocal.get(it, c.toString()).hanViet.takeIf { h -> h != c.toString() } }.orEmpty() },
+                        onStar = { toggleFav(w, saved) }, onKanji = { kanji = it }, links = { WordLinksBar(w) { kanji = it } }) { onOpen(i) }
+                    return@items
+                }
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Poko.card)) {
                 Row(Modifier.fillMaxWidth().clickable { onOpen(i) }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {

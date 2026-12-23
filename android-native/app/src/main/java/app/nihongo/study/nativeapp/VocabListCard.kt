@@ -1,0 +1,141 @@
+package app.nihongo.study.nativeapp
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val CardTop = Color(0xFF272B3C)
+private val CardBottom = Color(0xFF1E212E)
+private val CardLine = Color(0xB3334155)   // slate-700/70
+private val Slate100 = Color(0xFFF1F5F9); private val Slate200 = Color(0xFFE2E8F0); private val Slate300 = Color(0xFFCBD5E1)
+private val Slate400 = Color(0xFF94A3B8); private val Slate700 = Color(0xFF334155); private val Slate900 = Color(0xFF0F172A)
+private val Furi = Color(0xFF43EEF7)
+
+private fun isKanji(c: Char) = c in '\u4e00'..'\u9faf'
+
+/** Uniform kanji tile colours of the web (UNIFORM_KANJI_THEME), light or dark: bg, text, border, badge bg, badge text, badge border. */
+private fun tileColors() = if (Poko.dark) listOf(Color(0x660F172A), Slate100, Color(0xCC334155), Color(0x801E293B), Slate200, Slate700)
+    else listOf(Color(0xFFF8FAFC), Slate900, Slate200, Color(0xFFF1F5F9), Slate900, Slate300)
+
+/**
+ * web VocabListItemCard (phone layout): number, the word as kanji tiles (furigana above, Hán Việt below; a tile opens Chi tiết Kanji),
+ * ♥ / 🔊 / AI, the example with its 🔊 / AI, then part of speech, meanings and translations, then synonyms, antonyms, related words, notes.
+ */
+@Composable
+fun VocabListCard(w: Word, number: Int, mastered: Boolean, starred: Boolean, hv: (Char) -> String, onStar: () -> Unit, onKanji: (String) -> Unit, modifier: Modifier = Modifier,
+                  links: @Composable () -> Unit = {}, onOpen: () -> Unit) {
+    val speech = LocalSpeech.current
+    val ja = TextStyle(localeList = JaLocale)
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        .border(1.dp, if (mastered) Color(0x4D10B981) else CardLine, RoundedCornerShape(12.dp))) {
+        Column(Modifier.fillMaxWidth().background(CardTop).clickable(onClick = onOpen)) {
+            Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("$number", color = Slate100, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Serif, modifier = Modifier.padding(top = 2.dp))
+                Box(Modifier.weight(1f)) { WordTiles(w, hv, onKanji) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (starred) "♥" else "♡", color = if (starred) Color(0xFFF43F5E) else Slate400, fontSize = 20.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onStar).a11y(if (starred) "Bỏ yêu thích" else "Yêu thích").padding(4.dp))
+                    Text("🔊", color = Slate400, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { speech.say(w.word) }.a11y("Phát âm từ vựng").padding(4.dp))
+                    AiAnalyzeButton("vocab", w.word, "${w.reading.ifEmpty { w.word }} — ${w.meaning}")
+                }
+            }
+            if (w.example.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.weight(1f).padding(top = 2.dp)) {
+                    RubyText(w.exampleRuby.ifEmpty { listOf(Ruby(w.example, null)) }, size = 15.sp, color = Slate100, rubyColor = Furi)
+                }
+                Text("🔊", color = Slate400, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { speech.say(w.example) }.a11y("Nghe phát âm câu ví dụ").padding(4.dp))
+                AiAnalyzeButton("sentence", w.example, w.exampleVi)
+            }
+        }
+        Column(Modifier.fillMaxWidth().background(CardBottom)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(CardLine))
+            Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (w.pos.isNotEmpty()) Text(w.pos, color = Slate200, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, style = ja,
+                    modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(4.dp)).background(Slate900).border(1.dp, Slate700, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (w.english.isNotEmpty()) Text(w.english, color = Slate400, fontSize = 12.sp)
+                    Text(w.meaning, color = Slate200, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (w.englishExample.isNotEmpty() || w.exampleVi.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (w.englishExample.isNotEmpty()) Text(w.englishExample, color = Slate400, fontSize = 12.sp)
+                if (w.exampleVi.isNotEmpty()) Text(w.exampleVi, color = Slate300, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+        if (w.synonyms.isNotEmpty() || w.antonyms.isNotEmpty() || w.related.isNotEmpty() || w.listNotes.ifEmpty { w.notes }.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(CardLine))
+            Column(Modifier.fillMaxWidth().background(CardTop).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (w.synonyms.isNotEmpty()) NoteRow("🟰 Đồng nghĩa", Color(0x99312E81), Color(0x806366F1), Color(0xFFA5B4FC), w.synonyms, Color(0xFFC7D2FE))
+                if (w.antonyms.isNotEmpty()) NoteRow("↔ Trái nghĩa", Color(0x9978350F), Color(0x80F59E0B), Color(0xFFFCD34D), w.antonyms, Color(0xFFFDE68A))
+                if (w.related.isNotEmpty()) NoteRow("+ Liên quan", Color(0x99064E3B), Color(0x8010B981), Color(0xFF6EE7B7), w.related, Slate200)
+                w.listNotes.ifEmpty { w.notes }.takeIf { it.isNotEmpty() }?.let { NoteRow("👉 Lưu ý", Color(0x990C4A6E), Color(0x800EA5E9), Color(0xFF7DD3FC), it, Slate300) }
+            }
+        }
+        links()
+    }
+}
+
+@Composable
+private fun NoteRow(label: String, bg: Color, line: Color, ink: Color, text: String, textColor: Color) =
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(label, color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(bg).border(1.dp, line, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 2.dp))
+        Text(text, Modifier.weight(1f).padding(top = 2.dp), color = textColor, fontSize = 12.sp)
+    }
+
+/** web renderWordWithFuriganaInternal: each kanji in a tile, the reading of its part above, its Hán Việt below; kana as plain white text. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WordTiles(w: Word, hv: (Char) -> String, onKanji: (String) -> Unit) {
+    val ja = TextStyle(localeList = JaLocale)
+    val kanji = w.word.filter(::isKanji)
+    if (kanji.isEmpty()) {
+        Text(w.word, color = Color.White, fontSize = if (w.word.length > 5) 18.sp else 20.sp, fontWeight = FontWeight.Bold, style = ja, softWrap = false)
+        return
+    }
+    val parts = w.hanViet.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val hvOf = kanji.mapIndexed { i, c -> hv(c).ifEmpty { if (parts.size == kanji.length) parts[i].uppercase() else "" } }
+    val anyHv = hvOf.any { it.isNotEmpty() }
+    val t = tileColors(); val bg = t[0]; val ink = t[1]; val border = t[2]; val badgeBg = t[3]; val badgeInk = t[4]; val badgeBorder = t[5]
+    var k = 0
+    FlowRow(verticalArrangement = Arrangement.Bottom) {
+        w.wordRuby.forEach { r ->
+            if (r.base.none(::isKanji)) {
+                Column(Modifier.align(Alignment.Bottom).padding(bottom = if (anyHv) 18.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(r.base, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = ja, softWrap = false)
+                }
+                return@forEach
+            }
+            Column(Modifier.padding(horizontal = 1.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(r.reading.orEmpty(), color = Furi, fontSize = 11.sp, fontWeight = FontWeight.Bold, style = ja, softWrap = false, modifier = Modifier.heightIn(min = 14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    r.base.forEach { c ->
+                        val badge = if (isKanji(c)) hvOf.getOrElse(k++) { "" } else null
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(c.toString(), color = if (isKanji(c)) ink else Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black, style = ja,
+                                modifier = if (isKanji(c)) Modifier.clip(RoundedCornerShape(6.dp)).background(bg).border(1.dp, border, RoundedCornerShape(6.dp))
+                                    .clickable { onKanji(c.toString()) }.a11y("Bấm xem chi tiết chữ $c").padding(horizontal = 6.dp, vertical = 2.dp) else Modifier)
+                            if (anyHv) Text(badge?.ifEmpty { "—" } ?: "", color = if (badge.isNullOrEmpty()) Slate400 else badgeInk, fontSize = 9.sp, fontWeight = FontWeight.Bold, softWrap = false,
+                                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(4.dp)).then(if (badge == null) Modifier else Modifier
+                                    .background(if (badge.isEmpty()) Color(0xFF1E293B) else badgeBg).border(1.dp, if (badge.isEmpty()) Slate700 else badgeBorder, RoundedCornerShape(4.dp)))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
