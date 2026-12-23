@@ -93,6 +93,8 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - Màn làm đề: điện thoại nhỏ hoặc chữ hệ thống lớn thì hàng nút đầu trang (Hiện đáp án, Từ khóa, Thẻ nhớ, In đề, số câu) vuốt ngang được, giữ thứ tự, thay vì bị cắt mất như trước.
 - Máy tính bảng: app giữ bố cục điện thoại của web, nên nội dung các trang nằm giữa, rộng tối đa 840dp (Quản trị vẫn dùng hết chiều rộng cho bảng). Hộp đăng nhập rộng tối đa 400dp như web.
 
+- Shadowing, trình phát YouTube (lỗi Văn báo 23/12: video đen, không tải): WebView bật DOM storage (trình phát nhúng của YouTube cần localStorage; trình duyệt web luôn có sẵn), thêm origin như web. Nếu trình phát đã tải mà video 20 giây chưa sẵn sàng, app báo "Video tải quá lâu…" kèm nút ↻ thay vì để màn đen (web để "Đang tải video…"). Chưa thử được trên máy thật (sandbox không vào được YouTube).
+
 ## 5. Lỗi web không chép sang app
 - Chính tả: web đặt aria-label lên ô số "Lỗi sai" / "Lượt phát lại" nên trình đọc màn hình không đọc con số; app đọc cả nhãn và số.
 - Luyện viết: khung vẽ của web là bg-white nhưng giao diện tô lại thành màu surface, nên ở giao diện tối mực đen (#0F172A, mặc định) gần như không thấy trên nền xanh đậm; app giữ khung trắng (ảnh gửi chấm điểm cũng nền trắng như web).

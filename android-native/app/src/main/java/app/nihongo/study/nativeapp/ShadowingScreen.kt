@@ -175,6 +175,7 @@ private class YouTube(private val onTime: (Double) -> Unit) {
         ready = false
         message = when (code) {
             -1 -> "Không tải được trình phát YouTube. Hãy kiểm tra mạng và thử lại."
+            -2 -> "Video tải quá lâu. Hãy bấm ↻ để thử lại hoặc mở trên YouTube."
             101, 150 -> "Video không cho phép nhúng. Hãy mở trên YouTube hoặc chọn video khác."
             else -> "Không phát được video. Video có thể riêng tư, bị gỡ hoặc bị giới hạn."
         }
@@ -192,11 +193,13 @@ private class YouTube(private val onTime: (Double) -> Unit) {
 
 private fun playerHtml(id: String) = """
 <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <style>html,body{margin:0;background:#000;height:100%}#p{width:100%;height:100%}</style></head><body><div id="p"></div>
 <script>var t=setTimeout(function(){Android.onError(-1)},15000);</script>
 <script src="https://www.youtube.com/iframe_api" onerror="Android.onError(-1)"></script>
-<script>var p;function onYouTubeIframeAPIReady(){clearTimeout(t);p=new YT.Player('p',{videoId:'$id',playerVars:{playsinline:1,rel:0,cc_lang_pref:'ja',cc_load_policy:1},
-events:{onReady:function(){Android.onReady()},onError:function(e){Android.onError(e.data)}}});
+<script>var p;function onYouTubeIframeAPIReady(){clearTimeout(t);t=setTimeout(function(){Android.onError(-2)},20000);
+p=new YT.Player('p',{videoId:'$id',playerVars:{playsinline:1,rel:0,origin:'${BuildConfig.SITE}',cc_lang_pref:'ja',cc_load_policy:1},
+events:{onReady:function(){clearTimeout(t);Android.onReady()},onError:function(e){clearTimeout(t);Android.onError(e.data)}}});
 setInterval(function(){if(p&&p.getCurrentTime)Android.time(p.getCurrentTime())},200)}</script></body></html>"""
 
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface") // YouTube.time is annotated; lint sees remember's T
@@ -266,6 +269,8 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
         AndroidView({ ctx ->
             WebView(ctx).apply {
                 settings.javaScriptEnabled = true
+                // The YouTube embed keeps its player state in localStorage; without DOM storage the video stays black and never becomes ready.
+                settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
                 webChromeClient = WebChromeClient()
                 addJavascriptInterface(yt, "Android")
