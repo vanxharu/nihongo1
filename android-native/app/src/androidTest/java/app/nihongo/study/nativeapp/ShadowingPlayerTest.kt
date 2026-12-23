@@ -4,10 +4,7 @@ import android.graphics.Bitmap
 import android.util.Base64
 import android.util.Log
 import android.webkit.JavascriptInterface
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.aspectRatio
@@ -18,6 +15,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
@@ -58,36 +56,28 @@ class ShadowingPlayerTest {
 
     /**
      * The player as the app shows it (Compose AndroidView, 16:9, on screen): after ready it must start playing.
-     * Other ways of loading the same page run beside it for comparison; each logs its events, how much of the player is
-     * not black (ready and after "play"), and a small JPEG (base64) so the CI log shows the picture.
+     * A plain page and a second video run beside it for comparison; each logs its events, the player frame, how much of the
+     * player is not black (ready and after "play"), and a small JPEG (base64) so the CI log shows the picture.
      */
     @Test fun playerPlaysOnScreen() {
         val scenario = ActivityScenario.launch(ComponentActivity::class.java)
         Log.i(TAG, "WebView ${WebView.getCurrentWebViewPackage()?.versionName}")
         variant(scenario, "control", null) { loadDataWithBaseURL(BuildConfig.SITE, "<body style='margin:0;background:#e11d48'><h1 style='color:#fff'>control</h1></body>", "text/html", "utf-8", null) }
-        // The bare embed, no player API: does YouTube paint anything at all in this WebView?
-        variant(scenario, "iframe", null) { loadDataWithBaseURL(BuildConfig.SITE, "<body style='margin:0;background:#000'><iframe style='border:0;width:100%;height:100vh' src='https://www.youtube.com/embed/7vv2YNmlROc?playsinline=1' referrerpolicy='strict-origin-when-cross-origin'></iframe></body>", "text/html", "utf-8", null) }
         val app = variant(scenario, "app", "7vv2YNmlROc") { loadDataWithBaseURL(BuildConfig.SITE, playerHtml("7vv2YNmlROc"), "text/html", "utf-8", null) }
         variant(scenario, "app2", "2Qk4Hq1WqUA") { loadDataWithBaseURL(BuildConfig.SITE, playerHtml("2Qk4Hq1WqUA"), "text/html", "utf-8", null) }
-        variant(scenario, "realUrl", "7vv2YNmlROc") {
-            val page = BuildConfig.SITE + "/__android_player"
-            webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(view: WebView, r: WebResourceRequest): WebResourceResponse? =
-                    if (r.url.toString() == page) WebResourceResponse("text/html", "utf-8", playerHtml("7vv2YNmlROc").byteInputStream()) else null
-            }
-            loadUrl(page)
-        }
-        variant(scenario, "noWv", "7vv2YNmlROc") {
-            settings.userAgentString = settings.userAgentString.replace("; wv", "")
-            loadDataWithBaseURL(BuildConfig.SITE, playerHtml("7vv2YNmlROc"), "text/html", "utf-8", null)
-        }
         scenario.close()
-        assertEquals("ready", app.first)
-        assertEquals("1", app.second)
+        assertEquals("ready", app.event)
+        // The black video on phones: the frame was 0 px tall. It must fill the 16:9 box and show YouTube's picture.
+        assertTrue("player frame height ${app.frameHeight}", app.frameHeight > 100)
+        assertTrue("player not black ${app.lit}%", app.lit > 5)
+        assertEquals("1", app.state)
     }
 
-    /** Shows one WebView, waits for ready, presses play; returns (first event, player state after play). */
-    private fun variant(scenario: ActivityScenario<ComponentActivity>, name: String, video: String?, load: WebView.() -> Unit): Pair<String, String> {
+    /** First event, height of the player frame (CSS px), share of the player not black once ready (%), player state after "play". */
+    private data class Seen(val event: String, val frameHeight: Double, val lit: Int, val state: String)
+
+    /** Shows one WebView, waits for ready, presses play. */
+    private fun variant(scenario: ActivityScenario<ComponentActivity>, name: String, video: String?, load: WebView.() -> Unit): Seen {
         val done = CountDownLatch(1)
         val events = java.util.Collections.synchronizedList(mutableListOf<String>())
         val start = System.currentTimeMillis()
@@ -108,16 +98,17 @@ class ShadowingPlayerTest {
         if (video == null) Thread.sleep(8000) else done.await(60, TimeUnit.SECONDS)
         Thread.sleep(3000)
         Log.i(TAG, "$name events ${events.toList()}")
-        shot("$name-ready", web!!)
-        if (video == null) { scenario.onActivity { web?.destroy() }; return "" to "" }
+        val lit = shot("$name-ready", web!!)
+        if (video == null) { scenario.onActivity { web?.destroy() }; return Seen("", 0.0, lit, "") }
         Log.i(TAG, "$name frame " + js(web!!, "(function(){var f=document.querySelector('iframe');return (f?JSON.stringify(f.getBoundingClientRect()):'no iframe')+' url='+(p.getVideoUrl?p.getVideoUrl():'')})()"))
+        val frameHeight = js(web!!, "(function(){var f=document.querySelector('iframe');return f?f.getBoundingClientRect().height:0})()").toDoubleOrNull() ?: 0.0
         js(web!!, "p.mute();p.playVideo();")
         var state = ""
         for (i in 0 until 12) { Thread.sleep(1000); state = js(web!!, "p.getPlayerState()+' '+p.getCurrentTime()").trim('"'); if (state.startsWith("1 ") && (state.substringAfter(' ').toDoubleOrNull() ?: 0.0) > 2) break }
         Log.i(TAG, "$name after play: state/time $state, events ${events.toList()}")
         shot("$name-play", web!!)
         scenario.onActivity { web?.destroy() }
-        return (events.firstOrNull()?.substringBefore('@') ?: "timeout") to state.substringBefore(' ')
+        return Seen(events.firstOrNull()?.substringBefore('@') ?: "timeout", frameHeight, lit, state.substringBefore(' '))
     }
 
     private fun js(web: WebView, code: String): String {
@@ -128,9 +119,9 @@ class ShadowingPlayerTest {
         return out
     }
 
-    private fun shot(label: String, web: WebView) {
+    private fun shot(label: String, web: WebView): Int {
         val inst = InstrumentationRegistry.getInstrumentation()
-        val screen = inst.uiAutomation.takeScreenshot() ?: run { Log.i(TAG, "shot $label: no screenshot"); return }
+        val screen = inst.uiAutomation.takeScreenshot() ?: run { Log.i(TAG, "shot $label: no screenshot"); return -1 }
         val at = IntArray(2); var w = 0; var h = 0
         inst.runOnMainSync { web.getLocationOnScreen(at); w = web.width; h = web.height }
         val crop = Bitmap.createBitmap(screen, at[0], at[1], minOf(w, screen.width - at[0]), minOf(h, screen.height - at[1]))
@@ -139,6 +130,7 @@ class ShadowingPlayerTest {
         Log.i(TAG, "shot $label at ${at[0]},${at[1]} ${crop.width}x${crop.height} not-black=${lit * 100 / px.size.coerceAtLeast(1)}%")
         val jpg = ByteArrayOutputStream().also { Bitmap.createScaledBitmap(crop, 320, 180, true).compress(Bitmap.CompressFormat.JPEG, 60, it) }
         Base64.encodeToString(jpg.toByteArray(), Base64.NO_WRAP).chunked(3000).forEachIndexed { i, c -> Log.i(TAG, "img $label $i $c") }
+        return lit * 100 / px.size.coerceAtLeast(1)
     }
 
     private companion object { const val TAG = "ShadowingPlayerTest" }
