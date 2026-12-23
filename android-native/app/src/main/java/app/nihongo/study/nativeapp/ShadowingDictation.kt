@@ -11,17 +11,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -102,22 +99,22 @@ internal fun ShadowingDictation(
                 Text("Tự ngắt câu", fontSize = 12.sp); Switch(autoPause, onAutoPause, Modifier.padding(start = 6.dp))
             }
             Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onPrevious, Modifier.a11y("Câu chính tả trước"), enabled = hasPrevious) { Text("⏮") }
-                OutlinedButton({ onPlay(); replays++ }, Modifier.a11y("Nghe lại câu chính tả"), enabled = sentence.isNotEmpty()) { Text("↺") }
-                OutlinedButton(onPlay, Modifier.a11y("Phát câu chính tả"), enabled = sentence.isNotEmpty()) { Text("▶") }
-                OutlinedButton(onNext, Modifier.a11y("Câu chính tả tiếp"), enabled = hasNext) { Text("⏭") }
+                listOf(Triple("⏮", "Câu chính tả trước", hasPrevious) to onPrevious, Triple("↺", "Nghe lại câu chính tả", sentence.isNotEmpty()) to { onPlay(); replays++; Unit },
+                    Triple("▶", "Phát câu chính tả", sentence.isNotEmpty()) to onPlay, Triple("⏭", "Câu chính tả tiếp", hasNext) to onNext).forEach { (t, go) ->
+                    Box(Modifier.heightIn(min = 36.dp).widthIn(min = 36.dp).alpha(if (t.third) 1f else 0.4f).clip(RoundedCornerShape(8.dp)).border(1.dp, Poko.line, RoundedCornerShape(8.dp))
+                        .clickable(enabled = t.third, role = androidx.compose.ui.semantics.Role.Button, onClick = go).a11y(t.second).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) { Text(t.first) }
+                }
             }
             Row(box.padding(3.dp)) {
                 listOf("typing" to "Gõ chính tả", "chunks" to "Ghép câu").forEach { (id, label) ->
-                    Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(9.dp)).background(if (mode == id) Poko.brand else Poko.card)
+                    Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(9.dp)).background(if (mode == id) mix(Poko.info, 0.12f) else Poko.card)
                         .clickable { mode = id; edit(); feedback = if (id == "chunks") "Chạm các mảnh để ghép thành câu bạn nghe được." else "Gõ lại câu bạn nghe được." },
-                        contentAlignment = Alignment.Center) { Text(label, fontSize = 14.sp, color = if (mode == id) Poko.onBrand else Poko.muted) }
+                        contentAlignment = Alignment.Center) { Text(label, fontSize = 14.sp, color = if (mode == id) Poko.ink else Poko.muted) }
                 }
             }
             if (mode == "typing") {
                 Text("GÕ NHỮNG GÌ BẠN NGHE ĐƯỢC:", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-                OutlinedTextField(answer, { answer = it.take(2000); edit() }, Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("Gõ câu trả lời của bạn tại đây…") },
-                    textStyle = TextStyle(localeList = JaLocale), shape = RoundedCornerShape(12.dp))
+                WebField(answer, { answer = it.take(2000); edit() }, "Gõ câu trả lời của bạn tại đây…", minLines = 4, fontSize = 14, ja = true)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                     chunks.forEachIndexed { i, w ->
                         Text(if (i in hints) "👁 $w" else "👁 " + "•".repeat(minOf(w.codePointCount(0, w.length), 8)), fontSize = 13.sp, style = TextStyle(localeList = JaLocale),
@@ -136,13 +133,11 @@ internal fun ShadowingDictation(
                         modifier = box.clickable { picked = picked + id; edit() }.padding(horizontal = 10.dp, vertical = 8.dp)) }
                 }
             }
-            Button(::check, Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 44.dp),
-                enabled = normalizeDictation(value).isNotEmpty() && normalizeDictation(sentence).isNotEmpty(),
-                colors = ButtonDefaults.buttonColors(containerColor = Poko.accent, contentColor = Poko.onBrand)) { Text("KIỂM TRA ĐÁP ÁN", fontWeight = FontWeight.Bold) }
-            Button(onNext, Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 44.dp), enabled = hasNext) { Text("TIẾP THEO ▷", fontWeight = FontWeight.Bold) }
-            if (sentence.isNotEmpty() && !correct) TextButton({ onReveal(true); feedback = "Đã hiện lời thoại để đối chiếu." }) {
-                Text("Hiện lời thoại để đối chiếu", color = Poko.muted, fontSize = 12.sp)
-            }
+            val canCheck = normalizeDictation(value).isNotEmpty() && normalizeDictation(sentence).isNotEmpty()
+            WebButton("KIỂM TRA ĐÁP ÁN", Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 44.dp), enabled = canCheck, bg = mix(Poko.accent, 0.12f), fg = Poko.ink) { check() }
+            WebButton("TIẾP THEO ▷", Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 44.dp), enabled = hasNext, bg = mix(Poko.info, 0.12f), fg = Poko.ink, onClick = onNext)
+            if (sentence.isNotEmpty() && !correct) Text("Hiện lời thoại để đối chiếu", color = Poko.muted, fontSize = 12.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                modifier = Modifier.padding(top = 10.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { onReveal(true); feedback = "Đã hiện lời thoại để đối chiếu." }.padding(vertical = 4.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(box.weight(1f).background(Poko.card).padding(12.dp)) { Text("Lỗi sai", color = Poko.error, fontSize = 12.sp); Text("$mistakes", fontWeight = FontWeight.Bold, modifier = Modifier.a11y("Số lần trả lời sai: $mistakes")) }
