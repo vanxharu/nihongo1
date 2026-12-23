@@ -166,7 +166,8 @@ fun LeaderboardScreen(modifier: Modifier) {
 
 @Composable
 internal fun Board(data: JsonObject?, tab: String, uid: String, modifier: Modifier) {
-    val rows = data?.takeIf { it.str("tab") == tab }?.get("leaderboard").arr().mapNotNull { it.obj() }
+    // null while this tab's board is still loading: no "nobody yet" message before the data arrives.
+    val rows = data?.takeIf { it.str("tab") == tab }?.let { d -> d["leaderboard"].arr().mapNotNull { it.obj() } }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (rows != null && rows.isEmpty()) item { Text("Chưa có ai trên bảng ${TABS.first { it.first == tab }.second.lowercase()}. Học một bài để là người đầu tiên!", color = Poko.muted) }
         items(rows.orEmpty(), key = { it.str("id") }) { e ->
