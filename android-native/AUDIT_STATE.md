@@ -11,6 +11,7 @@
   - Vòng 3 (C, J, K, I, A): SRS, chấm điểm câu dịch, chuỗi ngày khớp web; quyền, exported, http, edge-to-edge ổn; dữ liệu mở lần đầu khi mất mạng tự thử lại. Huy hiệu: ký hiệu góc vẽ đúng hình web (hết P3). Quản trị: Mẫu mail có Xem trước như web (test so khớp từng ký tự với renderMail của web).
   - Vòng 4 (góc nhìn người luyện thi JLPT, máy tính bảng, người dùng TalkBack): giờ làm đề theo chuẩn JLPT từng phần như web (trước đây chia đều theo số câu); máy tính bảng giữ cột nội dung đọc được, hộp đăng nhập 400dp, nút con mắt mật khẩu như web; tên cho nút ‹ › với TalkBack; Bảng xếp hạng không báo "chưa có ai" khi đang tải; ELF 16 KB đạt.
   - Vòng 5 (việc còn lại, Chờ duyệt cũ): Soạn phụ đề Shadowing cho học viên và "Sửa phụ đề" của Quản trị (chưa thử lưu lên server thật); đăng thông báo bảo trì / sự kiện bật chế độ thật; chữ Quản trị theo web.
+  - Vòng 6 (soi từng màn còn lệch): bảng Chi tiết Kanji; thẻ danh sách từ vựng và chữ Kanji như web; chữ báo lỗi Đăng nhập / Tạo tài khoản; Chat AI hiện chữ dần và nút Dừng; Shadowing: sân khấu karaoke, "Hiển thị" Furigana / Dịch, trình phát báo lỗi + tải lại, nhãn TalkBack Chính tả, chuỗi lấy phụ đề như web (bản trên máy, file mốc đo, phụ đề YouTube).
 
 ## Đợt 1 (22/12)
 
