@@ -74,7 +74,7 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 - Phân tích AI (✨): có ở Ngữ pháp, Từ vựng (từ + câu ví dụ), Đề thi (bài đọc, câu hỏi), cùng thứ tự lấy như web (file tĩnh → lookup → tạo mới). Hộp phân tích tô màu cụm / từ vựng / ngữ pháp trên câu như analysisHighlights (AnalysisHighlights.kt), có chú thích màu và thẻ mục đang chọn.
 - Giọng đọc: cùng thứ tự web (utils/audio.ts). Khác: hội thoại chưa tách 2 giọng; không gửi /api/voice/miss; máy thiếu giọng Nhật thì báo bằng Toast một lần.
 - Lưu trữ: localStorage → SharedPreferences / file trong máy (theme, âm thanh, lịch sử luyện viết).
-- Đăng nhập: modal trên web → màn hình riêng, giữ thẻ, thứ tự và chữ của web; mắt hiện mật khẩu dùng chữ "Hiện/Ẩn".
+- Đăng nhập: modal trên web → màn hình riêng, giữ thẻ, thứ tự và chữ của web; mắt hiện mật khẩu vẽ như web.
 - Gợi ý (💡): cùng cách web (lượt trong gói, hết thì trừ 50 EXP qua /api/user/shop/buy hint_auto, hỏi lại một lần). Chưa thử trên máy chủ thật (không ghi dữ liệu thử lên server).
 - Lịch sử đề thi lưu gọn (điểm, đáp án đã chọn, đề nào) thay vì cả bản sao đề như web; xem lại mở đúng đề N4 trên máy.
 
@@ -85,6 +85,7 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 
 - Vòng kỹ năng (Tiến độ): đếm theo danh mục server (?view=progress) như web; khi mất mạng, từ vựng dùng bộ Tango trong app (web dùng bộ Tango trong bundle), kanji chưa có bản dự phòng.
 - Ôn hôm nay: số từ/câu đã ôn trong ngày lưu trên máy (web localStorage daily_review_<ngày>); chiều dịch dùng chung với Luyện dịch.
+- Chức năng chỉ có ở app (giữ lại): danh sách từ có ô "Tìm từ, cách đọc, nghĩa…"; bấm một thẻ trong danh sách mở thẻ học của từ đó (web hiện danh sách ngay dưới phần luyện tập nên không cần).
 - Thanh đầu trang web (Header) chỉ hiện ở màn ≥1280px; điện thoại không có, nên app không có thanh đầu trang tương ứng.
 
 - Màn làm đề: điện thoại nhỏ hoặc chữ hệ thống lớn thì hàng nút đầu trang (Hiện đáp án, Từ khóa, Thẻ nhớ, In đề, số câu) vuốt ngang được, giữ thứ tự, thay vì bị cắt mất như trước.
