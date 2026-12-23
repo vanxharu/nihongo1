@@ -51,9 +51,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -233,7 +230,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
 
 @Composable
 private fun TangoChip(selected: Boolean, label: String, onClick: () -> Unit) =
-    FilterChip(selected, onClick, { Text(label, maxLines = 1, softWrap = false) }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Poko.brand.copy(alpha = 0.2f)))
+    WebChip(selected, label, onClick)
 
 /** Lessons of a level grouped by chapter, with progress, like the web's lesson selector. */
 @Composable
@@ -243,8 +240,7 @@ private fun LessonPicker(lessons: List<TangoLesson>, all: List<Word>, status: Js
         all.groupBy { it.lessonId }.mapValues { (_, ws) -> ws.size to ws.count { status[it.id].isMastered() } }
     }
     Column(modifier.fillMaxSize()) {
-        OutlinedTextField(q, { q = it }, placeholder = { Text("Tìm bài học…") }, singleLine = true, shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().padding(12.dp))
+        WebSearch(q, { q = it }, "Tìm bài học…", Modifier.padding(12.dp))
         val shown = lessons.filter { q.isBlank() || it.name.contains(q.trim(), true) || it.chapter.contains(q.trim(), true) }
         LazyColumn(contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             shown.groupBy { it.chapter }.forEach { (chapter, ls) ->
@@ -281,8 +277,7 @@ private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, 
     val k = q.trim().lowercase()
     val shown = items.withIndex().filter { k.isEmpty() || k in it.value.searchKey }
     Column(modifier) {
-        OutlinedTextField(q, { q = it }, placeholder = { Text("Tìm từ, cách đọc, nghĩa…") }, singleLine = true,
-            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+        WebSearch(q, { q = it }, "Tìm từ, cách đọc, nghĩa…", Modifier.padding(horizontal = 12.dp))
         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(shown, key = { it.value.id }) { (i, w) ->
                 // web VocabListItemCard (kanji cards keep the app's own row); Android: tapping the card opens it as a flashcard.
@@ -594,9 +589,7 @@ private fun Feedback(ok: Boolean?, auto: Boolean, next: () -> Unit, say: Boolean
     LaunchedEffect(ok) { if (auto) { delay(1500); next() } }
     if (say) Text(if (ok) "🎉 Chính xác!" else "😅 Chưa đúng, xem đáp án bên dưới.", color = if (ok) Poko.success else Poko.brandDeep,
         fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-    Button(next, Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C975), contentColor = Poko.onBrand)) {
-        Text(if (auto) "⏳ Tự chuyển sau 1.5s... hoặc Bấm Tiếp tục ›" else "Tiếp tục ›", fontWeight = FontWeight.Bold)
-    }
+    WebButton(if (auto) "⏳ Tự chuyển sau 1.5s... hoặc Bấm Tiếp tục ›" else "Tiếp tục ›", Modifier.fillMaxWidth().padding(top = 8.dp), bg = Color(0xFF00C975), fg = Poko.onBrand, onClick = next)
 }
 
 /** Trắc nghiệm: Nghĩa / Cách đọc / Chữ Hán, in either direction, like the web. */
