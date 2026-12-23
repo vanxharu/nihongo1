@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (signedIn) MainScreen(session, openTab, openWord, onSignOut = { session.signOut() })
                 else LoginScreen(session, onSignedIn = { signedIn = true })
+                AppUpdateGate() // also before sign-in: an old version that cannot sign in can still be updated
             }
         }
     }

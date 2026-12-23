@@ -119,7 +119,7 @@ fun MenuScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> Unit
                 }
             }
         }
-        item { Text("PokoNihongo v${BuildConfig.VERSION_NAME}", color = Poko.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+        item { VersionRow() }
     }
 }
 
