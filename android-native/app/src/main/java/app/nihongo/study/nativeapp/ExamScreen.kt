@@ -518,11 +518,11 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
     if (cardsOpen) ExamCardsDialog(remember(exam) { examCards(exam.questions) }) { cardsOpen = false }
     Column(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().background(Poko.card).padding(12.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("←", fontSize = 18.sp, color = Poko.ink, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = exit).a11y("Thoát bài thi về trang danh sách").padding(8.dp, 4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("←", fontSize = 18.sp, color = Poko.ink, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = exit).a11y("Thoát bài thi về trang danh sách").padding(6.dp, 4.dp))
                 if (timed && !submitted) TimerPill(left)
                 // Small phone or large system font: the controls scroll sideways instead of falling off the edge.
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState(), reverseScrolling = true), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically) {
                 if (timed && !submitted) BarChip("Hiện đáp án", instant) { instant = !instant; uiPrefs.edit().putBoolean("instant", instant).apply() }
                 BarChip("Từ khóa", keywords, Color(0xFFF59E0B)) { keywords = !keywords }
