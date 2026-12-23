@@ -179,7 +179,12 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
     var editing by remember(id) { mutableStateOf(editInit) }
     var titleNow by remember(id) { mutableStateOf(title) }
     val draftKey = "${LocalProfile.current.user.str("uid").ifEmpty { "guest" }}:$id"
-    fun apply(list: List<JsonObject>) { raw = list; cues = parseCues(JsonObject(mapOf("cues" to kotlinx.serialization.json.JsonArray(list)))) }
+    // Same order and lines as parseCues, so a line picked in the list is the line the editor changes.
+    fun apply(list: List<JsonObject>) {
+        raw = list.filter { (it["start"] as? JsonPrimitive)?.doubleOrNull != null && (it["end"] as? JsonPrimitive)?.doubleOrNull != null }
+            .sortedBy { (it["start"] as JsonPrimitive).doubleOrNull }
+        cues = parseCues(JsonObject(mapOf("cues" to kotlinx.serialization.json.JsonArray(raw))))
+    }
     LaunchedEffect(id) {
         // Shared captions first, then the bundled file of the site; no automatic YouTube captions in the app yet.
         val stored = runCatching { Json.parseToJsonElement(api.get("/api/shadowing/video?videoId=$id")).obj() }.getOrNull()
