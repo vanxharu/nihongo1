@@ -9,6 +9,8 @@
   - Vòng 1 (việc còn lại): Đề thi có "In đề" (đề, phiếu tô, đáp án, qua hộp in của Android); thả cảm xúc khi giữ nút Thích trong cửa sổ Thông báo; karaoke Shadowing theo mốc đo từng chữ; tệp liên kết từ chỉ đọc một lần.
   - Vòng 2 (kiểm tra F, chữ lớn 150% trên máy 360dp): thanh nút đề thi bị cắt mất nút, nay vuốt ngang được; hộp Lưu vào Sổ tay giữ nguyên chữ Hán; thêm ảnh chụp chữ lớn cho 6 màn.
   - Vòng 3 (C, J, K, I, A): SRS, chấm điểm câu dịch, chuỗi ngày khớp web; quyền, exported, http, edge-to-edge ổn; dữ liệu mở lần đầu khi mất mạng tự thử lại. Huy hiệu: ký hiệu góc vẽ đúng hình web (hết P3). Quản trị: Mẫu mail có Xem trước như web (test so khớp từng ký tự với renderMail của web).
+  - Vòng 4 (góc nhìn người luyện thi JLPT, máy tính bảng, người dùng TalkBack): giờ làm đề theo chuẩn JLPT từng phần như web (trước đây chia đều theo số câu); máy tính bảng giữ cột nội dung đọc được, hộp đăng nhập 400dp, nút con mắt mật khẩu như web; tên cho nút ‹ › với TalkBack; Bảng xếp hạng không báo "chưa có ai" khi đang tải; ELF 16 KB đạt.
+  - Vòng 5 (việc còn lại, Chờ duyệt cũ): Soạn phụ đề Shadowing cho học viên và "Sửa phụ đề" của Quản trị (chưa thử lưu lên server thật); đăng thông báo bảo trì / sự kiện bật chế độ thật; chữ Quản trị theo web.
 
 ## Đợt 1 (22/12)
 
