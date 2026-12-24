@@ -13,6 +13,7 @@ import HeartLike from './ui/HeartLike';
 import './vocabLayout.css';
 import SrsSwitch from './ui/SrsSwitch';
 import { useSrsAuto } from '../utils/srsMode';
+import { hardWords } from '../utils/srs';
 import VocabConjugateMode from './VocabConjugateMode';
 import VocabSentenceMode from './VocabSentenceMode';
 import KanjiWriteMode from './KanjiWriteMode';
@@ -748,11 +749,14 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     });
   }, [vocabData, userProfile.vocabStatus]);
 
+  const hardItems = useMemo(() => hardWords(vocabData, userProfile.vocabStatus), [vocabData, userProfile.vocabStatus]);
+  const [hardSession, setHardSession] = useState(false); // phiên ôn đang mở là "Từ khó", không phải từ đến hạn
+
   // SRS tự động (công tắc SRS): bật + có từ đến hạn thì vào phiên ôn một lần mỗi lần mở trang; tắt thì thoát phiên.
   const [srsOn] = useSrsAuto();
   const srsAutoStarted = useRef(false);
   useEffect(() => {
-    if (!srsOn) { srsAutoStarted.current = false; setIsSrsReviewActive(false); return; }
+    if (!srsOn) { srsAutoStarted.current = false; if (!hardSession) setIsSrsReviewActive(false); return; }
     if (srsAutoStarted.current || srsDueItems.length === 0) return;
     srsAutoStarted.current = true;
     setIsSrsReviewActive(true);
@@ -948,7 +952,9 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     }
   }, [userProfile.targetLevel, lessons]);
 
-  const currentLesson = isSrsReviewActive
+  const currentLesson = isSrsReviewActive && hardSession
+    ? { id: 'HARD_REVIEW', name: 'Từ khó của bạn', lessonTitleJp: '復習', lessonNumber: null, level: userProfile.targetLevel }
+    : isSrsReviewActive
     ? { id: 'SRS_REVIEW', name: 'Ôn tập SRS (' + srsDueItems.length + ')', lessonTitleJp: '復習', lessonNumber: null, level: userProfile.targetLevel }
     : (lessons[currentLessonIndex] || { id: 'default', name: 'Trống', lessonTitleJp: undefined, lessonNumber: null, level: userProfile.targetLevel });
 
@@ -1001,6 +1007,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       }
     } else {
       setSrsActiveSessionItems(null);
+      setHardSession(false);
     }
   }, [isSrsReviewActive]);
 
@@ -2144,10 +2151,11 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       setCardSlideDirection(1);
       setCurrentIndex(prev => prev + 1);
     } else {
-      const firstCompletion = lesson?.id === 'SRS_REVIEW' || !profile.completedLessons.includes(lesson?.id as string);
+      const review = lesson?.id === 'SRS_REVIEW' || lesson?.id === 'HARD_REVIEW';
+      const firstCompletion = lesson?.id !== 'HARD_REVIEW' && (lesson?.id === 'SRS_REVIEW' || !profile.completedLessons.includes(lesson?.id as string));
       alert(`🎉 Hoàn thành bài học: ${lesson?.name || 'Bài học'}!${firstCompletion ? ' Thêm +50 EXP.' : ''}`);
       if (firstCompletion) onEarnXp(50); // replaying a finished lesson must not farm EXP
-      if (lesson?.id === 'SRS_REVIEW') {
+      if (review) {
         setSrsActiveSessionItems(null);
         setIsSrsReviewActive(false);
       } else if (lesson?.id) {
@@ -2909,7 +2917,7 @@ if (loading) {
 
             {isSrsReviewActive ? (
               <div className="flex items-center justify-center gap-1 bg-rose-950/80 border border-rose-500/50 rounded-lg sm:rounded-xl px-2 sm:px-3 h-7 sm:h-8 transition-all flex-1 min-w-0">
-                <span className="text-rose-300 text-[10px] sm:text-xs font-extrabold truncate">🚨 SRS ({srsDueItems.length})</span>
+                <span className="text-rose-300 text-[10px] sm:text-xs font-extrabold truncate">{hardSession ? `💪 Từ khó (${lessonItems.length})` : `🚨 SRS (${srsDueItems.length})`}</span>
                 <button
                   onClick={() => setIsSrsReviewActive(false)}
                   className="text-[9px] text-white bg-rose-600 hover:bg-rose-500 px-1 py-0.5 rounded font-bold transition-all cursor-pointer shrink-0"
@@ -3630,6 +3638,7 @@ if (loading) {
                       }
                     }}
                     onKeyDown={(e) => {
+                      if (e.nativeEvent.isComposing) return; // Enter chốt chữ của bộ gõ Nhật
                       if (
                         e.key === 'Tab' || 
                         (e.shiftKey && e.key === 'Enter') || 
@@ -4239,6 +4248,18 @@ if (loading) {
                   )}
                 </div>
               </div>
+
+              {hardItems.length > 0 && !quickLessonSearch && (
+                <button
+                  type="button"
+                  id="btn-hard-words"
+                  onClick={() => { setSrsActiveSessionItems(hardItems.slice(0, 30)); setHardSession(true); setIsSrsReviewActive(true); setCurrentIndex(0); setIsQuickLessonSelectorOpen(false); }}
+                  className="mx-3 sm:mx-4 mt-3 shrink-0 flex items-center justify-between gap-2 rounded-xl border border-rose-500/50 bg-rose-950/40 px-3 py-2 text-left cursor-pointer"
+                >
+                  <span className="text-xs font-bold text-white">💪 Từ khó của bạn <span className="block text-[11px] font-normal text-slate-400">Những từ bạn hay trả lời sai nhất</span></span>
+                  <span className="shrink-0 text-xs font-bold text-rose-300">{Math.min(hardItems.length, 30)} từ</span>
+                </button>
+              )}
 
               {/* Lessons List/Grid */}
               <div className="p-3 sm:p-4 overflow-y-auto custom-scrollbar flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">

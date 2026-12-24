@@ -200,15 +200,18 @@ export function registerAnnouncements(app: Express) {
       batch.update(ref, { commentCount: FieldValue.increment(1) });
       await batch.commit();
       dropCache();
+      // Chờ gửi xong mới trả lời (Vercel có thể dừng việc còn dở), nhưng gửi song song để người bình luận không đợi lâu.
+      const sending: Promise<unknown>[] = [];
       if (s.notifyComments && !isAdmin) {
-        void notifyAdmin('💬 Bình luận mới ở thông báo', { 'Thông báo': toAnn(doc).title, 'Học viên': row.name, Email: u.email || '', 'Nội dung': text.slice(0, 500) }, { 'Xoá / trả lời': 'Quản trị → Thông báo' }).catch(() => {});
+        sending.push(notifyAdmin('💬 Bình luận mới ở thông báo', { 'Thông báo': toAnn(doc).title, 'Học viên': row.name, Email: u.email || '', 'Nội dung': text.slice(0, 500) }, { 'Xoá / trả lời': 'Quản trị → Thông báo' }).catch(() => {}));
       }
       if ('replyToUid' in reply && reply.replyToUid && reply.replyToUid !== u.uid) {
-        void pushNotification(reply.replyToUid, {
+        sending.push(pushNotification(reply.replyToUid, {
           type: 'comment_reply', annId: id, annTitle: toAnn(doc).title, commentId: cRef.id,
           fromName: row.name, ...(row.avatar && { fromAvatar: row.avatar }), ...(isAdmin && { fromAdmin: true }), text: text.slice(0, 200), at: row.at,
-        });
+        }));
       }
+      await Promise.all(sending);
       res.json({ success: true, comment: toComment({ id: cRef.id, data: () => row }, u.uid) });
     } catch (e) { console.error('[announcements comment]', e); fail(res, 503, 'Không gửi được bình luận.'); }
   });

@@ -25,7 +25,8 @@ export function pickSentences(deck: VocabularyItem[], ymd: string, n: number): S
   if (!pool.length) return [];
   const [y, m, d] = ymd.split('-').map(Number);
   const start = (Math.floor(Date.UTC(y, m - 1, d) / 86400000) * 7) % pool.length;
-  return Array.from({ length: Math.min(n, pool.length) }, (_, i) => pool[(start + i * 13) % pool.length])
+  const step = pool.length % 13 ? 13 : 1; // bước phải nguyên tố cùng nhau với số câu, nếu không sẽ lặp câu
+  return Array.from({ length: Math.min(n, pool.length) }, (_, i) => pool[(start + i * step) % pool.length])
     .map(w => ({ ja: w.exampleSentence!, vi: w.exampleTranslation!, word: w }));
 }
 

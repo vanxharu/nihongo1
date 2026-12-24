@@ -72,7 +72,8 @@ export const requireAuth = async (
         ...userFromDb,
         role: (userFromDb.role === 'admin' ? 'admin' : 'user') as UserRole
       };
-    } catch (dbErr) {
+    } catch (dbErr: any) {
+      if (dbErr?.message === 'ACCOUNT_DELETED') return res.status(401).json({ error: 'Tài khoản này đã bị xoá.' });
       console.error('Firebase profile unavailable:', dbErr);
       return res.status(503).json({error:'Không kết nối được Firebase. Dữ liệu chưa được đồng bộ.'});
     }

@@ -24,12 +24,14 @@ export function vipActive(u: VipUser | null | undefined, now = new Date()): bool
   if (!u?.isVip) return false;
   return !u.vipUntil || new Date(u.vipUntil).getTime() > now.getTime();
 }
+/** VIP không bao giờ hết: trọn đời, hoặc VIP cũ admin bật từ trước khi có ngày hạn. */
+export const isLifetimeVip = (u: VipUser | null | undefined) => !!u?.isVip && (!u.vipUntil || u.vipUntil === LIFETIME);
 /** Admin luôn dùng được mọi chức năng. */
 export const hasVipAccess = (u: VipUser | null | undefined, now = new Date()) => u?.role === 'admin' || vipActive(u, now);
 
 /** Ngày hết hạn mới khi cộng thêm ngày: cộng nối tiếp nếu còn hạn, tính từ hôm nay nếu đã hết. */
 export function extendVip(u: VipUser, days: number | 'lifetime', now = new Date()): string {
-  if (days === 'lifetime' || u.vipUntil === LIFETIME) return LIFETIME;
+  if (days === 'lifetime' || u.vipUntil === LIFETIME || isLifetimeVip(u)) return LIFETIME;
   const current = u.isVip && u.vipUntil ? new Date(u.vipUntil).getTime() : NaN;
   const base = Number.isFinite(current) && current > now.getTime() ? current : now.getTime();
   return new Date(base + days * DAY).toISOString();
@@ -101,7 +103,7 @@ export const validVipAmount = (amountVnd: number, priceVnd: number) => Number.is
 export function settleVipTopup(u: VipUser & { coins?: number }, creditYen: number, plan: VipPlan, rate: number, now = new Date()):
   { coins: number; charge: number | null; vipUntil?: string } {
   const coins = (Number(u.coins) || 0) + creditYen;
-  if (u.isVip && u.vipUntil === LIFETIME) return { coins, charge: null };
+  if (isLifetimeVip(u)) return { coins, charge: null };
   const charge = chargeForPlan(coins, plan, rate);
   if (charge === null) return { coins, charge: null };
   return { coins: coins - charge, charge, vipUntil: extendVip(u, plan.days, now) };

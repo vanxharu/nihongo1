@@ -1,5 +1,12 @@
 # AUDIT_STATE
 
+## Đợt 5 (24/12, ba đội xoay vòng, Đội 2 làm app)
+
+- Nhánh android/improve-5 (từ main 75c4741b). Không đụng các file của PR #214, nên chưa tăng versionName: phải tăng trước khi gộp để máy học viên được mời cập nhật.
+- Sửa: chuỗi đồng bộ hồ sơ ghi đè thay đổi vừa lưu; đăng xuất làm mất lịch sử học trên máy (giờ cất riêng theo tài khoản, LocalStudy.kt); thông báo hoàn thành Ôn tập SRS không bao giờ hiện; Tự động lật thẻ dừng sau một thẻ; phiên ôn trống sau khi xoay màn hình; Đọc hiểu mất đáp án khi xoay / đổi tab; video Shadowing phát tiếp khi rời app; điểm câu cuối của Ôn hôm nay biến mất; Kaiwa và Luyện dịch nhận câu trả lời AI của lượt cũ; VIP không ngày hạn vẫn được mời mua gói (mua là bị rút ngắn).
+- Mới, chỉ có trên Android: nút Quay lại về Trang chủ trước khi thoát; giữ chỗ khi đổi tab; giữ biểu tượng app để mở nhanh Từ vựng / Từ điển / Dịch câu / Luyện thi; bôi đen chữ ở app khác chọn "Tra Poko"; thông báo từ vựng nhắc giữ chuỗi từ 17h.
+- Khác web có chủ ý: đã nêu ở dòng trên, web không có những chỗ này của hệ điều hành.
+
 ## Đợt 4 (23/12, chiều tối, nối tiếp đợt 3)
 - Từ 17:00 đến khoảng 19:25 (giờ Việt Nam). Nhánh android/improve-4, tách từ đầu nhánh improve-3; sau khi Văn chọn "Gộp luôn" (PR 210 gộp lúc 17:14, f6de35d7) đã dời lên main.
 - Bản .04 trên main đã dựng và mời cập nhật (bước "Offer the update to installed apps" đạt).

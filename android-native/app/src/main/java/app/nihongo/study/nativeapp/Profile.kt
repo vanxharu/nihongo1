@@ -106,9 +106,12 @@ class Profile(context: Context, private val api: Api) {
     fun close() = scope.cancel()
 
     fun refresh() = scope.launch {
-        if (dirty.isNotEmpty() || pendingXp > 0) startSave()
-        runCatching { api.post("/api/user/sync", "{}") }.getOrNull()?.let { text ->
-            (runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject)?.get("user")?.obj()?.let { if (dirty.isEmpty()) set(it) }
+        // Under the save lock: an answer read before a save but arriving after it would put the old words back.
+        saveLock.withLock {
+            save(retry = false) // waiting here for a refused save would keep this profile from ever being read
+            runCatching { api.post("/api/user/sync", "{}") }.getOrNull()?.let { text ->
+                (runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject)?.get("user")?.obj()?.let { if (dirty.isEmpty()) set(it) }
+            }
         }
     }
 
@@ -181,21 +184,25 @@ class Profile(context: Context, private val api: Api) {
     private fun startSave() { scope.launch { saveLock.withLock { save() } } }
     private val saveLock = Mutex()
 
-    private suspend fun save() {
+    private suspend fun save(retry: Boolean = true) {
         val keys = dirty.toList(); val gain = pendingXp; val sent = user
         if (keys.isEmpty() && gain == 0) return
-        val body = JsonObject(keys.associateWith { sent[it] ?: JsonObject(emptyMap()) } + if (gain > 0) mapOf("xpGain" to JsonPrimitive(gain)) else emptyMap())
+        // EXP goes out under an id kept until the site answers: sent again after a lost reply, it is not added twice.
+        val saves = xpSaves(prefs.getString("xpSaves", null), gain) { java.util.UUID.randomUUID().toString() }
+        prefs.edit().putString("xpSaves", saves.toString()).apply()
+        val body = JsonObject(keys.associateWith { sent[it] ?: JsonObject(emptyMap()) } +
+            if (gain > 0) mapOf("xpGain" to JsonPrimitive(gain), "saves" to saves) else emptyMap())
         val ok = try { api.post("/api/user/profile", body.toString()) } catch (e: java.io.IOException) { null }
         if (ok != null) {
             // A field changed again while this was on the way stays unsent.
             dirty.removeAll(keys.filter { user[it] == sent[it] }.toSet()); pendingXp -= gain
-            prefs.edit().putStringSet("dirty", dirty.toSet()).putInt("pendingXp", pendingXp).apply()
+            prefs.edit().putStringSet("dirty", dirty.toSet()).putInt("pendingXp", pendingXp).remove("xpSaves").apply()
             // A reply that isn't JSON (proxy page, maintenance) must not crash the app: the save itself went through.
             (runCatching { Json.parseToJsonElement(ok) }.getOrNull() as? JsonObject)?.get("user")?.obj()?.let { server ->
                 // XP, Yên and hints always come from the server; unsent local changes stay.
                 set(JsonObject(user + listOfNotNull("xp", "coins", "hints", "streak").mapNotNull { k -> server[k]?.let { k to it } }))
             }
-        } else {
+        } else if (!retry) scheduleSave() else {
             delay(30_000); if (dirty.isNotEmpty() || pendingXp > 0) save() // offline: retry
         }
     }
@@ -236,10 +243,29 @@ sealed interface Reward {
 
 val LocalProfile = staticCompositionLocalOf<Profile> { error("Profile not provided") }
 
+/** Ids for the EXP waiting to be saved: those already sent once keep theirs, EXP earned since gets a new one. */
+internal fun xpSaves(stored: String?, gain: Int, newId: () -> String): JsonArray {
+    val old = runCatching { Json.parseToJsonElement(stored!!) as JsonArray }.getOrNull().orEmpty().mapNotNull { it.obj() }
+    val more = gain - old.sumOf { it.int("xpGain") ?: 0 }
+    return JsonArray(if (more > 0) old + JsonObject(mapOf("id" to JsonPrimitive(newId()), "xpGain" to JsonPrimitive(more))) else old)
+}
+
+/** Evening reminder (from 17:00, VN) for a streak that ends tonight; null when today is studied, there is no streak, or it is early. */
+internal fun streakReminder(userJson: String?, today: String, hour: Int): String? {
+    if (hour < 17 || userJson == null) return null
+    val days = (runCatching { Json.parseToJsonElement(userJson) }.getOrNull().obj()?.get("studyDays")).arr().mapNotNull { (it as? JsonPrimitive)?.content }.toSet()
+    val streak = Profile.computeStreak(days, today)
+    return if (today in days || streak == 0) null else "🔥 Học hôm nay để giữ chuỗi $streak ngày"
+}
+
 /** SM-2 as in the web (src/utils/srs.ts): a wrong answer comes back tomorrow; right answers widen only when due. */
 object Srs {
     fun review(current: JsonObject?, correct: Boolean, now: Long = System.currentTimeMillis()): JsonObject =
         if (!correct) calc(current, 2) else if (current != null && !isDue(current, now)) current else calc(current, 5)
+
+    /** Web hardWords: words failed more than known (ease 2.0 or less), hardest first, at most 30. */
+    fun hard(words: List<Word>, status: JsonObject): List<Word> =
+        words.map { w -> w to ((status[w.id] as? JsonObject)?.str("easeFactor")?.toDoubleOrNull() ?: 2.5) }.filter { it.second <= 2.0 }.sortedBy { it.second }.take(30).map { it.first }
 
     fun isDue(s: JsonObject?, now: Long = System.currentTimeMillis()): Boolean =
         s.str("nextReviewDate").let { it.isNotEmpty() && (parseIso(it) ?: Long.MAX_VALUE) <= now }

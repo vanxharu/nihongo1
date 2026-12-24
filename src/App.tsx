@@ -442,6 +442,8 @@ export default function App() {
     if (!dbUser && activeProfile.xp === 0) {
       return;
     }
+    // Bản lưu máy có thể cũ (hôm qua học trên thiết bị khác): chờ máy chủ xác nhận rồi mới trừ lượt đóng băng / báo mất chuỗi.
+    if ((dbUser as any)?.roleUnverified || (dbUser as any)?.stale) return;
 
     const todayStr = vnDate();
     const lastCheckedDate = localStorage.getItem('nhai_kanji_streak_checked_date_v1');
@@ -771,6 +773,7 @@ export default function App() {
           <AchievementsView
             userProfile={activeProfile}
             updateProfile={updateProfile}
+            onStudyReward={handleStudyXp}
             onBack={() => handleTabChange('progress')}
           />
         } 
@@ -786,7 +789,7 @@ export default function App() {
       <Route path="/nap-tien" element={<TopupPage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
       <Route path="/gioi-thieu" element={<AffiliatePage onOpenAuth={() => setIsAuthModalOpen(true)} />} />
       <Route path="/nghe-chep" element={<DictationPage onStudyReward={handleStudyXp} />} />
-      <Route path="/luyen-dich" element={<TranslatePractice userProfile={activeProfile} updateProfile={updateProfile} />} />
+      <Route path="/luyen-dich" element={<TranslatePractice userProfile={activeProfile} updateProfile={updateProfile} onStudyReward={handleStudyXp} />} />
       <Route path="/kinh-ngu" element={<KeigoPage userProfile={activeProfile} updateProfile={updateProfile} onEarnXp={handleEarnXp} />} />
       <Route path="/song-o-nhat" element={<Navigate to="/" replace />} />
 

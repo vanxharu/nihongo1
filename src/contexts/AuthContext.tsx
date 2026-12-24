@@ -15,6 +15,8 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { isBlankImage } from '../utils/blankImage';
 import { auth } from '../lib/firebase';
+import { toast } from '../components/ui/Toasts';
+import { addPending, clearPending, donePending, failedPart, hasFailed, markFailed, mergeSaves, pendingPatch, pendingSaves, retryable, saveIds } from '../utils/pendingProfile';
 import { UserProfile } from '../types';
 
 import { vnDate } from '../utils/streak';
@@ -107,6 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     return null;
   });
+  const dbUserRef = useRef(dbUser);
+  dbUserRef.current = dbUser;
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [authStatus, setAuthStatus] = useState<AuthStatus>('AUTH_INITIALIZING');
@@ -224,11 +228,31 @@ const parseDbUser = (dbData: any): UserProfile => {
   const profileSeqRef = useRef(0);
   // Latest target level the user picked; a concurrent save's response may carry a stale value from before it was written.
   const chosenTargetRef = useRef<string | undefined>(undefined);
-  const updateDbProfileWithToken = async (activeToken: string, updatedFields: Partial<UserProfile>): Promise<UserProfile | null> => {
+  // Lần lưu chưa tới được máy chủ vẫn nằm trong máy (addPending); loadProfile gửi lại khi có mạng / mở app.
+  const keepForLater = (uid: string | undefined, id: string | undefined) => {
+    if (!uid || !id) return;
+    const first = !hasFailed(uid);
+    markFailed(uid, id);
+    if (first) toast('Chưa lưu được lên máy chủ. Kết quả học được giữ trên máy và sẽ gửi lại khi có mạng.');
+  };
+  // Gửi lần lượt: hai lần lưu song song có thể tới máy chủ ngược thứ tự, và trả lời của lần sau thiếu phần của lần trước
+  // (vd. EXP về sau làm mất đánh dấu SRS vừa ghi, rồi bản thiếu đó lại được lưu đè lên).
+  const saveChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = <T,>(job: () => Promise<T>): Promise<T> => {
+    const done = saveChainRef.current.then(job);
+    saveChainRef.current = done.catch(() => {}); // một lần hỏng không chặn các lần sau
+    return done;
+  };
+  const updateDbProfileWithToken = async (activeToken: string | null, updatedFields: Partial<UserProfile>): Promise<UserProfile | null> => {
     const seq = ++profileSeqRef.current;
     if (updatedFields.targetLevel) chosenTargetRef.current = updatedFields.targetLevel;
     // Optimistically update local state first
     let optimisticProfile: UserProfile | null = null;
+    const before = dbUserRef.current;
+    const uid = auth.currentUser?.uid;
+    // Đặt lại tiến độ (xp không kèm xpGain) bỏ luôn phần đang chờ gửi.
+    if (updatedFields.xp !== undefined && updatedFields.xpGain === undefined && uid) clearPending(uid);
+    const saveId = uid ? addPending(uid, failedPart(before, updatedFields)) : undefined;
     setDbUser((prev) => {
       if (!prev) return null;
       const { xpGain: _gain, ...fields } = updatedFields;
@@ -241,9 +265,10 @@ const parseDbUser = (dbData: any): UserProfile => {
       return optimisticProfile;
     });
 
-    try {
+    const send = async () => { try {
+      if (!activeToken) throw new Error('Không lấy được phiên đăng nhập (mất mạng).');
       // Create request payload
-      const payload: any = { ...updatedFields };
+      const payload: any = { ...updatedFields, ...(saveId && { saves: [{ id: saveId, xpGain: updatedFields.xpGain || 0 }] }) };
       
       const response = await fetch('/api/user/profile', {
         method: 'POST',
@@ -251,33 +276,42 @@ const parseDbUser = (dbData: any): UserProfile => {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${activeToken}`
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(30000) // một yêu cầu treo không được chặn các lần lưu sau
       });
 
       if (response.ok) {
         const data = await response.json();
         if (data.success && data.user) {
           const server = parseDbUser(data.user);
+          if (uid && saveId) donePending(uid, [saveId]);
+          if (uid && hasFailed(uid)) setTimeout(() => void syncProfile().catch(() => {}), 0);
           // Số dư Yên, EXP và lượt Gợi ý luôn lấy theo máy chủ (máy chủ cộng thưởng mốc, trừ khi mua gợi ý).
           const { xpGain: _gain, ...fields } = updatedFields;
           const parsed = { ...server, ...(chosenTargetRef.current && { targetLevel: chosenTargetRef.current as any }), ...fields, coins: server.coins, xp: server.xp, hints: server.hints };
-          if (seq !== profileSeqRef.current) return parsed;
+          if (seq !== profileSeqRef.current || auth.currentUser?.uid !== uid) return parsed; // đã đăng xuất / đổi tài khoản thì không dựng lại hồ sơ cũ
           setDbUser(parsed);
           localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(parsed));
           return parsed;
         }
-      }
+        throw new Error('Máy chủ trả lời không đọc được.');
+      } else if (retryable(response.status)) keepForLater(uid, saveId);
+      else if (uid && saveId) donePending(uid, [saveId]);
     } catch (error) {
       console.warn('Error updating profile on server, saved locally:', error);
+      keepForLater(uid, saveId);
     }
+    return undefined; };
+    const saved = await inTurn(send);
+    if (saved) return saved;
     if (updatedFields.studyRoadmap !== undefined) throw new Error('Chưa đồng bộ được lộ trình lên máy chủ.');
     return optimisticProfile;
   };
 
   const updateDbProfile = async (updatedFields: Partial<UserProfile>): Promise<UserProfile | null> => {
-    const activeToken = user ? await user.getIdToken() : null;
-    if (!activeToken) return null;
-    if (activeToken !== token) {
+    if (!user) return null;
+    const activeToken = await user.getIdToken().catch(() => null); // mất mạng khi token hết hạn: vẫn giữ tiến độ trên máy
+    if (activeToken && activeToken !== token) {
       setToken(activeToken);
     }
     return updateDbProfileWithToken(activeToken, updatedFields);
@@ -469,7 +503,20 @@ const parseDbUser = (dbData: any): UserProfile => {
         // Đồng bộ dữ liệu học (tải/đẩy nhiều phần) chạy nền: không bắt màn đăng nhập chờ; xong sẽ phát 'learning-cloud-restored' để app nạp lại.
         void connectCloudLearning(firebaseUser).catch(e => console.warn('[AUTH] Cloud learning sync failed:', e));
         if (syncData.success && syncData.user) {
-          const parsed = parseDbUser(syncData.user);
+          let parsed = parseDbUser(syncData.user);
+          const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` };
+          if (pendingSaves(firebaseUser.uid).length) parsed = await inTurn(async () => {
+            // Tới lượt mới đọc lại hồ sơ: lần lưu xếp trước có thể vừa ghi thêm, bản đọc cũ sẽ đè mất.
+            const left = pendingSaves(firebaseUser.uid);
+            if (!left.length) return parsed;
+            const post = (path: string, body: unknown) => fetch(path, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+            const latest = await post('/api/user/sync', {}).then(r => r.ok ? r.json() : null).catch(() => null);
+            if (!latest?.user) return parsed;
+            const saved = await post('/api/user/profile', { ...pendingPatch(parseDbUser(latest.user), mergeSaves(left)), saves: saveIds(left) }).catch(() => null);
+            const data = saved?.ok ? await saved.json().catch(() => null) : null;
+            if (data?.user || (saved && !saved.ok && !retryable(saved.status))) donePending(firebaseUser.uid, left.map(s => s.id));
+            return parseDbUser(data?.user || latest.user);
+          });
           // Chưa chọn ảnh riêng, hoặc link ảnh Google đã cũ → dùng ảnh hiện tại của tài khoản mail.
           // Ảnh nhúng trống (cắt ảnh lỗi trước đây) cũng thay bằng ảnh Google.
           const blank = typeof syncData.user.avatar === 'string' && syncData.user.avatar.startsWith('data:image/') && !!googlePhoto(firebaseUser) && await isBlankImage(syncData.user.avatar);
@@ -481,6 +528,12 @@ const parseDbUser = (dbData: any): UserProfile => {
               const saved = await fetch('/api/user/profile', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ avatar: fresh }), signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null);
               if (typeof saved?.user?.avatar === 'string' && saved.user.avatar.startsWith('data:image/')) parsed.avatar = saved.user.avatar;
             } catch { /* giữ link Google */ }
+          }
+          // Phần còn đang chờ (vừa học trong lúc tải, hoặc gửi lại chưa được) vẫn phải hiện, và lần lưu sau dựa trên nó.
+          const waiting = pendingSaves(firebaseUser.uid);
+          if (waiting.length) {
+            const { xpGain = 0, ...fields } = pendingPatch(parsed, mergeSaves(waiting));
+            parsed = { ...parsed, ...fields, xp: parsed.xp + xpGain };
           }
           localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(parsed));
           console.log('[AUTH] Profile: LOADED');
@@ -501,8 +554,9 @@ const parseDbUser = (dbData: any): UserProfile => {
           return {
             ...parsed,
             avatar: accountAvatar(parsed.avatar, firebaseUser) || parsed.avatar,
-            role: 'user'
-          };
+            role: 'user',
+            stale: true // chưa đồng bộ được: đừng trừ lượt đóng băng / báo mất chuỗi theo bản này
+          } as UserProfile;
         }
       }
     } catch (e) {
@@ -634,6 +688,14 @@ const parseDbUser = (dbData: any): UserProfile => {
     }, 15 * 60 * 1000); // 15 minutes
 
     return () => clearInterval(interval);
+  }, [user]);
+
+  // Có mạng lại: gửi phần tiến độ còn chờ.
+  useEffect(() => {
+    if (!user) return;
+    const on = () => { if (hasFailed(user.uid)) void syncProfile().catch(() => {}); };
+    window.addEventListener('online', on);
+    return () => window.removeEventListener('online', on);
   }, [user]);
 
   // Check token on tab focus/visibility change (throttled, non-blocking)

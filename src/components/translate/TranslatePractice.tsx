@@ -13,7 +13,7 @@ import { useFreeDaily, VipLimitCard } from '../upgrade/VipGate';
 import { SENTENCE_TOPICS, type GradeResult } from '../../server/translateGrade';
 import './translatePractice.css';
 
-interface Props { userProfile: UserProfile; updateProfile: (p: Partial<UserProfile>) => void }
+interface Props { userProfile: UserProfile; updateProfile: (p: Partial<UserProfile>) => void; onStudyReward?: (activity: string, amount: number) => boolean }
 type Dir = 'vi-ja' | 'ja-vi';
 type Source = 'deck' | 'ai';
 
@@ -32,7 +32,7 @@ async function call(url: string, body: unknown) {
 }
 
 /** Trang Luyện tập → Dịch câu: câu theo trình độ (câu đến hạn ôn lên trước) hoặc câu AI theo chủ đề, gợi ý, AI chấm, lịch sử. */
-export default function TranslatePractice({ userProfile, updateProfile }: Props) {
+export default function TranslatePractice({ userProfile, updateProfile, onStudyReward }: Props) {
   const [level, setLevel] = useState<TargetChoice>(() => targetChoice(userProfile));
   const [dir, setDir] = useState<Dir>(() => read(DIR_KEY) === 'ja-vi' ? 'ja-vi' : 'vi-ja');
   const [source, setSource] = useState<Source>(() => read(SOURCE_KEY) === 'ai' ? 'ai' : 'deck');
@@ -68,12 +68,17 @@ export default function TranslatePractice({ userProfile, updateProfile }: Props)
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  const reset = () => { setAnswer(''); setGrade(null); setRevealed(false); setHint({ words: false, grammar: false }); setError(''); };
+  // Tăng mỗi khi đổi câu hoặc gọi AI: trả lời về trễ của lần cũ bị bỏ.
+  const runRef = useRef(0);
+  const reset = () => { runRef.current++; setBusy(''); setAnswer(''); setGrade(null); setRevealed(false); setHint({ words: false, grammar: false }); setError(''); };
   const loadAi = async () => {
     reset(); setBusy('load');
-    try { setSentence(await fetchAiSentence(call, jlpt, topic ? undefined : pickWord(queue), level === 'BIZ' ? 'business' : topic || undefined)); }
-    catch (e: any) { setError(e.message); }
-    setBusy('');
+    const run = runRef.current;
+    try {
+      const s = await fetchAiSentence(call, jlpt, topic ? undefined : pickWord(queue), level === 'BIZ' ? 'business' : topic || undefined);
+      if (run === runRef.current) setSentence(s);
+    } catch (e: any) { if (run === runRef.current) setError(e.message); }
+    if (run === runRef.current) setBusy('');
   };
   // Đổi trình độ / nguồn câu / chủ đề thì bắt đầu lại.
   useEffect(() => {
@@ -100,15 +105,18 @@ export default function TranslatePractice({ userProfile, updateProfile }: Props)
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!sentence || !answer.trim() || busy) return;
+    const run = ++runRef.current;
     setBusy('grade'); setError('');
     try {
       const g: GradeResult = await call('/api/ai/translate-grade', { dir, level: jlpt, source: dir === 'vi-ja' ? sentence.vi : sentence.ja, reference: dir === 'vi-ja' ? sentence.ja : sentence.vi, answer });
+      if (run !== runRef.current) return; // đã đổi câu / trình độ trong lúc chấm: không gắn điểm vào câu khác
       setGrade(g);
       record(sentence, g.score, g);
+      onStudyReward?.(`translate:${sentenceKey(sentence)}`, g.score >= PASS_SCORE ? 10 : 3);
       free.use();
       setSession(x => ({ n: x.n + 1, sum: x.sum + g.score, pass: x.pass + (g.score >= PASS_SCORE ? 1 : 0) }));
-    } catch (err: any) { setError(err.message); }
-    setBusy('');
+    } catch (err: any) { if (run === runRef.current) setError(err.message); }
+    if (run === runRef.current) setBusy('');
   };
   // Xem đáp án = chưa dịch được: ôn lại câu này sớm (ghi như lần sai), không tốn lượt AI.
   const reveal = () => {
@@ -178,7 +186,7 @@ export default function TranslatePractice({ userProfile, updateProfile }: Props)
 
       <div className="tp-grid">
         <main className="tp-card tp-drill">
-          {free.locked ? <VipLimitCard feature="Luyện dịch" /> : !deck.length || busy === 'load' ? (
+          {free.locked && !done ? <VipLimitCard feature="Luyện dịch" /> : !deck.length || busy === 'load' ? (
             <div className="tp-loading"><Loader2 className="animate-spin" size={18} />{busy === 'load' ? 'AI đang soạn câu đúng trình độ…' : 'Đang tải câu…'}</div>
           ) : !sentence ? (
             <div className="tp-empty">
@@ -231,8 +239,8 @@ export default function TranslatePractice({ userProfile, updateProfile }: Props)
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
                   <div className="tp-actions">
                     <span className="tp-kbd">Enter để chấm · Shift+Enter xuống dòng</span>
-                    <button type="button" className="tp-ghost" onClick={reveal}><Eye size={15} />Xem đáp án</button>
-                    <button type="button" className="tp-ghost" onClick={next}>Bỏ qua</button>
+                    <button type="button" className="tp-ghost" disabled={!!busy} onClick={reveal}><Eye size={15} />Xem đáp án</button>
+                    <button type="button" className="tp-ghost" disabled={!!busy} onClick={next}>Bỏ qua</button>
                     <button type="submit" className="tp-btn" disabled={!!busy || !answer.trim()}>
                       {busy === 'grade' ? <><Loader2 size={16} className="animate-spin" />Đang chấm…</> : <><CheckCircle2 size={16} />Chấm điểm</>}
                     </button>

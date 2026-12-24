@@ -27,7 +27,7 @@ import {
   generateJapToVietExercises,
   generateOrderingExercises,
   normalizeJapanese,
-  normalizeVietnamese,
+  matchesVietnamese,
   TranslationExerciseItem,
   OrderingExerciseItem
 } from '../../utils/grammarExerciseGenerator';
@@ -40,7 +40,8 @@ interface GrammarPracticeViewProps {
   aiContent?: any;
   userProfile: UserProfile;
   onBackToDetail: () => void;
-  onEarnXp: (amount: number) => void;
+  /** Mỗi câu chỉ tính EXP một lần mỗi ngày (App chặn theo khoá). */
+  onReward?: (activity: string, amount: number) => boolean;
   onRecordAttempt?: (grammarId: string, isCorrect: boolean) => void;
 }
 
@@ -53,7 +54,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
   aiContent,
   userProfile,
   onBackToDetail,
-  onEarnXp,
+  onReward,
   onRecordAttempt
 }) => {
   const [activeTab, setActiveTab] = useState<PracticeTab>('viet-to-jap');
@@ -92,7 +93,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
 
     if (isMatch) {
       playCorrectSound();
-      onEarnXp(15);
+      onReward?.(`grammar-ex:${grammar.id}:${item.id}`, 15);
       if (onRecordAttempt) onRecordAttempt(grammar.id, true);
     } else {
       playIncorrectSound();
@@ -137,7 +138,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
       const isPass = Boolean(aiData && (aiData.isCorrect ?? (aiData.score >= 60 || aiData.isNatural)));
       if (isPass) {
         playCorrectSound();
-        onEarnXp(20);
+        onReward?.(`grammar-ex:${grammar.id}:${item.id}`, 20);
       }
 
       setV2jChecked(prev => ({
@@ -146,24 +147,22 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
           isCorrect: isPass,
           showAnswer: true,
           aiFeedback: aiData || {
-            score: isPass ? 8 : 5,
-            feedback: 'Đã hoàn thành kiểm tra với cấu trúc ngữ pháp tương đương.',
+            score: null,
+            feedback: 'Chưa chấm được lúc này. Hãy so với đáp án mẫu và thử lại.',
             naturalAlternative: item.japanese
           },
           isLoadingAi: false
         }
       }));
     } catch (e) {
-      // Offline evaluate
-      const isMatch = normalizeJapanese(userText).length > 2;
       setV2jChecked(prev => ({
         ...prev,
         [item.id]: {
-          isCorrect: isMatch,
+          isCorrect: false,
           showAnswer: true,
           aiFeedback: {
-            score: isMatch ? 8 : 4,
-            feedback: isMatch ? 'Câu dịch tốt, cấu trúc ngữ pháp sử dụng chính xác.' : 'Cần chú ý thể kết hợp của mẫu câu.',
+            score: null,
+            feedback: 'Chưa chấm được lúc này (lỗi kết nối). Hãy so với đáp án mẫu và thử lại.',
             naturalAlternative: item.japanese
           },
           isLoadingAi: false
@@ -177,14 +176,11 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
     const userText = j2vInputs[item.id] || '';
     if (!userText.trim()) return;
 
-    const normUser = normalizeVietnamese(userText);
-    const normExpected = normalizeVietnamese(item.vietnamese);
-    // Flexible match
-    const isMatch = normUser.length > 3 && (normUser === normExpected || normExpected.includes(normUser) || normUser.includes(normExpected.slice(0, 8)));
+    const isMatch = matchesVietnamese(userText, item.vietnamese);
 
     if (isMatch) {
       playCorrectSound();
-      onEarnXp(15);
+      onReward?.(`grammar-ex:${grammar.id}:${item.id}`, 15);
       if (onRecordAttempt) onRecordAttempt(grammar.id, true);
     } else {
       playIncorrectSound();
@@ -214,13 +210,14 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
     }));
 
     try {
-      const res = await safeFetchJson<any>('/api/grammar/grade', {
+      const res = await safeFetchJson<any>('/api/grammar/evaluate-translation', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          direction: 'ja_to_vi',
           grammarStructure: grammar.structure,
-          vietnamesePrompt: item.vietnamese,
-          expectedJapanese: item.japanese,
+          sourceText: item.japanese,
+          expectedText: item.vietnamese,
           userTranslation: userText
         })
       });
@@ -229,7 +226,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
       const isPass = Boolean(aiData && (aiData.isCorrect ?? aiData.score >= 60));
       if (isPass) {
         playCorrectSound();
-        onEarnXp(20);
+        onReward?.(`grammar-ex:${grammar.id}:${item.id}`, 20);
       }
 
       setJ2vChecked(prev => ({
@@ -238,7 +235,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
           isCorrect: isPass,
           showAnswer: true,
           aiFeedback: aiData || {
-            score: 0,
+            score: null,
             feedback: 'Chưa chấm được lúc này. Hãy so với đáp án mẫu và thử lại.',
             naturalAlternative: item.vietnamese
           },
@@ -252,7 +249,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
           isCorrect: false,
           showAnswer: true,
           aiFeedback: {
-            score: 0,
+            score: null,
             feedback: 'Chưa chấm được lúc này (lỗi kết nối). Hãy so với đáp án mẫu và thử lại.',
             naturalAlternative: item.vietnamese
           },
@@ -313,7 +310,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
 
     if (isSuccess) {
       playCorrectSound();
-      onEarnXp(20);
+      onReward?.(`grammar-ex:${grammar.id}:${item.id}`, 20);
       if (onRecordAttempt) onRecordAttempt(grammar.id, true);
     } else {
       playIncorrectSound();
@@ -382,7 +379,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
       <TabsContent value="viet-to-jap">
         <div className="space-y-6">
           <div className="p-3 bg-[#161b22] border border-[#30363d] rounded-lg text-xs text-slate-300">
-            Đọc câu tiếng Việt, gõ bản dịch tiếng Nhật vào ô bên dưới. Nhấn <strong>"Kiểm tra"</strong> để so với đáp án mẫu, hoặc <strong>"AI đánh giá"</strong> để Gemini chấm điểm + góp ý.
+            Đọc câu tiếng Việt, gõ bản dịch tiếng Nhật vào ô bên dưới. Nhấn <strong>"Kiểm tra"</strong> để so với đáp án mẫu, hoặc <strong>"Chấm điểm nhận xét"</strong> để AI chấm điểm và góp ý.
           </div>
 
           {vietToJapItems.map((item, idx) => {
@@ -527,7 +524,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
                               nhận xét:
                             </span>
                             <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-500/30 text-purple-200 font-extrabold">
-                              {checkInfo.aiFeedback.score > 10 ? Math.round(checkInfo.aiFeedback.score / 10) : checkInfo.aiFeedback.score}/10
+                              {checkInfo.aiFeedback.score == null ? 'Chưa chấm' : `${Math.round(checkInfo.aiFeedback.score / 10)}/10`}
                             </span>
                           </div>
 
@@ -573,7 +570,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
       <TabsContent value="jap-to-viet">
         <div className="space-y-6">
           <div className="p-3 bg-[#161b22] border border-[#30363d] rounded-lg text-xs text-slate-300">
-            Đọc câu tiếng Nhật, gõ bản dịch tiếng Việt vào ô bên dưới. Nhấn <strong>"Kiểm tra"</strong> để so với đáp án mẫu.
+            Đọc câu tiếng Nhật, gõ bản dịch tiếng Việt vào ô bên dưới. Nhấn <strong>"Kiểm tra"</strong> để so với đáp án mẫu, hoặc <strong>"Chấm điểm nhận xét"</strong> để AI chấm điểm và góp ý.
           </div>
 
           {japToVietItems.map((item, idx) => {
@@ -697,7 +694,7 @@ export const GrammarPracticeView: React.FC<GrammarPracticeViewProps> = ({
                               nhận xét:
                             </span>
                             <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-500/30 text-purple-200 font-extrabold">
-                              {checkInfo.aiFeedback.score > 10 ? Math.round(checkInfo.aiFeedback.score / 10) : checkInfo.aiFeedback.score}/10
+                              {checkInfo.aiFeedback.score == null ? 'Chưa chấm' : `${Math.round(checkInfo.aiFeedback.score / 10)}/10`}
                             </span>
                           </div>
 

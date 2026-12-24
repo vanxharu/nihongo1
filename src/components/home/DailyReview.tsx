@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Settings2, Volume2, Loader2, ArrowLeftRight, Sparkles } from 'lucide-react';
 import type { JLPTLevel, UserProfile, VocabularyItem } from '../../types';
 import { isDue, reviewSRS } from '../../utils/srs';
-import { COUNTS, DEFAULT_DAILY, buildDailyQueue, pickSentences, translateCount, type Sentence } from '../../utils/dailyReview';
+import { COUNTS, DEFAULT_DAILY, PASS_SCORE, sentenceKey, buildDailyQueue, pickSentences, translateCount, type Sentence } from '../../utils/dailyReview';
 import { vnDate } from '../../utils/streak';
 import { speakJapanese } from '../../utils/audio';
 import { authHeaders } from '../../utils/authHeaders';
@@ -19,15 +19,16 @@ const writeDone = (d: Done) => { try { localStorage.setItem(doneKey(), JSON.stri
 type Dir = 'vi-ja' | 'ja-vi';
 import type { GradeResult as Grade } from '../../server/translateGrade';
 
-interface Props { userProfile: UserProfile; updateProfile: (p: Partial<UserProfile>) => void }
+interface Props { userProfile: UserProfile; updateProfile: (p: Partial<UserProfile>) => void; onStudyReward?: (activity: string, amount: number) => boolean }
 
 /** Thẻ "Ôn hôm nay" ở trang chủ: ôn từ SRS (thẻ lật) rồi dịch câu, AI chấm điểm. */
-export default function DailyReview({ userProfile, updateProfile }: Props) {
+export default function DailyReview({ userProfile, updateProfile, onStudyReward }: Props) {
   const choice = targetChoice(userProfile);
   const level: JLPTLevel | 'BIZ' = choice;
   const total = userProfile.dailyReviewCount || DEFAULT_DAILY;
   const [deck, setDeck] = useState<VocabularyItem[]>([]);
-  const [done, setDone] = useState<Done>(readDone);
+  const [saved, setDone] = useState(() => ({ day: vnDate(), ...readDone() }));
+  const done: Done = saved.day === vnDate() ? saved : readDone(); // tab mở qua đêm: sang ngày mới là đếm lại từ đầu
   const [showSettings, setShowSettings] = useState(false);
   const [active, setActive] = useState(false);
   const [flipped, setFlipped] = useState(false);
@@ -46,14 +47,16 @@ export default function DailyReview({ userProfile, updateProfile }: Props) {
   const sentencesTotal = translateCount(total);
   const sentencesLeft = Math.max(0, sentencesTotal - done.sentences);
   const word = active ? queue[0] : undefined;
+  const [reading, setReading] = useState(false); // đang xem kết quả chấm: chưa chuyển sang màn hình xong
   const dailySentences = useMemo(() => pickSentences(deck, vnDate(), 30), [deck]);
 
-  const bump = (k: keyof Done) => setDone(d => { const n = { ...d, [k]: d[k] + 1 }; writeDone(n); return n; });
+  const bump = (k: keyof Done) => { const n = { ...readDone(), [k]: done[k] + 1 }; writeDone(n); setDone({ day: vnDate(), ...n }); };
 
   const mark = (remembered: boolean) => {
     if (!word) return;
     const old = userProfile.vocabStatus?.[word.id];
     updateProfile({ vocabStatus: { ...userProfile.vocabStatus, [word.id]: reviewSRS(typeof old === 'object' ? old : null, remembered) } });
+    onStudyReward?.(`daily-review:${word.id}`, remembered ? 10 : 2); // như lật thẻ ở tab Từ vựng: ôn cũng tính ngày học
     setQueue(q => q.slice(1));
     setFlipped(false);
     bump('words');
@@ -109,8 +112,8 @@ export default function DailyReview({ userProfile, updateProfile }: Props) {
             <button type="button" onClick={() => mark(true)} className="rounded-lg bg-[#2dd4bf] px-3 py-1.5 text-xs font-bold text-[#06231f]">Nhớ</button>
           </div>
         </div>
-      ) : sentencesLeft > 0 ? (
-        <TranslateDrill level={choice === 'BIZ' ? userProfile.targetLevel : choice} sentences={dailySentences} onGraded={() => bump('sentences')} />
+      ) : sentencesLeft > 0 || reading ? (
+        <TranslateDrill level={choice === 'BIZ' ? userProfile.targetLevel : choice} sentences={dailySentences} onNext={() => setReading(false)} onGraded={(s, g) => { setReading(true); bump('sentences'); onStudyReward?.(`translate:${sentenceKey(s)}`, g.score >= PASS_SCORE ? 10 : 3); }} />
       ) : (
         <p className="text-xs text-emerald-400 font-bold">Đã xong bài ôn hôm nay 🎉</p>
       )}
@@ -136,7 +139,7 @@ const DIR_KEY = 'translate_dir';
 const readDir = (): Dir => { try { return localStorage.getItem(DIR_KEY) === 'ja-vi' ? 'ja-vi' : 'vi-ja'; } catch { return 'vi-ja'; } };
 
 /** Một câu dịch + chấm AI. Hết danh sách thì quay vòng; "Câu AI" thêm câu mới. Dùng ở trang chủ và trang Luyện dịch. */
-export function TranslateDrill({ level, sentences, onGraded }: { level: JLPTLevel; sentences: Sentence[]; onGraded: (s: Sentence, g: Grade) => void }) {
+export function TranslateDrill({ level, sentences, onGraded, onNext }: { onNext?: () => void; level: JLPTLevel; sentences: Sentence[]; onGraded: (s: Sentence, g: Grade) => void }) {
   const [dir, setDir] = useState<Dir>(readDir);
   const [sentence, setSentence] = useState<Sentence | undefined>();
   const [used, setUsed] = useState(0);
@@ -156,11 +159,13 @@ export function TranslateDrill({ level, sentences, onGraded }: { level: JLPTLeve
     return data;
   };
   const next = () => {
+    onNext?.();
     setGrade(null); setAnswer(''); setError('');
     const i = used + 1; setUsed(i);
     setSentence(sentences.length ? sentences[i % sentences.length] : undefined);
   };
   const aiSentence = async () => {
+    onNext?.();
     setBusy(true); setError(''); setGrade(null); setAnswer('');
     try { setSentence(await fetchAiSentence(call, level, pickWord(sentences))); }
     catch (e: any) { setError(e.message); }
@@ -181,7 +186,7 @@ export function TranslateDrill({ level, sentences, onGraded }: { level: JLPTLeve
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={flip} className="inline-flex items-center gap-1 rounded-md bg-[#1b253b] px-2 py-0.5 text-[11px] font-bold text-slate-300" aria-label="Đổi chiều dịch">
+        <button type="button" onClick={flip} disabled={busy} className="disabled:opacity-50 inline-flex items-center gap-1 rounded-md bg-[#1b253b] px-2 py-0.5 text-[11px] font-bold text-slate-300" aria-label="Đổi chiều dịch">
           {dir === 'vi-ja' ? 'Việt → Nhật' : 'Nhật → Việt'} <ArrowLeftRight className="w-3 h-3" />
         </button>
         <button type="button" onClick={aiSentence} disabled={busy} className="inline-flex items-center gap-1 text-[11px] font-bold text-[#38bdf8] disabled:opacity-50">

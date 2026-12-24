@@ -37,6 +37,7 @@ import {
   getStoredWords, 
   saveStoredWords, 
   addWordToNotebook, 
+  addDeckToNotebook,
   toggleWordMastered, 
   deleteWordFromNotebook, 
   createNewNotebook, 
@@ -51,6 +52,7 @@ import SlidingTabs from './ui/SlidingTabs';
 import { toast } from './ui/Toasts';
 import { useEscape } from '../hooks/useEscape';
 import { shuffled, pickDistractors } from '../utils/quizShuffle';
+import { loadDeck } from './home/HomeToday';
 import { rewardAnswer } from '../utils/answerReward';
 
 interface NotebookManagerProps {
@@ -100,6 +102,8 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [isAnswerSubmitted, setIsAnswerSubmitted] = useState(false);
   const [quizFinished, setQuizFinished] = useState(false);
+  const [quizRound, setQuizRound] = useState(0);
+  const [importing, setImporting] = useState(false);
 
   // Load initial data
   const loadData = () => {
@@ -191,12 +195,17 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
     if (activeTab === 'flashcard' && currentCard && autoPlayAudio && !isFlipped) {
       speakJapanese(currentCard.kanji);
     }
-  }, [currentCardIndex, activeTab]);
+  }, [currentCard?.id, activeTab]);
+
+  // Từ rời khỏi danh sách (đánh dấu đã thuộc, đổi bộ lọc): kéo thẻ về trong khoảng còn lại.
+  useEffect(() => {
+    if (currentCardIndex >= filteredWords.length) setCurrentCardIndex(Math.max(0, filteredWords.length - 1));
+  }, [filteredWords.length, currentCardIndex]);
 
   // Quiz generator
   const quizQuestions = useMemo(() => {
     if (filteredWords.length < 2) return [];
-    return filteredWords.slice(0, 15).map(target => {
+    return shuffled(filteredWords).slice(0, 15).map(target => {
       // Distractors: other words' meanings (never the target's own), in an unbiased random order.
       const options = shuffled([target.meaning, ...pickDistractors(words.filter(w => w.id !== target.id).map(w => w.meaning), target.meaning)]);
       
@@ -207,7 +216,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
         correctIndex
       };
     });
-  }, [filteredWords, words, quizFinished]);
+  }, [quizRound, selectedNotebookId, filteredWords.length < 2]); // chốt đề khi mở: đổi danh sách từ giữa chừng không làm đổi câu hỏi
 
   const currentQuiz = quizQuestions[quizIndex];
 
@@ -230,12 +239,15 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
   };
 
   const handleResetQuiz = () => {
+    setQuizRound(r => r + 1);
     setQuizIndex(0);
     setQuizScore(0);
     setSelectedAnswer(null);
     setIsAnswerSubmitted(false);
     setQuizFinished(false);
   };
+
+  useEffect(() => { handleResetQuiz(); }, [selectedNotebookId]);
 
   // Handlers for creating folder & word
   const handleCreateFolder = (e: React.FormEvent) => {
@@ -253,7 +265,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
     e.preventDefault();
     if (!newWordKanji.trim() || !newWordMeaning.trim()) return;
     const targetFolder = selectedNotebookId === 'all' ? (notebooks[0]?.id || 'default_fav') : selectedNotebookId;
-    addWordToNotebook({
+    const added = addWordToNotebook({
       kanji: newWordKanji.trim(),
       furigana: newWordFurigana.trim() || newWordKanji.trim(),
       meaning: newWordMeaning.trim(),
@@ -265,6 +277,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
       notebookId: targetFolder,
       source: 'manual'
     });
+    if (!added.success) { toast(added.message); return; } // giữ biểu mẫu để sửa
     loadData();
     setIsWordModalOpen(false);
     setNewWordKanji('');
@@ -800,7 +813,8 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
                         toggleWordMastered(currentCard.id);
                         loadData();
                       }
-                      handleNextCard();
+                      // Đang lọc "Đang học": thẻ vừa thuộc tự rời danh sách, đi tiếp nữa là bỏ sót một thẻ.
+                      if (filterStatus === 'learning' && !currentCard.mastered) setIsFlipped(false); else handleNextCard();
                     }}
                     className="flex-1 py-3 px-4 rounded-2xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20 active:scale-95 transition-all flex items-center justify-center gap-1.5"
                   >
@@ -945,35 +959,14 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
       {activeTab === 'presets' && (
         <div className="space-y-4">
           <div className="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60 text-amber-900 dark:text-amber-200 text-xs">
-            🌟 <strong>Bộ sổ tay mẫu Todaii:</strong> Các bộ từ vựng tuyển chọn theo cấp độ JLPT N5, N4, N3 giúp bạn nhập nhanh vào sổ tay của mình chỉ với 1 cú nhấp chuột!
+            🌟 <strong>Bộ từ mẫu:</strong> bấm một lần để thêm 50 từ theo cấp độ vào một sổ mới.
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
-              {
-                title: 'Top 50 Từ vựng JLPT N5 cốt lõi',
-                desc: 'Những từ căn bản nhất trong đời sống và đề thi N5',
-                level: 'N5',
-                count: 50,
-                color: '#3b82f6',
-                sample: ['私 (Tôi)', '日本 (Nhật Bản)', '先生 (Thầy cô)', '勉強 (Học tập)']
-              },
-              {
-                title: 'Từ vựng JLPT N4 hay gặp',
-                desc: 'Từ vựng giao tiếp thực tế và xuất hiện thường xuyên trong kỳ thi',
-                level: 'N4',
-                count: 45,
-                color: '#10b981',
-                sample: ['約束 (Lời hứa)', '安心 (Yên tâm)', '経験 (Kinh nghiệm)', '案内 (Hướng dẫn)']
-              },
-              {
-                title: 'Phó từ & Cụm từ quan trọng N3',
-                desc: 'Bộ phó từ ăn điểm cao trong phần thi Dokkai & Moji-Goi',
-                level: 'N3',
-                count: 40,
-                color: '#8b5cf6',
-                sample: ['必ず (Nhất định)', '全然 (Hoàn toàn)', '特に (Đặc biệt)', 'だいたい (Đại khái)']
-              }
+              { title: '50 từ đầu tiên của N5', desc: 'Từ căn bản nhất trong đời sống và đề thi N5', level: 'N5' as const, color: '#3b82f6' },
+              { title: '50 từ đầu tiên của N4', desc: 'Từ giao tiếp thường gặp ở trình độ N4', level: 'N4' as const, color: '#10b981' },
+              { title: '50 từ đầu tiên của N3', desc: 'Khởi động với từ vựng trung cấp N3', level: 'N3' as const, color: '#8b5cf6' }
             ].map((preset, idx) => (
               <div
                 key={idx}
@@ -985,7 +978,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
                       {preset.level}
                     </span>
                     <span className="text-xs text-slate-400 font-medium">
-                      {preset.count} từ vựng
+                      50 từ vựng
                     </span>
                   </div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white mt-2">
@@ -994,25 +987,24 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     {preset.desc}
                   </p>
-
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {preset.sample.map((s, si) => (
-                      <span key={si} className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                        {s}
-                      </span>
-                    ))}
-                  </div>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    // Create folder & import sample
-                    const nb = createNewNotebook(preset.title, preset.color, preset.desc);
-                    loadData();
-                    setSelectedNotebookId(nb.id);
-                    setActiveTab('list');
-                    alert(`Đã nhập bộ từ "${preset.title}" vào sổ tay thành công!`);
+                  disabled={importing}
+                  onClick={async () => {
+                    setImporting(true);
+                    try {
+                      const deck = (await loadDeck(preset.level)).slice(0, 50);
+                      const nb = createNewNotebook(preset.title, preset.color, preset.desc);
+                      addDeckToNotebook(nb.id, deck);
+                      setSelectedNotebookId(nb.id);
+                      setActiveTab('list');
+                      toast(`Đã thêm ${deck.length} từ vào sổ "${preset.title}"`);
+                    } catch {
+                      toast('Chưa tải được bộ từ. Kiểm tra mạng rồi thử lại.');
+                    }
+                    setImporting(false);
                   }}
                   className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
                 >

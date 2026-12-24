@@ -37,19 +37,22 @@ export const VipLimitCard = ({ feature }: { feature: string }) =>
 /**
  * Đếm câu miễn phí mỗi ngày của một tính năng cho user thường (VIP, admin không giới hạn).
  * shortcut: đếm ở localStorage nên đổi máy / xoá dữ liệu trình duyệt là đếm lại; chuyển lên server nếu bị lạm dụng.
+ * countOnShow: câu được đếm ngay lúc hiện ra, nên câu cuối cùng vẫn phải cho làm.
  */
-export function useFreeDaily(feature: string) {
+export function useFreeDaily(feature: string, countOnShow = false) {
   const { dbUser } = useAuth();
   const vip = hasVipAccess(dbUser);
   const storeKey = `free_daily_${feature}_${dbUser?.uid || 'guest'}_${vnDate()}`;
-  const [used, setUsed] = useState(() => Number(localStorage.getItem(storeKey)) || 0);
+  const [, refresh] = useState(0);
+  // Đọc lại mỗi lần vẽ: hồ sơ tải xong hoặc sang ngày mới là storeKey đổi.
+  const used = Number(localStorage.getItem(storeKey)) || 0;
   const use = useCallback(() => {
     if (vip) return;
     const n = (Number(localStorage.getItem(storeKey)) || 0) + 1;
     localStorage.setItem(storeKey, String(n));
-    setUsed(n);
+    refresh(n);
   }, [vip, storeKey]);
-  return { locked: !vip && used >= FREE_QUESTIONS_PER_DAY, use };
+  return { locked: !vip && (countOnShow ? used > FREE_QUESTIONS_PER_DAY : used >= FREE_QUESTIONS_PER_DAY), use };
 }
 
 function VipLockCard({ title }: { title: string }) {
