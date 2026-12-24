@@ -457,6 +457,7 @@ internal fun ExamPlayer(exam: Exam, section: String, timed: Boolean, modifier: M
     fun submit() {
         if (submitted) return
         submitted = true
+        Buddy.milestone()
         val correct = qs.count { answers[it.id] == it.correct }
         // EXP once per exam part per day, like the web: score % + 20.
         val claimKey = "exam_xp:${Profile.vnDate()}"

@@ -1,3 +1,4 @@
+import { showLearningFeedback } from '../utils/learningMotion';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HintButton } from './shop/YenShop';
 import { BookOpen, Settings2 } from 'lucide-react';
@@ -93,7 +94,7 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
   const kanaAns = q ? conjugate(q.verb.kana, q.verb.g, q.form) : '';
   const kanjiAns = q ? conjugate(q.verb.kanji, q.verb.g, q.form, true) : '';
   const options = useMemo(() => q ? shuffle([kanaAns, ...distractors(q, kanaAns)]) : [], [q, kanaAns]);
-  const grade = (ok: boolean) => { setRes(ok ? 'ok' : 'bad'); setScore(s => ({ ok: s.ok + (ok ? 1 : 0), total: s.total + 1 })); if (!ok) setWrong(w => [...w, q]); };
+  const grade = (ok: boolean) => { showLearningFeedback(ok ? 'correct' : 'incorrect'); setRes(ok ? 'ok' : 'bad'); setScore(s => ({ ok: s.ok + (ok ? 1 : 0), total: s.total + 1 })); if (!ok) setWrong(w => [...w, q]); };
   const check = () => { if (res !== null) return; const t = norm(convertRomajiToHiragana(text, true)); grade(t === norm(kanaAns) || t === norm(kanjiAns)); };
   const choose = (o: string) => { if (res) return; setChosen(o); grade(o === kanaAns); };
   const next = () => { setI(n => n + 1); setText(''); setChosen(null); setRes(null); setHinted(null); };

@@ -259,6 +259,9 @@ fun PersonalScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> 
             SettingRow(if (sound) "🔊" else "🔇", "Âm thanh học tập", "Âm phản hồi đúng/sai và phần thưởng", { sound = !sound; Sfx.enabled = sound }) {
                 androidx.compose.material3.Switch(sound, { sound = it; Sfx.enabled = it }, Modifier.semantics { contentDescription = "Âm thanh học tập" })
             }
+            SettingRow("🐧", "Poko học cùng", "Poko mừng khi bạn đúng, động viên khi bạn sai", { Buddy.enabled = !Buddy.enabled }) {
+                androidx.compose.material3.Switch(Buddy.enabled, { Buddy.enabled = it }, Modifier.semantics { contentDescription = "Poko học cùng" })
+            }
             SettingRow("👤", "Tài khoản đã kết nối", u.str("email").ifEmpty { "Đã đăng nhập" }, { open("profile") })
             // Web AccountSecurity rows, in its order.
             val vipUntil = u.str("vipUntil")

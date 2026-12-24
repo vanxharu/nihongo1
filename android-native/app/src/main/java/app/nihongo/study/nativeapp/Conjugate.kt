@@ -196,7 +196,7 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
     val kanaAns = q?.let { conjugate(it.first.kana, it.first.g, it.second) }.orEmpty()
     val kanjiAns = q?.let { conjugate(it.first.kanji, it.first.g, it.second, true) }.orEmpty()
     val options = remember(q) { q?.let { (listOf(kanaAns) + conjDistractors(it.first, it.second, kanaAns)).shuffled() }.orEmpty() }
-    fun grade(right: Boolean) { res = right; total++; if (right) ok++ else wrong = wrong + q!! }
+    fun grade(right: Boolean) { Buddy.react(right); res = right; total++; if (right) ok++ else wrong = wrong + q!! }
     val ja = TextStyle(localeList = JaLocale)
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Web: a segmented "Chọn đáp án | Tự điền", then 📖 Quy tắc and ⚙ at the right (site theme: slate-100/white → surface, amber-100 → 12% accent).

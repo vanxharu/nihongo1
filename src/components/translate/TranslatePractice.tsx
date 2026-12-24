@@ -11,6 +11,7 @@ import { GradeView, fetchAiSentence, pickWord } from '../home/DailyReview';
 import { SaveWordHeart } from '../home/SaveWordHeart';
 import { useFreeDaily, VipLimitCard } from '../upgrade/VipGate';
 import { SENTENCE_TOPICS, type GradeResult } from '../../server/translateGrade';
+import { showLearningFeedback } from '../../utils/learningMotion';
 import './translatePractice.css';
 
 interface Props { userProfile: UserProfile; updateProfile: (p: Partial<UserProfile>) => void; onStudyReward?: (activity: string, amount: number) => boolean }
@@ -113,6 +114,7 @@ export default function TranslatePractice({ userProfile, updateProfile, onStudyR
       setGrade(g);
       record(sentence, g.score, g);
       onStudyReward?.(`translate:${sentenceKey(sentence)}`, g.score >= PASS_SCORE ? 10 : 3);
+      showLearningFeedback(g.score >= PASS_SCORE ? 'correct' : 'incorrect');
       free.use();
       setSession(x => ({ n: x.n + 1, sum: x.sum + g.score, pass: x.pass + (g.score >= PASS_SCORE ? 1 : 0) }));
     } catch (err: any) { if (run === runRef.current) setError(err.message); }

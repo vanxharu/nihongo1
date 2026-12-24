@@ -1,0 +1,60 @@
+{
+  "moods": {
+    "correct": {
+      "sprites": ["yatta", "fish"],
+      "lines": [
+        ["せいかい！", "Chính xác!"],
+        ["やったね！", "Làm được rồi!"],
+        ["すごい！", "Giỏi quá!"],
+        ["そのちょうし！", "Cứ đà này nhé!"],
+        ["かんぺき！", "Hoàn hảo!"]
+      ]
+    },
+    "combo": {
+      "sprites": ["ikuzo"],
+      "lines": [["{n}れんぞく せいかい！", "Đúng {n} câu liền!"]]
+    },
+    "incorrect": {
+      "sprites": ["e", "muri"],
+      "lines": [
+        ["どんまい！", "Không sao đâu!"],
+        ["つぎは できるよ！", "Câu sau sẽ được!"],
+        ["だいじょうぶ！", "Ổn mà!"],
+        ["もういちど！", "Thử lại lần nữa nào!"]
+      ]
+    },
+    "cheer": {
+      "sprites": ["ganbaru"],
+      "lines": [
+        ["いっしょに がんばろう！", "Mình cùng cố gắng nhé!"],
+        ["あきらめないで！", "Đừng bỏ cuộc nhé!"],
+        ["ゆっくりで いいよ！", "Cứ từ từ thôi!"]
+      ]
+    },
+    "milestone": {
+      "sprites": ["hero"],
+      "lines": [
+        ["よく がんばったね！", "Bạn đã cố gắng lắm!"],
+        ["おつかれさま！", "Vất vả rồi!"]
+      ]
+    },
+    "tap": {
+      "sprites": ["ikuzo", "fish", "back", "ganbaru", "hero", "tired"],
+      "lines": [
+        ["いくぞ！", "Đi nào!"],
+        ["さかな、だいすき！", "Mình mê cá lắm!"],
+        ["さんぽ、たのしいな！", "Đi dạo vui ghê!"],
+        ["がんばるぞ！", "Cố lên nào!"],
+        ["ぜったい ごうかく！", "Nhất định đỗ!"],
+        ["ちょっと つかれた…", "Hơi mệt rồi…"]
+      ]
+    }
+  },
+  "idle": {
+    "default": "reading",
+    "shadowing": "music",
+    "dictation": "music",
+    "translate": "question",
+    "dictionary": "question"
+  }
+}

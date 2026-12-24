@@ -293,6 +293,7 @@ internal fun DailyQuiz(all: List<JsonObject>) {
                     prefs.edit().putInt(key, m).apply()
                     counts = d.strs("counts").map { it.toIntOrNull() ?: 0 }
                     mine = m
+                    Buddy.react(m == answer)
                     if (d.str("first") == "true" && m == answer) profile.earnOnce("daily-quiz:$today", 10)
                 }
                 .onFailure { error = it.friendly("Mất kết nối, hãy thử lại.") }

@@ -18,7 +18,7 @@ android {
         targetSdk = 36
         // Version = date (VN time) + build of the day: yy.MM.dd.NN, shown as v26.12.22.01. Change only versionName;
         // versionCode is the same digits (26122201), so every later version installs over the earlier one.
-        versionName = "26.12.24.03"
+        versionName = "26.12.24.04"
         versionCode = versionName!!.replace(".", "").toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SITE", "\"https://nihongojlpt.vercel.app\"")

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { VocabularyItem } from '../types';
 import { convertRomajiToHiragana } from '../utils/romajiInput';
+import { showLearningFeedback } from '../utils/learningMotion';
 
 // Bỏ khoảng trắng và dấu câu để so sánh câu người học gõ với câu mẫu.
 const norm = (s: string) => s.replace(/[\s。、．，,.!！?？「」『』・〜~]/g, '');
@@ -47,6 +48,7 @@ export default function VocabSentenceMode({ item, onNext }: { item: VocabularyIt
     const ok = blank
       ? t === norm(blank.word) || t === norm(clean(item.hiragana || '')) || t === norm(clean(item.kanji || ''))
       : t === norm(answer) || (!!kana && t === norm(kana));
+    showLearningFeedback(ok ? 'correct' : 'incorrect');
     setRes(ok ? 'ok' : 'bad');
   };
   const onChange = (v: string) => { setText(composing.current ? v : convertRomajiToHiragana(v)); if (res === 'bad') setRes(null); };

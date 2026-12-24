@@ -9,6 +9,7 @@ import practiceExams from '../data/readingPracticeN4.json';
 import illustrations from '../data/readingIllustrations.json';
 import { JlptN4Resources } from './JlptN4Resources';
 import { BookOpen, ChevronLeft, ChevronRight, Search, CheckCircle2 } from 'lucide-react';
+import { showLearningFeedback } from '../utils/learningMotion';
 
 type Q = { n: number; q: string; qF: string; options: string[]; optionsF: string[]; answer: number; exp: string };
 type Item = { intro?: string; introF?: string; introVi?: string; lines: { jp: string; f: string; vi: string }[]; questions: Q[] };
@@ -56,6 +57,7 @@ export default function ReadingExam() {
     const best = Math.max(correct, scores[exam.id] ?? -1);
     const next = { ...scores, [exam.id]: best };
     setScores(next); try { localStorage.setItem(SCORE_KEY, JSON.stringify(next)); } catch { /* storage bị chặn: chỉ giữ trong phiên */ }
+    showLearningFeedback('milestone');
     setSubmitted(true); window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

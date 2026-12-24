@@ -54,6 +54,7 @@ import { useEscape } from '../hooks/useEscape';
 import { shuffled, pickDistractors } from '../utils/quizShuffle';
 import { loadDeck } from './home/HomeToday';
 import { rewardAnswer } from '../utils/answerReward';
+import { showLearningFeedback } from '../utils/learningMotion';
 
 interface NotebookManagerProps {
   onStudyReward?: (activity: string, amount: number) => boolean;
@@ -225,6 +226,7 @@ export default function NotebookManager({ onNavigateToTab, onStudyReward }: Note
     setSelectedAnswer(index);
     setIsAnswerSubmitted(true);
     if (index === currentQuiz.correctIndex) setQuizScore(prev => prev + 1);
+    showLearningFeedback(index === currentQuiz.correctIndex ? 'correct' : 'incorrect');
     rewardAnswer(`notebook-quiz:${currentQuiz.word.id}`, index === currentQuiz.correctIndex);
   };
 
