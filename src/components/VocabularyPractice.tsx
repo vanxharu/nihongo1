@@ -3638,6 +3638,7 @@ if (loading) {
                       }
                     }}
                     onKeyDown={(e) => {
+                      if (e.nativeEvent.isComposing) return; // Enter chốt chữ của bộ gõ Nhật
                       if (
                         e.key === 'Tab' || 
                         (e.shiftKey && e.key === 'Enter') || 

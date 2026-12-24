@@ -186,7 +186,7 @@ export default function TranslatePractice({ userProfile, updateProfile, onStudyR
 
       <div className="tp-grid">
         <main className="tp-card tp-drill">
-          {free.locked ? <VipLimitCard feature="Luyện dịch" /> : !deck.length || busy === 'load' ? (
+          {free.locked && !done ? <VipLimitCard feature="Luyện dịch" /> : !deck.length || busy === 'load' ? (
             <div className="tp-loading"><Loader2 className="animate-spin" size={18} />{busy === 'load' ? 'AI đang soạn câu đúng trình độ…' : 'Đang tải câu…'}</div>
           ) : !sentence ? (
             <div className="tp-empty">
