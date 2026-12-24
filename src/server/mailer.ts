@@ -39,7 +39,7 @@ export async function sendMailResult(to: string | undefined, mail: Mail, unsubsc
   try {
     await transporter().sendMail({
       from: senderName(process.env.MAIL_FROM || process.env.SMTP_USER || ''), to, subject: mail.subject, html: mail.html, text: mail.text,
-      ...(unsubscribeUid && { headers: { 'List-Unsubscribe': `<${unsubscribeUrl(unsubscribeUid)}>` } }),
+      ...(unsubscribeUid && { headers: { 'List-Unsubscribe': `<${unsubscribeUrl(unsubscribeUid)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }),
     });
     return { ok: true };
   } catch (e: any) {

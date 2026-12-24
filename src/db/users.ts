@@ -54,11 +54,13 @@ export async function getOrCreateUser(uid:string,email:string,emailVerified=fals
   if(current&&!current.walletV2)Object.assign(current,await migrateUserWallet(uid).catch(()=>({})));
   if(current&&!current.expMerged)Object.assign(current,await mergeUserExp(uid).catch(()=>({})));
   if(current&&!(isBootstrapAdmin(normalized,emailVerified)&&current.role!=='admin'))return current;
+  // Hai email cùng phần trước @ không được chung tên đăng nhập: trùng thì cả hai không đăng nhập bằng tên được nữa.
+  const base=normalizeUsername(normalized.split('@')[0]);const taken=!current&&await isUsernameTaken(base,uid);
   return firebaseDb().runTransaction(async tx=>{
     const snapshot=await tx.get(ref);const existing=snapshot.data();
     if(existing){if(isBootstrapAdmin(normalized,emailVerified)&&existing.role!=='admin'){tx.update(ref,{role:'admin'});return {...existing,role:'admin'};}return existing;}
     const today=vnDate();const memberCode=await freeMemberCode(tx);tx.set(memberCodes().doc(memberCode),{uid});
-    const value={id:uid,uid,memberCode,email:normalized,username:normalized.split('@')[0].replace(/[^a-z0-9_]/g,''),name:normalized.split('@')[0]||'Học viên JLPT',avatar:'',targetLevel:'N4',xp:0,streak:0,coins:0,walletV2:true,expMerged:true,lastActiveDate:today,studyDays:JSON.stringify([today]),completedLessons:'[]',vocabStatus:'{}',grammarStatus:'{}',kanjiStatus:'{}',dailyTestResults:'[]',role:isBootstrapAdmin(normalized,emailVerified)?'admin':'user',isVip:false,createdAt:new Date().toISOString(),profileMigrationVersion:0};
+    const value={id:uid,uid,memberCode,email:normalized,username:taken?`${base.slice(0,27)}_${memberCode.slice(-4)}`:base,name:normalized.split('@')[0]||'Học viên JLPT',avatar:'',targetLevel:'N4',xp:0,streak:0,coins:0,walletV2:true,expMerged:true,lastActiveDate:today,studyDays:JSON.stringify([today]),completedLessons:'[]',vocabStatus:'{}',grammarStatus:'{}',kanjiStatus:'{}',dailyTestResults:'[]',role:isBootstrapAdmin(normalized,emailVerified)?'admin':'user',isVip:false,createdAt:new Date().toISOString(),profileMigrationVersion:0};
     tx.create(ref,value);return value;
   });
 }

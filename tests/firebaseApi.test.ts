@@ -1,3 +1,4 @@
+import { unsubscribeToken } from '../src/server/mailer';
 import { test } from 'node:test';import assert from 'node:assert/strict';import { build } from 'esbuild';import fs from 'node:fs';import { createRequire } from 'node:module';
 const records=new Map<string,any>();const copy=(v:any)=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
 const snap=(path:string):any=>({ref:ref(path),exists:records.has(path),data:()=>copy(records.get(path))});
@@ -49,5 +50,21 @@ test('authenticated API flow persists to Firebase and preserves response contrac
   assert.deepEqual(authCalls,[['normal',{email:'new@example.com',emailVerified:false,password:'matkhau1'}]]);
   assert.deepEqual(result.user,{uid:'normal',email:'new@example.com',username:'hocvien_1'});assert.deepEqual(result.mails.map((m:any)=>m.to),['normal@example.com','new@example.com']);
   assert.equal(records.get('app_users/normal').username,'hocvien_1');assert(!JSON.stringify([...records.values()]).includes('matkhau1'));
+  // Cổng VIP không lách được bằng chữ hoa trong đường dẫn.
+  for(const path of ['/api/kaiwa/chat','/api/KAIWA/chat'])assert.equal((await request(path,{messages:[]},normal)).status,403,path);
+  // Beacon thân text/plain: chủ sở hữu lấy từ token, khoá nguy hiểm bị bỏ.
+  const beacon=(body:any)=>fetch(base+'/api/listening/progress/beacon',{method:'POST',headers:{Authorization:`Bearer ${normal}`,'Content-Type':'text/plain'},body:JSON.stringify(body)});
+  await beacon({userId:'api-owner',videoId:'v1',currentTime:5,furthestTime:5,duration:10,updatedAt:1});await beacon({userId:'__proto__',videoId:'polluted',currentTime:5});await beacon({userId:'normal',videoId:'__proto__',currentTime:5});
+  assert.equal(({} as any).polluted,undefined);
+  const seen=async(auth:string)=>JSON.stringify(await (await request('/api/listening/progress',undefined,auth)).json());
+  assert(!(await seen(token)).includes('v1'));assert((await seen(normal)).includes('v1'));
+  // Hai email cùng phần trước @: người sau có tên đăng nhập riêng.
+  for(const [uid,email]of [['dup1','trung@example.com'],['dup2','trung@example.org']])assert.equal((await request('/api/user/sync',{},'fixture:'+JSON.stringify({uid,email,email_verified:true}))).status,200);
+  assert.equal(records.get('app_users/dup1').username,'trung');assert.match(records.get('app_users/dup2').username,/^trung_\d{4}$/);
+  // Mở link huỷ mail (GET) chưa huỷ; bấm nút (POST) mới huỷ.
+  const link=`/api/email/unsubscribe?u=dup1&t=${unsubscribeToken('dup1')}`;
+  assert.equal((await fetch(base+link)).status,200);assert(!records.get('app_users/dup1').emailOptOut);
+  assert.equal((await fetch(base+link,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'List-Unsubscribe=One-Click'})).status,200);assert.equal(records.get('app_users/dup1').emailOptOut,true);
+  assert.equal((await fetch(base+'/api/email/unsubscribe?u=dup1&t=sai',{method:'POST'})).status,400);
  }finally{await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });

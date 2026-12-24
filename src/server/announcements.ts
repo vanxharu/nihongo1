@@ -201,10 +201,10 @@ export function registerAnnouncements(app: Express) {
       await batch.commit();
       dropCache();
       if (s.notifyComments && !isAdmin) {
-        void notifyAdmin('💬 Bình luận mới ở thông báo', { 'Thông báo': toAnn(doc).title, 'Học viên': row.name, Email: u.email || '', 'Nội dung': text.slice(0, 500) }, { 'Xoá / trả lời': 'Quản trị → Thông báo' }).catch(() => {});
+        await notifyAdmin('💬 Bình luận mới ở thông báo', { 'Thông báo': toAnn(doc).title, 'Học viên': row.name, Email: u.email || '', 'Nội dung': text.slice(0, 500) }, { 'Xoá / trả lời': 'Quản trị → Thông báo' }).catch(() => {});
       }
       if ('replyToUid' in reply && reply.replyToUid && reply.replyToUid !== u.uid) {
-        void pushNotification(reply.replyToUid, {
+        await pushNotification(reply.replyToUid, {
           type: 'comment_reply', annId: id, annTitle: toAnn(doc).title, commentId: cRef.id,
           fromName: row.name, ...(row.avatar && { fromAvatar: row.avatar }), ...(isAdmin && { fromAdmin: true }), text: text.slice(0, 200), at: row.at,
         });

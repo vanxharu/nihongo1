@@ -16,7 +16,7 @@ import { readCoupon, recordRedemption, describeCoupon, registerCoupons } from '.
 import { registerAffiliate, getAffiliateSettings, readReferrer, creditCommission, notifyCommission } from './affiliate';
 import { refereeDiscount } from '../data/affiliate';
 import { couponError, bestPlan, normalizeCode } from '../data/coupon';
-import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, extendVip, yenFromVnd, chargeForPlan, activeSale, salePlan, saleUntilText, settleVipTopup, YEN_PACKS, findYenPack, yenPackPriceVnd, validVipAmount, type VipSale } from '../data/vip';
+import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, isLifetimeVip, extendVip, yenFromVnd, chargeForPlan, activeSale, salePlan, saleUntilText, settleVipTopup, YEN_PACKS, findYenPack, yenPackPriceVnd, validVipAmount, type VipSale } from '../data/vip';
 
 // Ví (nạp tiền bằng chuyển khoản VietQR, admin duyệt tay), mua gói VIP, admin cộng ngày VIP, mail khuyến mãi.
 const users = () => firebaseDb().collection('app_users');
@@ -185,7 +185,7 @@ export function registerBilling(app: Express) {
     const pack = purpose === 'yen' ? findYenPack(req.body?.yen) : undefined;
     if (purpose === 'vip' && !base) return fail(res, 400, 'Gói VIP không hợp lệ.');
     if (purpose === 'yen' && !pack) return fail(res, 400, 'Gói Yên không hợp lệ.');
-    if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail(res, 400, 'Bạn đã có VIP trọn đời.');
+    if (base && isLifetimeVip(req.dbUser)) return fail(res, 400, 'Bạn đã có VIP trọn đời.');
     if (!bankConfig()) return fail(res, 503, 'Chưa cấu hình tài khoản nhận tiền. Hãy báo admin.');
     try {
       // Mã giảm giá (không bắt buộc): không cộng dồn với đợt sale, lấy giá rẻ hơn.
@@ -263,7 +263,7 @@ export function registerBilling(app: Express) {
         const best = bestPlan(base, sale, cp?.coupon, new Date(), refPct);
         plan = best.plan; usedCoupon = best.source === 'coupon' ? couponCode : ''; couponDesc = usedCoupon ? describeCoupon(cp!.coupon!) : '';
         referralPct = best.source === 'referral' ? refPct : 0;
-        if (u.vipUntil === LIFETIME && u.isVip) return { error: 'Bạn đã có VIP trọn đời.' };
+        if (isLifetimeVip(u)) return { error: 'Bạn đã có VIP trọn đời.' };
         const balance = Number(u.coins) || 0;
         const charge = chargeForPlan(balance, plan, rate);
         if (charge === null) return { error: `Cần ${vnd(plan.priceVnd)}, ví đang có ${balanceText(balance, rate)}. Hãy nạp thêm.` };
@@ -283,13 +283,20 @@ export function registerBilling(app: Express) {
   });
 
   // Link huỷ nhận mail nhắc học / khuyến mãi (mail tài khoản như nạp tiền, đăng nhập vẫn gửi).
-  app.get('/api/email/unsubscribe', async (req, res) => {
+  // GET chỉ hiện nút: bộ quét link của hộp thư tự mở link trong mail, không được để nó huỷ thay học viên.
+  // POST là nút đó, và nút "Huỷ đăng ký" của Gmail / Yahoo (RFC 8058, header List-Unsubscribe-Post).
+  const unsubPage = (inner: string) => `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PokoNihongo</title><div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px;line-height:1.6">${inner}</div></html>`;
+  app.get('/api/email/unsubscribe', (req, res) => {
+    if (!req.query.u || !validUnsubscribe(String(req.query.u), String(req.query.t || ''))) return res.status(400).send('Link không hợp lệ.');
+    res.set('Cache-Control', 'no-store').type('html').send(unsubPage('<p>Bạn muốn ngừng nhận mail nhắc học và khuyến mãi của PokoNihongo?</p><form method="post"><button style="font-size:16px;padding:12px 20px;border:0;border-radius:10px;background:#0f766e;color:#fff;cursor:pointer">Huỷ nhận mail</button></form>'));
+  });
+  app.post('/api/email/unsubscribe', async (req, res) => {
     const uid = String(req.query.u || ''), token = String(req.query.t || '');
     if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send('Link không hợp lệ.');
     try {
       await users().doc(uid).update({ emailOptOut: true });
       await notifyAdmin('📭 Học viên huỷ nhận mail (qua link trong mail)', {}, userLines((await users().doc(uid).get()).data()));
-      res.type('html').send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">Đã huỷ nhận mail nhắc học và khuyến mãi. Bạn có thể bật lại trong Cài đặt của app.</p>');
+      res.type('html').send(unsubPage('<p>Đã huỷ nhận mail nhắc học và khuyến mãi. Bạn có thể bật lại trong Cài đặt của app.</p>'));
     } catch { res.status(503).send('Không cập nhật được, thử lại sau.'); }
   });
   app.post('/api/user/email-prefs', requireAuth, async (req: any, res) => {

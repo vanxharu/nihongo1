@@ -27,7 +27,7 @@ import { registerSupportChat, lastWebhookChatId } from './src/server/supportChat
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
 import { teaseWordOfDay } from './src/data/mailWords';
 import { registerPromoMail } from './src/server/promoMail';
-import { registerMailEvents, useAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
+import { registerMailEvents, useAiQuota, refundAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
 import { notifyAdmin, userLines, sendTelegram, formatAdminMessage, latestChatId, telegramConfigured, telegramLastError } from './src/server/telegram';
 import { mailConfigured } from './src/server/mailer';
 import { hasVipAccess, FREE_AI_PER_DAY } from './src/data/vip';
@@ -156,7 +156,7 @@ const COST_BEARING_PATHS = [
   '/api/kaiwa/chat', '/api/japanese-chat', '/api/chat-gpt', '/api/transcribe-audio',
   '/api/handwriting/grade', '/api/handwriting/generate-exercise', '/api/kanji/ai-mnemonic',
   '/api/sentence/analyze', '/api/ai/analysis', '/api/keigo/assist',
-  '/api/ai/translate-grade', '/api/ai/translate-sentence',
+  '/api/ai/translate-grade', '/api/ai/translate-sentence', '/api/ai/free-test',
 ];
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 40;
@@ -165,7 +165,7 @@ const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 const VIP_ONLY_PATHS = new Set(['/api/kaiwa/chat', '/api/japanese-chat', '/api/chat-gpt', '/api/shadowing/analyze', '/api/shadowing/prepare', '/api/shadowing/transcript']);
 // Tra từ, furigana, phụ đề tự chạy khi hiển thị nên không tính lượt.
 // Luyện dịch / ôn tập hằng ngày: chỉ giới hạn tốc độ (đếm câu miễn phí vẫn ở trình duyệt).
-const AI_FREE_PATHS = new Set(['/api/furigana', '/api/reading/lookup-word', '/api/ja/sense', '/api/listening/extract-frame-ocr', '/api/shadowing/video', '/api/ai/analysis/lookup', '/api/ai/translate-grade', '/api/ai/translate-sentence']);
+const AI_FREE_PATHS = new Set(['/api/furigana', '/api/reading/lookup-word', '/api/ja/sense', '/api/listening/extract-frame-ocr', '/api/shadowing/video', '/api/ai/analysis/lookup', '/api/ai/translate-grade', '/api/ai/translate-sentence', '/api/ai/free-test']);
 async function aiGate(base: string, fullPath: string, uid: string, res: express.Response, next: express.NextFunction) {
   if (VIP_ONLY_PATHS.has(base)) {
     try {
@@ -178,6 +178,15 @@ async function aiGate(base: string, fullPath: string, uid: string, res: express.
   try {
     const quota = await useAiQuota(uid);
     if (!quota.ok) return res.status(429).json({ success: false, code: 'AI_QUOTA', error: `Bạn đã dùng hết ${FREE_AI_PER_DAY} lượt AI miễn phí hôm nay. Nâng cấp VIP để dùng không giới hạn.` });
+    // AI lỗi thì trả lại lượt. Chờ ghi xong rồi mới trả lời: trên Vercel việc chạy sau câu trả lời có thể bị bỏ.
+    if (Number.isFinite(quota.left)) {
+      const json = res.json.bind(res);
+      res.json = (body: any) => {
+        if (res.statusCode < 400) return json(body);
+        refundAiQuota(uid).catch(e => console.error('[ai refund]', e)).finally(() => json(body));
+        return res;
+      };
+    }
   } catch (e) {
     console.error('[ai gate]', e); // lỗi đọc Firestore: không chặn người học
   }
@@ -189,20 +198,22 @@ app.use(COST_BEARING_PATHS, async (req, res, next) => {
   if (!token) return res.status(401).json({ success: false, error: 'Vui lòng đăng nhập để dùng tính năng AI.' });
   const key = `u:${token.uid}`;
   const now = Date.now();
+  // Express khớp đường dẫn không phân biệt hoa thường: /api/KAIWA/chat phải qua đúng cổng VIP như /api/kaiwa/chat.
+  const base = req.baseUrl.toLowerCase(), fullPath = (req.baseUrl + req.path).toLowerCase().replace(/\/$/, '');
   if (rateBuckets.size > 5000) {
     for (const [k, v] of rateBuckets) if (v.resetAt <= now) rateBuckets.delete(k);
   }
   const bucket = rateBuckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     rateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return aiGate(req.baseUrl, (req.baseUrl + req.path).replace(/\/$/, ''), token.uid, res, next);
+    return aiGate(base, fullPath, token.uid, res, next);
   }
   bucket.count += 1;
   if (bucket.count > RATE_MAX_REQUESTS) {
     res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
     return res.status(429).json({ success: false, error: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.' });
   }
-  return aiGate(req.baseUrl, (req.baseUrl + req.path).replace(/\/$/, ''), token.uid, res, next);
+  return aiGate(base, fullPath, token.uid, res, next);
 });
 
 app.get('/api/shadowing/transcript', shadowingTranscript);
@@ -416,7 +427,9 @@ async function writeJsonAtomic(file:string,value:unknown){await writePersistentJ
 // such as __proto__ can never reach the JSON stores (prototype pollution).
 const SAFE_LISTENING_ID = /^[\w.@:-]{1,128}$/;
 const UNSAFE_LISTENING_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const LISTENING_USER_PATHS = /^\/(progress|attempts|exam-resume)/;
+// shortcut: bài làm của mọi học viên nằm chung một bản ghi tối đa 8MB, nên phải chặn mỗi người; tách theo từng học viên khi số người tăng.
+const MAX_LISTENING_ENTRY = 200_000, MAX_LISTENING_ATTEMPTS = 50;
+const LISTENING_USER_PATHS = /^\/(progress|attempts|exam-resume)/i;
 app.use('/api/listening', async (req, res, next) => {
   if (!LISTENING_USER_PATHS.test(req.path)) return next();
   // Invalid or missing token: treat as guest.
@@ -533,9 +546,11 @@ app.post('/api/listening/progress/beacon', express.text({ type: '*/*' }), async 
     if (typeof payload === 'string') {
       try { payload = JSON.parse(payload); } catch {}
     }
-    if (!payload || !payload.videoId) {
+    // Thân text/plain chưa qua bước kiểm tra chung ở trên: chủ sở hữu luôn lấy từ token, không tin userId trong thân.
+    if (!payload || typeof payload.videoId !== 'string' || !SAFE_LISTENING_ID.test(payload.videoId) || UNSAFE_LISTENING_KEYS.has(payload.videoId)) {
       return res.status(204).end();
     }
+    payload = { ...payload, userId: req.query.userId };
 
     let allProgress: Record<string, Record<string, any>> = {};
     if (await persistentJsonExists(LISTENING_PROGRESS_FILE)) {
@@ -634,6 +649,7 @@ app.post('/api/listening/attempts', express.json({ limit: '5mb' }), async (req, 
     if (!attempt || !attempt.attemptId) {
       return res.status(400).json({ error: 'Missing attempt data' });
     }
+    if (JSON.stringify(attempt).length > MAX_LISTENING_ENTRY) return res.status(413).json({ error: 'Bài làm quá lớn.' });
 
     let all: Record<string, any[]> = {};
     if (await persistentJsonExists(LISTENING_ATTEMPTS_FILE)) {
@@ -644,7 +660,7 @@ app.post('/api/listening/attempts', express.json({ limit: '5mb' }), async (req, 
 
     if (!all[userId]) all[userId] = [];
     // Prepend attempt
-    all[userId] = [attempt, ...all[userId].filter((a: any) => a.attemptId !== attempt.attemptId)];
+    all[userId] = [attempt, ...all[userId].filter((a: any) => a.attemptId !== attempt.attemptId)].slice(0, MAX_LISTENING_ATTEMPTS);
     await writeJsonAtomic(LISTENING_ATTEMPTS_FILE, all);
 
     // Also clear in-progress resume state for this video if exists
@@ -691,6 +707,7 @@ app.post('/api/listening/exam-resume', express.json({ limit: '2mb' }), async (re
     if (!state || !state.youtubeVideoId) {
       return res.status(400).json({ error: 'Missing state data' });
     }
+    if (JSON.stringify(state).length > MAX_LISTENING_ENTRY) return res.status(413).json({ error: 'Bài làm quá lớn.' });
 
     let all: Record<string, Record<string, any>> = {};
     if (await persistentJsonExists(LISTENING_RESUME_FILE)) {
@@ -1342,6 +1359,7 @@ app.post("/api/reading/tokenize-pos", async (req, res) => {
     if (!text) {
       return res.json({ success: true, posMap: {} });
     }
+    if (String(text).length > 6000) return res.status(400).json({ error: 'Văn bản quá dài.' });
     const posMap = await extractPosMapFromText(String(text));
     res.json({ success: true, posMap });
   } catch (err: any) {
@@ -3041,7 +3059,7 @@ app.post('/api/user/sync', requireAuth, async (req: any, res) => {
     const newLastActive = todayStr;
     if (dbUser.mailLog?.hello !== todayStr) await onDailyVisit(dbUser.uid, req);
     // Giờ mở app gần nhất cho trang Quản trị (phiên đăng nhập sẵn không gọi login-event).
-    firebaseDb().collection('app_users').doc(dbUser.uid).update({ lastSeenAt: new Date().toISOString() }).catch(() => {});
+    await firebaseDb().collection('app_users').doc(dbUser.uid).update({ lastSeenAt: new Date().toISOString() }).catch(() => {});
 
     // Chưa chọn ảnh riêng (emoji mặc định) → lưu ảnh tài khoản Google lên hồ sơ ngay khi đăng nhập.
     const picture = typeof req.user?.picture === 'string' && /^https:\/\//.test(req.user.picture) ? req.user.picture : '';

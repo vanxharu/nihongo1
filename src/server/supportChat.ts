@@ -46,7 +46,7 @@ export function formatSupportForAdmin(u: any, text: string, page?: string) {
   const keep = ['Học viên', 'Email', 'Tên đăng nhập', 'UID', 'Trình độ', 'VIP'];
   const lines = keep.filter(k => info[k] !== undefined && info[k] !== null && info[k] !== '').map(k => `• <b>${esc(k)}:</b> ${esc(info[k])}`);
   if (page) lines.push(`• <b>Trang:</b> ${esc(page)}`);
-  return `💬 <b>Tin nhắn hỗ trợ từ học viên</b>\n${lines.join('\n')}\n\n<blockquote>${esc(text)}</blockquote>\n\n${supportTag(u.uid)} · ↩️ <i>Bấm Trả lời (Reply) tin này để nhắn lại học viên</i>\n🕒 ${esc(vnNow())}`.slice(0, 4000);
+  return `💬 <b>Tin nhắn hỗ trợ từ học viên</b>\n${lines.join('\n')}\n\n<blockquote>${esc(text)}</blockquote>\n\n${supportTag(u.uid)} · ↩️ <i>Bấm Trả lời (Reply) tin này để nhắn lại học viên</i>\n🕒 ${esc(vnNow())}`; // không cắt: Telegram đếm 4096 ký tự sau khi bỏ thẻ, cắt giữa thẻ thì cả tin bị từ chối
 }
 
 type Msg = { id: string; from: 'user' | 'admin'; text: string; at: number };
