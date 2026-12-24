@@ -63000,7 +63000,7 @@ var init_tangoN3Extra = __esm({
         "id": "tango_n3_1559",
         "chapter": "Ph\u1EA7n 13: T\u1EEB v\u1EF1ng b\u1ED5 sung N3 (ngu\u1ED3n Tanos)",
         "lessonId": "tango_n3_c13_s7",
-        "kanji": "\u89D2",
+        "kanji": "\u9685",
         "hiragana": "\u3059\u307F",
         "meaning": "g\xF3c",
         "exampleSentence": "\u90E8\u5C4B\u306E\u9685\u306B\u672C\u3092\u7F6E\u304F\u3002",
@@ -101353,8 +101353,8 @@ var DAILY_QUIZ = [
   { level: "N5", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u5148\u751F", options: ["\u304C\u304F\u305B\u3044", "\u305B\u3093\u305B\u3044", "\u305B\u3093\u3071\u3044", "\u3055\u304D\u305B\u3044"], answer: 1, explain: "\u5148\u751F (\u305B\u3093\u305B\u3044) l\xE0 th\u1EA7y c\xF4 gi\xE1o." },
   { level: "N5", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u5929\u6C17", options: ["\u3067\u3093\u304D", "\u3052\u3093\u304D", "\u3066\u3093\u304D", "\u3066\u3093\u3061"], answer: 2, explain: "\u5929\u6C17 (\u3066\u3093\u304D) l\xE0 th\u1EDDi ti\u1EBFt. \u5143\u6C17 (\u3052\u3093\u304D) l\xE0 kho\u1EBB." },
   { level: "N5", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u98DF\u3079\u7269", options: ["\u306E\u307F\u3082\u306E", "\u304B\u3044\u3082\u306E", "\u305F\u3079\u3082\u306E", "\u304D\u3082\u306E"], answer: 2, explain: "\u98DF\u3079\u7269 (\u305F\u3079\u3082\u306E) l\xE0 \u0111\u1ED3 \u0103n. \u98F2\u307F\u7269 l\xE0 \u0111\u1ED3 u\u1ED1ng." },
-  { level: "N5", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u4E00\u65E5", options: ["\u3044\u3061\u306B\u3061", "\u3064\u3044\u305F\u3061", "\u3072\u3068\u3072", "\u3044\u3061\u3073"], answer: 1, explain: 'Ng\xE0y m\xF9ng 1 trong th\xE1ng \u0111\u1ECDc l\xE0 \u3064\u3044\u305F\u3061. \u3044\u3061\u306B\u3061 l\xE0 "m\u1ED9t ng\xE0y".' },
-  { level: "N5", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u4E8C\u5341\u65E5", options: ["\u306B\u3058\u3085\u3046\u306B\u3061", "\u306F\u3064\u304B", "\u3075\u3064\u304B", "\u306F\u305F\u3061"], answer: 1, explain: "Ng\xE0y 20 \u0111\u1ECDc l\xE0 \u306F\u3064\u304B. \u3075\u3064\u304B l\xE0 ng\xE0y 2, \u306F\u305F\u3061 l\xE0 20 tu\u1ED5i." },
+  { level: "N5", prompt: "Ng\xE0y m\xF9ng 1 \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u4E00\u65E5", options: ["\u3044\u3061\u306B\u3061", "\u3064\u3044\u305F\u3061", "\u3072\u3068\u3072", "\u3044\u3061\u3073"], answer: 1, explain: 'Ng\xE0y m\xF9ng 1 trong th\xE1ng \u0111\u1ECDc l\xE0 \u3064\u3044\u305F\u3061. \u3044\u3061\u306B\u3061 l\xE0 "m\u1ED9t ng\xE0y".' },
+  { level: "N5", prompt: "Ng\xE0y 20 \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u4E8C\u5341\u65E5", options: ["\u306B\u3058\u3085\u3046\u306B\u3061", "\u306F\u3064\u304B", "\u3075\u3064\u304B", "\u306F\u305F\u3061"], answer: 1, explain: "Ng\xE0y 20 \u0111\u1ECDc l\xE0 \u306F\u3064\u304B. \u3075\u3064\u304B l\xE0 ng\xE0y 2, \u306F\u305F\u3061 l\xE0 20 tu\u1ED5i." },
   { level: "N5", prompt: '"C\u1EA3m \u01A1n" (l\u1ECBch s\u1EF1) l\xE0 c\xE2u n\xE0o?', ja: "", options: ["\u3059\u307F\u307E\u305B\u3093", "\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059", "\u304A\u306F\u3088\u3046\u3054\u3056\u3044\u307E\u3059", "\u3044\u305F\u3060\u304D\u307E\u3059"], answer: 1, explain: "\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059 l\xE0 c\u1EA3m \u01A1n l\u1ECBch s\u1EF1. \u3059\u307F\u307E\u305B\u3093 l\xE0 xin l\u1ED7i ho\u1EB7c g\u1ECDi ng\u01B0\u1EDDi kh\xE1c." },
   { level: "N5", prompt: "Tr\u01B0\u1EDBc khi \u0103n, ng\u01B0\u1EDDi Nh\u1EADt n\xF3i g\xEC?", ja: "", options: ["\u3054\u3061\u305D\u3046\u3055\u307E\u3067\u3057\u305F", "\u3044\u305F\u3060\u304D\u307E\u3059", "\u304A\u3084\u3059\u307F\u306A\u3055\u3044", "\u3044\u3063\u3066\u304D\u307E\u3059"], answer: 1, explain: "\u3044\u305F\u3060\u304D\u307E\u3059 n\xF3i tr\u01B0\u1EDBc b\u1EEFa \u0103n, \u3054\u3061\u305D\u3046\u3055\u307E\u3067\u3057\u305F n\xF3i sau khi \u0103n xong." },
   { level: "N5", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u6628\u65E5\u306F\u5BD2\uFF08\u3000\uFF09\u3002", options: ["\u3044\u3067\u3057\u305F", "\u304B\u3063\u305F\u3067\u3059", "\u304F\u306A\u3044\u3067\u3059", "\u3044\u3067\u3059"], answer: 1, explain: "Qu\xE1 kh\u1EE9 c\u1EE7a t\xEDnh t\u1EEB \u0111u\xF4i \u3044: \u5BD2\u3044 \u2192 \u5BD2\u304B\u3063\u305F\u3067\u3059." },
@@ -101369,7 +101369,7 @@ var DAILY_QUIZ = [
   { level: "N5", prompt: 'Kanji n\xE0o ngh\u0129a l\xE0 "n\xFAi"?', ja: "", options: ["\u5DDD", "\u5C71", "\u7530", "\u6728"], answer: 1, explain: "\u5C71 (\u3084\u307E) l\xE0 n\xFAi, \u5DDD (\u304B\u308F) l\xE0 s\xF4ng, \u7530 l\xE0 ru\u1ED9ng, \u6728 l\xE0 c\xE2y." },
   { level: "N5", prompt: 'Kanji n\xE0o ngh\u0129a l\xE0 "n\u01B0\u1EDBc"?', ja: "", options: ["\u706B", "\u6C34", "\u571F", "\u91D1"], answer: 1, explain: "\u6C34 (\u307F\u305A) l\xE0 n\u01B0\u1EDBc. \u0110\xE2y c\u0169ng l\xE0 ch\u1EEF c\u1EE7a \u6C34\u66DC\u65E5 (th\u1EE9 T\u01B0)." },
   { level: "N5", prompt: '"Th\u1EE9 S\xE1u" trong ti\u1EBFng Nh\u1EADt l\xE0:', ja: "", options: ["\u6728\u66DC\u65E5", "\u91D1\u66DC\u65E5", "\u571F\u66DC\u65E5", "\u706B\u66DC\u65E5"], answer: 1, explain: "\u91D1\u66DC\u65E5 (\u304D\u3093\u3088\u3046\u3073) l\xE0 th\u1EE9 S\xE1u. \u6728\u66DC\u65E5 l\xE0 th\u1EE9 N\u0103m, \u571F\u66DC\u65E5 l\xE0 th\u1EE9 B\u1EA3y." },
-  { level: "N5", prompt: "\u0110\u1EBFm 3 c\xE1i (\u0111\u1ED3 v\u1EADt) l\xE0:", ja: "", options: ["\u307F\u3063\u3064", "\u3055\u3093\u3053", "\u307F\u3063\u304B", "\u3055\u3093\u307E\u3044"], answer: 0, explain: "\u0110\u1EBFm \u0111\u1ED3 v\u1EADt chung: \u3072\u3068\u3064, \u3075\u305F\u3064, \u307F\u3063\u3064. \u307F\u3063\u304B l\xE0 ng\xE0y 3." },
+  { level: "N5", prompt: "\u0110\u1EBFm 3 c\xE1i (\u0111\u1ED3 v\u1EADt) l\xE0:", ja: "", options: ["\u307F\u3063\u3064", "\u3055\u3093\u306B\u3093", "\u307F\u3063\u304B", "\u3055\u3093\u307E\u3044"], answer: 0, explain: "\u0110\u1EBFm \u0111\u1ED3 v\u1EADt chung: \u3072\u3068\u3064, \u3075\u305F\u3064, \u307F\u3063\u3064. \u307F\u3063\u304B l\xE0 ng\xE0y 3." },
   { level: "N5", prompt: "\u0110\u1EBFm 2 ng\u01B0\u1EDDi l\xE0:", ja: "", options: ["\u306B\u306B\u3093", "\u3075\u305F\u308A", "\u3075\u305F\u3064", "\u306B\u3072\u3068"], answer: 1, explain: "1 ng\u01B0\u1EDDi: \u3072\u3068\u308A, 2 ng\u01B0\u1EDDi: \u3075\u305F\u308A, t\u1EEB 3 ng\u01B0\u1EDDi: \u3055\u3093\u306B\u3093." },
   { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u65E5\u672C\u8A9E\u304C\u5C11\u3057\uFF08\u3000\uFF09\u3088\u3046\u306B\u306A\u308A\u307E\u3057\u305F\u3002", options: ["\u8A71\u3059", "\u8A71\u305B\u308B", "\u8A71\u3057\u305F", "\u8A71\u3057\u3066"], answer: 1, explain: "\uFF5E\u3088\u3046\u306B\u306A\u308B \u0111i v\u1EDBi th\u1EC3 kh\u1EA3 n\u0103ng: \u0111\xE3 c\xF3 th\u1EC3 n\xF3i \u0111\u01B0\u1EE3c m\u1ED9t ch\xFAt." },
   { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u7A7A\u304C\u6697\u3044\u3067\u3059\u306D\u3002\u96E8\u304C\uFF08\u3000\uFF09\u305D\u3046\u3067\u3059\u3002", options: ["\u964D\u308A", "\u964D\u3063\u3066", "\u964D\u3063\u305F", "\u964D\u308C"], answer: 0, explain: "C\xF3 v\u1EBB s\u1EAFp (nh\xECn th\u1EA5y): b\u1ECF \u307E\u3059 + \u305D\u3046\u3067\u3059 \u2192 \u964D\u308A\u305D\u3046\u3067\u3059." },
@@ -111051,7 +111051,7 @@ ${userPrompt}` }] }
     console.error("[Grammar AI Generate Error]:", err);
     return res.status(500).json({
       success: false,
-      error: err?.message || "L\u1ED7i x\u1EED l\xFD d\u1EEF li\u1EC7u AI ng\u1EEF ph\xE1p."
+      error: internalError(err, "L\u1ED7i x\u1EED l\xFD d\u1EEF li\u1EC7u AI ng\u1EEF ph\xE1p.")
     });
   }
 });
@@ -111107,7 +111107,7 @@ app.post("/api/grammar/save-content", requireAuth, requireAdmin, async (req, res
     console.error("[Grammar AI Save Error]:", err);
     return res.status(500).json({
       success: false,
-      error: err?.message || "L\u1ED7i khi l\u01B0u n\u1ED9i dung ng\u1EEF ph\xE1p v\xE0o website."
+      error: internalError(err, "L\u1ED7i khi l\u01B0u n\u1ED9i dung ng\u1EEF ph\xE1p v\xE0o website.")
     });
   }
 });
@@ -111280,7 +111280,7 @@ H\xE3y tr\u1EA3 l\u1EDDi m\u1ED9t c\xE1ch t\u1EADn t\xE2m, ng\u1EAFn g\u1ECDn, c
     });
   } catch (err) {
     console.error("[Grammar AI Tutor Error]:", err);
-    return res.status(500).json({ success: false, error: err?.message || "L\u1ED7i k\u1EBFt n\u1ED1i AI Tutor." });
+    return res.status(500).json({ success: false, error: internalError(err, "L\u1ED7i k\u1EBFt n\u1ED1i AI Tutor.") });
   }
 });
 app.post("/api/grammar/similar-question", async (req, res) => {
@@ -111345,7 +111345,7 @@ Tr\u1EA3 v\u1EC1 JSON \u0111\xFAng c\u1EA5u tr\xFAc:
     });
   } catch (err) {
     console.error("[Similar Question Error]:", err);
-    return res.status(500).json({ success: false, error: err?.message || "L\u1ED7i t\u1EA1o c\xE2u h\u1ECFi t\u01B0\u01A1ng t\u1EF1." });
+    return res.status(500).json({ success: false, error: internalError(err, "L\u1ED7i t\u1EA1o c\xE2u h\u1ECFi t\u01B0\u01A1ng t\u1EF1.") });
   }
 });
 async function startServer() {

@@ -5631,7 +5631,7 @@ app.post('/api/grammar/ai-generate', requireAuth, requireAdmin, async (req, res)
     console.error("[Grammar AI Generate Error]:", err);
     return res.status(500).json({
       success: false,
-      error: err?.message || "Lỗi xử lý dữ liệu AI ngữ pháp."
+      error: internalError(err, "Lỗi xử lý dữ liệu AI ngữ pháp.")
     });
   }
 });
@@ -5696,7 +5696,7 @@ app.post('/api/grammar/save-content', requireAuth, requireAdmin, async (req, res
     console.error("[Grammar AI Save Error]:", err);
     return res.status(500).json({
       success: false,
-      error: err?.message || "Lỗi khi lưu nội dung ngữ pháp vào website."
+      error: internalError(err, "Lỗi khi lưu nội dung ngữ pháp vào website.")
     });
   }
 });
@@ -5902,7 +5902,7 @@ Hãy trả lời một cách tận tâm, ngắn gọn, chuẩn sư phạm, tập
     });
   } catch (err: any) {
     console.error("[Grammar AI Tutor Error]:", err);
-    return res.status(500).json({ success: false, error: err?.message || "Lỗi kết nối AI Tutor." });
+    return res.status(500).json({ success: false, error: internalError(err, "Lỗi kết nối AI Tutor.") });
   }
 });
 
@@ -5976,7 +5976,7 @@ Trả về JSON đúng cấu trúc:
     });
   } catch (err: any) {
     console.error("[Similar Question Error]:", err);
-    return res.status(500).json({ success: false, error: err?.message || "Lỗi tạo câu hỏi tương tự." });
+    return res.status(500).json({ success: false, error: internalError(err, "Lỗi tạo câu hỏi tương tự.") });
   }
 });
 
