@@ -192,11 +192,13 @@ internal fun VideoLearning(videoId: String, cues: List<Cue>, selected: Int, time
             "cards" -> if (cards.isEmpty()) Empty("Lưu câu thoại, từ vựng hoặc Kanji để tạo flashcard riêng cho video này.") else {
                 val i = cardIndex.coerceIn(0, cards.lastIndex); val c = cards[i]
                 Text("Thẻ ${i + 1}/${cards.size} · Đến hạn: ${cards.count { it.due <= System.currentTimeMillis() }}", color = Poko.muted, fontSize = 12.sp)
-                Column(Modifier.fillMaxWidth().heightIn(min = 140.dp).clip(RoundedCornerShape(16.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(16.dp))
-                    .clickable { flip = !flip }.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(if (flip) "Nghĩa" else "Chạm để lật thẻ", color = Poko.muted, fontSize = 11.sp)
-                    Text(if (flip) c.translation.ifEmpty { "Chưa có bản dịch" } else c.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, style = ja())
+                @Composable fun face(note: String, text: String) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(note, color = Poko.muted, fontSize = 11.sp)
+                    Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, style = ja())
                 }
+                FlipFaces(flip, Modifier.fillMaxWidth().heightIn(min = 140.dp).clip(RoundedCornerShape(16.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(16.dp))
+                    .clickable { flip = !flip }.padding(16.dp),
+                    front = { face("Chạm để lật thẻ", c.text) }, back = { face("Nghĩa", c.translation.ifEmpty { "Chưa có bản dịch" }) })
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     Text("←", fontSize = 20.sp, modifier = Modifier.clickable { cardIndex = (i + cards.size - 1) % cards.size }.padding(10.dp))
                     Text("🔊", fontSize = 18.sp, modifier = Modifier.clickable { speech.say(c.text) }.padding(10.dp))

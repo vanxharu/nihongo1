@@ -146,6 +146,13 @@ internal fun SubmitConfirm(answered: Int, total: Int, onSubmit: () -> Unit, onCl
     }
 }
 
+@Composable
+private fun ExamCardFace(text: String, note: String, noteSize: androidx.compose.ui.unit.TextUnit) =
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 30.sp, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
+        if (note.isNotEmpty()) Text(note, fontSize = noteSize, color = Poko.muted, textAlign = TextAlign.Center)
+    }
+
 /** "Thẻ ghi nhớ" from this exam: tap to flip, ‹ › to move, "Đã nhớ" marks a card for this sitting. */
 @Composable
 internal fun ExamCardsDialog(cards: List<ExamCard>, onClose: () -> Unit) {
@@ -160,13 +167,8 @@ internal fun ExamCardsDialog(cards: List<ExamCard>, onClose: () -> Unit) {
                 TextButton(onClose, Modifier.a11y("Đóng")) { Text("✕", color = Poko.muted) }
             }
             if (c == null) Text("Đề này chưa có thẻ.", color = Poko.muted, fontSize = 14.sp)
-            else Column(Modifier.fillMaxWidth().heightIn(min = 200.dp).clip(RoundedCornerShape(18.dp)).background(Poko.cream).border(1.dp, Poko.line, RoundedCornerShape(18.dp))
-                .clickable { flip = !flip }.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (flip) c.back else c.front, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 30.sp,
-                    style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
-                if (flip && c.note.isNotEmpty()) Text(c.note, fontSize = 12.sp, color = Poko.muted, textAlign = TextAlign.Center)
-                if (!flip) Text("Chạm để xem đáp án", fontSize = 11.sp, color = Poko.muted)
-            }
+            else FlipFaces(flip, Modifier.fillMaxWidth().heightIn(min = 200.dp).clip(RoundedCornerShape(18.dp)).background(Poko.cream).border(1.dp, Poko.line, RoundedCornerShape(18.dp))
+                .clickable { flip = !flip }.padding(20.dp), front = { ExamCardFace(c.front, "Chạm để xem đáp án", 11.sp) }, back = { ExamCardFace(c.back, c.note, 12.sp) })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WebButton("‹", Modifier.a11y("Thẻ trước"), ghost = true, enabled = idx > 0) { idx--; flip = false }
                 val on = c != null && known[c.id] == true
