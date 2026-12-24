@@ -18,8 +18,8 @@ internal object LocalStudy {
         FILES.forEach { move(context, it, if (uid.isEmpty()) null else "$it@$uid") }
     }
     fun restore(context: Context, uid: String) {
-        // The profile screen may have written once more while the last account was closing.
-        context.getSharedPreferences("profile", Context.MODE_PRIVATE).edit().clear().apply()
+        // A screen may have written once more while the last account was closing.
+        FILES.forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().apply() }
         if (uid.isEmpty()) return
         FILES.forEach { move(context, "$it@$uid", it) }
         // The site stores word lists whole: unsent ones from long ago would overwrite what was learned elsewhere since. EXP is added, so it stays.

@@ -155,43 +155,53 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
     var level by rememberSaveable { mutableStateOf(prefs.getString("${key}_level", null)?.takeIf { it in levels } ?: levels.first()) }
     var mode by rememberSaveable { mutableStateOf(initialMode ?: prefs.getString("${key}_mode", null) ?: "flashcard") }
     var lessonId by rememberSaveable(level) { mutableStateOf(prefs.getString("${key}_lesson_$level", null)) }
-    var review by rememberSaveable { mutableStateOf(false) }
+    // The review deck (SRS or Từ khó) is fixed when it starts and saved by id: answering removes words from "due",
+    // and coming back from another tab must find the same cards under the saved position.
+    var reviewIds by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var hard by rememberSaveable { mutableStateOf(false) }
+    val review = reviewIds != null
     var picker by remember { mutableStateOf(initialPicker) }
     var startAt by remember { mutableIntStateOf(0) }
-    var session by remember { mutableIntStateOf(0) } // a new deck (lesson, mode, review) restarts the practice
+    var session by rememberSaveable { mutableIntStateOf(0) } // a new deck (lesson, mode, review) restarts the practice
+
+    fun savePos(l: String, m: String, id: String?) =
+        prefs.edit().putString("${key}_level", l).putString("${key}_mode", m).apply { if (id != null) putString("${key}_lesson_$l", id) }.apply()
 
     // Opened from the widget or a notification: that word's lesson, as a flashcard.
     LaunchedEffect(focus, all) {
         val w = all.firstOrNull { it.id == focus } ?: return@LaunchedEffect
-        level = w.level; lessonId = w.lessonId; mode = "flashcard"; review = false
+        savePos(w.level, "flashcard", w.lessonId) // changing level reads the lesson from here again
+        level = w.level; lessonId = w.lessonId; mode = "flashcard"; reviewIds = null
         startAt = all.filter { it.lessonId == w.lessonId }.indexOf(w).coerceAtLeast(0); session++
         onFocused()
     }
     val levelLessons = remember(lessons, level) { lessons.filter { it.level == level } }
     val lesson = levelLessons.firstOrNull { it.id == lessonId } ?: levelLessons.firstOrNull()
     val due = remember(all, level, status) { all.filter { it.level == level && Srs.isDue(status[it.id] as? JsonObject) } }
-    // The review deck is fixed when it starts: answering removes words from "due", which must not reshuffle the session.
-    val reviewDeck = remember(review, session, all.isEmpty()) { due } // the words load after a restored screen
+    val hardOnes = remember(all, level, status) { Srs.hard(all.filter { it.level == level }, status) }
+    val reviewDeck = remember(all, reviewIds) { val byId = all.associateBy { it.id }; reviewIds.orEmpty().mapNotNull { byId[it] } }
     val deck = remember(all, lesson, review, reviewDeck) { if (review) reviewDeck else all.filter { it.lessonId == lesson?.id } }
     // Kept here, not in Practice: finishing a review closes that practice, and its message went with it.
     var finished by remember { mutableStateOf<String?>(null) }
     finished?.let { msg ->
         AlertDialog({ finished = null }, confirmButton = { TextButton({ finished = null }) { Text("Học tiếp") } }, text = { Text(msg, fontSize = 16.sp) })
     }
-    fun savePos(l: String, m: String, id: String?) =
-        prefs.edit().putString("${key}_level", l).putString("${key}_mode", m).apply { if (id != null) putString("${key}_lesson_$l", id) }.apply()
-
     if (picker) {
         BackHandler { picker = false }
-        LessonPicker(levelLessons, all, status, lesson?.id, modifier) { id -> lessonId = id; review = false; startAt = 0; session++; picker = false; savePos(level, mode, id) }
+        LessonPicker(levelLessons, all, status, lesson?.id, modifier) { id -> lessonId = id; reviewIds = null; startAt = 0; session++; picker = false; savePos(level, mode, id) }
         return
     }
     Column(modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(levels) { l ->
-                TangoChip(level == l && !review, l) { level = l; review = false; startAt = 0; session++; savePos(l, mode, null) }
+                TangoChip(level == l && !review, l) { level = l; reviewIds = null; startAt = 0; session++; savePos(l, mode, null) }
             }
-            item { TangoChip(review, "Ôn tập SRS (${due.size})") { if (due.isNotEmpty() || review) { review = !review; startAt = 0; session++ } } }
+            // Tapping the open review again closes it.
+            val toggle = { words: List<Word>, isHard: Boolean ->
+                reviewIds = if (review && hard == isHard) null else ArrayList(words.map { it.id }); hard = isHard; startAt = 0; session++
+            }
+            item { TangoChip(review && !hard, "Ôn tập SRS (${due.size})") { if (due.isNotEmpty() || review && !hard) toggle(due, false) } }
+            if (hardOnes.isNotEmpty() || review && hard) item { TangoChip(review && hard, "💪 Từ khó (${hardOnes.size})") { toggle(hardOnes, true) } }
             extra?.let { (label, onClick) -> item { TangoChip(false, label, onClick) } }
         }
         if (!review && lesson != null) {
@@ -205,17 +215,18 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
                 }
                 TextButton({ levelLessons.getOrNull(i + 1)?.let { lessonId = it.id; startAt = 0; session++; savePos(level, mode, it.id) } }, Modifier.a11y("Bài tiếp theo"), enabled = i < levelLessons.size - 1) { Text("›", fontSize = 22.sp) }
             }
-        } else if (review) Text("Ôn tập các từ $level đến hạn theo lịch SRS · ${reviewDeck.size} từ", color = Poko.muted, fontSize = 12.sp,
+        } else if (review) Text(if (hard) "Những từ $level bạn hay trả lời sai nhất · ${reviewDeck.size} từ" else "Ôn tập các từ $level đến hạn theo lịch SRS · ${reviewDeck.size} từ", color = Poko.muted, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 16.dp))
         TangoModeBar(key == "kanji", mode, Modifier.padding(horizontal = 12.dp)) { id -> mode = id; startAt = 0; session++; savePos(level, id, null) }
         if (deck.isEmpty()) {
-            Text(if (review) "Không còn từ nào đến hạn ôn. Giỏi lắm!" else "Đang tải từ vựng…", color = Poko.muted, modifier = Modifier.padding(24.dp))
+            Text(if (review && all.isNotEmpty()) "Không còn từ nào đến hạn ôn. Giỏi lắm!" else "Đang tải từ vựng…", color = Poko.muted, modifier = Modifier.padding(24.dp))
             return@Column
         }
-        val deckName = if (review) "Ôn tập SRS" else lesson?.let { lessonTitle(it.name) }.orEmpty()
+        val deckName = if (review) (if (hard) "Từ khó của bạn" else "Ôn tập SRS") else lesson?.let { lessonTitle(it.name) }.orEmpty()
         val onFinished = {
-            val id = if (review) "SRS_REVIEW" else lesson?.id
-            if (review) { review = false; session++ }
+            // Từ khó can be repeated at will, so finishing it gives no lesson bonus.
+            val id = if (review) (if (hard) null else "SRS_REVIEW") else lesson?.id
+            if (review) { reviewIds = null; session++ }
             id
         }
         key(session, mode) {
@@ -223,7 +234,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
                 "list" -> WordList(deck, status, Modifier.weight(1f), all, kanjiCards, jump = { w ->
                     // web jumpToVocabularyById: a word of this lesson opens at once; one of another lesson opens that lesson.
                     if (w in deck) startAt = deck.indexOf(w)
-                    else { level = w.level.takeIf { it in levels } ?: level; lessonId = w.lessonId; review = false; startAt = all.filter { it.lessonId == w.lessonId }.indexOf(w).coerceAtLeast(0) }
+                    else { val l = w.level.takeIf { it in levels } ?: level; savePos(l, "flashcard", w.lessonId); level = l; lessonId = w.lessonId; reviewIds = null; startAt = all.filter { it.lessonId == w.lessonId }.indexOf(w).coerceAtLeast(0) }
                     mode = "flashcard"; session++
                 }) { startAt = it; mode = "flashcard"; session++ }
                 "conjugate" -> ConjugateMode(if (review) emptyList() else parseVerbs(verbs?.get(lesson?.id)), Modifier.weight(1f))
