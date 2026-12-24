@@ -54,3 +54,9 @@ export function reviewSRS(current: SRSStatus | null | undefined, correct: boolea
   if (current && !isDue(current, now)) return current;
   return calculateSRS(current ?? null, 5);
 }
+
+/** Từ hay sai: hệ số dễ tụt xuống ≤ 2.0 (sai nhiều hơn đúng), từ khó nhất đứng trước. */
+export const hardWords = <T extends { id: string }>(items: T[], status: Record<string, unknown> = {}): T[] => {
+  const ease = (v: T) => { const e = (status[v.id] as SRSStatus | undefined)?.easeFactor; return typeof e === 'number' ? e : 2.5; };
+  return items.filter(v => ease(v) <= 2).sort((a, b) => ease(a) - ease(b));
+};

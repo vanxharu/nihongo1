@@ -46,6 +46,7 @@ export default function DailyReview({ userProfile, updateProfile, onStudyReward 
   const sentencesTotal = translateCount(total);
   const sentencesLeft = Math.max(0, sentencesTotal - done.sentences);
   const word = active ? queue[0] : undefined;
+  const [reading, setReading] = useState(false); // đang xem kết quả chấm: chưa chuyển sang màn hình xong
   const dailySentences = useMemo(() => pickSentences(deck, vnDate(), 30), [deck]);
 
   const bump = (k: keyof Done) => setDone(d => { const n = { ...d, [k]: d[k] + 1 }; writeDone(n); return n; });
@@ -110,8 +111,8 @@ export default function DailyReview({ userProfile, updateProfile, onStudyReward 
             <button type="button" onClick={() => mark(true)} className="rounded-lg bg-[#2dd4bf] px-3 py-1.5 text-xs font-bold text-[#06231f]">Nhớ</button>
           </div>
         </div>
-      ) : sentencesLeft > 0 ? (
-        <TranslateDrill level={choice === 'BIZ' ? userProfile.targetLevel : choice} sentences={dailySentences} onGraded={(s, g) => { bump('sentences'); onStudyReward?.(`translate:${sentenceKey(s)}`, g.score >= PASS_SCORE ? 10 : 3); }} />
+      ) : sentencesLeft > 0 || reading ? (
+        <TranslateDrill level={choice === 'BIZ' ? userProfile.targetLevel : choice} sentences={dailySentences} onNext={() => setReading(false)} onGraded={(s, g) => { setReading(true); bump('sentences'); onStudyReward?.(`translate:${sentenceKey(s)}`, g.score >= PASS_SCORE ? 10 : 3); }} />
       ) : (
         <p className="text-xs text-emerald-400 font-bold">Đã xong bài ôn hôm nay 🎉</p>
       )}
@@ -137,7 +138,7 @@ const DIR_KEY = 'translate_dir';
 const readDir = (): Dir => { try { return localStorage.getItem(DIR_KEY) === 'ja-vi' ? 'ja-vi' : 'vi-ja'; } catch { return 'vi-ja'; } };
 
 /** Một câu dịch + chấm AI. Hết danh sách thì quay vòng; "Câu AI" thêm câu mới. Dùng ở trang chủ và trang Luyện dịch. */
-export function TranslateDrill({ level, sentences, onGraded }: { level: JLPTLevel; sentences: Sentence[]; onGraded: (s: Sentence, g: Grade) => void }) {
+export function TranslateDrill({ level, sentences, onGraded, onNext }: { onNext?: () => void; level: JLPTLevel; sentences: Sentence[]; onGraded: (s: Sentence, g: Grade) => void }) {
   const [dir, setDir] = useState<Dir>(readDir);
   const [sentence, setSentence] = useState<Sentence | undefined>();
   const [used, setUsed] = useState(0);
@@ -157,6 +158,7 @@ export function TranslateDrill({ level, sentences, onGraded }: { level: JLPTLeve
     return data;
   };
   const next = () => {
+    onNext?.();
     setGrade(null); setAnswer(''); setError('');
     const i = used + 1; setUsed(i);
     setSentence(sentences.length ? sentences[i % sentences.length] : undefined);

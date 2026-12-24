@@ -407,7 +407,7 @@ export default function GrammarPractice({
           aiContent={currentAiContent}
           userProfile={userProfile}
           onBackToDetail={() => setViewMode('grammar-detail')}
-          onEarnXp={onEarnXp}
+          onReward={onStudyReward}
           onRecordAttempt={handleRecordAttempt}
         />
       )}
