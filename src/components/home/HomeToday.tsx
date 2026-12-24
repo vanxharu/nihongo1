@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Volume2 } from 'lucide-react';
 import type { JLPTLevel, UserProfile, VocabularyItem } from '../../types';
-import { vnDate, addDays } from '../../utils/streak';
+import { streakWeek, vnDate } from '../../utils/streak';
 import { speakJapanese } from '../../utils/audio';
 import { SaveWordHeart } from './SaveWordHeart';
 
@@ -9,19 +9,10 @@ import { SaveWordHeart } from './SaveWordHeart';
 const loadWordOfDay = () => import('./wordOfDay');
 
 const card = 'rounded-2xl bg-[#121927] border border-[#1b253b] px-4 py-3';
-const WEEK = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 /** T2–CN dots for the current week, filled on days found in studyDays. */
 export function WeekStrip({ userProfile }: { userProfile: UserProfile }) {
-  // Same calendar as study days and the streak: Vietnam time.
-  const todayStr = vnDate();
-  const weekday = (new Date(`${todayStr}T00:00:00Z`).getUTCDay() + 6) % 7; // 0 = Monday
-  const monday = addDays(todayStr, -weekday);
-  const studied = new Set(userProfile.studyDays || []);
-  const days = WEEK.map((label, i) => {
-    const ymd = addDays(monday, i);
-    return { label, ymd, done: studied.has(ymd), isToday: ymd === todayStr, future: ymd > todayStr };
-  });
+  const days = streakWeek(userProfile.studyDays);
   const count = days.filter(d => d.done).length;
   return (
     <div className={card} id="home-week-strip">

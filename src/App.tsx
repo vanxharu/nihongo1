@@ -558,13 +558,13 @@ export default function App() {
     latestProfileRef.current = { ...base, xp: newXpTotal, studyDays: updatedStudyDays, streak: updatedStreak };
     await updateProfile(updatedFields);
 
-    if (isLevelUp || justCompleted) playMilestoneChime();
+    if ((isLevelUp || justCompleted) && !streakUp) playMilestoneChime(); // màn streak có âm thanh riêng
     const message = isLevelUp
       ? `Lên cấp ${newLevelInfo.level}! Poko mở tiệc mochi 🍡`
       : justCompleted ? 'Đủ 50 EXP hôm nay! Poko vỗ cánh ăn mừng 🐧'
       : bonusXp > 0 ? `Có thêm ${bonusXp} EXP thưởng chuỗi ngày! 🐧` : '';
     window.dispatchEvent(new CustomEvent('nihongo:xp-earned', { detail: { amount: totalXp, message } }));
-    if (streakUp) window.dispatchEvent(new CustomEvent('nihongo:streak-up', { detail: { streak: updatedStreak } }));
+    if (streakUp) window.dispatchEvent(new CustomEvent('nihongo:streak-up', { detail: { streak: updatedStreak, studyDays: updatedStudyDays } }));
     // Chúc mừng lên level chỉ khi vượt level cao nhất từng đạt (EXP có thể giảm khi mua gợi ý rồi lên lại level cũ).
     if (isLevelUp) {
       const bestKey = `nihongo_best_level_v1:${base.uid || user?.uid || 'guest'}`;
@@ -572,8 +572,10 @@ export default function App() {
       if (newLevelInfo.level > best) {
         try { localStorage.setItem(bestKey, String(newLevelInfo.level)); } catch { /* ignore */ }
         const detail = { from: oldLevelInfo.level, to: newLevelInfo.level, bonus: levelBonus };
-        // Nếu vừa có hiệu ứng chuỗi ngày thì đợi nó tắt rồi mới hiện.
-        setTimeout(() => window.dispatchEvent(new CustomEvent('nihongo:level-up', { detail })), streakUp ? 3400 : 400);
+        const show = () => setTimeout(() => window.dispatchEvent(new CustomEvent('nihongo:level-up', { detail })), 400);
+        // Nếu vừa có màn mừng chuỗi ngày thì đợi người học bấm Tiếp tục rồi mới hiện.
+        if (streakUp) window.addEventListener('nihongo:streak-done', () => { playMilestoneChime(); show(); }, { once: true });
+        else show();
       }
     }
     if (justCompleted) {

@@ -10,3 +10,16 @@ export function computeStreak(studyDays: unknown, today = vnDate()): number {
   while (days.has(day)) { n++; day = addDays(day, -1); }
   return n;
 }
+
+/** The Monday → Sunday week around `today`: each date, whether it was studied, and whether it is today or still ahead. */
+export function streakWeek(studyDays: unknown, today = vnDate()) {
+  const days = new Set(Array.isArray(studyDays) ? studyDays : []);
+  const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
+  return ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((label, i) => {
+    const ymd = addDays(monday, i);
+    return { label, ymd, done: days.has(ymd), isToday: ymd === today, future: ymd > today };
+  });
+}
+
+/** Streaks with the bigger celebration (the Android app has the same list in Rewards.kt). */
+export const STREAK_MILESTONES = [7, 14, 30, 50, 100, 200, 365];

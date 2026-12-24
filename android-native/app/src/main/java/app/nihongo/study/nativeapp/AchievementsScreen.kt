@@ -91,7 +91,7 @@ fun ProgressScreen(modifier: Modifier) {
     }
 }
 
-private val WEEK = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+internal val WEEK = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
 
 /** "Tuần này": Monday → Sunday (VN calendar) with the days studied, like the web's WeekStrip. */
 @Composable

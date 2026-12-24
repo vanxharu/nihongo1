@@ -9,6 +9,7 @@ export const CHANGE_KIND: Record<ChangeKind, { label: string; color: string }> =
 };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-23', kind: 'new', text: 'Màn mừng streak mới: Poko thắp lửa có âm thanh, mốc 7, 14, 30, 50, 100, 200, 365 ngày mừng lớn hơn; ngọn lửa ở trang chủ xám khi hôm nay chưa học' },
   { date: '2026-12-14', kind: 'new', text: 'Trả lời bình luận ở bảng tin, có chuông thông báo khi ai đó trả lời bạn', path: '/' },
   { date: '2026-12-14', kind: 'new', text: 'Trang chủ có lời chào, câu đố Poko mỗi ngày (trả lời đúng +10 EXP) và câu nói hay tiếng Nhật', path: '/' },
   { date: '2026-12-14', kind: 'new', text: 'Thử thách: xem tiến độ ở trang chủ, hoàn thành nhận khung avatar riêng và huy hiệu', path: '/' },

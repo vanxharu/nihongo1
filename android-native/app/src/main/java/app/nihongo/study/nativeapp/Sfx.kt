@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.MediaPlayer
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -17,7 +18,9 @@ object Sfx {
     private val right by lazy { notes(listOf(Triple(659.25, 0.0, 0.09), Triple(880.0, 0.075, 0.09), Triple(1108.73, 0.15, 0.09)), 0.23) }
     private val wrong by lazy { notes(listOf(Triple(440.0, 0.0, 0.075), Triple(349.23, 0.11, 0.065)), listOf(0.18, 0.22)) }
 
-    fun init(context: Context) { prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
+    private var app: Context? = null
+
+    fun init(context: Context) { app = context.applicationContext; prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
     /** Web default: on (jlpt_sound_enabled !== 'false'). */
     var enabled: Boolean
         get() = prefs?.getBoolean("sound", true) ?: false
@@ -29,6 +32,13 @@ object Sfx {
             .map { (fd, v) -> Triple(fd.first, fd.second, v) }, listOf(0.6, 0.6, 0.8, 1.0, 1.2, 1.5))
     }
     fun milestone() { if (enabled) out(milestone) }
+
+    /** The streak screen's sound, same file as the web (scripts/make-streak-sound.py). Returns what stops it. */
+    fun streak(big: Boolean): () -> Unit {
+        val player = if (enabled) runCatching { MediaPlayer.create(app, if (big) R.raw.streak_big else R.raw.streak,
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(), 0)?.apply { start() } }.getOrNull() else null
+        return { player?.release() }
+    }
 
     fun play(correct: Boolean) {
         if (!enabled) return

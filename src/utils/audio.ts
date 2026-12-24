@@ -199,6 +199,31 @@ export function playMilestoneChime() {
   }
 }
 
+const streakSounds: Record<string, Promise<ArrayBuffer>> = {};
+/** Âm thanh màn mừng streak, khớp từng nhịp hiệu ứng (tạo bằng scripts/make-streak-sound.py). Trả về hàm dừng. */
+export function playStreakSound(big = false): () => void {
+  if (!isSoundEnabled()) return () => {};
+  const called = performance.now();
+  const name = big ? 'streak_big' : 'streak';
+  let source: AudioBufferSourceNode | null = null, stopped = false;
+  void (async () => {
+    try {
+      const ctx = getAudioContext();
+      streakSounds[name] ??= fetch(`/audio/ui/${name}.mp3`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); });
+      const buffer = await ctx.decodeAudioData((await streakSounds[name]).slice(0));
+      if (stopped) return;
+      source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0, (performance.now() - called) / 1000); // tải chậm thì bỏ phần đầu để vẫn khớp hình
+    } catch (e) {
+      delete streakSounds[name];
+      console.warn('Streak sound not played:', e);
+    }
+  })();
+  return () => { stopped = true; try { source?.stop(); } catch { /* đã dừng */ } };
+}
+
 /**
  * Alias for playMilestoneChime for test/exam celebrations
  */
