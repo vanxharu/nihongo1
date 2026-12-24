@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addPending, failedPart, hasPending, mergePending, pendingPatch, retryable, takePending } from '../src/utils/pendingProfile';
+import { addPending, donePending, failedPart, hasFailed, markFailed, mergePending, mergeSaves, pendingPatch, pendingSaves, retryable, saveIds } from '../src/utils/pendingProfile';
+import { freshSaves } from '../src/server/progressGuard';
 
 const store = new Map<string, string>();
 (globalThis as any).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) };
@@ -24,11 +25,23 @@ test('gửi lại giữ phần học trên thiết bị khác và không nhân �
   assert.equal(p.xpGain, 9);
 });
 
-test('lấy ra là xoá ngay; lỗi dữ liệu không gửi lại', () => {
-  addPending('u', { xpGain: 3 }); addPending('u', { xpGain: 4 });
-  assert.ok(hasPending('u'));
-  assert.equal(takePending('u')!.xpGain, 7);
-  assert.equal(takePending('u'), null);
-  addPending('u', {}); assert.ok(!hasPending('u'));
+test('nằm trong máy từ lúc gọi tới khi máy chủ nhận', () => {
+  const a = addPending('u', { xpGain: 3 })!, b = addPending('u', { xpGain: 4 })!;
+  assert.equal(addPending('u', {}), undefined);
+  assert.ok(!hasFailed('u'));
+  markFailed('u', b); donePending('u', [a]);
+  assert.ok(hasFailed('u'));
+  assert.equal(mergeSaves(pendingSaves('u')).xpGain, 4);
+  donePending('u', [b]);
+  assert.equal(store.size, 0);
   assert.deepEqual([400, 409, 401, 429, 503].map(retryable), [false, false, true, true, true]);
+});
+
+test('máy chủ: gửi lại cùng mã không cộng EXP lần hai', () => {
+  const saves = saveIds([{ id: 'save-one', fields: { xpGain: 10 } }, { id: 'save-two', fields: { xpGain: 5 } }]);
+  assert.deepEqual(freshSaves(undefined, saves, 15), { xpGain: 15, recentSaves: ['save-one', 'save-two'] });
+  assert.deepEqual(freshSaves(['save-one'], saves, 15), { xpGain: 5, recentSaves: ['save-one', 'save-two'] });
+  assert.deepEqual(freshSaves(['save-one', 'save-two'], saves, 15), { xpGain: 0 });
+  assert.deepEqual(freshSaves(undefined, undefined, 7), { xpGain: 7 }); // bản cũ không gửi mã
+  assert.deepEqual(freshSaves(undefined, [{ id: 'chi-luu' }], undefined), { recentSaves: ['chi-luu'] });
 });

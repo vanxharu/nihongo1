@@ -6,7 +6,7 @@ import { aiAnalysisLookup, aiAnalysisCreate } from './src/server/aiAnalysis';
 import { senseLookup, senseCreate } from './src/server/jaSense';
 import { computeStreak, vnDate } from './src/utils/streak';
 import { registerLeaderboard, onWeekGain, scoreOf } from './src/server/leaderboard';
-import { guardProgress, earnedPoints, newRoadmapDay, periodXp } from './src/server/progressGuard';
+import { freshSaves, guardProgress, earnedPoints, newRoadmapDay, periodXp } from './src/server/progressGuard';
 import { registerActivityFeed, recordActivity } from './src/server/activityFeed';
 import { registerAnnouncements } from './src/server/announcements';
 import { registerAnnouncementSchedules } from './src/server/announcementSchedules';
@@ -3118,10 +3118,12 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
       // Computed from the stored profile inside the save transaction, so two saves at once cannot both claim the same reward.
       const updatedUser = await updateUserProfile(dbUser.uid, (current: any) => {
         // XP / study days are only accepted as believable changes (see progressGuard).
-        const guarded = guardProgress(current, { xp, xpGain, studyDays }, today);
+        const once = freshSaves(current.recentSaves, req.body.saves, xpGain);
+        const guarded = guardProgress(current, { xp, xpGain: once.xpGain, studyDays }, today);
         const cxp = addChallengeXp(current.cxp, Math.max(0, (guarded.xp ?? (Number(current.xp) || 0)) - (Number(current.xp) || 0)), challengeIds.active, challengeIds.keep);
         return {
           ...guarded,
+          ...(once.recentSaves && { recentSaves: once.recentSaves }),
           ...(cxp && { cxp }),
           ...earnedPoints(current, guarded, today, roadmapDone),
           ...periodXp(current, guarded, today),
