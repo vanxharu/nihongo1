@@ -1506,29 +1506,6 @@ QUY TẮC BẮT BUỘC:
 });
 
 // Offline fallback generators
-function evaluateOfflineGrade(grammarStructure: string, vietnamesePrompt: string, expectedJapanese: string, userTranslation: string) {
-  const cleanUser = (userTranslation || '').trim().replace(/[\s。、！？!?]/g, '');
-  const cleanExp = (expectedJapanese || '').trim().replace(/[\s。、！？!?]/g, '');
-  
-  const isExact = cleanUser === cleanExp;
-  const isClose = cleanExp.length > 0 && (cleanExp.includes(cleanUser) || cleanUser.includes(cleanExp));
-  const score = isExact ? 100 : isClose ? 85 : 65;
-  
-  return {
-    isCorrect: isExact || (isClose && cleanUser.length >= 3),
-    score: score,
-    feedback: isExact 
-      ? "Bản dịch rất chính xác, tự nhiên và đúng cấu trúc!" 
-      : isClose 
-      ? `Bản dịch khá tốt nhưng cần lưu ý cấu trúc câu và trợ từ cho tự nhiên hơn.`
-      : `Bản dịch của bạn đã thể hiện được ý nhưng cần điều chỉnh để chuẩn xác theo cấu trúc "${grammarStructure || 'mục tiêu'}".`,
-    correction: expectedJapanese || userTranslation,
-    explanation: grammarStructure 
-      ? `Cấu trúc "${grammarStructure}" được sử dụng để diễn đạt đúng ý nghĩa trong ngữ cảnh này.`
-      : `Hãy chú ý đối chiếu với đáp án mẫu để hoàn thiện câu dịch.`
-  };
-}
-
 function analyzeOfflineGrammar(sentence: string, grammarStructure?: string) {
   const particles = [
     { char: 'は', role: 'Trợ từ chủ đề', expl: 'Đánh dấu chủ ngữ hoặc chủ đề của câu' },
@@ -1873,14 +1850,14 @@ Bạn bắt buộc phải trả về câu trả lời có định dạng JSON đ
       console.warn("Gemini grading call fallback activated:", (aiErr as any)?.message || aiErr);
     }
 
-    const fallback = evaluateOfflineGrade(grammarStructure, vietnamesePrompt, expectedJapanese, userTranslation);
+    const fallback = evaluateOfflineTranslation('vi_to_ja', vietnamesePrompt, expectedJapanese, userTranslation, grammarStructure);
     offline(res).json({
       ...fallback,
       aiProvider: "offline",
       openAiError: openAiErrorMsg
     });
   } catch (error: any) {
-    const fallback = evaluateOfflineGrade(req.body?.grammarStructure, req.body?.vietnamesePrompt, req.body?.expectedJapanese, req.body?.userTranslation);
+    const fallback = evaluateOfflineTranslation('vi_to_ja', req.body?.vietnamesePrompt, req.body?.expectedJapanese, req.body?.userTranslation, req.body?.grammarStructure);
     offline(res).json(fallback);
   }
 });

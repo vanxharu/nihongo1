@@ -107229,20 +107229,6 @@ QUY T\u1EAEC B\u1EAET BU\u1ED8C:
     return res.status(500).json({ error: "Failed to review notes" });
   }
 });
-function evaluateOfflineGrade(grammarStructure, vietnamesePrompt, expectedJapanese, userTranslation) {
-  const cleanUser = (userTranslation || "").trim().replace(/[\s。、！？!?]/g, "");
-  const cleanExp = (expectedJapanese || "").trim().replace(/[\s。、！？!?]/g, "");
-  const isExact = cleanUser === cleanExp;
-  const isClose = cleanExp.length > 0 && (cleanExp.includes(cleanUser) || cleanUser.includes(cleanExp));
-  const score = isExact ? 100 : isClose ? 85 : 65;
-  return {
-    isCorrect: isExact || isClose && cleanUser.length >= 3,
-    score,
-    feedback: isExact ? "B\u1EA3n d\u1ECBch r\u1EA5t ch\xEDnh x\xE1c, t\u1EF1 nhi\xEAn v\xE0 \u0111\xFAng c\u1EA5u tr\xFAc!" : isClose ? `B\u1EA3n d\u1ECBch kh\xE1 t\u1ED1t nh\u01B0ng c\u1EA7n l\u01B0u \xFD c\u1EA5u tr\xFAc c\xE2u v\xE0 tr\u1EE3 t\u1EEB cho t\u1EF1 nhi\xEAn h\u01A1n.` : `B\u1EA3n d\u1ECBch c\u1EE7a b\u1EA1n \u0111\xE3 th\u1EC3 hi\u1EC7n \u0111\u01B0\u1EE3c \xFD nh\u01B0ng c\u1EA7n \u0111i\u1EC1u ch\u1EC9nh \u0111\u1EC3 chu\u1EA9n x\xE1c theo c\u1EA5u tr\xFAc "${grammarStructure || "m\u1EE5c ti\xEAu"}".`,
-    correction: expectedJapanese || userTranslation,
-    explanation: grammarStructure ? `C\u1EA5u tr\xFAc "${grammarStructure}" \u0111\u01B0\u1EE3c s\u1EED d\u1EE5ng \u0111\u1EC3 di\u1EC5n \u0111\u1EA1t \u0111\xFAng \xFD ngh\u0129a trong ng\u1EEF c\u1EA3nh n\xE0y.` : `H\xE3y ch\xFA \xFD \u0111\u1ED1i chi\u1EBFu v\u1EDBi \u0111\xE1p \xE1n m\u1EABu \u0111\u1EC3 ho\xE0n thi\u1EC7n c\xE2u d\u1ECBch.`
-  };
-}
 function analyzeOfflineGrammar(sentence, grammarStructure) {
   const particles = [
     { char: "\u306F", role: "Tr\u1EE3 t\u1EEB ch\u1EE7 \u0111\u1EC1", expl: "\u0110\xE1nh d\u1EA5u ch\u1EE7 ng\u1EEF ho\u1EB7c ch\u1EE7 \u0111\u1EC1 c\u1EE7a c\xE2u" },
@@ -107556,14 +107542,14 @@ B\u1EA1n b\u1EAFt bu\u1ED9c ph\u1EA3i tr\u1EA3 v\u1EC1 c\xE2u tr\u1EA3 l\u1EDDi 
     } catch (aiErr) {
       console.warn("Gemini grading call fallback activated:", aiErr?.message || aiErr);
     }
-    const fallback = evaluateOfflineGrade(grammarStructure, vietnamesePrompt, expectedJapanese, userTranslation);
+    const fallback = evaluateOfflineTranslation("vi_to_ja", vietnamesePrompt, expectedJapanese, userTranslation, grammarStructure);
     offline(res).json({
       ...fallback,
       aiProvider: "offline",
       openAiError: openAiErrorMsg
     });
   } catch (error) {
-    const fallback = evaluateOfflineGrade(req.body?.grammarStructure, req.body?.vietnamesePrompt, req.body?.expectedJapanese, req.body?.userTranslation);
+    const fallback = evaluateOfflineTranslation("vi_to_ja", req.body?.vietnamesePrompt, req.body?.expectedJapanese, req.body?.userTranslation, req.body?.grammarStructure);
     offline(res).json(fallback);
   }
 });

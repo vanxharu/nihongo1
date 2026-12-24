@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Crown, TrendingUp, X, Medal, TrendingDown, Timer, Ticket } from 'lucide-react';
-import { LIFETIME } from '../data/vip';
+import { isLifetimeVip } from '../data/vip';
 import { useAuth } from '../contexts/AuthContext';
 import { activityText, overtakeText, countdownText, type ActivityEvent, type ActivityPromo, type OvertakeAlert } from '../data/activity';
 
@@ -59,7 +59,7 @@ export async function fetchActivityFeed(uid?: string): Promise<{ vipCount: numbe
 export default function ActivityToasts() {
   const { dbUser } = useAuth();
   const uid = dbUser?.uid;
-  const lifetime = !!dbUser?.isVip && dbUser?.vipUntil === LIFETIME;
+  const lifetime = isLifetimeVip(dbUser);
   const [current, setCurrent] = useState<Toast | null>(null);
   const queue = useRef<Toast[]>([]);
   const seen = useRef<Set<string>>(readSeen());
