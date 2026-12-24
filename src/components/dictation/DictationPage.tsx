@@ -168,6 +168,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
   const [finished, setFinished] = useState<{ pct: number; reward: boolean } | null>(null);
   const speech = useRef<JapaneseSpeechHandle | null>(null);
   const recording = useRef<HTMLAudioElement | null>(null);
+  const gap = useRef(0); // pause between two sentences of "Nghe cả bài"
   const clips = useRef<Record<string, HTMLAudioElement>>({});
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const composing = useRef(false);
@@ -177,7 +178,7 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
     setLoadError(false);
     loadTokens(lesson).then(setTokens).catch(() => setLoadError(true));
   }, [lesson]);
-  useEffect(() => { load(); return () => { speech.current?.stop(); }; }, [load]);
+  useEffect(() => { load(); return () => { window.clearTimeout(gap.current); speech.current?.stop(); }; }, [load]);
   // Recordings: start downloading the file with the page, so the first sentence plays without a wait.
   useEffect(() => { if (lesson.audio && !recording.current) recording.current = Object.assign(new Audio(lesson.audio), { preload: 'auto' }); }, [lesson.audio]);
 
@@ -191,15 +192,16 @@ function LessonView({ lesson, prefs, setPrefs, onBack, onNext, onDone, onStudyRe
   // Changing the level starts the lesson over: different words are hidden.
   const changeRatio = (r: number) => { setPrefs({ ratio: r }); setBlanks({}); setHeard(new Set()); setCurrent(0); setFinished(null); };
 
-  const stop = () => { speech.current?.stop(); speech.current = null; setPlaying(null); };
+  const stop = () => { window.clearTimeout(gap.current); speech.current?.stop(); speech.current = null; setPlaying(null); };
   const play: (line: number, all?: boolean) => void = useCallback((line: number, all = false) => {
+    window.clearTimeout(gap.current);
     speech.current?.stop();
     const text = lesson.lines[line]?.ja;
     if (!text) { setPlaying(null); return; }
     setPlaying({ line, all });
     const done = () => {
       setHeard(h => new Set(h).add(line));
-      if (all && line + 1 < lesson.lines.length) window.setTimeout(() => play(line + 1, true), 900);
+      if (all && line + 1 < lesson.lines.length) gap.current = window.setTimeout(() => play(line + 1, true), 900);
       else setPlaying(null);
     };
     const t = lesson.lines[line].t;

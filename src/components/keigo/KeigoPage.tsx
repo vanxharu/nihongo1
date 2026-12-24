@@ -349,7 +349,7 @@ export default function KeigoPage({ userProfile, updateProfile, onEarnXp }: {
   const guide = (['ly-thuyet', 'tinh-huong'] as Guide[]).find(g => g === params.get('xem')) ?? null;
   const setGuide = (g: Guide | null) => setParams(prev => { const next = new URLSearchParams(prev); if (g) next.set('xem', g); else next.delete('xem'); return next; }, { replace: true });
   const [item, setItem] = useState<VocabularyItem | null>(null);
-  const free = useFreeDaily('keigo');
+  const free = useFreeDaily('keigo', true);
   const { use } = free;
   // Mỗi thẻ mới hiện ra tính là 1 câu.
   const onItemChange = useCallback((v: VocabularyItem | null) => { setItem(v); if (v) use(); }, [use]);
