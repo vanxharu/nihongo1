@@ -93781,6 +93781,9 @@ function getLlmConfig() {
   if (isGroqKey(u?.apiKey)) return { apiKey: process.env.GEMINI_API_KEY || "", model: "" };
   return { apiKey: u?.apiKey || process.env.GEMINI_API_KEY || "", model: u?.model || "" };
 }
+function requireLlm() {
+  if (!hasLlm()) throw new Error("Ch\u01B0a c\xF3 API key AI.");
+}
 function getGeminiClient(apiKey = getLlmConfig().apiKey) {
   if (!apiKey) throw new Error('Ch\u01B0a c\xF3 Gemini API key. H\xE3y nh\u1EADp key c\u1EE7a b\u1EA1n trong "C\u1EA5u h\xECnh API".');
   let c = clients.get(apiKey);
@@ -93931,7 +93934,7 @@ async function callLLMWithInfo(options) {
 async function callLLM(options) {
   return (await callLLMWithInfo(options)).text;
 }
-var import_node_async_hooks2, import_genai, DEFAULT_GEMINI_MODEL, perRequest, isGroqKey, clients, MAX_GEMINI_CLIENTS, GROQ_PRIMARY_MODEL, GROQ_BACKUP_MODEL, GROQ_TIMEOUT_MS, GEMINI_TIMEOUT_MS;
+var import_node_async_hooks2, import_genai, DEFAULT_GEMINI_MODEL, perRequest, isGroqKey, hasLlm, clients, MAX_GEMINI_CLIENTS, GROQ_PRIMARY_MODEL, GROQ_BACKUP_MODEL, GROQ_TIMEOUT_MS, GEMINI_TIMEOUT_MS;
 var init_llm = __esm({
   "src/server/llm.ts"() {
     import_node_async_hooks2 = require("node:async_hooks");
@@ -93939,6 +93942,7 @@ var init_llm = __esm({
     DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
     perRequest = new import_node_async_hooks2.AsyncLocalStorage();
     isGroqKey = (k) => !!k && k.startsWith("gsk_");
+    hasLlm = () => !!(perRequest.getStore()?.apiKey || process.env.GROQ_API_KEY || process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY);
     clients = /* @__PURE__ */ new Map();
     MAX_GEMINI_CLIENTS = 32;
     GROQ_PRIMARY_MODEL = "openai/gpt-oss-120b";
@@ -101657,6 +101661,58 @@ var import_path = __toESM(require("path"), 1);
 var import_fs = __toESM(require("fs"), 1);
 var import_axios = __toESM(require("axios"), 1);
 var import_genai2 = require("@google/genai");
+
+// src/server/offlineGrade.ts
+var plain = (s) => (s || "").normalize("NFC").toLowerCase().replace(/[\p{P}\p{S}\s]/gu, "");
+function similarity(a, b) {
+  if (a === b) return 1;
+  const pairs = (s) => Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2));
+  const x = pairs(a), y = pairs(b), left = [...y];
+  if (!x.length || !y.length) return 0;
+  let same = 0;
+  for (const p of x) {
+    const i = left.indexOf(p);
+    if (i >= 0) {
+      same++;
+      left.splice(i, 1);
+    }
+  }
+  return 2 * same / (x.length + y.length);
+}
+var NEGATIVE = { ja_to_vi: /(^|\s)(không|chưa|đừng|chẳng|chả)(?=[\s\p{P}]|$)/iu, vi_to_ja: /ない|なかった|ません|なく|なけれ/ };
+function evaluateOfflineTranslation(direction, _source, expected, answer, grammar) {
+  const user = plain(answer), want = plain(expected);
+  const wrong = (score, feedback) => ({
+    isCorrect: false,
+    score,
+    feedback,
+    correction: expected || "",
+    explanation: grammar ? `C\u1EA7n ch\xFA \xFD c\u1EA5u tr\xFAc "${grammar}" v\xE0 c\xE1c t\u1EEB v\u1EF1ng ch\xEDnh trong c\xE2u.` : "H\xE3y xem c\xE2u m\u1EABu v\xE0 th\u1EED l\u1EA1i nh\xE9."
+  });
+  if (!user) return wrong(0, "B\u1EA1n ch\u01B0a nh\u1EADp c\xE2u tr\u1EA3 l\u1EDDi.");
+  if (!want) return wrong(0, "Ch\u01B0a ch\u1EA5m \u0111\u01B0\u1EE3c v\xEC AI \u0111ang t\u1EA1m ngh\u1EC9 v\xE0 c\xE2u n\xE0y kh\xF4ng c\xF3 \u0111\xE1p \xE1n m\u1EABu.");
+  if (user === want) return {
+    isCorrect: true,
+    score: 100,
+    feedback: "Xu\u1EA5t s\u1EAFc! C\xE2u d\u1ECBch tr\xF9ng kh\u1EDBp v\u1EDBi \u0111\xE1p \xE1n m\u1EABu.",
+    correction: expected,
+    explanation: grammar ? `\xC1p d\u1EE5ng chu\u1EA9n x\xE1c m\u1EABu ng\u1EEF ph\xE1p "${grammar}".` : "Di\u1EC5n \u0111\u1EA1t r\u1EA5t t\u1EF1 nhi\xEAn!"
+  };
+  const re = NEGATIVE[direction] || NEGATIVE.ja_to_vi;
+  const same = similarity(user, want);
+  if (re.test((answer || "").normalize("NFC")) !== re.test((expected || "").normalize("NFC")))
+    return wrong(Math.min(50, Math.round(same * 60)), "C\xE2u c\u1EE7a b\u1EA1n kh\xE1c \u0111\xE1p \xE1n m\u1EABu \u1EDF ch\u1ED7 kh\u1EB3ng \u0111\u1ECBnh hay ph\u1EE7 \u0111\u1ECBnh.");
+  if (same >= 0.7) return {
+    isCorrect: true,
+    score: Math.min(95, Math.round(same * 100)),
+    feedback: "B\u1EA3n d\u1ECBch t\u1ED1t! R\u1EA5t g\u1EA7n v\u1EDBi \u0111\xE1p \xE1n m\u1EABu.",
+    correction: expected,
+    explanation: grammar ? `\u0110\u1ED1i chi\u1EBFu th\xEAm m\u1EABu "${grammar}" trong c\xE2u m\u1EABu.` : "C\xF3 th\u1EC3 tham kh\u1EA3o th\xEAm c\xE1ch di\u1EC5n \u0111\u1EA1t m\u1EABu \u0111\u1EC3 c\xE2u v\u0103n m\u01B0\u1EE3t m\xE0 h\u01A1n."
+  };
+  return wrong(Math.round(same * 60), "C\xE2u d\u1ECBch ch\u01B0a gi\u1ED1ng \u0111\xE1p \xE1n m\u1EABu ho\u1EB7c c\xF2n thi\u1EBFu \xFD. H\xE3y \u0111\u1ED1i chi\u1EBFu v\u1EDBi c\xE2u m\u1EABu.");
+}
+
+// server.ts
 init_llm();
 
 // src/server/translateGrade.ts
@@ -102268,7 +102324,7 @@ function buildLookup(entries) {
 function wordSpans(tokens, lookup2, context = "") {
   const out = [];
   const ctx = syllables(context);
-  const plain = (t) => {
+  const plain2 = (t) => {
     const last = out[out.length - 1];
     if (last && !last.hit) last.t += t;
     else out.push({ t });
@@ -102277,7 +102333,7 @@ function wordSpans(tokens, lookup2, context = "") {
     const tk = tokens[i];
     const skip = SKIP.test(tk.p);
     if (skip && i > 0 && tokens[i - 1].p !== "\u8A18\u53F7") {
-      plain(tk.s);
+      plain2(tk.s);
       i++;
       continue;
     }
@@ -102295,7 +102351,7 @@ function wordSpans(tokens, lookup2, context = "") {
     }
     if (done) continue;
     if (skip) {
-      plain(tk.s);
+      plain2(tk.s);
       i++;
       continue;
     }
@@ -102303,7 +102359,7 @@ function wordSpans(tokens, lookup2, context = "") {
     const hit = inflects ? lookup2(tk.b, true) || lookup2(tk.s) : lookup2(tk.s) || (tk.b !== tk.s ? lookup2(tk.b) : void 0);
     const viaReading = !hit && KANJI2.test(tk.s) && tk.r && tk.r !== "*" ? readingHit(tk, lookup2) : void 0;
     if (hit || viaReading) out.push({ t: tk.s, hit: hit || viaReading });
-    else plain(tk.s);
+    else plain2(tk.s);
     i++;
   }
   let at2 = 0;
@@ -107086,7 +107142,7 @@ app.post("/api/exam/review-user-notes", async (req, res) => {
     if (!notes || !Array.isArray(notes) || notes.length === 0) {
       return res.json({ success: true, corrections: [] });
     }
-    if (!getLlmConfig().apiKey) {
+    if (!hasLlm()) {
       const offlineCorrections = notes.map((item) => generateOfflineNoteCorrection(item));
       return offline(res).json({ success: true, corrections: offlineCorrections });
     }
@@ -107250,48 +107306,6 @@ function analyzeOfflineSentence(sentence) {
     translationGuide: "B\xED quy\u1EBFt d\u1ECBch: X\xE1c \u0111\u1ECBnh ch\u1EE7 ng\u1EEF tr\u01B0\u1EDBc, sau \u0111\xF3 d\u1ECBch t\u1EEB cu\u1ED1i c\xE2u (v\u1ECB ng\u1EEF) ng\u01B0\u1EE3c tr\u1EDF l\xEAn."
   };
 }
-function evaluateOfflineTranslation(direction, sourceText, expectedText, userTranslation, grammarStructure) {
-  const cleanUser = (userTranslation || "").trim().toLowerCase().replace(/[.,!?;:。！？「」〜~\s]/g, "");
-  const cleanExpected = (expectedText || "").trim().toLowerCase().replace(/[.,!?;:。！？「」〜~\s]/g, "");
-  if (!cleanUser) {
-    return {
-      isCorrect: false,
-      score: 0,
-      feedback: "B\u1EA1n ch\u01B0a nh\u1EADp c\xE2u tr\u1EA3 l\u1EDDi.",
-      correction: expectedText || "",
-      explanation: "H\xE3y nh\u1EADp b\u1EA3n d\u1ECBch c\u1EE7a b\u1EA1n \u0111\u1EC3 \u0111\u01B0\u1EE3c ch\u1EA5m \u0111i\u1EC3m."
-    };
-  }
-  if (cleanUser === cleanExpected || cleanExpected.includes(cleanUser) || cleanUser.includes(cleanExpected)) {
-    return {
-      isCorrect: true,
-      score: 100,
-      feedback: "Xu\u1EA5t s\u1EAFc! C\xE2u d\u1ECBch ho\xE0n to\xE0n ch\xEDnh x\xE1c v\xE0 chu\u1EA9n x\xE1c ng\u1EEF ngh\u0129a.",
-      correction: expectedText,
-      explanation: grammarStructure ? `\xC1p d\u1EE5ng chu\u1EA9n x\xE1c m\u1EABu ng\u1EEF ph\xE1p "${grammarStructure}".` : "Di\u1EC5n \u0111\u1EA1t r\u1EA5t t\u1EF1 nhi\xEAn!"
-    };
-  }
-  const userWords = (userTranslation || "").toLowerCase().split(/[\s,.;!?。！？]+/g).filter(Boolean);
-  const expectedWords = (expectedText || "").toLowerCase().split(/[\s,.;!?。！？]+/g).filter(Boolean);
-  const matched = userWords.filter((w) => expectedWords.some((ew) => ew.includes(w) || w.includes(ew)));
-  const ratio = expectedWords.length > 0 ? matched.length / expectedWords.length : 0;
-  if (ratio >= 0.55 || userWords.length >= 3 && matched.length >= 2) {
-    return {
-      isCorrect: true,
-      score: Math.round(75 + ratio * 25),
-      feedback: "B\u1EA3n d\u1ECBch t\u1ED1t! \xDD ngh\u0129a t\u01B0\u01A1ng \u0111\u1ED3ng v\u1EDBi \u0111\xE1p \xE1n m\u1EABu.",
-      correction: expectedText,
-      explanation: grammarStructure ? `\u0110\xE3 truy\u1EC1n t\u1EA3i \u0111\u01B0\u1EE3c \xFD ngh\u0129a c\u1EE7a m\u1EABu "${grammarStructure}".` : "C\xF3 th\u1EC3 tham kh\u1EA3o th\xEAm c\xE1ch di\u1EC5n \u0111\u1EA1t m\u1EABu \u0111\u1EC3 c\xE2u v\u0103n m\u01B0\u1EE3t m\xE0 h\u01A1n."
-    };
-  }
-  return {
-    isCorrect: false,
-    score: Math.round(ratio * 60),
-    feedback: "C\xE2u d\u1ECBch ch\u01B0a s\xE1t ngh\u0129a ho\u1EB7c thi\u1EBFu c\xE1c th\xE0nh ph\u1EA7n quan tr\u1ECDng.",
-    correction: expectedText,
-    explanation: grammarStructure ? `C\u1EA7n ch\xFA \xFD c\u1EA5u tr\xFAc "${grammarStructure}" v\xE0 c\xE1c t\u1EEB v\u1EF1ng ch\xEDnh trong c\xE2u.` : "H\xE3y xem c\xE2u m\u1EABu v\xE0 th\u1EED l\u1EA1i nh\xE9."
-  };
-}
 var EVALUATION_CACHE = /* @__PURE__ */ new Map();
 app.post("/api/grammar/evaluate-translation", async (req, res) => {
   try {
@@ -107309,7 +107323,7 @@ app.post("/api/grammar/evaluate-translation", async (req, res) => {
     if (EVALUATION_CACHE.has(cacheKey)) {
       return res.json(EVALUATION_CACHE.get(cacheKey));
     }
-    if (!getLlmConfig().apiKey) {
+    if (!hasLlm()) {
       const fallback2 = evaluateOfflineTranslation(direction, sourceText, expectedText, userTranslation, grammarStructure);
       return offline(res).json(fallback2);
     }
@@ -107553,9 +107567,8 @@ app.post("/api/grammar/analyze", async (req, res) => {
     if (GRAMMAR_ANALYSIS_CACHE.has(cacheKey)) {
       return res.json(GRAMMAR_ANALYSIS_CACHE.get(cacheKey));
     }
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err) {
       const fallback2 = analyzeOfflineGrammar(sentence, grammarStructure);
       return offline(res).json(fallback2);
@@ -107658,9 +107671,8 @@ app.post("/api/sentence/analyze", async (req, res) => {
     if (!sentence || typeof sentence !== "string") {
       return res.status(400).json({ error: "sentence string is required" });
     }
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err) {
       const fallback2 = analyzeOfflineSentence(sentence);
       return offline(res).json(fallback2);
@@ -107829,7 +107841,7 @@ app.post("/api/reading/lookup-word", async (req, res) => {
     const matchedLocal = allLocalVocab.find((v) => v.kanji === cleanWord || v.word === cleanWord || v.reading === cleanWord || v.hiragana === cleanWord);
     let aiEnriched = null;
     try {
-      const ai = getGeminiClient();
+      requireLlm();
       const prompt = `B\u1EA1n l\xE0 t\u1EEB \u0111i\u1EC3n ti\u1EBFng Nh\u1EADt - Vi\u1EC7t chuy\xEAn s\xE2u v\xE0 chu\u1EA9n m\u1EF1c h\xE0ng \u0111\u1EA7u (nh\u01B0 Mazii / Todaii / Jisho).
 H\xE3y ph\xE2n t\xEDch v\xE0 cung c\u1EA5p th\xF4ng tin tra t\u1EEB \u0111i\u1EC3n chi ti\u1EBFt cho t\u1EEB ti\u1EBFng Nh\u1EADt sau:
 T\u1EEB: "${cleanWord}"
@@ -107946,9 +107958,8 @@ app.post("/api/exam/generate-ai", async (req, res) => {
     if (!level || !["N1", "N2", "N3", "N4", "N5"].includes(level)) {
       return res.status(400).json({ error: "Tr\xECnh \u0111\u1ED9 kh\xF4ng h\u1EE3p l\u1EC7. Vui l\xF2ng ch\u1ECDn N1 - N5." });
     }
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err) {
       return res.status(500).json({
         error: "Gemini API Key is missing.",
@@ -108210,18 +108221,7 @@ app.post("/api/kaiwa/chat", async (req, res) => {
     if (!messages || !Array.isArray(messages)) {
       return res.status(400).json({ error: "messages array is required" });
     }
-    let ai;
-    try {
-      ai = getGeminiClient();
-    } catch (err) {
-      return res.json({
-        japanese: "\u3053\u3093\u306B\u3061\u306F\uFF01\u4E00\u7DD2\u306B\u65E5\u672C\u8A9E\u3092\u697D\u3057\u304F\u7DF4\u7FD2\u3057\u307E\u3057\u3087\u3046\u3002\u4ECA\u65E5\u306F\u3069\u3093\u306A\u8A71\u984C\u306B\u3064\u3044\u3066\u8A71\u3057\u305F\u3044\u3067\u3059\u304B\uFF1F",
-        romaji: "Konnichiwa! Issho ni nihongo o tanoshiku renshuu shimashou. Kyou wa donna wadai ni tsuite hanashitai desu ka?",
-        vietnamese: "Xin ch\xE0o! Ch\xFAng ta h\xE3y c\xF9ng nhau luy\u1EC7n t\u1EADp ti\u1EBFng Nh\u1EADt th\u1EADt vui nh\xE9. H\xF4m nay b\u1EA1n mu\u1ED1n n\xF3i v\u1EC1 ch\u1EE7 \u0111\u1EC1 g\xEC n\xE0o?",
-        correction: "",
-        hints: ["\u65E5\u5E38\u4F1A\u8A71\u3092\u7DF4\u7FD2\u3057\u305F\u3044\u3067\u3059\uFF01", "\u30EC\u30B9\u30C8\u30E9\u30F3\u3067\u306E\u6CE8\u6587\u3092\u3084\u3063\u3066\u307F\u305F\u3044\u3067\u3059\u3002", "\u65E5\u672C\u306E\u6587\u5316\u306B\u3064\u3044\u3066\u6559\u3048\u3066\u304F\u3060\u3055\u3044\u3002"]
-      });
-    }
+    if (!hasLlm()) return res.status(503).json({ error: "Ch\u01B0a c\u1EA5u h\xECnh \u0111\u01B0\u1EE3c d\u1ECBch v\u1EE5 AI. Vui l\xF2ng li\xEAn h\u1EC7 qu\u1EA3n tr\u1ECB vi\xEAn." });
     const systemInstruction = `B\u1EA1n l\xE0 m\u1ED9t \u0111\u1ED1i t\xE1c luy\u1EC7n h\u1ED9i tho\u1EA1i ti\u1EBFng Nh\u1EADt (Kaiwa) th\xF4ng minh, t\u1EF1 nhi\xEAn v\xE0 gi\xE0u t\u01B0\u01A1ng t\xE1c.
 T\xECnh hu\u1ED1ng hi\u1EC7n t\u1EA1i: ${situation || "Tr\xF2 chuy\u1EC7n th\xF4ng th\u01B0\u1EDDng"}.
 B\u1ED1i c\u1EA3nh/T\u1EEB v\u1EF1ng g\u1EE3i \xFD: ${context || "Kh\xF4ng c\xF3"}.
@@ -108266,28 +108266,18 @@ ${conversationHistory}
 B\xE2y gi\u1EDD, h\xE3y \u0111\xF3ng vai ${character?.name || "\u0110\u1ED1i t\xE1c"} v\xE0 ph\u1EA3n h\u1ED3i l\u1EA1i c\xE2u n\xF3i cu\u1ED1i c\xF9ng c\u1EE7a Ng\u01B0\u1EDDi h\u1ECDc. 
 H\xE3y nh\u1EDB ph\u1EA3n h\u1ED3i t\u1EF1 nhi\xEAn, \u0111\u1EA7y \u0111\u1EE7 (2-3 c\xE2u), tu\xE2n th\u1EE7 \u0111\xFAng tr\xECnh \u0111\u1ED9 (${difficulty || "N5"}), phong c\xE1ch nh\xE2n v\u1EADt, v\xE0 tr\u1EA3 v\u1EC1 \u0111\u1ECBnh d\u1EA1ng JSON ch\xEDnh x\xE1c.`;
     try {
-      const raw = await callLLM({ prompt, systemInstruction, json: true });
-      const kaiwaResult = JSON.parse(raw);
-      kaiwaResult.provider = getLlmConfig().model || DEFAULT_GEMINI_MODEL;
+      const result = await callLLMWithInfo({ prompt, systemInstruction, json: true });
+      const kaiwaResult = JSON.parse(result.text);
+      if (typeof kaiwaResult?.japanese !== "string" || !kaiwaResult.japanese.trim()) throw new Error("INVALID_AI_RESPONSE");
+      kaiwaResult.provider = result.modelUsed;
       return res.json(kaiwaResult);
     } catch (aiErr) {
       console.warn("[Kaiwa Chat] model mi\u1EC5n ph\xED l\u1ED7i:", aiErr?.message || aiErr);
     }
-    res.json({
-      japanese: "\u3068\u3066\u3082\u4E0A\u624B\u3067\u3059\u306D\uFF01\u305D\u306E\u8ABF\u5B50\u3067\u3069\u3093\u3069\u3093\u8A71\u3057\u307E\u3057\u3087\u3046\u3002\u6B21\u306B\u4F55\u304B\u6C17\u306B\u306A\u308B\u3053\u3068\u306F\u3042\u308A\u307E\u3059\u304B\uFF1F",
-      romaji: "Totemo jouzu desu ne! Sono choushi de dondon hanashimashou. Tsugi ni nanika ki ni naru koto wa arimasu ka?",
-      vietnamese: "B\u1EA1n n\xF3i t\u1ED1t l\u1EAFm! C\u1EE9 gi\u1EEF phong \u0111\u1ED9 th\u1EBF n\xE0y m\xE0 n\xF3i nhi\u1EC1u h\u01A1n nh\xE9. Ti\u1EBFp theo b\u1EA1n c\xF3 \u0111i\u1EC1u g\xEC th\u1EAFc m\u1EAFc kh\xF4ng?",
-      correction: "",
-      hints: ["\u306F\u3044\u3001\u9811\u5F35\u308A\u307E\u3059\uFF01", "\u3082\u3046\u4E00\u5EA6\u8A73\u3057\u304F\u6559\u3048\u3066\u304F\u3060\u3055\u3044\u3002", "\u5225\u306E\u30C8\u30D4\u30C3\u30AF\u306B\u3064\u3044\u3066\u8A71\u3057\u307E\u3057\u3087\u3046\u3002"]
-    });
+    res.status(502).json({ error: "AI ch\u01B0a tr\u1EA3 l\u1EDDi \u0111\u01B0\u1EE3c, b\u1EA1n g\u1EEDi l\u1EA1i nh\xE9." });
   } catch (error) {
-    res.json({
-      japanese: "\u306F\u3044\u3001\u3088\u304F\u308F\u304B\u308A\u307E\u3057\u305F\uFF01\u65E5\u672C\u8A9E\u306E\u52C9\u5F37\u3092\u4E00\u7DD2\u306B\u7D9A\u3051\u307E\u3057\u3087\u3046\u3002\u4F55\u304B\u8CEA\u554F\u306F\u3042\u308A\u307E\u3059\u304B\uFF1F",
-      romaji: "Hai, yoku wakarimashita! Nihongo no benkyou o issho ni tsuzukemashou. Nanika shitsumon wa arimasu ka?",
-      vietnamese: "V\xE2ng, t\xF4i hi\u1EC3u r\xF5 r\u1ED3i \u1EA1! Ch\xFAng ta h\xE3y c\xF9ng nhau ti\u1EBFp t\u1EE5c h\u1ECDc ti\u1EBFng Nh\u1EADt nh\xE9. B\u1EA1n c\xF3 c\xE2u h\u1ECFi n\xE0o kh\xF4ng?",
-      correction: "",
-      hints: ["\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059\u3002", "\u6B21\u306E\u7DF4\u7FD2\u3078\u9032\u307F\u307E\u3057\u3087\u3046\u3002", "\u8CEA\u554F\u304C\u3042\u308A\u307E\u3059\u3002"]
-    });
+    console.error("[Kaiwa Chat]", String(error?.message || error).slice(0, 400));
+    res.status(500).json({ error: "AI \u0111ang g\u1EB7p s\u1EF1 c\u1ED1, b\u1EA1n th\u1EED l\u1EA1i sau." });
   }
 });
 app.post("/api/japanese-chat", async (req, res) => {
@@ -109060,7 +109050,7 @@ app.post("/api/admin/kanjis/ai-fill", requireAuth, requireAdmin, async (req, res
     if (!character) {
       return res.status(400).json({ error: "character is required" });
     }
-    const ai = getGeminiClient();
+    requireLlm();
     const prompt = `H\xE3y cung c\u1EA5p th\xF4ng tin chi ti\u1EBFt \u0111\u1EA7y \u0111\u1EE7 cho ch\u1EEF H\xE1n t\u1EF1 (Kanji) sau \u0111\xE2y: "${character}".
 Y\xEAu c\u1EA7u:
 1. Ngh\u0129a H\xE1n Vi\u1EC7t (ch\u1EC9 l\u1EA5y ngh\u0129a H\xE1n Vi\u1EC7t ch\xEDnh x\xE1c, ch\u1EEF th\u01B0\u1EDDng, v\xED d\u1EE5: "nh\u1EA5t", "nh\u1ECB", "nh\xE2n", "kh\u1EA9u").
@@ -109447,7 +109437,7 @@ app.get("/api/vocab/kanji-breakdown", async (req, res) => {
       return res.json(KANJI_BREAKDOWN_CACHE.get(cacheKey));
     }
     try {
-      const ai = getGeminiClient();
+      requireLlm();
       const parts = breakdownList.map((b) => `[${b.kanji} - ${b.han_viet}] (${b.meaning || ""})`).join(" + ");
       const prompt = `
 H\xE3y \u0111\xF3ng vai m\u1ED9t chuy\xEAn gia ng\xF4n ng\u1EEF ti\u1EBFng Nh\u1EADt. 
@@ -109945,9 +109935,8 @@ app.post("/api/grammar/practice-questions", async (req, res) => {
       return res.status(400).json({ error: "grammarStructure is required" });
     }
     const fallbackQuestions = generateFallbackQuestions(grammarStructure, meaning || "", exampleSentence || "", exampleTranslation || "");
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err) {
       return offline(res).json(fallbackQuestions);
     }
@@ -110595,7 +110584,7 @@ B\u1EAET BU\u1ED8C TR\u1EA2 V\u1EC0 \u0110\u1ECANH D\u1EA0NG JSON H\u1EE2P L\u1E
       }
     }
     if (!result) {
-      if (!getLlmConfig().apiKey) {
+      if (!hasLlm()) {
         return res.status(500).json({
           success: false,
           error: "Ch\u01B0a c\u1EA5u h\xECnh API Key (OpenAI ho\u1EB7c Gemini) trong C\u1EA5u h\xECnh AI.",

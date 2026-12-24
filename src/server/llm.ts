@@ -30,6 +30,10 @@ export function getLlmConfig() {
   return { apiKey: u?.apiKey || process.env.GEMINI_API_KEY || '', model: u?.model || '' };
 }
 
+/** Có ít nhất một nhà cung cấp AI dùng được cho yêu cầu này (generateGemini tự chọn Groq, Claude hay Gemini). */
+export const hasLlm = () => !!(perRequest.getStore()?.apiKey || process.env.GROQ_API_KEY || process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY);
+export function requireLlm() { if (!hasLlm()) throw new Error('Chưa có API key AI.'); }
+
 const clients = new Map<string, GoogleGenAI>();
 const MAX_GEMINI_CLIENTS = 32;
 export function getGeminiClient(apiKey = getLlmConfig().apiKey): GoogleGenAI {

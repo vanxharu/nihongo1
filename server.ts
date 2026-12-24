@@ -37,7 +37,8 @@ import path from 'path';
 import fs from 'fs';
 import axios from 'axios';
 import { GoogleGenAI, Type } from "@google/genai";
-import { callLLM, callLLMWithInfo, generateGemini, getGeminiClient, getLlmConfig, userLlmMiddleware, DEFAULT_GEMINI_MODEL } from "./src/server/llm.js";
+import { evaluateOfflineTranslation } from "./src/server/offlineGrade.js";
+import { callLLM, callLLMWithInfo, generateGemini, getGeminiClient, hasLlm, requireLlm, userLlmMiddleware, DEFAULT_GEMINI_MODEL } from "./src/server/llm.js";
 import { gradePrompt, parseGradeInput, parseGradeResult, parseSentence, parseSentenceRequest, sentencePrompt } from "./src/server/translateGrade.js";
 import Kuroshiro from 'kuroshiro';
 import KuromojiAnalyzer from 'kuroshiro-analyzer-kuromoji';
@@ -1420,7 +1421,7 @@ app.post("/api/exam/review-user-notes", async (req, res) => {
       return res.json({ success: true, corrections: [] });
     }
 
-    if (!getLlmConfig().apiKey) {
+    if (!hasLlm()) {
       const offlineCorrections = notes.map((item: any) => generateOfflineNoteCorrection(item));
       return offline(res).json({ success: true, corrections: offlineCorrections });
     }
@@ -1609,61 +1610,6 @@ function analyzeOfflineSentence(sentence: string) {
 }
 
 // 2. API: AI Evaluation / Grade Grammar Exercise & Translation Check
-function evaluateOfflineTranslation(
-  direction: 'ja_to_vi' | 'vi_to_ja',
-  sourceText: string,
-  expectedText: string,
-  userTranslation: string,
-  grammarStructure?: string
-) {
-  const cleanUser = (userTranslation || '').trim().toLowerCase().replace(/[.,!?;:。！？「」〜~\s]/g, '');
-  const cleanExpected = (expectedText || '').trim().toLowerCase().replace(/[.,!?;:。！？「」〜~\s]/g, '');
-
-  if (!cleanUser) {
-    return {
-      isCorrect: false,
-      score: 0,
-      feedback: "Bạn chưa nhập câu trả lời.",
-      correction: expectedText || "",
-      explanation: "Hãy nhập bản dịch của bạn để được chấm điểm."
-    };
-  }
-
-  if (cleanUser === cleanExpected || cleanExpected.includes(cleanUser) || cleanUser.includes(cleanExpected)) {
-    return {
-      isCorrect: true,
-      score: 100,
-      feedback: "Xuất sắc! Câu dịch hoàn toàn chính xác và chuẩn xác ngữ nghĩa.",
-      correction: expectedText,
-      explanation: grammarStructure ? `Áp dụng chuẩn xác mẫu ngữ pháp "${grammarStructure}".` : "Diễn đạt rất tự nhiên!"
-    };
-  }
-
-  // Token-level overlap for Vietnamese / Japanese
-  const userWords = (userTranslation || '').toLowerCase().split(/[\s,.;!?。！？]+/g).filter(Boolean);
-  const expectedWords = (expectedText || '').toLowerCase().split(/[\s,.;!?。！？]+/g).filter(Boolean);
-  const matched = userWords.filter(w => expectedWords.some(ew => ew.includes(w) || w.includes(ew)));
-  const ratio = expectedWords.length > 0 ? matched.length / expectedWords.length : 0;
-
-  if (ratio >= 0.55 || (userWords.length >= 3 && matched.length >= 2)) {
-    return {
-      isCorrect: true,
-      score: Math.round(75 + ratio * 25),
-      feedback: "Bản dịch tốt! Ý nghĩa tương đồng với đáp án mẫu.",
-      correction: expectedText,
-      explanation: grammarStructure ? `Đã truyền tải được ý nghĩa của mẫu "${grammarStructure}".` : "Có thể tham khảo thêm cách diễn đạt mẫu để câu văn mượt mà hơn."
-    };
-  }
-
-  return {
-    isCorrect: false,
-    score: Math.round(ratio * 60),
-    feedback: "Câu dịch chưa sát nghĩa hoặc thiếu các thành phần quan trọng.",
-    correction: expectedText,
-    explanation: grammarStructure ? `Cần chú ý cấu trúc "${grammarStructure}" và các từ vựng chính trong câu.` : "Hãy xem câu mẫu và thử lại nhé."
-  };
-}
-
 const EVALUATION_CACHE = new Map<string, any>();
 
 app.post("/api/grammar/evaluate-translation", async (req, res) => {
@@ -1685,7 +1631,7 @@ app.post("/api/grammar/evaluate-translation", async (req, res) => {
       return res.json(EVALUATION_CACHE.get(cacheKey));
     }
 
-    if (!getLlmConfig().apiKey) {
+    if (!hasLlm()) {
       const fallback = evaluateOfflineTranslation(direction, sourceText, expectedText, userTranslation, grammarStructure);
       return offline(res).json(fallback);
     }
@@ -1953,9 +1899,8 @@ app.post("/api/grammar/analyze", async (req, res) => {
       return res.json(GRAMMAR_ANALYSIS_CACHE.get(cacheKey));
     }
 
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err: any) {
       const fallback = analyzeOfflineGrammar(sentence, grammarStructure);
       return offline(res).json(fallback);
@@ -2070,9 +2015,8 @@ app.post("/api/sentence/analyze", async (req, res) => {
       return res.status(400).json({ error: "sentence string is required" });
     }
 
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err: any) {
       const fallback = analyzeOfflineSentence(sentence);
       return offline(res).json(fallback);
@@ -2258,7 +2202,7 @@ app.post("/api/reading/lookup-word", async (req, res) => {
     // 4. Try AI enrichment via Gemini for comprehensive dictionary entry & related words
     let aiEnriched: any = null;
     try {
-      const ai = getGeminiClient();
+      requireLlm();
       const prompt = `Bạn là từ điển tiếng Nhật - Việt chuyên sâu và chuẩn mực hàng đầu (như Mazii / Todaii / Jisho).
 Hãy phân tích và cung cấp thông tin tra từ điển chi tiết cho từ tiếng Nhật sau:
 Từ: "${cleanWord}"
@@ -2395,9 +2339,8 @@ app.post("/api/exam/generate-ai", async (req, res) => {
       return res.status(400).json({ error: "Trình độ không hợp lệ. Vui lòng chọn N1 - N5." });
     }
 
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err: any) {
       return res.status(500).json({ 
         error: "Gemini API Key is missing.",
@@ -2672,19 +2615,7 @@ app.post("/api/kaiwa/chat", async (req, res) => {
       return res.status(400).json({ error: "messages array is required" });
     }
 
-    let ai;
-    try {
-      ai = getGeminiClient();
-    } catch (err: any) {
-      // offline fallback
-      return res.json({
-        japanese: "こんにちは！一緒に日本語を楽しく練習しましょう。今日はどんな話題について話したいですか？",
-        romaji: "Konnichiwa! Issho ni nihongo o tanoshiku renshuu shimashou. Kyou wa donna wadai ni tsuite hanashitai desu ka?",
-        vietnamese: "Xin chào! Chúng ta hãy cùng nhau luyện tập tiếng Nhật thật vui nhé. Hôm nay bạn muốn nói về chủ đề gì nào?",
-        correction: "",
-        hints: ["日常会話を練習したいです！", "レストランでの注文をやってみたいです。", "日本の文化について教えてください。"]
-      });
-    }
+    if (!hasLlm()) return res.status(503).json({ error: 'Chưa cấu hình được dịch vụ AI. Vui lòng liên hệ quản trị viên.' });
 
     const systemInstruction = `Bạn là một đối tác luyện hội thoại tiếng Nhật (Kaiwa) thông minh, tự nhiên và giàu tương tác.
 Tình huống hiện tại: ${situation || 'Trò chuyện thông thường'}.
@@ -2732,29 +2663,20 @@ Bây giờ, hãy đóng vai ${character?.name || "Đối tác"} và phản hồi
 Hãy nhớ phản hồi tự nhiên, đầy đủ (2-3 câu), tuân thủ đúng trình độ (${difficulty || "N5"}), phong cách nhân vật, và trả về định dạng JSON chính xác.`;
 
     try {
-      const raw = await callLLM({ prompt, systemInstruction, json: true });
-      const kaiwaResult = JSON.parse(raw);
-      kaiwaResult.provider = (getLlmConfig().model || DEFAULT_GEMINI_MODEL);
+      const result = await callLLMWithInfo({ prompt, systemInstruction, json: true });
+      const kaiwaResult = JSON.parse(result.text);
+      if (typeof kaiwaResult?.japanese !== 'string' || !kaiwaResult.japanese.trim()) throw new Error('INVALID_AI_RESPONSE');
+      kaiwaResult.provider = result.modelUsed;
       return res.json(kaiwaResult);
     } catch (aiErr) {
       console.warn("[Kaiwa Chat] model miễn phí lỗi:", (aiErr as any)?.message || aiErr);
     }
 
-    res.json({
-      japanese: "とても上手ですね！その調子でどんどん話しましょう。次に何か気になることはありますか？",
-      romaji: "Totemo jouzu desu ne! Sono choushi de dondon hanashimashou. Tsugi ni nanika ki ni naru koto wa arimasu ka?",
-      vietnamese: "Bạn nói tốt lắm! Cứ giữ phong độ thế này mà nói nhiều hơn nhé. Tiếp theo bạn có điều gì thắc mắc không?",
-      correction: "",
-      hints: ["はい、頑張ります！", "もう一度詳しく教えてください。", "別のトピックについて話しましょう。"]
-    });
+    // Không bịa câu trả lời khi AI lỗi: web giữ câu đáp nhanh, app Android trả lại câu để gửi lại.
+    res.status(502).json({ error: 'AI chưa trả lời được, bạn gửi lại nhé.' });
   } catch (error: any) {
-    res.json({
-      japanese: "はい、よくわかりました！日本語の勉強を一緒に続けましょう。何か質問はありますか？",
-      romaji: "Hai, yoku wakarimashita! Nihongo no benkyou o issho ni tsuzukemashou. Nanika shitsumon wa arimasu ka?",
-      vietnamese: "Vâng, tôi hiểu rõ rồi ạ! Chúng ta hãy cùng nhau tiếp tục học tiếng Nhật nhé. Bạn có câu hỏi nào không?",
-      correction: "",
-      hints: ["ありがとうございます。", "次の練習へ進みましょう。", "質問があります。"]
-    });
+    console.error('[Kaiwa Chat]', String(error?.message || error).slice(0, 400));
+    res.status(500).json({ error: 'AI đang gặp sự cố, bạn thử lại sau.' });
   }
 });
 
@@ -3452,7 +3374,7 @@ app.post('/api/admin/kanjis/ai-fill', requireAuth, requireAdmin, async (req: any
       return res.status(400).json({ error: "character is required" });
     }
 
-    const ai = getGeminiClient();
+    requireLlm();
     const prompt = `Hãy cung cấp thông tin chi tiết đầy đủ cho chữ Hán tự (Kanji) sau đây: "${character}".
 Yêu cầu:
 1. Nghĩa Hán Việt (chỉ lấy nghĩa Hán Việt chính xác, chữ thường, ví dụ: "nhất", "nhị", "nhân", "khẩu").
@@ -3901,7 +3823,7 @@ const breakdownList = [];
     }
 
     try {
-      const ai = getGeminiClient();
+      requireLlm();
       const parts = breakdownList.map(b => `[${b.kanji} - ${b.han_viet}] (${b.meaning || ''})`).join(' + ');
       
       const prompt = `
@@ -4484,9 +4406,8 @@ app.post("/api/grammar/practice-questions", async (req, res) => {
 
     const fallbackQuestions = generateFallbackQuestions(grammarStructure, meaning || "", exampleSentence || "", exampleTranslation || "");
 
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err) {
       return offline(res).json(fallbackQuestions);
     }
@@ -5190,7 +5111,7 @@ Hãy phân tích và trả về đúng JSON theo schema được chỉ định.`
 
     if (!result) {
       // Check Gemini API key
-      if (!getLlmConfig().apiKey) {
+      if (!hasLlm()) {
         return res.status(500).json({
           success: false,
           error: "Chưa cấu hình API Key (OpenAI hoặc Gemini) trong Cấu hình AI.",
