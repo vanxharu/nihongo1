@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Settings2, Volume2, Loader2, ArrowLeftRight, Sparkles } from 'lucide-react';
 import type { JLPTLevel, UserProfile, VocabularyItem } from '../../types';
 import { isDue, reviewSRS } from '../../utils/srs';
-import { COUNTS, DEFAULT_DAILY, buildDailyQueue, pickSentences, translateCount, type Sentence } from '../../utils/dailyReview';
+import { COUNTS, DEFAULT_DAILY, PASS_SCORE, sentenceKey, buildDailyQueue, pickSentences, translateCount, type Sentence } from '../../utils/dailyReview';
 import { vnDate } from '../../utils/streak';
 import { speakJapanese } from '../../utils/audio';
 import { authHeaders } from '../../utils/authHeaders';
@@ -19,10 +19,10 @@ const writeDone = (d: Done) => { try { localStorage.setItem(doneKey(), JSON.stri
 type Dir = 'vi-ja' | 'ja-vi';
 import type { GradeResult as Grade } from '../../server/translateGrade';
 
-interface Props { userProfile: UserProfile; updateProfile: (p: Partial<UserProfile>) => void }
+interface Props { userProfile: UserProfile; updateProfile: (p: Partial<UserProfile>) => void; onStudyReward?: (activity: string, amount: number) => boolean }
 
 /** Thẻ "Ôn hôm nay" ở trang chủ: ôn từ SRS (thẻ lật) rồi dịch câu, AI chấm điểm. */
-export default function DailyReview({ userProfile, updateProfile }: Props) {
+export default function DailyReview({ userProfile, updateProfile, onStudyReward }: Props) {
   const choice = targetChoice(userProfile);
   const level: JLPTLevel | 'BIZ' = choice;
   const total = userProfile.dailyReviewCount || DEFAULT_DAILY;
@@ -54,6 +54,7 @@ export default function DailyReview({ userProfile, updateProfile }: Props) {
     if (!word) return;
     const old = userProfile.vocabStatus?.[word.id];
     updateProfile({ vocabStatus: { ...userProfile.vocabStatus, [word.id]: reviewSRS(typeof old === 'object' ? old : null, remembered) } });
+    onStudyReward?.(`daily-review:${word.id}`, remembered ? 10 : 2); // như lật thẻ ở tab Từ vựng: ôn cũng tính ngày học
     setQueue(q => q.slice(1));
     setFlipped(false);
     bump('words');
@@ -110,7 +111,7 @@ export default function DailyReview({ userProfile, updateProfile }: Props) {
           </div>
         </div>
       ) : sentencesLeft > 0 ? (
-        <TranslateDrill level={choice === 'BIZ' ? userProfile.targetLevel : choice} sentences={dailySentences} onGraded={() => bump('sentences')} />
+        <TranslateDrill level={choice === 'BIZ' ? userProfile.targetLevel : choice} sentences={dailySentences} onGraded={(s, g) => { bump('sentences'); onStudyReward?.(`translate:${sentenceKey(s)}`, g.score >= PASS_SCORE ? 10 : 3); }} />
       ) : (
         <p className="text-xs text-emerald-400 font-bold">Đã xong bài ôn hôm nay 🎉</p>
       )}

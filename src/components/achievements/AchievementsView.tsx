@@ -17,8 +17,9 @@ interface Props {
   userProfile: UserProfile;
   onBack: () => void;
   updateProfile?: (u: Partial<UserProfile>) => void;
+  onStudyReward?: (activity: string, amount: number) => boolean;
 }
-export const AchievementsView: React.FC<Props> = ({ userProfile, onBack, updateProfile }) => {
+export const AchievementsView: React.FC<Props> = ({ userProfile, onBack, updateProfile, onStudyReward }) => {
   const [category, setCategory] = useState("all");
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
@@ -82,7 +83,7 @@ export const AchievementsView: React.FC<Props> = ({ userProfile, onBack, updateP
             </div>
           </div>
         </section>
-        <StudyStats userProfile={userProfile} updateProfile={updateProfile} />
+        <StudyStats userProfile={userProfile} updateProfile={updateProfile} onStudyReward={onStudyReward} />
         {next && (
           <button className="collection-next" onClick={() => setSelected(next)}>
             {icon(next, 60)}

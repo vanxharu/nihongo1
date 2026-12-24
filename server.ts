@@ -3092,13 +3092,13 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
     // coins từ client bị bỏ qua: Yên chỉ do máy chủ cộng (earnedYen) hoặc trừ (cửa hàng, mua VIP).
     const {
       name, targetLevel, xp, xpGain, studyDays, streakFreezes,
-      completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack 
+      completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack, sentenceSrs, dailyReviewCount
     } = req.body;
     const avatar = (await inlineGooglePhoto(req.body.avatar)) ?? req.body.avatar;
     // Game counters come from the client: reject non-numeric/absurd values and oversized blobs.
     const badNum = (v: unknown) => v !== undefined && v !== null && (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 10_000_000);
     const tooBig = (v: unknown) => v !== undefined && JSON.stringify(v).length > 1_000_000;
-    if (badNum(xp) || badNum(xpGain) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || (myWords !== undefined && !Array.isArray(myWords))) {
+    if (badNum(xp) || badNum(xpGain) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, sentenceSrs].some(tooBig) || (myWords !== undefined && !Array.isArray(myWords))) {
       return res.status(400).json({ success: false, error: 'Invalid profile data' });
     }
     
@@ -3129,7 +3129,7 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
           // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
           ...(Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(current.streakFreezes) || 0) && { streakFreezes }),
           name, avatar, targetLevel, username,
-          completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack
+          completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack, sentenceSrs, dailyReviewCount
         };
       });
       // Ngày học đầu tiên hôm nay (chuỗi +1): mail chúc mừng + báo admin Telegram.

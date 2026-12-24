@@ -15,6 +15,8 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { isBlankImage } from '../utils/blankImage';
 import { auth } from '../lib/firebase';
+import { toast } from '../components/ui/Toasts';
+import { addPending, clearPending, failedPart, hasPending, pendingPatch, retryable, takePending } from '../utils/pendingProfile';
 import { UserProfile } from '../types';
 
 import { vnDate } from '../utils/streak';
@@ -107,6 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     return null;
   });
+  const dbUserRef = useRef(dbUser);
+  dbUserRef.current = dbUser;
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [authStatus, setAuthStatus] = useState<AuthStatus>('AUTH_INITIALIZING');
@@ -224,11 +228,25 @@ const parseDbUser = (dbData: any): UserProfile => {
   const profileSeqRef = useRef(0);
   // Latest target level the user picked; a concurrent save's response may carry a stale value from before it was written.
   const chosenTargetRef = useRef<string | undefined>(undefined);
-  const updateDbProfileWithToken = async (activeToken: string, updatedFields: Partial<UserProfile>): Promise<UserProfile | null> => {
+  // Lần lưu chưa tới được máy chủ: giữ phần đã đổi trên máy, loadProfile gửi lại khi có mạng / mở app.
+  const keepForLater = (uid: string | undefined, before: UserProfile | null, fields: Partial<UserProfile>) => {
+    if (!uid) return;
+    const first = !hasPending(uid);
+    addPending(uid, failedPart(before, fields));
+    if (first && hasPending(uid)) toast('Chưa lưu được lên máy chủ. Tiến độ được giữ trên máy và sẽ tự lưu khi có mạng.');
+  };
+  // Gửi lần lượt: hai lần lưu song song có thể tới máy chủ ngược thứ tự, và trả lời của lần sau thiếu phần của lần trước
+  // (vd. EXP về sau làm mất đánh dấu SRS vừa ghi, rồi bản thiếu đó lại được lưu đè lên).
+  const saveChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const updateDbProfileWithToken = async (activeToken: string | null, updatedFields: Partial<UserProfile>): Promise<UserProfile | null> => {
     const seq = ++profileSeqRef.current;
     if (updatedFields.targetLevel) chosenTargetRef.current = updatedFields.targetLevel;
     // Optimistically update local state first
     let optimisticProfile: UserProfile | null = null;
+    const before = dbUserRef.current;
+    const uid = auth.currentUser?.uid;
+    // Đặt lại tiến độ (xp không kèm xpGain) bỏ luôn phần đang chờ gửi.
+    if (updatedFields.xp !== undefined && updatedFields.xpGain === undefined && uid) clearPending(uid);
     setDbUser((prev) => {
       if (!prev) return null;
       const { xpGain: _gain, ...fields } = updatedFields;
@@ -241,7 +259,8 @@ const parseDbUser = (dbData: any): UserProfile => {
       return optimisticProfile;
     });
 
-    try {
+    const send = async () => { try {
+      if (!activeToken) throw new Error('Không lấy được phiên đăng nhập (mất mạng).');
       // Create request payload
       const payload: any = { ...updatedFields };
       
@@ -251,33 +270,41 @@ const parseDbUser = (dbData: any): UserProfile => {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${activeToken}`
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(30000) // một yêu cầu treo không được chặn các lần lưu sau
       });
 
       if (response.ok) {
         const data = await response.json();
         if (data.success && data.user) {
           const server = parseDbUser(data.user);
+          if (uid && hasPending(uid)) setTimeout(() => void syncProfile().catch(() => {}), 0);
           // Số dư Yên, EXP và lượt Gợi ý luôn lấy theo máy chủ (máy chủ cộng thưởng mốc, trừ khi mua gợi ý).
           const { xpGain: _gain, ...fields } = updatedFields;
           const parsed = { ...server, ...(chosenTargetRef.current && { targetLevel: chosenTargetRef.current as any }), ...fields, coins: server.coins, xp: server.xp, hints: server.hints };
-          if (seq !== profileSeqRef.current) return parsed;
+          if (seq !== profileSeqRef.current || auth.currentUser?.uid !== uid) return parsed; // đã đăng xuất / đổi tài khoản thì không dựng lại hồ sơ cũ
           setDbUser(parsed);
           localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(parsed));
           return parsed;
         }
-      }
+      } else if (retryable(response.status)) keepForLater(uid, before, updatedFields);
     } catch (error) {
       console.warn('Error updating profile on server, saved locally:', error);
+      keepForLater(uid, before, updatedFields);
     }
+    return undefined; };
+    const sent = saveChainRef.current.then(send);
+    saveChainRef.current = sent;
+    const saved = await sent;
+    if (saved) return saved;
     if (updatedFields.studyRoadmap !== undefined) throw new Error('Chưa đồng bộ được lộ trình lên máy chủ.');
     return optimisticProfile;
   };
 
   const updateDbProfile = async (updatedFields: Partial<UserProfile>): Promise<UserProfile | null> => {
-    const activeToken = user ? await user.getIdToken() : null;
-    if (!activeToken) return null;
-    if (activeToken !== token) {
+    if (!user) return null;
+    const activeToken = await user.getIdToken().catch(() => null); // mất mạng khi token hết hạn: vẫn giữ tiến độ trên máy
+    if (activeToken && activeToken !== token) {
       setToken(activeToken);
     }
     return updateDbProfileWithToken(activeToken, updatedFields);
@@ -469,7 +496,19 @@ const parseDbUser = (dbData: any): UserProfile => {
         // Đồng bộ dữ liệu học (tải/đẩy nhiều phần) chạy nền: không bắt màn đăng nhập chờ; xong sẽ phát 'learning-cloud-restored' để app nạp lại.
         void connectCloudLearning(firebaseUser).catch(e => console.warn('[AUTH] Cloud learning sync failed:', e));
         if (syncData.success && syncData.user) {
-          const parsed = parseDbUser(syncData.user);
+          let parsed = parseDbUser(syncData.user);
+          const pending = takePending(firebaseUser.uid);
+          if (pending) {
+            const patch = pendingPatch(parsed, pending);
+            const saved = await fetch('/api/user/profile', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` }, body: JSON.stringify(patch) }).catch(() => null);
+            const data = saved?.ok ? await saved.json().catch(() => null) : null;
+            if (data?.user) parsed = parseDbUser(data.user);
+            else {
+              if (!saved || saved.ok || retryable(saved.status)) addPending(firebaseUser.uid, pending);
+              const { xpGain = 0, ...fields } = patch;
+              parsed = { ...parsed, ...fields, xp: parsed.xp + xpGain };
+            }
+          }
           // Chưa chọn ảnh riêng, hoặc link ảnh Google đã cũ → dùng ảnh hiện tại của tài khoản mail.
           // Ảnh nhúng trống (cắt ảnh lỗi trước đây) cũng thay bằng ảnh Google.
           const blank = typeof syncData.user.avatar === 'string' && syncData.user.avatar.startsWith('data:image/') && !!googlePhoto(firebaseUser) && await isBlankImage(syncData.user.avatar);
@@ -501,8 +540,9 @@ const parseDbUser = (dbData: any): UserProfile => {
           return {
             ...parsed,
             avatar: accountAvatar(parsed.avatar, firebaseUser) || parsed.avatar,
-            role: 'user'
-          };
+            role: 'user',
+            stale: true // chưa đồng bộ được: đừng trừ lượt đóng băng / báo mất chuỗi theo bản này
+          } as UserProfile;
         }
       }
     } catch (e) {
@@ -634,6 +674,14 @@ const parseDbUser = (dbData: any): UserProfile => {
     }, 15 * 60 * 1000); // 15 minutes
 
     return () => clearInterval(interval);
+  }, [user]);
+
+  // Có mạng lại: gửi phần tiến độ còn chờ.
+  useEffect(() => {
+    if (!user) return;
+    const on = () => { if (hasPending(user.uid)) void syncProfile().catch(() => {}); };
+    window.addEventListener('online', on);
+    return () => window.removeEventListener('online', on);
   }, [user]);
 
   // Check token on tab focus/visibility change (throttled, non-blocking)
