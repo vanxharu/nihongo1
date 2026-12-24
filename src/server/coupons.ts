@@ -5,7 +5,7 @@ import { requireAuth, requireAdmin } from '../middleware/auth';
 import { notifyAdmin, userLines } from './telegram';
 import { getVipSale } from './billing';
 import { refereePercentFor } from './affiliate';
-import { VIP_PLANS, LIFETIME, extendVip, type VipPlanId } from '../data/vip';
+import { VIP_PLANS, isLifetimeVip, extendVip, type VipPlanId } from '../data/vip';
 import { couponError, couponText, bestPlan, normalizeCode, parseCouponInput, type Coupon } from '../data/coupon';
 
 // Coupon: admin tạo trong Quản trị → Coupon. Mã giảm giá áp khi mua VIP (QR: tính lượt lúc admin duyệt; ví: tính ngay),
@@ -69,7 +69,7 @@ export function registerCoupons(app: Express) {
           patch.coins = (Number(u.coins) || 0) + coupon!.giftYen;
           tx.set(ledger().doc(), { uid: u.uid, type: 'coupon', couponCode: code, amountYen: coupon!.giftYen, at });
         }
-        if (coupon!.giftVipDays && !(u.isVip && u.vipUntil === LIFETIME)) Object.assign(patch, { isVip: true, vipUntil: extendVip(u, coupon!.giftVipDays), vipNotified: null });
+        if (coupon!.giftVipDays && !isLifetimeVip(u)) Object.assign(patch, { isVip: true, vipUntil: extendVip(u, coupon!.giftVipDays), vipNotified: null });
         if (Object.keys(patch).length) tx.update(uref, patch);
         recordRedemption(tx, code, u, { kind: 'gift', giftYen: coupon!.giftYen || 0, giftVipDays: coupon!.giftVipDays || 0 });
         return { coupon: coupon!, user: { ...u, ...patch } };
@@ -77,7 +77,7 @@ export function registerCoupons(app: Express) {
       if ('error' in result) return fail(res, 400, result.error!);
       const { coupon, user } = result as { coupon: Coupon; user: any };
       await notifyAdmin('🎟️ Học viên dùng mã quà tặng', { 'Mã': code, 'Quà': describeCoupon(coupon), 'Lượt đã dùng': `${(coupon.used || 0) + 1}${coupon.maxUses != null ? `/${coupon.maxUses}` : ''}`,
-        ...(coupon.giftVipDays && { 'Hạn VIP mới': user.vipUntil === LIFETIME ? 'trọn đời' : new Date(user.vipUntil).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) }) }, userLines(user));
+        ...(coupon.giftVipDays && { 'Hạn VIP mới': isLifetimeVip(user) ? 'trọn đời' : new Date(user.vipUntil).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) }) }, userLines(user));
       res.json({ success: true, text: describeCoupon(coupon), user: { coins: user.coins, isVip: user.isVip, vipUntil: user.vipUntil } });
     } catch { fail(res, 503, 'Không dùng được mã, thử lại sau.'); }
   });

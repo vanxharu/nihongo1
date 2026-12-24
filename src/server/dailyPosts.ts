@@ -134,7 +134,8 @@ async function publish(p: BuiltPost, day: string, author: string): Promise<strin
     title: p.title, body: p.body, emoji: t.emoji, pose: t.pose, kicker: t.kicker, tone: t.tone,
     linkUrl: p.linkUrl ?? t.linkUrl ?? '', linkLabel: p.linkLabel ?? t.linkLabel ?? '', pinned: false, popup: false,
   }, author);
-  await db().collection('announcements').doc(id).update({ daily: { topic: p.topic, day, by: p.by } });
+  // Bài đã lên bảng tin: lỗi ghi nhãn không được làm lượt này chạy lại và đăng trùng.
+  await db().collection('announcements').doc(id).update({ daily: { topic: p.topic, day, by: p.by } }).catch(e => console.error('[daily label]', id, e?.message));
   if (p.news) await markJees(p.news).catch(() => {});
   dropAnnouncementCache();
   return id;
@@ -169,7 +170,7 @@ export async function runDailyPosts(now = new Date()): Promise<Record<string, st
     const p = await buildDailyPost(topic, today, s, { news });
     if (!p) { out[key] = 'không có gì để đăng'; return out; }
     const id = await publish(p, today, 'tự động (mỗi ngày)');
-    await runs().doc(key).update({ id, topic });
+    await runs().doc(key).update({ id, topic }).catch(() => {});
     out[key] = `đã đăng ${dailyTopic(topic)!.name} (${p.by}) ${id}`;
     await notifyAdmin('🗞️ Đã tự đăng bài mỗi ngày', { 'Chủ đề': dailyTopic(topic)!.name, 'Tiêu đề': p.title, 'Viết bởi': p.by === 'ai' ? 'AI' : 'bản soạn sẵn' }).catch(() => {});
   } catch (e: any) {

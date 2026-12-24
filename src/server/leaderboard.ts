@@ -49,7 +49,10 @@ export const liveStreak = (u: any, day = vnDate()) => (u.lastStudyDay && u.lastS
 
 /** Top của một kỳ: người ẩn mình và người chưa có điểm bị bỏ qua. Đọc dư một chút để bù người bị lọc. */
 async function topOf(tab: BoardTab, day: string, limit = TOP) {
-  const snap = await users().orderBy(boardField(tab, day), 'desc').limit(limit + 30).select(...FIELDS).get();
+  // Chuỗi: hồ sơ của người đã nghỉ vẫn giữ số chuỗi cũ, xếp theo số đó thì họ chiếm hết chỗ của người đang học.
+  // shortcut: đọc mọi người học từ hôm qua, đổi sang trường chuỗi do cron cập nhật khi có vài nghìn người mỗi ngày.
+  const query = tab === 'streak' ? users().where('lastStudyDay', '>=', addDays(day, -1)) : users().orderBy(boardField(tab, day), 'desc').limit(limit + 30);
+  const snap = await query.select(...FIELDS).get();
   return snap.docs.map(d => ({ ...d.data(), uid: d.data().uid || d.id }))
     .filter((u: any) => !u.hideFromLeaderboard && scoreOf(u, tab, day) > 0)
     .sort((a, b) => scoreOf(b, tab, day) - scoreOf(a, tab, day))

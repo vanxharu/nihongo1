@@ -39,6 +39,7 @@ export function profilePatch(fields:any,allowRoleChange=false) {
 // Mã học viên hiển thị: 12 chữ số ngẫu nhiên (không bắt đầu bằng 0). UID Firebase vẫn là khoá thật của dữ liệu.
 export const newMemberCode=()=>String(randomInt(1,10))+String(randomInt(0,1e11)).padStart(11,'0');
 const memberCodes=()=>firebaseDb().collection('member_codes');
+const deletedUsers=()=>firebaseDb().collection('deleted_users');
 // Reads inside a transaction: a code is reserved in member_codes/{code}, so two users never share one.
 async function freeMemberCode(tx:any){for(;;){const code=newMemberCode();if(!(await tx.get(memberCodes().doc(code))).exists)return code;}}
 export async function ensureMemberCode(uid:string){
@@ -55,11 +56,15 @@ export async function getOrCreateUser(uid:string,email:string,emailVerified=fals
   if(current&&!current.walletV2)Object.assign(current,await migrateUserWallet(uid).catch(()=>({})));
   if(current&&!current.expMerged)Object.assign(current,await mergeUserExp(uid).catch(()=>({})));
   if(current&&!(isBootstrapAdmin(normalized,emailVerified)&&current.role!=='admin'))return current;
+  // Hai email cùng phần trước @ không được chung tên đăng nhập: trùng thì cả hai không đăng nhập bằng tên được nữa.
+  // Admin vừa xoá tài khoản này: token cũ còn hạn tới 1 giờ, không được để nó dựng lại hồ sơ.
+  if(!current&&(await deletedUsers().doc(uid).get()).exists)throw new Error('ACCOUNT_DELETED');
+  const base=normalizeUsername(normalized.split('@')[0]);const taken=!current&&await isUsernameTaken(base,uid);
   return firebaseDb().runTransaction(async tx=>{
     const snapshot=await tx.get(ref);const existing=snapshot.data();
     if(existing){if(isBootstrapAdmin(normalized,emailVerified)&&existing.role!=='admin'){tx.update(ref,{role:'admin'});return {...existing,role:'admin'};}return existing;}
     const today=vnDate();const memberCode=await freeMemberCode(tx);tx.set(memberCodes().doc(memberCode),{uid});
-    const value={id:uid,uid,memberCode,email:normalized,username:normalized.split('@')[0].replace(/[^a-z0-9_]/g,''),name:normalized.split('@')[0]||'Học viên JLPT',avatar:'',targetLevel:'N4',xp:0,streak:0,coins:0,walletV2:true,expMerged:true,lastActiveDate:today,studyDays:JSON.stringify([today]),completedLessons:'[]',vocabStatus:'{}',grammarStatus:'{}',kanjiStatus:'{}',dailyTestResults:'[]',role:isBootstrapAdmin(normalized,emailVerified)?'admin':'user',isVip:false,createdAt:new Date().toISOString(),profileMigrationVersion:0};
+    const value={id:uid,uid,memberCode,email:normalized,username:taken?`${base.slice(0,27)}_${memberCode.slice(-4)}`:base,name:normalized.split('@')[0]||'Học viên JLPT',avatar:'',targetLevel:'N4',xp:0,streak:0,coins:0,walletV2:true,expMerged:true,lastActiveDate:today,studyDays:JSON.stringify([today]),completedLessons:'[]',vocabStatus:'{}',grammarStatus:'{}',kanjiStatus:'{}',dailyTestResults:'[]',role:isBootstrapAdmin(normalized,emailVerified)?'admin':'user',isVip:false,createdAt:new Date().toISOString(),profileMigrationVersion:0};
     tx.create(ref,value);return value;
   });
 }
@@ -100,9 +105,31 @@ export async function mergeUserExp(uid:string){
     const patch=mergeExp(u);tx.update(ref,patch);return {...u,...patch};});
 }
 // Học viên cũ chưa có mã được cấp ngay khi admin mở danh sách.
-export async function getAllUsers(){const users=(await collection().get()).docs.map(d=>d.data());
+// Danh sách cho trang Quản trị: chỉ các trường màn hình dùng. Tiến độ gửi dạng mảng cùng độ dài (hai app chỉ đếm số mục):
+// gửi nguyên hồ sơ thì vài chục học viên học nhiều là vượt 4,5MB một phản hồi của Vercel và trang không tải được.
+const ADMIN_FIELDS=['uid','memberCode','name','email','username','avatar','role','isVip','vipUntil','coins','xp','streak','targetLevel','createdAt','lastLoginAt','lastLoginDevice','lastSeenAt','lastActiveDate'];
+const COUNT_FIELDS=['vocabStatus','kanjiStatus','grammarStatus','studyDays','completedLessons'];
+const MAX_LIST_AVATAR=30_000;
+export function adminUserRow(u:any){
+  const row={...u};
+  for(const key of COUNT_FIELDS){let v=u[key];try{if(typeof v==='string')v=JSON.parse(v);}catch{v=null;}row[key]=Array(v&&typeof v==='object'?Object.keys(v).length:0).fill(0);}
+  if(typeof u.avatar==='string'&&u.avatar.startsWith('data:')&&u.avatar.length>MAX_LIST_AVATAR)row.avatar=`/api/leaderboard/avatar/${encodeURIComponent(u.uid)}`;
+  return row;
+}
+export async function getAllUsers(){const users=(await collection().select(...ADMIN_FIELDS,...COUNT_FIELDS).get()).docs.map(d=>adminUserRow(d.data()));
   for(const u of users)if(!u.memberCode&&u.uid)u.memberCode=await ensureMemberCode(u.uid).catch(()=>undefined);return users;}
-export async function deleteUserByUid(uid:string){const ref=collection().doc(uid);const previous=(await ref.get()).data();await firebaseDb().recursiveDelete(ref);if(previous?.memberCode)await memberCodes().doc(previous.memberCode).delete().catch(()=>{});return previous?[previous]:[];}
+// Dữ liệu riêng của học viên nằm ngoài app_users/{uid}. Sổ tiền (wallet_tx, topup_requests, affiliate_*) giữ lại để đối soát.
+const PERSONAL_COLLECTIONS=['learning_profiles','shadowing_users','support_chats','user_notifications','user_alerts','announcement_reactions'];
+/** Xoá hồ sơ và mọi dữ liệu học. blockReturn: tài khoản đăng nhập đã xoá, phiên cũ không được tạo lại hồ sơ. */
+export async function deleteUserByUid(uid:string,blockReturn=false){
+  const ref=collection().doc(uid);const previous=(await ref.get()).data();
+  if(blockReturn)await deletedUsers().doc(uid).set({at:new Date().toISOString()});
+  for(const name of PERSONAL_COLLECTIONS)await firebaseDb().recursiveDelete(firebaseDb().collection(name).doc(uid));
+  await firebaseDb().recursiveDelete(ref);
+  if(previous?.memberCode)await memberCodes().doc(previous.memberCode).delete().catch(()=>{});
+  if(previous?.refCode)await firebaseDb().collection('ref_codes').doc(previous.refCode).delete().catch(()=>{});
+  return previous?[previous]:[];
+}
 // Login by username: only the username field is matched (never the display name, which anyone can set),
 // with an indexed query instead of reading every profile. Ambiguous legacy duplicates resolve to nobody.
 export async function findUserByUsername(identifier:string){const key=normalizeUsername(identifier);if(!key)return null;
