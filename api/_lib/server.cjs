@@ -97894,7 +97894,7 @@ async function publish(p, day2, author) {
     pinned: false,
     popup: false
   }, author);
-  await db().collection("announcements").doc(id).update({ daily: { topic: p.topic, day: day2, by: p.by } });
+  await db().collection("announcements").doc(id).update({ daily: { topic: p.topic, day: day2, by: p.by } }).catch((e) => console.error("[daily label]", id, e?.message));
   if (p.news) await markJees(p.news).catch(() => {
   });
   dropAnnouncementCache();
@@ -97940,7 +97940,8 @@ async function runDailyPosts(now = /* @__PURE__ */ new Date()) {
       return out;
     }
     const id = await publish(p, today, "t\u1EF1 \u0111\u1ED9ng (m\u1ED7i ng\xE0y)");
-    await runs().doc(key).update({ id, topic });
+    await runs().doc(key).update({ id, topic }).catch(() => {
+    });
     out[key] = `\u0111\xE3 \u0111\u0103ng ${dailyTopic(topic).name} (${p.by}) ${id}`;
     await notifyAdmin("\u{1F5DE}\uFE0F \u0110\xE3 t\u1EF1 \u0111\u0103ng b\xE0i m\u1ED7i ng\xE0y", { "Ch\u1EE7 \u0111\u1EC1": dailyTopic(topic).name, "Ti\xEAu \u0111\u1EC1": p.title, "Vi\u1EBFt b\u1EDFi": p.by === "ai" ? "AI" : "b\u1EA3n so\u1EA1n s\u1EB5n" }).catch(() => {
     });
