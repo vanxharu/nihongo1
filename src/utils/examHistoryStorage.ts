@@ -64,8 +64,11 @@ export function saveExamAttempt(params: {
     const history = getExamHistory();
     // Add to top of list
     const updated = [record, ...history];
-    // Keep max 50 records
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated.slice(0, 50)));
+    // Tối đa 50 lần. Mỗi lần kèm cả đề (tới ~70KB) nên bộ nhớ trình duyệt có thể đầy trước đó: bỏ dần lần cũ nhất để lần vừa làm luôn được lưu.
+    for (let n = Math.min(50, updated.length); n > 0; n--) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated.slice(0, n))); break; }
+      catch (err) { if (n === 1) throw err; }
+    }
   } catch (err) {
     console.error('Failed to save exam history record:', err);
   }

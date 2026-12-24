@@ -49,6 +49,9 @@ import { REAL_EXAMS_N4_OFFICIAL_2012 } from '../data/realExamsN4_Official2012';
 import { N4_PRACTICE_MOCKS } from '../data/n4PracticeMocks';
 import { JlptN4Resources } from './JlptN4Resources';
 import { fixedExamSeconds } from '../utils/fixedExamTiming';
+import { isRetryExam, wrongQuestionsExam } from '../utils/examRetry';
+import { saveExamAttempt } from '../utils/examHistoryStorage';
+import { toast } from './ui/Toasts';
 
 // Chỉ giữ đề chính thức mới thêm; các đề cũ đã xoá.
 import { JLPTSUCCESS_N4_EXAMS } from '../data/jlptSuccessN4';
@@ -721,11 +724,12 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
               }));
             }, 1000);
           } else {
-            // If the active part's time has run out, check if any other parts still have time left.
-            const hasTimeLeft = parts.some(p => (partTimes[p.id] ?? 0) > 0);
-            if (!hasTimeLeft) {
-              handleSubmit();
-            }
+            // Hết giờ phần này: như thi thật, sang phần kế tiếp còn giờ và có câu hỏi; không còn phần nào thì nộp bài.
+            const next = parts.find(p => (partTimes[p.id] ?? 0) > 0 && localActiveQuestions.some(q => p.sections.includes(q.section)));
+            if (next) {
+              toast(`Hết giờ phần này. Chuyển sang ${next.label}.`);
+              setCurrentQuestionIndex(localActiveQuestions.findIndex(q => next.sections.includes(q.section)));
+            } else handleSubmit();
           }
         }
       }
@@ -736,8 +740,9 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
     };
   }, [isPlaying, isSubmitted, partTimes, sectionTimerLeft, selectedSectionMode, currentQuestionIndex, activeSectionFilter, selectedExam]);
 
-  // Lưu tiến độ làm dở (đáp án + câu hiện tại) để nút "Tiếp tục" khôi phục; bộ đếm giờ bắt đầu lại.
+  // Lưu tiến độ làm dở (đáp án, câu hiện tại, giờ còn lại) để nút "Tiếp tục" khôi phục.
   const PROGRESS_KEY = 'jlpt_exam_progress';
+  const startedAtRef = useRef(Date.now()); // thời gian làm bài ghi vào lịch sử
   // Keyed by exam + section ("id|mode"): progress in Nghe hiểu must not hijack starting Từ vựng of the same exam.
   const progressKey = (id: string, mode: string) => `${id}|${mode}`;
   const readProgress = (): Record<string, any> => {
@@ -748,11 +753,11 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
   };
   const [savedProgress, setSavedProgress] = useState<Record<string, any>>(readProgress);
   useEffect(() => {
-    if (!isPlaying || !selectedExam || examViewFormat !== 'interactive') return;
+    if (!isPlaying || !selectedExam || examViewFormat !== 'interactive' || isRetryExam(selectedExam)) return;
     const all = readProgress();
     const key = progressKey(selectedExam.id, selectedSectionMode);
     if (isSubmitted) delete all[key];
-    else if (Object.keys(userAnswers).length) all[key] = { mode: selectedSectionMode, answers: userAnswers, flagged: flaggedQuestions, index: currentQuestionIndex, ids: selectedExam.questions.map(q => q.id) };
+    else if (Object.keys(userAnswers).length) all[key] = { mode: selectedSectionMode, answers: userAnswers, flagged: flaggedQuestions, index: currentQuestionIndex, ids: selectedExam.questions.map(q => q.id), partTimes, sectionTimerLeft, spentMs: Date.now() - startedAtRef.current };
     else return;
     try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); } catch { /* storage blocked */ }
     setSavedProgress(all);
@@ -761,6 +766,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
     const saved = savedProgress[progressKey(exam.id, mode)]; if (!saved) return;
     handleStartExam(exam, saved.mode, 'interactive', saved.ids);
     setUserAnswers(saved.answers || {}); setFlaggedQuestions(saved.flagged || {}); setCurrentQuestionIndex(saved.index || 0);
+    if (saved.partTimes) { setPartTimes(saved.partTimes); setSectionTimerLeft(saved.sectionTimerLeft); startedAtRef.current = Date.now() - saved.spentMs; }
   };
 
   // Ngân hàng câu hỏi lớn (vd 542 câu) không thể làm trong 30 phút: mỗi lượt chỉ lấy ngẫu nhiên số câu của đề thật theo từng phần.
@@ -808,11 +814,13 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
       });
       setPartTimes(initialTimes);
     }
+    startedAtRef.current = Date.now();
     setIsPlaying(true);
   };
 
   const handleRestartExam = () => {
     if (!selectedExam) return;
+    startedAtRef.current = Date.now();
     setUserAnswers({});
     setFlaggedQuestions({});
     setCurrentQuestionIndex(0);
@@ -928,7 +936,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
       const rec = readSrsQuestions();
       relevantQuestions.forEach(q => {
         if (userAnswers[q.id] === undefined) return;
-        const key = srsQuestionKey(selectedExam.id, q.id);
+        const key = srsQuestionKey(selectedExam.id.replace(/:wrong$/, ''), q.id);
         const prev = rec[key];
         if (userAnswers[q.id] !== q.correctIndex) rec[key] = { question: { ...q, id: key }, srs: reviewSRS(prev?.srs, false) };
         else if (prev) { const next = reviewSRS(prev.srs, true); if (next.repetitions >= 4) delete rec[key]; else rec[key] = { ...prev, srs: next }; }
@@ -953,13 +961,23 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
       } catch { /* storage blocked: no XP rather than unlimited XP */ }
     }
 
+    // Đề giấy (JlptRealBookletExam) tự lưu lịch sử kèm ghi chú; làm từng câu thì lưu ở đây.
+    if (examViewFormat === 'interactive' && answered > 0 && !isRetryExam(selectedExam)) {
+      const percentage = Math.round((100 * correctCount) / Math.max(1, relevantQuestions.length));
+      saveExamAttempt({
+        examId: selectedExam.id, examTitle: selectedExam.title, level: selectedExam.level, sectionMode: selectedSectionMode,
+        score: correctCount, totalQuestions: relevantQuestions.length, percentage, passed: percentage >= 60,
+        timeSpentSeconds: Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000)), userAnswers, examSnapshot: selectedExam
+      });
+    }
+
     // Save test results to user history
     const todayStr = vnDate();
     const sections = { knowledge:{correct:0,total:0}, reading:{correct:0,total:0}, listening:{correct:0,total:0} };
     relevantQuestions.forEach(q => { const key = q.section === 'dokkai' ? 'reading' : q.section === 'choukai' ? 'listening' : 'knowledge'; sections[key].total++; if (userAnswers[q.id] === q.correctIndex) sections[key].correct++; });
     const updatedHistory = [
       ...(userProfile.dailyTestResults || []),
-      { date: todayStr, score: correctCount, total: relevantQuestions.length, level:selectedExam.level, examId:selectedExam.id, fullExam:selectedSectionMode === 'ALL', sections }
+      { date: todayStr, score: correctCount, total: relevantQuestions.length, level:selectedExam.level, examId:selectedExam.id, fullExam:selectedSectionMode === 'ALL' && !isRetryExam(selectedExam), sections }
     ];
 
     updateProfile({
@@ -995,15 +1013,18 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
 
   // Keyboard shortcut listener for Enter key and option keys 1-4
   useEffect(() => {
+    if (!isPlaying || examViewFormat !== 'interactive') return; // kho đề và đề giấy: phím giữ nghĩa bình thường
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+R vẫn tải lại trang
       const activeTag = document.activeElement?.tagName;
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
 
       if (e.key === 'Enter' || e.code === 'Enter') {
+        if (document.activeElement?.matches('button:focus-visible, a:focus-visible')) return; // đang đi bằng phím Tab: Enter bấm nút đó
         e.preventDefault();
         if (selectedExam && currentQuestionIndex < activeQuestions.length - 1) {
           setCurrentQuestionIndex(prev => prev + 1);
-        } else if (selectedExam && currentQuestionIndex === activeQuestions.length - 1 && !isSubmitted) {
+        } else if (selectedExam && currentQuestionIndex === activeQuestions.length - 1 && !isSubmitted && activeQuestions.every(q => userAnswers[q.id] !== undefined)) {
           handleSubmit();
         }
       } else if (!isSubmitted && currentQuestion) {
@@ -1019,7 +1040,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [selectedExam, currentQuestionIndex, activeQuestions.length, isSubmitted, currentQuestion, userAnswers]); // userAnswers: handleSubmit/handleSelectOption read it
+  }, [isPlaying, examViewFormat, selectedExam, currentQuestionIndex, activeQuestions.length, isSubmitted, currentQuestion, userAnswers]); // userAnswers: handleSubmit/handleSelectOption read it
 
   const handleToggleTTS = () => {
     if (isPlayingAudio) {
@@ -1099,7 +1120,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
   const currentQuestionPart = (currentQuestion && selectedExam) 
     ? getPartBySectionAndLevel(currentQuestion.section, selectedExam.level) 
     : null;
-  const isPartTimeUp = currentQuestionPart ? (partTimes[currentQuestionPart] ?? 0) <= 0 : false;
+  const timeLeft = selectedSectionMode !== 'ALL' || selectedExam?.durationMode === 'fixed' ? sectionTimerLeft : (partTimes[currentQuestionPart ?? 'part1'] ?? 0);
 
   const [srsOn] = useSrsAuto();
   const srsDue = useMemo(() => (srsOn ? dueSrsQuestions() : []), [srsOn, isPlaying, isSubmitted]);
@@ -1126,7 +1147,6 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
 
   const renderExamCard = (exam: DailyExam) => {
     const questions = lobbyPracticeMode === 'ALL' ? exam.questions : exam.questions.filter(q => q.section === lobbyPracticeMode);
-    const minutes = lobbyPracticeMode === 'ALL' ? exam.durationMinutes : Math.round(getSectionStandardDuration(lobbyPracticeMode, exam.level) / 60);
     return <article key={exam.id} className="study-exam-card" data-level={exam.level}>
       <span className="study-level">{exam.level}</span>
       <div className="study-exam-main"><h3>{exam.title}</h3><div className="study-exam-spec"><span>{exam.category === 'ai_generated' ? 'Đề do AI soạn' : exam.session || (exam.year ? `Năm ${exam.year}` : 'Đề luyện tập')}</span><span><FileText size={13} />{pickExamBatch(exam.questions === questions ? exam : { ...exam, questions }).questions.length} câu</span></div></div>
@@ -1404,7 +1424,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
           onExit={() => setIsPlaying(false)}
           flaggedQuestions={flaggedQuestions}
           onToggleFlag={toggleFlagQuestion}
-          timeRemainingSeconds={selectedSectionMode !== 'ALL' || selectedExam.durationMode === 'fixed' ? sectionTimerLeft : (partTimes.part1 || 0)}
+          timeRemainingSeconds={timeLeft}
           formatTime={formatTime}
           onSwitchViewFormat={() => setExamViewFormat('interactive')}
           onRestartExam={handleRestartExam}
@@ -1435,7 +1455,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
 
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => handleStartExam(selectedExam, selectedSectionMode)}
+                  onClick={() => handleStartExam(selectedExam, selectedSectionMode, 'interactive')}
                   className="px-2.5 py-1 text-xs font-bold text-[#F4A643] bg-[#1F2639] hover:bg-[#2A344D] rounded-lg transition-all cursor-pointer flex items-center gap-1 shadow-2xs"
                 >
                   <RotateCcw className="w-3 h-3" />
@@ -1459,8 +1479,9 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
               userProfile={userProfile}
               selectedSectionMode={selectedSectionMode}
               onRetry={() => handleStartExam(selectedExam, selectedSectionMode, 'interactive')}
+              onRetryWrong={() => handleStartExam(wrongQuestionsExam(selectedExam, selectedSectionMode, userAnswers), 'ALL', 'interactive')}
               onBackToLobby={() => setIsPlaying(false)}
-              onSwitchSection={(sec) => handleStartExam(selectedExam, sec)}
+              onSwitchSection={(sec) => handleStartExam(selectedExam, sec, 'interactive')}
             />
           ) : (
             /* View 2: Redesigned JlptModernExamView (Interactive Test & Question Review) */
@@ -1475,7 +1496,7 @@ export default function DailyExamQuiz({ userProfile, updateProfile, onEarnXp }: 
               onExit={() => setIsPlaying(false)}
               flaggedQuestions={flaggedQuestions}
               onToggleFlag={toggleFlagQuestion}
-              timeRemainingSeconds={selectedSectionMode !== 'ALL' || selectedExam.durationMode === 'fixed' ? sectionTimerLeft : (partTimes.part1 || 0)}
+              timeRemainingSeconds={timeLeft}
               formatTime={formatTime}
               onRestartExam={handleRestartExam}
               onSwitchViewFormat={() => setExamViewFormat('booklet_pdf')}
