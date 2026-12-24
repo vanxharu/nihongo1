@@ -415,9 +415,9 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
       const mode = await claimJob(job, day);
       if (!mode) { out[job] = 'đã chạy hôm nay hoặc đang chạy'; continue; }
       if (job === 'report') {
-        const ok = await sendDailyReport().catch(e => { console.error('[daily report]', e?.message || e); return false; });
-        out[job] = ok ? 'đã gửi' : 'lỗi, lượt sau gửi lại';
-        await finishJob(job, day, ok).catch(e => console.error('[cron finish]', job, e?.message || e));
+        // Lỗi cũng coi là xong: chạy lại mỗi phút sẽ đọc toàn bộ học viên mỗi phút cho tới hết ngày.
+        out[job] = await sendDailyReport().catch(e => { console.error('[daily report]', e?.message || e); return false; }) ? 'đã gửi' : 'lỗi, bỏ qua hôm nay';
+        await finishJob(job, day, true).catch(e => console.error('[cron finish]', job, e?.message || e));
         continue;
       }
       ran.push(mode === 'resume' ? `${JOB_LABEL[job]} (chạy tiếp)` : JOB_LABEL[job]);

@@ -166,6 +166,8 @@ const VIP_ONLY_PATHS = new Set(['/api/kaiwa/chat', '/api/japanese-chat', '/api/c
 // Tra từ, furigana, phụ đề tự chạy khi hiển thị nên không tính lượt.
 // Luyện dịch / ôn tập hằng ngày: chỉ giới hạn tốc độ (đếm câu miễn phí vẫn ở trình duyệt).
 const AI_FREE_PATHS = new Set(['/api/furigana', '/api/reading/lookup-word', '/api/ja/sense', '/api/listening/extract-frame-ocr', '/api/shadowing/video', '/api/ai/analysis/lookup', '/api/ai/translate-grade', '/api/ai/translate-sentence', '/api/ai/free-test']);
+/** Trả nội dung dự phòng (AI không trả lời): đánh dấu để aiGate trả lại lượt miễn phí. */
+const offline = (res: express.Response) => { res.locals.aiFailed = true; return res; };
 async function aiGate(base: string, fullPath: string, uid: string, res: express.Response, next: express.NextFunction) {
   if (VIP_ONLY_PATHS.has(base)) {
     try {
@@ -182,7 +184,7 @@ async function aiGate(base: string, fullPath: string, uid: string, res: express.
     if (Number.isFinite(quota.left)) {
       const json = res.json.bind(res);
       res.json = (body: any) => {
-        if (res.statusCode < 400) return json(body);
+        if (res.statusCode < 400 && !res.locals.aiFailed) return json(body);
         refundAiQuota(uid).catch(e => console.error('[ai refund]', e)).finally(() => json(body));
         return res;
       };
@@ -1420,7 +1422,7 @@ app.post("/api/exam/review-user-notes", async (req, res) => {
 
     if (!getLlmConfig().apiKey) {
       const offlineCorrections = notes.map((item: any) => generateOfflineNoteCorrection(item));
-      return res.json({ success: true, corrections: offlineCorrections });
+      return offline(res).json({ success: true, corrections: offlineCorrections });
     }
 
     const notesToAnalyze = notes.slice(0, 25);
@@ -1495,7 +1497,7 @@ QUY TẮC BẮT BUỘC:
       const { notes } = req.body || {};
       if (Array.isArray(notes)) {
         const offlineCorrections = notes.map((item: any) => generateOfflineNoteCorrection(item));
-        return res.json({ success: true, corrections: offlineCorrections, fallback: true });
+        return offline(res).json({ success: true, corrections: offlineCorrections, fallback: true });
       }
     } catch {}
     return res.status(500).json({ error: "Failed to review notes" });
@@ -1685,7 +1687,7 @@ app.post("/api/grammar/evaluate-translation", async (req, res) => {
 
     if (!getLlmConfig().apiKey) {
       const fallback = evaluateOfflineTranslation(direction, sourceText, expectedText, userTranslation, grammarStructure);
-      return res.json(fallback);
+      return offline(res).json(fallback);
     }
 
     let prompt = '';
@@ -1812,7 +1814,7 @@ Hãy phân tích và trả về JSON đánh giá.`;
     }
 
     const fallback = evaluateOfflineTranslation(direction, sourceText, expectedText, userTranslation, grammarStructure);
-    res.json(fallback);
+    offline(res).json(fallback);
   } catch (error: any) {
     const fallback = evaluateOfflineTranslation(
       req.body?.direction || 'ja_to_vi',
@@ -1821,7 +1823,7 @@ Hãy phân tích và trả về JSON đánh giá.`;
       req.body?.userTranslation || '',
       req.body?.grammarStructure || ''
     );
-    res.json(fallback);
+    offline(res).json(fallback);
   }
 });
 
@@ -1926,14 +1928,14 @@ Bạn bắt buộc phải trả về câu trả lời có định dạng JSON đ
     }
 
     const fallback = evaluateOfflineGrade(grammarStructure, vietnamesePrompt, expectedJapanese, userTranslation);
-    res.json({
+    offline(res).json({
       ...fallback,
       aiProvider: "offline",
       openAiError: openAiErrorMsg
     });
   } catch (error: any) {
     const fallback = evaluateOfflineGrade(req.body?.grammarStructure, req.body?.vietnamesePrompt, req.body?.expectedJapanese, req.body?.userTranslation);
-    res.json(fallback);
+    offline(res).json(fallback);
   }
 });
 
@@ -1956,7 +1958,7 @@ app.post("/api/grammar/analyze", async (req, res) => {
       ai = getGeminiClient();
     } catch (err: any) {
       const fallback = analyzeOfflineGrammar(sentence, grammarStructure);
-      return res.json(fallback);
+      return offline(res).json(fallback);
     }
 
     const systemInstruction = `Bạn là một chuyên gia ngôn ngữ học tiếng Nhật. Nhiệm vụ của bạn là phân tích cấu trúc của một câu tiếng Nhật do người dùng nhập vào.
@@ -2052,11 +2054,10 @@ Bạn bắt buộc phải trả về JSON đúng chuẩn với cấu trúc sau:
     const fallback: any = analyzeOfflineGrammar(sentence, grammarStructure);
     fallback.aiProvider = "offline";
     if (openAiErrorMsg) fallback.openAiError = openAiErrorMsg;
-    GRAMMAR_ANALYSIS_CACHE.set(cacheKey, fallback);
-    res.json(fallback);
+    offline(res).json(fallback);
   } catch (error: any) {
     const fallback = analyzeOfflineGrammar(req.body.sentence, req.body.grammarStructure);
-    res.json(fallback);
+    offline(res).json(fallback);
   }
 });
 
@@ -2074,7 +2075,7 @@ app.post("/api/sentence/analyze", async (req, res) => {
       ai = getGeminiClient();
     } catch (err: any) {
       const fallback = analyzeOfflineSentence(sentence);
-      return res.json(fallback);
+      return offline(res).json(fallback);
     }
 
     const systemInstruction = `Bạn là một giáo viên chuyên sâu giảng dạy cú pháp tiếng Nhật bản ngữ cho người Việt.
@@ -2211,10 +2212,10 @@ Bạn bắt buộc phải trả về JSON đúng chuẩn với cấu trúc:
     }
 
     const fallback = analyzeOfflineSentence(sentence);
-    res.json(fallback);
+    offline(res).json(fallback);
   } catch (error: any) {
     const fallback = analyzeOfflineSentence(req.body?.sentence || "");
-    res.json(fallback);
+    offline(res).json(fallback);
   }
 });
 
@@ -2599,7 +2600,7 @@ Cấu trúc JSON đầu ra bắt buộc:
     }
 
     // High quality offline fallback exam with sample questions
-    res.json({
+    offline(res).json({
       title: `Đề thi thử JLPT ${level} Tiêu Chuẩn`,
       level: level,
       durationMinutes: currentConfig.duration || 60,
@@ -2979,7 +2980,7 @@ app.post("/api/transcribe-audio", async (req, res) => {
       const parsed = JSON.parse(resultText.trim());
       return res.json({ transcript: parsed.transcript || "" });
     } catch {
-      return res.json({ transcript: "" });
+      return offline(res).json({ transcript: "" });
     }
   } catch (err: any) {
     console.warn("Audio transcription error:", err?.message || err);
@@ -4484,7 +4485,7 @@ app.post("/api/grammar/practice-questions", async (req, res) => {
     try {
       ai = getGeminiClient();
     } catch (err) {
-      return res.json(fallbackQuestions);
+      return offline(res).json(fallbackQuestions);
     }
 
     const systemInstruction = `Bạn là chuyên gia biên soạn giáo trình tiếng Nhật bản xứ chuyên nghiệp.
@@ -4589,10 +4590,10 @@ Trả về JSON chuẩn có dạng:
           return res.json(data);
         }
       }
-      res.json(fallbackQuestions);
+      offline(res).json(fallbackQuestions);
     } catch (aiErr) {
       console.warn("AI generation failed, using fallback:", aiErr);
-      res.json(fallbackQuestions);
+      offline(res).json(fallbackQuestions);
     }
   } catch (error: any) {
     console.error("Error in /api/grammar/practice-questions:", error);
@@ -4858,7 +4859,7 @@ Respond strictly in valid JSON schema.`;
           level: level
         }
       ];
-      return res.json(fallbackExercises);
+      return offline(res).json(fallbackExercises);
     }
   } catch (error: any) {
     console.error("Error in /api/handwriting/generate-exercise:", error);
@@ -5061,7 +5062,7 @@ Hãy trả về JSON theo cấu trúc chính xác sau:
     } catch (aiErr: any) {
       console.warn("Exam grading AI fallback triggered:", aiErr?.message || aiErr);
       const offlineGrading = generateOfflineExamGradingAndExplanation(questionsToGrade, userAnswers, userNotes);
-      return res.json({ ...offlineGrading, fallback: true, aiProvider: "Offline" });
+      return offline(res).json({ ...offlineGrading, fallback: true, aiProvider: "Offline" });
     }
   } catch (error: any) {
     console.error("Error in /api/exam/ai-grade-and-explain:", error);
@@ -5069,7 +5070,7 @@ Hãy trả về JSON theo cấu trúc chính xác sau:
       const { questions, userAnswers = {}, userNotes = {} } = req.body || {};
       if (Array.isArray(questions)) {
         const offlineGrading = generateOfflineExamGradingAndExplanation(questions, userAnswers, userNotes);
-        return res.json({ ...offlineGrading, fallback: true });
+        return offline(res).json({ ...offlineGrading, fallback: true });
       }
     } catch {}
     return res.status(500).json({ error: internalError(error, "Không chấm được bài. Vui lòng thử lại.") });
@@ -6026,7 +6027,7 @@ Trả về JSON đúng cấu trúc:
 
     if (!rawResult) {
       // Fallback local question
-      return res.json({
+      return offline(res).json({
         success: true,
         question: {
           id: `sim_q_${Date.now()}`,

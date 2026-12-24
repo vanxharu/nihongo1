@@ -52,6 +52,8 @@ test('authenticated API flow persists to Firebase and preserves response contrac
   assert.equal(records.get('app_users/normal').username,'hocvien_1');assert(!JSON.stringify([...records.values()]).includes('matkhau1'));
   // Cổng VIP không lách được bằng chữ hoa trong đường dẫn.
   for(const path of ['/api/kaiwa/chat','/api/KAIWA/chat'])assert.equal((await request(path,{messages:[]},normal)).status,403,path);
+  // AI hỏng (test không có key): dù trả bản dự phòng 200 vẫn trả lại lượt miễn phí.
+  assert.equal((await request('/api/sentence/analyze',{sentence:'私は学生です。'},normal)).status,200);assert.equal(records.get('app_users/normal').aiUsage.n,0);
   // Beacon thân text/plain: chủ sở hữu lấy từ token, khoá nguy hiểm bị bỏ.
   const beacon=(body:any)=>fetch(base+'/api/listening/progress/beacon',{method:'POST',headers:{Authorization:`Bearer ${normal}`,'Content-Type':'text/plain'},body:JSON.stringify(body)});
   await beacon({userId:'api-owner',videoId:'v1',currentTime:5,furthestTime:5,duration:10,updatedAt:1});await beacon({userId:'__proto__',videoId:'polluted',currentTime:5});await beacon({userId:'normal',videoId:'__proto__',currentTime:5});

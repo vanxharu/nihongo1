@@ -27,9 +27,9 @@ export function dailyReport(day: string, users: any[], decided: any[], pending: 
   };
 }
 
-/** Gửi báo cáo của hôm qua. Chưa cấu hình Telegram thì coi như xong để cron không thử lại mỗi phút. */
+/** Gửi báo cáo của hôm qua. Telegram chập chờn thì gửi lại đúng một lần. */
 export async function sendDailyReport(now = new Date()): Promise<boolean> {
-  if (!telegramConfigured()) return true;
+  if (!telegramConfigured()) return false;
   const day = addDays(vnDate(now), -1), db = firebaseDb(), topups = db.collection('topup_requests');
   const [users, decided, pending] = await Promise.all([
     db.collection('app_users').select('createdAt', 'studyDays', 'isVip', 'vipUntil').get(),
@@ -37,5 +37,6 @@ export async function sendDailyReport(now = new Date()): Promise<boolean> {
     topups.where('status', '==', 'pending').get(),
   ]);
   const rows = (s: { docs: { data(): any }[] }) => s.docs.map(d => d.data());
-  return notifyAdmin(`📊 Báo cáo ngày ${day.split('-').reverse().join('/')}`, dailyReport(day, rows(users), rows(decided), rows(pending), now));
+  const send = () => notifyAdmin(`📊 Báo cáo ngày ${day.split('-').reverse().join('/')}`, dailyReport(day, rows(users), rows(decided), rows(pending), now));
+  return await send() || send();
 }
