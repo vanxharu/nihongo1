@@ -5,10 +5,10 @@ import ShibaMascot from './mascot/ShibaMascot';
 interface Props {
   exam: DailyExam; userAnswers: Record<string, number>; userProfile?: UserProfile;
   selectedSectionMode: 'ALL' | 'moji-goi' | 'bunpou' | 'dokkai' | 'choukai';
-  onRetry: () => void; onBackToLobby: () => void;
+  onRetry: () => void; onRetryWrong?: () => void; onBackToLobby: () => void;
   onSwitchSection?: (section: Props['selectedSectionMode']) => void;
 }
-export function JlptOfficialScoreReport({ exam, userAnswers, selectedSectionMode, onRetry, onBackToLobby, onSwitchSection }: Props) {
+export function JlptOfficialScoreReport({ exam, userAnswers, selectedSectionMode, onRetry, onRetryWrong, onBackToLobby, onSwitchSection }: Props) {
   const questions = exam.questions.filter(q => selectedSectionMode === 'ALL' || q.section === selectedSectionMode);
   const correct = questions.filter(q => userAnswers[q.id] === q.correctIndex).length;
   const answered = questions.filter(q => userAnswers[q.id] !== undefined).length;
@@ -25,6 +25,6 @@ export function JlptOfficialScoreReport({ exam, userAnswers, selectedSectionMode
       const n = subset.filter(q => userAnswers[q.id] === q.correctIndex).length;
       return <article key={section}><div><h4>{title}</h4><span>{n}/{subset.length} câu đúng</span></div><progress aria-label={`Kết quả ${title}`} value={n} max={subset.length} /><button onClick={() => onSwitchSection?.(section)}>Luyện kỹ năng này <ArrowRight size={14} /></button></article>;
     })}</div>
-    <div className="study-result-actions"><button onClick={onRetry}><RotateCcw size={16} />Làm lại đề</button><button onClick={onBackToLobby}>Chọn đề khác <ArrowRight size={16} /></button></div>
+    <div className="study-result-actions">{onRetryWrong && correct > 0 && correct < questions.length && <button onClick={onRetryWrong}><RotateCcw size={16} />Luyện lại {questions.length - correct} câu chưa đúng</button>}<button onClick={onRetry}><RotateCcw size={16} />Làm lại đề</button><button onClick={onBackToLobby}>Chọn đề khác <ArrowRight size={16} /></button></div>
   </section>;
 }

@@ -1,6 +1,7 @@
 import { DailyExam, ExamHistoryRecord, JLPTLevel } from '../types';
 
 const STORAGE_KEY = 'nihongo_jlpt_exam_history_v1';
+const MAX_CHARS = 1_500_000; // localStorage thường chỉ có khoảng 5 triệu ký tự cho cả trang
 
 export function getExamHistory(): ExamHistoryRecord[] {
   try {
@@ -64,8 +65,13 @@ export function saveExamAttempt(params: {
     const history = getExamHistory();
     // Add to top of list
     const updated = [record, ...history];
-    // Keep max 50 records
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated.slice(0, 50)));
+    // Tối đa 50 lần và MAX_CHARS ký tự (mỗi lần kèm cả đề, tới ~70KB): bỏ dần lần cũ nhất, chừa chỗ cho bài làm dở, SRS và tiến độ của khách.
+    for (let n = Math.min(50, updated.length); n > 0; n--) {
+      const text = JSON.stringify(updated.slice(0, n));
+      if (n > 1 && text.length > MAX_CHARS) continue;
+      try { localStorage.setItem(STORAGE_KEY, text); break; }
+      catch (err) { if (n === 1) throw err; }
+    }
   } catch (err) {
     console.error('Failed to save exam history record:', err);
   }
