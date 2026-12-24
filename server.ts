@@ -22,12 +22,12 @@ import { getPlayerLevelInfo } from './src/utils/xpSystem';
 import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
 import { registerBilling } from './src/server/billing';
-import { registerAdminAccount } from './src/server/adminAccount';
+import { registerAdminAccount, deleteLogin } from './src/server/adminAccount';
 import { registerSupportChat, lastWebhookChatId } from './src/server/supportChat';
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
 import { teaseWordOfDay } from './src/data/mailWords';
 import { registerPromoMail } from './src/server/promoMail';
-import { registerMailEvents, useAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
+import { registerMailEvents, useAiQuota, refundAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
 import { notifyAdmin, userLines, sendTelegram, formatAdminMessage, latestChatId, telegramConfigured, telegramLastError } from './src/server/telegram';
 import { mailConfigured } from './src/server/mailer';
 import { hasVipAccess, FREE_AI_PER_DAY } from './src/data/vip';
@@ -37,7 +37,8 @@ import path from 'path';
 import fs from 'fs';
 import axios from 'axios';
 import { GoogleGenAI, Type } from "@google/genai";
-import { callLLM, callLLMWithInfo, generateGemini, getGeminiClient, getLlmConfig, userLlmMiddleware, DEFAULT_GEMINI_MODEL } from "./src/server/llm.js";
+import { evaluateOfflineTranslation } from "./src/server/offlineGrade.js";
+import { callLLM, callLLMWithInfo, generateGemini, getGeminiClient, hasLlm, requireLlm, userLlmMiddleware, DEFAULT_GEMINI_MODEL } from "./src/server/llm.js";
 import { gradePrompt, parseGradeInput, parseGradeResult, parseSentence, parseSentenceRequest, sentencePrompt } from "./src/server/translateGrade.js";
 import Kuroshiro from 'kuroshiro';
 import KuromojiAnalyzer from 'kuroshiro-analyzer-kuromoji';
@@ -156,7 +157,7 @@ const COST_BEARING_PATHS = [
   '/api/kaiwa/chat', '/api/japanese-chat', '/api/chat-gpt', '/api/transcribe-audio',
   '/api/handwriting/grade', '/api/handwriting/generate-exercise', '/api/kanji/ai-mnemonic',
   '/api/sentence/analyze', '/api/ai/analysis', '/api/keigo/assist',
-  '/api/ai/translate-grade', '/api/ai/translate-sentence',
+  '/api/ai/translate-grade', '/api/ai/translate-sentence', '/api/ai/free-test',
 ];
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 40;
@@ -165,7 +166,9 @@ const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 const VIP_ONLY_PATHS = new Set(['/api/kaiwa/chat', '/api/japanese-chat', '/api/chat-gpt', '/api/shadowing/analyze', '/api/shadowing/prepare', '/api/shadowing/transcript']);
 // Tra từ, furigana, phụ đề tự chạy khi hiển thị nên không tính lượt.
 // Luyện dịch / ôn tập hằng ngày: chỉ giới hạn tốc độ (đếm câu miễn phí vẫn ở trình duyệt).
-const AI_FREE_PATHS = new Set(['/api/furigana', '/api/reading/lookup-word', '/api/ja/sense', '/api/listening/extract-frame-ocr', '/api/shadowing/video', '/api/ai/analysis/lookup', '/api/ai/translate-grade', '/api/ai/translate-sentence']);
+const AI_FREE_PATHS = new Set(['/api/furigana', '/api/reading/lookup-word', '/api/ja/sense', '/api/listening/extract-frame-ocr', '/api/shadowing/video', '/api/ai/analysis/lookup', '/api/ai/translate-grade', '/api/ai/translate-sentence', '/api/ai/free-test']);
+/** Trả nội dung dự phòng (AI không trả lời): đánh dấu để aiGate trả lại lượt miễn phí. */
+const offline = (res: express.Response) => { res.locals.aiFailed = true; return res; };
 async function aiGate(base: string, fullPath: string, uid: string, res: express.Response, next: express.NextFunction) {
   if (VIP_ONLY_PATHS.has(base)) {
     try {
@@ -178,6 +181,15 @@ async function aiGate(base: string, fullPath: string, uid: string, res: express.
   try {
     const quota = await useAiQuota(uid);
     if (!quota.ok) return res.status(429).json({ success: false, code: 'AI_QUOTA', error: `Bạn đã dùng hết ${FREE_AI_PER_DAY} lượt AI miễn phí hôm nay. Nâng cấp VIP để dùng không giới hạn.` });
+    // AI lỗi thì trả lại lượt. Chờ ghi xong rồi mới trả lời: trên Vercel việc chạy sau câu trả lời có thể bị bỏ.
+    if (Number.isFinite(quota.left)) {
+      const json = res.json.bind(res);
+      res.json = (body: any) => {
+        if (res.statusCode < 400 && !res.locals.aiFailed) return json(body);
+        refundAiQuota(uid).catch(e => console.error('[ai refund]', e)).finally(() => json(body));
+        return res;
+      };
+    }
   } catch (e) {
     console.error('[ai gate]', e); // lỗi đọc Firestore: không chặn người học
   }
@@ -189,20 +201,22 @@ app.use(COST_BEARING_PATHS, async (req, res, next) => {
   if (!token) return res.status(401).json({ success: false, error: 'Vui lòng đăng nhập để dùng tính năng AI.' });
   const key = `u:${token.uid}`;
   const now = Date.now();
+  // Express khớp đường dẫn không phân biệt hoa thường: /api/KAIWA/chat phải qua đúng cổng VIP như /api/kaiwa/chat.
+  const base = req.baseUrl.toLowerCase(), fullPath = (req.baseUrl + req.path).toLowerCase().replace(/\/$/, '');
   if (rateBuckets.size > 5000) {
     for (const [k, v] of rateBuckets) if (v.resetAt <= now) rateBuckets.delete(k);
   }
   const bucket = rateBuckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     rateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return aiGate(req.baseUrl, (req.baseUrl + req.path).replace(/\/$/, ''), token.uid, res, next);
+    return aiGate(base, fullPath, token.uid, res, next);
   }
   bucket.count += 1;
   if (bucket.count > RATE_MAX_REQUESTS) {
     res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
     return res.status(429).json({ success: false, error: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.' });
   }
-  return aiGate(req.baseUrl, (req.baseUrl + req.path).replace(/\/$/, ''), token.uid, res, next);
+  return aiGate(base, fullPath, token.uid, res, next);
 });
 
 app.get('/api/shadowing/transcript', shadowingTranscript);
@@ -416,7 +430,9 @@ async function writeJsonAtomic(file:string,value:unknown){await writePersistentJ
 // such as __proto__ can never reach the JSON stores (prototype pollution).
 const SAFE_LISTENING_ID = /^[\w.@:-]{1,128}$/;
 const UNSAFE_LISTENING_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const LISTENING_USER_PATHS = /^\/(progress|attempts|exam-resume)/;
+// shortcut: bài làm của mọi học viên nằm chung một bản ghi tối đa 8MB, nên phải chặn mỗi người; tách theo từng học viên khi số người tăng.
+const MAX_LISTENING_ENTRY = 200_000, MAX_LISTENING_ATTEMPTS = 50;
+const LISTENING_USER_PATHS = /^\/(progress|attempts|exam-resume)/i;
 app.use('/api/listening', async (req, res, next) => {
   if (!LISTENING_USER_PATHS.test(req.path)) return next();
   // Invalid or missing token: treat as guest.
@@ -533,9 +549,11 @@ app.post('/api/listening/progress/beacon', express.text({ type: '*/*' }), async 
     if (typeof payload === 'string') {
       try { payload = JSON.parse(payload); } catch {}
     }
-    if (!payload || !payload.videoId) {
+    // Thân text/plain chưa qua bước kiểm tra chung ở trên: chủ sở hữu luôn lấy từ token, không tin userId trong thân.
+    if (!payload || typeof payload.videoId !== 'string' || !SAFE_LISTENING_ID.test(payload.videoId) || UNSAFE_LISTENING_KEYS.has(payload.videoId)) {
       return res.status(204).end();
     }
+    payload = { ...payload, userId: req.query.userId };
 
     let allProgress: Record<string, Record<string, any>> = {};
     if (await persistentJsonExists(LISTENING_PROGRESS_FILE)) {
@@ -634,6 +652,7 @@ app.post('/api/listening/attempts', express.json({ limit: '5mb' }), async (req, 
     if (!attempt || !attempt.attemptId) {
       return res.status(400).json({ error: 'Missing attempt data' });
     }
+    if (JSON.stringify(attempt).length > MAX_LISTENING_ENTRY) return res.status(413).json({ error: 'Bài làm quá lớn.' });
 
     let all: Record<string, any[]> = {};
     if (await persistentJsonExists(LISTENING_ATTEMPTS_FILE)) {
@@ -644,7 +663,7 @@ app.post('/api/listening/attempts', express.json({ limit: '5mb' }), async (req, 
 
     if (!all[userId]) all[userId] = [];
     // Prepend attempt
-    all[userId] = [attempt, ...all[userId].filter((a: any) => a.attemptId !== attempt.attemptId)];
+    all[userId] = [attempt, ...all[userId].filter((a: any) => a.attemptId !== attempt.attemptId)].slice(0, MAX_LISTENING_ATTEMPTS);
     await writeJsonAtomic(LISTENING_ATTEMPTS_FILE, all);
 
     // Also clear in-progress resume state for this video if exists
@@ -691,6 +710,7 @@ app.post('/api/listening/exam-resume', express.json({ limit: '2mb' }), async (re
     if (!state || !state.youtubeVideoId) {
       return res.status(400).json({ error: 'Missing state data' });
     }
+    if (JSON.stringify(state).length > MAX_LISTENING_ENTRY) return res.status(413).json({ error: 'Bài làm quá lớn.' });
 
     let all: Record<string, Record<string, any>> = {};
     if (await persistentJsonExists(LISTENING_RESUME_FILE)) {
@@ -1342,6 +1362,7 @@ app.post("/api/reading/tokenize-pos", async (req, res) => {
     if (!text) {
       return res.json({ success: true, posMap: {} });
     }
+    if (String(text).length > 6000) return res.status(400).json({ error: 'Văn bản quá dài.' });
     const posMap = await extractPosMapFromText(String(text));
     res.json({ success: true, posMap });
   } catch (err: any) {
@@ -1400,9 +1421,9 @@ app.post("/api/exam/review-user-notes", async (req, res) => {
       return res.json({ success: true, corrections: [] });
     }
 
-    if (!getLlmConfig().apiKey) {
+    if (!hasLlm()) {
       const offlineCorrections = notes.map((item: any) => generateOfflineNoteCorrection(item));
-      return res.json({ success: true, corrections: offlineCorrections });
+      return offline(res).json({ success: true, corrections: offlineCorrections });
     }
 
     const notesToAnalyze = notes.slice(0, 25);
@@ -1477,7 +1498,7 @@ QUY TẮC BẮT BUỘC:
       const { notes } = req.body || {};
       if (Array.isArray(notes)) {
         const offlineCorrections = notes.map((item: any) => generateOfflineNoteCorrection(item));
-        return res.json({ success: true, corrections: offlineCorrections, fallback: true });
+        return offline(res).json({ success: true, corrections: offlineCorrections, fallback: true });
       }
     } catch {}
     return res.status(500).json({ error: "Failed to review notes" });
@@ -1485,29 +1506,6 @@ QUY TẮC BẮT BUỘC:
 });
 
 // Offline fallback generators
-function evaluateOfflineGrade(grammarStructure: string, vietnamesePrompt: string, expectedJapanese: string, userTranslation: string) {
-  const cleanUser = (userTranslation || '').trim().replace(/[\s。、！？!?]/g, '');
-  const cleanExp = (expectedJapanese || '').trim().replace(/[\s。、！？!?]/g, '');
-  
-  const isExact = cleanUser === cleanExp;
-  const isClose = cleanExp.length > 0 && (cleanExp.includes(cleanUser) || cleanUser.includes(cleanExp));
-  const score = isExact ? 100 : isClose ? 85 : 65;
-  
-  return {
-    isCorrect: isExact || (isClose && cleanUser.length >= 3),
-    score: score,
-    feedback: isExact 
-      ? "Bản dịch rất chính xác, tự nhiên và đúng cấu trúc!" 
-      : isClose 
-      ? `Bản dịch khá tốt nhưng cần lưu ý cấu trúc câu và trợ từ cho tự nhiên hơn.`
-      : `Bản dịch của bạn đã thể hiện được ý nhưng cần điều chỉnh để chuẩn xác theo cấu trúc "${grammarStructure || 'mục tiêu'}".`,
-    correction: expectedJapanese || userTranslation,
-    explanation: grammarStructure 
-      ? `Cấu trúc "${grammarStructure}" được sử dụng để diễn đạt đúng ý nghĩa trong ngữ cảnh này.`
-      : `Hãy chú ý đối chiếu với đáp án mẫu để hoàn thiện câu dịch.`
-  };
-}
-
 function analyzeOfflineGrammar(sentence: string, grammarStructure?: string) {
   const particles = [
     { char: 'は', role: 'Trợ từ chủ đề', expl: 'Đánh dấu chủ ngữ hoặc chủ đề của câu' },
@@ -1589,61 +1587,6 @@ function analyzeOfflineSentence(sentence: string) {
 }
 
 // 2. API: AI Evaluation / Grade Grammar Exercise & Translation Check
-function evaluateOfflineTranslation(
-  direction: 'ja_to_vi' | 'vi_to_ja',
-  sourceText: string,
-  expectedText: string,
-  userTranslation: string,
-  grammarStructure?: string
-) {
-  const cleanUser = (userTranslation || '').trim().toLowerCase().replace(/[.,!?;:。！？「」〜~\s]/g, '');
-  const cleanExpected = (expectedText || '').trim().toLowerCase().replace(/[.,!?;:。！？「」〜~\s]/g, '');
-
-  if (!cleanUser) {
-    return {
-      isCorrect: false,
-      score: 0,
-      feedback: "Bạn chưa nhập câu trả lời.",
-      correction: expectedText || "",
-      explanation: "Hãy nhập bản dịch của bạn để được chấm điểm."
-    };
-  }
-
-  if (cleanUser === cleanExpected || cleanExpected.includes(cleanUser) || cleanUser.includes(cleanExpected)) {
-    return {
-      isCorrect: true,
-      score: 100,
-      feedback: "Xuất sắc! Câu dịch hoàn toàn chính xác và chuẩn xác ngữ nghĩa.",
-      correction: expectedText,
-      explanation: grammarStructure ? `Áp dụng chuẩn xác mẫu ngữ pháp "${grammarStructure}".` : "Diễn đạt rất tự nhiên!"
-    };
-  }
-
-  // Token-level overlap for Vietnamese / Japanese
-  const userWords = (userTranslation || '').toLowerCase().split(/[\s,.;!?。！？]+/g).filter(Boolean);
-  const expectedWords = (expectedText || '').toLowerCase().split(/[\s,.;!?。！？]+/g).filter(Boolean);
-  const matched = userWords.filter(w => expectedWords.some(ew => ew.includes(w) || w.includes(ew)));
-  const ratio = expectedWords.length > 0 ? matched.length / expectedWords.length : 0;
-
-  if (ratio >= 0.55 || (userWords.length >= 3 && matched.length >= 2)) {
-    return {
-      isCorrect: true,
-      score: Math.round(75 + ratio * 25),
-      feedback: "Bản dịch tốt! Ý nghĩa tương đồng với đáp án mẫu.",
-      correction: expectedText,
-      explanation: grammarStructure ? `Đã truyền tải được ý nghĩa của mẫu "${grammarStructure}".` : "Có thể tham khảo thêm cách diễn đạt mẫu để câu văn mượt mà hơn."
-    };
-  }
-
-  return {
-    isCorrect: false,
-    score: Math.round(ratio * 60),
-    feedback: "Câu dịch chưa sát nghĩa hoặc thiếu các thành phần quan trọng.",
-    correction: expectedText,
-    explanation: grammarStructure ? `Cần chú ý cấu trúc "${grammarStructure}" và các từ vựng chính trong câu.` : "Hãy xem câu mẫu và thử lại nhé."
-  };
-}
-
 const EVALUATION_CACHE = new Map<string, any>();
 
 app.post("/api/grammar/evaluate-translation", async (req, res) => {
@@ -1665,9 +1608,9 @@ app.post("/api/grammar/evaluate-translation", async (req, res) => {
       return res.json(EVALUATION_CACHE.get(cacheKey));
     }
 
-    if (!getLlmConfig().apiKey) {
+    if (!hasLlm()) {
       const fallback = evaluateOfflineTranslation(direction, sourceText, expectedText, userTranslation, grammarStructure);
-      return res.json(fallback);
+      return offline(res).json(fallback);
     }
 
     let prompt = '';
@@ -1794,7 +1737,7 @@ Hãy phân tích và trả về JSON đánh giá.`;
     }
 
     const fallback = evaluateOfflineTranslation(direction, sourceText, expectedText, userTranslation, grammarStructure);
-    res.json(fallback);
+    offline(res).json(fallback);
   } catch (error: any) {
     const fallback = evaluateOfflineTranslation(
       req.body?.direction || 'ja_to_vi',
@@ -1803,7 +1746,7 @@ Hãy phân tích và trả về JSON đánh giá.`;
       req.body?.userTranslation || '',
       req.body?.grammarStructure || ''
     );
-    res.json(fallback);
+    offline(res).json(fallback);
   }
 });
 
@@ -1907,15 +1850,15 @@ Bạn bắt buộc phải trả về câu trả lời có định dạng JSON đ
       console.warn("Gemini grading call fallback activated:", (aiErr as any)?.message || aiErr);
     }
 
-    const fallback = evaluateOfflineGrade(grammarStructure, vietnamesePrompt, expectedJapanese, userTranslation);
-    res.json({
+    const fallback = evaluateOfflineTranslation('vi_to_ja', vietnamesePrompt, expectedJapanese, userTranslation, grammarStructure);
+    offline(res).json({
       ...fallback,
       aiProvider: "offline",
       openAiError: openAiErrorMsg
     });
   } catch (error: any) {
-    const fallback = evaluateOfflineGrade(req.body?.grammarStructure, req.body?.vietnamesePrompt, req.body?.expectedJapanese, req.body?.userTranslation);
-    res.json(fallback);
+    const fallback = evaluateOfflineTranslation('vi_to_ja', req.body?.vietnamesePrompt, req.body?.expectedJapanese, req.body?.userTranslation, req.body?.grammarStructure);
+    offline(res).json(fallback);
   }
 });
 
@@ -1933,12 +1876,11 @@ app.post("/api/grammar/analyze", async (req, res) => {
       return res.json(GRAMMAR_ANALYSIS_CACHE.get(cacheKey));
     }
 
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err: any) {
       const fallback = analyzeOfflineGrammar(sentence, grammarStructure);
-      return res.json(fallback);
+      return offline(res).json(fallback);
     }
 
     const systemInstruction = `Bạn là một chuyên gia ngôn ngữ học tiếng Nhật. Nhiệm vụ của bạn là phân tích cấu trúc của một câu tiếng Nhật do người dùng nhập vào.
@@ -2034,11 +1976,10 @@ Bạn bắt buộc phải trả về JSON đúng chuẩn với cấu trúc sau:
     const fallback: any = analyzeOfflineGrammar(sentence, grammarStructure);
     fallback.aiProvider = "offline";
     if (openAiErrorMsg) fallback.openAiError = openAiErrorMsg;
-    GRAMMAR_ANALYSIS_CACHE.set(cacheKey, fallback);
-    res.json(fallback);
+    offline(res).json(fallback);
   } catch (error: any) {
     const fallback = analyzeOfflineGrammar(req.body.sentence, req.body.grammarStructure);
-    res.json(fallback);
+    offline(res).json(fallback);
   }
 });
 
@@ -2051,12 +1992,11 @@ app.post("/api/sentence/analyze", async (req, res) => {
       return res.status(400).json({ error: "sentence string is required" });
     }
 
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err: any) {
       const fallback = analyzeOfflineSentence(sentence);
-      return res.json(fallback);
+      return offline(res).json(fallback);
     }
 
     const systemInstruction = `Bạn là một giáo viên chuyên sâu giảng dạy cú pháp tiếng Nhật bản ngữ cho người Việt.
@@ -2193,10 +2133,10 @@ Bạn bắt buộc phải trả về JSON đúng chuẩn với cấu trúc:
     }
 
     const fallback = analyzeOfflineSentence(sentence);
-    res.json(fallback);
+    offline(res).json(fallback);
   } catch (error: any) {
     const fallback = analyzeOfflineSentence(req.body?.sentence || "");
-    res.json(fallback);
+    offline(res).json(fallback);
   }
 });
 
@@ -2239,7 +2179,7 @@ app.post("/api/reading/lookup-word", async (req, res) => {
     // 4. Try AI enrichment via Gemini for comprehensive dictionary entry & related words
     let aiEnriched: any = null;
     try {
-      const ai = getGeminiClient();
+      requireLlm();
       const prompt = `Bạn là từ điển tiếng Nhật - Việt chuyên sâu và chuẩn mực hàng đầu (như Mazii / Todaii / Jisho).
 Hãy phân tích và cung cấp thông tin tra từ điển chi tiết cho từ tiếng Nhật sau:
 Từ: "${cleanWord}"
@@ -2376,9 +2316,8 @@ app.post("/api/exam/generate-ai", async (req, res) => {
       return res.status(400).json({ error: "Trình độ không hợp lệ. Vui lòng chọn N1 - N5." });
     }
 
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err: any) {
       return res.status(500).json({ 
         error: "Gemini API Key is missing.",
@@ -2581,7 +2520,7 @@ Cấu trúc JSON đầu ra bắt buộc:
     }
 
     // High quality offline fallback exam with sample questions
-    res.json({
+    offline(res).json({
       title: `Đề thi thử JLPT ${level} Tiêu Chuẩn`,
       level: level,
       durationMinutes: currentConfig.duration || 60,
@@ -2653,19 +2592,7 @@ app.post("/api/kaiwa/chat", async (req, res) => {
       return res.status(400).json({ error: "messages array is required" });
     }
 
-    let ai;
-    try {
-      ai = getGeminiClient();
-    } catch (err: any) {
-      // offline fallback
-      return res.json({
-        japanese: "こんにちは！一緒に日本語を楽しく練習しましょう。今日はどんな話題について話したいですか？",
-        romaji: "Konnichiwa! Issho ni nihongo o tanoshiku renshuu shimashou. Kyou wa donna wadai ni tsuite hanashitai desu ka?",
-        vietnamese: "Xin chào! Chúng ta hãy cùng nhau luyện tập tiếng Nhật thật vui nhé. Hôm nay bạn muốn nói về chủ đề gì nào?",
-        correction: "",
-        hints: ["日常会話を練習したいです！", "レストランでの注文をやってみたいです。", "日本の文化について教えてください。"]
-      });
-    }
+    if (!hasLlm()) return res.status(503).json({ error: 'Chưa cấu hình được dịch vụ AI. Vui lòng liên hệ quản trị viên.' });
 
     const systemInstruction = `Bạn là một đối tác luyện hội thoại tiếng Nhật (Kaiwa) thông minh, tự nhiên và giàu tương tác.
 Tình huống hiện tại: ${situation || 'Trò chuyện thông thường'}.
@@ -2713,29 +2640,20 @@ Bây giờ, hãy đóng vai ${character?.name || "Đối tác"} và phản hồi
 Hãy nhớ phản hồi tự nhiên, đầy đủ (2-3 câu), tuân thủ đúng trình độ (${difficulty || "N5"}), phong cách nhân vật, và trả về định dạng JSON chính xác.`;
 
     try {
-      const raw = await callLLM({ prompt, systemInstruction, json: true });
-      const kaiwaResult = JSON.parse(raw);
-      kaiwaResult.provider = (getLlmConfig().model || DEFAULT_GEMINI_MODEL);
+      const result = await callLLMWithInfo({ prompt, systemInstruction, json: true });
+      const kaiwaResult = JSON.parse(result.text);
+      if (typeof kaiwaResult?.japanese !== 'string' || !kaiwaResult.japanese.trim()) throw new Error('INVALID_AI_RESPONSE');
+      kaiwaResult.provider = result.modelUsed;
       return res.json(kaiwaResult);
     } catch (aiErr) {
       console.warn("[Kaiwa Chat] model miễn phí lỗi:", (aiErr as any)?.message || aiErr);
     }
 
-    res.json({
-      japanese: "とても上手ですね！その調子でどんどん話しましょう。次に何か気になることはありますか？",
-      romaji: "Totemo jouzu desu ne! Sono choushi de dondon hanashimashou. Tsugi ni nanika ki ni naru koto wa arimasu ka?",
-      vietnamese: "Bạn nói tốt lắm! Cứ giữ phong độ thế này mà nói nhiều hơn nhé. Tiếp theo bạn có điều gì thắc mắc không?",
-      correction: "",
-      hints: ["はい、頑張ります！", "もう一度詳しく教えてください。", "別のトピックについて話しましょう。"]
-    });
+    // Không bịa câu trả lời khi AI lỗi: web giữ câu đáp nhanh, app Android trả lại câu để gửi lại.
+    res.status(502).json({ error: 'AI chưa trả lời được, bạn gửi lại nhé.' });
   } catch (error: any) {
-    res.json({
-      japanese: "はい、よくわかりました！日本語の勉強を一緒に続けましょう。何か質問はありますか？",
-      romaji: "Hai, yoku wakarimashita! Nihongo no benkyou o issho ni tsuzukemashou. Nanika shitsumon wa arimasu ka?",
-      vietnamese: "Vâng, tôi hiểu rõ rồi ạ! Chúng ta hãy cùng nhau tiếp tục học tiếng Nhật nhé. Bạn có câu hỏi nào không?",
-      correction: "",
-      hints: ["ありがとうございます。", "次の練習へ進みましょう。", "質問があります。"]
-    });
+    console.error('[Kaiwa Chat]', String(error?.message || error).slice(0, 400));
+    res.status(500).json({ error: 'AI đang gặp sự cố, bạn thử lại sau.' });
   }
 });
 
@@ -2961,7 +2879,7 @@ app.post("/api/transcribe-audio", async (req, res) => {
       const parsed = JSON.parse(resultText.trim());
       return res.json({ transcript: parsed.transcript || "" });
     } catch {
-      return res.json({ transcript: "" });
+      return offline(res).json({ transcript: "" });
     }
   } catch (err: any) {
     console.warn("Audio transcription error:", err?.message || err);
@@ -3041,7 +2959,7 @@ app.post('/api/user/sync', requireAuth, async (req: any, res) => {
     const newLastActive = todayStr;
     if (dbUser.mailLog?.hello !== todayStr) await onDailyVisit(dbUser.uid, req);
     // Giờ mở app gần nhất cho trang Quản trị (phiên đăng nhập sẵn không gọi login-event).
-    firebaseDb().collection('app_users').doc(dbUser.uid).update({ lastSeenAt: new Date().toISOString() }).catch(() => {});
+    await firebaseDb().collection('app_users').doc(dbUser.uid).update({ lastSeenAt: new Date().toISOString() }).catch(() => {});
 
     // Chưa chọn ảnh riêng (emoji mặc định) → lưu ảnh tài khoản Google lên hồ sơ ngay khi đăng nhập.
     const picture = typeof req.user?.picture === 'string' && /^https:\/\//.test(req.user.picture) ? req.user.picture : '';
@@ -3297,9 +3215,12 @@ app.post('/api/admin/users/delete', requireAuth, requireAdmin, async (req: any, 
       return res.status(400).json({ error: "uid is required" });
     }
     
-    const [deleted] = await deleteUserByUid(uid);
-    await notifyAdmin('🗑️ Admin xoá tài khoản học viên', { Admin: req.user?.email, IP: String(req.ip || '') }, userLines(deleted));
-    res.json({ success: true, message: "User deleted successfully" });
+    if (typeof uid !== 'string' || uid.includes('/')) return res.status(400).json({ error: 'Mã học viên không hợp lệ.' });
+    if (uid === req.dbUser.uid) return res.status(400).json({ error: 'Bạn không thể tự xoá tài khoản của chính mình.' });
+    const warn = await deleteLogin(uid);
+    const [deleted] = await deleteUserByUid(uid, !warn);
+    await notifyAdmin('🗑️ Admin xoá tài khoản học viên', { Admin: req.user?.email, IP: String(req.ip || ''), 'Tài khoản đăng nhập': warn ? `chưa xoá được: ${warn}` : 'đã xoá' }, userLines(deleted));
+    res.json({ success: true, message: "User deleted successfully", ...(warn && { warn }) });
   } catch (error: any) {
     console.error("Error in /api/admin/users/delete:", error);
     res.status(500).json({ error: error.message });
@@ -3354,7 +3275,7 @@ app.post('/api/admin/custom-exams/delete', requireAuth, requireAdmin, async (req
   try {
     const id = String(req.body.id || '');
     if (!validExamId(id)) return res.status(400).json({ error: 'Mã đề không hợp lệ.' });
-    const media = await firebaseDb().collection('exam_media').where('exam', '==', id).get();
+    const media = await firebaseDb().collection('exam_media').where('exam', '==', id).select().get(); // chỉ cần tham chiếu: đọc cả nội dung là tải hàng chục MB audio
     for (let i = 0; i < media.docs.length; i += 300) { const b = firebaseDb().batch(); media.docs.slice(i, i + 300).forEach((d: any) => b.delete(d.ref)); await b.commit(); }
     await firebaseDb().collection('custom_exams').doc(documentKey(id)).delete();
     res.json({ success: true });
@@ -3430,7 +3351,7 @@ app.post('/api/admin/kanjis/ai-fill', requireAuth, requireAdmin, async (req: any
       return res.status(400).json({ error: "character is required" });
     }
 
-    const ai = getGeminiClient();
+    requireLlm();
     const prompt = `Hãy cung cấp thông tin chi tiết đầy đủ cho chữ Hán tự (Kanji) sau đây: "${character}".
 Yêu cầu:
 1. Nghĩa Hán Việt (chỉ lấy nghĩa Hán Việt chính xác, chữ thường, ví dụ: "nhất", "nhị", "nhân", "khẩu").
@@ -3879,7 +3800,7 @@ const breakdownList = [];
     }
 
     try {
-      const ai = getGeminiClient();
+      requireLlm();
       const parts = breakdownList.map(b => `[${b.kanji} - ${b.han_viet}] (${b.meaning || ''})`).join(' + ');
       
       const prompt = `
@@ -4462,11 +4383,10 @@ app.post("/api/grammar/practice-questions", async (req, res) => {
 
     const fallbackQuestions = generateFallbackQuestions(grammarStructure, meaning || "", exampleSentence || "", exampleTranslation || "");
 
-    let ai;
     try {
-      ai = getGeminiClient();
+      requireLlm();
     } catch (err) {
-      return res.json(fallbackQuestions);
+      return offline(res).json(fallbackQuestions);
     }
 
     const systemInstruction = `Bạn là chuyên gia biên soạn giáo trình tiếng Nhật bản xứ chuyên nghiệp.
@@ -4571,10 +4491,10 @@ Trả về JSON chuẩn có dạng:
           return res.json(data);
         }
       }
-      res.json(fallbackQuestions);
+      offline(res).json(fallbackQuestions);
     } catch (aiErr) {
       console.warn("AI generation failed, using fallback:", aiErr);
-      res.json(fallbackQuestions);
+      offline(res).json(fallbackQuestions);
     }
   } catch (error: any) {
     console.error("Error in /api/grammar/practice-questions:", error);
@@ -4840,7 +4760,7 @@ Respond strictly in valid JSON schema.`;
           level: level
         }
       ];
-      return res.json(fallbackExercises);
+      return offline(res).json(fallbackExercises);
     }
   } catch (error: any) {
     console.error("Error in /api/handwriting/generate-exercise:", error);
@@ -5043,7 +4963,7 @@ Hãy trả về JSON theo cấu trúc chính xác sau:
     } catch (aiErr: any) {
       console.warn("Exam grading AI fallback triggered:", aiErr?.message || aiErr);
       const offlineGrading = generateOfflineExamGradingAndExplanation(questionsToGrade, userAnswers, userNotes);
-      return res.json({ ...offlineGrading, fallback: true, aiProvider: "Offline" });
+      return offline(res).json({ ...offlineGrading, fallback: true, aiProvider: "Offline" });
     }
   } catch (error: any) {
     console.error("Error in /api/exam/ai-grade-and-explain:", error);
@@ -5051,7 +4971,7 @@ Hãy trả về JSON theo cấu trúc chính xác sau:
       const { questions, userAnswers = {}, userNotes = {} } = req.body || {};
       if (Array.isArray(questions)) {
         const offlineGrading = generateOfflineExamGradingAndExplanation(questions, userAnswers, userNotes);
-        return res.json({ ...offlineGrading, fallback: true });
+        return offline(res).json({ ...offlineGrading, fallback: true });
       }
     } catch {}
     return res.status(500).json({ error: internalError(error, "Không chấm được bài. Vui lòng thử lại.") });
@@ -5168,7 +5088,7 @@ Hãy phân tích và trả về đúng JSON theo schema được chỉ định.`
 
     if (!result) {
       // Check Gemini API key
-      if (!getLlmConfig().apiKey) {
+      if (!hasLlm()) {
         return res.status(500).json({
           success: false,
           error: "Chưa cấu hình API Key (OpenAI hoặc Gemini) trong Cấu hình AI.",
@@ -5688,7 +5608,7 @@ app.post('/api/grammar/ai-generate', requireAuth, requireAdmin, async (req, res)
     console.error("[Grammar AI Generate Error]:", err);
     return res.status(500).json({
       success: false,
-      error: err?.message || "Lỗi xử lý dữ liệu AI ngữ pháp."
+      error: internalError(err, "Lỗi xử lý dữ liệu AI ngữ pháp.")
     });
   }
 });
@@ -5753,7 +5673,7 @@ app.post('/api/grammar/save-content', requireAuth, requireAdmin, async (req, res
     console.error("[Grammar AI Save Error]:", err);
     return res.status(500).json({
       success: false,
-      error: err?.message || "Lỗi khi lưu nội dung ngữ pháp vào website."
+      error: internalError(err, "Lỗi khi lưu nội dung ngữ pháp vào website.")
     });
   }
 });
@@ -5769,7 +5689,7 @@ app.get('/api/grammar/all-ai-contents', async (req, res) => {
       data: fileData
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 
@@ -5787,7 +5707,7 @@ app.get('/api/grammar/ai-content/:grammarId', async (req, res) => {
 
     return res.json({ success: true, item });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 
@@ -5828,7 +5748,7 @@ app.post('/api/grammar/rollback-content', requireAuth, requireAdmin, async (req,
       item: restored
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 
@@ -5907,7 +5827,7 @@ Hãy trả về JSON:
       data: parsed
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 
@@ -5959,7 +5879,7 @@ Hãy trả lời một cách tận tâm, ngắn gọn, chuẩn sư phạm, tập
     });
   } catch (err: any) {
     console.error("[Grammar AI Tutor Error]:", err);
-    return res.status(500).json({ success: false, error: err?.message || "Lỗi kết nối AI Tutor." });
+    return res.status(500).json({ success: false, error: internalError(err, "Lỗi kết nối AI Tutor.") });
   }
 });
 
@@ -6008,7 +5928,7 @@ Trả về JSON đúng cấu trúc:
 
     if (!rawResult) {
       // Fallback local question
-      return res.json({
+      return offline(res).json({
         success: true,
         question: {
           id: `sim_q_${Date.now()}`,
@@ -6033,7 +5953,7 @@ Trả về JSON đúng cấu trúc:
     });
   } catch (err: any) {
     console.error("[Similar Question Error]:", err);
-    return res.status(500).json({ success: false, error: err?.message || "Lỗi tạo câu hỏi tương tự." });
+    return res.status(500).json({ success: false, error: internalError(err, "Lỗi tạo câu hỏi tương tự.") });
   }
 });
 

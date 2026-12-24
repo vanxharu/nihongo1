@@ -146,3 +146,21 @@ test('webhook is registered when missing or broken elsewhere, and left alone whe
   assert.deepEqual(webhookFix({ url: old, allowed_updates: both, pending_update_count: 2, last_error_message: '404 Not Found' }, url), { url, allowed_updates: both });
   assert.deepEqual(webhookFix({ url, allowed_updates: ['message'] }, url), { url, allowed_updates: both });
 });
+
+// ---- Lệnh /homnay, /cho, /tim ----
+import { parseCommand, findBy, runAdminCommand } from '../src/server/telegramCommands';
+
+test('admin commands: parsed with bot name, routed only for admin chats, failures answered', async () => {
+  assert.deepEqual(parseCommand('/tim@PokoBot  Lan@Gmail.com '), { name: 'tim', arg: 'Lan@Gmail.com' });
+  assert.equal(parseCommand('hello'), null);
+  assert.deepEqual([findBy('Lan@Gmail.com'), findBy('1234 5678 9012'), findBy('Lan_01')], [['email', 'lan@gmail.com'], ['memberCode', '123456789012'], ['username', 'lan_01']]);
+  const { log, deps: d } = deps(), seen: string[] = [];
+  const msg = (text: string, id: number) => ({ message: { message_id: 1, chat: { id, type: 'private' }, text } });
+  const withCommand = { ...d, command: async (t: string) => { seen.push(t); return [{ text: 'ok' }]; } };
+  assert.equal(await handleTelegramUpdate(msg('/cho', 111), withCommand), 'not-admin');
+  assert.equal(await handleTelegramUpdate(msg('/cho', 999), withCommand), 'command');
+  assert.deepEqual(seen, ['/cho']);
+  await handleTelegramUpdate(msg('/cho', 999), { ...d, command: async () => { throw new Error('db'); } });
+  assert.match(log.replies.at(-1).text, /Chưa đọc được/);
+  assert.deepEqual(await runAdminCommand('/lenhla', '999'), []);
+});

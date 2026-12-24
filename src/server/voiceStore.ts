@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { firebaseDb } from './firebaseStore';
+import { tooFast } from './rateLimit';
 
 export type VoiceGender = 'f' | 'm';
 const AUDIO = 'voice_audio';
@@ -57,6 +58,7 @@ export async function voiceMiss(req: Request, res: Response) {
   const t = text(req.body?.text), g = gender(req.body?.g);
   if (!t || t.length > MAX_TEXT) return res.status(400).end();
   // both: câu lẻ phát ngẫu nhiên nam/nữ → cần tạo cả hai giọng.
+  if (tooFast(`voice-miss:${(req as any).dbUser.uid}`, 120)) return res.status(429).end(); // hàng chờ chỉ đọc 5000 câu, một người không được lấp đầy
   const need: VoiceGender[] = req.body?.both ? ['f', 'm'] : [g];
   try {
     const db = firebaseDb();

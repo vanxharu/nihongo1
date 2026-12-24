@@ -4,7 +4,7 @@ import { Crown, KeyRound, Mail, ChevronRight, Wallet, Gift, Megaphone } from 'lu
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
 import { useAuth } from '../../contexts/AuthContext';
-import { vipActive, LIFETIME } from '../../data/vip';
+import { vipActive, isLifetimeVip } from '../../data/vip';
 import { toast } from '../ui/Toasts';
 
 /** Các dòng trong trang Tài khoản: gói VIP, đổi mật khẩu (tài khoản email), bật/tắt mail nhắc học. */
@@ -52,7 +52,7 @@ export default function AccountSecurity() {
     <>
       <Link to="/nang-cap" className="profile-row">
         <span className="profile-row-icon"><Crown size={20} /></span>
-        <span><strong>{vip ? 'Tài khoản VIP' : 'Nâng cấp VIP'}</strong><small>{vip ? (dbUser.vipUntil === LIFETIME ? 'Trọn đời' : dbUser.vipUntil ? `Đến ${new Date(dbUser.vipUntil).toLocaleDateString('vi-VN')}` : 'Đang hoạt động') : 'Gói tháng / năm / trọn đời'}</small></span>
+        <span><strong>{vip ? 'Tài khoản VIP' : 'Nâng cấp VIP'}</strong><small>{vip ? (isLifetimeVip(dbUser) ? 'Trọn đời' : dbUser.vipUntil ? `Đến ${new Date(dbUser.vipUntil).toLocaleDateString('vi-VN')}` : 'Đang hoạt động') : 'Gói tháng / năm / trọn đời'}</small></span>
         <ChevronRight size={18} />
       </Link>
       <Link to="/nap-tien" className="profile-row">

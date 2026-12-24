@@ -17,6 +17,7 @@ import { runDailyPosts } from './dailyPosts';
 import { runAnnouncementAuto, postHonorAfterSettle } from './announcementAuto';
 import { runMaintenanceAuto } from './maintenance';
 import { runChallengeAuto } from './challenges';
+import { sendDailyReport } from './dailyReport';
 
 // Mail theo sự kiện (chào mừng, đăng nhập lạ, đổi mật khẩu), lịch gửi hằng ngày (cron Vercel) và hạn mức AI miễn phí.
 const users = () => firebaseDb().collection('app_users');
@@ -180,8 +181,17 @@ export async function useAiQuota(uid: string): Promise<{ ok: boolean; left: numb
   });
 }
 
+/** Trả lại một lượt AI của hôm nay (lời gọi AI bị lỗi). */
+export async function refundAiQuota(uid: string) {
+  const ref = users().doc(uid), today = vnDate();
+  await firebaseDb().runTransaction(async tx => {
+    const used = (await tx.get(ref)).data()?.aiUsage;
+    if (used?.d === today && Number(used.n) > 0) tx.update(ref, { aiUsage: { d: today, n: Number(used.n) - 1 } });
+  });
+}
+
 const MAIL_CONCURRENCY = 5; // SMTP pool mở 3 kết nối; 5 việc song song đủ giữ kết nối luôn bận
-const JOB_LABEL: Record<MailJob, string> = { dawn: 'Bỏ học hôm qua (sáng sớm)', morning: 'Buổi sáng (mất chuỗi, vắng, VIP)', evening: 'Nhắc học buổi tối', nag: 'Nhắc lần 2', weekly: 'Tổng kết tuần' };
+const JOB_LABEL: Record<MailJob, string> = { dawn: 'Bỏ học hôm qua (sáng sớm)', morning: 'Buổi sáng (mất chuỗi, vắng, VIP)', evening: 'Nhắc học buổi tối', nag: 'Nhắc lần 2', weekly: 'Tổng kết tuần', report: 'Báo cáo ngày cho admin' };
 let labelOf: (id: string) => string | undefined = () => undefined;
 const fmtResult = (ok: boolean, u: any) => ok ? 'đã gửi' : !u?.email ? 'không gửi (không có email)' : u.emailOptOut ? 'không gửi (học viên đã huỷ nhận mail)' : 'không gửi (mẫu đang tắt hoặc SMTP lỗi)';
 
@@ -315,9 +325,12 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
       let current = '', recorded = false;
       const record = (r: { ok: boolean; reason?: string }) => { recorded = true; return batch.add(u, current, r); };
       try {
-        if (plan.vip) {
-          if (plan.vip === 'expired') patch.isVip = false;
-          patch.vipNotified = `${plan.vip}:${u.vipUntil}`;
+        // Đọc lại hồ sơ trong transaction: học viên có thể vừa gia hạn sau lúc đọc danh sách, không được tắt VIP mới mua.
+        if (plan.vip && await firebaseDb().runTransaction(async tx => {
+          if ((await tx.get(doc.ref)).data()?.vipUntil !== u.vipUntil) return false;
+          tx.update(doc.ref, { vipNotified: `${plan.vip}:${u.vipUntil}`, ...(plan.vip === 'expired' && { isVip: false }) });
+          return true;
+        })) {
           const vipKey = `vip_${plan.vip}` as MailKey;
           current = label(vipKey); recorded = false;
           if (record(await sendTemplateResult(vipKey, u, { until: untilText(u.vipUntil), days_left: daysLeft(u.vipUntil), balance }))) add(vipKey);
@@ -333,15 +346,15 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
           if (record(await sendTemplateResult(key, { ...u, uid: doc.id }, vars))) {
             add(key);
             const last = (parse(u.studyDays, []) as string[]).sort().pop();
-            patch.mailLog = { ...(u.mailLog || {}), ...patch.mailLog, ...((kind === 'review' || kind === 'streak') && { daily: today, kind }),
-              ...(kind === 'winback' && { winback: last }), ...(kind === 'skipped' && { skipped: last }), ...(kind === 'absent' && { absent: last }), ...(kind === 'streak_lost' && { lost: last }) };
+            // Ghi từng khoá: ghi cả mailLog bằng bản đọc lúc đầu sẽ xoá dấu "đã gửi" vừa thêm trong lúc cron chạy.
+            Object.assign(patch, kind === 'review' || kind === 'streak' ? { 'mailLog.daily': today, 'mailLog.kind': kind } : { [`mailLog.${kind === 'streak_lost' ? 'lost' : kind}`]: last });
           }
         }
         if (plan.weekly) {
           const days = (parse(u.studyDays, []) as string[]).filter(d => d > addDays(today, -7)).length;
           const learned = Object.keys(parse(u.vocabStatus, {}) || {}).length;
           current = label('weekly'); recorded = false;
-          if (record(await sendTemplateResult('weekly', { ...u, uid: doc.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance }))) { add('weekly'); patch.mailLog = { ...(u.mailLog || {}), ...patch.mailLog, weekly: today }; }
+          if (record(await sendTemplateResult('weekly', { ...u, uid: doc.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance }))) { add('weekly'); patch['mailLog.weekly'] = today; }
         }
         if (Object.keys(patch).length) await doc.ref.update(patch);
       } catch (e: any) {
@@ -401,6 +414,12 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
       // Mỗi đợt chỉ chạy 1 lần/ngày dù được gọi mỗi phút (trừ khi chạy tiếp phần còn lại).
       const mode = await claimJob(job, day);
       if (!mode) { out[job] = 'đã chạy hôm nay hoặc đang chạy'; continue; }
+      if (job === 'report') {
+        // Lỗi cũng coi là xong: chạy lại mỗi phút sẽ đọc toàn bộ học viên mỗi phút cho tới hết ngày.
+        out[job] = await sendDailyReport().catch(e => { console.error('[daily report]', e?.message || e); return false; }) ? 'đã gửi' : 'lỗi, bỏ qua hôm nay';
+        await finishJob(job, day, true).catch(e => console.error('[cron finish]', job, e?.message || e));
+        continue;
+      }
       ran.push(mode === 'resume' ? `${JOB_LABEL[job]} (chạy tiếp)` : JOB_LABEL[job]);
       const before = batch.unfinished;
       let done = true;
@@ -430,7 +449,7 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
   app.get('/api/admin/mail-schedule', requireAuth, requireAdmin, async (_req, res) => res.json({ success: true, schedule: await getMailSchedule() }));
   app.post('/api/admin/mail-schedule', requireAuth, requireAdmin, async (req: any, res) => {
     try {
-      const schedule = cleanSchedule(req.body);
+      const schedule = cleanSchedule({ ...await getMailSchedule(), ...req.body }); // app Android chưa biết đợt mới thì giữ nguyên đợt đó
       await firebaseDb().collection('server_settings').doc('mail-schedule').set(schedule);
       scheduleCache = null;
       res.json({ success: true, schedule });
@@ -439,10 +458,11 @@ export function registerMailEvents(app: Express, wordLabel: (id: string) => stri
 }
 
 // ---- Giờ gửi mail tự động (admin chỉnh, lưu Firestore server_settings/mail-schedule) ----
-export type MailJob = 'dawn' | 'morning' | 'evening' | 'nag' | 'weekly';
+export type MailJob = 'dawn' | 'morning' | 'evening' | 'nag' | 'weekly' | 'report';
 export type MailSchedule = Record<MailJob, { hour: number; on: boolean; day?: number }>; // giờ VN 0–23; day: 0 = Chủ nhật (chỉ weekly)
 export const DEFAULT_SCHEDULE: MailSchedule = {
   dawn: { hour: 6, on: true }, morning: { hour: 9, on: true }, evening: { hour: 20, on: true }, nag: { hour: 22, on: true }, weekly: { hour: 19, on: true, day: 0 },
+  report: { hour: 8, on: true },
 };
 const JOBS = Object.keys(DEFAULT_SCHEDULE) as MailJob[];
 export function cleanSchedule(raw: any): MailSchedule {

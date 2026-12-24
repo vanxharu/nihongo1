@@ -30,6 +30,10 @@ export function getLlmConfig() {
   return { apiKey: u?.apiKey || process.env.GEMINI_API_KEY || '', model: u?.model || '' };
 }
 
+/** Có ít nhất một nhà cung cấp AI dùng được cho yêu cầu này (generateGemini tự chọn Groq, Claude hay Gemini). */
+export const hasLlm = () => !!(perRequest.getStore()?.apiKey || process.env.GROQ_API_KEY || process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY);
+export function requireLlm() { if (!hasLlm()) throw new Error('Chưa có API key AI.'); }
+
 const clients = new Map<string, GoogleGenAI>();
 const MAX_GEMINI_CLIENTS = 32;
 export function getGeminiClient(apiKey = getLlmConfig().apiKey): GoogleGenAI {
@@ -67,15 +71,27 @@ async function withLlmTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   }
 }
 
+const partsOf = (contents: any): any[] => (Array.isArray(contents) ? contents : [contents]).flatMap((c: any) => c?.parts ?? [c]);
+/** Groq và Claude chỉ được gửi chữ: có ảnh/audio thì phải dùng Gemini, nếu không model chấm bừa trên chuỗi base64. */
+export const hasMedia = (contents: any) => partsOf(contents).some(p => p?.inlineData || p?.fileData);
+/** Phần chữ và lời dặn hệ thống cho nhà cung cấp không nhận responseSchema của Gemini: schema được viết ra trong lời dặn. */
+export function textRequest(options: { contents: any; config?: any }) {
+  const { systemInstruction, responseMimeType, responseSchema } = options.config || {};
+  const system = [systemInstruction && String(systemInstruction),
+    responseMimeType === 'application/json' && `Return ONLY valid JSON.${responseSchema ? ` It must match this schema: ${JSON.stringify(responseSchema)}` : ''}`].filter(Boolean).join('\n');
+  return { system, text: partsOf(options.contents).map(p => typeof p === 'string' ? p : p?.text || '').filter(Boolean).join('\n') };
+}
+
 export async function generateGemini(options: { contents: any; model?: string; config?: any; apiKey?: string }) {
   const userKey = options.apiKey || perRequest.getStore()?.apiKey;
   const userGroqKey = isGroqKey(userKey) ? userKey! : '';
   const userModel = options.model || perRequest.getStore()?.model || '';
   const groqKey = userGroqKey || process.env.GROQ_API_KEY;
+  const media = hasMedia(options.contents), { system, text } = textRequest(options);
 
   // Groq (miễn phí) được thử trước: key Groq của người dùng, hoặc key hệ thống cho người không có key riêng.
   // Never return a fabricated response when a provider fails.
-  if (groqKey && (!userKey || userGroqKey)) {
+  if (groqKey && !media && (!userKey || userGroqKey)) {
     const candidates = [...new Set([
       ...(userGroqKey && userModel && !userModel.startsWith('gemini') ? [userModel] : []),
       process.env.GROQ_MODEL || GROQ_PRIMARY_MODEL,
@@ -96,8 +112,8 @@ export async function generateGemini(options: { contents: any; model?: string; c
             ...(model.startsWith('openai/gpt-oss-') ? { reasoning_effort: 'low', include_reasoning: false } : {}),
             ...(options.config?.responseMimeType === 'application/json' ? { response_format: { type: 'json_object' } } : {}),
             messages: [
-              ...(options.config?.systemInstruction ? [{ role: 'system', content: String(options.config.systemInstruction) }] : []),
-              { role: 'user', content: typeof options.contents === 'string' ? options.contents : JSON.stringify(options.contents) }
+              ...(system ? [{ role: 'system', content: system }] : []),
+              { role: 'user', content: text }
             ]
           }),
           signal: AbortSignal.timeout(GROQ_TIMEOUT_MS)
@@ -128,19 +144,17 @@ export async function generateGemini(options: { contents: any; model?: string; c
   }
 
   const claudeKey = process.env.ANTHROPIC_API_KEY || '';
-  if (claudeKey && !userKey) {
+  if (claudeKey && !userKey && !media) {
     try {
       const model = process.env.CLAUDE_MODEL || 'claude-sonnet-4-5';
-      const system = String(options.config?.systemInstruction || '');
-      const contents = typeof options.contents === 'string' ? options.contents : JSON.stringify(options.contents);
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': claudeKey, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify({
           model,
           max_tokens: Math.min(options.config?.maxOutputTokens || 2800, 4000),
-          ...(system ? { system: system + (options.config?.responseMimeType === 'application/json' ? '\\nReturn ONLY valid JSON.' : '') } : {}),
-          messages: [{ role: 'user', content: contents }]
+          ...(system ? { system } : {}),
+          messages: [{ role: 'user', content: text }]
         }),
         signal: AbortSignal.timeout(12000)
       });
