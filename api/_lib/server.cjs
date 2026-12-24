@@ -93810,12 +93810,21 @@ async function withLlmTimeout(promise, ms) {
     if (timer) clearTimeout(timer);
   }
 }
+function textRequest(options) {
+  const { systemInstruction, responseMimeType, responseSchema } = options.config || {};
+  const system = [
+    systemInstruction && String(systemInstruction),
+    responseMimeType === "application/json" && `Return ONLY valid JSON.${responseSchema ? ` It must match this schema: ${JSON.stringify(responseSchema)}` : ""}`
+  ].filter(Boolean).join("\n");
+  return { system, text: partsOf(options.contents).map((p) => typeof p === "string" ? p : p?.text || "").filter(Boolean).join("\n") };
+}
 async function generateGemini(options) {
   const userKey = options.apiKey || perRequest.getStore()?.apiKey;
   const userGroqKey = isGroqKey(userKey) ? userKey : "";
   const userModel = options.model || perRequest.getStore()?.model || "";
   const groqKey = userGroqKey || process.env.GROQ_API_KEY;
-  if (groqKey && (!userKey || userGroqKey)) {
+  const media = hasMedia(options.contents), { system, text: text2 } = textRequest(options);
+  if (groqKey && !media && (!userKey || userGroqKey)) {
     const candidates2 = [.../* @__PURE__ */ new Set([
       ...userGroqKey && userModel && !userModel.startsWith("gemini") ? [userModel] : [],
       process.env.GROQ_MODEL || GROQ_PRIMARY_MODEL,
@@ -93836,8 +93845,8 @@ async function generateGemini(options) {
             ...model.startsWith("openai/gpt-oss-") ? { reasoning_effort: "low", include_reasoning: false } : {},
             ...options.config?.responseMimeType === "application/json" ? { response_format: { type: "json_object" } } : {},
             messages: [
-              ...options.config?.systemInstruction ? [{ role: "system", content: String(options.config.systemInstruction) }] : [],
-              { role: "user", content: typeof options.contents === "string" ? options.contents : JSON.stringify(options.contents) }
+              ...system ? [{ role: "system", content: system }] : [],
+              { role: "user", content: text2 }
             ]
           }),
           signal: AbortSignal.timeout(GROQ_TIMEOUT_MS)
@@ -93864,19 +93873,17 @@ async function generateGemini(options) {
     }
   }
   const claudeKey = process.env.ANTHROPIC_API_KEY || "";
-  if (claudeKey && !userKey) {
+  if (claudeKey && !userKey && !media) {
     try {
       const model = process.env.CLAUDE_MODEL || "claude-sonnet-4-5";
-      const system = String(options.config?.systemInstruction || "");
-      const contents = typeof options.contents === "string" ? options.contents : JSON.stringify(options.contents);
       const response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-api-key": claudeKey, "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
           model,
           max_tokens: Math.min(options.config?.maxOutputTokens || 2800, 4e3),
-          ...system ? { system: system + (options.config?.responseMimeType === "application/json" ? "\\nReturn ONLY valid JSON." : "") } : {},
-          messages: [{ role: "user", content: contents }]
+          ...system ? { system } : {},
+          messages: [{ role: "user", content: text2 }]
         }),
         signal: AbortSignal.timeout(12e3)
       });
@@ -93934,7 +93941,7 @@ async function callLLMWithInfo(options) {
 async function callLLM(options) {
   return (await callLLMWithInfo(options)).text;
 }
-var import_node_async_hooks2, import_genai, DEFAULT_GEMINI_MODEL, perRequest, isGroqKey, hasLlm, clients, MAX_GEMINI_CLIENTS, GROQ_PRIMARY_MODEL, GROQ_BACKUP_MODEL, GROQ_TIMEOUT_MS, GEMINI_TIMEOUT_MS;
+var import_node_async_hooks2, import_genai, DEFAULT_GEMINI_MODEL, perRequest, isGroqKey, hasLlm, clients, MAX_GEMINI_CLIENTS, GROQ_PRIMARY_MODEL, GROQ_BACKUP_MODEL, GROQ_TIMEOUT_MS, GEMINI_TIMEOUT_MS, partsOf, hasMedia;
 var init_llm = __esm({
   "src/server/llm.ts"() {
     import_node_async_hooks2 = require("node:async_hooks");
@@ -93949,6 +93956,8 @@ var init_llm = __esm({
     GROQ_BACKUP_MODEL = "openai/gpt-oss-20b";
     GROQ_TIMEOUT_MS = 9e3;
     GEMINI_TIMEOUT_MS = 9e3;
+    partsOf = (contents) => (Array.isArray(contents) ? contents : [contents]).flatMap((c) => c?.parts ?? [c]);
+    hasMedia = (contents) => partsOf(contents).some((p) => p?.inlineData || p?.fileData);
   }
 });
 
@@ -111110,7 +111119,7 @@ app.get("/api/grammar/all-ai-contents", async (req, res) => {
       data: fileData
     });
   } catch (err) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 app.get("/api/grammar/ai-content/:grammarId", async (req, res) => {
@@ -111123,7 +111132,7 @@ app.get("/api/grammar/ai-content/:grammarId", async (req, res) => {
     }
     return res.json({ success: true, item });
   } catch (err) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 app.post("/api/grammar/rollback-content", requireAuth, requireAdmin, async (req, res) => {
@@ -111155,7 +111164,7 @@ app.post("/api/grammar/rollback-content", requireAuth, requireAdmin, async (req,
       item: restored
     });
   } catch (err) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 app.post("/api/grammar/progress/record", requireAuth, async (req, res) => {
@@ -111227,7 +111236,7 @@ H\xE3y tr\u1EA3 v\u1EC1 JSON:
       data: parsed
     });
   } catch (err) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 app.post("/api/grammar/ai-tutor", async (req, res) => {

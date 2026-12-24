@@ -5712,7 +5712,7 @@ app.get('/api/grammar/all-ai-contents', async (req, res) => {
       data: fileData
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 
@@ -5730,7 +5730,7 @@ app.get('/api/grammar/ai-content/:grammarId', async (req, res) => {
 
     return res.json({ success: true, item });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 
@@ -5771,7 +5771,7 @@ app.post('/api/grammar/rollback-content', requireAuth, requireAdmin, async (req,
       item: restored
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 
@@ -5850,7 +5850,7 @@ Hãy trả về JSON:
       data: parsed
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err?.message });
+    return res.status(500).json({ success: false, error: internalError(err) });
   }
 });
 
