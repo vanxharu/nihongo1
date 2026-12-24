@@ -148,12 +148,12 @@ export function registerAffiliate(app: Express) {
     try {
       const s = await getAffiliateSettings();
       const uref = users().doc(req.dbUser.uid);
-      const pending = await payouts().where('uid', '==', req.dbUser.uid).where('status', '==', 'pending').limit(1).get();
-      if (!pending.empty) return fail(res, 400, 'Bạn đang có một yêu cầu rút chờ xử lý.');
       const ref = payouts().doc();
       const result = await firebaseDb().runTransaction(async tx => {
-        const u = (await tx.get(uref)).data();
+        // Kiểm trong transaction: bấm hai lần liền nhau không tạo hai yêu cầu.
+        const [u, pending] = await Promise.all([tx.get(uref).then(d => d.data()), tx.get(payouts().where('uid', '==', req.dbUser.uid).where('status', '==', 'pending').limit(1))]);
         if (!u) return { error: 'Không tìm thấy tài khoản.' };
+        if (!pending.empty) return { error: 'Bạn đang có một yêu cầu rút chờ xử lý.' };
         const balance = Number(u.affBalanceVnd) || 0;
         const parsed = parseWithdraw(req.body, balance, s);
         if ('error' in parsed) return { error: parsed.error };

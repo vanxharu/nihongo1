@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from '../ui/Toasts';
 import MailTemplatesPanel from './MailTemplatesPanel';
@@ -55,8 +55,12 @@ export default function BillingAdminPanel({ section: fixed }: { section?: Sectio
     void loadSale();
   };
 
+  // Bấm nhanh qua các trạng thái: chỉ nhận kết quả của lần tải cuối.
+  const loadId = useRef(0);
   const load = async () => {
+    const id = ++loadId.current;
     const r = await billing(`/api/admin/topups?status=${status}`);
+    if (id !== loadId.current) return;
     if (r.success) setRows(r.topups); else toast(r.error || 'Không tải được.');
   };
   useEffect(() => { if (section === 'topups') void load(); }, [status, section]);

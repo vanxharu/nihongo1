@@ -168,7 +168,7 @@ export default function MailTemplatesPanel() {
   );
 }
 
-type Job = 'dawn' | 'morning' | 'evening' | 'nag' | 'weekly';
+type Job = 'dawn' | 'morning' | 'evening' | 'nag' | 'weekly' | 'report';
 type Schedule = Record<Job, { hour: number; on: boolean; day?: number }>;
 const JOB_INFO: [Job, string, string][] = [
   ['dawn', 'Sáng sớm', 'Bỏ học hôm qua'],
@@ -176,6 +176,7 @@ const JOB_INFO: [Job, string, string][] = [
   ['evening', 'Buổi tối', 'Nhắc học (7 bản) · Chuỗi sắp mất'],
   ['nag', 'Nhắc lần 2', 'Người đã nhận nhắc tối mà vẫn chưa học (phải sau giờ buổi tối)'],
   ['weekly', 'Tổng kết tuần', 'Tổng kết tuần'],
+  ['report', 'Báo cáo cho admin', 'Tin Telegram về hôm qua: học viên mới, hoạt động, tiền nạp, chờ duyệt, VIP'],
 ];
 const DAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
@@ -202,7 +203,7 @@ function MailSchedulePanel() {
         <div><b>Giờ gửi tự động</b> <span className="text-xs text-slate-500">(giờ Việt Nam, có thể trễ tối đa ~1 tiếng)</span></div>
         <button type="button" disabled={busy || !dirty} onClick={save} className={`${btn} bg-indigo-600 text-white`}>Lưu giờ gửi</button>
       </div>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
         {JOB_INFO.map(([j, name, mails]) => (
           <div key={j} className={`rounded-lg border p-2 space-y-1.5 ${s[j].on ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-100 opacity-60'}`}>
             <label className="flex items-center justify-between gap-2 font-bold cursor-pointer">{name}

@@ -1,6 +1,6 @@
 // Admin tặng quà cho học viên: dùng chung cho client (form, xem trước) và server (cộng vào tài khoản).
 import { SHOP_ITEMS, MAX_HINTS, type ShopItem } from './shop';
-import { LIFETIME, extendVip } from './vip';
+import { isLifetimeVip, extendVip } from './vip';
 
 /** Một gói quà: mỗi trường là số lượng cộng thêm; items = id đồ trang trí trong cửa hàng. */
 export type Gift = { yen?: number; exp?: number; vipDays?: number; vipLifetime?: boolean; hints?: number; freezes?: number; items?: string[] };
@@ -51,7 +51,7 @@ export function applyGift(u: GiftUser, g: Gift, now = new Date()): { patch: Gift
   if (g.yen) { patch.coins = (Number(u.coins) || 0) + g.yen; received.yen = g.yen; }
   // Một số EXP duy nhất (xp): tính level, bảng xếp hạng tổng, mua Gợi ý lẻ. Không tính vào EXP tuần/tháng.
   if (g.exp) { patch.xp = Math.min(10_000_000, (Number(u.xp) || 0) + g.exp); received.exp = g.exp; }
-  const lifetimeAlready = !!u.isVip && u.vipUntil === LIFETIME;
+  const lifetimeAlready = isLifetimeVip(u);
   if ((g.vipLifetime || g.vipDays) && !lifetimeAlready) {
     patch.vipUntil = extendVip(u, g.vipLifetime ? 'lifetime' : g.vipDays!, now);
     patch.isVip = true; patch.vipNotified = null;

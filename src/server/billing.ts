@@ -16,7 +16,7 @@ import { readCoupon, recordRedemption, describeCoupon, registerCoupons } from '.
 import { registerAffiliate, getAffiliateSettings, readReferrer, creditCommission, notifyCommission } from './affiliate';
 import { refereeDiscount } from '../data/affiliate';
 import { couponError, bestPlan, normalizeCode } from '../data/coupon';
-import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, extendVip, yenFromVnd, chargeForPlan, activeSale, salePlan, saleUntilText, settleVipTopup, YEN_PACKS, findYenPack, yenPackPriceVnd, validVipAmount, type VipSale } from '../data/vip';
+import { VIP_PLANS, TOPUP_MIN_VND, TOPUP_MAX_VND, LIFETIME, isLifetimeVip, extendVip, yenFromVnd, chargeForPlan, activeSale, salePlan, saleUntilText, settleVipTopup, YEN_PACKS, findYenPack, yenPackPriceVnd, validVipAmount, type VipSale } from '../data/vip';
 
 // Ví (nạp tiền bằng chuyển khoản VietQR, admin duyệt tay), mua gói VIP, admin cộng ngày VIP, mail khuyến mãi.
 const users = () => firebaseDb().collection('app_users');
@@ -102,7 +102,7 @@ export async function decideTopup(id: string, approve: boolean, by: string): Pro
     if (!approve) { tx.update(ref, decided); return { t, user: null, vipPlan: null }; }
     const uref = users().doc(t.uid);
     const u = (await tx.get(uref)).data();
-    if (!u) return { error: 'Tài khoản đã bị xoá.' };
+    if (!u) return { error: 'Tài khoản này đã bị xoá nên không cộng tiền được. Hãy từ chối yêu cầu, và hoàn tiền nếu đã nhận chuyển khoản.' };
     // Mã giảm giá: tính lượt lúc duyệt (huỷ / từ chối thì không mất lượt). Tiền đã chuyển theo giá có mã nên vẫn giữ giá đó.
     const cp = t.couponCode ? await readCoupon(t.couponCode, t.uid, tx) : null;
     // Người giới thiệu (nếu có): đọc trước mọi lệnh ghi của transaction.
@@ -185,7 +185,7 @@ export function registerBilling(app: Express) {
     const pack = purpose === 'yen' ? findYenPack(req.body?.yen) : undefined;
     if (purpose === 'vip' && !base) return fail(res, 400, 'Gói VIP không hợp lệ.');
     if (purpose === 'yen' && !pack) return fail(res, 400, 'Gói Yên không hợp lệ.');
-    if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail(res, 400, 'Bạn đã có VIP trọn đời.');
+    if (base && isLifetimeVip(req.dbUser)) return fail(res, 400, 'Bạn đã có VIP trọn đời.');
     if (!bankConfig()) return fail(res, 503, 'Chưa cấu hình tài khoản nhận tiền. Hãy báo admin.');
     try {
       // Mã giảm giá (không bắt buộc): không cộng dồn với đợt sale, lấy giá rẻ hơn.
@@ -207,23 +207,30 @@ export function registerBilling(app: Express) {
         amountVnd = Math.round(Number(req.body?.amountVnd)) || plan.priceVnd;
         if (!validVipAmount(amountVnd, plan.priceVnd)) return fail(res, 400, `Số tiền từ ${vnd(plan.priceVnd)} (giá gói) đến ${vnd(TOPUP_MAX_VND)}, chẵn nghìn.`);
       } else amountVnd = yenPackPriceVnd(pack!.yen, (await jpyToVnd()).rate);
-      const pending = await topups().where('uid', '==', req.dbUser.uid).where('status', '==', 'pending').limit(5).get();
-      const same = pending.docs.map(d => d.data()).find(t => (t.purpose || 'yen') === purpose && (plan ? t.plan === plan.id && t.amountVnd === amountVnd && (t.couponCode || '') === usedCoupon : t.yen === pack!.yen));
-      if (same) return res.json({ success: true, topup: { ...same, qr: qrUrl(same.amountVnd, same.code) } });
-      if (usedCoupon && pending.docs.some(d => d.data().couponCode === usedCoupon)) return fail(res, 400, 'Bạn đang có một mã chuyển khoản khác dùng mã giảm giá này. Huỷ mã đó trước nhé.');
-      if (pending.size >= 3) return fail(res, 429, 'Bạn đang có 3 yêu cầu chờ duyệt. Huỷ bớt hoặc đợi admin duyệt rồi nạp tiếp nhé.');
       const ref = topups().doc();
-      const row = { id: ref.id, uid: req.dbUser.uid, email: req.dbUser.email || '', name: nameOf(req.dbUser), amountVnd, code: newCode(), status: 'pending', purpose,
-        ...(plan && { plan: plan.id, planLabel: plan.label, planPriceVnd: plan.priceVnd, listVnd: base!.priceVnd }),
-        ...(usedCoupon && { couponCode: usedCoupon }),
-        ...(referralPct && { referralPercent: referralPct }),
-        ...(pack && { yen: pack.yen, bonusYen: pack.bonus }), createdAt: new Date().toISOString() };
-      await ref.set(row);
+      // Đếm yêu cầu đang chờ và tạo mã trong cùng một transaction: bấm hai lần liền nhau vẫn chỉ ra một mã.
+      const made = await firebaseDb().runTransaction(async tx => {
+        const pending = await tx.get(topups().where('uid', '==', req.dbUser.uid).where('status', '==', 'pending').limit(5));
+        const same = pending.docs.map(d => d.data()).find(t => (t.purpose || 'yen') === purpose && (plan ? t.plan === plan.id && t.amountVnd === amountVnd && (t.couponCode || '') === usedCoupon : t.yen === pack!.yen));
+        if (same) return { same };
+        if (usedCoupon && pending.docs.some(d => d.data().couponCode === usedCoupon)) return { status: 400, error: 'Bạn đang có một mã chuyển khoản khác dùng mã giảm giá này. Huỷ mã đó trước nhé.' };
+        if (pending.size >= 3) return { status: 429, error: 'Bạn đang có 3 yêu cầu chờ duyệt. Huỷ bớt hoặc đợi admin duyệt rồi nạp tiếp nhé.' };
+        const row = { id: ref.id, uid: req.dbUser.uid, email: req.dbUser.email || '', name: nameOf(req.dbUser), amountVnd, code: newCode(), status: 'pending', purpose,
+          ...(plan && { plan: plan.id, planLabel: plan.label, planPriceVnd: plan.priceVnd, listVnd: base!.priceVnd }),
+          ...(usedCoupon && { couponCode: usedCoupon }),
+          ...(referralPct && { referralPercent: referralPct }),
+          ...(pack && { yen: pack.yen, bonusYen: pack.bonus }), createdAt: new Date().toISOString() };
+        tx.set(ref, row);
+        return { row, waiting: pending.size + 1 };
+      });
+      if ('error' in made) return fail(res, made.status!, made.error!);
+      if (made.same) return res.json({ success: true, topup: { ...made.same, qr: qrUrl(made.same.amountVnd, made.same.code) } });
+      const { row, waiting } = made;
       const what = plan
         ? `Nâng VIP ${plan.label} (giá ${vnd(plan.priceVnd)}${usedCoupon ? `, mã ${usedCoupon}: ${describeCoupon(cp!.coupon!)}` : ''}${referralPct ? `, giảm ${referralPct}% người được giới thiệu` : ''}${amountVnd > plan.priceVnd ? `, dư ${vnd(amountVnd - plan.priceVnd)} vào ví` : ''}, duyệt xong tự kích hoạt)`
         : `Gói ¥${pack!.yen}${pack!.bonus ? ` + tặng ¥${pack!.bonus}` : ''}`;
       await ensureWebhook(webhookUrl(req), webhookSecret());
-      await sendTelegram(formatAdminMessage('💸 Yêu cầu nạp tiền mới (chờ duyệt)', { 'Số tiền': vnd(amountVnd), 'Mục đích': what, 'Mã chuyển khoản': row.code, 'Mã yêu cầu': row.id, 'Yêu cầu đang chờ của học viên': pending.size + 1 }, userLines(req.dbUser), { 'Việc cần làm': 'Kiểm tra tài khoản ngân hàng có khoản đúng số tiền và nội dung, rồi bấm Duyệt ngay dưới tin này (hoặc Quản trị → Nạp tiền)' }), { reply_markup: topupButtons(row.id) });
+      await sendTelegram(formatAdminMessage('💸 Yêu cầu nạp tiền mới (chờ duyệt)', { 'Số tiền': vnd(amountVnd), 'Mục đích': what, 'Mã chuyển khoản': row.code, 'Mã yêu cầu': row.id, 'Yêu cầu đang chờ của học viên': waiting }, userLines(req.dbUser), { 'Việc cần làm': 'Kiểm tra tài khoản ngân hàng có khoản đúng số tiền và nội dung, rồi bấm Duyệt ngay dưới tin này (hoặc Quản trị → Nạp tiền)' }), { reply_markup: topupButtons(row.id) });
       res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
     } catch { fail(res, 503, 'Không tạo được yêu cầu nạp tiền.'); }
   });
@@ -263,7 +270,7 @@ export function registerBilling(app: Express) {
         const best = bestPlan(base, sale, cp?.coupon, new Date(), refPct);
         plan = best.plan; usedCoupon = best.source === 'coupon' ? couponCode : ''; couponDesc = usedCoupon ? describeCoupon(cp!.coupon!) : '';
         referralPct = best.source === 'referral' ? refPct : 0;
-        if (u.vipUntil === LIFETIME && u.isVip) return { error: 'Bạn đã có VIP trọn đời.' };
+        if (isLifetimeVip(u)) return { error: 'Bạn đã có VIP trọn đời.' };
         const balance = Number(u.coins) || 0;
         const charge = chargeForPlan(balance, plan, rate);
         if (charge === null) return { error: `Cần ${vnd(plan.priceVnd)}, ví đang có ${balanceText(balance, rate)}. Hãy nạp thêm.` };
@@ -283,13 +290,20 @@ export function registerBilling(app: Express) {
   });
 
   // Link huỷ nhận mail nhắc học / khuyến mãi (mail tài khoản như nạp tiền, đăng nhập vẫn gửi).
-  app.get('/api/email/unsubscribe', async (req, res) => {
+  // GET chỉ hiện nút: bộ quét link của hộp thư tự mở link trong mail, không được để nó huỷ thay học viên.
+  // POST là nút đó, và nút "Huỷ đăng ký" của Gmail / Yahoo (RFC 8058, header List-Unsubscribe-Post).
+  const unsubPage = (inner: string) => `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PokoNihongo</title><div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px;line-height:1.6">${inner}</div></html>`;
+  app.get('/api/email/unsubscribe', (req, res) => {
+    if (!req.query.u || !validUnsubscribe(String(req.query.u), String(req.query.t || ''))) return res.status(400).send('Link không hợp lệ.');
+    res.set('Cache-Control', 'no-store').type('html').send(unsubPage('<p>Bạn muốn ngừng nhận mail nhắc học và khuyến mãi của PokoNihongo?</p><form method="post"><button style="font-size:16px;padding:12px 20px;border:0;border-radius:10px;background:#0f766e;color:#fff;cursor:pointer">Huỷ nhận mail</button></form>'));
+  });
+  app.post('/api/email/unsubscribe', async (req, res) => {
     const uid = String(req.query.u || ''), token = String(req.query.t || '');
     if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send('Link không hợp lệ.');
     try {
       await users().doc(uid).update({ emailOptOut: true });
       await notifyAdmin('📭 Học viên huỷ nhận mail (qua link trong mail)', {}, userLines((await users().doc(uid).get()).data()));
-      res.type('html').send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">Đã huỷ nhận mail nhắc học và khuyến mãi. Bạn có thể bật lại trong Cài đặt của app.</p>');
+      res.type('html').send(unsubPage('<p>Đã huỷ nhận mail nhắc học và khuyến mãi. Bạn có thể bật lại trong Cài đặt của app.</p>'));
     } catch { res.status(503).send('Không cập nhật được, thử lại sau.'); }
   });
   app.post('/api/user/email-prefs', requireAuth, async (req: any, res) => {
