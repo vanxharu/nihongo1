@@ -19,6 +19,7 @@ export function isBlankImage(src: string): Promise<boolean> {
 
 export const describeAvatar = (a?: string | null) => !a ? 'Chưa có (dùng ảnh Google)'
   : a.startsWith('data:image/') ? `Ảnh lưu trong hồ sơ (${Math.round(a.length * 0.75 / 1024)} KB)`
+  : a.startsWith('/api/leaderboard/avatar/') ? 'Ảnh lớn lưu trong hồ sơ (người ẩn mình khỏi bảng xếp hạng chỉ hiện biểu tượng)'
   : /^https?:\/\//.test(a) ? `Link ảnh: ${new URL(a).hostname}` : `Emoji / chữ: "${a}"`;
 
 /** Admin diagnostics: what the browser actually gets from a stored avatar. */

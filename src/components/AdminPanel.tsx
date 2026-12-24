@@ -628,7 +628,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Ảnh đại diện</p>
                     <p className="text-xs text-slate-700 break-all">{describeAvatar(editingUser.avatar)}</p>
-                    {editingUser.avatar && /^(data:image|https?:)/.test(editingUser.avatar) && <AvatarCheck src={editingUser.avatar} />}
+                    {editingUser.avatar && /^(data:image|https?:|\/api\/)/.test(editingUser.avatar) && <AvatarCheck src={editingUser.avatar} />}
                   </div>
                   {editingUser.avatar && <button type="button" onClick={() => void resetAvatar()} className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">Xóa ảnh</button>}
                 </div>

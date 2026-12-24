@@ -102,7 +102,7 @@ export async function decideTopup(id: string, approve: boolean, by: string): Pro
     if (!approve) { tx.update(ref, decided); return { t, user: null, vipPlan: null }; }
     const uref = users().doc(t.uid);
     const u = (await tx.get(uref)).data();
-    if (!u) return { error: 'Tài khoản đã bị xoá.' };
+    if (!u) return { error: 'Tài khoản này đã bị xoá nên không cộng tiền được. Hãy từ chối yêu cầu, và hoàn tiền nếu đã nhận chuyển khoản.' };
     // Mã giảm giá: tính lượt lúc duyệt (huỷ / từ chối thì không mất lượt). Tiền đã chuyển theo giá có mã nên vẫn giữ giá đó.
     const cp = t.couponCode ? await readCoupon(t.couponCode, t.uid, tx) : null;
     // Người giới thiệu (nếu có): đọc trước mọi lệnh ghi của transaction.
