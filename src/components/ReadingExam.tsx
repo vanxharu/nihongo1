@@ -2,7 +2,7 @@ import { ExpressiveReveal } from './ui/ExpressiveReveal';
 import { scale } from '@animate-ui/react/utils/motion';
 import { Button as AnimatedButton } from '@animate-ui/react/primitives/buttons/button';
 import './readingTheme.css';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import exams from '../data/readingExams.json';
 import practiceExams from '../data/readingPracticeN4.json';
@@ -34,12 +34,9 @@ function Jp({ f, plain, furi }: { f: string; plain: string; furi: boolean }) {
 }
 
 export default function ReadingExam() {
-  // ?bai=<id>: mở thẳng một bài (liên kết từ tab Từ vựng).
-  const [searchParams] = useSearchParams();
-  const [examId, setExamId] = useState<string | null>(() => {
-    const id = searchParams.get('bai');
-    return id && EXAMS.some(e => e.id === id) ? id : null;
-  });
+  // ?bai=<id>: bài đang mở (cũng là liên kết từ tab Từ vựng); nằm trên URL nên nút Quay lại của điện thoại về danh sách.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const examId = searchParams.get('bai');
   const [libraryTab, setLibraryTab] = useState('library');
   const [librarySearch, setLibrarySearch] = useState('');
   const [rowPages, setRowPages] = useState<Record<string, number>>({});
@@ -51,7 +48,8 @@ export default function ReadingExam() {
   const [scores, setScores] = useState(readScores);
   const exam = useMemo(() => EXAMS.find(e => e.id === examId) || null, [examId]);
 
-  const open = (id: string) => { setExamId(id); setAnswers({}); setSubmitted(false); setVi({}); window.scrollTo({ top: 0 }); };
+  const reset = () => { setAnswers({}); setSubmitted(false); setVi({}); window.scrollTo({ top: 0 }); };
+  useEffect(reset, [examId]);
   const submit = () => {
     if (!exam) return;
     const correct = exam.parts.flatMap(p => p.items.flatMap(i => i.questions)).filter(q => answers[q.n] === q.answer).length;
@@ -101,7 +99,7 @@ export default function ReadingExam() {
                   const title = e.title.replace(/^Minna Topikku 25 · /, '');
                   const description = lines.find(l => l.vi.trim())?.vi || e.parts[0]?.title || 'Luyện đọc hiểu tiếng Nhật';
                   const cover = COVERS.get(e.id);
-                  return <ExpressiveReveal key={e.id} index={index}><li><AnimatedButton type="button" tapScale={scale.choice} className="reading-library-card" onClick={() => open(e.id)}>
+                  return <ExpressiveReveal key={e.id} index={index}><li><AnimatedButton type="button" tapScale={scale.choice} className="reading-library-card" onClick={() => setSearchParams({ bai: e.id })}>
                     <div className="reading-library-cover"><img src={cover?.src || (e.id.startsWith('minna-') ? '/reading/reading-study.webp' : '/reading/reading-conversation.webp')} alt={cover?.alt || ''} width="960" height="540" loading="lazy" /><span className="reading-library-level">{e.level}</span><span className="reading-library-count">{totalQ(e)} câu</span>{scores[e.id] !== undefined && <span className="reading-library-completed"><CheckCircle2 size={12} /> {scores[e.id]}/{totalQ(e)}</span>}</div>
                     <h3>{title}</h3><p>{description}</p><small>{characters.toLocaleString('vi-VN')} ký tự · {e.parts.length} phần</small>
                   </AnimatedButton></li></ExpressiveReveal>;
@@ -121,7 +119,7 @@ export default function ReadingExam() {
   return (
     <div id="ai-reading-container" className="w-full max-w-3xl mx-auto space-y-5 pb-24 p-1">
       <div className="flex items-center justify-between gap-2">
-        <AnimatedButton type="button" data-back="" onClick={() => setExamId(null)} className="px-3 py-1.5 rounded-xl reading-soft border border-[var(--ui-line)] text-sm font-bold cursor-pointer">← Danh sách đề</AnimatedButton>
+        <AnimatedButton type="button" data-back="" onClick={() => setSearchParams({})} className="px-3 py-1.5 rounded-xl reading-soft border border-[var(--ui-line)] text-sm font-bold cursor-pointer">← Danh sách đề</AnimatedButton>
         <label className="flex items-center gap-2 text-xs text-[var(--ui-muted)] cursor-pointer"><input type="checkbox" checked={furi} onChange={e => setFuri(e.target.checked)} /> Furigana</label>
       </div>
       <h1 className="text-lg font-bold text-[var(--ui-ink)]">{exam.title}</h1>
@@ -129,7 +127,7 @@ export default function ReadingExam() {
       {submitted && (
         <div role="status" className="reading-surface border border-emerald-500/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
           <strong className="text-[var(--ui-ink)]">Kết quả: {score}/{total} câu đúng</strong>
-          <AnimatedButton type="button" onClick={() => open(exam.id)} className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-sm font-bold cursor-pointer">Làm lại</AnimatedButton>
+          <AnimatedButton type="button" onClick={reset} className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-sm font-bold cursor-pointer">Làm lại</AnimatedButton>
         </div>)}
       {exam.parts.map((p, pi) => (
         <section key={pi} className="space-y-4" aria-label={p.title}>

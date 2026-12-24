@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isRetryExam, wrongQuestionsExam } from '../src/utils/examRetry';
+import { nextExamPart } from '../src/utils/examParts';
 import { getExamHistory, saveExamAttempt } from '../src/utils/examHistoryStorage';
 
 const exam: any = { id: 'ai_exam_1', title: 'Đề', level: 'N4', durationMinutes: 115, questions: [
@@ -26,5 +27,19 @@ test('bộ nhớ trình duyệt đầy: bỏ lần cũ nhất, lần vừa làm 
   for (let i = 0; i < 8; i++) save(`e${i}`);
   const kept = getExamHistory().map(r => r.examId);
   assert.equal(kept[0], 'e7'); assert.ok(kept.length >= 2 && kept.length < 8);
+  (globalThis as any).localStorage.setItem = (k: string, v: string) => { store.set(k, v); };
+  for (let i = 0; i < 4; i++) saveExamAttempt({ examId: `big${i}`, examTitle: 'x'.repeat(600_000), level: 'N4', score: 1, totalQuestions: 3, percentage: 33, passed: false, sectionMode: 'ALL', timeSpentSeconds: 1, userAnswers: {}, examSnapshot: exam });
+  assert.deepEqual(getExamHistory().map(r => r.examId), ['big3', 'big2']); // chừa chỗ cho dữ liệu khác
   delete (globalThis as any).localStorage;
+});
+
+test('hết giờ một phần: sang phần kế tiếp; mở lại phần đã hết giờ thì về phần đang làm dở', () => {
+  const parts = [{ id: 'part1', sections: ['moji-goi'] }, { id: 'part2', sections: ['bunpou'] }, { id: 'part3', sections: ['choukai'] }];
+  const all = new Set(['moji-goi', 'bunpou', 'choukai']);
+  const go = (times: any, active: string, working: string | null, has = all) => nextExamPart(parts, times, has, active, working)?.id;
+  assert.equal(go({ part1: 9, part2: 0, part3: 9 }, 'part2', 'part2'), 'part3');
+  assert.equal(go({ part1: 0, part2: 9, part3: 9 }, 'part1', 'part3'), 'part3');
+  assert.equal(go({ part1: 9, part2: 9, part3: 0 }, 'part3', 'part3'), 'part1');
+  assert.equal(go({ part1: 0, part2: 9, part3: 9 }, 'part1', null, new Set(['moji-goi', 'choukai'])), 'part3');
+  assert.equal(go({ part1: 0, part2: 0, part3: 0 }, 'part1', 'part1'), undefined);
 });
