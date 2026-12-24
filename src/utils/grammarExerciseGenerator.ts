@@ -37,6 +37,17 @@ export function normalizeVietnamese(str: string): string {
     .trim();
 }
 
+/** Bản dịch khớp câu mẫu khi trùng phần lớn số từ (≥ 70%) và cùng khẳng định / phủ định. */
+export function matchesVietnamese(answer: string, expected: string): boolean {
+  if (normalizeVietnamese(answer) === normalizeVietnamese(expected)) return true;
+  const words = (s: string) => s.toLowerCase().normalize('NFC').match(/[\p{L}\p{N}]+/gu) || [];
+  const a = words(answer), b = words(expected), rest = [...b];
+  const negative = (w: string[]) => w.some(x => ['không', 'chưa', 'chẳng', 'đừng'].includes(x));
+  if (!a.length || negative(a) !== negative(b)) return false;
+  const shared = a.filter(w => { const i = rest.indexOf(w); if (i < 0) return false; rest.splice(i, 1); return true; }).length;
+  return shared / Math.max(a.length, b.length) >= 0.7;
+}
+
 /**
  * Generate 10 Viet -> Jap exercises for a grammar point
  */

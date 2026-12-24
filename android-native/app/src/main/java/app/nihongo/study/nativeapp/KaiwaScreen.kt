@@ -108,12 +108,13 @@ internal fun KaiwaRoom(topics: List<JsonObject>, modifier: Modifier) {
                 "difficulty" to JsonPrimitive(level), "character" to character))
             runCatching { Json.parseToJsonElement(api.post("/api/kaiwa/chat", body.toString())).obj() }
                 .onSuccess { d ->
+                    if (messages !== history) return@onSuccess // "Trò chuyện lại" was tapped meanwhile
                     if (d.str("japanese").isBlank()) { error = "AI chưa trả lời được, bạn gửi lại nhé."; messages = messages.dropLast(1); input = text; return@onSuccess }
                     messages = history + kmsg("bot", d.str("japanese"), d.str("romaji"), d.str("vietnamese"), d.str("correction"))
                     hints = d.strs("hints")
                     speech.say(d.str("japanese"))
                 }
-                .onFailure { error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không kết nối được AI, bạn gửi lại nhé."; messages = messages.dropLast(1); input = text }
+                .onFailure { if (messages !== history) return@onFailure; error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "Không kết nối được AI, bạn gửi lại nhé."; messages = messages.dropLast(1); input = text }
             busy = false
         }
     }

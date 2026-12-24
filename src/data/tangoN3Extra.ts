@@ -2977,7 +2977,7 @@ export const TANGO_N3_EXTRA: VocabularyItem[] = [
   "id": "tango_n3_1559",
   "chapter": "Phần 13: Từ vựng bổ sung N3 (nguồn Tanos)",
   "lessonId": "tango_n3_c13_s7",
-  "kanji": "角",
+  "kanji": "隅",
   "hiragana": "すみ",
   "meaning": "góc",
   "exampleSentence": "部屋の隅に本を置く。",

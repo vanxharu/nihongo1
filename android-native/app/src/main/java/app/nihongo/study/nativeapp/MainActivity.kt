@@ -44,7 +44,11 @@ class MainActivity : ComponentActivity() {
     /** Word id the widget or a notification was showing: Từ vựng opens its card. */
     private val openWord = mutableStateOf<String?>(null)
 
+    /** Web path asked for by a launcher shortcut or "Tra Poko" on selected text. */
+    private val openPath = mutableStateOf<String?>(null)
+
     private fun handle(intent: Intent?) {
+        intent?.getStringExtra("path")?.takeIf { it != "/tango" }?.let { openPath.value = it }
         if (intent?.getStringExtra("path") == "/tango") openTab.value = Tab.Theory
         intent?.getStringExtra("word")?.let { openWord.value = it }
     }
@@ -76,7 +80,7 @@ class MainActivity : ComponentActivity() {
                     session.onSignedOut = { runOnUiThread { signedIn = false } }
                     onDispose { session.onSignedOut = null }
                 }
-                if (signedIn) MainScreen(session, openTab, openWord, onSignOut = { session.signOut() })
+                if (signedIn) MainScreen(session, openTab, openWord, openPath, onSignOut = { session.signOut() })
                 else LoginScreen(session, onSignedIn = { signedIn = true })
                 AppUpdateGate() // also before sign-in: an old version that cannot sign in can still be updated
             }
@@ -94,7 +98,8 @@ enum class Tab(val label: String, val icon: () -> androidx.compose.ui.graphics.v
 }
 
 @Composable
-fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<Tab?>, openWord: androidx.compose.runtime.MutableState<String?>, onSignOut: () -> Unit) {
+fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<Tab?>, openWord: androidx.compose.runtime.MutableState<String?>,
+               openPath: androidx.compose.runtime.MutableState<String?>, onSignOut: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var theory by rememberSaveable { mutableStateOf("grammar") }
     // A section opened from the Menu (or Trang chủ, Cá nhân) covers the tab until Back.
@@ -103,6 +108,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
         openTab.value?.let { tab = it; if (it == Tab.Theory) theory = "vocab"; section = null; openTab.value = null }
     }
     androidx.compose.runtime.LaunchedEffect(openWord.value) { if (openWord.value != null) { tab = Tab.Theory; theory = "vocab"; section = null } }
+    val tabStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val context = LocalContext.current
     val speech = remember { Speech(context) }
     val api = remember { Api(context.applicationContext, session) }
@@ -131,6 +137,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
             else -> section = t
         }
     }
+    androidx.compose.runtime.LaunchedEffect(openPath.value) { openPath.value?.let { openPath.value = null; go(it) } }
     CompositionLocalProvider(LocalApi provides api, LocalSpeech provides speech, LocalProfile provides profile, LocalGo provides go) {
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     // web MaintenanceGate: during maintenance learners see only Poko's maintenance screen; an admin keeps the app.
@@ -178,14 +185,18 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
             }
             return@Scaffold
         }
-        when (tab) {
+        // Android habit: Back on another tab goes to Trang chủ first, and only there leaves the app.
+        androidx.activity.compose.BackHandler(tab != Tab.Home) { tab = Tab.Home }
+        // A tab keeps its place (scroll, chosen lesson) while a section or another tab is open. Not Shadowing: it would start its video again.
+        val screen = @Composable { when (tab) {
             Tab.Shadowing -> ShadowingScreen(m)
             Tab.Home -> HomeScreen(session, speech, m, openVocab = { tab = Tab.Theory; theory = "vocab" }, onSignOut = onSignOut,
                 openWord = { openWord.value = it }, open = open, go = go)
             Tab.Theory -> TheoryScreen(theory, { theory = it }, speech, m, openWord.value) { openWord.value = null }
             Tab.Personal -> PersonalScreen(m, open, onSignOut)
             Tab.Menu -> MenuScreen(m, open, onSignOut)
-        }
+        } }
+        if (tab == Tab.Shadowing) screen() else tabStates.SaveableStateProvider(tab.name) { screen() }
     }
     if (maint != null && ((Maint.state(maint, maintNow) == "active" && admin) || (Maint.state(maint, maintNow) == "scheduled" && maint.startsAt - maintNow < 86_400_000L)))
         MaintenanceStrip(maint, maintNow, admin) { section = "admin" }

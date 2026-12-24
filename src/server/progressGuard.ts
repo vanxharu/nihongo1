@@ -7,6 +7,21 @@ import { getPlayerLevelInfo, pointReward, roadmapReward } from '../utils/xpSyste
 export const MAX_XP_PER_SAVE = 6000, MAX_XP_PER_DAY = 15000;
 const parseDays = (v: unknown): string[] => { try { const a = typeof v === 'string' ? JSON.parse(v) : v; return Array.isArray(a) ? a.filter(d => typeof d === 'string') : []; } catch { return []; } };
 
+/**
+ * Mỗi lần lưu mang một mã; máy khách gửi lại khi không nhận được trả lời. Mã đã thấy thì bỏ EXP của lần đó, không cộng hai lần.
+ */
+export function freshSaves(stored: unknown, saves: unknown, xpGain?: number): { xpGain?: number; recentSaves?: string[] } {
+  if (!Array.isArray(saves) || !saves.length) return { xpGain };
+  const known: string[] = Array.isArray(stored) ? stored : [];
+  const fresh = new Map<string, number>();
+  for (const s of saves.slice(0, 500)) {
+    const id = s?.id, gain = Number(s?.xpGain) || 0;
+    if (typeof id === 'string' && /^[\w-]{6,40}$/.test(id) && !known.includes(id)) fresh.set(id, Math.max(0, gain));
+  }
+  const total = [...fresh.values()].reduce((a, b) => a + b, 0);
+  return { ...(xpGain !== undefined && { xpGain: total }), ...(fresh.size && { recentSaves: [...known, ...fresh.keys()].slice(-60) }) };
+}
+
 export function guardProgress(
   stored: { xp?: number; coins?: number; studyDays?: unknown; xpToday?: { d?: string; n?: number } },
   incoming: { xp?: number; xpGain?: number; studyDays?: unknown },

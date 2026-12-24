@@ -276,6 +276,8 @@ private fun ShadowingPlayer(id: String, title: String, duration: Double, initial
         if (time > 1 && total > 0 && kotlin.math.abs(time - lastSaved) >= 5) { lastSaved = time; WatchProgress.save(context, id, time, total)
             if (!watched && time >= total * 0.9) watched = true }
     }
+    // A WebView plays on behind other apps; YouTube's terms forbid that and the learner cannot see the captions.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { yt.pause() }
     DisposableEffect(Unit) { onDispose { yt.web?.destroy(); yt.web = null } }
     Column(modifier.fillMaxSize()) {
         AndroidView({ ctx ->

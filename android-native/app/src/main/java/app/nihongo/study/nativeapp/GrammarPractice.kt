@@ -64,9 +64,15 @@ internal fun jaMatches(user: String, accepted: List<String>): Boolean {
     return accepted.any { a -> u == a || (a.length >= 3 && a in u) || (u.length >= 3 && u in a && u.length >= a.length * 0.85) }
 }
 
+/** Web matchesVietnamese: at least 70% of the words in common, and both affirmative or both negative. */
 internal fun viMatches(user: String, expected: String): Boolean {
-    val u = normVi(user); val e = normVi(expected)
-    return u.length > 3 && (u == e || u in e || e.take(8) in u)
+    if (normVi(user) == normVi(expected)) return true
+    val words = { s: String -> Regex("""[\p{L}\p{N}]+""").findAll(Normalizer.normalize(s.lowercase(), Normalizer.Form.NFC)).map { it.value }.toList() }
+    val a = words(user); val b = words(expected)
+    val negative = { w: List<String> -> w.any { it in setOf("không", "chưa", "chẳng", "đừng") } }
+    if (a.isEmpty() || negative(a) != negative(b)) return false
+    val rest = b.toMutableList()
+    return a.count { rest.remove(it) } >= 0.7 * maxOf(a.size, b.size)
 }
 
 /** Ordering: right when the whole order matches or the ★ slot holds the right piece (the JLPT question asks only for ★). */
@@ -152,7 +158,7 @@ internal fun GrammarPractice(g: Grammar, modifier: Modifier, furigana: Boolean =
             "ord" -> if (ord.isEmpty()) Text("Mẫu ngữ pháp này chưa có bài sắp xếp câu ★. Hãy thử các tab khác.", color = Poko.muted, fontSize = 13.sp)
                 else ord.forEachIndexed { i, q -> androidx.compose.runtime.key(g.id + q.str("id")) { OrderItem(g, i + 1, q) { answered["ord:$i"] = true } } }
             else -> {
-                Text(if (tab == "v2j") "Đọc câu tiếng Việt, gõ bản dịch tiếng Nhật vào ô bên dưới. Nhấn \"Kiểm tra\" để so với đáp án mẫu, hoặc \"Chấm điểm nhận xét\" để Gemini chấm điểm + góp ý."
+                Text(if (tab == "v2j") "Đọc câu tiếng Việt, gõ bản dịch tiếng Nhật vào ô bên dưới. Nhấn \"Kiểm tra\" để so với đáp án mẫu, hoặc \"Chấm điểm nhận xét\" để AI chấm điểm và góp ý."
                     else "Đọc câu tiếng Nhật, gõ bản dịch tiếng Việt vào ô bên dưới. Nhấn \"Kiểm tra\" để so với đáp án mẫu.", color = Poko.ink, fontSize = 12.sp, lineHeight = 18.sp,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Poko.soft).border(1.dp, Poko.line, RoundedCornerShape(8.dp)).padding(12.dp, 10.dp))
                 if (v2j.isEmpty()) Text("Mẫu này chưa có câu luyện dịch.", color = Poko.muted)
@@ -197,11 +203,13 @@ internal fun TranslateItem(g: Grammar, n: Int, q: JsonObject, toJa: Boolean, fur
             Pill(if (aiBusy) "⏳ Chấm điểm nhận xét" else "🎓 Chấm điểm nhận xét", Color(0xFF7C3AED), Color.White, text.isNotBlank() && !aiBusy) {
                 aiBusy = true
                 scope.launch {
-                    val body = buildJsonObject { put("grammarStructure", g.structure); put("vietnamesePrompt", q.str("vietnamese")); put("expectedJapanese", q.str("japanese")); put("userTranslation", text) }
-                    val got = runCatching { Json.parseToJsonElement(api.post("/api/grammar/grade", body.toString())).obj()?.let { it["data"].obj() ?: it } }.getOrNull()
+                    val body = buildJsonObject { put("grammarStructure", g.structure); put("userTranslation", text)
+                        if (toJa) { put("vietnamesePrompt", q.str("vietnamese")); put("expectedJapanese", q.str("japanese")) }
+                        else { put("direction", "ja_to_vi"); put("sourceText", q.str("japanese")); put("expectedText", q.str("vietnamese")) } }
+                    val got = runCatching { Json.parseToJsonElement(api.post(if (toJa) "/api/grammar/grade" else "/api/grammar/evaluate-translation", body.toString())).obj()?.let { it["data"].obj() ?: it } }.getOrNull()
                     val pass = got != null && got.str("isCorrect").let { if (it.isNotEmpty()) it == "true" else (got.str("score").toDoubleOrNull() ?: 0.0) >= 60 || (toJa && got.str("isNatural") == "true") }
                     // Web bug not copied: offline, the web passes any Japanese longer than 2 characters; here it says the grading failed.
-                    ai = got ?: buildJsonObject { put("score", 0); put("feedback", "Chưa chấm được lúc này (lỗi kết nối). Hãy so với đáp án mẫu và thử lại."); put("naturalAlternative", if (toJa) q.str("japanese") else q.str("vietnamese")) }
+                    ai = got ?: buildJsonObject { put("feedback", "Chưa chấm được lúc này (lỗi kết nối). Hãy so với đáp án mẫu và thử lại."); put("naturalAlternative", if (toJa) q.str("japanese") else q.str("vietnamese")) }
                     if (pass && result != true) profile.earnXp(20)
                     if (got != null) Sfx.play(pass)
                     result = pass; showAnswer = true; aiBusy = false; onAnswered()
@@ -220,8 +228,8 @@ internal fun TranslateItem(g: Grammar, n: Int, q: JsonObject, toJa: Boolean, fur
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0x147C3AED)).border(1.dp, Color(0x557C3AED), RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("🎓 " + when (a.str("aiProvider")) { "chatgpt" -> "ChatGPT (OpenAI)"; "gemini_fallback" -> "Gemini (Dự phòng)"; else -> "Hệ thống" } + " nhận xét:", color = Poko.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    val sc = a.str("score").toDoubleOrNull() ?: 0.0
-                    Text("${if (sc > 10) Math.round(sc / 10) else sc.toInt()}/10", color = Color(0xFF7C3AED), fontWeight = FontWeight.Black, fontSize = 13.sp)
+                    val sc = a.str("score").toDoubleOrNull()
+                    Text(if (sc == null) "Chưa chấm" else "${Math.round(sc / 10)}/10", color = Color(0xFF7C3AED), fontWeight = FontWeight.Black, fontSize = 13.sp)
                 }
                 a.str("openAiError").takeIf { it.isNotEmpty() }?.let { Text(it, color = BAD, fontSize = 11.sp) }
                 a.str("feedback").takeIf { it.isNotEmpty() }?.let { Text(androidx.compose.ui.text.buildAnnotatedString { pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)); append("Nhận xét: "); pop(); append(it) }, color = Poko.ink, fontSize = 13.sp, lineHeight = 19.sp) }

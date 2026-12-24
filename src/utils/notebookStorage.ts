@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { NotebookFolder, NotebookWord, JLPTLevel } from '../types';
+import { NotebookFolder, NotebookWord, JLPTLevel, VocabularyItem } from '../types';
 
 export type { NotebookFolder, NotebookWord };
 
@@ -209,6 +209,28 @@ export function addWordToNotebook(wordData: Partial<NotebookWord> & { kanji: str
     word: newWord,
     message: `Đã lưu từ "${newWord.kanji}" vào sổ tay thành công!`
   };
+}
+
+/** Thêm cả bộ từ vào một sổ trong một lần ghi. */
+export function addDeckToNotebook(notebookId: string, items: VocabularyItem[]): void {
+  const stamp = Date.now();
+  saveStoredWords([...items.map((v, i): NotebookWord => ({
+    id: `nb_w_${stamp}_${i}`,
+    kanji: v.kanji || v.hiragana,
+    furigana: v.hiragana,
+    romaji: v.romaji || '',
+    meaning: v.meaning,
+    hanViet: v.hanViet || '',
+    example: v.exampleSentence || '',
+    exampleMeaning: v.exampleTranslation || '',
+    level: v.level,
+    note: '',
+    dateAdded: new Date().toISOString(),
+    mastered: false,
+    reviewCount: 0,
+    notebookId,
+    source: 'lesson'
+  })), ...getStoredWords()]);
 }
 
 export function toggleWordMastered(wordId: string): boolean {

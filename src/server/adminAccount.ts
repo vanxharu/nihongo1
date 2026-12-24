@@ -40,6 +40,16 @@ const AUTH_ERRORS: Record<string, [number, string]> = {
   'auth/insufficient-permission': [503, 'Service account chưa có quyền "Firebase Authentication Admin". Cấp quyền trong Google Cloud IAM rồi thử lại.'],
 };
 
+/** Xoá tài khoản đăng nhập Firebase. '' = đã xoá (hoặc vốn không còn), khác rỗng = lý do chưa xoá được. */
+export async function deleteLogin(uid: string): Promise<string> {
+  try { await serviceAuth().deleteUser(uid); return ''; }
+  catch (e: any) {
+    if (e?.code === 'auth/user-not-found') return '';
+    console.error('[admin delete login]', e?.code || '', String(e?.message || e).slice(0, 160));
+    return AUTH_ERRORS[e?.code]?.[1] ?? 'Firebase không xoá được tài khoản đăng nhập.';
+  }
+}
+
 export function registerAdminAccount(app: Express) {
   // Đổi email / tên đăng nhập / mật khẩu của học viên; gửi mail báo tới địa chỉ cũ và mới.
   app.post('/api/admin/users/account', requireAuth, requireAdmin, async (req: any, res) => {

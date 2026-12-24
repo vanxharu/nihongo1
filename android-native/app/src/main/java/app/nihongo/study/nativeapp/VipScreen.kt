@@ -188,13 +188,15 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
 
     val u = profile.user
     val active = u.str("isVip") == "true" && u.str("vipUntil").let { it.isEmpty() || (Srs.parseIso(it) ?: 0L) > System.currentTimeMillis() }
+    // No end date = VIP an admin gave before there were dates: it never ends, and buying a plan would shorten it.
+    val lifetime = active && u.str("vipUntil").let { it.isEmpty() || it == LIFETIME }
     val sale = config?.get("sale").obj()
     val rate = (config?.get("rate") as? JsonPrimitive)?.doubleOrNull ?: 170.0
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card {
             Text("Số dư ví", color = Poko.muted, fontSize = 12.sp)
             Text(Money.format(profile.coins), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-            Text(if (active) "👑 VIP " + if (u.str("vipUntil") == LIFETIME) "trọn đời" else u.str("vipUntil").take(10).split("-").reversed().joinToString("/").let { if (it.isEmpty()) "" else "đến $it" }
+            Text(if (active) "👑 VIP " + if (lifetime) "trọn đời" else "đến " + u.str("vipUntil").take(10).split("-").reversed().joinToString("/")
                 else "Tài khoản thường", color = if (active) Poko.accent else Poko.muted, fontWeight = FontWeight.Bold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                 val links = if (vipPart) listOf("Nạp tiền" to "/nap-tien", "🤝 Giới thiệu bạn bè" to "/gioi-thieu") else listOf("🛍 Cửa hàng" to "/shop", "👑 Quyền lợi VIP" to "/nang-cap")
@@ -223,7 +225,7 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
                 coupon?.get("prices").obj()?.get(p.str("id")).obj()?.int("priceVnd") ?: bestPrice(p.int("priceVnd") ?: 0, sale, refPct)
             }
             val couponPlan = coupon?.get("prices").obj()?.values?.any { it.obj()?.str("source") == "coupon" } == true
-            VipPricing(plans, priceOf, busy.isNotEmpty(), active, active && u.str("vipUntil") == LIFETIME,
+            VipPricing(plans, priceOf, busy.isNotEmpty(), active, lifetime,
                 couponNote = when {
                     coupon != null -> if (couponPlan) "Mã ${coupon.str("code")}: ${coupon?.get("coupon").obj().str("text")}" else "Mã ${coupon.str("code")} không rẻ hơn giá hiện tại nên chưa áp dụng"
                     refPct > 0 -> "Bạn được bạn bè giới thiệu: giảm $refPct% lần mua VIP đầu"
@@ -271,7 +273,7 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
                     append("Chọn gói, chuyển khoản đúng mã bên dưới. Admin xác nhận xong gói VIP "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("tự kích hoạt") }
                     append(", không cần bấm mua lại. Chuyển nhiều hơn giá gói thì phần dư vào ví Yên.")
                 }, color = Poko.muted, fontSize = 12.sp)
-                if (u.str("vipUntil") == LIFETIME) Text("Bạn đã có VIP trọn đời 👑", color = Color(0xFFD97706), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                if (lifetime) Text("Bạn đã có VIP trọn đời 👑", color = Color(0xFFD97706), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 else Grid(config?.get("plans").arr().mapNotNull { it.obj() }) { p ->
                     val on = vipTopup?.str("status") == "pending" && vipTopup.str("plan") == p.str("id")
                     val list = p.int("priceVnd") ?: 0; val pr = salePrice(list, sale)

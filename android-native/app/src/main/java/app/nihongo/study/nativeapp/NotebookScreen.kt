@@ -71,10 +71,10 @@ internal object Folders {
         val f = Folder("nb_folder_${System.currentTimeMillis()}", name.trim().ifEmpty { "Sổ tay mới" }, color, description.trim())
         save(c, all(c).filter { !it.id.startsWith("default_") } + f); return f
     }
-    /** web deleteNotebook: the folder goes, and so do its words. */
+    /** web deleteNotebook: only the folder goes; its words move to the first notebook. */
     fun delete(c: android.content.Context, p: Profile, id: String) {
         save(c, all(c).filter { !it.id.startsWith("default_") && it.id != id })
-        p.setField("myWords", JsonArray(MyWords.all(p).filter { it.str("notebookId") != id }))
+        p.setField("myWords", JsonArray(MyWords.all(p).map { if (it.str("notebookId") == id) JsonObject(it + ("notebookId" to JsonPrimitive("default_fav"))) else it }))
     }
 }
 
@@ -185,10 +185,10 @@ internal fun NotebookManager(words: List<JsonObject>, modifier: Modifier) {
                 .border(1.dp, Poko.error.copy(alpha = 0.4f), RoundedCornerShape(8.dp)).combinedClickable(onClick = {
                     android.widget.Toast.makeText(context, "Nhấn giữ để xóa", android.widget.Toast.LENGTH_SHORT).show() }, onLongClick = {
                     Folders.delete(context, profile, folder); folder = "all"; version++
-                    android.widget.Toast.makeText(context, "Đã xóa sổ tay \"$name\"", android.widget.Toast.LENGTH_SHORT).show() }).padding(10.dp, 6.dp))
+                    android.widget.Toast.makeText(context, "Đã xóa sổ tay \"$name\", từ được chuyển sang Từ vựng yêu thích", android.widget.Toast.LENGTH_SHORT).show() }).padding(10.dp, 6.dp))
         }
         when (tab) {
-            "flashcard" -> NotebookFlashcards(filtered, Modifier.weight(1f)) { addWord = true }
+            "flashcard" -> NotebookFlashcards(filtered, Modifier.weight(1f), leaves = status != "all") { addWord = true }
             "quiz" -> key(folder, filtered.size) { NotebookQuiz(filtered, Modifier.weight(1f), words) }
             else -> Column(Modifier.weight(1f)) {
                 // Web: SearchInput, then the level <select> and the status SlidingTabs on one row.
@@ -248,15 +248,15 @@ private fun NewFolderDialog(close: () -> Unit, create: (String, Long, String) ->
 
 /** web NotebookManager "Flashcard 3D": Thẻ i / n, Trộn ngẫu nhiên, Ẩn/Hiện Furigana, tap to flip, Cần ôn lại / Đã thuộc. */
 @Composable
-private fun NotebookFlashcards(words: List<JsonObject>, modifier: Modifier, onAdd: () -> Unit) {
+private fun NotebookFlashcards(words: List<JsonObject>, modifier: Modifier, leaves: Boolean, onAdd: () -> Unit) {
     val profile = LocalProfile.current
     val speech = LocalSpeech.current
-    var order by remember(words.size) { mutableStateOf(words.map { it.str("id") }) }
+    var order by remember { mutableStateOf(words.map { it.str("id") }) }
     var i by rememberSaveable { mutableStateOf(0) }
     var flipped by remember { mutableStateOf(false) }
     var furigana by rememberSaveable { mutableStateOf(true) }
     val byId = words.associateBy { it.str("id") }
-    val deck = order.mapNotNull { byId[it] }
+    val deck = order.mapNotNull { byId[it] } + words.filter { it.str("id") !in order }
     Column(modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (deck.isEmpty()) {
             WebEmpty("Chưa có từ nào để luyện Flashcard", "Hãy thêm từ vựng vào sổ tay hoặc chuyển sang thư mục khác để bắt đầu lật thẻ cùng Poko nhé!", "+ Thêm từ mới", onAction = onAdd)
@@ -267,7 +267,7 @@ private fun NotebookFlashcards(words: List<JsonObject>, modifier: Modifier, onAd
         LaunchedEffect(w.str("id")) { if (!flipped) speech.say(w.str("kanji")) } // web autoPlayAudio
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Thẻ ${idx + 1} / ${deck.size}", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("🔀", fontSize = 15.sp, modifier = Modifier.clickable(role = Role.Button) { order = order.shuffled(); i = 0; flipped = false }.padding(8.dp).a11y("Trộn ngẫu nhiên"))
+            Text("🔀", fontSize = 15.sp, modifier = Modifier.clickable(role = Role.Button) { order = deck.map { it.str("id") }.shuffled(); i = 0; flipped = false }.padding(8.dp).a11y("Trộn ngẫu nhiên"))
             Text((if (furigana) "🙈 Ẩn Furigana" else "👁 Hiện Furigana"), color = Poko.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp))
                 .border(1.dp, Poko.line, RoundedCornerShape(8.dp)).clickable(role = Role.Button) { furigana = !furigana }.padding(10.dp, 5.dp))
         }
@@ -299,14 +299,16 @@ private fun NotebookFlashcards(words: List<JsonObject>, modifier: Modifier, onAd
             }
         }
         val next = { if (idx < deck.size - 1) { flipped = false; i = idx + 1 } }
+        // With a status filter on, a card that changes status leaves the deck: the next one takes its place, going on would skip it.
+        val mark = { change: Boolean -> if (change) MyWords.toggle(profile, w.str("id")); if (change && leaves) flipped = false else next() }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton({ if (idx > 0) { flipped = false; i = idx - 1 } }, enabled = idx > 0) { Text("‹", fontSize = 20.sp, modifier = Modifier.a11y("Thẻ trước")) }
             Text("○ Cần ôn lại", color = Color(0xFFD97706), fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).border(1.dp, Color(0x66D97706), RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
-                    if (w.isMastered()) MyWords.toggle(profile, w.str("id")); next() }.padding(vertical = 12.dp))
+                    mark(w.isMastered()) }.padding(vertical = 12.dp))
             Text("✓ Đã thuộc", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Poko.success).clickable(role = Role.Button) {
-                    if (!w.isMastered()) { profile.earnOnce("notebook-mastered:${w.str("id")}", 10); MyWords.toggle(profile, w.str("id")) }; next() }.padding(vertical = 12.dp))
+                    if (!w.isMastered()) profile.earnOnce("notebook-mastered:${w.str("id")}", 10); mark(!w.isMastered()) }.padding(vertical = 12.dp))
             TextButton(next, enabled = idx < deck.size - 1) { Text("›", fontSize = 20.sp, modifier = Modifier.a11y("Thẻ tiếp theo")) }
         }
     }
@@ -375,10 +377,10 @@ internal fun NotebookList(words: List<JsonObject>, modifier: Modifier, onToggle:
 }
 
 /** Web NotebookManager quiz: up to 15 saved words, pick the meaning among 4 (distractors from the other words). */
-internal fun notebookQuiz(words: List<JsonObject>, pool: List<JsonObject> = words): List<Pair<JsonObject, List<String>>> =
-    if (words.size < 2) emptyList() else words.take(15).map { t ->
-        val others = pool.filter { it.str("id") != t.str("id") }.map { it.str("meaning") }.filter { it.isNotEmpty() && it != t.str("meaning") }.distinct().shuffled().take(3)
-        t to (others + t.str("meaning")).shuffled()
+internal fun notebookQuiz(words: List<JsonObject>, pool: List<JsonObject> = words, random: kotlin.random.Random = kotlin.random.Random): List<Pair<JsonObject, List<String>>> =
+    if (words.size < 2) emptyList() else words.shuffled(random).take(15).map { t ->
+        val others = pool.filter { it.str("id") != t.str("id") }.map { it.str("meaning") }.filter { it.isNotEmpty() && it != t.str("meaning") }.distinct().shuffled(random).take(3)
+        t to (others + t.str("meaning")).shuffled(random)
     }
 
 @Composable
@@ -386,10 +388,10 @@ private fun NotebookQuiz(words: List<JsonObject>, modifier: Modifier, pool: List
     val profile = LocalProfile.current
     val speech = LocalSpeech.current
     var round by rememberSaveable { mutableStateOf(0) }
-    val qs = remember(round) { notebookQuiz(words, pool) }
+    val seed by rememberSaveable(round) { mutableStateOf(kotlin.random.Random.nextInt()) } // the same questions after rotation
+    val qs = remember(round) { notebookQuiz(words, pool, kotlin.random.Random(seed)) }
     var index by rememberSaveable(round) { mutableStateOf(0) }
     var score by rememberSaveable(round) { mutableStateOf(0) }
-    // The chosen meaning, not its position: options are reshuffled after rotation.
     var picked by rememberSaveable(round, index) { mutableStateOf<String?>(null) }
     Column(modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
