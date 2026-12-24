@@ -8,4 +8,9 @@
     <string name="widget_example">Câu ví dụ</string>
     <string name="widget_description">Từ vựng JLPT N5–N3 có ảnh, furigana và câu ví dụ. Chọn giao diện sáng/tối, cỡ chữ, thời gian đổi từ và giờ nhắc học.</string>
     <string name="settings_title">Cài đặt từ vựng</string>
+    <string name="lookup_label">Tra Poko</string>
+    <string name="shortcut_vocab">Từ vựng</string>
+    <string name="shortcut_dict">Từ điển</string>
+    <string name="shortcut_translate">Dịch câu</string>
+    <string name="shortcut_jlpt">Luyện thi JLPT</string>
 </resources>

@@ -30,6 +30,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity>
+        <!-- "Tra Poko" when text is selected in any app. -->
+        <activity android:name=".LookupActivity" android:exported="true" android:label="@string/lookup_label"
+            android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
         <!-- Vocabulary widget + daily word notifications (ported from the TWA overlay). -->
         <receiver android:name=".VocabWidgetProvider" android:exported="false" android:label="@string/widget_label">

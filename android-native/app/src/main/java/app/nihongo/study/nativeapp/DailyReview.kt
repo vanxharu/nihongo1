@@ -92,6 +92,8 @@ internal fun DailyReview() {
     var active by remember { mutableStateOf(false) }
     var flipped by remember { mutableStateOf(false) }
     var queue by remember { mutableStateOf<List<Word>>(emptyList()) }
+    // The last sentence's grade stays on screen until "Câu tiếp" (counting it used to remove the drill at once).
+    var reading by remember { mutableStateOf(false) }
     val status = profile.map("vocabStatus")
     val wordsLeft = maxOf(0, total - doneWords)
     val preview = remember(deck, status, wordsLeft) { Daily.queue(deck, status, wordsLeft) }
@@ -151,7 +153,8 @@ internal fun DailyReview() {
                     }
                 }
             }
-            sentencesLeft > 0 -> TranslateDrill(if (choice == "BIZ") u.str("targetLevel").ifEmpty { "N3" } else choice, dailySentences, deck) { bump(false) }
+            sentencesLeft > 0 || reading -> TranslateDrill(if (choice == "BIZ") u.str("targetLevel").ifEmpty { "N3" } else choice, dailySentences, deck,
+                onNext = { reading = false }) { reading = true; bump(false) }
             else -> done()
         }
     }
@@ -174,7 +177,7 @@ private fun <T> Segmented(label: String, value: T, options: List<Pair<T, String>
 
 /** Web TranslateDrill: one sentence and AI grading; the list loops, "Câu AI" adds a new one. Direction shared with Luyện dịch. */
 @Composable
-internal fun TranslateDrill(level: String, sentences: List<Sentence>, deck: List<Word>, onGraded: (JsonObject) -> Unit) {
+internal fun TranslateDrill(level: String, sentences: List<Sentence>, deck: List<Word>, onNext: () -> Unit = {}, onGraded: (JsonObject) -> Unit) {
     val api = LocalApi.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -242,7 +245,7 @@ internal fun TranslateDrill(level: String, sentences: List<Sentence>, deck: List
                 GradeView(g, answer.trim(), !jaToVi, level)
                 Text("Câu tiếp", color = Poko.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Poko.raised).clickable {
-                        grade = null; answer = ""; error = ""; used++
+                        grade = null; answer = ""; error = ""; used++; onNext()
                         sentence = if (sentences.isEmpty()) null else sentences[used % sentences.size]
                     }.padding(vertical = 10.dp))
             }

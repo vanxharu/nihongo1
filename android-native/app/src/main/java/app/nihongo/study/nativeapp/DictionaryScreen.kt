@@ -112,6 +112,8 @@ fun DictionaryScreen(modifier: Modifier) {
         }
     }
 
+    // "Tra Poko" on text selected in another app: "/tu-dien?q=…".
+    androidx.compose.runtime.LaunchedEffect(deepLink.value) { takeDeep("/tu-dien")?.let { queryParam(it, "q") }?.let { search(it) } }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(Brush.horizontalGradient(listOf(Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF0F172A)))).padding(20.dp)) {

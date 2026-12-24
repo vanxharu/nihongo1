@@ -78,7 +78,7 @@ fun BoxScope.ActivityToasts(hidden: Boolean) {
     val go = LocalGo.current
     val user = LocalProfile.current.user
     val uid = user.str("uid")
-    val lifetime = user.str("isVip") == "true" && user.str("vipUntil") == LIFETIME_VIP
+    val lifetime = user.str("isVip") == "true" && user.str("vipUntil").let { it.isEmpty() || it == LIFETIME_VIP }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Web keeps these per browser tab (sessionStorage); here they last while the app is open.
     val seen = remember { mutableSetOf<String>() }

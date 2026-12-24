@@ -186,23 +186,24 @@ fun TranslateScreen(modifier: Modifier) {
         val s = sentence ?: return
         if (answer.isBlank() || busy.isNotEmpty()) return
         busy = "grade"; error = null
-        val lv = level
+        // Kept as sent: the learner may skip on or turn the direction round while the AI grades.
+        val lv = level; val sent = answer.trim(); val dir = if (jaToVi) "ja-vi" else "vi-ja"
         scope.launch {
             val body = JsonObject(mapOf("dir" to JsonPrimitive(if (jaToVi) "ja-vi" else "vi-ja"), "level" to JsonPrimitive(jlpt),
-                "source" to JsonPrimitive(if (jaToVi) s.ja else s.vi), "reference" to JsonPrimitive(if (jaToVi) s.vi else s.ja), "answer" to JsonPrimitive(answer.trim())))
+                "source" to JsonPrimitive(if (jaToVi) s.ja else s.vi), "reference" to JsonPrimitive(if (jaToVi) s.vi else s.ja), "answer" to JsonPrimitive(sent)))
             runCatching { Json.parseToJsonElement(api.post("/api/ai/translate-grade", body.toString())).obj()!! }
                 .onSuccess { g ->
                     val score = g.int("score") ?: 0
                     record(s, score, lv)
                     if (sentence === s) grade = g // the learner may have moved on while the AI graded
                     sessionN++; sessionSum += score; if (score >= PASS_SCORE) sessionPass++
-                    history = (listOf(JsonObject(mapOf("at" to JsonPrimitive(System.currentTimeMillis()), "dir" to JsonPrimitive(if (jaToVi) "ja-vi" else "vi-ja"),
-                        "ja" to JsonPrimitive(s.ja), "vi" to JsonPrimitive(s.vi), "answer" to JsonPrimitive(answer.trim()), "score" to JsonPrimitive(score)))) + history).take(30)
+                    history = (listOf(JsonObject(mapOf("at" to JsonPrimitive(System.currentTimeMillis()), "dir" to JsonPrimitive(dir),
+                        "ja" to JsonPrimitive(s.ja), "vi" to JsonPrimitive(s.vi), "answer" to JsonPrimitive(sent), "score" to JsonPrimitive(score)))) + history).take(30)
                     prefs(context).edit().putString("history", JsonArray(history).toString()).apply()
                     profile.useFree("translate"); locked = profile.freeLocked("translate")
                 }
                 .onFailure { error = it.message?.takeIf { m -> !m.startsWith("HTTP") } ?: "AI đang bận, thử lại sau." }
-            busy = ""
+            if (busy == "grade") busy = "" // skipping on may already be loading the next AI sentence
         }
     }
 

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Held app icon: straight to a section (MainActivity "path"). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="vocab" android:icon="@drawable/ic_shortcut_vocab" android:shortcutShortLabel="@string/shortcut_vocab">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.nihongo.study.nativeapp" android:targetClass="app.nihongo.study.nativeapp.MainActivity">
+            <extra android:name="path" android:value="/tango" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="dict" android:icon="@drawable/ic_shortcut_dict" android:shortcutShortLabel="@string/shortcut_dict">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.nihongo.study.nativeapp" android:targetClass="app.nihongo.study.nativeapp.MainActivity">
+            <extra android:name="path" android:value="/tu-dien" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="translate" android:icon="@drawable/ic_shortcut_translate" android:shortcutShortLabel="@string/shortcut_translate">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.nihongo.study.nativeapp" android:targetClass="app.nihongo.study.nativeapp.MainActivity">
+            <extra android:name="path" android:value="/luyen-dich" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="jlpt" android:icon="@drawable/ic_shortcut_jlpt" android:shortcutShortLabel="@string/shortcut_jlpt">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.nihongo.study.nativeapp" android:targetClass="app.nihongo.study.nativeapp.MainActivity">
+            <extra android:name="path" android:value="/jlpt" />
+        </intent>
+    </shortcut>
+</shortcuts>

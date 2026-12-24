@@ -38,7 +38,8 @@ class Api(private val context: Context, val session: Session) {
         val text = request("GET", path, null)
         // Written whole then renamed: two screens saving the same path can't leave a half-written file.
         val f = file(path); val tmp = File(dir, "${f.name}.${Thread.currentThread().id}")
-        tmp.writeText(text); tmp.renameTo(f)
+        // The copy is a bonus: a full disk or a cleared cache folder must not lose the answer that did arrive.
+        runCatching { dir.mkdirs(); tmp.writeText(text); tmp.renameTo(f) }
         text
     }
 

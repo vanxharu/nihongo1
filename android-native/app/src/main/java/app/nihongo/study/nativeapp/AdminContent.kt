@@ -411,7 +411,7 @@ internal fun AdminVoice(modifier: Modifier) {
 
 private val MAIL_JOBS = listOf(Triple("dawn", "Sáng sớm", "Bỏ học hôm qua"), Triple("morning", "Buổi sáng", "Mất chuỗi · Vắng 3 ngày · Gọi quay lại · VIP sắp/đã hết hạn"),
     Triple("evening", "Buổi tối", "Nhắc học (7 bản) · Chuỗi sắp mất"), Triple("nag", "Nhắc lần 2", "Người đã nhận nhắc tối mà vẫn chưa học (phải sau giờ buổi tối)"),
-    Triple("weekly", "Tổng kết tuần", "Tổng kết tuần"))
+    Triple("weekly", "Tổng kết tuần", "Tổng kết tuần"), Triple("report", "Báo cáo cho admin", "Tin Telegram về hôm qua"))
 private val WEEK_DAYS = listOf("CN", "T2", "T3", "T4", "T5", "T6", "T7")
 
 private fun JsonObject.at(vararg path: String): JsonObject = path.fold(this) { o, k -> o[k].obj() ?: JsonObject(emptyMap()) }
@@ -450,7 +450,7 @@ internal fun AdminMail(modifier: Modifier) {
     AdminColumn(modifier) {
         schedule?.let { s ->
             Section("Giờ gửi tự động (giờ Việt Nam, có thể trễ tối đa ~1 tiếng)") {
-                MAIL_JOBS.forEach { (j, name, mails) ->
+                MAIL_JOBS.filter { it.first in s }.forEach { (j, name, mails) ->
                     val job = s.at(j)
                     Check("$name · $mails", job.bool("on")) { schedule = s.put(listOf(j, "on"), JsonPrimitive(it)) }
                     if (job.bool("on")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

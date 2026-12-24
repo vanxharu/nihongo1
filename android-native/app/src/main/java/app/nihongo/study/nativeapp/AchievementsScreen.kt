@@ -52,7 +52,7 @@ internal fun achievementMetrics(p: Profile): Map<String, Int> {
         val score = it.str("score").toDoubleOrNull(); val total = it.str("total").toDoubleOrNull()
         score != null && total != null && total > 0 && score >= 0 && score <= total
     }
-    val saved = (p.list("savedVocab").map { it.obj().str("word") } + p.list("savedWords").map { it.obj().str("kanji") }).filter { it.isNotEmpty() }.toSet()
+    val saved = (MyWords.all(p) + p.list("savedWords").mapNotNull { it.obj() }).map { it.str("kanji") }.filter { it.isNotEmpty() }.toSet()
     return mapOf(
         "days" to p.list("studyDays").mapNotNull { (it as? JsonPrimitive)?.content }.toSet().size,
         "streak" to maxOf(0, p.streak),
@@ -138,7 +138,7 @@ private fun StudyHistory(profile: Profile) {
             Text("Xem tất cả ›", color = Poko.muted, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.clickable { go("/jlpt") })
         }
         Text(androidx.compose.ui.text.buildAnnotatedString {
-            append("Đã ôn "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.info, fontWeight = FontWeight.Bold)); append("${profile.list("savedVocab").size}"); pop()
+            append("Đã ôn "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.info, fontWeight = FontWeight.Bold)); append("${count("vocabStatus")}"); pop()
             append(" từ · "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.success, fontWeight = FontWeight.Bold)); append("${count("kanjiStatus")}"); pop()
             append(" kanji · "); pushStyle(androidx.compose.ui.text.SpanStyle(color = Poko.brand, fontWeight = FontWeight.Bold)); append("${count("grammarStatus")}"); pop()
             append(" mẫu ngữ pháp")
