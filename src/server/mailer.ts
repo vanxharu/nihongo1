@@ -18,6 +18,8 @@ function transporter() {
     const port = Number(process.env.SMTP_PORT) || 587;
     transport = nodemailer.createTransport({
       host: process.env.SMTP_HOST, port, secure: port === 465, pool: true, maxConnections: 3,
+      // Mặc định nodemailer chờ tới 2–10 phút: máy chủ mail treo thì /api/user/sync, đăng nhập, duyệt nạp tiền treo theo.
+      connectionTimeout: 8_000, greetingTimeout: 8_000, socketTimeout: 15_000,
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
     });
   }

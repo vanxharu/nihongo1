@@ -238,7 +238,9 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
           });
 
           if (response.ok) {
+            const { warn } = await response.json().catch(() => ({} as any));
             setSuccess(`Đã xóa tài khoản "${name}" thành công.`);
+            if (warn) setError(`Dữ liệu đã xóa nhưng tài khoản đăng nhập thì chưa: ${warn}`);
             fetchUsers();
           } else {
             setError('Không thể xóa tài khoản này.');

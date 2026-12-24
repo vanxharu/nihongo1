@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
+import { FieldValue } from 'firebase-admin/firestore';
 import { firebaseDb } from './firebaseStore';
 import { requireAuth, requireAdmin, verifiedToken } from '../middleware/auth';
 import { tooFast } from './rateLimit';
@@ -66,7 +67,7 @@ export async function saveAdminReply(uid: string, text: string, by: string) {
   if (!doc.exists) return null;
   const at = Date.now();
   await ref.collection('messages').add({ from: 'admin', text: text.slice(0, 4000), at, by });
-  await ref.set({ updatedAt: at, lastFrom: 'admin', lastText: text.slice(0, 200), userUnread: (Number(doc.data()?.userUnread) || 0) + 1 }, { merge: true });
+  await ref.set({ updatedAt: at, lastFrom: 'admin', lastText: text.slice(0, 200), userUnread: FieldValue.increment(1) }, { merge: true });
   return String(doc.data()?.name || doc.data()?.email || uid);
 }
 
@@ -78,21 +79,24 @@ export async function lastWebhookChatId(): Promise<string | null> {
 /** Xử lý một update Telegram. Tách riêng để test. */
 export type TelegramDeps = {
   saveAdminReply: (uid: string, text: string, by: string) => Promise<string | null>;
-  reply: (chatId: string | number, text: string, replyTo?: number) => Promise<any>;
+  reply: (chatId: string | number, text: string, replyTo?: number, markup?: object) => Promise<any>;
   react: (chatId: string | number, messageId: number) => Promise<any>;
   rememberChat: (chatId: string) => Promise<unknown>;
   /** Bấm nút trong tin bot (vd Duyệt / Từ chối nạp tiền). */
   callback?: (cq: any) => Promise<string>;
+  /** Lệnh /… của admin (xem telegramCommands.ts). */
+  command?: (text: string, chatId: string) => Promise<{ text: string; markup?: object }[]>;
 };
 const liveDeps: TelegramDeps = {
   saveAdminReply,
-  reply: (chat_id, text, reply_to) => telegramApi('sendMessage', { chat_id, text, parse_mode: 'HTML', ...(reply_to && { reply_parameters: { message_id: reply_to, allow_sending_without_reply: true } }) }),
+  reply: (chat_id, text, reply_to, reply_markup) => telegramApi('sendMessage', { chat_id, text, parse_mode: 'HTML', ...(reply_markup && { reply_markup }), ...(reply_to && { reply_parameters: { message_id: reply_to, allow_sending_without_reply: true } }) }),
   react: (chat_id, message_id) => telegramApi('setMessageReaction', { chat_id, message_id, reaction: [{ type: 'emoji', emoji: '👍' }] }),
   rememberChat: chatId => lastChatDoc().set({ chatId, at: Date.now() }),
   callback: async cq => {
     const [{ handleTopupCallback, liveTopupDeps }, { decideTopup, topupStatus }] = await Promise.all([import('./topupTelegram'), import('./billing')]);
     return handleTopupCallback(cq, liveTopupDeps(decideTopup, topupStatus));
   },
+  command: async (text, chatId) => (await import('./telegramCommands')).runAdminCommand(text, chatId),
 };
 export async function handleTelegramUpdate(update: any, deps: TelegramDeps = liveDeps) {
   if (update?.callback_query) return deps.callback ? deps.callback(update.callback_query) : 'ignored';
@@ -107,6 +111,11 @@ export async function handleTelegramUpdate(update: any, deps: TelegramDeps = liv
   }
   const replied = m.reply_to_message;
   const uid = replied && String(replied.from?.id || '') === botId() ? uidFromTag(replied.text || replied.caption) : null;
+  if (!uid && typeof m.text === 'string' && m.text.startsWith('/') && deps.command) {
+    const out = await deps.command(m.text, chatId).catch(e => { console.error('[telegram command]', e); return [{ text: '⚠️ Chưa đọc được dữ liệu, thử lại sau ít phút.' }]; });
+    for (const o of out) await deps.reply(chatId, o.text, undefined, 'markup' in o ? o.markup : undefined).catch(() => {});
+    return out.length ? 'command' : 'ignored';
+  }
   if (!uid) {
     if (m.chat.type === 'private' && typeof m.text === 'string' && !m.text.startsWith('/')) await deps.reply(chatId, '↩️ Muốn nhắn học viên: bấm <b>Trả lời (Reply)</b> vào tin nhắn hỗ trợ của họ rồi gõ câu trả lời.', m.message_id).catch(() => {});
     return 'no-target';

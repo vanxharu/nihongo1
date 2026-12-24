@@ -1,5 +1,5 @@
 import { firebaseDb } from './firebaseStore';
-import { notifyAdmin, telegramConfigured } from './telegram';
+import { formatAdminMessage, sendTelegram, telegramConfigured } from './telegram';
 import { vnDate, addDays } from '../utils/streak';
 import { isLifetimeVip, vipActive } from '../data/vip';
 
@@ -27,16 +27,21 @@ export function dailyReport(day: string, users: any[], decided: any[], pending: 
   };
 }
 
-/** Gửi báo cáo của hôm qua. Telegram chập chờn thì gửi lại đúng một lần. */
-export async function sendDailyReport(now = new Date()): Promise<boolean> {
-  if (!telegramConfigured()) return false;
-  const day = addDays(vnDate(now), -1), db = firebaseDb(), topups = db.collection('topup_requests');
+/** Tin báo cáo của một ngày (hôm nay = số liệu tới lúc này). */
+export async function dailyReportText(day: string, now = new Date()): Promise<string> {
+  const db = firebaseDb(), topups = db.collection('topup_requests');
   const [users, decided, pending] = await Promise.all([
     db.collection('app_users').select('createdAt', 'studyDays', 'isVip', 'vipUntil').get(),
     topups.where('decidedAt', '>=', new Date(`${day}T00:00:00+07:00`).toISOString()).get(),
     topups.where('status', '==', 'pending').get(),
   ]);
   const rows = (s: { docs: { data(): any }[] }) => s.docs.map(d => d.data());
-  const send = () => notifyAdmin(`📊 Báo cáo ngày ${day.split('-').reverse().join('/')}`, dailyReport(day, rows(users), rows(decided), rows(pending), now));
-  return await send() || send();
+  return formatAdminMessage(`📊 Báo cáo ngày ${day.split('-').reverse().join('/')}`, dailyReport(day, rows(users), rows(decided), rows(pending), now));
+}
+
+/** Gửi báo cáo của hôm qua. Telegram chập chờn thì gửi lại đúng một lần. */
+export async function sendDailyReport(now = new Date()): Promise<boolean> {
+  if (!telegramConfigured()) return false;
+  const text = await dailyReportText(addDays(vnDate(now), -1), now);
+  return await sendTelegram(text) || sendTelegram(text);
 }

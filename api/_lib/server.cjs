@@ -192,7 +192,7 @@ var init_shadowing = __esm({
 });
 
 // src/server/shadowingStore.ts
-function shadowingDatabase() {
+function serviceApp() {
   const name = "shadowing-storage";
   let app2 = (0, import_app.getApps)().find((a) => a.name === name);
   if (!app2) {
@@ -200,7 +200,13 @@ function shadowingDatabase() {
     if (!account) throw new Error("DATABASE_NOT_CONFIGURED");
     app2 = (0, import_app.initializeApp)({ credential: (0, import_app.cert)(JSON.parse(account)), projectId: "nihongo-fd01e" }, name);
   }
-  return (0, import_firestore.getFirestore)(app2);
+  return app2;
+}
+function shadowingDatabase() {
+  return (0, import_firestore.getFirestore)(serviceApp());
+}
+function serviceAuth() {
+  return (0, import_auth.getAuth)(serviceApp());
 }
 async function shadowingOwner(req) {
   const token = req.headers.authorization?.replace(/^Bearer /, "");
@@ -234,7 +240,7 @@ async function writeVideo(ref, title, cues, revision, sentenceVersion) {
     const previous = await tx.get(ref);
     if (revision !== void 0 && (previous.data()?.revision || null) !== revision) throw new Error("REVISION_CONFLICT");
     const chunks = Array.from({ length: Math.ceil(cues.length / 50) }, (_, i) => cues.slice(i * 50, (i + 1) * 50));
-    chunks.forEach((items, i) => tx.set(ref.collection("captions").doc(`${nextRevision}-${i}`), { cues: items }));
+    chunks.forEach((items2, i) => tx.set(ref.collection("captions").doc(`${nextRevision}-${i}`), { cues: items2 }));
     tx.set(ref, { title, videoId: ref.id, revision: nextRevision, chunkCount: chunks.length, cueCount: cues.length, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), ...sentenceVersion ? { sentenceVersion } : {} });
     if (previous.exists) for (let i = 0; i < (previous.data()?.chunkCount || 0); i++) tx.delete(ref.collection("captions").doc(`${previous.data().revision}-${i}`));
   });
@@ -319,14 +325,14 @@ async function shadowingReadAnalysis(req, res) {
   const videoId = req.query.videoId;
   if (typeof videoId !== "string" || !/^[\w-]{11}$/.test(videoId)) return res.status(400).json({ error: "Video kh\xF4ng h\u1EE3p l\u1EC7." });
   try {
-    const db = shadowingDatabase();
-    const snap = await db.collection("shadowing_videos").doc(videoId).collection("analysis").get();
-    const items = {};
+    const db2 = shadowingDatabase();
+    const snap = await db2.collection("shadowing_videos").doc(videoId).collection("analysis").get();
+    const items2 = {};
     snap.docs.forEach((d) => {
       const value = d.data();
-      if (typeof value.text === "string" && value.analysis) items[value.text] = value.analysis;
+      if (typeof value.text === "string" && value.analysis) items2[value.text] = value.analysis;
     });
-    return res.json({ items, count: snap.size });
+    return res.json({ items: items2, count: snap.size });
   } catch {
     return res.status(503).json({ error: "Ch\u01B0a \u0111\u1ECDc \u0111\u01B0\u1EE3c d\u1EEF li\u1EC7u ph\xE2n t\xEDch." });
   }
@@ -93689,7 +93695,7 @@ async function ensureContent(kind) {
     }
     if (chunk.length) chunks.push(chunk);
     const batch = firebaseDb().batch();
-    chunks.forEach((items, i) => batch.set(base.collection("chunks").doc(String(i)), { items: clean(items) }));
+    chunks.forEach((items2, i) => batch.set(base.collection("chunks").doc(String(i)), { items: clean(items2) }));
     batch.set(base, { version, count: values.length, createdAt: (/* @__PURE__ */ new Date()).toISOString() });
     await batch.commit();
   })().catch((e) => {
@@ -93764,14 +93770,192 @@ var init_firebaseStore = __esm({
   }
 });
 
+// src/server/llm.ts
+function userLlmMiddleware(req, _res, next) {
+  const apiKey = String(req.headers["x-llm-key"] || "").trim();
+  if (!apiKey) return next();
+  perRequest.run({ apiKey, model: String(req.headers["x-llm-model"] || "").trim() }, next);
+}
+function getLlmConfig() {
+  const u = perRequest.getStore();
+  if (isGroqKey(u?.apiKey)) return { apiKey: process.env.GEMINI_API_KEY || "", model: "" };
+  return { apiKey: u?.apiKey || process.env.GEMINI_API_KEY || "", model: u?.model || "" };
+}
+function getGeminiClient(apiKey = getLlmConfig().apiKey) {
+  if (!apiKey) throw new Error('Ch\u01B0a c\xF3 Gemini API key. H\xE3y nh\u1EADp key c\u1EE7a b\u1EA1n trong "C\u1EA5u h\xECnh API".');
+  let c = clients.get(apiKey);
+  if (c) {
+    clients.delete(apiKey);
+    clients.set(apiKey, c);
+    return c;
+  }
+  c = new import_genai.GoogleGenAI({ apiKey, httpOptions: { headers: { "User-Agent": "aistudio-build" } } });
+  clients.set(apiKey, c);
+  while (clients.size > MAX_GEMINI_CLIENTS) clients.delete(clients.keys().next().value);
+  return c;
+}
+async function withLlmTimeout(promise, ms) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("AI_PROVIDER_TIMEOUT")), ms);
+      })
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+async function generateGemini(options) {
+  const userKey = options.apiKey || perRequest.getStore()?.apiKey;
+  const userGroqKey = isGroqKey(userKey) ? userKey : "";
+  const userModel = options.model || perRequest.getStore()?.model || "";
+  const groqKey = userGroqKey || process.env.GROQ_API_KEY;
+  if (groqKey && (!userKey || userGroqKey)) {
+    const candidates2 = [.../* @__PURE__ */ new Set([
+      ...userGroqKey && userModel && !userModel.startsWith("gemini") ? [userModel] : [],
+      process.env.GROQ_MODEL || GROQ_PRIMARY_MODEL,
+      GROQ_PRIMARY_MODEL,
+      GROQ_BACKUP_MODEL
+    ])];
+    let groqError;
+    for (const model of candidates2) {
+      try {
+        const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            temperature: 0.1,
+            max_completion_tokens: Math.min(options.config?.maxOutputTokens || 2800, 4e3),
+            // GPT-OSS rejects reasoning_format (Groq 400); include_reasoning is supported.
+            ...model.startsWith("openai/gpt-oss-") ? { reasoning_effort: "low", include_reasoning: false } : {},
+            ...options.config?.responseMimeType === "application/json" ? { response_format: { type: "json_object" } } : {},
+            messages: [
+              ...options.config?.systemInstruction ? [{ role: "system", content: String(options.config.systemInstruction) }] : [],
+              { role: "user", content: typeof options.contents === "string" ? options.contents : JSON.stringify(options.contents) }
+            ]
+          }),
+          signal: AbortSignal.timeout(GROQ_TIMEOUT_MS)
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          const reason = String(data?.error?.message || response.statusText || "Request failed");
+          const err = new Error(`Groq ${response.status}: ${reason.slice(0, 180)}`);
+          err.status = response.status;
+          throw err;
+        }
+        const content = data.choices?.[0]?.message?.content;
+        if (typeof content !== "string" || !content.trim()) throw new Error("Groq returned empty content");
+        return { text: content, provider: "groq", modelUsed: data.model || model };
+      } catch (err) {
+        groqError = err;
+        const status = err?.status || (err?.name === "TimeoutError" ? "timeout" : "connection");
+        console.warn("[LLM] Groq model failed:", model, status);
+        if (status === 401 || status === 429) break;
+      }
+    }
+    if (userGroqKey || !process.env.ANTHROPIC_API_KEY && !process.env.GEMINI_API_KEY) {
+      throw groqError || new Error("GROQ_UNAVAILABLE");
+    }
+  }
+  const claudeKey = process.env.ANTHROPIC_API_KEY || "";
+  if (claudeKey && !userKey) {
+    try {
+      const model = process.env.CLAUDE_MODEL || "claude-sonnet-4-5";
+      const system = String(options.config?.systemInstruction || "");
+      const contents = typeof options.contents === "string" ? options.contents : JSON.stringify(options.contents);
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-api-key": claudeKey, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({
+          model,
+          max_tokens: Math.min(options.config?.maxOutputTokens || 2800, 4e3),
+          ...system ? { system: system + (options.config?.responseMimeType === "application/json" ? "\\nReturn ONLY valid JSON." : "") } : {},
+          messages: [{ role: "user", content: contents }]
+        }),
+        signal: AbortSignal.timeout(12e3)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error("Claude API: " + response.status);
+      const content = (data.content || []).filter((c) => c.type === "text").map((c) => c.text).join("");
+      if (!content.trim()) throw new Error("Claude returned empty content");
+      return { text: content, provider: "anthropic", modelUsed: data.model || model };
+    } catch (err) {
+      console.warn("[LLM] Anthropic fallback failed:", err?.name || "error");
+      if (!process.env.GEMINI_API_KEY) throw err;
+    }
+  }
+  const client = getGeminiClient(options.apiKey);
+  const primary = getLlmConfig().model || options.model || DEFAULT_GEMINI_MODEL;
+  const candidates = [.../* @__PURE__ */ new Set([primary, "gemini-3.6-flash"])].slice(0, 2);
+  let lastError2;
+  for (const model of candidates) {
+    try {
+      const response = await withLlmTimeout(
+        client.models.generateContent({
+          contents: options.contents,
+          config: {
+            ...options.config,
+            httpOptions: { ...options.config?.httpOptions || {}, timeout: GEMINI_TIMEOUT_MS }
+          },
+          model
+        }),
+        GEMINI_TIMEOUT_MS
+      );
+      if (!response?.text) throw new Error("Gemini returned empty content");
+      return { text: response.text, provider: "gemini", modelUsed: response.modelVersion || model };
+    } catch (err) {
+      lastError2 = err;
+      console.warn("[LLM] Gemini candidate failed:", model, err?.status || err?.name || "error");
+    }
+  }
+  throw lastError2 || new Error("ALL_AI_PROVIDERS_FAILED");
+}
+async function callLLMWithInfo(options) {
+  const res = await generateGemini({
+    contents: options.prompt,
+    apiKey: options.override?.apiKey,
+    model: options.override?.model,
+    config: { systemInstruction: options.systemInstruction, maxOutputTokens: options.maxTokens, ...options.json ? { responseMimeType: "application/json" } : {} }
+  });
+  const text2 = (res.text || "").trim();
+  if (!text2) throw new Error("AI tr\u1EA3 v\u1EC1 n\u1ED9i dung r\u1ED7ng");
+  return {
+    text: text2,
+    provider: res.provider || "gemini",
+    modelUsed: res.modelUsed || res.modelVersion || getLlmConfig().model || DEFAULT_GEMINI_MODEL
+  };
+}
+async function callLLM(options) {
+  return (await callLLMWithInfo(options)).text;
+}
+var import_node_async_hooks2, import_genai, DEFAULT_GEMINI_MODEL, perRequest, isGroqKey, clients, MAX_GEMINI_CLIENTS, GROQ_PRIMARY_MODEL, GROQ_BACKUP_MODEL, GROQ_TIMEOUT_MS, GEMINI_TIMEOUT_MS;
+var init_llm = __esm({
+  "src/server/llm.ts"() {
+    import_node_async_hooks2 = require("node:async_hooks");
+    import_genai = require("@google/genai");
+    DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+    perRequest = new import_node_async_hooks2.AsyncLocalStorage();
+    isGroqKey = (k) => !!k && k.startsWith("gsk_");
+    clients = /* @__PURE__ */ new Map();
+    MAX_GEMINI_CLIENTS = 32;
+    GROQ_PRIMARY_MODEL = "openai/gpt-oss-120b";
+    GROQ_BACKUP_MODEL = "openai/gpt-oss-20b";
+    GROQ_TIMEOUT_MS = 9e3;
+    GEMINI_TIMEOUT_MS = 9e3;
+  }
+});
+
 // src/utils/streak.ts
 function computeStreak(studyDays, today = vnDate()) {
   const days = new Set(Array.isArray(studyDays) ? studyDays.filter((d) => typeof d === "string") : []);
-  let day = days.has(today) ? today : addDays(today, -1);
+  let day2 = days.has(today) ? today : addDays(today, -1);
   let n = 0;
-  while (days.has(day)) {
+  while (days.has(day2)) {
     n++;
-    day = addDays(day, -1);
+    day2 = addDays(day2, -1);
   }
   return n;
 }
@@ -93779,8 +93963,8 @@ var vnDate, addDays;
 var init_streak = __esm({
   "src/utils/streak.ts"() {
     vnDate = (d = /* @__PURE__ */ new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(d);
-    addDays = (day, n) => {
-      const t = /* @__PURE__ */ new Date(`${day}T00:00:00Z`);
+    addDays = (day2, n) => {
+      const t = /* @__PURE__ */ new Date(`${day2}T00:00:00Z`);
       t.setUTCDate(t.getUTCDate() + n);
       return t.toISOString().slice(0, 10);
     };
@@ -93855,7 +94039,7 @@ function vipActive(u, now = /* @__PURE__ */ new Date()) {
   return !u.vipUntil || new Date(u.vipUntil).getTime() > now.getTime();
 }
 function extendVip(u, days, now = /* @__PURE__ */ new Date()) {
-  if (days === "lifetime" || u.vipUntil === LIFETIME) return LIFETIME;
+  if (days === "lifetime" || u.vipUntil === LIFETIME || isLifetimeVip(u)) return LIFETIME;
   const current = u.isVip && u.vipUntil ? new Date(u.vipUntil).getTime() : NaN;
   const base = Number.isFinite(current) && current > now.getTime() ? current : now.getTime();
   return new Date(base + days * DAY).toISOString();
@@ -93871,12 +94055,12 @@ function salePlan(plan, sale, now = /* @__PURE__ */ new Date()) {
 }
 function settleVipTopup(u, creditYen, plan, rate, now = /* @__PURE__ */ new Date()) {
   const coins = (Number(u.coins) || 0) + creditYen;
-  if (u.isVip && u.vipUntil === LIFETIME) return { coins, charge: null };
+  if (isLifetimeVip(u)) return { coins, charge: null };
   const charge = chargeForPlan(coins, plan, rate);
   if (charge === null) return { coins, charge: null };
   return { coins: coins - charge, charge, vipUntil: extendVip(u, plan.days, now) };
 }
-var VIP_PLANS, FREE_AI_PER_DAY, LIFETIME, TOPUP_MIN_VND, TOPUP_MAX_VND, PRICE_TOLERANCE, DAY, hasVipAccess, yenFromVnd, planPriceYen, daysLeft, activeSale, saleUntilText, YEN_PACKS, findYenPack, yenPackPriceVnd, validVipAmount;
+var VIP_PLANS, FREE_AI_PER_DAY, LIFETIME, TOPUP_MIN_VND, TOPUP_MAX_VND, PRICE_TOLERANCE, DAY, isLifetimeVip, hasVipAccess, yenFromVnd, planPriceYen, daysLeft, activeSale, saleUntilText, YEN_PACKS, findYenPack, yenPackPriceVnd, validVipAmount;
 var init_vip = __esm({
   "src/data/vip.ts"() {
     VIP_PLANS = [
@@ -93891,8 +94075,9 @@ var init_vip = __esm({
     TOPUP_MAX_VND = 1e7;
     PRICE_TOLERANCE = 0.03;
     DAY = 864e5;
+    isLifetimeVip = (u) => !!u?.isVip && (!u.vipUntil || u.vipUntil === LIFETIME);
     hasVipAccess = (u, now = /* @__PURE__ */ new Date()) => u?.role === "admin" || vipActive(u, now);
-    yenFromVnd = (vnd3, rate) => Math.round(vnd3 / rate);
+    yenFromVnd = (vnd5, rate) => Math.round(vnd5 / rate);
     planPriceYen = (plan, rate) => yenFromVnd(plan.priceVnd, rate);
     daysLeft = (untilIso, now = /* @__PURE__ */ new Date()) => Math.ceil((new Date(untilIso).getTime() - now.getTime()) / DAY);
     activeSale = (s, now = /* @__PURE__ */ new Date()) => s && Number.isInteger(s.percent) && s.percent > 0 && s.percent < 100 && new Date(s.until).getTime() > now.getTime() ? s : null;
@@ -94131,8 +94316,8 @@ function newRoadmapDay(before, after) {
   const ends = new Set([0, 1, 2, 3, 4, 5].map((i) => Math.floor((i + 1) * after.durationDays / 6)));
   return { checkpoint: fresh.some((d) => ends.has(d)) };
 }
-function weekKey(day) {
-  const t = /* @__PURE__ */ new Date(`${day}T00:00:00Z`);
+function weekKey(day2) {
+  const t = /* @__PURE__ */ new Date(`${day2}T00:00:00Z`);
   const dow = (t.getUTCDay() + 6) % 7;
   t.setUTCDate(t.getUTCDate() - dow + 3);
   const year = t.getUTCFullYear();
@@ -94167,9 +94352,9 @@ var init_progressGuard = __esm({
       }
     };
     LEGACY_YEN_TO_POINTS = 5;
-    monthKey = (day) => day.slice(0, 7);
-    previousWeekKey = (day) => weekKey(addDays(day, -7));
-    previousMonthKey = (day) => monthKey(addDays(`${monthKey(day)}-01`, -1));
+    monthKey = (day2) => day2.slice(0, 7);
+    previousWeekKey = (day2) => weekKey(addDays(day2, -7));
+    previousMonthKey = (day2) => monthKey(addDays(`${monthKey(day2)}-01`, -1));
   }
 });
 
@@ -94243,6 +94428,9 @@ async function getOrCreateUser(uid, email, emailVerified = false) {
   if (current && !current.walletV2) Object.assign(current, await migrateUserWallet(uid).catch(() => ({})));
   if (current && !current.expMerged) Object.assign(current, await mergeUserExp(uid).catch(() => ({})));
   if (current && !(isBootstrapAdmin(normalized, emailVerified) && current.role !== "admin")) return current;
+  if (!current && (await deletedUsers().doc(uid).get()).exists) throw new Error("ACCOUNT_DELETED");
+  const base = normalizeUsername(normalized.split("@")[0]);
+  const taken = !current && await isUsernameTaken(base, uid);
   return firebaseDb().runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
     const existing = snapshot.data();
@@ -94256,7 +94444,7 @@ async function getOrCreateUser(uid, email, emailVerified = false) {
     const today = vnDate();
     const memberCode = await freeMemberCode(tx);
     tx.set(memberCodes().doc(memberCode), { uid });
-    const value = { id: uid, uid, memberCode, email: normalized, username: normalized.split("@")[0].replace(/[^a-z0-9_]/g, ""), name: normalized.split("@")[0] || "H\u1ECDc vi\xEAn JLPT", avatar: "", targetLevel: "N4", xp: 0, streak: 0, coins: 0, walletV2: true, expMerged: true, lastActiveDate: today, studyDays: JSON.stringify([today]), completedLessons: "[]", vocabStatus: "{}", grammarStatus: "{}", kanjiStatus: "{}", dailyTestResults: "[]", role: isBootstrapAdmin(normalized, emailVerified) ? "admin" : "user", isVip: false, createdAt: (/* @__PURE__ */ new Date()).toISOString(), profileMigrationVersion: 0 };
+    const value = { id: uid, uid, memberCode, email: normalized, username: taken ? `${base.slice(0, 27)}_${memberCode.slice(-4)}` : base, name: normalized.split("@")[0] || "H\u1ECDc vi\xEAn JLPT", avatar: "", targetLevel: "N4", xp: 0, streak: 0, coins: 0, walletV2: true, expMerged: true, lastActiveDate: today, studyDays: JSON.stringify([today]), completedLessons: "[]", vocabStatus: "{}", grammarStatus: "{}", kanjiStatus: "{}", dailyTestResults: "[]", role: isBootstrapAdmin(normalized, emailVerified) ? "admin" : "user", isVip: false, createdAt: (/* @__PURE__ */ new Date()).toISOString(), profileMigrationVersion: 0 };
     tx.create(ref, value);
     return value;
   });
@@ -94308,16 +94496,34 @@ async function mergeUserExp(uid) {
     return { ...u, ...patch };
   });
 }
-async function getAllUsers() {
-  const users11 = (await collection().get()).docs.map((d) => d.data());
-  for (const u of users11) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
-  return users11;
+function adminUserRow(u) {
+  const row = { ...u };
+  for (const key of COUNT_FIELDS) {
+    let v = u[key];
+    try {
+      if (typeof v === "string") v = JSON.parse(v);
+    } catch {
+      v = null;
+    }
+    row[key] = Array(v && typeof v === "object" ? Object.keys(v).length : 0).fill(0);
+  }
+  if (typeof u.avatar === "string" && u.avatar.startsWith("data:") && u.avatar.length > MAX_LIST_AVATAR) row.avatar = `/api/leaderboard/avatar/${encodeURIComponent(u.uid)}`;
+  return row;
 }
-async function deleteUserByUid(uid) {
+async function getAllUsers() {
+  const users12 = (await collection().select(...ADMIN_FIELDS, ...COUNT_FIELDS).get()).docs.map((d) => adminUserRow(d.data()));
+  for (const u of users12) if (!u.memberCode && u.uid) u.memberCode = await ensureMemberCode(u.uid).catch(() => void 0);
+  return users12;
+}
+async function deleteUserByUid(uid, blockReturn = false) {
   const ref = collection().doc(uid);
   const previous = (await ref.get()).data();
+  if (blockReturn) await deletedUsers().doc(uid).set({ at: (/* @__PURE__ */ new Date()).toISOString() });
+  for (const name of PERSONAL_COLLECTIONS) await firebaseDb().recursiveDelete(firebaseDb().collection(name).doc(uid));
   await firebaseDb().recursiveDelete(ref);
   if (previous?.memberCode) await memberCodes().doc(previous.memberCode).delete().catch(() => {
+  });
+  if (previous?.refCode) await firebaseDb().collection("ref_codes").doc(previous.refCode).delete().catch(() => {
   });
   return previous ? [previous] : [];
 }
@@ -94400,7 +94606,7 @@ async function importBrowserProfile(uid, fields) {
     return merged;
   });
 }
-var import_crypto, ADMIN_EMAILS, collection, MAX_NAME_LENGTH, normalizeUsername, jsonFields, newMemberCode, memberCodes, IMPORT_MAX_XP, IMPORT_MAX_DAYS;
+var import_crypto, ADMIN_EMAILS, collection, MAX_NAME_LENGTH, normalizeUsername, jsonFields, newMemberCode, memberCodes, deletedUsers, ADMIN_FIELDS, COUNT_FIELDS, MAX_LIST_AVATAR, PERSONAL_COLLECTIONS, IMPORT_MAX_XP, IMPORT_MAX_DAYS;
 var init_users = __esm({
   "src/db/users.ts"() {
     init_firebaseStore();
@@ -94417,6 +94623,11 @@ var init_users = __esm({
     jsonFields = ["studyDays", "completedLessons", "vocabStatus", "grammarStatus", "kanjiStatus", "dailyTestResults", "lastPosition", "notificationSettings", "myWords", "sentenceSrs"];
     newMemberCode = () => String((0, import_crypto.randomInt)(1, 10)) + String((0, import_crypto.randomInt)(0, 1e11)).padStart(11, "0");
     memberCodes = () => firebaseDb().collection("member_codes");
+    deletedUsers = () => firebaseDb().collection("deleted_users");
+    ADMIN_FIELDS = ["uid", "memberCode", "name", "email", "username", "avatar", "role", "isVip", "vipUntil", "coins", "xp", "streak", "targetLevel", "createdAt", "lastLoginAt", "lastLoginDevice", "lastSeenAt", "lastActiveDate"];
+    COUNT_FIELDS = ["vocabStatus", "kanjiStatus", "grammarStatus", "studyDays", "completedLessons"];
+    MAX_LIST_AVATAR = 3e4;
+    PERSONAL_COLLECTIONS = ["learning_profiles", "shadowing_users", "support_chats", "user_notifications", "user_alerts", "announcement_reactions"];
     IMPORT_MAX_XP = 2e4;
     IMPORT_MAX_DAYS = 60;
   }
@@ -94439,7 +94650,7 @@ var init_auth = __esm({
     requireAuth = async (req, res, next) => {
       const authHeader = req.headers.authorization;
       if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        return res.status(401).json({ error: "Unauthorized: Missing token" });
+        return res.status(401).json({ error: "B\u1EA1n c\u1EA7n \u0111\u0103ng nh\u1EADp \u0111\u1EC3 d\xF9ng m\u1EE5c n\xE0y." });
       }
       try {
         if (!adminAuth) {
@@ -94447,7 +94658,7 @@ var init_auth = __esm({
           return res.status(503).json({ error: "Authentication service unavailable" });
         }
         const decodedToken = await verifiedToken(req);
-        if (!decodedToken) return res.status(401).json({ error: "Unauthorized: Invalid token" });
+        if (!decodedToken) return res.status(401).json({ error: "Phi\xEAn \u0111\u0103ng nh\u1EADp \u0111\xE3 h\u1EBFt h\u1EA1n. H\xE3y \u0111\u0103ng nh\u1EADp l\u1EA1i." });
         req.user = decodedToken;
         try {
           const userFromDb = await getOrCreateUser(
@@ -94460,13 +94671,14 @@ var init_auth = __esm({
             role: userFromDb.role === "admin" ? "admin" : "user"
           };
         } catch (dbErr) {
+          if (dbErr?.message === "ACCOUNT_DELETED") return res.status(401).json({ error: "T\xE0i kho\u1EA3n n\xE0y \u0111\xE3 b\u1ECB xo\xE1." });
           console.error("Firebase profile unavailable:", dbErr);
           return res.status(503).json({ error: "Kh\xF4ng k\u1EBFt n\u1ED1i \u0111\u01B0\u1EE3c Firebase. D\u1EEF li\u1EC7u ch\u01B0a \u0111\u01B0\u1EE3c \u0111\u1ED3ng b\u1ED9." });
         }
         next();
       } catch (error) {
         console.error("Error verifying Firebase ID token:", error);
-        return res.status(401).json({ error: "Unauthorized: Invalid token" });
+        return res.status(401).json({ error: "Phi\xEAn \u0111\u0103ng nh\u1EADp \u0111\xE3 h\u1EBFt h\u1EA1n. H\xE3y \u0111\u0103ng nh\u1EADp l\u1EA1i." });
       }
     };
     requireAdmin = async (req, res, next) => {
@@ -94674,10 +94886,18 @@ function tooFast(key, max, now = Date.now(), windowMs = 6e4) {
   }
   return ++b.count > max;
 }
-var buckets;
+var buckets, clientIp, limited;
 var init_rateLimit = __esm({
   "src/server/rateLimit.ts"() {
     buckets = /* @__PURE__ */ new Map();
+    clientIp = (req) => String(req.headers["x-real-ip"] || req.socket?.remoteAddress || "unknown");
+    limited = (max, scope, handler) => (req, res) => {
+      if (tooFast(`${scope}:${clientIp(req)}`, max)) {
+        res.setHeader("Retry-After", "60");
+        return res.status(429).json({ error: "B\u1EA1n thao t\xE1c qu\xE1 nhanh. Vui l\xF2ng th\u1EED l\u1EA1i sau \xEDt ph\xFAt." });
+      }
+      return handler(req, res);
+    };
   }
 });
 
@@ -94694,6 +94914,10 @@ function transporter() {
       secure: port === 465,
       pool: true,
       maxConnections: 3,
+      // Mặc định nodemailer chờ tới 2–10 phút: máy chủ mail treo thì /api/user/sync, đăng nhập, duyệt nạp tiền treo theo.
+      connectionTimeout: 8e3,
+      greetingTimeout: 8e3,
+      socketTimeout: 15e3,
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
     });
   }
@@ -94712,7 +94936,7 @@ async function sendMailResult(to, mail, unsubscribeUid) {
       subject: mail.subject,
       html: mail.html,
       text: mail.text,
-      ...unsubscribeUid && { headers: { "List-Unsubscribe": `<${unsubscribeUrl(unsubscribeUid)}>` } }
+      ...unsubscribeUid && { headers: { "List-Unsubscribe": `<${unsubscribeUrl(unsubscribeUid)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }
     });
     return { ok: true };
   } catch (e) {
@@ -94959,6 +95183,11 @@ You haven't studied a single word today. There's still time. **5 minutes**, noth
 If this was you, you're all set. If not, use "Forgot password" to recover your account and reply to this email to let us know.` },
         ja: { subject: "PokoNihongo\u306E\u30D1\u30B9\u30EF\u30FC\u30C9\u304C\u5909\u66F4\u3055\u308C\u307E\u3057\u305F", title: "\u30D1\u30B9\u30EF\u30FC\u30C9\u304C\u5909\u66F4\u3055\u308C\u307E\u3057\u305F", cta: "\u8A2D\u5B9A\u3092\u958B\u304F", body: "{user}\u3055\u3093\u3001PokoNihongo\u306E\u30D1\u30B9\u30EF\u30FC\u30C9\u304C**{time}**\u306B\u5909\u66F4\u3055\u308C\u307E\u3057\u305F\u3002\n\n\u3054\u672C\u4EBA\u306E\u64CD\u4F5C\u3067\u3042\u308C\u3070\u554F\u984C\u3042\u308A\u307E\u305B\u3093\u3002\u5FC3\u5F53\u305F\u308A\u304C\u306A\u3044\u5834\u5408\u306F\u300C\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u5FD8\u308C\u305F\u300D\u304B\u3089\u30A2\u30AB\u30A6\u30F3\u30C8\u3092\u5FA9\u65E7\u3057\u3001\u3053\u306E\u30E1\u30FC\u30EB\u306B\u8FD4\u4FE1\u3057\u3066\u304A\u77E5\u3089\u305B\u304F\u3060\u3055\u3044\u3002" }
       } },
+      account_changed: { label: "Admin \u0111\u1ED5i th\xF4ng tin t\xE0i kho\u1EA3n", group: "T\xE0i kho\u1EA3n", path: "/", vars: [...COMMON, "change", "details", "time"], text: {
+        vi: { subject: "Y\xEAu c\u1EA7u \u0111\u1ED5i {change} PokoNihongo c\u1EE7a b\u1EA1n \u0111\xE3 th\xE0nh c\xF4ng", title: "\u0110\u1ED5i {change} th\xE0nh c\xF4ng", cta: "M\u1EDF PokoNihongo", body: "Ch\xE0o {user}, y\xEAu c\u1EA7u \u0111\u1ED5i **{change}** cho t\xE0i kho\u1EA3n PokoNihongo c\u1EE7a b\u1EA1n \u0111\xE3 \u0111\u01B0\u1EE3c th\u1EF1c hi\u1EC7n th\xE0nh c\xF4ng:\n\n{details}\n\nN\u1EBFu b\u1EA1n \u0111\xE3 y\xEAu c\u1EA7u thay \u0111\u1ED5i n\xE0y, b\u1EA1n kh\xF4ng c\u1EA7n l\xE0m g\xEC th\xEAm.\n\n**N\u1EBFu kh\xF4ng ph\u1EA3i b\u1EA1n, h\xE3y li\xEAn h\u1EC7 admin ngay** b\u1EB1ng c\xE1ch tr\u1EA3 l\u1EDDi mail n\xE0y \u0111\u1EC3 \u0111\u01B0\u1EE3c h\u1ED7 tr\u1EE3 l\u1EA5y l\u1EA1i t\xE0i kho\u1EA3n." },
+        en: { subject: "Your PokoNihongo {change} change was successful", title: "Your {change} was changed", cta: "Open PokoNihongo", body: "Hi {user}, the request to change the **{change}** of your PokoNihongo account was completed:\n\n{details}\n\nIf you asked for this, there is nothing else to do.\n\n**If this wasn't you, contact the admin right away** by replying to this email and we'll help you recover your account." },
+        ja: { subject: "PokoNihongo\u306E{change}\u5909\u66F4\u304C\u5B8C\u4E86\u3057\u307E\u3057\u305F", title: "{change}\u306E\u5909\u66F4\u304C\u5B8C\u4E86\u3057\u307E\u3057\u305F", cta: "PokoNihongo\u3092\u958B\u304F", body: "{user}\u3055\u3093\u3001PokoNihongo\u30A2\u30AB\u30A6\u30F3\u30C8\u306E**{change}**\u306E\u5909\u66F4\u30EA\u30AF\u30A8\u30B9\u30C8\u304C\u5B8C\u4E86\u3057\u307E\u3057\u305F\u3002\n\n{details}\n\n\u3054\u672C\u4EBA\u306E\u30EA\u30AF\u30A8\u30B9\u30C8\u3067\u3042\u308C\u3070\u3001\u4F55\u3082\u3059\u308B\u5FC5\u8981\u306F\u3042\u308A\u307E\u305B\u3093\u3002\n\n**\u5FC3\u5F53\u305F\u308A\u304C\u306A\u3044\u5834\u5408\u306F\u3001\u3059\u3050\u306B\u7BA1\u7406\u8005\u3078\u3054\u9023\u7D61\u304F\u3060\u3055\u3044\u3002**\u3053\u306E\u30E1\u30FC\u30EB\u306B\u8FD4\u4FE1\u3057\u3066\u3044\u305F\u3060\u3051\u308C\u3070\u3001\u30A2\u30AB\u30A6\u30F3\u30C8\u306E\u5FA9\u65E7\u3092\u304A\u624B\u4F1D\u3044\u3057\u307E\u3059\u3002" }
+      } },
       promo: { label: "Khuy\u1EBFn m\xE3i (admin g\u1EEDi)", group: "Khuy\u1EBFn m\xE3i", path: "/nang-cap", vars: [...COMMON, "subject", "content", "balance"], text: {
         vi: { subject: "{subject}", title: "{subject}", cta: "Xem \u01B0u \u0111\xE3i", body: "Ch\xE0o {user},\n\n{content}" },
         en: { subject: "{subject}", title: "{subject}", cta: "See the offer", body: "Hi {user},\n\n{content}" },
@@ -95046,6 +95275,7 @@ Still planning to "buy next month"? Next month won't have this price. Wallet bal
       weekly: "reading",
       login: "eh",
       password: "question",
+      account_changed: "question",
       promo: "fish",
       vip_sale: "yatta",
       sale_start: "yatta",
@@ -95061,7 +95291,7 @@ Still planning to "buy next month"? Next month won't have this price. Wallet bal
       announcement: "hero"
     };
     for (const k of MAIL_KEYS) MAIL_DEFS[k].pose = POSE[k] ?? POSE[k.split("_")[0]];
-    SEND_NOW_KEYS = MAIL_KEYS.filter((k) => !["login", "password", "topup", "topup_rejected", "vip_activated", "promo", "gift", "announcement"].includes(k));
+    SEND_NOW_KEYS = MAIL_KEYS.filter((k) => !["login", "password", "account_changed", "topup", "topup_rejected", "vip_activated", "promo", "gift", "announcement"].includes(k));
     defaultTemplate = (key) => ({ langs: ["vi"], mode: "text", text: MAIL_DEFS[key].text, enabled: true });
     OPT_OUT_KEYS = [...Object.keys(MAIL_DEFS).filter((k) => /^(remind|nag)_/.test(k)), "streak", "streak_up", "daily_hello", "skipped", "streak_lost", "absent", "weekly", "winback", "promo", "vip_sale", "sale_start", "sale_ending", "coupon_low", "announcement"];
     esc2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -95231,6 +95461,8 @@ var init_mailTemplateStore = __esm({
       subject: "Gi\u1EA3m 30% g\xF3i VIP n\u0103m",
       button: "Xem ngay",
       content: "Ch\u1EC9 trong tu\u1EA7n n\xE0y, g\xF3i VIP 1 n\u0103m c\xF2n 105.000 \u20AB.\n\nN\xE2ng c\u1EA5p ngay \u0111\u1EC3 h\u1ECDc kh\xF4ng gi\u1EDBi h\u1EA1n!",
+      change: { vi: "email v\xE0 m\u1EADt kh\u1EA9u", en: "email and password", ja: "\u30E1\u30FC\u30EB\u30A2\u30C9\u30EC\u30B9\u3068\u30D1\u30B9\u30EF\u30FC\u30C9" },
+      details: "- Email: mi\u2022\u2022\u2022@gmail.com \u2192 an\u2022\u2022\u2022@gmail.com\n- M\u1EADt kh\u1EA9u: \u0111\xE3 \u0111\u1EB7t m\u1EADt kh\u1EA9u m\u1EDBi",
       gifts: "- \xA5200 v\xE0o v\xED\n- 7 ng\xE0y VIP\n- \u{1F338} Khung Sakura",
       message: "\u{1F48C} L\u1EDDi nh\u1EAFn: Ch\xFAc c\u1EA3 l\u1EDBp n\u0103m m\u1EDBi h\u1ECDc vui!",
       percent: "10",
@@ -95278,7 +95510,7 @@ function splitBoost(total) {
   out.like = n - used;
   return out;
 }
-var REACTIONS, isReaction, MAX_TITLE, MAX_BODY, MAX_COMMENT, POPUP_MAX_AGE_MS, POSES, isPose, TONES, isTone, DEFAULT_ANNOUNCEMENT_SETTINGS, sortAnnouncements, BOOST_SHARE, MAX_BOOST, addCounts;
+var REACTIONS, isReaction, MAX_TITLE, MAX_BODY, MAX_COMMENT, POPUP_MAX_AGE_MS, POSES, isPose, TONES, isTone, DEFAULT_ANNOUNCEMENT_SETTINGS, isLivePromo, rank, sortAnnouncements, BOOST_SHARE, MAX_BOOST, addCounts;
 var init_announcements = __esm({
   "src/data/announcements.ts"() {
     REACTIONS = [
@@ -95300,7 +95532,9 @@ var init_announcements = __esm({
     TONES = { red: { bg: "#e5383b", fg: "#ffffff" }, ink: { bg: "#262a4f", fg: "#ffffff" }, yellow: { bg: "#ffc83d", fg: "#262a4f" }, soft: { bg: "#eef0fa", fg: "#262a4f" } };
     isTone = (v) => typeof v === "string" && v in TONES;
     DEFAULT_ANNOUNCEMENT_SETTINGS = { notifyComments: true, commentsEnabled: true, autoHonor: true };
-    sortAnnouncements = (list) => [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
+    isLivePromo = (a) => a.pinned && !a.auto?.ended && (a.auto?.templateId === "sale" || !!a.auto?.sale || a.kicker === "\u01AFU \u0110\xC3I");
+    rank = (a) => isLivePromo(a) ? 2 : a.pinned ? 1 : 0;
+    sortAnnouncements = (list) => [...list].sort((a, b) => rank(b) - rank(a) || b.createdAt - a.createdAt);
     BOOST_SHARE = [["love", 0.25], ["haha", 0.08], ["care", 0.06], ["wow", 0.04], ["sad", 0.02]];
     MAX_BOOST = 1e5;
     addCounts = (a, b) => {
@@ -95322,8 +95556,8 @@ function cleanGift(raw) {
     gift.vipLifetime = true;
     delete gift.vipDays;
   }
-  const items = Array.isArray(raw?.items) ? [...new Set(raw.items.filter((id) => GIFTABLE_ITEMS.some((i) => i.id === id)))] : [];
-  if (items.length) gift.items = items;
+  const items2 = Array.isArray(raw?.items) ? [...new Set(raw.items.filter((id) => GIFTABLE_ITEMS.some((i) => i.id === id)))] : [];
+  if (items2.length) gift.items = items2;
   if (!Object.keys(gift).length) return { error: "Ch\u1ECDn \xEDt nh\u1EA5t m\u1ED9t m\xF3n qu\xE0." };
   return { gift };
 }
@@ -95351,7 +95585,7 @@ function applyGift(u, g, now = /* @__PURE__ */ new Date()) {
     patch.xp = Math.min(1e7, (Number(u.xp) || 0) + g.exp);
     received.exp = g.exp;
   }
-  const lifetimeAlready = !!u.isVip && u.vipUntil === LIFETIME;
+  const lifetimeAlready = isLifetimeVip(u);
   if ((g.vipLifetime || g.vipDays) && !lifetimeAlready) {
     patch.vipUntil = extendVip(u, g.vipLifetime ? "lifetime" : g.vipDays, now);
     patch.isVip = true;
@@ -95429,15 +95663,15 @@ async function giveOne(job, uid) {
     if (!u) return null;
     if (recSnap.exists) return { user: { ...u, uid }, rec: recSnap.data(), fresh: false };
     const { patch, received } = applyGift(u, job.gift);
-    const at = (/* @__PURE__ */ new Date()).toISOString();
+    const at2 = (/* @__PURE__ */ new Date()).toISOString();
     const update = { ...patch };
     if (job.target === "one" && giftLines(received).length) {
-      const entry = { id: job.id, text: giftText(received), lines: giftLines(received), ...job.message && { message: job.message }, at };
+      const entry = { id: job.id, text: giftText(received), lines: giftLines(received), ...job.message && { message: job.message }, at: at2 };
       update.giftInbox = [...Array.isArray(u.giftInbox) ? u.giftInbox : [], entry].slice(-MAX_INBOX);
     }
     if (Object.keys(update).length) tx.update(ref, update);
-    if (received.yen) tx.set(ledger().doc(), { uid, type: "gift", giftId: job.id, amountYen: received.yen, by: job.by, at });
-    const rec = { at, received, mail: job.email ? null : "off" };
+    if (received.yen) tx.set(ledger().doc(), { uid, type: "gift", giftId: job.id, amountYen: received.yen, by: job.by, at: at2 });
+    const rec = { at: at2, received, mail: job.email ? null : "off" };
     tx.create(recRef, rec);
     return { user: { ...u, ...patch, uid }, rec, fresh: true };
   });
@@ -95817,13 +96051,13 @@ async function getAffiliateSettings() {
 async function readReferrer(tx, u) {
   return u?.referredBy ? tx.get(users2().doc(String(u.referredBy))) : null;
 }
-function creditCommission(tx, referrer, referee, topup, s, at) {
+function creditCommission(tx, referrer, referee, topup, s, at2) {
   const r = referrer?.data();
   if (!r) return 0;
-  const amount = commissionFor(referee, topup.amountVnd, s, new Date(at));
+  const amount = commissionFor(referee, topup.amountVnd, s, new Date(at2));
   if (!amount) return 0;
   tx.update(referrer.ref, { affBalanceVnd: import_firestore4.FieldValue.increment(amount), affEarnedVnd: import_firestore4.FieldValue.increment(amount) });
-  tx.set(affTx().doc(), { uid: r.uid, type: "commission", amountVnd: amount, baseVnd: topup.amountVnd, percent: s.percent, fromUid: referee.uid, fromName: maskName2(referee), topupId: topup.id, purpose: topup.purpose || "yen", at });
+  tx.set(affTx().doc(), { uid: r.uid, type: "commission", amountVnd: amount, baseVnd: topup.amountVnd, percent: s.percent, fromUid: referee.uid, fromName: maskName2(referee), topupId: topup.id, purpose: topup.purpose || "yen", at: at2 });
   return amount;
 }
 async function notifyCommission(referrer, referee, amount, baseVnd) {
@@ -95903,9 +96137,9 @@ function registerAffiliate(app2) {
         if (!me2) return { error: "Kh\xF4ng t\xECm th\u1EA5y t\xE0i kho\u1EA3n." };
         const error = attachError({ ...me2, uid: req.dbUser.uid }, referrer2 ? { uid: referrer2.uid, referredBy: referrer2.referredBy } : null);
         if (error) return { error };
-        const at = (/* @__PURE__ */ new Date()).toISOString();
-        tx.update(uref, { referredBy: referrer2.uid, referredAt: at, referredCode: code });
-        return { me: { ...me2, referredBy: referrer2.uid, referredAt: at }, referrer: referrer2 };
+        const at2 = (/* @__PURE__ */ new Date()).toISOString();
+        tx.update(uref, { referredBy: referrer2.uid, referredAt: at2, referredCode: code });
+        return { me: { ...me2, referredBy: referrer2.uid, referredAt: at2 }, referrer: referrer2 };
       });
       if ("error" in result) return fail2(res, 400, result.error);
       const { me, referrer } = result;
@@ -95919,20 +96153,19 @@ function registerAffiliate(app2) {
     try {
       const s = await getAffiliateSettings();
       const uref = users2().doc(req.dbUser.uid);
-      const pending = await payouts().where("uid", "==", req.dbUser.uid).where("status", "==", "pending").limit(1).get();
-      if (!pending.empty) return fail2(res, 400, "B\u1EA1n \u0111ang c\xF3 m\u1ED9t y\xEAu c\u1EA7u r\xFAt ch\u1EDD x\u1EED l\xFD.");
       const ref = payouts().doc();
       const result = await firebaseDb().runTransaction(async (tx) => {
-        const u = (await tx.get(uref)).data();
+        const [u, pending] = await Promise.all([tx.get(uref).then((d) => d.data()), tx.get(payouts().where("uid", "==", req.dbUser.uid).where("status", "==", "pending").limit(1))]);
         if (!u) return { error: "Kh\xF4ng t\xECm th\u1EA5y t\xE0i kho\u1EA3n." };
+        if (!pending.empty) return { error: "B\u1EA1n \u0111ang c\xF3 m\u1ED9t y\xEAu c\u1EA7u r\xFAt ch\u1EDD x\u1EED l\xFD." };
         const balance = Number(u.affBalanceVnd) || 0;
         const parsed = parseWithdraw(req.body, balance, s);
         if ("error" in parsed) return { error: parsed.error };
-        const at = (/* @__PURE__ */ new Date()).toISOString();
-        const row2 = { id: ref.id, uid: u.uid, email: u.email || "", name: nameOf(u), amountVnd: parsed.amountVnd, ...parsed.bank, status: "pending", createdAt: at };
+        const at2 = (/* @__PURE__ */ new Date()).toISOString();
+        const row2 = { id: ref.id, uid: u.uid, email: u.email || "", name: nameOf(u), amountVnd: parsed.amountVnd, ...parsed.bank, status: "pending", createdAt: at2 };
         tx.set(ref, row2);
         tx.update(uref, { affBalanceVnd: balance - parsed.amountVnd, affBank: parsed.bank });
-        tx.set(affTx().doc(), { uid: u.uid, type: "payout", amountVnd: -parsed.amountVnd, payoutId: ref.id, at });
+        tx.set(affTx().doc(), { uid: u.uid, type: "payout", amountVnd: -parsed.amountVnd, payoutId: ref.id, at: at2 });
         return { row: row2, user: { ...u, affBalanceVnd: balance - parsed.amountVnd } };
       });
       if ("error" in result) return fail2(res, 400, result.error);
@@ -96001,13 +96234,13 @@ async function decidePayout(id, status, by, note, ownerUid) {
     if (p2.status !== "pending") return { error: "Y\xEAu c\u1EA7u n\xE0y \u0111\xE3 \u0111\u01B0\u1EE3c x\u1EED l\xFD." };
     const uref = users2().doc(p2.uid);
     const u2 = (await tx.get(uref)).data();
-    const at = (/* @__PURE__ */ new Date()).toISOString();
-    tx.update(ref, { status, decidedAt: at, decidedBy: by, ...note && { note } });
+    const at2 = (/* @__PURE__ */ new Date()).toISOString();
+    tx.update(ref, { status, decidedAt: at2, decidedBy: by, ...note && { note } });
     if (u2) {
       if (status === "paid") tx.update(uref, { affPaidVnd: import_firestore4.FieldValue.increment(p2.amountVnd) });
       else {
         tx.update(uref, { affBalanceVnd: import_firestore4.FieldValue.increment(p2.amountVnd) });
-        tx.set(affTx().doc(), { uid: p2.uid, type: "refund", amountVnd: p2.amountVnd, payoutId: id, at });
+        tx.set(affTx().doc(), { uid: p2.uid, type: "refund", amountVnd: p2.amountVnd, payoutId: id, at: at2 });
       }
     }
     return { p: p2, u: u2 };
@@ -96087,13 +96320,13 @@ function registerCoupons(app2) {
         const error = couponError(coupon2, { user: u, redeemed });
         if (error) return { error };
         if (coupon2.kind !== "gift") return { error: "\u0110\xE2y l\xE0 m\xE3 gi\u1EA3m gi\xE1: ch\u1ECDn g\xF3i VIP r\u1ED3i nh\u1EADp m\xE3 khi thanh to\xE1n." };
-        const at = (/* @__PURE__ */ new Date()).toISOString();
+        const at2 = (/* @__PURE__ */ new Date()).toISOString();
         const patch = {};
         if (coupon2.giftYen) {
           patch.coins = (Number(u.coins) || 0) + coupon2.giftYen;
-          tx.set(ledger2().doc(), { uid: u.uid, type: "coupon", couponCode: code, amountYen: coupon2.giftYen, at });
+          tx.set(ledger2().doc(), { uid: u.uid, type: "coupon", couponCode: code, amountYen: coupon2.giftYen, at: at2 });
         }
-        if (coupon2.giftVipDays && !(u.isVip && u.vipUntil === LIFETIME)) Object.assign(patch, { isVip: true, vipUntil: extendVip(u, coupon2.giftVipDays), vipNotified: null });
+        if (coupon2.giftVipDays && !isLifetimeVip(u)) Object.assign(patch, { isVip: true, vipUntil: extendVip(u, coupon2.giftVipDays), vipNotified: null });
         if (Object.keys(patch).length) tx.update(uref, patch);
         recordRedemption(tx, code, u, { kind: "gift", giftYen: coupon2.giftYen || 0, giftVipDays: coupon2.giftVipDays || 0 });
         return { coupon: coupon2, user: { ...u, ...patch } };
@@ -96104,7 +96337,7 @@ function registerCoupons(app2) {
         "M\xE3": code,
         "Qu\xE0": describeCoupon(coupon),
         "L\u01B0\u1EE3t \u0111\xE3 d\xF9ng": `${(coupon.used || 0) + 1}${coupon.maxUses != null ? `/${coupon.maxUses}` : ""}`,
-        ...coupon.giftVipDays && { "H\u1EA1n VIP m\u1EDBi": user.vipUntil === LIFETIME ? "tr\u1ECDn \u0111\u1EDDi" : new Date(user.vipUntil).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) }
+        ...coupon.giftVipDays && { "H\u1EA1n VIP m\u1EDBi": isLifetimeVip(user) ? "tr\u1ECDn \u0111\u1EDDi" : new Date(user.vipUntil).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) }
       }, userLines(user));
       res.json({ success: true, text: describeCoupon(coupon), user: { coins: user.coins, isVip: user.isVip, vipUntil: user.vipUntil } });
     } catch {
@@ -96274,10 +96507,10 @@ function wantsPromo(t, u, usedCoupon = false) {
 }
 async function claimRun() {
   return firebaseDb().runTransaction(async (tx) => {
-    const runs = (await tx.get(runsDoc())).data() || {};
-    if (Date.now() - (Number(runs.lease) || 0) < 7e4) return null;
+    const runs2 = (await tx.get(runsDoc())).data() || {};
+    if (Date.now() - (Number(runs2.lease) || 0) < 7e4) return null;
     tx.set(runsDoc(), { lease: Date.now() }, { merge: true });
-    return runs.done || {};
+    return runs2.done || {};
   });
 }
 async function runPromoMail(deadline) {
@@ -96302,11 +96535,11 @@ async function runPromoMail(deadline) {
       const used = t.coupon ? new Set((await redemptions().where("code", "==", t.coupon).get()).docs.map((d) => d.data().uid)) : /* @__PURE__ */ new Set();
       const todo = all.filter((d) => wantsPromo(t, d.data(), used.has(d.id)));
       const batch = new MailBatch();
-      batch.unfinished = await runPool(todo, 5, deadline, async (doc4) => {
-        const u = doc4.data();
+      batch.unfinished = await runPool(todo, 5, deadline, async (doc5) => {
+        const u = doc5.data();
         try {
-          const r = await sendTemplateResult(t.key, { ...u, uid: doc4.id }, { ...t.vars, balance: balanceText(u.coins, rate) }, MAIL_DEFS[t.key].path);
-          if (batch.add(u, t.label, r)) await doc4.ref.update({ [`promoLog.${t.id}`]: (/* @__PURE__ */ new Date()).toISOString() });
+          const r = await sendTemplateResult(t.key, { ...u, uid: doc5.id }, { ...t.vars, balance: balanceText(u.coins, rate) }, MAIL_DEFS[t.key].path);
+          if (batch.add(u, t.label, r)) await doc5.ref.update({ [`promoLog.${t.id}`]: (/* @__PURE__ */ new Date()).toISOString() });
         } catch (e) {
           batch.add(u, t.label, { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
         }
@@ -96331,8 +96564,8 @@ function registerPromoMail(app2) {
   app2.get("/api/admin/promo-mail", requireAuth, requireAdmin, async (_req, res) => {
     settingsCache = null;
     try {
-      const [settings, runs] = await Promise.all([getPromoSettings(), runsDoc().get()]);
-      res.json({ success: true, settings, sent: Object.keys(runs.data()?.done || {}).length });
+      const [settings, runs2] = await Promise.all([getPromoSettings(), runsDoc().get()]);
+      res.json({ success: true, settings, sent: Object.keys(runs2.data()?.done || {}).length });
     } catch {
       res.status(503).json({ success: false, error: "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail khuy\u1EBFn m\xE3i." });
     }
@@ -96377,6 +96610,8 @@ var CHANGELOG;
 var init_changelog = __esm({
   "src/data/changelog.ts"() {
     CHANGELOG = [
+      { date: "2026-12-14", kind: "new", text: "Tr\u1EA3 l\u1EDDi b\xECnh lu\u1EADn \u1EDF b\u1EA3ng tin, c\xF3 chu\xF4ng th\xF4ng b\xE1o khi ai \u0111\xF3 tr\u1EA3 l\u1EDDi b\u1EA1n", path: "/" },
+      { date: "2026-12-14", kind: "new", text: "Trang ch\u1EE7 c\xF3 l\u1EDDi ch\xE0o, c\xE2u \u0111\u1ED1 Poko m\u1ED7i ng\xE0y (tr\u1EA3 l\u1EDDi \u0111\xFAng +10 EXP) v\xE0 c\xE2u n\xF3i hay ti\u1EBFng Nh\u1EADt", path: "/" },
       { date: "2026-12-14", kind: "new", text: "Th\u1EED th\xE1ch: xem ti\u1EBFn \u0111\u1ED9 \u1EDF trang ch\u1EE7, ho\xE0n th\xE0nh nh\u1EADn khung avatar ri\xEAng v\xE0 huy hi\u1EC7u", path: "/" },
       { date: "2026-12-14", kind: "better", text: "Th\u01B0\u1EDFng top b\u1EA3ng x\u1EBFp h\u1EA1ng tu\u1EA7n/th\xE1ng \u0111\u1ED5i th\xE0nh khung avatar ri\xEAng v\xE0 huy hi\u1EC7u (kh\xF4ng c\xF2n c\u1ED9ng EXP hay ng\xE0y VIP)", path: "/xep-hang" },
       { date: "2026-12-14", kind: "new", text: "M\xE0n ch\xFAc m\u1EEBng to\xE0n m\xE0n h\xECnh m\u1ED7i khi b\u1EA1n l\xEAn level m\u1EDBi" },
@@ -96425,7 +96660,7 @@ function nextHoliday(today) {
   const y = Number(today.slice(0, 4));
   const all = [
     ...[y, y + 1].flatMap((yy) => SOLAR.map(([md, name, greet]) => ({ day: `${yy}-${md}`, name, greet }))),
-    ...TET.map((day) => ({ day, name: `T\u1EBFt Nguy\xEAn \u0111\xE1n ${day.slice(0, 4)}`, greet: "\u660E\u3051\u307E\u3057\u3066\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01" }))
+    ...TET.map((day2) => ({ day: day2, name: `T\u1EBFt Nguy\xEAn \u0111\xE1n ${day2.slice(0, 4)}`, greet: "\u660E\u3051\u307E\u3057\u3066\u304A\u3081\u3067\u3068\u3046\u3054\u3056\u3044\u307E\u3059\uFF01" }))
   ].filter((h) => h.day >= today).sort((a, b) => a.day.localeCompare(b.day));
   return all[0];
 }
@@ -96453,10 +96688,10 @@ function dueNow(r, now) {
 }
 function windowEnd(r, start) {
   const end = r.until ?? r.at;
-  let day;
+  let day2;
   if (r.freq === "weekly") {
     const dow = (/* @__PURE__ */ new Date(`${start}T00:00:00Z`)).getUTCDay();
-    day = plus(start, (end - dow + 7) % 7);
+    day2 = plus(start, (end - dow + 7) % 7);
   } else {
     let y = Number(start.slice(0, 4)), m = Number(start.slice(5, 7));
     const sd = Number(start.slice(8, 10));
@@ -96467,9 +96702,9 @@ function windowEnd(r, start) {
         y++;
       }
     }
-    day = `${y}-${String(m).padStart(2, "0")}-${String(monthDay(y, m, end)).padStart(2, "0")}`;
+    day2 = `${y}-${String(m).padStart(2, "0")}-${String(monthDay(y, m, end)).padStart(2, "0")}`;
   }
-  return (/* @__PURE__ */ new Date(`${day}T23:59:59+07:00`)).toISOString();
+  return (/* @__PURE__ */ new Date(`${day2}T23:59:59+07:00`)).toISOString();
 }
 function nextRun(r, now) {
   const base = Math.floor(now.getTime() / 36e5) * 36e5;
@@ -96489,9 +96724,9 @@ function cleanRule(raw, withEnd) {
   if (!freq) return null;
   const max = freq === "weekly" ? 6 : 31, min = freq === "weekly" ? 0 : 1;
   const int = (v, lo, hi) => Number.isInteger(Number(v)) && Number(v) >= lo && Number(v) <= hi ? Number(v) : null;
-  const at = int(raw.at, min, max), hour = int(raw.hour, 0, 23), until = withEnd ? int(raw.until, min, max) : null;
-  if (at === null || hour === null || withEnd && until === null) return null;
-  return { freq, at, hour, ...withEnd && { until } };
+  const at2 = int(raw.at, min, max), hour = int(raw.hour, 0, 23), until = withEnd ? int(raw.until, min, max) : null;
+  if (at2 === null || hour === null || withEnd && until === null) return null;
+  return { freq, at: at2, hour, ...withEnd && { until } };
 }
 function saleFillVars(sale, now = /* @__PURE__ */ new Date()) {
   const s = activeSale(sale, now);
@@ -96512,9 +96747,9 @@ var init_announcementFill = __esm({
     DAY3 = 864e5;
     vnClock = (now) => new Date(now.getTime() + 7 * 36e5);
     ymd = (d) => d.toISOString().slice(0, 10);
-    dm = (day) => `${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}`;
-    dmy = (day) => `${dm(day)}/${day.slice(0, 4)}`;
-    plus = (day, n) => ymd(new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY3));
+    dm = (day2) => `${Number(day2.slice(8, 10))}/${Number(day2.slice(5, 7))}`;
+    dmy = (day2) => `${dm(day2)}/${day2.slice(0, 4)}`;
+    plus = (day2, n) => ymd(new Date(Date.parse(`${day2}T00:00:00Z`) + n * DAY3));
     daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
     WEEKDAYS = ["Ch\u1EE7 nh\u1EADt", "Th\u1EE9 2", "Th\u1EE9 3", "Th\u1EE9 4", "Th\u1EE9 5", "Th\u1EE9 6", "Th\u1EE9 7"];
     SOLAR = [
@@ -96561,8 +96796,8 @@ function maintFillVars(m) {
   return { maint_start: vnHM(m.startsAt), maint_end: sd === ed ? vnHM(m.endsAt) : `${vnHM(m.endsAt)} ng\xE0y ${dm(ed)}`, maint_day: dmy(sd) };
 }
 function vnWhen(iso, now = /* @__PURE__ */ new Date()) {
-  const day = vnDay(iso);
-  return day === vnDay(now.toISOString()) ? vnHM(iso) : `${vnHM(iso)} ng\xE0y ${dm(day)}`;
+  const day2 = vnDay(iso);
+  return day2 === vnDay(now.toISOString()) ? vnHM(iso) : `${vnHM(iso)} ng\xE0y ${dm(day2)}`;
 }
 var MAX_MAINT_HOURS, MAX_MAINT_AHEAD_DAYS, MAX_MAINT_MESSAGE, vnHM, vnDay;
 var init_maintenance = __esm({
@@ -96895,8 +97130,8 @@ async function runAnnouncementSchedules(now = /* @__PURE__ */ new Date()) {
     const label = `${templateName(s.templateId)} \xB7 ${describeRule(s.rule)}`;
     if (s.lastPostId && s.saleUntil && !s.ended && Date.parse(s.saleUntil) <= now.getTime()) {
       try {
-        const ref2 = firebaseDb().collection("announcements").doc(s.lastPostId), doc4 = await ref2.get();
-        if (doc4.exists && !doc4.data()?.auto?.ended) await ref2.update({ pinned: false, popup: false, title: endedTitle(String(doc4.data()?.title || ""), s.templateId), "auto.ended": true, updatedAt: Date.now() });
+        const ref2 = firebaseDb().collection("announcements").doc(s.lastPostId), doc5 = await ref2.get();
+        if (doc5.exists && !doc5.data()?.auto?.ended) await ref2.update({ pinned: false, popup: false, title: endedTitle(String(doc5.data()?.title || ""), s.templateId), "auto.ended": true, updatedAt: Date.now() });
         await schedules().doc(s.id).update({ ended: true });
         dropAnnouncementCache();
         out[s.id] = "h\u1EBFt \u0111\u1EE3t: \u0111\xE3 b\u1ECF ghim";
@@ -97046,6 +97281,736 @@ var init_announcementSchedules = __esm({
   }
 });
 
+// src/data/kanjiDictionary.ts
+var KANJI_DICTIONARY;
+var init_kanjiDictionary = __esm({
+  "src/data/kanjiDictionary.ts"() {
+    KANJI_DICTIONARY = {
+      // === N5 KANJI (BASIC & COMMON) ===
+      "\u4E00": { kanji: "\u4E00", han_viet: "NH\u1EA4T", onyomi: "\u30A4\u30C1, \u30A4\u30C4", kunyomi: "\u3072\u3068, \u3072\u3068.\u3064", meaning: "M\u1ED9t, s\u1ED1 m\u1ED9t", radical: "\u4E00 (Nh\u1EA5t)", strokes: 1, level: "N5", mnemonic: "M\u1ED9t n\xE9t ngang \u0111\u01A1n gi\u1EA3n bi\u1EC3u th\u1ECB con s\u1ED1 1." },
+      "\u4E8C": { kanji: "\u4E8C", han_viet: "NH\u1ECA", onyomi: "\u30CB, \u30B8", kunyomi: "\u3075\u305F, \u3075\u305F.\u3064", meaning: "Hai, s\u1ED1 hai", radical: "\u4E8C (Nh\u1ECB)", strokes: 2, level: "N5", mnemonic: "Hai n\xE9t ngang song song bi\u1EC3u th\u1ECB con s\u1ED1 2." },
+      "\u4E09": { kanji: "\u4E09", han_viet: "TAM", onyomi: "\u30B5\u30F3, \u30BE\u30A6", kunyomi: "\u307F, \u307F.\u3064, \u307F\u3063.\u3064", meaning: "Ba, s\u1ED1 ba", radical: "\u4E00 (Nh\u1EA5t)", strokes: 3, level: "N5", mnemonic: "Ba n\xE9t ngang x\u1EBFp t\u1EA7ng bi\u1EC3u th\u1ECB con s\u1ED1 3." },
+      "\u56DB": { kanji: "\u56DB", han_viet: "T\u1EE8", onyomi: "\u30B7", kunyomi: "\u3088, \u3088.\u3064, \u3088\u3063.\u3064, \u3088\u3093", meaning: "B\u1ED1n, s\u1ED1 b\u1ED1n", radical: "\u56D7 (Vi)", strokes: 5, level: "N5", mnemonic: "H\xECnh \xF4 c\u1EEDa s\u1ED5 m\u1EDF ra c\xF3 4 g\xF3c nh\xECn." },
+      "\u4E94": { kanji: "\u4E94", han_viet: "NG\u0168", onyomi: "\u30B4", kunyomi: "\u3044\u3064, \u3044\u3064.\u3064", meaning: "N\u0103m, s\u1ED1 n\u0103m", radical: "\u4E8C (Nh\u1ECB)", strokes: 4, level: "N5", mnemonic: "H\xECnh 5 ng\xF3n tay \u0111an xen v\xE0o nhau." },
+      "\u516D": { kanji: "\u516D", han_viet: "L\u1EE4C", onyomi: "\u30ED\u30AF, \u30EA\u30AF", kunyomi: "\u3080, \u3080.\u3064, \u3080\u3063.\u3064, \u3080\u3044", meaning: "S\xE1u, s\u1ED1 s\xE1u", radical: "\u516B (B\xE1t)", strokes: 4, level: "N5", mnemonic: "H\xECnh ng\u01B0\u1EDDi dang tay v\xE0 ch\xE2n l\xE0m t\u01B0 th\u1EBF s\u1ED1 6." },
+      "\u4E03": { kanji: "\u4E03", han_viet: "TH\u1EA4T", onyomi: "\u30B7\u30C1", kunyomi: "\u306A\u306A, \u306A\u306A.\u3064, \u306A\u306E", meaning: "B\u1EA3y, s\u1ED1 b\u1EA3y", radical: "\u4E00 (Nh\u1EA5t)", strokes: 2, level: "N5", mnemonic: "M\u1ED9t n\xE9t c\u1EAFt ngang s\u1ED1 7 l\u1ED9n ng\u01B0\u1EE3c." },
+      "\u516B": { kanji: "\u516B", han_viet: "B\xC1T", onyomi: "\u30CF\u30C1", kunyomi: "\u3084, \u3084.\u3064, \u3084\u3063.\u3064, \u3088\u3046", meaning: "T\xE1m, s\u1ED1 t\xE1m", radical: "\u516B (B\xE1t)", strokes: 2, level: "N5", mnemonic: "H\xECnh d\xE1ng m\u1EDF r\u1ED9ng ra hai b\xEAn t\u1EF1a nh\u01B0 ng\u1ECDn n\xFAi Ph\xFA S\u0129." },
+      "\u4E5D": { kanji: "\u4E5D", han_viet: "C\u1EECU", onyomi: "\u30AD\u30E5\u30A6, \u30AF", kunyomi: "\u3053\u3053\u306E, \u3053\u3053\u306E.\u3064", meaning: "Ch\xEDn, s\u1ED1 ch\xEDn", radical: "\u4E59 (\u1EA4t)", strokes: 2, level: "N5", mnemonic: "C\xE1nh tay g\u1EADp cong t\u1EA1o th\u1EBF bi\u1EC3u th\u1ECB s\u1ED1 9." },
+      "\u5341": { kanji: "\u5341", han_viet: "TH\u1EACP", onyomi: "\u30B8\u30E5\u30A6, \u30B8\u30C3", kunyomi: "\u3068\u304A, \u3068", meaning: "M\u01B0\u1EDDi, s\u1ED1 m\u01B0\u1EDDi", radical: "\u5341 (Th\u1EADp)", strokes: 2, level: "N5", mnemonic: "D\u1EA5u ch\u1EEF th\u1EADp tr\u1ECDn v\u1EB9n bi\u1EC3u th\u1ECB con s\u1ED1 10 th\u1EADp to\xE0n th\u1EADp m\u1EF9." },
+      "\u767E": { kanji: "\u767E", han_viet: "B\xC1CH", onyomi: "\u30D2\u30E3\u30AF, \u30D3\u30E3\u30AF", kunyomi: "\u3082\u3082", meaning: "Tr\u0103m, s\u1ED1 100", radical: "\u767D (B\u1EA1ch)", strokes: 6, level: "N5", mnemonic: "Th\xEAm m\u1ED9t n\xE9t tr\xEAn ch\u1EEF B\u1EA1ch (tr\u1EAFng) t\u1EA1o th\xE0nh B\xE1ch (tr\u0103m)." },
+      "\u5343": { kanji: "\u5343", han_viet: "THI\xCAN", onyomi: "\u30BB\u30F3", kunyomi: "\u3061", meaning: "Ngh\xECn, s\u1ED1 1000", radical: "\u5341 (Th\u1EADp)", strokes: 3, level: "N5", mnemonic: "Ch\u1EEF Th\u1EADp th\xEAm n\xE9t ph\u1EA9y tr\xEAn \u0111\u1EA7u l\xE0 Thi\xEAn (ngh\xECn)." },
+      "\u4E07": { kanji: "\u4E07", han_viet: "V\u1EA0N", onyomi: "\u30DE\u30F3, \u30D0\u30F3", kunyomi: "\u3088\u308D\u305A", meaning: "V\u1EA1n, 10.000", radical: "\u4E00 (Nh\u1EA5t)", strokes: 3, level: "N5", mnemonic: "Con s\u1ED1 10 ngh\xECn v\u1EDBi m\u1ED9t n\xE9t g\u1EADp uy\u1EC3n chuy\u1EC3n." },
+      "\u5186": { kanji: "\u5186", han_viet: "Y\xCAN", onyomi: "\u30A8\u30F3", kunyomi: "\u307E\u308B.\u3044", meaning: "\u0110\u1ED3ng Y\xEAn, h\xECnh tr\xF2n", radical: "\u5182 (Quynh)", strokes: 4, level: "N5", mnemonic: "H\xECnh \u0111\u1ED3ng ti\u1EC1n xu kim lo\u1EA1i tr\xF2n tr\u1ECBa." },
+      "\u65E5": { kanji: "\u65E5", han_viet: "NH\u1EACT", onyomi: "\u30CB\u30C1, \u30B8\u30C4", kunyomi: "\u3072, -\u3073, -\u304B", meaning: "Ng\xE0y, m\u1EB7t tr\u1EDDi, Nh\u1EADt B\u1EA3n", radical: "\u65E5 (Nh\u1EADt)", strokes: 4, level: "N5", mnemonic: "H\xECnh \u1EA3nh v\u1EA7ng m\u1EB7t tr\u1EDDi chi\u1EBFu s\xE1ng gi\u1EEFa b\u1EA7u tr\u1EDDi." },
+      "\u6708": { kanji: "\u6708", han_viet: "NGUY\u1EC6T", onyomi: "\u30B2\u30C4, \u30AC\u30C4", kunyomi: "\u3064\u304D", meaning: "Th\xE1ng, m\u1EB7t tr\u0103ng", radical: "\u6708 (Nguy\u1EC7t)", strokes: 4, level: "N5", mnemonic: "V\u1EA7ng tr\u0103ng khuy\u1EBFt b\xEAn c\u1EA1nh nh\u1EEFng \u0111\xE1m m\xE2y tr\xF4i." },
+      "\u706B": { kanji: "\u706B", han_viet: "H\u1ECEA", onyomi: "\u30AB", kunyomi: "\u3072, -\u3073, \u307B-", meaning: "L\u1EEDa, h\u1ECFa", radical: "\u706B (H\u1ECFa)", strokes: 4, level: "N5", mnemonic: "Ng\u1ECDn l\u1EEDa \u0111ang b\xF9ng ch\xE1y v\u1EDBi nh\u1EEFng tia t\xE0n l\u1EEDa b\u1ED1c l\xEAn." },
+      "\u6C34": { kanji: "\u6C34", han_viet: "TH\u1EE6Y", onyomi: "\u30B9\u30A4", kunyomi: "\u307F\u305A, \u307F\u305A-", meaning: "N\u01B0\u1EDBc, ch\u1EA5t l\u1ECFng", radical: "\u6C34 (Th\u1EE7y)", strokes: 4, level: "N5", mnemonic: "D\xF2ng n\u01B0\u1EDBc u\u1ED1n l\u01B0\u1EE3n ch\u1EA3y qua c\xE1c khe \u0111\xE1." },
+      "\u6728": { kanji: "\u6728", han_viet: "M\u1ED8C", onyomi: "\u30DC\u30AF, \u30E2\u30AF", kunyomi: "\u304D, \u3053-", meaning: "C\xE2y c\u1ED1i, g\u1ED7", radical: "\u6728 (M\u1ED9c)", strokes: 4, level: "N5", mnemonic: "Th\xE2n c\xE2y th\u1EB3ng \u0111\u1EE9ng v\u01B0\u01A1n c\xE0nh v\xE0 c\u1EAFm r\u1EC5 v\xE0o l\xF2ng \u0111\u1EA5t." },
+      "\u91D1": { kanji: "\u91D1", han_viet: "KIM", onyomi: "\u30AD\u30F3, \u30B3\u30F3", kunyomi: "\u304B\u306D, \u304B\u306A-", meaning: "V\xE0ng, ti\u1EC1n b\u1EA1c, kim lo\u1EA1i", radical: "\u91D1 (Kim)", strokes: 8, level: "N5", mnemonic: "M\u1ECF v\xE0ng ch\xF4n d\u01B0\u1EDBi l\xF2ng \u0111\u1EA5t t\u1ECFa \xE1nh s\xE1ng l\u1EA5p l\xE1nh." },
+      "\u571F": { kanji: "\u571F", han_viet: "TH\u1ED4", onyomi: "\u30C9, \u30C8", kunyomi: "\u3064\u3061", meaning: "\u0110\u1EA5t, th\u1ED5 nh\u01B0\u1EE1ng", radical: "\u571F (Th\u1ED5)", strokes: 3, level: "N5", mnemonic: "Ch\u1ED3i non nh\xFA l\xEAn t\u1EEB \u1EE5 \u0111\u1EA5t m\xE0u m\u1EE1." },
+      "\u5C71": { kanji: "\u5C71", han_viet: "S\u01A0N", onyomi: "\u30B5\u30F3, \u30BB\u30F3", kunyomi: "\u3084\u307E", meaning: "N\xFAi non", radical: "\u5C71 (S\u01A1n)", strokes: 3, level: "N5", mnemonic: "Ba ng\u1ECDn n\xFAi nh\u1EA5p nh\xF4 \u0111\u1EE9ng s\u1EEBng s\u1EEFng." },
+      "\u5DDD": { kanji: "\u5DDD", han_viet: "XUY\xCAN", onyomi: "\u30BB\u30F3", kunyomi: "\u304B\u308F", meaning: "S\xF4ng su\u1ED1i", radical: "\u5DDB (Xuy\xEAn)", strokes: 3, level: "N5", mnemonic: "Ba d\xF2ng n\u01B0\u1EDBc ch\u1EA3y song song tr\xEAn con s\xF4ng." },
+      "\u7530": { kanji: "\u7530", han_viet: "\u0110I\u1EC0N", onyomi: "\u30C7\u30F3", kunyomi: "\u305F", meaning: "Ru\u1ED9ng l\xFAa", radical: "\u7530 (\u0110i\u1EC1n)", strokes: 5, level: "N5", mnemonic: "M\u1EA3nh ru\u1ED9ng \u0111\u01B0\u1EE3c chia th\xE0nh 4 \xF4 b\u1EDD bao quanh." },
+      "\u4EBA": { kanji: "\u4EBA", han_viet: "NH\xC2N", onyomi: "\u30B8\u30F3, \u30CB\u30F3", kunyomi: "\u3072\u3068, -\u308A, -\u3068", meaning: "Ng\u01B0\u1EDDi, con ng\u01B0\u1EDDi", radical: "\u4EBA (Nh\xE2n)", strokes: 2, level: "N5", mnemonic: "H\xECnh ng\u01B0\u1EDDi \u0111ang nghi\xEAng m\xECnh b\u01B0\u1EDBc \u0111i ho\u1EB7c t\u1EF1a v\xE0o nhau." },
+      "\u53E3": { kanji: "\u53E3", han_viet: "KH\u1EA8U", onyomi: "\u30B3\u30A6, \u30AF", kunyomi: "\u304F\u3061", meaning: "Mi\u1EC7ng, c\u1EEDa m\u1EDF", radical: "\u53E3 (Kh\u1EA9u)", strokes: 3, level: "N5", mnemonic: "H\xECnh chi\u1EBFc mi\u1EC7ng \u0111ang h\xE1 m\u1EDF n\xF3i c\u01B0\u1EDDi." },
+      "\u76EE": { kanji: "\u76EE", han_viet: "M\u1EE4C", onyomi: "\u30E2\u30AF, \u30DC\u30AF", kunyomi: "\u3081, -\u3081, \u307E-", meaning: "M\u1EAFt, m\u1EE5c l\u1EE5c", radical: "\u76EE (M\u1EE5c)", strokes: 5, level: "N5", mnemonic: "H\xECnh con m\u1EAFt v\u1EDBi con ng\u01B0\u01A1i b\xEAn trong." },
+      "\u8033": { kanji: "\u8033", han_viet: "NH\u0128", onyomi: "\u30B8", kunyomi: "\u307F\u307F", meaning: "Tai, th\xEDnh gi\xE1c", radical: "\u8033 (Nh\u0129)", strokes: 6, level: "N5", mnemonic: "H\xECnh v\xE0nh tai d\xF9ng \u0111\u1EC3 l\u1EAFng nghe \xE2m thanh." },
+      "\u624B": { kanji: "\u624B", han_viet: "TH\u1EE6", onyomi: "\u30B7\u30E5, \u30BA", kunyomi: "\u3066, \u3066-, -\u3066, \u305F-", meaning: "C\xE1i tay", radical: "\u624B (Th\u1EE7)", components: "\u4E09 \u4E85", strokes: 4, level: "N5", phoneticRule: '\xC2m "TH\u1EE6" chuy\u1EC3n th\xE0nh \xE2m On "\u30B7\u30E5" (nh\u01B0 \u624B\u8853: \u30B7\u30E5\u30B8\u30E5\u30C4, \u6B4C\u624B: \u30AB\u30B7\u30E5)', mnemonic: "3 (\u4E09) th\u1EC3 hi\u1EC7n quy\u1EBFt (\u4E85) t\xE2m b\u1EB1ng tay (\u624B)" },
+      "\u8DB3": { kanji: "\u8DB3", han_viet: "T\xDAC", onyomi: "\u30BD\u30AF", kunyomi: "\u3042\u3057, \u305F.\u308A\u308B, \u305F.\u3059", meaning: "Ch\xE2n, \u0111\u1EA7y \u0111\u1EE7", radical: "\u8DB3 (T\xFAc)", strokes: 7, level: "N5", mnemonic: "C\xE1i ch\xE2n \u0111ang b\u01B0\u1EDBc \u0111i v\u1EEFng v\xE0ng." },
+      "\u529B": { kanji: "\u529B", han_viet: "L\u1EF0C", onyomi: "\u30EA\u30E7\u30AF, \u30EA\u30AD", kunyomi: "\u3061\u304B\u3089", meaning: "S\u1EE9c l\u1EF1c, s\u1EE9c m\u1EA1nh", radical: "\u529B (L\u1EF1c)", strokes: 2, level: "N5", mnemonic: "H\xECnh b\u1EAFp tay cu\u1ED3n cu\u1ED9n bi\u1EC3u th\u1ECB s\u1EE9c m\u1EA1nh." },
+      "\u5927": { kanji: "\u5927", han_viet: "\u0110\u1EA0I", onyomi: "\u30C0\u30A4, \u30BF\u30A4", kunyomi: "\u304A\u304A-, \u304A\u304A.\u304D\u3044, \u304A\u304A.\u3044\u306B", meaning: "L\u1EDBn, to l\u1EDBn", radical: "\u5927 (\u0110\u1EA1i)", strokes: 3, level: "N5", mnemonic: "Ng\u01B0\u1EDDi dang r\u1ED9ng hai tay v\xE0 hai ch\xE2n h\u1EBFt c\u1EE1." },
+      "\u5C0F": { kanji: "\u5C0F", han_viet: "TI\u1EC2U", onyomi: "\u30B7\u30E7\u30A6", kunyomi: "\u3061\u3044.\u3055\u3044, \u3053-, \u304A-", meaning: "Nh\u1ECF, b\xE9 nh\u1ECF", radical: "\u5C0F (Ti\u1EC3u)", strokes: 3, level: "N5", mnemonic: "V\u1EADt th\u1EC3 nh\u1ECF b\u1ECB chia nh\u1ECF ra c\xE1c ph\xEDa." },
+      "\u4E2D": { kanji: "\u4E2D", han_viet: "TRUNG", onyomi: "\u30C1\u30E5\u30A6", kunyomi: "\u306A\u304B", meaning: "\u1EDE gi\u1EEFa, trung t\xE2m, trong", radical: "\u4E28 (C\xF4n)", strokes: 4, level: "N5", mnemonic: "M\u1ED9t \u0111\u01B0\u1EDDng t\xEAn xuy\xEAn th\u1EB3ng ch\xEDnh gi\u1EEFa t\u1EA5m bia." },
+      "\u9577": { kanji: "\u9577", han_viet: "TR\u01AF\u1EDCNG, TR\u01AF\u1EDENG", onyomi: "\u30C1\u30E7\u30A6", kunyomi: "\u306A\u304C.\u3044, \u304A\u3055", meaning: "D\xE0i, ng\u01B0\u1EDDi \u0111\u1EE9ng \u0111\u1EA7u", radical: "\u9577 (Tr\u01B0\u1EDDng)", strokes: 8, level: "N5", mnemonic: "C\u1EE5 gi\xE0 t\xF3c d\xE0i l\xE0 ng\u01B0\u1EDDi tr\u01B0\u1EDFng b\u1ED1i \u0111\u1EE9ng \u0111\u1EA7u." },
+      "\u9AD8": { kanji: "\u9AD8", han_viet: "CAO", onyomi: "\u30B3\u30A6", kunyomi: "\u305F\u304B.\u3044, \u305F\u304B, \u305F\u304B.\u307E\u308B", meaning: "Cao, \u0111\u1EAFt \u0111\u1ECF", radical: "\u9AD8 (Cao)", strokes: 10, level: "N5", mnemonic: "T\xF2a l\xE2u \u0111\xE0i nhi\u1EC1u t\u1EA7ng cao ch\u1ECDc tr\u1EDDi." },
+      "\u5B89": { kanji: "\u5B89", han_viet: "AN", onyomi: "\u30A2\u30F3", kunyomi: "\u3084\u3059.\u3044, \u3084\u3059.\u307E\u308B, \u3084\u3059", meaning: "An to\xE0n, b\xECnh an, r\u1EBB", radical: "\u5973 (N\u1EEF)", strokes: 6, level: "N5", mnemonic: "Ng\u01B0\u1EDDi ph\u1EE5 n\u1EEF (\u5973) \u1EDF d\u01B0\u1EDBi m\xE1i nh\xE0 (\u5B80) th\xEC lu\xF4n an t\xE2m, an to\xE0n." },
+      "\u65B0": { kanji: "\u65B0", han_viet: "T\xC2N", onyomi: "\u30B7\u30F3", kunyomi: "\u3042\u305F\u3089.\u3057\u3044, \u3042\u3089.\u305F, \u306B\u3044-", meaning: "M\u1EDBi m\u1EBB, t\u01B0\u01A1i m\u1EDBi", radical: "\u65A4 (C\xE2n)", strokes: 13, level: "N5", mnemonic: "D\xF9ng r\xECu (\u65A4) ch\u1EB7t c\xE2y (\u6728) \u0111\u1EC3 d\u1EF1ng nh\xE0 m\u1EDBi." },
+      "\u53E4": { kanji: "\u53E4", han_viet: "C\u1ED4", onyomi: "\u30B3", kunyomi: "\u3075\u308B.\u3044, \u3075\u308B-", meaning: "C\u1ED5 k\xEDnh, c\u0169 k\u1EF9", radical: "\u53E3 (Kh\u1EA9u)", strokes: 5, level: "N5", mnemonic: "C\xE2u chuy\u1EC7n truy\u1EC1n qua 10 (\u5341) c\xE1i mi\u1EC7ng (\u53E3) tr\u1EDF th\xE0nh chuy\u1EC7n c\u1ED5 x\u01B0a." },
+      "\u767D": { kanji: "\u767D", han_viet: "B\u1EA0CH", onyomi: "\u30CF\u30AF, \u30D3\u30E3\u30AF", kunyomi: "\u3057\u308D, \u3057\u308D.\u3044, \u3057\u3089-", meaning: "M\xE0u tr\u1EAFng, trong s\u1EA1ch", radical: "\u767D (B\u1EA1ch)", strokes: 5, level: "N5", mnemonic: "\xC1nh n\u1EAFng m\u1EB7t tr\u1EDDi ch\xF3i r\u1ECDi t\u1ECFa ra \xE1nh s\xE1ng tr\u1EAFng tinh khi\u1EBFt." },
+      "\u9ED2": { kanji: "\u9ED2", han_viet: "H\u1EAEC", onyomi: "\u30B3\u30AF", kunyomi: "\u304F\u308D, \u304F\u308D.\u305A\u3080, \u304F\u308D.\u3044", meaning: "M\xE0u \u0111en, b\xF3ng t\u1ED1i", radical: "\u9ED2 (H\u1EAFc)", strokes: 11, level: "N5", mnemonic: "\u0110\u1ED1t \u0111\u1EA5t b\u1EB1ng l\u1EEDa (\u706C) t\u1EA1o ra kh\xF3i b\u1EE5i m\xE0u \u0111en mu\u1ED9i." },
+      "\u8D64": { kanji: "\u8D64", han_viet: "X\xCDCH", onyomi: "\u30BB\u30AD, \u30B7\u30E3\u30AF", kunyomi: "\u3042\u304B, \u3042\u304B.\u3044, \u3042\u304B.\u3089\u3080", meaning: "M\xE0u \u0111\u1ECF", radical: "\u8D64 (X\xEDch)", strokes: 7, level: "N5", mnemonic: "\u0110\u1EA5t (\u571F) nung qua ng\u1ECDn l\u1EEDa (\u706C) bi\u1EBFn th\xE0nh m\xE0u \u0111\u1ECF r\u1EF1c." },
+      "\u9752": { kanji: "\u9752", han_viet: "THANH", onyomi: "\u30BB\u30A4, \u30B7\u30E7\u30A6", kunyomi: "\u3042\u304A, \u3042\u304A.\u3044", meaning: "M\xE0u xanh da tr\u1EDDi, thanh xu\xE2n", radical: "\u9752 (Thanh)", strokes: 8, level: "N5", mnemonic: "C\u1ECF c\xE2y xanh t\u01B0\u01A1i soi b\xF3ng b\xEAn gi\u1EBFng n\u01B0\u1EDBc trong v\u1EAFt." },
+      "\u4E0A": { kanji: "\u4E0A", han_viet: "TH\u01AF\u1EE2NG", onyomi: "\u30B8\u30E7\u30A6, \u30B7\u30E7\u30A6", kunyomi: "\u3046\u3048, \u3042.\u304C\u308B, \u3042.\u3052\u308B, \u306E\u307C.\u308B", meaning: "Tr\xEAn, b\xEAn tr\xEAn, l\xEAn", radical: "\u4E00 (Nh\u1EA5t)", strokes: 3, level: "N5", mnemonic: "N\xE9t ch\u1EA5m ch\u1EC9 \u0111i\u1EC3m n\u1EB1m \u1EDF ph\xEDa tr\xEAn \u0111\u01B0\u1EDDng k\u1EBB ngang." },
+      "\u4E0B": { kanji: "\u4E0B", han_viet: "H\u1EA0", onyomi: "\u30AB, \u30B2", kunyomi: "\u3057\u305F, \u3055.\u304C\u308B, \u3055.\u3052\u308B, \u304F\u3060.\u308B", meaning: "D\u01B0\u1EDBi, b\xEAn d\u01B0\u1EDBi, xu\u1ED1ng", radical: "\u4E00 (Nh\u1EA5t)", strokes: 3, level: "N5", mnemonic: "N\xE9t ch\u1EC9 \u0111i\u1EC3m n\u1EB1m \u1EDF ph\xEDa b\xEAn d\u01B0\u1EDBi \u0111\u01B0\u1EDDng ch\xE2n tr\u1EDDi." },
+      "\u5DE6": { kanji: "\u5DE6", han_viet: "T\u1EA2", onyomi: "\u30B5", kunyomi: "\u3072\u3060\u308A", meaning: "B\xEAn tr\xE1i", radical: "\u5DE5 (C\xF4ng)", strokes: 5, level: "N5", mnemonic: "B\xE0n tay tr\xE1i c\u1EA7m th\u01B0\u1EDBc \u0111o l\xE0m c\xF4ng vi\u1EC7c (\u5DE5)." },
+      "\u53F3": { kanji: "\u53F3", han_viet: "H\u1EEEU", onyomi: "\u30A6, \u30E6\u30A6", kunyomi: "\u307F\u304E", meaning: "B\xEAn ph\u1EA3i", radical: "\u53E3 (Kh\u1EA9u)", strokes: 5, level: "N5", mnemonic: "B\xE0n tay ph\u1EA3i \u0111\u01B0a th\u1EE9c \u0103n v\xE0o mi\u1EC7ng (\u53E3)." },
+      "\u524D": { kanji: "\u524D", han_viet: "TI\u1EC0N", onyomi: "\u30BC\u30F3", kunyomi: "\u307E\u3048", meaning: "Tr\u01B0\u1EDBc, ph\xEDa tr\u01B0\u1EDBc", radical: "\u5200 (\u0110ao)", strokes: 9, level: "N5", mnemonic: "C\u1EAFt c\u1ECF b\u1EB1ng dao \u0111\u1EC3 ti\u1EBFn v\u1EC1 ph\xEDa tr\u01B0\u1EDBc." },
+      "\u5F8C": { kanji: "\u5F8C", han_viet: "H\u1EACU", onyomi: "\u30B4, \u30B3\u30A6", kunyomi: "\u306E\u3061, \u3046\u3057.\u308D, \u3042\u3068, \u304A\u304F.\u308C\u308B", meaning: "Sau, ph\xEDa sau, mu\u1ED9n", radical: "\u5F73 (X\xEDch)", strokes: 9, level: "N5", mnemonic: "B\u01B0\u1EDBc ch\xE2n ch\u1EADm r\xE3i \u0111i theo ph\xEDa sau." },
+      "\u5916": { kanji: "\u5916", han_viet: "NGO\u1EA0I", onyomi: "\u30AC\u30A4, \u30B2", kunyomi: "\u305D\u3068, \u307B\u304B, \u306F\u305A.\u3059, \u306F\u305A.\u308C\u308B", meaning: "Ngo\xE0i, b\xEAn ngo\xE0i, n\u01B0\u1EDBc ngo\xE0i", radical: "\u5915 (T\u1ECBch)", strokes: 5, level: "N5", mnemonic: "Bu\u1ED5i chi\u1EC1u t\u1ED1i (\u5915) b\xF3i qu\u1EBB b\u1EB1ng dao (\u535C) \u1EDF b\xEAn ngo\xE0i tr\u1EDDi." },
+      "\u5317": { kanji: "\u5317", han_viet: "B\u1EAEC", onyomi: "\u30DB\u30AF", kunyomi: "\u304D\u305F", meaning: "H\u01B0\u1EDBng B\u1EAFc", radical: "\u5315 (Ch\u1EE7y)", strokes: 5, level: "N5", mnemonic: "Hai ng\u01B0\u1EDDi quay l\u01B0ng l\u1EA1i nhau ch\u1ECBu c\xE1i r\xE9t ph\u01B0\u01A1ng B\u1EAFc." },
+      "\u5357": { kanji: "\u5357", han_viet: "NAM", onyomi: "\u30CA\u30F3, \u30CA", kunyomi: "\u307F\u306A\u307F", meaning: "H\u01B0\u1EDBng Nam", radical: "\u5341 (Th\u1EADp)", strokes: 9, level: "N5", mnemonic: "Ng\xF4i nh\xE0 \u0111\xF3n \xE1nh n\u1EAFng \u1EA5m \xE1p t\u1EEB ph\u01B0\u01A1ng Nam." },
+      "\u6771": { kanji: "\u6771", han_viet: "\u0110\xD4NG", onyomi: "\u30C8\u30A6", kunyomi: "\u3072\u304C\u3057", meaning: "H\u01B0\u1EDBng \u0110\xF4ng", radical: "\u6728 (M\u1ED9c)", strokes: 8, level: "N5", mnemonic: "M\u1EB7t tr\u1EDDi (\u65E5) m\u1ECDc xuy\xEAn qua t\xE1n c\xE2y (\u6728) \u1EDF h\u01B0\u1EDBng \u0110\xF4ng." },
+      "\u897F": { kanji: "\u897F", han_viet: "T\xC2Y", onyomi: "\u30BB\u30A4, \u30B5\u30A4", kunyomi: "\u306B\u3057", meaning: "H\u01B0\u1EDBng T\xE2y", radical: "\u897F (T\xE2y)", strokes: 6, level: "N5", mnemonic: "T\u1ED5 chim khi chim bay v\u1EC1 t\u1ED5 \u0111\xF3n m\u1EB7t tr\u1EDDi l\u1EB7n ph\xEDa T\xE2y." },
+      "\u7236": { kanji: "\u7236", han_viet: "PH\u1EE4", onyomi: "\u30D5", kunyomi: "\u3061\u3061, \u3068\u3046", meaning: "B\u1ED1, cha, ph\u1EE5 th\xE2n", radical: "\u7236 (Ph\u1EE5)", strokes: 4, level: "N5", mnemonic: "Ng\u01B0\u1EDDi cha c\u1EA7m c\xE2y quy\u1EC1n tr\u01B0\u1EE3ng ch\u1EC9 d\u1EA1y con c\xE1i." },
+      "\u6BCD": { kanji: "\u6BCD", han_viet: "M\u1EAAU", onyomi: "\u30DC", kunyomi: "\u306F\u306F, \u304B\u3042", meaning: "M\u1EB9, m\u1EABu th\xE2n", radical: "\u6BCB (V\xF4)", strokes: 5, level: "N5", mnemonic: "Ng\u01B0\u1EDDi m\u1EB9 \xF4m con v\xE0o l\xF2ng cho con b\xFA d\xF2ng s\u1EEFa ng\u1ECDt." },
+      "\u5B50": { kanji: "\u5B50", han_viet: "T\u1EEC", onyomi: "\u30B7, \u30B9, \u30C4", kunyomi: "\u3053, -\u3053, \u306D", meaning: "Con, tr\u1EBB nh\u1ECF", radical: "\u5B50 (T\u1EED)", strokes: 3, level: "N5", mnemonic: "Em b\xE9 s\u01A1 sinh qu\u1EA5n t\xE3 \u0111ang v\u1EABy hai tay." },
+      "\u5973": { kanji: "\u5973", han_viet: "N\u1EEE", onyomi: "\u30B8\u30E7, \u30CB\u30E7, \u30CB\u30E7\u30A6", kunyomi: "\u304A\u3093\u306A, \u3081", meaning: "N\u1EEF gi\u1EDBi, ph\u1EE5 n\u1EEF, con g\xE1i", radical: "\u5973 (N\u1EEF)", strokes: 3, level: "N5", mnemonic: "H\xECnh ng\u01B0\u1EDDi ph\u1EE5 n\u1EEF ng\u1ED3i khoanh tay th\xF9y m\u1ECB d\u1ECBu d\xE0ng." },
+      "\u7537": { kanji: "\u7537", han_viet: "NAM", onyomi: "\u30C0\u30F3, \u30CA\u30F3", kunyomi: "\u304A\u3068\u3053, \u304A", meaning: "Nam gi\u1EDBi, \u0111\xE0n \xF4ng, con trai", radical: "\u7530 (\u0110i\u1EC1n)", strokes: 7, level: "N5", mnemonic: "D\xF9ng s\u1EE9c l\u1EF1c (\u529B) c\xE0y c\u1EA5y tr\xEAn c\xE1nh \u0111\u1ED3ng (\u7530) l\xE0 ng\u01B0\u1EDDi \u0111\xE0n \xF4ng." },
+      "\u53CB": { kanji: "\u53CB", han_viet: "H\u1EEEU", onyomi: "\u30E6\u30A6", kunyomi: "\u3068\u3082", meaning: "B\u1EA1n b\xE8, b\u1EB1ng h\u1EEFu", radical: "\u53C8 (H\u1EF1u)", strokes: 4, level: "N5", mnemonic: "Hai b\xE0n tay n\u1EAFm l\u1EA5y nhau bi\u1EC3u th\u1ECB t\xECnh b\u1EA1n th\xE2n thi\u1EBFt." },
+      "\u672C": { kanji: "\u672C", han_viet: "B\u1EA2N", onyomi: "\u30DB\u30F3", kunyomi: "\u3082\u3068", meaning: "S\xE1ch, c\u1ED9i ngu\u1ED3n, g\u1ED1c r\u1EC5", radical: "\u6728 (M\u1ED9c)", strokes: 5, level: "N5", mnemonic: "G\u1EA1ch m\u1ED9t n\xE9t ngang d\u01B0\u1EDBi g\u1ED1c c\xE2y (\u6728) ch\u1EC9 c\u1ED9i ngu\u1ED3n g\u1ED1c r\u1EC5." },
+      "\u4F55": { kanji: "\u4F55", han_viet: "H\xC0", onyomi: "\u30AB", kunyomi: "\u306A\u306B, \u306A\u3093", meaning: "C\xE1i g\xEC, h\xE0 c\u1EDB", radical: "\u4EBA (Nh\xE2n)", strokes: 7, level: "N5", mnemonic: 'Ng\u01B0\u1EDDi (\u4EBB) \u0111ang g\xE1nh \u0111\u1ED3 tr\xEAn vai h\u1ECFi "G\xEC th\u1EBF?".' },
+      "\u5B66": { kanji: "\u5B66", han_viet: "H\u1ECCC", onyomi: "\u30AC\u30AF", kunyomi: "\u307E\u306A.\u3076", meaning: "H\u1ECDc t\u1EADp, tr\u01B0\u1EDDng h\u1ECDc", radical: "\u5B50 (T\u1EED)", strokes: 8, level: "N5", mnemonic: "\u0110\u1EE9a tr\u1EBB (\u5B50) \u1EDF d\u01B0\u1EDBi m\xE1i tr\u01B0\u1EDDng ti\u1EBFp thu tri th\u1EE9c." },
+      "\u6821": { kanji: "\u6821", han_viet: "HI\u1EC6U", onyomi: "\u30B3\u30A6, \u30AD\u30E7\u30A6", kunyomi: "\u304B\u305B", meaning: "Tr\u01B0\u1EDDng h\u1ECDc, ki\u1EC3m tra", radical: "\u6728 (M\u1ED9c)", strokes: 10, level: "N5", mnemonic: "Ng\xF4i nh\xE0 g\u1ED7 (\u6728) n\u01A1i m\u1ECDi ng\u01B0\u1EDDi giao l\u01B0u (\u4EA4) h\u1ECDc t\u1EADp l\xE0 tr\u01B0\u1EDDng h\u1ECDc." },
+      "\u5148": { kanji: "\u5148", han_viet: "TI\xCAN", onyomi: "\u30BB\u30F3", kunyomi: "\u3055\u304D, \u307E.\u305A", meaning: "Tr\u01B0\u1EDBc, \u0111i tr\u01B0\u1EDBc, t\u01B0\u01A1ng lai", radical: "\u513F (Nh\xE2n \u0111i)", strokes: 6, level: "N5", mnemonic: "Ng\u01B0\u1EDDi \u0111i tr\u01B0\u1EDBc d\u1EABn \u0111\u01B0\u1EDDng ch\u1EC9 l\u1ED1i cho th\u1EBF h\u1EC7 sau." },
+      "\u751F": { kanji: "\u751F", han_viet: "SINH", onyomi: "\u30BB\u30A4, \u30B7\u30E7\u30A6", kunyomi: "\u3044.\u304D\u308B, \u3046.\u307E\u308C\u308B, \u306F.\u3048\u308B, \u306A\u307E", meaning: "Sinh s\u1ED1ng, sinh ra, h\u1ECDc sinh, s\u1ED1ng (ch\u01B0a n\u1EA5u)", radical: "\u751F (Sinh)", strokes: 5, level: "N5", mnemonic: "Ch\u1ED3i c\xE2y non v\u01B0\u01A1n l\xEAn t\u1EEB l\xF2ng \u0111\u1EA5t bi\u1EC3u th\u1ECB s\u1EF1 s\u1ED1ng." },
+      "\u5E74": { kanji: "\u5E74", han_viet: "NI\xCAN", onyomi: "\u30CD\u30F3", kunyomi: "\u3068\u3057", meaning: "N\u0103m, tu\u1ED5i t\xE1c", radical: "\u5E72 (Can)", strokes: 6, level: "N5", mnemonic: "M\u1ED7i n\u0103m l\xFAa ch\xEDn m\u1ED9t l\u1EA7n g\u1EB7t h\xE1i sau m\xF9a v\u1EE5." },
+      "\u6BCE": { kanji: "\u6BCE", han_viet: "M\u1ED6I", onyomi: "\u30DE\u30A4", kunyomi: "\u3054\u3068, \u3054\u3068.\u306B", meaning: "M\u1ED7i, t\u1EEBng", radical: "\u6BCB (V\xF4)", strokes: 6, level: "N5", mnemonic: "Ng\u01B0\u1EDDi m\u1EB9 (\u6BCD) ng\xE0y n\xE0o c\u0169ng \u0111\u1ED9i n\xF3n ch\u0103m s\xF3c gia \u0111\xECnh." },
+      "\u6642": { kanji: "\u6642", han_viet: "TH\u1EDCI", onyomi: "\u30B8", kunyomi: "\u3068\u304D, -\u3069\u304D", meaning: "Th\u1EDDi gian, gi\u1EDD gi\u1EA5c, khi", radical: "\u65E5 (Nh\u1EADt)", strokes: 10, level: "N5", mnemonic: "M\u1EB7t tr\u1EDDi (\u65E5) qua m\xE1i ch\xF9a (\u5BFA) b\xE1o hi\u1EC7u t\u1EEBng th\u1EDDi kh\u1EAFc tr\xF4i qua." },
+      "\u9593": { kanji: "\u9593", han_viet: "GIAN", onyomi: "\u30AB\u30F3, \u30B1\u30F3", kunyomi: "\u3042\u3044\u3060, \u307E, \u3042\u3044", meaning: "Kho\u1EA3ng c\xE1ch, gian ph\xF2ng, gi\u1EEFa", radical: "\u9580 (M\xF4n)", strokes: 12, level: "N5", mnemonic: "\xC1nh n\u1EAFng m\u1EB7t tr\u1EDDi (\u65E5) l\u1ECDt qua khe c\u1EEDa c\u1ED5ng (\u9580)." },
+      "\u5206": { kanji: "\u5206", han_viet: "PH\xC2N", onyomi: "\u30D6\u30F3, \u30D5\u30F3, \u30D6", kunyomi: "\u308F.\u3051\u308B, \u308F.\u304B\u308C\u308B, \u308F.\u304B\u308B", meaning: "Ph\xFAt, ph\xE2n chia, hi\u1EC3u bi\u1EBFt", radical: "\u5200 (\u0110ao)", strokes: 4, level: "N5", mnemonic: "D\xF9ng con dao (\u5200) chia \u0111\xF4i (\u516B) m\u1ED9t v\u1EADt th\xE0nh nhi\u1EC1u ph\u1EA7n." },
+      "\u4ECA": { kanji: "\u4ECA", han_viet: "KIM", onyomi: "\u30B3\u30F3, \u30AD\u30F3", kunyomi: "\u3044\u307E", meaning: "Hi\u1EC7n nay, b\xE2y gi\u1EDD", radical: "\u4EBA (Nh\xE2n)", strokes: 4, level: "N5", mnemonic: "M\u1ECDi ng\u01B0\u1EDDi t\u1EE5 h\u1ECDp d\u01B0\u1EDBi m\u1ED9t m\xE1i nh\xE0 ngay l\xFAc n\xE0y (b\xE2y gi\u1EDD)." },
+      "\u4F1A": { kanji: "\u4F1A", han_viet: "H\u1ED8I", onyomi: "\u30AB\u30A4, \u30A8", kunyomi: "\u3042.\u3046, \u3042.\u308F\u305B\u308B", meaning: "G\u1EB7p g\u1EE1, h\u1ED9i h\u1ECDp, c\xF4ng ty", radical: "\u4EBA (Nh\xE2n)", strokes: 6, level: "N5", mnemonic: "Nhi\u1EC1u ng\u01B0\u1EDDi t\u1EE5 h\u1ECDp l\u1EA1i c\xF9ng b\xE0n lu\u1EADn c\xF4ng vi\u1EC7c." },
+      "\u793E": { kanji: "\u793E", han_viet: "X\xC3", onyomi: "\u30B7\u30E3", kunyomi: "\u3084\u3057\u308D", meaning: "X\xE3 h\u1ED9i, c\xF4ng ty, \u0111\u1EC1n th\u1EDD", radical: "\u793A (Th\u1ECB)", strokes: 7, level: "N5", mnemonic: "B\xE0n th\u1EDD c\xFAng th\u1EA7n \u0110\u1EA5t l\u1EADp n\xEAn b\u1EDFi c\u1ED9ng \u0111\u1ED3ng x\xE3 h\u1ED9i." },
+      "\u5E97": { kanji: "\u5E97", han_viet: "\u0110I\u1EBEM", onyomi: "\u30C6\u30F3", kunyomi: "\u307F\u305B, \u305F\u306A", meaning: "C\u1EEDa h\xE0ng, ti\u1EC7m", radical: "\u5E7F (Qu\u1EA3ng)", strokes: 8, level: "N5", mnemonic: "C\u1EEDa h\xE0ng d\u01B0\u1EDBi m\xE1i hi\xEAn tr\u01B0ng b\xE0y nhi\u1EC1u \u0111\u1ED3 \u0111\u1EA1c." },
+      "\u99C5": { kanji: "\u99C5", han_viet: "D\u1ECACH", onyomi: "\u30A8\u30AD", kunyomi: "\u3046\u307E\u3084", meaning: "Nh\xE0 ga xe l\u1EEDa", radical: "\u99AC (M\xE3)", strokes: 14, level: "N5", mnemonic: "Tr\u1EA1m d\u1EEBng ch\xE2n n\u01A1i ng\u1EF1a (\u99AC) ng\xE0y x\u01B0a \u0111\u1ED5i tr\u1EA1m." },
+      "\u56FD": { kanji: "\u56FD", han_viet: "QU\u1ED0C", onyomi: "\u30B3\u30AF", kunyomi: "\u304F\u306B", meaning: "\u0110\u1EA5t n\u01B0\u1EDBc, qu\u1ED1c gia", radical: "\u56D7 (Vi)", strokes: 8, level: "N5", mnemonic: "Bi\xEAn gi\u1EDBi (\u56D7) bao b\u1ECDc vi\xEAn ng\u1ECDc qu\xFD (\u7389) b\u1EA3o v\u1EC7 \u0111\u1EA5t n\u01B0\u1EDBc." },
+      "\u8A9E": { kanji: "\u8A9E", han_viet: "NG\u1EEE", onyomi: "\u30B4", kunyomi: "\u304B\u305F.\u308B, \u304B\u305F.\u3089\u3046", meaning: "Ng\xF4n ng\u1EEF, l\u1EDDi n\xF3i", radical: "\u8A00 (Ng\xF4n)", strokes: 14, level: "N5", mnemonic: "L\u1EDDi n\xF3i (\u8A00) c\u1EE7a n\u0103m (\u4E94) c\xE1i mi\u1EC7ng (\u53E3) l\xE0 ng\xF4n ng\u1EEF." },
+      "\u8A71": { kanji: "\u8A71", han_viet: "THO\u1EA0I", onyomi: "\u30EF", kunyomi: "\u306F\u306A.\u3059, \u306F\u306A\u3057", meaning: "N\xF3i chuy\u1EC7n, \u0111\xE0m tho\u1EA1i, c\xE2u chuy\u1EC7n", radical: "\u8A00 (Ng\xF4n)", strokes: 13, level: "N5", mnemonic: "D\xF9ng l\u1EDDi n\xF3i (\u8A00) v\xE0 l\u01B0\u1EE1i (\u820C) \u0111\u1EC3 tr\xF2 chuy\u1EC7n." },
+      "\u805E": { kanji: "\u805E", han_viet: "V\u0102N, V\u1EA4N", onyomi: "\u30D6\u30F3, \u30E2\u30F3", kunyomi: "\u304D.\u304F, \u304D.\u3053\u3048\u308B", meaning: "Nghe, h\u1ECFi th\u0103m, nghe th\u1EA5y", radical: "\u8033 (Nh\u0129)", strokes: 14, level: "N5", mnemonic: "Gh\xE9p tai (\u8033) v\xE0o c\xE1nh c\u1ED5ng (\u9580) \u0111\u1EC3 l\u1EAFng nghe tin t\u1EE9c." },
+      "\u8AAD": { kanji: "\u8AAD", han_viet: "\u0110\u1ED8C", onyomi: "\u30C9\u30AF, \u30C8\u30AF, \u30C8\u30A6", kunyomi: "\u3088.\u3080", meaning: "\u0110\u1ECDc s\xE1ch, \u0111\u1ECDc", radical: "\u8A00 (Ng\xF4n)", strokes: 14, level: "N5", mnemonic: "D\xF9ng l\u1EDDi n\xF3i (\u8A00) \u0111\u1ECDc to cu\u1ED1n s\xE1ch b\xE1n ra (\u58F2)." },
+      "\u66F8": { kanji: "\u66F8", han_viet: "TH\u01AF", onyomi: "\u30B7\u30E7", kunyomi: "\u304B.\u304F, -\u304C.\u304D", meaning: "Vi\u1EBFt, cu\u1ED1n s\xE1ch, th\u01B0 t\u1EEB", radical: "\u66F0 (Vi\u1EBFt)", strokes: 10, level: "N5", mnemonic: "Tay c\u1EA7m b\xFAt l\xF4ng vi\u1EBFt ch\u1EEF l\xEAn trang gi\u1EA5y tr\u1EAFng." },
+      "\u898B": { kanji: "\u898B", han_viet: "KI\u1EBEN", onyomi: "\u30B1\u30F3", kunyomi: "\u307F.\u308B, \u307F.\u3048\u308B, \u307F.\u305B\u308B", meaning: "Nh\xECn, xem, th\u1EA5y", radical: "\u898B (Ki\u1EBFn)", strokes: 7, level: "N5", mnemonic: "Con m\u1EAFt (\u76EE) g\u1EAFn tr\xEAn \u0111\xF4i ch\xE2n (\u513F) \u0111i quan s\xE1t m\u1ECDi v\u1EADt." },
+      "\u884C": { kanji: "\u884C", han_viet: "H\xC0NH, H\xC0NG", onyomi: "\u30B3\u30A6, \u30AE\u30E7\u30A6, \u30A2\u30F3", kunyomi: "\u3044.\u304F, \u3086.\u304F, \u304A\u3053\u306A.\u3046", meaning: "\u0110i, ti\u1EBFn h\xE0nh, th\u1EF1c h\xE0nh", radical: "\u884C (H\xE0nh)", strokes: 6, level: "N5", mnemonic: "H\xECnh ng\xE3 t\u01B0 \u0111\u01B0\u1EDDng ph\u1ED1 n\u01A1i d\xF2ng ng\u01B0\u1EDDi v\xE0 xe c\u1ED9 \u0111i l\u1EA1i." },
+      "\u6765": { kanji: "\u6765", han_viet: "LAI", onyomi: "\u30E9\u30A4, \u30BF\u30A4", kunyomi: "\u304F.\u308B, \u304D\u305F.\u308B, \u304D.\u305F\u308B", meaning: "\u0110\u1EBFn, t\u1EDBi, t\u01B0\u01A1ng lai", radical: "\u6728 (M\u1ED9c)", strokes: 7, level: "N5", mnemonic: "C\xE2y l\xFAa tr\u0129u b\xF4ng mang t\u01B0\u01A1ng lai \u1EA5m no \u0111\u1EBFn." },
+      "\u5E30": { kanji: "\u5E30", han_viet: "QUY", onyomi: "\u30AD", kunyomi: "\u304B\u3048.\u308B, \u304B\u3048.\u3059", meaning: "Tr\u1EDF v\u1EC1, v\u1EC1 nh\xE0", radical: "\u5DFE (C\xE2n)", strokes: 10, level: "N5", mnemonic: "C\u1EA7m ch\u1ED5i qu\xE9t d\u1ECDn \u0111\xF3n ng\u01B0\u1EDDi \u0111i xa tr\u1EDF v\u1EC1 nh\xE0." },
+      "\u98DF": { kanji: "\u98DF", han_viet: "TH\u1EF0C", onyomi: "\u30B7\u30E7\u30AF, \u30B8\u30AD", kunyomi: "\u305F.\u3079\u308B, \u304F.\u3046, \u304F.\u3089\u3046", meaning: "\u0102n u\u1ED1ng, m\xF3n \u0103n", radical: "\u98DF (Th\u1EF1c)", strokes: 9, level: "N5", mnemonic: "M\u1ECDi ng\u01B0\u1EDDi t\u1EE5 h\u1ECDp d\u01B0\u1EDBi m\xE1i nh\xE0 th\u01B0\u1EDFng th\u1EE9c m\xF3n \u0103n ngon." },
+      "\u98F2": { kanji: "\u98F2", han_viet: "\u1EA8M", onyomi: "\u30A4\u30F3, \u30AA\u30F3", kunyomi: "\u306E.\u3080", meaning: "U\u1ED1ng n\u01B0\u1EDBc", radical: "\u98DF (Th\u1EF1c)", strokes: 12, level: "N5", mnemonic: "Ng\u01B0\u1EDDi h\xE1 mi\u1EC7ng \u0111\xF3n th\u1EE9c \u0103n th\u1EE9c u\u1ED1ng gi\u1EA3i kh\xE1t." },
+      "\u8CB7": { kanji: "\u8CB7", han_viet: "M\xC3I", onyomi: "\u30D0\u30A4", kunyomi: "\u304B.\u3046", meaning: "Mua s\u1EAFm", radical: "\u8C9D (B\u1ED1i)", strokes: 12, level: "N5", mnemonic: "D\xF9ng v\u1ECF s\xF2 (\u8C9D - ti\u1EC1n c\u1ED5) \u0111i ch\u1EE3 mua h\xE0ng." },
+      "\u4F11": { kanji: "\u4F11", han_viet: "H\u01AFU", onyomi: "\u30AD\u30E5\u30A6", kunyomi: "\u3084\u3059.\u3080, \u3084\u3059.\u307E\u308B, \u3084\u3059.\u3081\u308B", meaning: "Ngh\u1EC9 ng\u01A1i, ngh\u1EC9 ph\xE9p", radical: "\u4EBA (Nh\xE2n)", strokes: 6, level: "N5", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) t\u1EF1a v\xE0o b\xF3ng c\xE2y (\u6728) \u0111\u1EC3 ngh\u1EC9 ng\u01A1i th\u01B0 gi\xE3n." },
+      "\u8ECA": { kanji: "\u8ECA", han_viet: "XA", onyomi: "\u30B7\u30E3", kunyomi: "\u304F\u308B\u307E", meaning: "Xe c\u1ED9, \xF4 t\xF4, b\xE1nh xe", radical: "\u8ECA (Xa)", strokes: 7, level: "N5", mnemonic: "Chi\u1EBFc xe ng\u1EF1a th\u1EDDi x\u01B0a nh\xECn t\u1EEB tr\xEAn cao xu\u1ED1ng." },
+      "\u96FB": { kanji: "\u96FB", han_viet: "\u0110I\u1EC6N", onyomi: "\u30C7\u30F3", kunyomi: "\u3044\u306A\u305A\u307E", meaning: "\u0110i\u1EC7n l\u1EF1c, tia ch\u1EDBp", radical: "\u96E8 (V\u0169)", strokes: 13, level: "N5", mnemonic: "Tia s\xE9t l\xF3e s\xE1ng x\xE9 to\u1EA1c m\xE0n m\xE2y m\u01B0a (\u96E8)." },
+      "\u9053": { kanji: "\u9053", han_viet: "\u0110\u1EA0O", onyomi: "\u30C9\u30A6, \u30C8\u30A6", kunyomi: "\u307F\u3061", meaning: "Con \u0111\u01B0\u1EDDng, \u0111\u1EA1o l\xFD", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 12, level: "N5", mnemonic: "\u0110\u1EA7u (\u9996) d\u1EABn \u0111\u01B0\u1EDDng cho \u0111\xF4i ch\xE2n b\u01B0\u1EDBc \u0111i tr\xEAn con \u0111\u01B0\u1EDDng \u0111\xFAng \u0111\u1EAFn." },
+      "\u9B5A": { kanji: "\u9B5A", han_viet: "NG\u01AF", onyomi: "\u30AE\u30E7", kunyomi: "\u3046\u304A, \u3055\u304B\u306A, -\u3056\u304B\u306A", meaning: "Con c\xE1", radical: "\u9B5A (Ng\u01B0)", strokes: 11, level: "N5", mnemonic: "H\xECnh con c\xE1 v\u1EDBi \u0111\u1EA7u, v\xE2y v\xE0 \u0111u\xF4i qu\u1EABy d\u01B0\u1EDBi n\u01B0\u1EDBc." },
+      "\u8089": { kanji: "\u8089", han_viet: "NH\u1EE4C", onyomi: "\u30CB\u30AF", kunyomi: "\u3057\u3057", meaning: "Th\u1ECBt", radical: "\u8089 (Nh\u1EE5c)", strokes: 6, level: "N5", mnemonic: "Mi\u1EBFng th\u1ECBt n\u1EA1c v\u1EDBi c\xE1c th\u1EDB v\xE2n th\u1ECBt \u0111an xen." },
+      "\u5929": { kanji: "\u5929", han_viet: "THI\xCAN", onyomi: "\u30C6\u30F3", kunyomi: "\u3042\u307E\u3064, \u3042\u3081, \u3042\u307E-", meaning: "Tr\u1EDDi cao, th\u1EDDi ti\u1EBFt", radical: "\u5927 (\u0110\u1EA1i)", strokes: 4, level: "N5", mnemonic: "B\u1EA7u tr\u1EDDi bao la \u1EDF ph\xEDa tr\xEAn \u0111\u1EA7u con ng\u01B0\u1EDDi to l\u1EDBn (\u5927)." },
+      "\u6C17": { kanji: "\u6C17", han_viet: "KH\xCD", onyomi: "\u30AD, \u30B1", kunyomi: "\u3044\u304D", meaning: "Kh\xED tr\u1EDDi, t\xE2m tr\u1EA1ng, n\u0103ng l\u01B0\u1EE3ng", radical: "\u6C14 (Kh\xED)", strokes: 6, level: "N5", mnemonic: "H\u01A1i n\u01B0\u1EDBc b\u1ED1c l\xEAn nghi ng\xFAt t\u1EEB n\u1ED3i c\u01A1m s\xF4i." },
+      "\u96E8": { kanji: "\u96E8", han_viet: "V\u0168", onyomi: "\u30A6", kunyomi: "\u3042\u3081, \u3042\u307E-, -\u3055\u3081", meaning: "C\u01A1n m\u01B0a", radical: "\u96E8 (V\u0169)", strokes: 8, level: "N5", mnemonic: "Nh\u1EEFng gi\u1ECDt m\u01B0a r\u01A1i xu\u1ED1ng t\u1EEB b\u1EA7u tr\u1EDDi u \xE1m." },
+      "\u540D": { kanji: "\u540D", han_viet: "DANH", onyomi: "\u30E1\u30A4, \u30DF\u30E7\u30A6", kunyomi: "\u306A, -\u306A", meaning: "T\xEAn, danh ti\u1EBFng", radical: "\u53E3 (Kh\u1EA9u)", strokes: 6, level: "N5", mnemonic: "Bu\u1ED5i chi\u1EC1u t\u1ED1i (\u5915) ph\u1EA3i d\xF9ng mi\u1EC7ng (\u53E3) g\u1ECDi t\xEAn nhau \u0111\u1EC3 nh\u1EADn ra." },
+      "\u5348": { kanji: "\u5348", han_viet: "NG\u1ECC", onyomi: "\u30B4", kunyomi: "\u3046\u307E", meaning: "Gi\u1EEFa tr\u01B0a, ng\u1ECD", radical: "\u5341 (Th\u1EADp)", strokes: 4, level: "N5", mnemonic: "C\xE2y kim ch\u1EC9 \u0111\xFAng 12 gi\u1EDD tr\u01B0a (ch\xEDnh ng\u1ECD)." },
+      "\u9580": { kanji: "\u9580", han_viet: "M\xD4N", onyomi: "\u30E2\u30F3", kunyomi: "\u304B\u3069, \u3068", meaning: "C\u1ED5ng, c\u1EEDa", radical: "\u9580 (M\xF4n)", strokes: 8, level: "N5", mnemonic: "Hai c\xE1nh c\u1ED5ng l\u1EDBn m\u1EDF ra ch\xE0o \u0111\xF3n." },
+      // === N4 KANJI ===
+      "\u6700": { kanji: "\u6700", han_viet: "T\u1ED0I", onyomi: "\u30B5\u30A4", kunyomi: "\u3082\u3063\u3068.\u3082, \u3064\u307E", meaning: "Nh\u1EA5t, t\u1ED9t c\xF9ng", radical: "\u65E5 (Nh\u1EADt)", strokes: 12, level: "N4", mnemonic: "M\u1ED7i ng\xE0y (\u65E5) l\u1EAFng nghe b\u1EB1ng tai (\u8033) \u0111i\u1EC1u tuy\u1EC7t v\u1EDDi nh\u1EA5t." },
+      "\u8FD1": { kanji: "\u8FD1", han_viet: "C\u1EACN", onyomi: "\u30AD\u30F3, \u30B3\u30F3", kunyomi: "\u3061\u304B.\u3044", meaning: "G\u1EA7n, l\xE2n c\u1EADn", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 7, level: "N4", mnemonic: "\u0110i b\u1ED9 (\u8FB6) x\xE1ch c\xE2y r\xECu (\u65A4) ch\u1EB7t c\u1EE7i \u1EDF ngay g\u1EA7n nh\xE0." },
+      "\u9060": { kanji: "\u9060", han_viet: "VI\u1EC4N", onyomi: "\u30A8\u30F3, \u30AA\u30F3", kunyomi: "\u3068\u304A.\u3044", meaning: "Xa x\xF4i, xa c\xE1ch", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 13, level: "N4", mnemonic: "Mang qu\u1EA7n \xE1o (\u8881) \u0111i b\u1ED9 (\u8FB6) m\u1ED9t h\xE0nh tr\xECnh r\u1EA5t xa." },
+      "\u65E9": { kanji: "\u65E9", han_viet: "T\u1EA2O", onyomi: "\u30BD\u30A6, \u30B5\u30C3", kunyomi: "\u306F\u3084.\u3044, \u306F\u3084, \u306F\u3084-", meaning: "S\u1EDBm, nhanh ch\xF3ng", radical: "\u65E5 (Nh\u1EADt)", strokes: 6, level: "N4", mnemonic: "M\u1EB7t tr\u1EDDi (\u65E5) v\u1EEBa l\xF3 r\u1EA1ng tr\xEAn ng\u1ECDn c\u1ECF (\u5341) t\u1EEB s\xE1ng s\u1EDBm." },
+      "\u9045": { kanji: "\u9045", han_viet: "TR\xCC", onyomi: "\u30C1", kunyomi: "\u304A\u304F.\u308C\u308B, \u304A\u304F.\u3089\u3059, \u304A\u305D.\u3044", meaning: "Mu\u1ED9n, tr\u1EC5, ch\u1EADm ch\u1EA1p", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 12, level: "N4", mnemonic: "Con c\u1EEBu \u0111i d\u1EA1o thong th\u1EA3 d\u1EABn \u0111\u1EBFn b\u1ECB mu\u1ED9n tr\u1EC5." },
+      "\u591A": { kanji: "\u591A", han_viet: "\u0110A", onyomi: "\u30BF", kunyomi: "\u304A\u304A.\u3044, \u307E\u3055.\u306B", meaning: "Nhi\u1EC1u, \u0111a d\u1EA1ng", radical: "\u5915 (T\u1ECBch)", strokes: 6, level: "N4", mnemonic: "Nhi\u1EC1u bu\u1ED5i t\u1ED1i (\u5915 + \u5915) g\u1ED9p l\u1EA1i th\xE0nh r\u1EA5t nhi\u1EC1u ng\xE0y." },
+      "\u5C11": { kanji: "\u5C11", han_viet: "THI\u1EC2U, THI\u1EBEU", onyomi: "\u30B7\u30E7\u30A6", kunyomi: "\u3059\u304F.\u306A\u3044, \u3059\u3053.\u3057", meaning: "\xCDt, m\u1ED9t ch\xFAt, tu\u1ED5i tr\u1EBB", radical: "\u5C0F (Ti\u1EC3u)", strokes: 4, level: "N4", mnemonic: "V\u1EADt nh\u1ECF (\u5C0F) c\u1EAFt b\u1EDBt th\xEAm m\u1ED9t ch\xFAt n\u1EEFa th\xE0nh ra \xEDt \u1ECFi." },
+      "\u91CD": { kanji: "\u91CD", han_viet: "TR\u1ECCNG, TR\xD9NG", onyomi: "\u30B8\u30E5\u30A6, \u30C1\u30E7\u30A6", kunyomi: "\u304A\u3082.\u3044, \u304B\u3055.\u306D\u308B, \u3048", meaning: "N\u1EB7ng, quan tr\u1ECDng, ch\u1ED3ng ch\u1EA5t", radical: "\u91CC (L\xFD)", strokes: 9, level: "N4", mnemonic: "Ng\xE0n d\u1EB7m (\u5343 + \u91CC) v\xE1c bao t\u1EA3i n\u1EB7ng tr\xEAn vai." },
+      "\u8EFD": { kanji: "\u8EFD", han_viet: "KHINH", onyomi: "\u30B1\u30A4", kunyomi: "\u304B\u308B.\u3044, \u304B\u308D.\u3084\u304B", meaning: "Nh\u1EB9, nh\u1EB9 nh\xE0ng, coi nh\u1EB9", radical: "\u8ECA (Xa)", strokes: 12, level: "N4", mnemonic: "Chi\u1EBFc xe (\u8ECA) ch\u1EA1y l\u01B0\u1EDBt nh\u1EB9 nh\xE0ng tr\xEAn \u0111\u01B0\u1EDDng \u0111\u1EA5t." },
+      "\u5E83": { kanji: "\u5E83", han_viet: "QU\u1EA2NG", onyomi: "\u30B3\u30A6", kunyomi: "\u3072\u308D.\u3044, \u3072\u308D.\u307E\u308B, \u3072\u308D.\u3052\u308B", meaning: "R\u1ED9ng l\u1EDBn, qu\u1EA3ng \u0111\u1EA1i", radical: "\u5E7F (Qu\u1EA3ng)", strokes: 5, level: "N4", mnemonic: "C\u0103n nh\xE0 d\u01B0\u1EDBi m\xE1i hi\xEAn (\u5E7F) r\u1ED9ng th\xEAnh thang." },
+      "\u72ED": { kanji: "\u72ED", han_viet: "HI\u1EC6P", onyomi: "\u30AD\u30E7\u30A6, \u30B3\u30A6", kunyomi: "\u305B\u307E.\u3044, \u305B\u3070.\u3081\u308B", meaning: "H\u1EB9p, ch\u1EADt h\u1EB9p", radical: "\u72AC (Khuy\u1EC3n)", strokes: 9, level: "N4", mnemonic: "Con ch\xF3 chui qua khe h\u1EB9p ch\u1EADt ch\u1ED9i." },
+      "\u660E": { kanji: "\u660E", han_viet: "MINH", onyomi: "\u30E1\u30A4, \u30DF\u30E7\u30A6, \u30DF\u30F3", kunyomi: "\u3042\u304B.\u308B\u3044, \u3042\u304B.\u308B\u3080, \u3042\u304D.\u3089\u304B", meaning: "S\xE1ng s\u1EE7a, th\xF4ng minh, r\xF5 r\xE0ng", radical: "\u65E5 (Nh\u1EADt)", strokes: 8, level: "N4", mnemonic: "M\u1EB7t tr\u1EDDi (\u65E5) c\xF9ng m\u1EB7t tr\u0103ng (\u6708) c\xF9ng t\u1ECFa s\xE1ng r\u1EF1c r\u1EE1." },
+      "\u6697": { kanji: "\u6697", han_viet: "\xC1M", onyomi: "\u30A2\u30F3", kunyomi: "\u304F\u3089.\u3044, \u304F\u3089.\u3080", meaning: "T\u1ED1i t\u0103m, b\xF3ng t\u1ED1i, m\u1EDD \xE1m", radical: "\u65E5 (Nh\u1EADt)", strokes: 13, level: "N4", mnemonic: "M\u1EB7t tr\u1EDDi l\u1EB7n sau ti\u1EBFng \u0111\xE0n (\u97F3) ch\xECm v\xE0o b\xF3ng t\u1ED1i." },
+      "\u597D": { kanji: "\u597D", han_viet: "H\u1EA2O", onyomi: "\u30B3\u30A6", kunyomi: "\u3059.\u304F, \u3059.\u304D, \u3053\u306E.\u3080", meaning: "Th\xEDch, t\u1ED1t \u0111\u1EB9p, y\xEAu th\xEDch", radical: "\u5973 (N\u1EEF)", strokes: 6, level: "N4", mnemonic: "Ng\u01B0\u1EDDi ph\u1EE5 n\u1EEF (\u5973) \xF4m \u0111\u1EE9a con (\u5B50) l\xE0 \u0111i\u1EC1u t\u1ED1t \u0111\u1EB9p nh\u1EA5t." },
+      "\u60AA": { kanji: "\u60AA", han_viet: "\xC1C", onyomi: "\u30A2\u30AF, \u30AA", kunyomi: "\u308F\u308B.\u3044, \u3042.\u3057, \u306B\u304F.\u3080", meaning: "X\u1EA5u, \xE1c, t\u1ED3i t\u1EC7", radical: "\u5FC3 (T\xE2m)", strokes: 11, level: "N4", mnemonic: "Tr\xE1i tim (\u5FC3) b\u1ECB che l\u1EA5p b\u1EDFi s\u1EF1 b\u1EA5t an tr\u1EDF n\xEAn x\u1EA5u xa." },
+      "\u6B63": { kanji: "\u6B63", han_viet: "CH\xCDNH", onyomi: "\u30BB\u30A4, \u30B7\u30E7\u30A6", kunyomi: "\u305F\u3060.\u3057\u3044, \u305F\u3060.\u3059, \u307E\u3055.\u306B", meaning: "\u0110\xFAng \u0111\u1EAFn, ch\xEDnh tr\u1EF1c, ch\xEDnh x\xE1c", radical: "\u6B62 (Ch\u1EC9)", strokes: 5, level: "N4", mnemonic: "D\u1EEBng l\u1EA1i (\u6B62) tr\u01B0\u1EDBc ranh gi\u1EDBi m\u1ED9t c\xE1ch ngay th\u1EB3ng ch\xEDnh tr\u1EF1c." },
+      "\u540C": { kanji: "\u540C", han_viet: "\u0110\u1ED2NG", onyomi: "\u30C9\u30A6", kunyomi: "\u304A\u306A.\u3058", meaning: "Gi\u1ED1ng nhau, c\xF9ng chung", radical: "\u53E3 (Kh\u1EA9u)", strokes: 6, level: "N4", mnemonic: "Nhi\u1EC1u ng\u01B0\u1EDDi c\xF9ng chung m\u1ED9t ti\u1EBFng n\xF3i (\u53E3) d\u01B0\u1EDBi m\xE1i nh\xE0." },
+      "\u9055": { kanji: "\u9055", han_viet: "VI", onyomi: "\u30A4", kunyomi: "\u3061\u304C.\u3046, \u3061\u304C.\u3048\u308B", meaning: "Kh\xE1c bi\u1EC7t, vi ph\u1EA1m, sai l\u1EC7ch", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 13, level: "N4", mnemonic: "B\u01B0\u1EDBc \u0111i (\u8FB6) ng\u01B0\u1EE3c h\u01B0\u1EDBng t\u1EA1o n\xEAn s\u1EF1 kh\xE1c bi\u1EC7t." },
+      "\u601D": { kanji: "\u601D", han_viet: "T\u01AF", onyomi: "\u30B7", kunyomi: "\u304A\u3082.\u3046, \u304A\u3082.\u3048\u3089\u304F", meaning: "Suy ngh\u0129, t\u01B0 duy, nh\u1EDB nhung", radical: "\u5FC3 (T\xE2m)", strokes: 9, level: "N4", mnemonic: "T\xE2m tr\xED (\u5FC3) suy ngh\u0129 v\u1EC1 c\xF4ng vi\u1EC7c ru\u1ED9ng \u0111\u1ED3ng (\u7530)." },
+      "\u8003": { kanji: "\u8003", han_viet: "KH\u1EA2O", onyomi: "\u30B3\u30A6", kunyomi: "\u304B\u3093\u304C.\u3048\u308B, \u304B\u3093\u304C.\u3048", meaning: "Suy ngh\u0129, kh\u1EA3o s\xE1t, c\xE2n nh\u1EAFc", radical: "\u8001 (L\xE3o)", strokes: 6, level: "N4", mnemonic: "C\u1EE5 gi\xE0 ch\u1ED1ng g\u1EADy suy ng\u1EABm vi\u1EC7c \u0111\u1EDDi." },
+      "\u77E5": { kanji: "\u77E5", han_viet: "TRI", onyomi: "\u30C1", kunyomi: "\u3057.\u308B, \u3057.\u3089\u305B\u308B", meaning: "Bi\u1EBFt, tri th\u1EE9c, th\xF4ng b\xE1o", radical: "\u77E2 (Th\u1EC9)", strokes: 8, level: "N4", mnemonic: "L\u1EDDi n\xF3i th\u1ED1t ra t\u1EEB mi\u1EC7ng (\u53E3) s\u1EAFc b\xE9n nh\u01B0 m\u0169i t\xEAn (\u77E2)." },
+      "\u8A00": { kanji: "\u8A00", han_viet: "NG\xD4N", onyomi: "\u30B2\u30F3, \u30B4\u30F3", kunyomi: "\u3044.\u3046, \u3053\u3068", meaning: "N\xF3i, l\u1EDDi n\xF3i, ph\xE1t ng\xF4n", radical: "\u8A00 (Ng\xF4n)", strokes: 7, level: "N4", mnemonic: "L\u1EDDi n\xF3i th\u1ED1t ra t\u1EEB t\u1EADn \u0111\xE1y l\xF2ng." },
+      "\u6559": { kanji: "\u6559", han_viet: "GI\xC1O", onyomi: "\u30AD\u30E7\u30A6", kunyomi: "\u304A\u3057.\u3048\u308B, \u304A\u305D.\u308F\u308B", meaning: "D\u1EA1y h\u1ECDc, t\xF4n gi\xE1o, ch\u1EC9 b\u1EA3o", radical: "\u6534 (Ph\u1ED9c)", strokes: 11, level: "N4", mnemonic: "Ng\u01B0\u1EDDi gi\xE0 c\u1EA7m roi ch\u1EC9 d\u1EA1y \u0111\u1EE9a tr\u1EBB l\xF2ng hi\u1EBFu th\u1EA3o (\u5B5D)." },
+      "\u7FD2": { kanji: "\u7FD2", han_viet: "T\u1EACP", onyomi: "\u30B7\u30E5\u30A6, \u30B8\u30E5", kunyomi: "\u306A\u3089.\u3046, \u306A\u3089.\u3044", meaning: "H\u1ECDc t\u1EADp, luy\u1EC7n t\u1EADp, th\xF3i quen", radical: "\u7FBD (V\u0169)", strokes: 11, level: "N4", mnemonic: "Chim non v\u1ED7 c\xE1nh (\u7FBD) t\u1EADp bay m\u1ED7i ng\xE0y (\u767D)." },
+      "\u52C9": { kanji: "\u52C9", han_viet: "MI\u1EC4N", onyomi: "\u30D9\u30F3", kunyomi: "\u3064\u3068.\u3081\u308B", meaning: "C\u1ED1 g\u1EAFng, ch\u0103m ch\u1EC9, mi\u1EC5n c\u01B0\u1EE1ng", radical: "\u529B (L\u1EF1c)", strokes: 10, level: "N4", mnemonic: "D\xF9ng h\u1EBFt s\u1EE9c l\u1EF1c (\u529B) \u0111\u1EC3 v\u01B0\u1EE3t qua kh\xF3 kh\u0103n." },
+      "\u5F37": { kanji: "\u5F37", han_viet: "C\u01AF\u1EDCNG", onyomi: "\u30AD\u30E7\u30A6, \u30B4\u30A6", kunyomi: "\u3064\u3088.\u3044, \u3064\u3088.\u307E\u308B, \u3057.\u3044\u308B", meaning: "M\u1EA1nh m\u1EBD, c\u01B0\u1EDDng tr\xE1ng, \xE9p bu\u1ED9c", radical: "\u5F13 (Cung)", strokes: 11, level: "N4", mnemonic: "C\xE2y cung (\u5F13) c\u1EE9ng c\xE1p b\u1EAFn g\u1EE5c c\xF4n tr\xF9ng (\u866B)." },
+      "\u8A66": { kanji: "\u8A66", han_viet: "TH\xCD", onyomi: "\u30B7", kunyomi: "\u3053\u3053\u308D.\u307F\u308B, \u305F\u3081.\u3059", meaning: "Th\u1EED nghi\u1EC7m, thi c\u1EED", radical: "\u8A00 (Ng\xF4n)", strokes: 13, level: "N4", mnemonic: "D\xF9ng l\u1EDDi n\xF3i (\u8A00) \u0111\u1EC3 th\u1EED t\xE0i trong k\u1EF3 thi." },
+      "\u9A13": { kanji: "\u9A13", han_viet: "NGHI\u1EC6M", onyomi: "\u30B1\u30F3, \u30B2\u30F3", kunyomi: "\u305F\u3081.\u3059", meaning: "Th\u1EED nghi\u1EC7m, tr\u1EA3i nghi\u1EC7m, linh nghi\u1EC7m", radical: "\u99AC (M\xE3)", strokes: 18, level: "N4", mnemonic: "Ki\u1EC3m tra con ng\u1EF1a (\u99AC) xem c\xF3 \u0111\u1EE7 s\u1EE9c ch\u1EA1y \u0111\u01B0\u1EDDng d\xE0i." },
+      "\u5F85": { kanji: "\u5F85", han_viet: "\u0110\xC3I", onyomi: "\u30BF\u30A4", kunyomi: "\u307E.\u3064, -\u307E.\u3061", meaning: "Ch\u1EDD \u0111\u1EE3i, \u0111\u1ED1i \u0111\xE3i", radical: "\u5F73 (X\xEDch)", strokes: 9, level: "N4", mnemonic: "\u0110\u1EE9ng ch\u1EDD \u1EDF b\u1EADc thang ng\xF4i ch\xF9a (\u5BFA)." },
+      "\u6301": { kanji: "\u6301", han_viet: "TR\xCC", onyomi: "\u30B8", kunyomi: "\u3082.\u3064, -\u3082.\u3061, \u3082.\u3066\u308B", meaning: "C\u1EA7m, n\u1EAFm, duy tr\xEC", radical: "\u624B (Th\u1EE7)", strokes: 9, level: "N4", mnemonic: "B\xE0n tay (\u624C) n\u1EAFm gi\u1EEF \u0111\u1ED3 v\u1EADt c\u1EE7a ch\xF9a (\u5BFA)." },
+      "\u7ACB": { kanji: "\u7ACB", han_viet: "L\u1EACP", onyomi: "\u30EA\u30C4, \u30EA\u30E5\u30A6", kunyomi: "\u305F.\u3064, \u305F.\u3066\u308B", meaning: "\u0110\u1EE9ng d\u1EADy, th\xE0nh l\u1EADp", radical: "\u7ACB (L\u1EADp)", strokes: 5, level: "N4", mnemonic: "H\xECnh ng\u01B0\u1EDDi \u0111\u1EE9ng hi\xEAn ngang v\u1EEFng ch\xE3i tr\xEAn m\u1EB7t \u0111\u1EA5t." },
+      "\u4F7F": { kanji: "\u4F7F", han_viet: "S\u1EEC, S\u1EE8", onyomi: "\u30B7", kunyomi: "\u3064\u304B.\u3046, \u3064\u304B.\u3044", meaning: "S\u1EED d\u1EE5ng, s\u1EE9 gi\u1EA3", radical: "\u4EBA (Nh\xE2n)", strokes: 8, level: "N4", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) sai ph\xE1i s\u1EE9 gi\u1EA3 \u0111i l\xE0m nhi\u1EC7m v\u1EE5." },
+      "\u4F5C": { kanji: "\u4F5C", han_viet: "T\xC1C", onyomi: "\u30B5\u30AF, \u30B5", kunyomi: "\u3064\u304F.\u308B, \u3064\u304F.\u308A", meaning: "L\xE0m ra, s\xE1ng t\xE1c, ch\u1EBF t\xE1c", radical: "\u4EBA (Nh\xE2n)", strokes: 7, level: "N4", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) c\u1EA7m dao (\u4E4D) \u0111\u1EBDo g\u1ECDt l\xE0m ra s\u1EA3n ph\u1EA9m." },
+      "\u58F2": { kanji: "\u58F2", han_viet: "M\u1EA0I", onyomi: "\u30D0\u30A4", kunyomi: "\u3046.\u308B, \u3046.\u308C\u308B", meaning: "B\xE1n h\xE0ng, th\u01B0\u01A1ng m\u1EA1i", radical: "\u58EB (S\u0129)", strokes: 7, level: "N4", mnemonic: "Ng\u01B0\u1EDDi th\u01B0\u01A1ng nh\xE2n mang \u0111\u1ED3 ra ch\u1EE3 b\xE1n." },
+      "\u8CB8": { kanji: "\u8CB8", han_viet: "TH\u1EA2I", onyomi: "\u30BF\u30A4", kunyomi: "\u304B.\u3059, \u304B\u3057-", meaning: "Cho vay, cho m\u01B0\u1EE3n", radical: "\u8C9D (B\u1ED1i)", strokes: 12, level: "N4", mnemonic: "\u0110em ti\u1EC1n b\u1EA1c (\u8C9D) thay th\u1EBF (\u4EE3) cho ng\u01B0\u1EDDi kh\xE1c vay." },
+      "\u501F": { kanji: "\u501F", han_viet: "T\xC1", onyomi: "\u30B7\u30E3\u30AF", kunyomi: "\u304B.\u308A\u308B", meaning: "M\u01B0\u1EE3n, vay", radical: "\u4EBA (Nh\xE2n)", strokes: 10, level: "N4", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) m\u01B0\u1EE3n \u0111\u1ED3 ng\xE0y x\u01B0a (\u6614) \u0111\u1EC3 s\u1EED d\u1EE5ng." },
+      "\u9001": { kanji: "\u9001", han_viet: "T\u1ED0NG", onyomi: "\u30BD\u30A6", kunyomi: "\u304A\u304F.\u308B", meaning: "G\u1EEDi \u0111i, ti\u1EC5n bi\u1EC7t", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 9, level: "N4", mnemonic: "\u0110\u01B0a ti\u1EC5n ng\u01B0\u1EDDi \u0111i xa tr\xEAn con \u0111\u01B0\u1EDDng d\xE0i." },
+      "\u5207": { kanji: "\u5207", han_viet: "THI\u1EBET", onyomi: "\u30BB\u30C4, \u30B5\u30A4", kunyomi: "\u304D.\u308B, \u304D.\u308C\u308B", meaning: "C\u1EAFt, c\u1EA5p thi\u1EBFt", radical: "\u5200 (\u0110ao)", strokes: 4, level: "N4", mnemonic: "D\xF9ng con dao (\u5200) c\u1EAFt s\u1ED1 7 (\u4E03) l\xE0m \u0111\xF4i." },
+      "\u958B": { kanji: "\u958B", han_viet: "KHAI", onyomi: "\u30AB\u30A4", kunyomi: "\u3072\u3089.\u304F, \u3042.\u304F, \u3042.\u3051\u308B", meaning: "M\u1EDF ra, khai tr\u01B0\u01A1ng, b\u1EAFt \u0111\u1EA7u", radical: "\u9580 (M\xF4n)", strokes: 12, level: "N4", mnemonic: "Hai b\xE0n tay \u0111\u1EA9y then c\xE0i m\u1EDF toang c\xE1nh c\u1ED5ng (\u9580)." },
+      "\u9589": { kanji: "\u9589", han_viet: "B\u1EBE", onyomi: "\u30D8\u30A4", kunyomi: "\u3068.\u3058\u308B, \u3068.\u3056\u3059, \u3057.\u3081\u308B", meaning: "\u0110\xF3ng l\u1EA1i, b\u1EBF m\u1EA1c", radical: "\u9580 (M\xF4n)", strokes: 11, level: "N4", mnemonic: "C\xE0i then c\u1EEDa \u0111\xF3ng k\xEDn c\xE1nh c\u1ED5ng (\u9580)." },
+      "\u59CB": { kanji: "\u59CB", han_viet: "TH\u1EE6Y", onyomi: "\u30B7", kunyomi: "\u306F\u3058.\u3081\u308B, \u306F\u3058.\u307E\u308B", meaning: "B\u1EAFt \u0111\u1EA7u, kh\u1EDFi \u0111\u1EA7u", radical: "\u5973 (N\u1EEF)", strokes: 8, level: "N4", mnemonic: "Ng\u01B0\u1EDDi ph\u1EE5 n\u1EEF (\u5973) sinh n\u1EDF b\u1EAFt \u0111\u1EA7u m\u1ED9t sinh linh m\u1EDBi." },
+      "\u7D42": { kanji: "\u7D42", han_viet: "CHUNG", onyomi: "\u30B7\u30E5\u30A6", kunyomi: "\u304A.\u308F\u308B, \u304A.\u3048\u308B", meaning: "K\u1EBFt th\xFAc, ch\u1EA5m d\u1EE9t", radical: "\u7CF8 (M\u1ECBch)", strokes: 11, level: "N4", mnemonic: "Bu\u1ED9c s\u1EE3i ch\u1EC9 (\u7CF8) v\xE0o m\xF9a \u0111\xF4ng (\u51AC) l\xE0 k\u1EBFt th\xFAc m\u1ED9t n\u0103m." },
+      "\u4F4F": { kanji: "\u4F4F", han_viet: "TR\xDA, TR\xDA", onyomi: "\u30B8\u30E5\u30A6", kunyomi: "\u3059.\u3080, \u3059.\u307E\u3046", meaning: "Sinh s\u1ED1ng, c\u01B0 tr\xFA", radical: "\u4EBA (Nh\xE2n)", strokes: 7, level: "N4", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) l\xE0m ch\u1EE7 (\u4E3B) m\u1ED9t ng\xF4i nh\xE0 \u0111\u1EC3 sinh s\u1ED1ng." },
+      "\u6240": { kanji: "\u6240", han_viet: "S\u1EDE", onyomi: "\u30B7\u30E7", kunyomi: "\u3068\u3053\u308D, -\u3068\u3053\u308D, \u3069\u3053\u308D", meaning: "N\u01A1i ch\u1ED1n, \u0111\u1ECBa \u0111i\u1EC3m", radical: "\u6238 (H\u1ED9)", strokes: 8, level: "N4", mnemonic: "C\u1EA7m r\xECu (\u65A4) tr\u01B0\u1EDBc c\u1EEDa nh\xE0 (\u6238) \u0111\xE1nh d\u1EA5u \u0111\u1ECBa \u0111i\u1EC3m." },
+      "\u5C4B": { kanji: "\u5C4B", han_viet: "\u1ED0C", onyomi: "\u30AA\u30AF", kunyomi: "\u3084", meaning: "C\u0103n nh\xE0, m\xE1i nh\xE0, c\u1EEDa h\xE0ng", radical: "\u5C38 (Thi)", strokes: 9, level: "N4", mnemonic: "\u0110\u1EBFn (\u81F3) ch\u1ED7 \u1EDF c\xF3 m\xE1i che (\u5C38) l\xE0 ng\xF4i nh\xE0." },
+      "\u5BA4": { kanji: "\u5BA4", han_viet: "TH\u1EA4T", onyomi: "\u30B7\u30C4", kunyomi: "\u3080\u308D", meaning: "C\u0103n ph\xF2ng", radical: "\u5B80 (Mi\xEAn)", strokes: 9, level: "N4", mnemonic: "\u0110i \u0111\u1EBFn (\u81F3) d\u01B0\u1EDBi m\xE1i nh\xE0 (\u5B80) v\xE0o c\u0103n ph\xF2ng ri\xEAng." },
+      "\u5802": { kanji: "\u5802", han_viet: "\u0110\u01AF\u1EDCNG", onyomi: "\u30C9\u30A6", kunyomi: "\u305F\u304B\u3069\u306E", meaning: "Nh\xE0 l\u1EDBn, h\u1ED9i tr\u01B0\u1EDDng, ph\xF2ng \u0111\u01B0\u1EDDng ho\xE0ng", radical: "\u571F (Th\u1ED5)", strokes: 11, level: "N4", mnemonic: "T\xF2a nh\xE0 cao \u0111\u01B0\u1EDDng b\u1EC7 x\xE2y tr\xEAn n\u1EC1n \u0111\u1EA5t (\u571F) v\u1EEFng ch\u1EAFc." },
+      "\u75C5": { kanji: "\u75C5", han_viet: "B\u1EC6NH", onyomi: "\u30D3\u30E7\u30A6, \u30D8\u30A4", kunyomi: "\u3084.\u3080, \u3084\u307E\u3044", meaning: "B\u1EC7nh t\u1EADt, \u0111au \u1ED1m", radical: "\u7592 (N\u1EA1ch)", strokes: 10, level: "N4", mnemonic: "Ng\u01B0\u1EDDi n\u1EB1m tr\xEAn gi\u01B0\u1EDDng b\u1EC7nh (\u7592) v\xEC nhi\u1EC5m h\u1ECFa kh\xED (\u4E19)." },
+      "\u9662": { kanji: "\u9662", han_viet: "VI\u1EC6N", onyomi: "\u30A4\u30F3", kunyomi: "", meaning: "B\u1EC7nh vi\u1EC7n, h\u1ECDc vi\u1EC7n, vi\u1EC7n", radical: "\u961C (Ph\u1EE5)", strokes: 10, level: "N4", mnemonic: "T\xF2a nh\xE0 ho\xE0n ch\u1EC9nh (\u5B8C) c\xF3 t\u01B0\u1EDDng r\xE0o bao quanh." },
+      "\u533B": { kanji: "\u533B", han_viet: "Y", onyomi: "\u30A4", kunyomi: "\u3044.\u3084\u3059", meaning: "Y h\u1ECDc, b\xE1c s\u0129, th\u1EA7y thu\u1ED1c", radical: "\u531A (Ph\u01B0\u01A1ng)", strokes: 7, level: "N4", mnemonic: "H\u1ED9p \u0111\u1ED3 ngh\u1EC1 (\u531A) ch\u1EE9a m\u0169i t\xEAn (\u77E2) c\u1EE7a th\u1EA7y thu\u1ED1c c\u1EE9u ng\u01B0\u1EDDi." },
+      "\u8005": { kanji: "\u8005", han_viet: "GI\u1EA2", onyomi: "\u30B7\u30E3", kunyomi: "\u3082\u306E", meaning: "Ng\u01B0\u1EDDi, k\u1EBB", radical: "\u8001 (L\xE3o)", strokes: 8, level: "N4", mnemonic: "C\u1EE5 gi\xE0 ch\u1EC9 v\xE0o ng\u01B0\u1EDDi \u0111ang h\u1ECDc t\u1EADp." },
+      "\u4F53": { kanji: "\u4F53", han_viet: "TH\u1EC2", onyomi: "\u30BF\u30A4, \u30C6\u30A4", kunyomi: "\u304B\u3089\u3060, \u304B\u305F\u3061", meaning: "C\u01A1 th\u1EC3, th\u1EC3 x\xE1c", radical: "\u4EBA (Nh\xE2n)", strokes: 7, level: "N4", mnemonic: "Con ng\u01B0\u1EDDi (\u4EBB) c\xF3 c\u1ED9i ngu\u1ED3n g\u1ED1c r\u1EC5 (\u672C) l\xE0 th\xE2n th\u1EC3 kh\u1ECFe m\u1EA1nh." },
+      "\u982D": { kanji: "\u982D", han_viet: "\u0110\u1EA6U", onyomi: "\u30C8\u30A6, \u30BA", kunyomi: "\u3042\u305F\u307E, \u304B\u3057\u3089", meaning: "\u0110\u1EA7u, c\xE1i \u0111\u1EA7u", radical: "\u9801 (Hi\u1EC7t)", strokes: 16, level: "N4", mnemonic: "\u0110\u1EADu (\u8C46) tr\xEAn trang s\xE1ch (\u9801) l\xE0 c\xE1i \u0111\u1EA7u th\xF4ng th\xE1i." },
+      "\u9854": { kanji: "\u9854", han_viet: "NHAN", onyomi: "\u30AC\u30F3", kunyomi: "\u304B\u304A", meaning: "Khu\xF4n m\u1EB7t, dung nhan", radical: "\u9801 (Hi\u1EC7t)", strokes: 18, level: "N4", mnemonic: "Trang gi\u1EA5y (\u9801) t\u1ECFa s\u1EAFc th\xE1i r\u1EF1c r\u1EE1 l\xE0 khu\xF4n m\u1EB7t r\u1EA1ng ng\u1EDDi." },
+      "\u58F0": { kanji: "\u58F0", han_viet: "THANH", onyomi: "\u30BB\u30A4, \u30B7\u30E7\u30A6", kunyomi: "\u3053\u3048, \u3053\u308F-", meaning: "\xC2m thanh, ti\u1EBFng n\xF3i", radical: "\u58EB (S\u0129)", strokes: 7, level: "N4", mnemonic: "K\u1EBB s\u0129 (\u58EB) c\u1EA5t ti\u1EBFng n\xF3i vang d\u1ED9i." },
+      "\u5FC3": { kanji: "\u5FC3", han_viet: "T\xC2M", onyomi: "\u30B7\u30F3", kunyomi: "\u3053\u3053\u308D", meaning: "Tr\xE1i tim, t\u1EA5m l\xF2ng, t\xE2m tr\xED", radical: "\u5FC3 (T\xE2m)", strokes: 4, level: "N4", mnemonic: "H\xECnh tr\xE1i tim v\u1EDBi c\xE1c t\xE2m th\u1EA5t \u0111\u1EADp r\u1ED9n r\xE0ng." },
+      // === N3 KANJI ===
+      "\u653F": { kanji: "\u653F", han_viet: "CH\xCDNH", onyomi: "\u30BB\u30A4, \u30B7\u30E7\u30A6", kunyomi: "\u307E\u3064\u308A\u3054\u3068", meaning: "Ch\xEDnh tr\u1ECB, ch\xEDnh ph\u1EE7", radical: "\u6534 (Ph\u1ED9c)", strokes: 9, level: "N3", mnemonic: "D\xF9ng roi (\u6535) duy tr\xEC s\u1EF1 ngay th\u1EB3ng (\u6B63) l\xE0 vi\u1EC7c l\xE0m ch\xEDnh tr\u1ECB." },
+      "\u6CBB": { kanji: "\u6CBB", han_viet: "TR\u1ECA", onyomi: "\u30B8, \u30C1", kunyomi: "\u304A\u3055.\u3081\u308B, \u304A\u3055.\u307E\u308B, \u306A\u304A.\u308B", meaning: "Tr\u1ECB an, cai tr\u1ECB, ch\u1EEFa b\u1EC7nh", radical: "\u6C34 (Th\u1EE7y)", strokes: 8, level: "N3", mnemonic: "D\u1EABn d\xF2ng n\u01B0\u1EDBc (\u6C35) tr\u1ECB th\u1EE7y cho ng\u01B0\u1EDDi d\xE2n sinh s\u1ED1ng \u1ED5n \u0111\u1ECBnh." },
+      "\u7D4C": { kanji: "\u7D4C", han_viet: "KINH", onyomi: "\u30B1\u30A4, \u30AD\u30E7\u30A6", kunyomi: "\u3078.\u308B, \u305F\u3064", meaning: "Kinh t\u1EBF, tr\u1EA3i qua, kinh th\u01B0", radical: "\u7CF8 (M\u1ECBch)", strokes: 11, level: "N3", mnemonic: "D\u1EC7t s\u1EE3i ch\u1EC9 (\u7CF8) xuy\xEAn su\u1ED1t qua th\u1EDDi gian." },
+      "\u6E08": { kanji: "\u6E08", han_viet: "T\u1EBE", onyomi: "\u30B5\u30A4, \u30BB\u30A4", kunyomi: "\u3059.\u3080, \u3059.\u307E\u3059", meaning: "C\u1EE9u t\u1EBF, kinh t\u1EBF, xong xu\xF4i", radical: "\u6C34 (Th\u1EE7y)", strokes: 11, level: "N3", mnemonic: "\u0110\u01B0a n\u01B0\u1EDBc (\u6C35) c\u1EE9u t\u1EBF ng\u01B0\u1EDDi d\xE2n v\u01B0\u1EE3t qua kh\xF3 kh\u0103n." },
+      "\u969B": { kanji: "\u969B", han_viet: "T\u1EBE", onyomi: "\u30B5\u30A4", kunyomi: "\u304D\u308F", meaning: "Giao t\u1EBF, qu\u1ED1c t\u1EBF, ranh gi\u1EDBi, khi", radical: "\u961C (Ph\u1EE5)", strokes: 14, level: "N3", mnemonic: "\u0110\u1EE9ng b\xEAn s\u01B0\u1EDDn \u0111\u1ED3i (\u961D) t\u1EBF l\u1EC5 k\u1EBFt n\u1ED1i \u0111\u1EA5t tr\u1EDDi." },
+      "\u95A2": { kanji: "\u95A2", han_viet: "QUAN", onyomi: "\u30AB\u30F3", kunyomi: "\u305B\u304D, \u304B\u304B.\u308F\u308B", meaning: "Li\xEAn quan, c\u1EEDa quan, \u0111\xF3ng c\u1EEDa", radical: "\u9580 (M\xF4n)", strokes: 14, level: "N3", mnemonic: "C\xE0i then kh\xF3a c\xE1nh c\u1ED5ng (\u9580) gi\u1EEF m\u1ED1i li\xEAn quan ch\u1EB7t ch\u1EBD." },
+      "\u4FC2": { kanji: "\u4FC2", han_viet: "H\u1EC6", onyomi: "\u30B1\u30A4", kunyomi: "\u304B\u304B.\u308B, \u304B\u304B\u308A", meaning: "Quan h\u1EC7, ph\u1EE5 tr\xE1ch, li\xEAn k\u1EBFt", radical: "\u4EBA (Nh\xE2n)", strokes: 9, level: "N3", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) c\u1EA7m s\u1EE3i d\xE2y g\u1EAFn k\u1EBFt c\xE1c m\u1ED1i quan h\u1EC7." },
+      "\u6DF7": { kanji: "\u6DF7", han_viet: "H\u1ED6N", onyomi: "\u30B3\u30F3", kunyomi: "\u307E.\u3058\u308B, \u307E.\u3056\u308B, \u307E.\u305C\u308B, \u3053.\u3080", meaning: "H\u1ED7n h\u1EE3p, \u0111\xF4ng \u0111\xFAc, l\u1ED9n x\u1ED9n", radical: "\u6C34 (Th\u1EE7y)", strokes: 11, level: "N3", mnemonic: "N\u01B0\u1EDBc (\u6C35) h\xF2a tr\u1ED9n v\u1EDBi b\u1EA7y c\xF4n tr\xF9ng (\u6606) d\u01B0\u1EDBi m\u1EB7t tr\u1EDDi t\u1EA1o c\u1EA3nh h\u1ED7n \u0111\u1ED9n." },
+      "\u96D1": { kanji: "\u96D1", han_viet: "T\u1EA0P", onyomi: "\u30B6\u30C4, \u30BE\u30A6", kunyomi: "\u307E\u3058.\u3048\u308B, \u307E\u3058.\u308B", meaning: "T\u1EA1p ch\u1EA5t, ph\u1EE9c t\u1EA1p, \u0111\xF4ng \u0111\xFAc", radical: "\u96B9 (Chuy)", strokes: 14, level: "N3", mnemonic: "Nhi\u1EC1u lo\xE0i chim (\u96B9) \u0111\u1EADu tr\xEAn c\xE2y t\u1EA1o n\xEAn c\u1EA3nh ph\u1EE9c t\u1EA1p." },
+      "\u5F79": { kanji: "\u5F79", han_viet: "D\u1ECACH", onyomi: "\u30E4\u30AF, \u30A8\u30AD", kunyomi: "\u3064\u3068\u3081", meaning: "Vai tr\xF2, ch\u1EE9c v\u1EE5, ph\u1EE5c v\u1EE5", radical: "\u5F73 (X\xEDch)", strokes: 7, level: "N3", mnemonic: "B\u01B0\u1EDBc ch\xE2n (\u5F73) c\u1EA7m g\u1EADy (\u6BB3) \u0111i l\xE0m nhi\u1EC7m v\u1EE5 ph\u1EE5ng s\u1EF1." },
+      "\u60C5": { kanji: "\u60C5", han_viet: "T\xCCNH", onyomi: "\u30B8\u30E7\u30A6, \u30BB\u30A4", kunyomi: "\u306A\u3055.\u3051", meaning: "T\xECnh c\u1EA3m, th\xF4ng tin, s\u1EF1 t\xECnh", radical: "\u5FC3 (T\xE2m)", strokes: 11, level: "N3", mnemonic: "Tr\xE1i tim (\u5FC4) xanh t\u01B0\u01A1i trong s\xE1ng (\u9752) chan ch\u1EE9a t\xECnh c\u1EA3m." },
+      "\u5831": { kanji: "\u5831", han_viet: "B\xC1O", onyomi: "\u30DB\u30A6", kunyomi: "\u3080\u304F.\u3044\u308B", meaning: "Th\xF4ng b\xE1o, b\xE1o c\xE1o, \u0111\u1EC1n \u0111\xE1p", radical: "\u571F (Th\u1ED5)", strokes: 12, level: "N3", mnemonic: "D\xF9ng tay trao v\u0103n b\u1EA3n b\xE1o c\xE1o s\u1EF1 vi\u1EC7c." },
+      "\u544A": { kanji: "\u544A", han_viet: "C\xC1O", onyomi: "\u30B3\u30AF", kunyomi: "\u3064.\u3052\u308B", meaning: "Th\xF4ng b\xE1o, t\u1ED1 c\xE1o, b\xE1o c\xE1o", radical: "\u53E3 (Kh\u1EA9u)", strokes: 7, level: "N3", mnemonic: "Mi\u1EC7ng (\u53E3) con b\xF2 (\u725B) k\xEAu to th\xF4ng b\xE1o." },
+      "\u9023": { kanji: "\u9023", han_viet: "LI\xCAN", onyomi: "\u30EC\u30F3", kunyomi: "\u3064\u3089.\u306A\u308B, \u3064.\u308C\u308B", meaning: "Li\xEAn l\u1EA1c, li\xEAn ti\u1EBFp, d\u1EABn d\u1EAFt", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 10, level: "N3", mnemonic: "\u0110o\xE0n xe (\u8ECA) n\u1ED1i \u0111u\xF4i nhau ch\u1EA1y li\xEAn ti\u1EBFp tr\xEAn \u0111\u01B0\u1EDDng (\u8FB6)." },
+      "\u7D61": { kanji: "\u7D61", han_viet: "L\u1EA0C", onyomi: "\u30E9\u30AF", kunyomi: "\u304B\u3089.\u3080, \u304B\u3089.\u307E\u308B", meaning: "Li\xEAn l\u1EA1c, qu\u1EA5n qu\xFDt", radical: "\u7CF8 (M\u1ECBch)", strokes: 12, level: "N3", mnemonic: "S\u1EE3i ch\u1EC9 (\u7CF8) k\u1EBFt n\u1ED1i c\xE1c \u0111\u1ECBa \u0111i\u1EC3m (\u5404) t\u1EA1o th\xE0nh m\u1EA1ng l\u01B0\u1EDBi li\xEAn l\u1EA1c." },
+      "\u76F8": { kanji: "\u76F8", han_viet: "T\u01AF\u01A0NG, T\u01AF\u1EDANG", onyomi: "\u30BD\u30A6, \u30B7\u30E7\u30A6", kunyomi: "\u3042\u3044-", meaning: "T\u01B0\u01A1ng h\u1ED7, c\xF9ng nhau, t\u01B0\u1EDBng m\u1EA1o", radical: "\u76EE (M\u1EE5c)", strokes: 9, level: "N3", mnemonic: "M\u1EAFt (\u76EE) nh\xECn ch\u0103m ch\xFA v\xE0o c\xE1i c\xE2y (\u6728) xem x\xE9t t\u01B0\u01A1ng quan." },
+      "\u8AC7": { kanji: "\u8AC7", han_viet: "\u0110\xC0M", onyomi: "\u30C0\u30F3", kunyomi: "\u306F\u306A.\u3059", meaning: "\u0110\xE0m tho\u1EA1i, b\xE0n b\u1EA1c, tr\xF2 chuy\u1EC7n", radical: "\u8A00 (Ng\xF4n)", strokes: 15, level: "N3", mnemonic: "L\u1EDDi n\xF3i (\u8A00) s\xF4i n\u1ED5i \u1EA5m \xE1p nh\u01B0 hai ng\u1ECDn l\u1EEDa (\u708E)." },
+      "\u8B70": { kanji: "\u8B70", han_viet: "NGH\u1ECA", onyomi: "\u30AE", kunyomi: "\u306F\u304B.\u308B", meaning: "H\u1ED9i ngh\u1ECB, th\u1EA3o lu\u1EADn, ngh\u1ECB s\u1EF1", radical: "\u8A00 (Ng\xF4n)", strokes: 20, level: "N3", mnemonic: "L\u1EDDi n\xF3i (\u8A00) \u0111\xFAng \u0111\u1EAFn v\xEC ch\xEDnh ngh\u0129a (\u7FA9) trong cu\u1ED9c h\u1ECDp ngh\u1ECB s\u1EF1." },
+      "\u6C7A": { kanji: "\u6C7A", han_viet: "QUY\u1EBET", onyomi: "\u30B1\u30C4", kunyomi: "\u304D.\u3081\u308B, \u304D.\u307E\u308B", meaning: "Quy\u1EBFt \u0111\u1ECBnh, d\u1EE9t kho\xE1t", radical: "\u6C34 (Th\u1EE7y)", strokes: 7, level: "N3", mnemonic: "D\xF2ng n\u01B0\u1EDBc (\u6C35) ph\xE1 \u0111\xEA ch\u1EA3y d\u1EE9t kho\xE1t kh\xF4ng ng\u1EA7n ng\u1EA1i." },
+      "\u5B9A": { kanji: "\u5B9A", han_viet: "\u0110\u1ECANH", onyomi: "\u30C6\u30A4, \u30B8\u30E7\u30A6", kunyomi: "\u3055\u3060.\u3081\u308B, \u3055\u3060.\u307E\u308B", meaning: "C\u1ED1 \u0111\u1ECBnh, quy \u0111\u1ECBnh, \u1ED5n \u0111\u1ECBnh", radical: "\u5B80 (Mi\xEAn)", strokes: 8, level: "N3", mnemonic: "B\xE0n ch\xE2n \u0111\u1EE9ng v\u1EEFng d\u01B0\u1EDBi m\xE1i nh\xE0 (\u5B80) gi\u1EEF s\u1EF1 \u1ED5n \u0111\u1ECBnh." },
+      "\u89E3": { kanji: "\u89E3", han_viet: "GI\u1EA2I", onyomi: "\u30AB\u30A4, \u30B2", kunyomi: "\u3068.\u304F, \u3068.\u304B\u3059, \u308F\u304B.\u308B", meaning: "Gi\u1EA3i th\xEDch, gi\u1EA3i quy\u1EBFt, c\u1EDFi b\u1ECF", radical: "\u89D2 (Gi\xE1c)", strokes: 13, level: "N3", mnemonic: "D\xF9ng dao (\u5200) x\u1EBB s\u1EEBng (\u89D2) con b\xF2 (\u725B) \u0111\u1EC3 m\u1ED5 x\u1EBB ph\xE2n t\xEDch." },
+      "\u7D04": { kanji: "\u7D04", han_viet: "\u01AF\u1EDAC", onyomi: "\u30E4\u30AF", kunyomi: "\u3064\u3065.\u307E\u308B", meaning: "H\u1EB9n \u01B0\u1EDBc, kho\u1EA3ng ch\u1EEBng", radical: "\u7CF8 (M\u1ECBch)", strokes: 9, level: "N3", mnemonic: "Bu\u1ED9c s\u1EE3i ch\u1EC9 (\u7CF8) v\xE0o ng\xF3n tay \u01B0\u1EDBc h\u1EB9n giao k\xE8o." },
+      "\u675F": { kanji: "\u675F", han_viet: "TH\xDAC", onyomi: "\u30BD\u30AF", kunyomi: "\u305F\u3070, \u305F\u3070.\u306D\u308B", meaning: "B\xF3, bu\u1ED9c, \u01B0\u1EDBc th\xFAc", radical: "\u6728 (M\u1ED9c)", strokes: 7, level: "N3", mnemonic: "D\xF9ng d\xE2y bu\u1ED9c ch\u1EB7t thanh g\u1ED7 (\u6728) th\xE0nh m\u1ED9t b\xF3." },
+      "\u671F": { kanji: "\u671F", han_viet: "K\u1EF2", onyomi: "\u30AD, \u30B4", kunyomi: "\u3068\u304D", meaning: "Th\u1EDDi k\u1EF3, k\u1EF3 h\u1EA1n", radical: "\u6708 (Nguy\u1EC7t)", strokes: 12, level: "N3", mnemonic: "M\u1ED7i chu k\u1EF3 m\u1EB7t tr\u0103ng (\u6708) tr\xF2n khuy\u1EBFt \u0111\xE1nh d\u1EA5u m\u1ED9t k\u1EF3 h\u1EA1n." },
+      "\u9650": { kanji: "\u9650", han_viet: "H\u1EA0N", onyomi: "\u30B2\u30F3", kunyomi: "\u304B\u304E.\u308B, \u304B\u304E.\u308A", meaning: "Gi\u1EDBi h\u1EA1n, c\xF3 h\u1EA1n", radical: "\u961C (Ph\u1EE5)", strokes: 9, level: "N3", mnemonic: "\u0110\u1EE9ng b\xEAn ng\u1ECDn \u0111\u1ED3i (\u961D) m\u1EAFt nh\xECn t\u1EDBi gi\u1EDBi h\u1EA1n t\u1EADn c\xF9ng." },
+      "\u53D7": { kanji: "\u53D7", han_viet: "TH\u1EE4", onyomi: "\u30B8\u30E5", kunyomi: "\u3046.\u3051\u308B, \u3046.\u304B\u308B", meaning: "Nh\u1EADn l\u1EA5y, ch\u1ECBu \u0111\u1EF1ng, d\u1EF1 thi", radical: "\u53C8 (H\u1EF1u)", strokes: 8, level: "N3", mnemonic: "\u0110\u01B0a tay \u0111\xF3n nh\u1EADn m\xF3n qu\xE0 t\u1EEB ng\u01B0\u1EDDi kh\xE1c trao." },
+      "\u4ED8": { kanji: "\u4ED8", han_viet: "PH\xD3", onyomi: "\u30D5", kunyomi: "\u3064.\u3051\u308B, \u3064.\u304F", meaning: "D\xE1n, g\u1EAFn, \u0111\xEDnh k\xE8m", radical: "\u4EBA (Nh\xE2n)", strokes: 5, level: "N3", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) trao t\u1EADn tay t\u1EA5c t\u1EA5c (\u5BF8) g\u1EAFn li\u1EC1n kh\xF4ng r\u1EDDi." },
+      "\u5909": { kanji: "\u5909", han_viet: "BI\u1EBEN", onyomi: "\u30D8\u30F3", kunyomi: "\u304B.\u308F\u308B, \u304B.\u3048\u308B", meaning: "Thay \u0111\u1ED5i, bi\u1EBFn \u0111\u1ED5i, k\u1EF3 l\u1EA1", radical: "\u5902 (Truy)", strokes: 9, level: "N3", mnemonic: "L\u1EDDi n\xF3i v\xE0 b\u01B0\u1EDBc ch\xE2n thay \u0111\u1ED5i li\xEAn t\u1EE5c t\u1EA1o s\u1EF1 bi\u1EBFn chuy\u1EC3n." },
+      "\u5316": { kanji: "\u5316", han_viet: "H\xD3A", onyomi: "\u30AB, \u30B1", kunyomi: "\u3070.\u3051\u308B, \u3070.\u304B\u3059", meaning: "Bi\u1EBFn h\xF3a, h\xF3a h\u1ECDc", radical: "\u5315 (Ch\u1EE7y)", strokes: 4, level: "N3", mnemonic: "M\u1ED9t ng\u01B0\u1EDDi \u0111\u1EE9ng th\u1EB3ng v\xE0 m\u1ED9t ng\u01B0\u1EDDi l\u1ED9n ng\u01B0\u1EE3c bi\u1EC3u th\u1ECB s\u1EF1 bi\u1EBFn h\xF3a." },
+      // === COMMON WORDS / NOUNS / ACTIONS ===
+      "\u6A5F": { kanji: "\u6A5F", han_viet: "C\u01A0", onyomi: "\u30AD", kunyomi: "\u306F\u305F", meaning: "C\u01A1 h\u1ED9i, m\xE1y m\xF3c, c\u01A1 kh\xED", radical: "\u6728 (M\u1ED9c)", strokes: 16, level: "N3", mnemonic: "Chi\u1EBFc m\xE1y d\u1EC7t b\u1EB1ng g\u1ED7 tinh x\u1EA3o t\u1EA1o ra c\u01A1 h\u1ED9i l\u1EDBn." },
+      "\u98DB": { kanji: "\u98DB", han_viet: "PHI", onyomi: "\u30D2", kunyomi: "\u3068.\u3076, \u3068.\u3070\u3059", meaning: "Bay l\u01B0\u1EE3n, phi h\xE0nh", radical: "\u98DB (Phi)", strokes: 9, level: "N3", mnemonic: "C\xE1nh chim x\xF2e r\u1ED9ng bay l\u01B0\u1EE3n tr\xEAn b\u1EA7u tr\u1EDDi." },
+      "\u8F9E": { kanji: "\u8F9E", han_viet: "T\u1EEA", onyomi: "\u30B8", kunyomi: "\u3084.\u3081\u308B", meaning: "T\u1EEB \u0111i\u1EC3n, t\u1EEB ch\u1EE9c, t\u1EEB ng\u1EEF", radical: "\u8F9B (T\xE2n)", strokes: 13, level: "N3", mnemonic: "L\u1EDDi n\xF3i ph\xE2n tr\u1EA7n cay \u0111\u1EAFng khi t\u1EEB ch\u1EE9c." },
+      "\u65CF": { kanji: "\u65CF", han_viet: "T\u1ED8C", onyomi: "\u30BE\u30AF", kunyomi: "\u3084\u304B\u3089", meaning: "Gia t\u1ED9c, th\u1ECB t\u1ED9c, d\xE2n t\u1ED9c", radical: "\u65B9 (Ph\u01B0\u01A1ng)", strokes: 11, level: "N4", mnemonic: "C\xE1c m\u0169i t\xEAn (\u77E2) quy t\u1EE5 d\u01B0\u1EDBi c\u1EDD c\u1EE7a m\u1ED9t b\u1ED9 t\u1ED9c." },
+      "\u5BB6": { kanji: "\u5BB6", han_viet: "GIA", onyomi: "\u30AB, \u30B1", kunyomi: "\u3044\u3048, \u3084, \u3046\u3061", meaning: "Gia \u0111\xECnh, ng\xF4i nh\xE0, gia nh\xE2n", radical: "\u5B80 (Mi\xEAn)", strokes: 10, level: "N4", mnemonic: "D\u01B0\u1EDBi m\xE1i nh\xE0 (\u5B80) c\xF3 nu\xF4i ch\xFA heo (\u8C55) b\xE9o t\u1ED1t t\u1EA1o n\xEAn m\xE1i \u1EA5m gia \u0111\xECnh." },
+      "\u65C5": { kanji: "\u65C5", han_viet: "L\u1EEE", onyomi: "\u30EA\u30E7", kunyomi: "\u305F\u3073", meaning: "Du l\u1ECBch, l\u1EEF kh\xE1ch", radical: "\u65B9 (Ph\u01B0\u01A1ng)", strokes: 10, level: "N4", mnemonic: "C\u1EA7m c\u1EDD d\u1EABn \u0111o\xE0n ng\u01B0\u1EDDi \u0111i du l\u1ECBch xa." },
+      "\u56F3": { kanji: "\u56F3", han_viet: "\u0110\u1ED2", onyomi: "\u30BA, \u30C8", kunyomi: "\u3048, \u306F\u304B.\u308B", meaning: "B\u1EA3n \u0111\u1ED3, h\xECnh v\u1EBD, d\u1EF1 t\xEDnh", radical: "\u56D7 (Vi)", strokes: 7, level: "N4", mnemonic: "B\u1EA3n \u0111\u1ED3 quy ho\u1EA1ch \u0111\u1EA5t \u0111ai n\u1EB1m g\u1ECDn trong khung vi\u1EC1n (\u56D7)." },
+      "\u7523": { kanji: "\u7523", han_viet: "S\u1EA2N", onyomi: "\u30B5\u30F3", kunyomi: "\u3046.\u3080, \u3046.\u307E\u308C\u308B, \u3046\u3076-", meaning: "S\u1EA3n xu\u1EA5t, sinh s\u1EA3n, t\xE0i s\u1EA3n", radical: "\u751F (Sinh)", strokes: 11, level: "N3", mnemonic: "Sinh ra t\xE0i s\u1EA3n qu\xFD gi\xE1 cho x\xE3 h\u1ED9i." },
+      "\u5730": { kanji: "\u5730", han_viet: "\u0110\u1ECAA", onyomi: "\u30C1, \u30B8", kunyomi: "\u3064\u3061", meaning: "\u0110\u1EA5t \u0111ai, \u0111\u1ECBa c\u1EA7u, \u0111\u1ECBa \u0111i\u1EC3m", radical: "\u571F (Th\u1ED5)", strokes: 6, level: "N4", mnemonic: "M\u1EA3nh \u0111\u1EA5t (\u571F) m\xE0u m\u1EE1 n\u01A1i v\u1EA1n v\u1EADt sinh s\xF4i." },
+      "\u5C40": { kanji: "\u5C40", han_viet: "C\u1EE4C", onyomi: "\u30AD\u30E7\u30AF", kunyomi: "\u3064\u307C\u306D", meaning: "C\u01A1 quan, b\u01B0u c\u1EE5c, c\u1EE5c di\u1EC7n", radical: "\u5C38 (Thi)", strokes: 7, level: "N3", mnemonic: "C\u0103n ph\xF2ng l\xE0m vi\u1EC7c trong m\u1ED9t c\u01A1 quan nh\xE0 n\u01B0\u1EDBc." },
+      "\u90F5": { kanji: "\u90F5", han_viet: "B\u01AFU", onyomi: "\u30E6\u30A6", kunyomi: "\u3046\u307E\u3084", meaning: "B\u01B0u \u0111i\u1EC7n, b\u01B0u ph\u1EA9m", radical: "\u9091 (\u1EA4p)", strokes: 11, level: "N3", mnemonic: "Chuy\u1EC3n th\u01B0 t\u1EEB qua c\xE1c v\xF9ng \u0111\u1EA5t th\xF4n \u1EA5p (\u961D)." },
+      "\u4FBF": { kanji: "\u4FBF", han_viet: "TI\u1EC6N, BI\u1EC6N", onyomi: "\u30D9\u30F3, \u30D3\u30F3", kunyomi: "\u305F\u3088.\u308A", meaning: "Ti\u1EC7n l\u1EE3i, b\u01B0u ki\u1EC7n, th\u01B0 t\u1EEB", radical: "\u4EBA (Nh\xE2n)", strokes: 9, level: "N4", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) l\xE0m vi\u1EC7c thu\u1EADn ti\u1EC7n, nhanh ch\xF3ng h\u01A1n." },
+      "\u5104": { kanji: "\u5104", han_viet: "\u1EE8C", onyomi: "\u30AA\u30AF", kunyomi: "\u2014", meaning: "M\u1ED9t tr\u0103m tri\u1EC7u (100.000.000)", radical: "\u4EBA (Nh\xE2n)", strokes: 15, level: "N4", mnemonic: "M\u1ED9t ng\u01B0\u1EDDi (\u4EBB) c\xF3 \xFD (\u610F) ch\xED l\u1EDBn t\u1EA1o d\u1EF1ng kh\u1ED1i t\xE0i s\u1EA3n h\xE0ng tr\u0103m tri\u1EC7u (\u5104)." },
+      "\u5965": { kanji: "\u5965", han_viet: "\xC1O", onyomi: "\u30AA\u30A6", kunyomi: "\u304A\u304F", meaning: "B\xEAn trong c\xF9ng, ph\xEDa s\xE2u b\xEAn trong, v\u1EE3 ng\u01B0\u1EDDi kh\xE1c", radical: "\u5927 (\u0110\u1EA1i)", strokes: 12, level: "N3", mnemonic: "B\xEAn trong c\xF9ng c\u1EE7a ng\xF4i nh\xE0 s\xE2u th\u1EB3m k\xEDn \u0111\xE1o." },
+      // === N2 KANJI (ADVANCED & PROFESSIONAL) ===
+      "\u6982": { kanji: "\u6982", han_viet: "KH\xC1I", onyomi: "\u30AC\u30A4", kunyomi: "\u304A\u304A\u3080.\u306D", meaning: "Kh\xE1i qu\xE1t, \u0111\u1EA1i th\u1EC3", radical: "\u6728 (M\u1ED9c)", strokes: 14, level: "N2", mnemonic: "M\xF4 t\u1EA3 kh\xE1i qu\xE1t h\xECnh d\xE1ng c\xE2y g\u1ED7 ch\xEDnh." },
+      "\u5BDF": { kanji: "\u5BDF", han_viet: "S\xC1T", onyomi: "\u30B5\u30C4", kunyomi: "\u2014", meaning: "Quan s\xE1t, c\u1EA3m nh\u1EADn, c\u1EA3nh s\xE1t", radical: "\u5B80 (Mi\xEAn)", strokes: 14, level: "N2", mnemonic: "Quan s\xE1t k\u1EF9 l\u01B0\u1EE1ng b\xEAn trong m\xE1i nh\xE0 (\u5B80) c\u1EA9n th\u1EADn." },
+      "\u8B66": { kanji: "\u8B66", han_viet: "C\u1EA2NH", onyomi: "\u30B1\u30A4", kunyomi: "\u3044\u307E\u3057.\u3081\u308B", meaning: "C\u1EA3nh b\xE1o, c\u1EA3nh s\xE1t, c\u1EA3nh gi\xE1c", radical: "\u8A00 (Ng\xF4n)", strokes: 19, level: "N2", mnemonic: "D\xF9ng l\u1EDDi n\xF3i (\u8A00) nh\u1EAFc nh\u1EDF m\u1ECDi ng\u01B0\u1EDDi n\xEAu cao c\u1EA3nh gi\xE1c." },
+      "\u74B0": { kanji: "\u74B0", han_viet: "HO\xC0N", onyomi: "\u30AB\u30F3", kunyomi: "\u308F", meaning: "V\xF2ng quanh, ho\xE0n c\u1EA3nh, m\xF4i tr\u01B0\u1EDDng", radical: "\u7389 (Ng\u1ECDc)", strokes: 17, level: "N2", mnemonic: "Vi\xEAn ng\u1ECDc (\u7389) h\xECnh v\xF2ng tr\xF2n t\u01B0\u1EE3ng tr\u01B0ng cho chu k\u1EF3 m\xF4i tr\u01B0\u1EDDng." },
+      "\u5883": { kanji: "\u5883", han_viet: "C\u1EA2NH", onyomi: "\u30AD\u30E7\u30A6, \u30B1\u30A4", kunyomi: "\u3055\u304B\u3044", meaning: "Bi\xEAn gi\u1EDBi, ranh gi\u1EDBi, ho\xE0n c\u1EA3nh", radical: "\u571F (Th\u1ED5)", strokes: 14, level: "N2", mnemonic: "Ranh gi\u1EDBi \u0111\u1EA5t \u0111ai (\u571F) ph\xE2n chia v\xF9ng c\u1EA3nh gi\u1EDBi." },
+      "\u69CB": { kanji: "\u69CB", han_viet: "C\u1EA4U", onyomi: "\u30B3\u30A6", kunyomi: "\u304B\u307E.\u3048\u308B, \u304B\u307E.\u3046", meaning: "C\u1EA5u t\u1EA1o, thi c\xF4ng, quan t\xE2m", radical: "\u6728 (M\u1ED9c)", strokes: 14, level: "N2", mnemonic: "D\xF9ng g\u1ED7 (\u6728) \u0111\u1EC3 thi c\xF4ng c\u1EA5u t\u1EA1o n\xEAn khung nh\xE0." },
+      "\u898F": { kanji: "\u898F", han_viet: "QUY", onyomi: "\u30AD", kunyomi: "\u2014", meaning: "Quy t\u1EAFc, quy \u0111\u1ECBnh, quy m\xF4", radical: "\u898B (Ki\u1EBFn)", strokes: 11, level: "N2", mnemonic: "Nh\xECn nh\u1EADn (\u898B) v\xE0 tu\xE2n th\u1EE7 \u0111\xFAng c\xE1c quy t\u1EAFc chu\u1EA9n m\u1EF1c." },
+      "\u6A21": { kanji: "\u6A21", han_viet: "M\xD4", onyomi: "\u30E2, \u30DC", kunyomi: "\u2014", meaning: "M\xF4 h\xECnh, quy m\xF4, b\u1EAFt ch\u01B0\u1EDBc", radical: "\u6728 (M\u1ED9c)", strokes: 14, level: "N2", mnemonic: "Khu\xF4n g\u1ED7 (\u6728) \u0111\xFAc ra m\xF4 h\xECnh chu\u1EA9n." },
+      "\u53B3": { kanji: "\u53B3", han_viet: "NGHI\xCAM", onyomi: "\u30B2\u30F3, \u30B4\u30F3", kunyomi: "\u304A\u3054\u305D.\u304B, \u304D\u3073.\u3057\u3044", meaning: "Nghi\xEAm kh\u1EAFc, t\xF4n nghi\xEAm", radical: "\u53E3 (Kh\u1EA9u)", strokes: 17, level: "N2", mnemonic: "Th\u1EA7y gi\xE1o nghi\xEAm kh\u1EAFc d\u1EA1y b\u1EA3o h\u1ECDc tr\xF2." },
+      "\u9632": { kanji: "\u9632", han_viet: "PH\xD2NG", onyomi: "\u30DC\u30A6", kunyomi: "\u3075\u305B.\u3050", meaning: "Ph\xF2ng ng\u1EEBa, ph\xF2ng v\u1EC7", radical: "\u961C (Ph\u1EE5)", strokes: 7, level: "N2", mnemonic: "\u0110\u1EAFp \u0111\xEA b\xEAn ng\u1ECDn \u0111\u1ED3i (\u961D) \u0111\u1EC3 ph\xF2ng ng\u1EEBa l\u0169 l\u1EE5t." },
+      // === N1 KANJI (EXPERT & HIGHER ACADEMIC) ===
+      "\u66D6": { kanji: "\u66D6", han_viet: "\xC1I", onyomi: "\u30A2\u30A4", kunyomi: "\u304F\u3089.\u3044", meaning: "M\u01A1 h\u1ED3, m\u1EDD che", radical: "\u65E5 (Nh\u1EADt)", strokes: 17, level: "N1", mnemonic: "\xC1nh m\u1EB7t tr\u1EDDi (\u65E5) b\u1ECB m\xE2y m\xF9 che m\u1EDD t\u1EA1o c\u1EA3m gi\xE1c m\u01A1 h\u1ED3." },
+      "\u6627": { kanji: "\u6627", han_viet: "MU\u1ED8I", onyomi: "\u30DE\u30A4, \u30D0\u30A4", kunyomi: "\u304F\u3089.\u3044", meaning: "Ngu mu\u1ED9i, t\u0103m t\u1ED1i, ngu ng\u1ED1c", radical: "\u65E5 (Nh\u1EADt)", strokes: 9, level: "N1", mnemonic: "Ch\u01B0a (\u672A) th\u1EA5y \xE1nh m\u1EB7t tr\u1EDDi (\u65E5) n\xEAn c\xF2n ngu mu\u1ED9i." },
+      "\u6B3A": { kanji: "\u6B3A", han_viet: "KHI", onyomi: "\u30AE", kunyomi: "\u3042\u3056\u3080.\u304F", meaning: "L\u1EEBa g\u1EA1t, khi d\u1ED1i", radical: "\u6B20 (Khi\u1EBFm)", strokes: 12, level: "N1", mnemonic: "L\u1EDDi n\xF3i thi\u1EBFu s\xF3t (\u6B20) nh\u1EB1m m\u1EE5c \u0111\xEDch l\u1EEBa g\u1EA1t." },
+      "\u6020": { kanji: "\u6020", han_viet: "\u0110\xC3I", onyomi: "\u30BF\u30A4", kunyomi: "\u304A\u3053\u305F.\u308B, \u306A\u307E.\u3051\u308B", meaning: "L\u01A1 l\xE0, b\u1ECF b\xEA, l\u01B0\u1EDDi bi\u1EBFng", radical: "\u5FC3 (T\xE2m)", strokes: 9, level: "N1", mnemonic: "T\u1EA5m l\xF2ng (\u5FC3) l\u01A1 l\xE0 u\u1EC3 u\u1EA3 d\u1EABn t\u1EDBi l\u01B0\u1EDDi bi\u1EBFng." },
+      "\u9855": { kanji: "\u9855", han_viet: "HI\u1EC2N", onyomi: "\u30B1\u30F3", kunyomi: "\u3042\u304D\u3089.\u304B", meaning: "Hi\u1EC3n nhi\xEAn, n\u1ED5i b\u1EADt, th\u1EC3 hi\u1EC7n", radical: "\u9801 (Hi\u1EC7t)", strokes: 18, level: "N1", mnemonic: "Khu\xF4n m\u1EB7t (\u9801) r\u1EA1ng r\u1EE1 n\u1ED5i b\u1EADt r\xF5 r\xE0ng." },
+      "\u853D": { kanji: "\u853D", han_viet: "T\u1EBE", onyomi: "\u30D8\u30A4", kunyomi: "\u304A\u304A.\u3046", meaning: "Che \u0111\u1EADy, b\u01B0ng b\xEDt", radical: "\u8278 (Th\u1EA3o)", strokes: 15, level: "N1", mnemonic: "C\u1ECF c\xE2y (\u8279) m\u1ECDc um t\xF9m che \u0111\u1EADy s\u1EF1 th\u1EADt." },
+      "\u932F": { kanji: "\u932F", han_viet: "TH\xC1C", onyomi: "\u30B5\u30AF", kunyomi: "\u2014", meaning: "Nh\u1EA7m l\u1EABn, sai l\u1EC7ch, \u1EA3o gi\xE1c", radical: "\u91D1 (Kim)", strokes: 16, level: "N1", mnemonic: "M\xF3n \u0111\u1ED3 kim lo\u1EA1i (\u91D1) b\u1ECB kh\u1EAFc sai l\u1EC7ch nh\u1EA7m l\u1EABn." },
+      "\u5506": { kanji: "\u5506", han_viet: "TOA", onyomi: "\u30B5", kunyomi: "\u305D\u305D\u306E\u304B.\u3059", meaning: "X\xFAi gi\u1EE5c, g\u1EE3i \xFD, x\xFAi gi\u1EE5c", radical: "\u53E3 (Kh\u1EA9u)", strokes: 10, level: "N1", mnemonic: "D\xF9ng c\xE1i mi\u1EC7ng (\u53E3) n\xF3i l\u1EDDi g\u1EE3i \xFD, x\xFAi gi\u1EE5c." },
+      "\u66AB": { kanji: "\u66AB", han_viet: "T\u1EA0M", onyomi: "\u30B6\u30F3", kunyomi: "\u3057\u3070\u3089.\u304F", meaning: "T\u1EA1m th\u1EDDi, ng\u1EAFn h\u1EA1n", radical: "\u65E5 (Nh\u1EADt)", strokes: 15, level: "N1", mnemonic: "S\u1EED d\u1EE5ng xe (\u8ECA) th\u1EDDi gian (\u65E5) ng\u1EAFn t\u1EA1m th\u1EDDi." },
+      "\u6D1E": { kanji: "\u6D1E", han_viet: "\u0110\u1ED4NG", onyomi: "\u30C9\u30A6", kunyomi: "\u307B\u3089", meaning: "Hang \u0111\u1ED9ng, nh\xECn th\u1EA5u, quan s\xE1t", radical: "\u6C34 (Th\u1EE7y)", strokes: 9, level: "N1", mnemonic: "N\u01B0\u1EDBc (\u6C35) ch\u1EA3y trong hang \u0111\u1ED9ng s\xE2u th\u1EB3m nh\xECn th\u1EA5u b\xEAn trong." }
+    };
+  }
+});
+
+// src/data/dailyPosts.ts
+function cleanDailySettings(raw) {
+  const d = DEFAULT_DAILY_SETTINGS;
+  const hours = Array.isArray(raw?.hours) ? [...new Set(raw.hours.map((h) => Math.round(Number(h))).filter((h) => Number.isInteger(h) && h >= 0 && h <= 23))].sort((a, b) => a - b).slice(0, MAX_PER_DAY) : d.hours;
+  const topics = { ...d.topics };
+  for (const t of DAILY_TOPICS) if (typeof raw?.topics?.[t.id] === "boolean") topics[t.id] = raw.topics[t.id];
+  const keep = Math.round(Number(raw?.keepDays));
+  const milestones = (Array.isArray(raw?.milestones) ? raw.milestones : []).map((m) => ({ date: String(m?.date || "").slice(0, 10), text: String(m?.text || "").replace(/\s+/g, " ").trim().slice(0, 160) })).filter((m) => /^\d{4}-\d{2}-\d{2}$/.test(m.date) && Number.isFinite(Date.parse(m.date)) && m.text).sort((a, b) => a.date.localeCompare(b.date)).slice(0, MAX_MILESTONES);
+  return {
+    on: raw?.on === true,
+    hours: hours.length ? hours : d.hours,
+    topics,
+    keepDays: Number.isFinite(keep) ? Math.max(0, Math.min(MAX_KEEP_DAYS, keep)) : d.keepDays,
+    ai: raw?.ai !== false,
+    milestones
+  };
+}
+function jlptNewsOn(today, milestones = []) {
+  const exam = nextJlpt(today), days = Math.round((Date.parse(exam) - Date.parse(today)) / DAY3);
+  const own = milestones.find((m) => m.date === today);
+  if (own) return { kind: "milestone", exam, days, text: own.text };
+  if (COUNTDOWN.includes(days)) return { kind: "countdown", exam, days };
+  const yesterday = plus2(today, -1);
+  if (nextJlpt(yesterday) === yesterday) return { kind: "after", exam: yesterday, days: -1 };
+  return null;
+}
+function jpEventOn(today) {
+  const y = Number(today.slice(0, 4));
+  const monday = MONDAYS.find(([m, n]) => nthMonday(y, m, n) === today);
+  return monday ? monday[2] : FIXED[today.slice(5)] || null;
+}
+function cultureOf(today) {
+  const ev = jpEventOn(today);
+  if (ev) return { title: ev.name, jp: ev.jp, note: ev.note, event: true };
+  const m = Number(today.slice(5, 7));
+  const pool = CULTURE_TOPICS.filter((t2) => !t2.months.length || t2.months.includes(m));
+  const t = pool[dayNumber(today) % pool.length];
+  return { title: t.title, jp: t.jp, note: t.note, event: false };
+}
+function jlptPost(n) {
+  if (n.kind === "milestone") return { title: `Tin k\u1EF3 thi JLPT: ${n.text}`.slice(0, 120), body: `${n.text}
+
+K\u1EF3 thi g\u1EA7n nh\u1EA5t: **${dmy(n.exam)}** (c\xF2n ${n.days} ng\xE0y).` };
+  if (n.kind === "after") return { title: "Ho\xE0n th\xE0nh k\u1EF3 thi JLPT r\u1ED3i, \u304A\u75B2\u308C\u3055\u307E\u3067\u3057\u305F\uFF01", body: `K\u1EF3 thi JLPT ng\xE0y ${dm(n.exam)} \u0111\xE3 xong. D\xF9 l\xE0m b\xE0i th\u1EBF n\xE0o, b\u1EA1n \u0111\xE3 r\u1EA5t c\u1ED1 g\u1EAFng!
+
+K\u1EBFt qu\u1EA3 th\u01B0\u1EDDng c\xF3 sau kho\u1EA3ng 2 th\xE1ng. Trong l\xFAc ch\u1EDD, h\xE3y ngh\u1EC9 ng\u01A1i m\u1ED9t ch\xFAt r\u1ED3i ti\u1EBFp t\u1EE5c gi\u1EEF th\xF3i quen h\u1ECDc m\u1ED7i ng\xE0y nh\xE9.` };
+  if (n.days === 0) return { title: "H\xF4m nay thi JLPT, \u304C\u3093\u3070\u3063\u3066\uFF01", body: `Ch\xFAc c\xE1c b\u1EA1n thi JLPT h\xF4m nay (${dm(n.exam)}) th\u1EADt b\xECnh t\u0129nh v\xE0 t\u1EF1 tin.
+
+- Nh\u1EDB mang phi\u1EBFu d\u1EF1 thi, gi\u1EA5y t\u1EDD tu\u1EF3 th\xE2n, b\xFAt ch\xEC, t\u1EA9y
+- \u0110\u1EBFn s\u1EDBm 30 ph\xFAt
+- \u0110\u1EEBng b\u1ECF tr\u1ED1ng c\xE2u n\xE0o` };
+  return { title: `C\xF2n ${n.days} ng\xE0y n\u1EEFa l\xE0 thi JLPT`, body: `K\u1EF3 thi JLPT ng\xE0y **${dmy(n.exam)}** \u0111ang \u0111\u1EBFn g\u1EA7n.
+
+${n.days >= 30 ? "- L\xEAn k\u1EBF ho\u1EA1ch \xF4n t\u1EEBng ph\u1EA7n m\u1ED7i tu\u1EA7n\n- M\u1ED7i tu\u1EA7n l\xE0m \xEDt nh\u1EA5t m\u1ED9t \u0111\u1EC1 thi th\u1EED" : n.days >= 7 ? "- M\u1ED7i ng\xE0y m\u1ED9t \u0111\u1EC1, b\u1EA5m gi\u1EDD nh\u01B0 thi th\u1EADt\n- \xD4n l\u1EA1i ng\u1EEF ph\xE1p v\xE0 kanji hay sai" : "- \xD4n nh\u1EB9, kh\xF4ng h\u1ECDc th\xEAm ki\u1EBFn th\u1EE9c m\u1EDBi\n- Chu\u1EA9n b\u1ECB gi\u1EA5y t\u1EDD, xem \u0111\u01B0\u1EDDng \u0111\u1EBFn \u0111i\u1EC3m thi\n- Ng\u1EE7 \u0111\u1EE7 gi\u1EA5c"}` };
+}
+function topicsForDay(today, s) {
+  const n = s.hours.length;
+  const out = [];
+  if (s.topics.jlpt && jlptNewsOn(today, s.milestones)) out.push("jlpt");
+  if (s.topics.culture && jpEventOn(today)) out.push("culture");
+  const pool = ROTATION.filter((t) => s.topics[t] && !out.includes(t));
+  const start = pool.length ? dayNumber(today) * Math.max(1, n) % pool.length : 0;
+  for (let i = 0; out.length < n && i < pool.length; i++) out.push(pool[(start + i) % pool.length]);
+  return out.slice(0, n);
+}
+function parseJeesNews(html, base = JEES_URL, source = "jees") {
+  const out = [];
+  const re = /(\d{4})(?:[.\/](\d{1,2})[.\/](\d{1,2})|年(\d{1,2})月(\d{1,2})日)(?!\d)/g;
+  let m;
+  while ((m = re.exec(html)) && out.length < 30) {
+    const before = html.slice(Math.max(0, m.index - 200), m.index).replace(/(&nbsp;|\s)+$/g, "");
+    if (before && !before.endsWith(">")) continue;
+    const tail = html.slice(m.index + m[0].length, m.index + m[0].length + 1500);
+    const text2 = decode(tail.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<\/(p|li|dd|dt|div|h\d|tr|td|br)\s*>|<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ")).split("\n").map((l) => l.replace(/[\s▶►▸>＞]+/g, " ").replace(/^[)）:：\-–]\s*/, "").trim()).filter(Boolean);
+    const title = (text2[0] || "").slice(0, 140);
+    if (!title || /^\d{4}(?:[.\/]\d{1,2}[.\/]\d{1,2}|年\d{1,2}月\d{1,2}日)/.test(title) || title.length < 6) continue;
+    const href = /href=["']([^"']+)["']/i.exec(tail.slice(0, 600))?.[1];
+    let url = base;
+    try {
+      if (href && !href.startsWith("#") && !href.startsWith("mailto:")) url = new URL(decode(href), base).toString();
+    } catch {
+    }
+    const date = `${m[1]}-${(m[2] || m[4]).padStart(2, "0")}-${(m[3] || m[5]).padStart(2, "0")}`;
+    if (!Number.isFinite(Date.parse(date)) || out.some((n) => n.date === date && n.title === title)) continue;
+    out.push({ date, title, url: url.startsWith("https://") ? url : base, source });
+  }
+  return out;
+}
+var DAILY_TOPICS, dailyTopic, MAX_PER_DAY, MAX_KEEP_DAYS, MAX_MILESTONES, DEFAULT_DAILY_SETTINGS, dayNumber, plus2, COUNTDOWN, FIXED, nthMonday, MONDAYS, CULTURE_TOPICS, STUDY_TIPS, EXAM_TIPS, vocabPost, grammarPost, kanjiPost, tipPost, studyTipOf, examTipOf, studyPost, examPost, culturePost, ROTATION, NEWS_SOURCES, newsSource, JEES_URL, JEES_RELEVANT, decode, jeesKey, jeesPost;
+var init_dailyPosts = __esm({
+  "src/data/dailyPosts.ts"() {
+    init_announcementFill();
+    DAILY_TOPICS = [
+      { id: "vocab", name: "T\u1EEB v\u1EF1ng", hint: "M\u1ED9t t\u1EEB N5\u2013N3 trong app, k\xE8m c\xE2u v\xED d\u1EE5", kicker: "T\u1EEA V\u1EF0NG M\u1ED6I NG\xC0Y", tone: "ink", pose: "reading", emoji: "\u{1F4DA}", linkUrl: "/tango", linkLabel: "H\u1ECDc th\xEAm t\u1EEB v\u1EF1ng" },
+      { id: "grammar", name: "Ng\u1EEF ph\xE1p", hint: "M\u1ED9t m\u1EABu ng\u1EEF ph\xE1p N4 trong app", kicker: "NG\u1EEE PH\xC1P", tone: "ink", pose: "hero", emoji: "\u270D\uFE0F", linkUrl: "/bunpo", linkLabel: "\xD4n ng\u1EEF ph\xE1p" },
+      { id: "kanji", name: "Kanji", hint: "M\u1ED9t ch\u1EEF kanji: \xE2m H\xE1n Vi\u1EC7t, \xE2m On/Kun, m\u1EB9o nh\u1EDB", kicker: "KANJI", tone: "yellow", pose: "flat", emoji: "\u{1F236}", linkUrl: "/kanji", linkLabel: "H\u1ECDc kanji" },
+      { id: "study", name: "M\u1EB9o h\u1ECDc", hint: "M\u1EB9o h\u1ECDc ti\u1EBFng Nh\u1EADt hi\u1EC7u qu\u1EA3", kicker: "M\u1EB8O H\u1ECCC", tone: "soft", pose: "question", emoji: "\u{1F4A1}" },
+      { id: "exam", name: "M\u1EB9o thi JLPT", hint: "M\u1EB9o l\xE0m b\xE0i, ph\xE2n b\u1ED5 th\u1EDDi gian, chi\u1EBFn thu\u1EADt thi", kicker: "M\u1EB8O THI JLPT", tone: "red", pose: "ganbaru", emoji: "\u{1F3AF}", linkUrl: "/jlpt", linkLabel: "Luy\u1EC7n \u0111\u1EC1 JLPT" },
+      { id: "culture", name: "V\u0103n ho\xE1 Nh\u1EADt", hint: "Ng\xE0y l\u1EC5 Nh\u1EADt h\xF4m nay, ho\u1EB7c m\u1ED9t n\xE9t v\u0103n ho\xE1 theo m\xF9a", kicker: "V\u0102N HO\xC1 NH\u1EACT", tone: "soft", pose: "yatta", emoji: "\u{1F38C}" },
+      { id: "jlpt", name: "Tin k\u1EF3 thi", hint: "Ch\u1EC9 \u0111\u0103ng v\xE0o ng\xE0y c\xF3 m\u1ED1c: c\xF2n 90/60/30/14/7/3/1 ng\xE0y, ng\xE0y thi, m\u1ED1c b\u1EA1n nh\u1EADp", kicker: "TIN K\u1EF2 THI JLPT", tone: "red", pose: "ikuzo", emoji: "\u{1F4C5}", linkUrl: "/jlpt", linkLabel: "Luy\u1EC7n \u0111\u1EC1 ngay" }
+    ];
+    dailyTopic = (id) => DAILY_TOPICS.find((t) => t.id === id);
+    MAX_PER_DAY = 5;
+    MAX_KEEP_DAYS = 14;
+    MAX_MILESTONES = 20;
+    DEFAULT_DAILY_SETTINGS = {
+      on: false,
+      hours: [8, 19],
+      keepDays: 3,
+      ai: true,
+      milestones: [],
+      topics: { vocab: true, grammar: true, kanji: true, study: true, exam: true, culture: true, jlpt: true }
+    };
+    dayNumber = (day2) => Math.floor(Date.parse(`${day2}T00:00:00Z`) / DAY3);
+    plus2 = (day2, n) => new Date(Date.parse(`${day2}T00:00:00Z`) + n * DAY3).toISOString().slice(0, 10);
+    COUNTDOWN = [90, 60, 30, 14, 7, 3, 1, 0];
+    FIXED = {
+      "01-01": { name: "T\u1EBFt Nh\u1EADt (\u304A\u6B63\u6708)", jp: "\u304A\u6B63\u6708", note: "Ng\u01B0\u1EDDi Nh\u1EADt \u0111i l\u1EC5 \u0111\u1EC1n \u0111\u1EA7u n\u0103m (\u521D\u8A63), \u0103n \u304A\u305B\u3061\u6599\u7406 v\xE0 tr\u1EBB em \u0111\u01B0\u1EE3c nh\u1EADn ti\u1EC1n l\xEC x\xEC \u304A\u5E74\u7389." },
+      "02-03": { name: "L\u1EC5 Setsubun", jp: "\u7BC0\u5206", note: "Ng\xE0y giao m\xF9a, m\u1ECDi ng\u01B0\u1EDDi r\u1EA3i \u0111\u1EADu v\xE0 h\xF4\u300C\u9B3C\u306F\u5916\uFF01\u798F\u306F\u5185\uFF01\u300D(Qu\u1EF7 ra ngo\xE0i! Ph\xFAc v\xE0o nh\xE0!)." },
+      "02-11": { name: "Ng\xE0y Qu\u1ED1c kh\xE1nh Nh\u1EADt", jp: "\u5EFA\u56FD\u8A18\u5FF5\u306E\u65E5", note: "Ng\xE0y l\u1EC5 k\u1EF7 ni\u1EC7m l\u1EADp qu\u1ED1c, l\xE0 ng\xE0y ngh\u1EC9 to\xE0n qu\u1ED1c \u1EDF Nh\u1EADt." },
+      "02-14": { name: "Valentine ki\u1EC3u Nh\u1EADt", jp: "\u30D0\u30EC\u30F3\u30BF\u30A4\u30F3\u30C7\u30FC", note: "\u1EDE Nh\u1EADt, con g\xE1i t\u1EB7ng s\xF4-c\xF4-la cho con trai: \u672C\u547D\u30C1\u30E7\u30B3 cho ng\u01B0\u1EDDi th\u01B0\u01A1ng, \u7FA9\u7406\u30C1\u30E7\u30B3 cho \u0111\u1ED3ng nghi\u1EC7p, b\u1EA1n b\xE8." },
+      "02-23": { name: "Sinh nh\u1EADt Thi\xEAn ho\xE0ng", jp: "\u5929\u7687\u8A95\u751F\u65E5", note: "Ng\xE0y ngh\u1EC9 l\u1EC5 to\xE0n qu\u1ED1c m\u1EEBng sinh nh\u1EADt Thi\xEAn ho\xE0ng." },
+      "03-03": { name: "L\u1EC5 h\u1ED9i b\xFAp b\xEA Hinamatsuri", jp: "\u3072\u306A\u796D\u308A", note: "Ng\xE0y c\u1EE7a b\xE9 g\xE1i: gia \u0111\xECnh b\xE0y b\xFAp b\xEA \u3072\u306A\u4EBA\u5F62 v\xE0 c\u1EA7u ch\xFAc con g\xE1i kho\u1EBB m\u1EA1nh, h\u1EA1nh ph\xFAc." },
+      "03-14": { name: "White Day", jp: "\u30DB\u30EF\u30A4\u30C8\u30C7\u30FC", note: "M\u1ED9t th\xE1ng sau Valentine, con trai \u0111\xE1p l\u1EC5 qu\xE0 cho ng\u01B0\u1EDDi \u0111\xE3 t\u1EB7ng s\xF4-c\xF4-la m\xECnh." },
+      "04-01": { name: "M\xF9a hoa anh \u0111\xE0o", jp: "\u304A\u82B1\u898B", note: "\u0110\u1EA7u th\xE1ng 4 l\xE0 m\xF9a \u304A\u82B1\u898B: m\u1ECDi ng\u01B0\u1EDDi tr\u1EA3i b\u1EA1t ng\u1ED3i \u0103n u\u1ED1ng d\u01B0\u1EDBi t\xE1n hoa anh \u0111\xE0o. \u0110\xE2y c\u0169ng l\xE0 ng\xE0y b\u1EAFt \u0111\u1EA7u n\u0103m t\xE0i ch\xEDnh v\xE0 n\u0103m h\u1ECDc m\u1EDBi." },
+      "04-29": { name: "Ng\xE0y Showa, m\u1EDF \u0111\u1EA7u Tu\u1EA7n l\u1EC5 v\xE0ng", jp: "\u662D\u548C\u306E\u65E5", note: "M\u1EDF \u0111\u1EA7u \u30B4\u30FC\u30EB\u30C7\u30F3\u30A6\u30A3\u30FC\u30AF, chu\u1ED7i ng\xE0y ngh\u1EC9 d\xE0i nh\u1EA5t n\u0103m \u1EDF Nh\u1EADt." },
+      "05-03": { name: "Ng\xE0y Hi\u1EBFn ph\xE1p", jp: "\u61B2\u6CD5\u8A18\u5FF5\u65E5", note: "M\u1ED9t trong c\xE1c ng\xE0y ngh\u1EC9 c\u1EE7a Tu\u1EA7n l\u1EC5 v\xE0ng." },
+      "05-04": { name: "Ng\xE0y Xanh", jp: "\u307F\u3069\u308A\u306E\u65E5", note: "Ng\xE0y d\xE0nh cho thi\xEAn nhi\xEAn, c\xE2y xanh, n\u1EB1m gi\u1EEFa Tu\u1EA7n l\u1EC5 v\xE0ng." },
+      "05-05": { name: "Ng\xE0y Thi\u1EBFu nhi Nh\u1EADt", jp: "\u3053\u3069\u3082\u306E\u65E5", note: "Nh\xE0 c\xF3 con trai treo c\u1EDD c\xE1 ch\xE9p \u3053\u3044\u306E\u307C\u308A, mong con m\u1EA1nh m\u1EBD nh\u01B0 c\xE1 ch\xE9p v\u01B0\u1EE3t th\xE1c." },
+      "07-07": { name: "L\u1EC5 Th\u1EA5t t\u1ECBch Tanabata", jp: "\u4E03\u5915", note: "M\u1ECDi ng\u01B0\u1EDDi vi\u1EBFt \u0111i\u1EC1u \u01B0\u1EDBc l\xEAn gi\u1EA5y m\xE0u \u77ED\u518A r\u1ED3i treo l\xEAn c\xE0nh tre." },
+      "08-11": { name: "Ng\xE0y c\u1EE7a N\xFAi", jp: "\u5C71\u306E\u65E5", note: "Ng\xE0y ngh\u1EC9 l\u1EC5 \u0111\u1EC3 c\u1EA3m \u01A1n n\xFAi r\u1EEBng, m\u1EDF \u0111\u1EA7u k\u1EF3 ngh\u1EC9 h\xE8 Obon c\u1EE7a nhi\u1EC1u c\xF4ng ty." },
+      "08-13": { name: "L\u1EC5 Obon", jp: "\u304A\u76C6", note: "Ng\u01B0\u1EDDi Nh\u1EADt v\u1EC1 qu\xEA th\u0103m m\u1ED9, \u0111\xF3n linh h\u1ED3n t\u1ED5 ti\xEAn v\u1EC1 nh\xE0, c\u1EA3 n\u01B0\u1EDBc c\xF3 l\u1EC5 h\u1ED9i m\xFAa \u76C6\u8E0A\u308A." },
+      "10-31": { name: "Halloween \u1EDF Nh\u1EADt", jp: "\u30CF\u30ED\u30A6\u30A3\u30F3", note: "Gi\u1EDBi tr\u1EBB ho\xE1 trang v\xE0 t\u1EE5 t\u1EADp \u0111\xF4ng nh\u1EA5t \u1EDF khu Shibuya, Tokyo." },
+      "11-03": { name: "Ng\xE0y V\u0103n ho\xE1", jp: "\u6587\u5316\u306E\u65E5", note: "Ng\xE0y ngh\u1EC9 l\u1EC5 t\xF4n vinh v\u0103n ho\xE1, nhi\u1EC1u b\u1EA3o t\xE0ng m\u1EDF c\u1EEDa mi\u1EC5n ph\xED." },
+      "11-15": { name: "L\u1EC5 Shichi-Go-San", jp: "\u4E03\u4E94\u4E09", note: "B\xE9 trai 3, 5 tu\u1ED5i v\xE0 b\xE9 g\xE1i 3, 7 tu\u1ED5i m\u1EB7c kimono \u0111i l\u1EC5 \u0111\u1EC1n, \u0111\u01B0\u1EE3c t\u1EB7ng k\u1EB9o \u5343\u6B73\u98F4 c\u1EA7u s\u1ED1ng l\xE2u." },
+      "11-23": { name: "Ng\xE0y C\u1EA3m t\u1EA1 Lao \u0111\u1ED9ng", jp: "\u52E4\u52B4\u611F\u8B1D\u306E\u65E5", note: "Ng\xE0y ngh\u1EC9 \u0111\u1EC3 c\u1EA3m \u01A1n nh\u1EEFng ng\u01B0\u1EDDi lao \u0111\u1ED9ng." },
+      "12-25": { name: "Gi\xE1ng sinh ki\u1EC3u Nh\u1EADt", jp: "\u30AF\u30EA\u30B9\u30DE\u30B9", note: "\u1EDE Nh\u1EADt, Gi\xE1ng sinh l\xE0 d\u1ECBp h\u1EB9n h\xF2 c\u1EE7a c\xE1c c\u1EB7p \u0111\xF4i, v\xE0 nhi\u1EC1u nh\xE0 \u0103n g\xE0 r\xE1n c\xF9ng b\xE1nh kem d\xE2u." },
+      "12-31": { name: "\u0110\xEAm giao th\u1EEBa Omisoka", jp: "\u5927\u6666\u65E5", note: "Ng\u01B0\u1EDDi Nh\u1EADt \u0103n m\xEC \u5E74\u8D8A\u3057\u305D\u3070 v\xE0 nghe chu\xF4ng ch\xF9a \u0111\xE1nh 108 ti\u1EBFng (\u9664\u591C\u306E\u9418) \u0111\u1EC3 xua \u0111i phi\u1EC1n n\xE3o." }
+    };
+    nthMonday = (y, m, n) => {
+      const d = new Date(Date.UTC(y, m - 1, 1));
+      d.setUTCDate(1 + (8 - d.getUTCDay()) % 7 + (n - 1) * 7);
+      return d.toISOString().slice(0, 10);
+    };
+    MONDAYS = [
+      [1, 2, { name: "L\u1EC5 Th\xE0nh nh\xE2n", jp: "\u6210\u4EBA\u306E\u65E5", note: "C\xE1c b\u1EA1n tr\xF2n tu\u1ED5i tr\u01B0\u1EDFng th\xE0nh m\u1EB7c kimono, vest d\u1EF1 l\u1EC5 \u1EDF \u0111\u1ECBa ph\u01B0\u01A1ng." }],
+      [7, 3, { name: "Ng\xE0y c\u1EE7a Bi\u1EC3n", jp: "\u6D77\u306E\u65E5", note: "Ng\xE0y ngh\u1EC9 l\u1EC5 c\u1EA3m \u01A1n bi\u1EC3n c\u1EA3, nhi\u1EC1u b\xE3i bi\u1EC3n ch\xEDnh th\u1EE9c m\u1EDF m\xF9a t\u1EAFm." }],
+      [9, 3, { name: "Ng\xE0y K\xEDnh l\xE3o", jp: "\u656C\u8001\u306E\u65E5", note: "Ng\xE0y b\xE0y t\u1ECF l\xF2ng k\xEDnh tr\u1ECDng v\u1EDBi ng\u01B0\u1EDDi cao tu\u1ED5i; Nh\u1EADt l\xE0 n\u01B0\u1EDBc c\xF3 tu\u1ED5i th\u1ECD cao nh\u1EA5t th\u1EBF gi\u1EDBi." }],
+      [10, 2, { name: "Ng\xE0y Th\u1EC3 thao", jp: "\u30B9\u30DD\u30FC\u30C4\u306E\u65E5", note: "Nhi\u1EC1u tr\u01B0\u1EDDng t\u1ED5 ch\u1EE9c \u0111\u1EA1i h\u1ED9i th\u1EC3 thao \u904B\u52D5\u4F1A quanh d\u1ECBp n\xE0y." }]
+    ];
+    CULTURE_TOPICS = [
+      { months: [12, 1, 2], title: "Ng\u1ED3i kotatsu m\xF9a \u0111\xF4ng", jp: "\u3053\u305F\u3064", note: 'B\xE0n s\u01B0\u1EDFi \u3053\u305F\u3064 l\xE0 "\u0111\u1EB7c s\u1EA3n" m\xF9a \u0111\xF4ng Nh\u1EADt: chui v\xE0o r\u1ED3i l\xE0 kh\xF4ng mu\u1ED1n ra. C\xE2u c\u1EEDa mi\u1EC7ng: \u3053\u305F\u3064\u304B\u3089\u51FA\u3089\u308C\u306A\u3044\uFF01' },
+      { months: [12, 1, 2], title: "T\u1EAFm onsen ng\xE0y l\u1EA1nh", jp: "\u6E29\u6CC9", note: "T\u1EAFm su\u1ED1i n\u01B0\u1EDBc n\xF3ng \u6E29\u6CC9 ph\u1EA3i t\u1EAFm s\u1EA1ch tr\u01B0\u1EDBc khi v\xE0o b\u1ED3n, kh\xF4ng cho kh\u0103n v\xE0o n\u01B0\u1EDBc v\xE0 gi\u1EEF y\xEAn l\u1EB7ng." },
+      { months: [12, 1, 2], title: "L\u1EDDi ch\xE0o cu\u1ED1i n\u0103m", jp: "\u3088\u3044\u304A\u5E74\u3092", note: "Tr\u01B0\u1EDBc T\u1EBFt ng\u01B0\u1EDDi Nh\u1EADt ch\xE0o nhau\u300C\u3088\u3044\u304A\u5E74\u3092\u300D(Ch\xFAc n\u0103m m\u1EDBi t\u1ED1t l\xE0nh); sang n\u0103m m\u1EDBi m\u1EDBi n\xF3i\u300C\u3042\u3051\u307E\u3057\u3066\u304A\u3081\u3067\u3068\u3046\u300D." },
+      { months: [3, 4, 5], title: "Hanami ng\u1EAFm hoa", jp: "\u304A\u82B1\u898B", note: "D\u1EF1 b\xE1o hoa n\u1EDF \u685C\u524D\u7DDA \u0111\u01B0\u1EE3c \u0111\u01B0a tin h\u1EB1ng ng\xE0y; d\xE2n v\u0103n ph\xF2ng th\u01B0\u1EDDng c\u1EED ng\u01B0\u1EDDi \u0111i gi\u1EEF ch\u1ED7 ng\u1EAFm hoa t\u1EEB s\xE1ng." },
+      { months: [3, 4, 5], title: "L\u1EC5 nh\u1EADp h\u1ECDc, nh\u1EADp c\xF4ng ty", jp: "\u5165\u5B66\u5F0F\u30FB\u5165\u793E\u5F0F", note: 'N\u0103m h\u1ECDc v\xE0 n\u0103m l\xE0m vi\u1EC7c \u1EDF Nh\u1EADt b\u1EAFt \u0111\u1EA7u t\u1EEB th\xE1ng 4, n\xEAn th\xE1ng 4 l\xE0 m\xF9a "ng\u01B0\u1EDDi m\u1EDBi" \u65B0\u4EBA.' },
+      { months: [3, 4, 5], title: "M\xF9a m\u01B0a tsuyu s\u1EAFp t\u1EDBi", jp: "\u6885\u96E8", note: "T\u1EEB th\xE1ng 6, Nh\u1EADt v\xE0o m\xF9a m\u01B0a \u6885\u96E8 k\xE9o d\xE0i c\u1EA3 th\xE1ng; ng\u01B0\u1EDDi Nh\u1EADt treo b\xFAp b\xEA \u3066\u308B\u3066\u308B\u574A\u4E3B c\u1EA7u tr\u1EDDi n\u1EAFng." },
+      { months: [6, 7, 8], title: "L\u1EC5 h\u1ED9i m\xF9a h\xE8", jp: "\u590F\u796D\u308A", note: "M\xF9a h\xE8 c\xF3 l\u1EC5 h\u1ED9i \u590F\u796D\u308A: m\u1EB7c yukata, \u0103n takoyaki, ch\u01A1i v\u1EDBt c\xE1 v\xE0ng v\xE0 xem ph\xE1o hoa \u82B1\u706B\u5927\u4F1A." },
+      { months: [6, 7, 8], title: "Chu\xF4ng gi\xF3 furin", jp: "\u98A8\u9234", note: "Ti\u1EBFng chu\xF4ng gi\xF3 \u98A8\u9234 leng keng gi\xFAp ng\u01B0\u1EDDi Nh\u1EADt th\u1EA5y m\xE1t h\u01A1n trong nh\u1EEFng ng\xE0y oi b\u1EE9c." },
+      { months: [6, 7, 8], title: "M\xEC l\u1EA1nh somen", jp: "\u305D\u3046\u3081\u3093", note: "M\xF9a h\xE8 ng\u01B0\u1EDDi Nh\u1EADt \u0103n m\xEC l\u1EA1nh \u305D\u3046\u3081\u3093, c\xF3 n\u01A1i c\xF2n th\u1EA3 m\xEC ch\u1EA3y theo \u1ED1ng tre \u6D41\u3057\u305D\u3046\u3081\u3093." },
+      { months: [9, 10, 11], title: "Ng\u1EAFm l\xE1 \u0111\u1ECF", jp: "\u7D05\u8449\u72E9\u308A", note: 'M\xF9a thu ng\u01B0\u1EDDi Nh\u1EADt \u0111i "s\u0103n l\xE1 \u0111\u1ECF" \u7D05\u8449\u72E9\u308A, \u0111\u1EB9p nh\u1EA5t \u1EDF Kyoto v\xE0 Nikko.' },
+      { months: [9, 10, 11], title: "Ng\u1EAFm tr\u0103ng thu", jp: "\u304A\u6708\u898B", note: "\u0110\xEAm tr\u0103ng r\u1EB1m m\xF9a thu, ng\u01B0\u1EDDi Nh\u1EADt b\xE0y b\xE1nh dango v\xE0 c\u1ECF lau \u0111\u1EC3 ng\u1EAFm tr\u0103ng \u304A\u6708\u898B." },
+      { months: [9, 10, 11], title: "M\xF9a thu \u0103n ngon", jp: "\u98DF\u6B32\u306E\u79CB", note: "Ng\u01B0\u1EDDi Nh\u1EADt n\xF3i \u98DF\u6B32\u306E\u79CB (m\xF9a thu \u0103n ngon): khoai lang n\u01B0\u1EDBng, h\u1EA1t d\u1EBB, c\xE1 thu \u0111ao \u3055\u3093\u307E." },
+      { months: [], title: "C\xFAi ch\xE0o", jp: "\u304A\u8F9E\u5100", note: "Ng\u01B0\u1EDDi Nh\u1EADt c\xFAi ch\xE0o \u304A\u8F9E\u5100 v\u1EDBi nhi\u1EC1u m\u1EE9c: 15\xB0 khi g\u1EB7p, 30\xB0 khi ch\xE0o kh\xE1ch, 45\xB0 khi xin l\u1ED7i ho\u1EB7c c\u1EA3m \u01A1n s\xE2u s\u1EAFc." },
+      { months: [], title: "Ph\xE2n lo\u1EA1i r\xE1c", jp: "\u30B4\u30DF\u306E\u5206\u5225", note: "R\xE1c \u1EDF Nh\u1EADt chia th\xE0nh r\xE1c ch\xE1y \u0111\u01B0\u1EE3c \u71C3\u3048\u308B\u30B4\u30DF, kh\xF4ng ch\xE1y \u0111\u01B0\u1EE3c \u71C3\u3048\u306A\u3044\u30B4\u30DF, chai l\u1ECD, nh\u1EF1a\u2026 v\xE0 \u0111\u1ED5 \u0111\xFAng ng\xE0y quy \u0111\u1ECBnh." },
+      { months: [], title: "V\u0103n ho\xE1 konbini", jp: "\u30B3\u30F3\u30D3\u30CB", note: "C\u1EEDa h\xE0ng ti\u1EC7n l\u1EE3i \u30B3\u30F3\u30D3\u30CB m\u1EDF 24/7: c\xF3 th\u1EC3 \u0111\xF3ng ti\u1EC1n \u0111i\u1EC7n, g\u1EEDi \u0111\u1ED3, in t\xE0i li\u1EC7u v\xE0 mua c\u01A1m h\u1ED9p n\xF3ng." },
+      { months: [], title: "Ph\xE9p l\u1ECBch s\u1EF1 tr\xEAn t\xE0u", jp: "\u96FB\u8ECA\u306E\u30DE\u30CA\u30FC", note: "Tr\xEAn t\xE0u \u1EDF Nh\u1EADt kh\xF4ng n\xF3i chuy\u1EC7n \u0111i\u1EC7n tho\u1EA1i, \u0111\u1EC3 \u0111i\u1EC7n tho\u1EA1i ch\u1EBF \u0111\u1ED9 im l\u1EB7ng \u30DE\u30CA\u30FC\u30E2\u30FC\u30C9 v\xE0 nh\u01B0\u1EDDng gh\u1EBF \u01B0u ti\xEAn." },
+      { months: [], title: "C\u01A1m h\u1ED9p bento", jp: "\u304A\u5F01\u5F53", note: "Bento \u304A\u5F01\u5F53 \u0111\u01B0\u1EE3c s\u1EAFp x\u1EBFp r\u1EA5t \u0111\u1EB9p m\u1EAFt; c\xF3 c\u1EA3 bento nh\xE0 ga \u99C5\u5F01 \u0111\u1EB7c tr\u01B0ng cho t\u1EEBng v\xF9ng." },
+      { months: [], title: "Qu\xE0 \u0111\u1EB7c s\u1EA3n omiyage", jp: "\u304A\u571F\u7523", note: "\u0110i du l\u1ECBch v\u1EC1, ng\u01B0\u1EDDi Nh\u1EADt th\u01B0\u1EDDng mua qu\xE0 \u304A\u571F\u7523 (th\u01B0\u1EDDng l\xE0 b\xE1nh k\u1EB9o \u0111\u1EB7c s\u1EA3n) chia cho \u0111\u1ED3ng nghi\u1EC7p." },
+      { months: [], title: "Trao danh thi\u1EBFp", jp: "\u540D\u523A\u4EA4\u63DB", note: "Trao danh thi\u1EBFp \u540D\u523A b\u1EB1ng hai tay, ch\u1EEF quay v\u1EC1 ph\xEDa ng\u01B0\u1EDDi nh\u1EADn, nh\u1EADn xong \u0111\u1EB7t tr\xEAn b\xE0n ch\u1EE9 kh\xF4ng c\u1EA5t ngay." },
+      { months: [], title: '"Itadakimasu" tr\u01B0\u1EDBc b\u1EEFa \u0103n', jp: "\u3044\u305F\u3060\u304D\u307E\u3059", note: "Tr\u01B0\u1EDBc khi \u0103n n\xF3i\u300C\u3044\u305F\u3060\u304D\u307E\u3059\u300D, \u0103n xong n\xF3i\u300C\u3054\u3061\u305D\u3046\u3055\u307E\u3067\u3057\u305F\u300D\u0111\u1EC3 c\u1EA3m \u01A1n ng\u01B0\u1EDDi n\u1EA5u v\xE0 th\u1EE9c \u0103n." }
+    ];
+    STUDY_TIPS = [
+      { title: "H\u1ECDc 15 ph\xFAt m\u1ED7i ng\xE0y h\u01A1n 3 ti\u1EBFng cu\u1ED1i tu\u1EA7n", points: ["N\xE3o nh\u1EDB l\xE2u h\u01A1n khi g\u1EB7p l\u1EA1i ki\u1EBFn th\u1EE9c nhi\u1EC1u l\u1EA7n, c\xE1ch nhau v\xE0i ng\xE0y", "\u0110\u1EB7t gi\u1EDD h\u1ECDc c\u1ED1 \u0111\u1ECBnh, v\xED d\u1EE5 ngay sau b\u1EEFa t\u1ED1i", "Gi\u1EEF chu\u1ED7i ng\xE0y h\u1ECDc \u0111\u1EC3 c\xF3 th\xEAm \u0111\u1ED9ng l\u1EF1c"] },
+      { title: "H\u1ECDc t\u1EEB v\u1EF1ng theo c\xE2u, \u0111\u1EEBng h\u1ECDc t\u1EEB \u0111\u01A1n l\u1EBB", points: ["M\u1ED7i t\u1EEB m\u1EDBi, ch\xE9p l\u1EA1i m\u1ED9t c\xE2u v\xED d\u1EE5", "\u0110\u1ECDc to c\xE2u \u0111\xF3 3 l\u1EA7n", "T\u1EF1 \u0111\u1EB7t m\u1ED9t c\xE2u c\u1EE7a ch\xEDnh m\xECnh v\u1EDBi t\u1EEB \u0111\xF3"] },
+      { title: "\xD4n l\u1EA1i theo nh\u1ECBp 1\u20133\u20137 ng\xE0y", points: ["\xD4n l\u1EA1i t\u1EEB m\u1EDBi sau 1 ng\xE0y, 3 ng\xE0y, r\u1ED3i 7 ng\xE0y", "T\u1EEB n\xE0o sai th\xEC \u0111\u01B0a v\u1EC1 l\u1EA1i v\xF2ng \u0111\u1EA7u", "L\u01B0u t\u1EEB kh\xF3 v\xE0o S\u1ED5 tay \u0111\u1EC3 \xF4n nhanh"] },
+      { title: "Shadowing \u0111\u1EC3 n\xF3i tr\xF4i ch\u1EA3y", points: ["Nghe m\u1ED9t c\xE2u ng\u1EAFn, d\u1EEBng l\u1EA1i r\u1ED3i n\xF3i \u0111u\u1ED5i theo", "B\u1EAFt ch\u01B0\u1EDBc c\u1EA3 ng\u1EEF \u0111i\u1EC7u, kh\xF4ng ch\u1EC9 ph\xE1t \xE2m", "M\u1ED7i ng\xE0y 5 ph\xFAt l\xE0 \u0111\u1EE7 th\u1EA5y kh\xE1c bi\u1EC7t sau 1 th\xE1ng"] },
+      { title: "H\u1ECDc kanji qua b\u1ED9 th\u1EE7", points: ["Nh\u1EDB c\xE1c b\u1ED9 th\u1EE7 hay g\u1EB7p tr\u01B0\u1EDBc: \u4EBB, \u6C35, \u53E3, \u6728\u2026", "Gh\xE9p ngh\u0129a c\xE1c b\u1ED9 \u0111\u1EC3 \u0111o\xE1n ngh\u0129a ch\u1EEF", "T\u1EF1 b\u1ECBa m\u1ED9t c\xE2u chuy\u1EC7n nh\u1ECF \u0111\u1EC3 nh\u1EDB ch\u1EEF"] },
+      { title: "Ghi ch\xFA l\u1ED7i sai c\u1EE7a ch\xEDnh m\xECnh", points: ["Sau m\u1ED7i b\xE0i luy\u1EC7n, ch\xE9p l\u1EA1i c\xE2u sai v\xE0 l\xFD do", "Cu\u1ED1i tu\u1EA7n \u0111\u1ECDc l\u1EA1i c\u1EA3 danh s\xE1ch", "L\u1ED7i l\u1EB7p l\u1EA1i l\xE0 ch\u1ED7 c\u1EA7n \xF4n k\u1EF9 nh\u1EA5t"] },
+      { title: "\u0110\u1ED5i \u0111i\u1EC7n tho\u1EA1i sang ti\u1EBFng Nh\u1EADt", points: ["B\u1EA1n s\u1EBD g\u1EB7p c\xE1c t\u1EEB nh\u01B0 \u8A2D\u5B9A, \u901A\u77E5, \u524A\u9664 m\u1ED7i ng\xE0y", "H\u1ECDc ti\u1EBFng Nh\u1EADt trong l\xFAc d\xF9ng m\xE1y nh\u01B0 b\xECnh th\u01B0\u1EDDng", "Kh\xF4ng nh\u1EDB th\xEC \u0111\u1ED5i l\u1EA1i t\u1EA1m th\u1EDDi, kh\xF4ng sao c\u1EA3"] },
+      { title: "Nghe th\u1EE5 \u0111\u1ED9ng khi l\xE0m vi\u1EC7c kh\xE1c", points: ["B\u1EADt podcast, video ti\u1EBFng Nh\u1EADt khi r\u1EEDa b\xE1t, \u0111i xe", "Kh\xF4ng c\u1EA7n hi\u1EC3u h\u1EBFt, tai s\u1EBD quen d\u1EA7n v\u1EDBi t\u1ED1c \u0111\u1ED9 n\xF3i", "K\u1EBFt h\u1EE3p v\u1EDBi nghe ch\u1EE7 \u0111\u1ED9ng v\xE0i ph\xFAt m\u1ED7i ng\xE0y"] },
+      { title: "Vi\u1EBFt nh\u1EADt k\xFD 3 c\xE2u b\u1EB1ng ti\u1EBFng Nh\u1EADt", points: ["Vi\u1EBFt 3 c\xE2u ng\u1EAFn v\u1EC1 ng\xE0y h\xF4m nay", "D\xF9ng ng\u1EEF ph\xE1p v\u1EEBa h\u1ECDc \u0111\u01B0\u1EE3c", "Nh\u1EDD AI s\u1EEDa l\u1ED7i r\u1ED3i \u0111\u1ECDc l\u1EA1i b\u1EA3n \u0111\xFAng"] },
+      { title: "H\u1ECDc tr\u01B0\u1EDBc khi ng\u1EE7", points: ["\xD4n t\u1EEB v\u1EF1ng 10 ph\xFAt tr\u01B0\u1EDBc khi ng\u1EE7 gi\xFAp nh\u1EDB t\u1ED1t h\u01A1n", "S\xE1ng h\xF4m sau \xF4n nhanh l\u1EA1i m\u1ED9t l\u01B0\u1EE3t", "Kh\xF4ng c\u1EA7n h\u1ECDc t\u1EEB m\u1EDBi, ch\u1EC9 c\u1EA7n \xF4n"] },
+      { title: "\u0110\u1EB7t m\u1EE5c ti\xEAu nh\u1ECF, c\u1EE5 th\u1EC3", points: ['"H\u1ECDc 10 t\u1EEB m\u1ED7i ng\xE0y" d\u1EC5 l\xE0m h\u01A1n "gi\u1ECFi ti\u1EBFng Nh\u1EADt"', "Chia m\u1EE5c ti\xEAu l\u1EDBn th\xE0nh vi\u1EC7c nh\u1ECF t\u1EEBng tu\u1EA7n", "T\u1EF1 th\u01B0\u1EDFng khi ho\xE0n th\xE0nh"] },
+      { title: "\u0110\u1ECDc to khi h\u1ECDc", points: ["\u0110\u1ECDc to gi\xFAp nh\u1EDB c\u1EA3 \xE2m l\u1EABn ch\u1EEF", "B\u1EA1n s\u1EBD ph\xE1t hi\u1EC7n ch\u1ED7 m\xECnh \u0111\u1ECDc sai", "Ghi \xE2m l\u1EA1i \u0111\u1EC3 so v\u1EDBi b\u1EA3n g\u1ED1c"] }
+    ];
+    EXAM_TIPS = [
+      { title: "L\xE0m ph\u1EA7n Ch\u1EEF \u2013 T\u1EEB v\u1EF1ng th\u1EADt nhanh", points: ["Ph\u1EA7n n\xE0y kh\xF4ng c\u1EA7n suy ngh\u0129 l\xE2u: bi\u1EBFt th\xEC ch\u1ECDn, kh\xF4ng bi\u1EBFt th\xEC \u0111o\xE1n", "D\xE0nh th\u1EDDi gian c\xF2n d\u01B0 cho Ng\u1EEF ph\xE1p v\xE0 \u0110\u1ECDc hi\u1EC3u", "\u0110\u1EEBng b\u1ECF tr\u1ED1ng c\xE2u n\xE0o, JLPT kh\xF4ng tr\u1EEB \u0111i\u1EC3m c\xE2u sai"] },
+      { title: "\u0110\u1ECDc c\xE2u h\u1ECFi tr\u01B0\u1EDBc khi \u0111\u1ECDc \u0111o\u1EA1n v\u0103n", points: ["Bi\u1EBFt c\u1EA7n t\xECm g\xEC th\xEC \u0111\u1ECDc nhanh h\u01A1n", "G\u1EA1ch ch\xE2n t\u1EEB kho\xE1 trong c\xE2u h\u1ECFi", "\u0110\xE1p \xE1n th\u01B0\u1EDDng n\u1EB1m g\u1EA7n t\u1EEB kho\xE1 \u0111\xF3 trong b\xE0i"] },
+      { title: "B\xE0i nghe: \u0111\u1ECDc tr\u01B0\u1EDBc c\xE1c \u0111\xE1p \xE1n", points: ["Tranh th\u1EE7 l\xFAc nghe v\xED d\u1EE5 \u0111\u1EC3 \u0111\u1ECDc l\u01B0\u1EDBt c\xE1c l\u1EF1a ch\u1ECDn", "Ch\xFA \xFD t\u1EEB \u0111\u1EA3o \xFD nh\u01B0 \u3067\u3082, \u3057\u304B\u3057, \u3068\u3053\u308D\u304C", "Nghe xong ch\u1ECDn ngay, \u0111\u1EEBng ti\u1EBFc c\xE2u tr\u01B0\u1EDBc"] },
+      { title: "Ch\xFA \xFD \u0111i\u1EC3m li\u1EC7t t\u1EEBng ph\u1EA7n", points: ["JLPT c\xF3 \u0111i\u1EC3m t\u1ED1i thi\u1EC3u cho t\u1EEBng ph\u1EA7n, kh\xF4ng ch\u1EC9 t\u1ED5ng \u0111i\u1EC3m", "\u0110\u1EEBng b\u1ECF h\u1EB3n ph\u1EA7n n\xE0o d\xF9 \u0111\xF3 l\xE0 ph\u1EA7n y\u1EBFu", "Luy\u1EC7n \u0111\u1EC1u c\u1EA3 3 ph\u1EA7n trong th\xE1ng cu\u1ED1i"] },
+      { title: "Luy\u1EC7n \u0111\u1EC1 b\u1EA5m gi\u1EDD nh\u01B0 thi th\u1EADt", points: ["L\xE0m \u0111\u1EC1 tr\u1ECDn v\u1EB9n trong \u0111\xFAng th\u1EDDi gian quy \u0111\u1ECBnh", "T\u1EADp t\xF4 phi\u1EBFu tr\u1EA3 l\u1EDDi ngay khi l\xE0m", "Ch\u1EA5m \u0111i\u1EC3m v\xE0 xem k\u1EF9 gi\u1EA3i th\xEDch c\xE2u sai"] },
+      { title: "C\xE2u s\u1EAFp x\u1EBFp (\u2605): t\xECm c\u1EB7p gh\xE9p tr\u01B0\u1EDBc", points: ["Gh\xE9p nh\u1EEFng m\u1EA3nh ch\u1EAFc ch\u1EAFn \u0111i li\u1EC1n v\u1EDBi nhau tr\u01B0\u1EDBc", "X\xE1c \u0111\u1ECBnh \u0111\u1ED9ng t\u1EEB cu\u1ED1i c\xE2u", "\u0110i\u1EC1n xong \u0111\u1ECDc l\u1EA1i c\u1EA3 c\xE2u xem c\xF3 t\u1EF1 nhi\xEAn kh\xF4ng"] },
+      { title: "\u0110\u1ECDc hi\u1EC3u d\xE0i: \u0111\u1ECDc \u0111o\u1EA1n \u0111\u1EA7u v\xE0 \u0111o\u1EA1n cu\u1ED1i", points: ["\xDD ch\xEDnh th\u01B0\u1EDDng n\u1EB1m \u1EDF \u0111\u1EA7u ho\u1EB7c cu\u1ED1i b\xE0i", "C\xE2u h\u1ECFi v\u1EC1 \xFD t\xE1c gi\u1EA3: t\xECm c\xE2u c\xF3 \u306E\u3060, \u3068\u601D\u3046, \u3079\u304D\u3060", "\u0110\u1EEBng d\u1ECBch t\u1EEBng ch\u1EEF, \u0111\u1ECDc \u0111\u1EC3 n\u1EAFm \xFD"] },
+      { title: "Chu\u1EA9n b\u1ECB \u0111\u1ED3 tr\u01B0\u1EDBc ng\xE0y thi", points: ["Phi\u1EBFu d\u1EF1 thi, gi\u1EA5y t\u1EDD tu\u1EF3 th\xE2n, b\xFAt ch\xEC 2B, t\u1EA9y, \u0111\u1ED3ng h\u1ED3 \u0111eo tay", "Xem tr\u01B0\u1EDBc \u0111\u01B0\u1EDDng \u0111\u1EBFn \u0111i\u1EC3m thi", "Ng\u1EE7 \u0111\u1EE7 gi\u1EA5c, kh\xF4ng th\u1EE9c khuya h\u1ECDc d\u1ED3n"] },
+      { title: "Th\xE1ng cu\u1ED1i: \xF4n ch\u1EE9 \u0111\u1EEBng h\u1ECDc m\u1EDBi", points: ["T\u1EADp trung \xF4n l\u1EA1i ng\u1EEF ph\xE1p v\xE0 t\u1EEB hay sai", "M\u1ED7i ng\xE0y m\u1ED9t \u0111\u1EC1 ho\u1EB7c m\u1ED9t ph\u1EA7n \u0111\u1EC1", "Gi\u1EEF nh\u1ECBp sinh ho\u1EA1t gi\u1ED1ng gi\u1EDD thi"] },
+      { title: "B\xE0i nghe kh\xF3: \u0111\u1EEBng ho\u1EA3ng", points: ["B\u1ECF l\u1EE1 m\u1ED9t c\xE2u th\xEC b\u1ECF qua, t\u1EADp trung c\xE2u ti\u1EBFp theo", "Ghi ch\xFA nhanh b\u1EB1ng k\xFD hi\u1EC7u khi nghe", "Ph\u1EA7n \u5373\u6642\u5FDC\u7B54 nghe m\u1ED9t l\u1EA7n, ch\u1ECDn theo c\u1EA3m gi\xE1c t\u1EF1 nhi\xEAn"] }
+    ];
+    vocabPost = (w) => ({
+      title: `T\u1EEB ${w.level} h\xF4m nay: ${w.word}${w.kana && w.kana !== w.word ? `\uFF08${w.kana}\uFF09` : ""}`,
+      body: [`**${w.word}**${w.kana && w.kana !== w.word ? ` \u2013 ${w.kana}` : ""}: ${w.meaning}`, w.ex && `V\xED d\u1EE5: ${w.ex}
+\u2192 ${w.exMeaning || ""}`.trim(), "Th\u1EED \u0111\u1EB7t m\u1ED9t c\xE2u v\u1EDBi t\u1EEB n\xE0y trong ph\u1EA7n b\xECnh lu\u1EADn nh\xE9!"].filter(Boolean).join("\n\n")
+    });
+    grammarPost = (g) => ({
+      title: `Ng\u1EEF ph\xE1p ${g.level}: ${g.structure.split(/[:：(（]/)[0].trim().slice(0, 60)}`,
+      body: [`**${g.structure}** \u2013 ${g.meaning}`, g.explanation, g.ex && `V\xED d\u1EE5: ${g.ex}
+\u2192 ${g.exMeaning || ""}`.trim()].filter(Boolean).join("\n\n")
+    });
+    kanjiPost = (k) => ({
+      title: `Kanji h\xF4m nay: ${k.kanji} (${k.hanViet})`,
+      body: [`**${k.kanji}** \u2013 ${k.hanViet}: ${k.meaning}`, `- \xC2m On: ${k.on || "\u2014"}
+- \xC2m Kun: ${k.kun || "\u2014"}`, k.mnemonic && `M\u1EB9o nh\u1EDB: ${k.mnemonic}`].filter(Boolean).join("\n\n")
+    });
+    tipPost = (t) => ({ title: t.title, body: t.points.map((p) => `- ${p}`).join("\n") });
+    studyTipOf = (today) => STUDY_TIPS[dayNumber(today) % STUDY_TIPS.length];
+    examTipOf = (today) => EXAM_TIPS[dayNumber(today) % EXAM_TIPS.length];
+    studyPost = (today) => tipPost(studyTipOf(today));
+    examPost = (today) => tipPost(examTipOf(today));
+    culturePost = (today) => {
+      const c = cultureOf(today);
+      return { title: c.event ? `H\xF4m nay \u1EDF Nh\u1EADt: ${c.title}` : `V\u0103n ho\xE1 Nh\u1EADt: ${c.title}`, body: `**${c.jp}**
+
+${c.note}` };
+    };
+    ROTATION = ["vocab", "study", "grammar", "culture", "kanji", "exam"];
+    NEWS_SOURCES = [
+      { id: "jees", url: "https://info.jees-jlpt.jp/", name: "JEES", about: "Trang ch\xEDnh th\u1EE9c JEES, \u0111\u01A1n v\u1ECB t\u1ED5 ch\u1EE9c JLPT t\u1EA1i Nh\u1EADt B\u1EA3n. Tin v\u1EC1 th\u1EE7 t\u1EE5c (\u0111\u0103ng k\xFD, phi\u1EBFu d\u1EF1 thi, g\u1EEDi k\u1EBFt qu\u1EA3) \xE1p d\u1EE5ng cho th\xED sinh thi \u1EDF Nh\u1EADt; th\xED sinh \u1EDF Vi\u1EC7t Nam theo d\xF5i th\xEAm th\xF4ng b\xE1o c\u1EE7a \u0111\u01A1n v\u1ECB t\u1ED5 ch\u1EE9c t\u1EA1i Vi\u1EC7t Nam." },
+      { id: "jlpt", url: "https://www.jlpt.jp/", name: "JLPT", about: "Trang ch\xEDnh th\u1EE9c c\u1EE7a k\u1EF3 thi JLPT (Qu\u1EF9 Giao l\u01B0u Qu\u1ED1c t\u1EBF Nh\u1EADt B\u1EA3n v\xE0 JEES)." }
+    ];
+    newsSource = (id) => NEWS_SOURCES.find((s) => s.id === id) || NEWS_SOURCES[0];
+    JEES_URL = NEWS_SOURCES[0].url;
+    JEES_RELEVANT = /試験|受験|申込|申し込み|結果|合否|認定|日程|会場|JLPT|Test|test|exam|Exam|registration|Registration|result/;
+    decode = (s) => s.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
+    jeesKey = (n) => `${n.source && n.source !== "jees" ? `${n.source}:` : ""}${n.date}|${n.title.slice(0, 60)}`;
+    jeesPost = (n) => ({
+      title: `Tin k\u1EF3 thi JLPT (${dm(n.date)}): ${n.title}`.slice(0, 120),
+      body: `Trang ch\xEDnh th\u1EE9c ${newsSource(n.source || "jees").name} v\u1EEBa \u0111\u0103ng:
+
+**${n.title}**
+
+B\u1EA5m n\xFAt b\xEAn d\u01B0\u1EDBi \u0111\u1EC3 xem chi ti\u1EBFt.`
+    });
+  }
+});
+
+// src/server/dailyPosts.ts
+async function getDailySettings() {
+  return cleanDailySettings((await settingsDoc3().get()).data() || {});
+}
+function vocabOf(day2) {
+  const [level, list] = VOCAB[dayNumber(day2) % VOCAB.length];
+  const usable = list.filter((w2) => w2.meaning && w2.exampleSentence);
+  const w = pick2(usable, day2);
+  return { word: w.kanji || w.hiragana, kana: w.hiragana, meaning: w.meaning, level, ex: w.exampleSentence?.replace(/\s+/g, ""), exMeaning: w.exampleTranslation };
+}
+function grammarOf(day2) {
+  const g = pick2(N4_GRAMMAR_ITEMS, day2);
+  return { structure: g.structure, meaning: g.meaning, explanation: g.explanation, ex: g.exampleSentence, exMeaning: g.exampleTranslation, level: "N4" };
+}
+function kanjiOf(day2) {
+  const k = pick2(KANJI, day2);
+  return { kanji: k.kanji, hanViet: k.han_viet, on: k.onyomi, kun: k.kunyomi, meaning: k.meaning, level: k.level, mnemonic: k.mnemonic };
+}
+async function fetchSource(src) {
+  try {
+    const r = await fetch(src.url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; PokoNihongoBot/1.0)" }, signal: AbortSignal.timeout(8e3) });
+    if (!r.ok) throw new Error(`${src.name} ${r.status}`);
+    return parseJeesNews(await r.text(), src.url, src.id);
+  } catch (e) {
+    console.warn("[daily news]", src.id, String(e?.message || e).slice(0, 80));
+    return [];
+  }
+}
+async function fetchNews() {
+  if (newsCache && Date.now() - newsCache.at < 30 * 6e4) return newsCache.list;
+  const list = (await Promise.all(NEWS_SOURCES.map(fetchSource))).flat();
+  newsCache = { at: Date.now(), list };
+  return list;
+}
+async function freshJees(today) {
+  try {
+    const seen = new Set((await newsDoc().get()).data()?.seen || []);
+    const seenTitles = new Set([...seen].map((k) => k.split("|").slice(1).join("|")));
+    const since = ymd(new Date(Date.parse(today) - 7 * DAY6));
+    return (await fetchNews()).filter((n) => n.date >= since && JEES_RELEVANT.test(n.title) && !seen.has(jeesKey(n)) && !seenTitles.has(n.title.slice(0, 60))).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+  } catch (e) {
+    console.warn("[daily news]", String(e?.message || e).slice(0, 80));
+    return null;
+  }
+}
+async function markJees(n) {
+  await db().runTransaction(async (tx) => {
+    const seen = (await tx.get(newsDoc())).data()?.seen || [];
+    tx.set(newsDoc(), { seen: [...seen.filter((k) => k !== jeesKey(n)), jeesKey(n)].slice(-100) });
+  });
+}
+async function aiWrite(topic, facts, draft) {
+  const t = dailyTopic(topic);
+  try {
+    const text2 = await callLLM({
+      systemInstruction: SYSTEM2,
+      json: true,
+      maxTokens: 1200,
+      prompt: `CH\u1EE6 \u0110\u1EC0: ${t.name} (${t.hint})
+D\u1EEE LI\u1EC6U: ${JSON.stringify(facts)}
+B\u1EA2N NH\xC1P (vi\u1EBFt l\u1EA1i hay h\u01A1n, gi\u1EEF \u0111\xFAng n\u1ED9i dung): ${JSON.stringify(draft)}`
+    });
+    const j = JSON.parse(text2.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    const title = cleanText(j?.title, MAX_TITLE), body = cleanText(j?.body, MAX_BODY);
+    const keep = facts?.word || facts?.kanji;
+    if (title.length < 4 || body.length < 40 || keep && !`${title}${body}`.includes(keep)) return null;
+    return { title, body };
+  } catch (e) {
+    console.warn("[daily ai]", topic, String(e?.message || e).slice(0, 80));
+    return null;
+  }
+}
+async function buildDailyPost(topic, today, s, opts = {}) {
+  let facts, draft;
+  let link = {};
+  if (topic === "vocab") {
+    facts = vocabOf(today);
+    draft = vocabPost(facts);
+  } else if (topic === "grammar") {
+    facts = grammarOf(today);
+    draft = grammarPost(facts);
+  } else if (topic === "kanji") {
+    facts = kanjiOf(today);
+    draft = kanjiPost(facts);
+  } else if (topic === "study") {
+    facts = studyTipOf(today);
+    draft = studyPost(today);
+  } else if (topic === "exam") {
+    facts = examTipOf(today);
+    draft = examPost(today);
+  } else if (topic === "culture") {
+    facts = cultureOf(today);
+    draft = culturePost(today);
+  } else if (opts.news) {
+    facts = { ...opts.news, nguon: newsSource(opts.news.source || "jees").about, hom_nay: today };
+    draft = jeesPost(opts.news);
+    link = { linkUrl: opts.news.url, linkLabel: `Xem tr\xEAn trang ${newsSource(opts.news.source || "jees").name}` };
+  } else {
+    const n = jlptNewsOn(today, s.milestones);
+    if (!n) return null;
+    facts = { ...n, hom_nay: today };
+    draft = jlptPost(n);
+  }
+  const written = s.ai ? await aiWrite(topic, facts, draft) : null;
+  return { ...written || draft, topic, by: written ? "ai" : "m\u1EABu", ...link, ...opts.news && { news: opts.news } };
+}
+async function publish(p, day2, author) {
+  const t = dailyTopic(p.topic);
+  const id = await postAnnouncement({
+    title: p.title,
+    body: p.body,
+    emoji: t.emoji,
+    pose: t.pose,
+    kicker: t.kicker,
+    tone: t.tone,
+    linkUrl: p.linkUrl ?? t.linkUrl ?? "",
+    linkLabel: p.linkLabel ?? t.linkLabel ?? "",
+    pinned: false,
+    popup: false
+  }, author);
+  await db().collection("announcements").doc(id).update({ daily: { topic: p.topic, day: day2, by: p.by } });
+  if (p.news) await markJees(p.news).catch(() => {
+  });
+  dropAnnouncementCache();
+  return id;
+}
+async function cleanupOld(s, today) {
+  if (!s.keepDays) return 0;
+  const cutoff = ymd(new Date(Date.parse(today) - s.keepDays * DAY6));
+  const old = await db().collection("announcements").where("daily.day", "<", cutoff).limit(20).get();
+  for (const d of old.docs) await db().recursiveDelete(d.ref);
+  if (old.size) dropAnnouncementCache();
+  return old.size;
+}
+async function runDailyPosts(now = /* @__PURE__ */ new Date()) {
+  const out = {};
+  const s = await getDailySettings();
+  const clock = vnClock(now), today = ymd(clock), hour = clock.getUTCHours();
+  try {
+    const n = await cleanupOld(s, today);
+    if (n) out.cleanup = `\u0111\xE3 xo\xE1 ${n} b\xE0i c\u0169`;
+  } catch (e) {
+    out.cleanup = `l\u1ED7i: ${String(e?.message || e).slice(0, 80)}`;
+  }
+  const slot = s.hours.indexOf(hour);
+  if (!s.on || slot < 0) return out;
+  const key = `${today}-${String(hour).padStart(2, "0")}`;
+  try {
+    await runs().doc(key).create({ at: Date.now() });
+  } catch {
+    return out;
+  }
+  try {
+    const news = s.topics.jlpt ? await freshJees(today) : null;
+    const planned = topicsForDay(today, s)[slot];
+    const topic = news ? "jlpt" : planned;
+    if (!topic) {
+      out[key] = "kh\xF4ng c\xF3 ch\u1EE7 \u0111\u1EC1 n\xE0o \u0111ang b\u1EADt";
+      return out;
+    }
+    const p = await buildDailyPost(topic, today, s, { news });
+    if (!p) {
+      out[key] = "kh\xF4ng c\xF3 g\xEC \u0111\u1EC3 \u0111\u0103ng";
+      return out;
+    }
+    const id = await publish(p, today, "t\u1EF1 \u0111\u1ED9ng (m\u1ED7i ng\xE0y)");
+    await runs().doc(key).update({ id, topic });
+    out[key] = `\u0111\xE3 \u0111\u0103ng ${dailyTopic(topic).name} (${p.by}) ${id}`;
+    await notifyAdmin("\u{1F5DE}\uFE0F \u0110\xE3 t\u1EF1 \u0111\u0103ng b\xE0i m\u1ED7i ng\xE0y", { "Ch\u1EE7 \u0111\u1EC1": dailyTopic(topic).name, "Ti\xEAu \u0111\u1EC1": p.title, "Vi\u1EBFt b\u1EDFi": p.by === "ai" ? "AI" : "b\u1EA3n so\u1EA1n s\u1EB5n" }).catch(() => {
+    });
+  } catch (e) {
+    out[key] = `l\u1ED7i: ${String(e?.message || e).slice(0, 80)}`;
+    await runs().doc(key).delete().catch(() => {
+    });
+  }
+  return out;
+}
+function registerDailyPosts(app2) {
+  app2.get("/api/admin/daily-posts", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const s = await getDailySettings(), today = ymd(vnClock(/* @__PURE__ */ new Date()));
+      const plan = topicsForDay(today, s).map((topic, i) => ({ hour: s.hours[i], topic }));
+      const recent = (await db().collection("announcements").where("daily.day", ">=", ymd(new Date(Date.parse(today) - 7 * DAY6))).get()).size;
+      res.json({ success: true, settings: s, today, plan, recent, topics: DAILY_TOPICS });
+    } catch (e) {
+      console.error("[daily posts]", e);
+      fail5(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+    }
+  });
+  app2.post("/api/admin/daily-posts", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const s = cleanDailySettings(req.body);
+      await settingsDoc3().set(s);
+      res.json({ success: true, settings: s });
+    } catch {
+      fail5(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+    }
+  });
+  app2.post("/api/admin/daily-posts/:action", requireAuth, requireAdmin, async (req, res) => {
+    const action = String(req.params.action), topic = String(req.body?.topic || "");
+    if (!["preview", "post"].includes(action)) return fail5(res, 404, "Kh\xF4ng r\xF5 thao t\xE1c.");
+    if (!dailyTopic(topic)) return fail5(res, 400, "Ch\u1ECDn ch\u1EE7 \u0111\u1EC1.");
+    try {
+      const s = { ...await getDailySettings(), ...req.body?.ai !== void 0 && { ai: req.body.ai !== false } };
+      const today = ymd(vnClock(/* @__PURE__ */ new Date()));
+      const news = topic === "jlpt" ? await freshJees(today) : null;
+      const p = await buildDailyPost(topic, today, s, { news });
+      if (!p) return fail5(res, 400, "H\xF4m nay ch\u01B0a c\xF3 tin k\u1EF3 thi n\xE0o (kh\xF4ng c\xF3 tin m\u1EDBi t\u1EEB JEES / jlpt.jp, kh\xF4ng tr\xF9ng m\u1ED1c \u0111\u1EBFm ng\u01B0\u1EE3c hay m\u1ED1c b\u1EA1n nh\u1EADp).");
+      if (action === "preview") return res.json({ success: true, post: p });
+      const id = await publish(p, today, req.dbUser.email || req.dbUser.uid);
+      res.json({ success: true, id, post: p });
+    } catch (e) {
+      console.error("[daily posts action]", e);
+      fail5(res, 503, `L\u1ED7i: ${String(e?.message || e).slice(0, 120)}`);
+    }
+  });
+}
+var db, settingsDoc3, newsDoc, runs, fail5, DAY6, VOCAB, KANJI, pick2, newsCache, SYSTEM2;
+var init_dailyPosts2 = __esm({
+  "src/server/dailyPosts.ts"() {
+    init_firebaseStore();
+    init_auth();
+    init_telegram();
+    init_llm();
+    init_announcements2();
+    init_data();
+    init_grammarN4Points();
+    init_kanjiDictionary();
+    init_announcements();
+    init_announcementFill();
+    init_dailyPosts();
+    db = () => firebaseDb();
+    settingsDoc3 = () => db().collection("server_settings").doc("announcement_daily");
+    newsDoc = () => db().collection("server_settings").doc("announcement_daily_news");
+    runs = () => db().collection("announcement_daily_runs");
+    fail5 = (res, status, error) => res.status(status).json({ success: false, error });
+    DAY6 = 864e5;
+    VOCAB = [["N5", TANGO_N5_VOCABULARY], ["N4", TANGO_N4_VOCABULARY], ["N3", TANGO_N3_VOCABULARY]];
+    KANJI = Object.values(KANJI_DICTIONARY);
+    pick2 = (list, day2, salt = 0) => list[((dayNumber(day2) + salt) * 7919 % list.length + list.length) % list.length];
+    newsCache = null;
+    SYSTEM2 = `B\u1EA1n l\xE0 Poko, linh v\u1EADt c\u1EE7a app h\u1ECDc ti\u1EBFng Nh\u1EADt PokoNihongo cho ng\u01B0\u1EDDi Vi\u1EC7t. Vi\u1EBFt m\u1ED9t b\xE0i \u0111\u0103ng ng\u1EAFn cho b\u1EA3ng tin Trang ch\u1EE7.
+- Ti\u1EBFng Vi\u1EC7t t\u1EF1 nhi\xEAn, th\xE2n thi\u1EC7n, vui v\u1EBB; c\xF3 th\u1EC3 chen 1\u20132 c\xE2u ti\u1EBFng Nh\u1EADt ng\u1EAFn. Kh\xF4ng d\xF9ng hashtag.
+- Ti\xEAu \u0111\u1EC1 t\u1ED1i \u0111a 80 k\xFD t\u1EF1. N\u1ED9i dung 60\u2013160 ch\u1EEF, Markdown \u0111\u01A1n gi\u1EA3n: **in \u0111\u1EADm** v\xE0 g\u1EA1ch \u0111\u1EA7u d\xF2ng "- ". Kh\xF4ng d\xF9ng ti\xEAu \u0111\u1EC1 #, b\u1EA3ng, link.
+- CH\u1EC8 d\xF9ng s\u1EF1 th\u1EADt trong D\u1EEE LI\u1EC6U. Kh\xF4ng th\xEAm ng\xE0y th\xE1ng, s\u1ED1 li\u1EC7u, s\u1EF1 ki\u1EC7n, \u0111\u1ECBa \u0111i\u1EC3m hay tin t\u1EE9c n\xE0o kh\xF4ng c\xF3 trong D\u1EEE LI\u1EC6U.
+- K\u1EBFt b\xE0i b\u1EB1ng m\u1ED9t c\xE2u r\u1EE7 h\u1ECDc vi\xEAn b\xECnh lu\u1EADn ho\u1EB7c luy\u1EC7n t\u1EADp.
+Tr\u1EA3 v\u1EC1 JSON: {"title": "...", "body": "..."}`;
+  }
+});
+
 // src/server/maintenance.ts
 async function getMaintenance() {
   if (!cache4 || Date.now() - cache4.at > 1e4) cache4 = { at: Date.now(), value: (await doc3().get()).data() || null };
@@ -97113,7 +98078,7 @@ function registerMaintenance(app2) {
     try {
       if (req.body?.on === false) return res.json({ success: true, stopped: await stopMaintenance(by, "admin t\u1EAFt s\u1EDBm") });
       const parsed = cleanMaintenance(req.body);
-      if ("error" in parsed) return fail5(res, 400, parsed.error);
+      if ("error" in parsed) return fail6(res, 400, parsed.error);
       const m = parsed.value;
       let announcementId, warn;
       if (req.body?.announce === true) {
@@ -97125,11 +98090,11 @@ function registerMaintenance(app2) {
       res.json({ success: true, maintenance: saved2, state: maintenanceState(saved2), ...announcementId && { announcementId }, ...warn && { warn } });
     } catch (e) {
       console.error("[admin maintenance]", e);
-      fail5(res, 503, `Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c b\u1EA3o tr\xEC: ${String(e?.message || e).slice(0, 120)}`);
+      fail6(res, 503, `Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c b\u1EA3o tr\xEC: ${String(e?.message || e).slice(0, 120)}`);
     }
   });
 }
-var doc3, fail5, cache4;
+var doc3, fail6, cache4;
 var init_maintenance2 = __esm({
   "src/server/maintenance.ts"() {
     init_firebaseStore();
@@ -97138,7 +98103,7 @@ var init_maintenance2 = __esm({
     init_announcementAuto2();
     init_maintenance();
     doc3 = () => firebaseDb().collection("server_settings").doc("maintenance");
-    fail5 = (res, status, error) => res.status(status).json({ success: false, error });
+    fail6 = (res, status, error) => res.status(status).json({ success: false, error });
     cache4 = null;
   }
 });
@@ -97199,21 +98164,21 @@ async function myChallenges(uid, now = /* @__PURE__ */ new Date()) {
   const fresh = /* @__PURE__ */ new Set();
   for (const c of shown) {
     if (u.challengeDone?.[c.id] || challengeState(c, now) === "upcoming" || challengeProgress(c, u, now) < c.goal) continue;
-    const at = now.toISOString();
+    const at2 = now.toISOString();
     const won = await firebaseDb().runTransaction(async (tx) => {
       const s = await tx.get(userRef), v = s.data();
       if (!v || v.challengeDone?.[c.id] || challengeProgress(c, v, now) < c.goal) return false;
       tx.update(userRef, {
-        [`challengeDone.${c.id}`]: at,
+        [`challengeDone.${c.id}`]: at2,
         ownedItems: import_firestore6.FieldValue.arrayUnion(c.frame),
-        challengeBadges: import_firestore6.FieldValue.arrayUnion({ id: c.id, title: c.title, icon: c.emoji, at }),
+        challengeBadges: import_firestore6.FieldValue.arrayUnion({ id: c.id, title: c.title, icon: c.emoji, at: at2 }),
         ...!v.equipped?.frame && { "equipped.frame": c.frame }
       });
       tx.update(col2().doc(c.id), { done: import_firestore6.FieldValue.increment(1) });
       return true;
     });
     if (won) {
-      u = { ...u, challengeDone: { ...u.challengeDone || {}, [c.id]: at } };
+      u = { ...u, challengeDone: { ...u.challengeDone || {}, [c.id]: at2 } };
       fresh.add(c.id);
       dropCache();
     }
@@ -97248,7 +98213,7 @@ function registerChallenges(app2) {
       res.json({ success: true, challenges: r.list, earned: r.earned.map((c) => c.id) });
     } catch (e) {
       console.error("[challenges]", e);
-      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\u1EED th\xE1ch.");
+      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\u1EED th\xE1ch.");
     }
   });
   app2.get("/api/admin/challenges", requireAuth, requireAdmin, async (_req, res) => {
@@ -97257,14 +98222,14 @@ function registerChallenges(app2) {
       res.json({ success: true, challenges: (await recentChallenges()).map((c) => ({ ...c, state: challengeState(c) })) });
     } catch (e) {
       console.error("[admin challenges]", e);
-      fail6(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\u1EED th\xE1ch.");
+      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\u1EED th\xE1ch.");
     }
   });
   app2.post("/api/admin/challenges", requireAuth, requireAdmin, async (req, res) => {
     const by = req.dbUser.email || req.dbUser.uid;
     try {
       const parsed = cleanChallenge(req.body);
-      if ("error" in parsed) return fail6(res, 400, parsed.error);
+      if ("error" in parsed) return fail7(res, 400, parsed.error);
       let announcementId, warn;
       if (req.body?.announce === true) {
         const r = await postModeAnnouncement("event", challengeFillVars(parsed.value), { mail: req.body?.mail === true, endsAt: parsed.value.endsAt }, by);
@@ -97275,21 +98240,21 @@ function registerChallenges(app2) {
       res.json({ success: true, challenge: { ...c, state: challengeState(c) }, ...warn && { warn } });
     } catch (e) {
       console.error("[admin challenges create]", e);
-      fail6(res, 503, `Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c th\u1EED th\xE1ch: ${String(e?.message || e).slice(0, 120)}`);
+      fail7(res, 503, `Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c th\u1EED th\xE1ch: ${String(e?.message || e).slice(0, 120)}`);
     }
   });
   app2.post("/api/admin/challenges/:id/end", requireAuth, requireAdmin, async (req, res) => {
     try {
       const r = await endChallenge(String(req.params.id), req.dbUser.email || req.dbUser.uid);
-      if (!r) return fail6(res, 404, "Th\u1EED th\xE1ch \u0111\xE3 k\u1EBFt th\xFAc ho\u1EB7c kh\xF4ng c\xF2n.");
+      if (!r) return fail7(res, 404, "Th\u1EED th\xE1ch \u0111\xE3 k\u1EBFt th\xFAc ho\u1EB7c kh\xF4ng c\xF2n.");
       res.json({ success: true, result: r });
     } catch (e) {
       console.error("[admin challenges end]", e);
-      fail6(res, 503, "Kh\xF4ng k\u1EBFt th\xFAc \u0111\u01B0\u1EE3c th\u1EED th\xE1ch.");
+      fail7(res, 503, "Kh\xF4ng k\u1EBFt th\xFAc \u0111\u01B0\u1EE3c th\u1EED th\xE1ch.");
     }
   });
 }
-var import_firestore6, col2, users5, fail6, SHOW_AFTER, SHOW_BEFORE, toChallenge, cache5, dropCache;
+var import_firestore6, col2, users5, fail7, SHOW_AFTER, SHOW_BEFORE, toChallenge, cache5, dropCache;
 var init_challenges2 = __esm({
   "src/server/challenges.ts"() {
     import_firestore6 = require("firebase-admin/firestore");
@@ -97301,7 +98266,7 @@ var init_challenges2 = __esm({
     init_challenges();
     col2 = () => firebaseDb().collection("challenges");
     users5 = () => firebaseDb().collection("app_users");
-    fail6 = (res, status, error) => res.status(status).json({ success: false, error });
+    fail7 = (res, status, error) => res.status(status).json({ success: false, error });
     SHOW_AFTER = 3 * 864e5;
     SHOW_BEFORE = 7 * 864e5;
     toChallenge = (d) => {
@@ -97329,14 +98294,70 @@ var init_challenges2 = __esm({
   }
 });
 
+// src/server/dailyReport.ts
+function dailyReport(day2, users12, decided, pending, now = /* @__PURE__ */ new Date()) {
+  const paid = decided.filter((t) => t.status === "approved" && dayOf(t.decidedAt) === day2);
+  const sum = (list) => list.reduce((n, t) => n + (Number(t.amountVnd) || 0), 0);
+  const active = (d) => users12.filter((u) => parseDays2(u.studyDays).includes(d)).length;
+  const today = active(day2), before = active(addDays(day2, -1));
+  const vip = users12.filter((u) => vipActive(u, now));
+  const ending = vip.filter((u) => !isLifetimeVip(u) && Date.parse(u.vipUntil) - now.getTime() < 3 * 864e5);
+  return {
+    "H\u1ECDc vi\xEAn m\u1EDBi": users12.filter((u) => dayOf(u.createdAt) === day2).length,
+    "H\u1ECDc vi\xEAn ho\u1EA1t \u0111\u1ED9ng": `${today} (h\xF4m tr\u01B0\u1EDBc ${before})`,
+    "T\u1ED5ng h\u1ECDc vi\xEAn": users12.length,
+    "Ti\u1EC1n n\u1EA1p \u0111\xE3 duy\u1EC7t": `${vnd2(sum(paid))} (${paid.length} l\u01B0\u1EE3t)`,
+    "\u0110ang ch\u1EDD duy\u1EC7t": pending.length ? `${pending.length} l\u01B0\u1EE3t, ${vnd2(sum(pending))}` : "kh\xF4ng c\xF3",
+    "\u0110ang l\xE0 VIP": vip.length,
+    "VIP h\u1EBFt h\u1EA1n trong 3 ng\xE0y t\u1EDBi": ending.length
+  };
+}
+async function dailyReportText(day2, now = /* @__PURE__ */ new Date()) {
+  const db2 = firebaseDb(), topups3 = db2.collection("topup_requests");
+  const [users12, decided, pending] = await Promise.all([
+    db2.collection("app_users").select("createdAt", "studyDays", "isVip", "vipUntil").get(),
+    topups3.where("decidedAt", ">=", (/* @__PURE__ */ new Date(`${day2}T00:00:00+07:00`)).toISOString()).get(),
+    topups3.where("status", "==", "pending").get()
+  ]);
+  const rows = (s) => s.docs.map((d) => d.data());
+  return formatAdminMessage(`\u{1F4CA} B\xE1o c\xE1o ng\xE0y ${day2.split("-").reverse().join("/")}`, dailyReport(day2, rows(users12), rows(decided), rows(pending), now));
+}
+async function sendDailyReport(now = /* @__PURE__ */ new Date()) {
+  if (!telegramConfigured()) return false;
+  const text2 = await dailyReportText(addDays(vnDate(now), -1), now);
+  return await sendTelegram(text2) || sendTelegram(text2);
+}
+var vnd2, parseDays2, dayOf;
+var init_dailyReport = __esm({
+  "src/server/dailyReport.ts"() {
+    init_firebaseStore();
+    init_telegram();
+    init_streak();
+    init_vip();
+    vnd2 = (n) => `${n.toLocaleString("vi-VN")}\u20AB`;
+    parseDays2 = (v) => {
+      try {
+        const d = Array.isArray(v) ? v : JSON.parse(String(v || "[]"));
+        return Array.isArray(d) ? d : [];
+      } catch {
+        return [];
+      }
+    };
+    dayOf = (iso) => {
+      const t = Date.parse(String(iso || ""));
+      return Number.isFinite(t) ? vnDate(new Date(t)) : "";
+    };
+  }
+});
+
 // src/server/mailEvents.ts
 function deviceLabel(ua) {
   const browser = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Tr\xECnh duy\u1EC7t kh\xE1c";
   const os = /Android/.test(ua) ? "Android" : /iPhone|iPad|iPod/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "Kh\xE1c";
   return `${browser} \xB7 ${os}`;
 }
-function dueCards(user, day) {
-  const end = (/* @__PURE__ */ new Date(`${addDays(day, 1)}T00:00:00+07:00`)).getTime();
+function dueCards(user, day2) {
+  const end = (/* @__PURE__ */ new Date(`${addDays(day2, 1)}T00:00:00+07:00`)).getTime();
   const ids = [];
   for (const field of ["vocabStatus", "kanjiStatus"]) {
     const map = parse(user?.[field], {});
@@ -97418,20 +98439,20 @@ function weeklyVariant(uid, today) {
 function cronFallbackAllowed(userAgent, hourUtc, now = /* @__PURE__ */ new Date()) {
   return /^vercel-cron\//i.test(userAgent) && now.getUTCHours() === hourUtc;
 }
-async function claimCronRun(job, day) {
+async function claimCronRun(job, day2) {
   const ref = firebaseDb().collection("server_settings").doc("cron-runs");
   return firebaseDb().runTransaction(async (tx) => {
-    const runs = (await tx.get(ref)).data() || {};
-    if (runs[job] === day) return false;
-    tx.set(ref, { [job]: day }, { merge: true });
+    const runs2 = (await tx.get(ref)).data() || {};
+    if (runs2[job] === day2) return false;
+    tx.set(ref, { [job]: day2 }, { merge: true });
     return true;
   });
 }
-async function runPool(items, limit, deadline, fn, now = () => Date.now()) {
+async function runPool(items2, limit, deadline, fn, now = () => Date.now()) {
   let next = 0, unfinished = 0;
   const worker = async () => {
-    while (next < items.length) {
-      const item = items[next++];
+    while (next < items2.length) {
+      const item = items2[next++];
       if (now() > deadline) {
         unfinished++;
         continue;
@@ -97439,25 +98460,25 @@ async function runPool(items, limit, deadline, fn, now = () => Date.now()) {
       await fn(item);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(limit, items2.length) }, worker));
   return unfinished;
 }
-async function claimJob(job, day) {
+async function claimJob(job, day2) {
   const ref = firebaseDb().collection("server_settings").doc("cron-runs");
   return firebaseDb().runTransaction(async (tx) => {
-    const runs = (await tx.get(ref)).data() || {};
-    if (Date.now() - (Number(runs[`lease-${job}`]) || 0) < 7e4) return null;
-    const mode = runs[`job-${job}`] !== day ? "fresh" : runs[`pending-${job}`] === day ? "resume" : null;
-    if (mode) tx.set(ref, { [`job-${job}`]: day, [`pending-${job}`]: day, [`lease-${job}`]: Date.now() }, { merge: true });
+    const runs2 = (await tx.get(ref)).data() || {};
+    if (Date.now() - (Number(runs2[`lease-${job}`]) || 0) < 7e4) return null;
+    const mode = runs2[`job-${job}`] !== day2 ? "fresh" : runs2[`pending-${job}`] === day2 ? "resume" : null;
+    if (mode) tx.set(ref, { [`job-${job}`]: day2, [`pending-${job}`]: day2, [`lease-${job}`]: Date.now() }, { merge: true });
     return mode;
   });
 }
-async function finishJob(job, day, done) {
-  await firebaseDb().collection("server_settings").doc("cron-runs").set({ [`pending-${job}`]: done ? "" : day, [`lease-${job}`]: 0 }, { merge: true });
+async function finishJob(job, day2, done) {
+  await firebaseDb().collection("server_settings").doc("cron-runs").set({ [`pending-${job}`]: done ? "" : day2, [`lease-${job}`]: 0 }, { merge: true });
 }
-async function pendingJobs(day) {
-  const runs = (await firebaseDb().collection("server_settings").doc("cron-runs").get()).data() || {};
-  return JOBS.filter((j) => runs[`pending-${j}`] === day);
+async function pendingJobs(day2) {
+  const runs2 = (await firebaseDb().collection("server_settings").doc("cron-runs").get()).data() || {};
+  return JOBS.filter((j) => runs2[`pending-${j}`] === day2);
 }
 async function useAiQuota(uid) {
   const ref = users6().doc(uid), today = vnDate();
@@ -97469,6 +98490,13 @@ async function useAiQuota(uid) {
     if (used >= FREE_AI_PER_DAY) return { ok: false, left: 0 };
     tx.update(ref, { aiUsage: { d: today, n: used + 1 } });
     return { ok: true, left: FREE_AI_PER_DAY - used - 1 };
+  });
+}
+async function refundAiQuota(uid) {
+  const ref = users6().doc(uid), today = vnDate();
+  await firebaseDb().runTransaction(async (tx) => {
+    const used = (await tx.get(ref)).data()?.aiUsage;
+    if (used?.d === today && Number(used.n) > 0) tx.update(ref, { aiUsage: { d: today, n: Number(used.n) - 1 } });
   });
 }
 async function claimToday(uid, field) {
@@ -97574,17 +98602,17 @@ function registerMailEvents(app2, wordLabel) {
     let sent = 0;
     const snap = await users6().where("mailLog.daily", "==", today).get();
     const todo = snap.docs.filter((d) => needsNag(d.data()));
-    const skipped = await runPool(todo, MAIL_CONCURRENCY2, deadline, async (doc4) => {
-      const u = doc4.data();
-      const key = `nag_${weeklyVariant(doc4.id, today)}`;
+    const skipped = await runPool(todo, MAIL_CONCURRENCY2, deadline, async (doc5) => {
+      const u = doc5.data();
+      const key = `nag_${weeklyVariant(doc5.id, today)}`;
       try {
-        if (batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc4.id }, {}))) {
+        if (batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc5.id }, {}))) {
           sent++;
-          await doc4.ref.update({ "mailLog.nag": today });
+          await doc5.ref.update({ "mailLog.nag": today });
         }
       } catch (e) {
         batch.add(u, label(key), { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
-        console.error("[cron nag]", doc4.id, String(e?.message || e).slice(0, 120));
+        console.error("[cron nag]", doc5.id, String(e?.message || e).slice(0, 120));
       }
     });
     batch.unfinished += skipped;
@@ -97598,8 +98626,8 @@ function registerMailEvents(app2, wordLabel) {
       counts[k] = (counts[k] || 0) + 1;
     };
     const snap = await users6().get();
-    const unfinished = await runPool(snap.docs, MAIL_CONCURRENCY2, deadline, async (doc4) => {
-      const u = doc4.data();
+    const unfinished = await runPool(snap.docs, MAIL_CONCURRENCY2, deadline, async (doc5) => {
+      const u = doc5.data();
       const plan = planDaily(u, /* @__PURE__ */ new Date(), slot);
       const patch = {};
       const balance = balanceText(u.coins, rate);
@@ -97609,9 +98637,11 @@ function registerMailEvents(app2, wordLabel) {
         return batch.add(u, current, r);
       };
       try {
-        if (plan.vip) {
-          if (plan.vip === "expired") patch.isVip = false;
-          patch.vipNotified = `${plan.vip}:${u.vipUntil}`;
+        if (plan.vip && await firebaseDb().runTransaction(async (tx) => {
+          if ((await tx.get(doc5.ref)).data()?.vipUntil !== u.vipUntil) return false;
+          tx.update(doc5.ref, { vipNotified: `${plan.vip}:${u.vipUntil}`, ...plan.vip === "expired" && { isVip: false } });
+          return true;
+        })) {
           const vipKey = `vip_${plan.vip}`;
           current = label(vipKey);
           recorded = false;
@@ -97620,21 +98650,13 @@ function registerMailEvents(app2, wordLabel) {
         if (plan.learning) {
           const kind = plan.learning;
           const vars = kind === "winback" || kind === "absent" ? { days: plan.inactiveDays } : kind === "streak_lost" ? { streak: plan.lostStreak } : kind === "streak" || kind === "skipped" ? { streak: plan.streak, due: plan.due.length } : { due: plan.due.length, words: plan.due.map(wordLabel).filter(Boolean).slice(0, 4).join(" \xB7 ") || "\u2014" };
-          const key = kind === "review" ? `remind_${weeklyVariant(doc4.id, today)}` : kind;
+          const key = kind === "review" ? `remind_${weeklyVariant(doc5.id, today)}` : kind;
           current = label(key);
           recorded = false;
-          if (record(await sendTemplateResult(key, { ...u, uid: doc4.id }, vars))) {
+          if (record(await sendTemplateResult(key, { ...u, uid: doc5.id }, vars))) {
             add(key);
             const last = parse(u.studyDays, []).sort().pop();
-            patch.mailLog = {
-              ...u.mailLog || {},
-              ...patch.mailLog,
-              ...(kind === "review" || kind === "streak") && { daily: today, kind },
-              ...kind === "winback" && { winback: last },
-              ...kind === "skipped" && { skipped: last },
-              ...kind === "absent" && { absent: last },
-              ...kind === "streak_lost" && { lost: last }
-            };
+            Object.assign(patch, kind === "review" || kind === "streak" ? { "mailLog.daily": today, "mailLog.kind": kind } : { [`mailLog.${kind === "streak_lost" ? "lost" : kind}`]: last });
           }
         }
         if (plan.weekly) {
@@ -97642,16 +98664,16 @@ function registerMailEvents(app2, wordLabel) {
           const learned = Object.keys(parse(u.vocabStatus, {}) || {}).length;
           current = label("weekly");
           recorded = false;
-          if (record(await sendTemplateResult("weekly", { ...u, uid: doc4.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance }))) {
+          if (record(await sendTemplateResult("weekly", { ...u, uid: doc5.id }, { days, streak: plan.streak, learned, due_tomorrow: dueCards(u, addDays(today, 1)).length, balance }))) {
             add("weekly");
-            patch.mailLog = { ...u.mailLog || {}, ...patch.mailLog, weekly: today };
+            patch["mailLog.weekly"] = today;
           }
         }
-        if (Object.keys(patch).length) await doc4.ref.update(patch);
+        if (Object.keys(patch).length) await doc5.ref.update(patch);
       } catch (e) {
         add("errors");
         if (current && !recorded) record({ ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
-        console.error("[cron mail]", doc4.id, String(e?.message || e).slice(0, 120));
+        console.error("[cron mail]", doc5.id, String(e?.message || e).slice(0, 120));
       }
     });
     if (unfinished) {
@@ -97671,14 +98693,14 @@ function registerMailEvents(app2, wordLabel) {
     const docs = uids.length ? (await Promise.all(uids.map((id) => users6().doc(id).get()))).filter((d) => d.exists) : (await users6().get()).docs;
     let sent = 0, skipped = 0;
     const batch = new MailBatch();
-    const unfinished = await runPool(docs, MAIL_CONCURRENCY2, started + 5e4, async (doc4) => {
-      const u = doc4.data();
+    const unfinished = await runPool(docs, MAIL_CONCURRENCY2, started + 5e4, async (doc5) => {
+      const u = doc5.data();
       try {
-        batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc4.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path)) ? sent++ : skipped++;
+        batch.add(u, label(key), await sendTemplateResult(key, { ...u, uid: doc5.id }, { ...userMailVars(key, u, rate, wordLabel), ...sale }, MAIL_DEFS[key].path)) ? sent++ : skipped++;
       } catch (e) {
         skipped++;
         batch.add(u, label(key), { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
-        console.error("[send now]", doc4.id, String(e?.message || e).slice(0, 120));
+        console.error("[send now]", doc5.id, String(e?.message || e).slice(0, 120));
       }
     });
     batch.unfinished = unfinished;
@@ -97688,8 +98710,8 @@ function registerMailEvents(app2, wordLabel) {
   app2.get("/api/cron/tick", async (req, res) => {
     const h = req.query.h === void 0 ? (/* @__PURE__ */ new Date()).getUTCHours() : Number(req.query.h);
     if (!Number.isInteger(h) || h < 0 || h > 23 || !await cronOk(req, `tick-${h}`, h)) return res.status(401).json({ error: "Unauthorized" });
-    const day = vnDate(), deadline = Date.now() + 5e4;
-    const jobs = [.../* @__PURE__ */ new Set([...dueJobs(await getMailSchedule(), /* @__PURE__ */ new Date()), ...await pendingJobs(day)])];
+    const day2 = vnDate(), deadline = Date.now() + 5e4;
+    const jobs = [.../* @__PURE__ */ new Set([...dueJobs(await getMailSchedule(), /* @__PURE__ */ new Date()), ...await pendingJobs(day2)])];
     const out = {};
     try {
       const settled = await settleLeaderboardRewards();
@@ -97707,12 +98729,26 @@ function registerMailEvents(app2, wordLabel) {
     } catch (e) {
       out.announcements = { error: String(e?.message || e).slice(0, 120) };
     }
+    try {
+      const d = await runDailyPosts();
+      if (Object.keys(d).length) out.daily = d;
+    } catch (e) {
+      out.daily = { error: String(e?.message || e).slice(0, 120) };
+    }
     const batch = new MailBatch(), ran = [], crashed = {};
     let left = false;
     for (const job of jobs) {
-      const mode = await claimJob(job, day);
+      const mode = await claimJob(job, day2);
       if (!mode) {
         out[job] = "\u0111\xE3 ch\u1EA1y h\xF4m nay ho\u1EB7c \u0111ang ch\u1EA1y";
+        continue;
+      }
+      if (job === "report") {
+        out[job] = await sendDailyReport().catch((e) => {
+          console.error("[daily report]", e?.message || e);
+          return false;
+        }) ? "\u0111\xE3 g\u1EEDi" : "l\u1ED7i, b\u1ECF qua h\xF4m nay";
+        await finishJob(job, day2, true).catch((e) => console.error("[cron finish]", job, e?.message || e));
         continue;
       }
       ran.push(mode === "resume" ? `${JOB_LABEL[job]} (ch\u1EA1y ti\u1EBFp)` : JOB_LABEL[job]);
@@ -97727,7 +98763,7 @@ function registerMailEvents(app2, wordLabel) {
         crashed[`L\u1ED7i \u0111\u1EE3t ${JOB_LABEL[job]}`] = String(e?.message || e).slice(0, 120);
       }
       if (!done) left = true;
-      await finishJob(job, day, done).catch((e) => console.error("[cron finish]", job, e?.message || e));
+      await finishJob(job, day2, done).catch((e) => console.error("[cron finish]", job, e?.message || e));
     }
     try {
       const g = await resumeGiftJobs(deadline);
@@ -97765,7 +98801,7 @@ function registerMailEvents(app2, wordLabel) {
   app2.get("/api/admin/mail-schedule", requireAuth, requireAdmin, async (_req, res) => res.json({ success: true, schedule: await getMailSchedule() }));
   app2.post("/api/admin/mail-schedule", requireAuth, requireAdmin, async (req, res) => {
     try {
-      const schedule = cleanSchedule(req.body);
+      const schedule = cleanSchedule({ ...await getMailSchedule(), ...req.body });
       await firebaseDb().collection("server_settings").doc("mail-schedule").set(schedule);
       scheduleCache = null;
       res.json({ success: true, schedule });
@@ -97792,11 +98828,11 @@ async function getMailSchedule() {
 }
 function dueJobs(schedule, now) {
   const vn = new Date(now.getTime() + 7 * 36e5);
-  const hour = vn.getUTCHours(), day = vn.getUTCDay();
+  const hour = vn.getUTCHours(), day2 = vn.getUTCDay();
   return JOBS.filter((j) => {
     const s = schedule[j];
     if (!s.on || s.hour !== hour) return false;
-    if (j === "weekly") return s.day === day;
+    if (j === "weekly") return s.day === day2;
     if (j === "nag") return schedule.evening.on && schedule.evening.hour < s.hour;
     return true;
   });
@@ -97818,9 +98854,11 @@ var init_mailEvents = __esm({
     init_gifts2();
     init_promoMail();
     init_announcementSchedules();
+    init_dailyPosts2();
     init_announcementAuto2();
     init_maintenance2();
     init_challenges2();
+    init_dailyReport();
     users6 = () => firebaseDb().collection("app_users");
     vnTime2 = (d = /* @__PURE__ */ new Date()) => d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
     parse = (v, fallback) => {
@@ -97832,7 +98870,7 @@ var init_mailEvents = __esm({
       }
     };
     MAIL_CONCURRENCY2 = 5;
-    JOB_LABEL = { dawn: "B\u1ECF h\u1ECDc h\xF4m qua (s\xE1ng s\u1EDBm)", morning: "Bu\u1ED5i s\xE1ng (m\u1EA5t chu\u1ED7i, v\u1EAFng, VIP)", evening: "Nh\u1EAFc h\u1ECDc bu\u1ED5i t\u1ED1i", nag: "Nh\u1EAFc l\u1EA7n 2", weekly: "T\u1ED5ng k\u1EBFt tu\u1EA7n" };
+    JOB_LABEL = { dawn: "B\u1ECF h\u1ECDc h\xF4m qua (s\xE1ng s\u1EDBm)", morning: "Bu\u1ED5i s\xE1ng (m\u1EA5t chu\u1ED7i, v\u1EAFng, VIP)", evening: "Nh\u1EAFc h\u1ECDc bu\u1ED5i t\u1ED1i", nag: "Nh\u1EAFc l\u1EA7n 2", weekly: "T\u1ED5ng k\u1EBFt tu\u1EA7n", report: "B\xE1o c\xE1o ng\xE0y cho admin" };
     labelOf = () => void 0;
     fmtResult = (ok, u) => ok ? "\u0111\xE3 g\u1EEDi" : !u?.email ? "kh\xF4ng g\u1EEDi (kh\xF4ng c\xF3 email)" : u.emailOptOut ? "kh\xF4ng g\u1EEDi (h\u1ECDc vi\xEAn \u0111\xE3 hu\u1EF7 nh\u1EADn mail)" : "kh\xF4ng g\u1EEDi (m\u1EABu \u0111ang t\u1EAFt ho\u1EB7c SMTP l\u1ED7i)";
     MILESTONES = [3, 7, 14, 30, 50, 100, 200, 365, 500, 1e3];
@@ -97841,7 +98879,8 @@ var init_mailEvents = __esm({
       morning: { hour: 9, on: true },
       evening: { hour: 20, on: true },
       nag: { hour: 22, on: true },
-      weekly: { hour: 19, on: true, day: 0 }
+      weekly: { hour: 19, on: true, day: 0 },
+      report: { hour: 8, on: true }
     };
     JOBS = Object.keys(DEFAULT_SCHEDULE);
     scheduleCache = null;
@@ -97855,7 +98894,7 @@ function wantsAnnouncementMail(u, id) {
 async function runAnnouncementMail(id, deadline) {
   const ref = anns().doc(id);
   const post = await firebaseDb().runTransaction(async (tx) => {
-    const doc4 = await tx.get(ref), v = doc4.data();
+    const doc5 = await tx.get(ref), v = doc5.data();
     if (!v || v.auto?.mail !== "running" || Date.now() - (Number(v.auto?.mailLease) || 0) < LEASE_MS2) return null;
     tx.update(ref, { "auto.mailLease": Date.now() });
     return v;
@@ -97868,11 +98907,11 @@ async function runAnnouncementMail(id, deadline) {
     total = todo.length;
     const vars = { subject: String(post.title || ""), content: String(post.body || ""), button: String(post.linkLabel || "") || "M\u1EDF app" };
     const path5 = mailPath(post.linkUrl);
-    batch.unfinished = await runPool(todo, 5, deadline, async (doc4) => {
-      const u = doc4.data();
+    batch.unfinished = await runPool(todo, 5, deadline, async (doc5) => {
+      const u = doc5.data();
       try {
-        const r = await sendTemplateResult("announcement", { ...u, uid: doc4.id }, vars, path5);
-        if (batch.add(u, MAIL_LABEL2, r)) await doc4.ref.update({ [`promoLog.${logId(id)}`]: (/* @__PURE__ */ new Date()).toISOString() });
+        const r = await sendTemplateResult("announcement", { ...u, uid: doc5.id }, vars, path5);
+        if (batch.add(u, MAIL_LABEL2, r)) await doc5.ref.update({ [`promoLog.${logId(id)}`]: (/* @__PURE__ */ new Date()).toISOString() });
       } catch (e) {
         batch.add(u, MAIL_LABEL2, { ok: false, reason: `l\u1ED7i m\xE1y ch\u1EE7: ${String(e?.message || e).slice(0, 60)}` });
       }
@@ -97889,7 +98928,7 @@ async function runAnnouncementMail(id, deadline) {
   }
 }
 async function endAnnouncement(id, reason) {
-  const ref = anns().doc(id), doc4 = await ref.get(), v = doc4.data();
+  const ref = anns().doc(id), doc5 = await ref.get(), v = doc5.data();
   if (!v || v.auto?.ended) return false;
   await ref.update({ pinned: false, popup: false, title: endedTitle(String(v.title || ""), v.auto?.templateId), "auto.ended": true, "auto.endsAt": v.auto?.endsAt || (/* @__PURE__ */ new Date()).toISOString(), updatedAt: Date.now() });
   dropAnnouncementCache();
@@ -98049,19 +99088,94 @@ var init_announcementAuto2 = __esm({
   }
 });
 
+// src/server/userNotifications.ts
+async function pushNotification(uid, n) {
+  if (!uid) return;
+  try {
+    await items(uid).add({ ...n, read: false });
+  } catch (e) {
+    console.error("[notifications push]", e);
+  }
+}
+function registerUserNotifications(app2) {
+  app2.get("/api/notifications", requireAuth, async (req, res) => {
+    try {
+      const snap = await items(req.dbUser.uid).orderBy("at", "desc").limit(LIST_LIMIT).get();
+      const list = snap.docs.map(toItem);
+      res.set("Cache-Control", "no-store");
+      res.json({ success: true, notifications: list, unread: list.filter((n) => !n.read).length });
+    } catch (e) {
+      console.error("[notifications list]", e);
+      res.status(503).json({ success: false, error: "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o." });
+    }
+  });
+  app2.post("/api/notifications/read", requireAuth, async (req, res) => {
+    const uid = req.dbUser.uid, id = typeof req.body?.id === "string" ? req.body.id.slice(0, 128) : "";
+    if (tooFast(`notif-read:${uid}`, 30)) return res.status(429).json({ success: false, error: "B\u1EA1n thao t\xE1c qu\xE1 nhanh." });
+    try {
+      if (id) await items(uid).doc(id).set({ read: true }, { merge: true });
+      else {
+        const snap = await items(uid).where("read", "==", false).limit(100).get();
+        const batch = firebaseDb().batch();
+        snap.docs.forEach((d) => batch.update(d.ref, { read: true }));
+        if (snap.size) await batch.commit();
+      }
+      res.json({ success: true });
+    } catch (e) {
+      console.error("[notifications read]", e);
+      res.status(503).json({ success: false, error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c." });
+    }
+  });
+}
+var items, LIST_LIMIT, toItem;
+var init_userNotifications = __esm({
+  "src/server/userNotifications.ts"() {
+    init_firebaseStore();
+    init_auth();
+    init_rateLimit();
+    items = (uid) => firebaseDb().collection("user_notifications").doc(uid).collection("items");
+    LIST_LIMIT = 30;
+    toItem = (d) => {
+      const v = d.data() || {};
+      return {
+        id: d.id,
+        type: "comment_reply",
+        annId: String(v.annId || ""),
+        annTitle: String(v.annTitle || ""),
+        commentId: String(v.commentId || ""),
+        fromName: String(v.fromName || "H\u1ECDc vi\xEAn"),
+        ...v.fromAvatar && { fromAvatar: String(v.fromAvatar) },
+        ...v.fromAdmin && { fromAdmin: true },
+        text: String(v.text || ""),
+        at: Number(v.at) || 0,
+        read: v.read === true
+      };
+    };
+  }
+});
+
 // src/server/announcements.ts
 async function getSettings() {
   if (!settingsCache2 || Date.now() - settingsCache2.at > 3e4) {
-    settingsCache2 = { at: Date.now(), value: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, ...(await settingsDoc3().get()).data() || {} } };
+    settingsCache2 = { at: Date.now(), value: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, ...(await settingsDoc4().get()).data() || {} } };
   }
   return settingsCache2.value;
 }
 async function listAnnouncements() {
   if (!listCache || Date.now() - listCache.at > 15e3) {
-    const snap = await anns2().orderBy("createdAt", "desc").limit(LIST_LIMIT).get();
-    listCache = { at: Date.now(), value: sortAnnouncements(snap.docs.map(toAnn)) };
+    const [snap, pinned] = await Promise.all([anns2().orderBy("createdAt", "desc").limit(LIST_LIMIT2).get(), anns2().where("pinned", "==", true).limit(20).get()]);
+    const seen = new Set(snap.docs.map((d) => d.id));
+    listCache = { at: Date.now(), value: sortAnnouncements([...snap.docs, ...pinned.docs.filter((d) => !seen.has(d.id))].map(toAnn)) };
   }
   return listCache.value;
+}
+async function adminProfile(uid) {
+  const hit = profileCache.get(uid);
+  if (hit && Date.now() - hit.at < 3e5) return hit.value;
+  const u = (await users8().doc(uid).get().catch(() => null))?.data();
+  const value = u && u.role === "admin" ? { name: displayName(u), avatar: commentAvatar({ ...u, uid }) } : null;
+  profileCache.set(uid, { at: Date.now(), value });
+  return value;
 }
 function parseAnnouncementInput(b) {
   const title = cleanText(b?.title, MAX_TITLE), body = cleanText(b?.body, MAX_BODY);
@@ -98107,30 +99221,30 @@ function registerAnnouncements(app2) {
       res.json({ success: true, commentsEnabled: s.commentsEnabled, announcements: list.map((a) => ({ ...forPublic(a), ...mine && { myReaction: isReaction(mine[a.id]) ? mine[a.id] : null } })) });
     } catch (e) {
       console.error("[announcements]", e);
-      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail8(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/announcements/:id/react", requireAuth, async (req, res) => {
     const uid = req.dbUser.uid, id = String(req.params.id);
     const type = isReaction(req.body?.type) ? req.body.type : null;
-    if (tooFast(`ann-react:${uid}`, 40)) return fail7(res, 429, "B\u1EA1n thao t\xE1c qu\xE1 nhanh.");
+    if (tooFast(`ann-react:${uid}`, 40)) return fail8(res, 429, "B\u1EA1n thao t\xE1c qu\xE1 nhanh.");
     try {
       const out = await firebaseDb().runTransaction(async (tx) => {
         const ref = anns2().doc(id), mineRef = myReactionsDoc(uid);
-        const [doc4, mineDoc] = await Promise.all([tx.get(ref), tx.get(mineRef)]);
-        if (!doc4.exists) return null;
+        const [doc5, mineDoc] = await Promise.all([tx.get(ref), tx.get(mineRef)]);
+        if (!doc5.exists) return null;
         const before = isReaction(mineDoc.data()?.[id]) ? mineDoc.data()[id] : null;
-        const reactions = applyReaction(toAnn(doc4).reactions, before, type);
+        const reactions = applyReaction(toAnn(doc5).reactions, before, type);
         tx.update(ref, { reactions });
         tx.set(mineRef, { [id]: type ?? import_firestore8.FieldValue.delete() }, { merge: true });
-        return { reactions: addCounts(reactions, toAnn(doc4).boost), myReaction: type };
+        return { reactions: addCounts(reactions, toAnn(doc5).boost), myReaction: type };
       });
-      if (!out) return fail7(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
+      if (!out) return fail8(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
       dropCache2();
       res.json({ success: true, ...out });
     } catch (e) {
       console.error("[announcements react]", e);
-      fail7(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA3m x\xFAc.");
+      fail8(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\u1EA3m x\xFAc.");
     }
   });
   app2.get("/api/announcements/:id/comments", async (req, res) => {
@@ -98138,40 +99252,82 @@ function registerAnnouncements(app2) {
       const token = await verifiedToken(req);
       const snap = await anns2().doc(String(req.params.id)).collection("comments").orderBy("at", "desc").limit(COMMENT_LIMIT).get();
       res.set("Cache-Control", "no-store");
-      res.json({ success: true, comments: snap.docs.map((d) => toComment(d, token?.uid)).reverse() });
+      const comments = snap.docs.map((d) => toComment(d, token?.uid)).reverse();
+      const adminUids = [...new Set(snap.docs.filter((d) => d.data()?.isAdmin && d.data()?.uid).map((d) => String(d.data().uid)))];
+      if (adminUids.length) {
+        const live = new Map((await Promise.all(adminUids.map(adminProfile))).map((p, i) => [adminUids[i], p]));
+        snap.docs.forEach((d) => {
+          const p = live.get(String(d.data()?.uid || "")), c = comments.find((x) => x.id === d.id);
+          if (p && c) {
+            c.name = p.name;
+            if (p.avatar) c.avatar = p.avatar;
+            else delete c.avatar;
+          }
+        });
+      }
+      res.json({ success: true, comments });
     } catch (e) {
       console.error("[announcements comments]", e);
-      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+      fail8(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
     }
   });
   app2.post("/api/announcements/:id/comments", requireAuth, async (req, res) => {
     const u = req.dbUser, id = String(req.params.id);
     const text2 = cleanText(req.body?.text, MAX_COMMENT);
-    if (!text2) return fail7(res, 400, "B\xECnh lu\u1EADn \u0111ang tr\u1ED1ng.");
-    if (tooFast(`ann-comment:${u.uid}`, 6)) return fail7(res, 429, "B\u1EA1n b\xECnh lu\u1EADn nhanh qu\xE1, \u0111\u1EE3i m\u1ED9t ch\xFAt nh\xE9.");
+    if (!text2) return fail8(res, 400, "B\xECnh lu\u1EADn \u0111ang tr\u1ED1ng.");
+    if (tooFast(`ann-comment:${u.uid}`, 6)) return fail8(res, 429, "B\u1EA1n b\xECnh lu\u1EADn nhanh qu\xE1, \u0111\u1EE3i m\u1ED9t ch\xFAt nh\xE9.");
     try {
       const s = await getSettings();
       const isAdmin = u.role === "admin";
-      if (!s.commentsEnabled && !isAdmin) return fail7(res, 403, "B\xECnh lu\u1EADn \u0111ang t\u1EA1m t\u1EAFt.");
+      if (!s.commentsEnabled && !isAdmin) return fail8(res, 403, "B\xECnh lu\u1EADn \u0111ang t\u1EA1m t\u1EAFt.");
       const ref = anns2().doc(id);
-      const doc4 = await ref.get();
-      if (!doc4.exists) return fail7(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
-      const row = { uid: u.uid, name: isAdmin ? "Poko (Admin)" : displayName(u), avatar: shortAvatar(u.avatar), text: text2, at: Date.now(), isAdmin };
+      const doc5 = await ref.get();
+      if (!doc5.exists) return fail8(res, 404, "Th\xF4ng b\xE1o kh\xF4ng c\xF2n n\u1EEFa.");
+      const replyId = typeof req.body?.replyTo === "string" ? req.body.replyTo.slice(0, 128) : "";
+      const parent = replyId ? await ref.collection("comments").doc(replyId).get() : null;
+      if (replyId && !parent?.exists) return fail8(res, 404, "B\xECnh lu\u1EADn b\u1EA1n tr\u1EA3 l\u1EDDi kh\xF4ng c\xF2n n\u1EEFa.");
+      const pv = parent?.data() || {};
+      const reply = parent ? { parentId: String(pv.parentId || parent.id), replyToId: parent.id, replyToUid: String(pv.uid || ""), replyToName: String(pv.name || "H\u1ECDc vi\xEAn") } : {};
+      const row = { uid: u.uid, name: displayName(u), avatar: commentAvatar(u), text: text2, at: Date.now(), isAdmin, ...reply };
       const cRef = ref.collection("comments").doc();
       const batch = firebaseDb().batch();
       batch.set(cRef, row);
       batch.update(ref, { commentCount: import_firestore8.FieldValue.increment(1) });
       await batch.commit();
       dropCache2();
+      const sending = [];
       if (s.notifyComments && !isAdmin) {
-        void notifyAdmin("\u{1F4AC} B\xECnh lu\u1EADn m\u1EDBi \u1EDF th\xF4ng b\xE1o", { "Th\xF4ng b\xE1o": toAnn(doc4).title, "H\u1ECDc vi\xEAn": row.name, Email: u.email || "", "N\u1ED9i dung": text2.slice(0, 500) }, { "Xo\xE1 / tr\u1EA3 l\u1EDDi": "Qu\u1EA3n tr\u1ECB \u2192 Th\xF4ng b\xE1o" }).catch(() => {
-        });
+        sending.push(notifyAdmin("\u{1F4AC} B\xECnh lu\u1EADn m\u1EDBi \u1EDF th\xF4ng b\xE1o", { "Th\xF4ng b\xE1o": toAnn(doc5).title, "H\u1ECDc vi\xEAn": row.name, Email: u.email || "", "N\u1ED9i dung": text2.slice(0, 500) }, { "Xo\xE1 / tr\u1EA3 l\u1EDDi": "Qu\u1EA3n tr\u1ECB \u2192 Th\xF4ng b\xE1o" }).catch(() => {
+        }));
       }
+      if ("replyToUid" in reply && reply.replyToUid && reply.replyToUid !== u.uid) {
+        sending.push(pushNotification(reply.replyToUid, {
+          type: "comment_reply",
+          annId: id,
+          annTitle: toAnn(doc5).title,
+          commentId: cRef.id,
+          fromName: row.name,
+          ...row.avatar && { fromAvatar: row.avatar },
+          ...isAdmin && { fromAdmin: true },
+          text: text2.slice(0, 200),
+          at: row.at
+        }));
+      }
+      await Promise.all(sending);
       res.json({ success: true, comment: toComment({ id: cRef.id, data: () => row }, u.uid) });
     } catch (e) {
       console.error("[announcements comment]", e);
-      fail7(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+      fail8(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
     }
+  });
+  app2.get("/api/announcements/avatar/:uid", async (req, res) => {
+    const u = (await users8().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
+    const m = u?.role === "admin" && typeof u.avatar === "string" ? /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(u.avatar) : null;
+    if (!m) return res.status(404).end();
+    res.setHeader("Content-Type", m[1]);
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.end(Buffer.from(m[2], "base64"));
   });
   app2.post("/api/announcements/:id/comments/:cid/delete", requireAuth, async (req, res) => {
     const u = req.dbUser;
@@ -98179,7 +99335,7 @@ function registerAnnouncements(app2) {
       const ref = anns2().doc(String(req.params.id)), cRef = ref.collection("comments").doc(String(req.params.cid));
       const c = await cRef.get();
       if (!c.exists) return res.json({ success: true });
-      if (c.data()?.uid !== u.uid && u.role !== "admin") return fail7(res, 403, "B\u1EA1n ch\u1EC9 xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn c\u1EE7a m\xECnh.");
+      if (c.data()?.uid !== u.uid && u.role !== "admin") return fail8(res, 403, "B\u1EA1n ch\u1EC9 xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn c\u1EE7a m\xECnh.");
       const batch = firebaseDb().batch();
       batch.delete(cRef);
       batch.update(ref, { commentCount: import_firestore8.FieldValue.increment(-1) });
@@ -98188,7 +99344,7 @@ function registerAnnouncements(app2) {
       res.json({ success: true });
     } catch (e) {
       console.error("[announcements delete comment]", e);
-      fail7(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
+      fail8(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c b\xECnh lu\u1EADn.");
     }
   });
   app2.get("/api/admin/announcements", requireAuth, requireAdmin, async (_req, res) => {
@@ -98197,27 +99353,27 @@ function registerAnnouncements(app2) {
       res.json({ success: true, settings, announcements: sortAnnouncements(snap.docs.map(toAnn)) });
     } catch (e) {
       console.error("[admin announcements]", e);
-      fail7(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail8(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/admin/announcements", requireAuth, requireAdmin, async (req, res) => {
     const parsed = parseAnnouncementInput(req.body);
-    if ("error" in parsed) return fail7(res, 400, parsed.error);
+    if ("error" in parsed) return fail8(res, 400, parsed.error);
     try {
       const id = typeof req.body?.id === "string" && req.body.id ? req.body.id : "";
       const now = Date.now();
       if (id) {
         const ref = anns2().doc(id);
-        if (!(await ref.get()).exists) return fail7(res, 404, "Kh\xF4ng t\xECm th\u1EA5y th\xF4ng b\xE1o.");
+        if (!(await ref.get()).exists) return fail8(res, 404, "Kh\xF4ng t\xECm th\u1EA5y th\xF4ng b\xE1o.");
         await ref.update({ ...parsed.value, updatedAt: now, ...req.body?.repopup === true && { popupAt: now } });
         dropCache2();
         return res.json({ success: true });
       }
       const by = req.dbUser.email || req.dbUser.uid;
       const auto = cleanAuto(req.body?.auto);
-      if ("error" in auto) return fail7(res, 400, auto.error);
+      if ("error" in auto) return fail8(res, 400, auto.error);
       const created = await createAnnouncement(req.body, by);
-      if ("error" in created) return fail7(res, 400, created.error);
+      if ("error" in created) return fail8(res, 400, created.error);
       dropCache2();
       if (!hasAuto(auto.value)) return res.json({ success: true, id: created.id });
       try {
@@ -98230,7 +99386,7 @@ function registerAnnouncements(app2) {
       }
     } catch (e) {
       console.error("[admin announcements save]", e);
-      fail7(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail8(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/admin/announcements/:id/delete", requireAuth, requireAdmin, async (req, res) => {
@@ -98245,21 +99401,21 @@ function registerAnnouncements(app2) {
       res.json({ success: true, saleOff, maintenanceOff, challengeKept });
     } catch (e) {
       console.error("[admin announcements delete]", e);
-      fail7(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail8(res, 503, "Kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/admin/announcements-settings", requireAuth, requireAdmin, async (req, res) => {
     try {
       const settings = { notifyComments: req.body?.notifyComments !== false, commentsEnabled: req.body?.commentsEnabled !== false, autoHonor: req.body?.autoHonor !== false };
-      await settingsDoc3().set(settings);
+      await settingsDoc4().set(settings);
       settingsCache2 = null;
       res.json({ success: true, settings });
     } catch {
-      fail7(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+      fail8(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
     }
   });
 }
-var import_firestore8, anns2, myReactionsDoc, settingsDoc3, fail7, LIST_LIMIT, COMMENT_LIMIT, toAnn, toComment, forPublic, settingsCache2, listCache, dropCache2, dropAnnouncementCache, shortAvatar, displayName;
+var import_firestore8, anns2, myReactionsDoc, settingsDoc4, fail8, LIST_LIMIT2, COMMENT_LIMIT, toAnn, toComment, forPublic, settingsCache2, listCache, dropCache2, dropAnnouncementCache, shortAvatar, commentAvatar, users8, profileCache, displayName;
 var init_announcements2 = __esm({
   "src/server/announcements.ts"() {
     import_firestore8 = require("firebase-admin/firestore");
@@ -98270,13 +99426,14 @@ var init_announcements2 = __esm({
     init_announcementAuto2();
     init_maintenance2();
     init_challenges2();
+    init_userNotifications();
     init_announcementAuto();
     init_announcements();
     anns2 = () => firebaseDb().collection("announcements");
     myReactionsDoc = (uid) => firebaseDb().collection("announcement_reactions").doc(uid);
-    settingsDoc3 = () => firebaseDb().collection("server_settings").doc("announcements");
-    fail7 = (res, status, error) => res.status(status).json({ success: false, error });
-    LIST_LIMIT = 50;
+    settingsDoc4 = () => firebaseDb().collection("server_settings").doc("announcements");
+    fail8 = (res, status, error) => res.status(status).json({ success: false, error });
+    LIST_LIMIT2 = 50;
     COMMENT_LIMIT = 200;
     toAnn = (d) => {
       const v = d.data() || {};
@@ -98305,12 +99462,23 @@ var init_announcements2 = __esm({
           ...v.auto.ended && { ended: true },
           ...["running", "done", "sale"].includes(v.auto.mail) && { mail: v.auto.mail },
           ...v.auto.mailSent && { mailSent: Number(v.auto.mailSent) || 0 }
-        } }
+        } },
+        ...v.daily && typeof v.daily === "object" && { daily: { topic: String(v.daily.topic || ""), day: String(v.daily.day || ""), ...v.daily.by && { by: String(v.daily.by) } } }
       };
     };
     toComment = (d, me) => {
       const v = d.data() || {};
-      return { id: d.id, name: String(v.name || "H\u1ECDc vi\xEAn"), ...v.avatar && { avatar: String(v.avatar) }, text: String(v.text || ""), at: Number(v.at) || 0, ...v.isAdmin && { isAdmin: true }, ...me && v.uid === me && { mine: true } };
+      return {
+        id: d.id,
+        name: String(v.name || "H\u1ECDc vi\xEAn"),
+        ...v.avatar && { avatar: String(v.avatar) },
+        text: String(v.text || ""),
+        at: Number(v.at) || 0,
+        ...v.isAdmin && { isAdmin: true },
+        ...v.parentId && { parentId: String(v.parentId) },
+        ...v.replyToId && { replyToId: String(v.replyToId), replyToName: String(v.replyToName || "") },
+        ...me && v.uid === me && { mine: true }
+      };
     };
     forPublic = ({ boost, auto: _auto, ...a }) => ({ ...a, reactions: addCounts(a.reactions, boost) });
     settingsCache2 = null;
@@ -98323,6 +99491,13 @@ var init_announcements2 = __esm({
       const s = String(a || "");
       return s.length <= 500 && /^(https:\/\/|\/avatars\/)/.test(s) ? s : "";
     };
+    commentAvatar = (u) => {
+      const a = String(u?.avatar || "").trim();
+      if (u?.role === "admin" && a.startsWith("data:image/")) return `/api/announcements/avatar/${encodeURIComponent(u.uid)}`;
+      return shortAvatar(a) || (a.length <= 6 ? a : "");
+    };
+    users8 = () => firebaseDb().collection("app_users");
+    profileCache = /* @__PURE__ */ new Map();
     displayName = (u) => cleanText(u?.name || String(u?.email || "").split("@")[0] || "H\u1ECDc vi\xEAn", 60) || "H\u1ECDc vi\xEAn";
   }
 });
@@ -98330,11 +99505,12 @@ var init_announcements2 = __esm({
 // src/server/topupTelegram.ts
 var topupTelegram_exports = {};
 __export(topupTelegram_exports, {
-  ensureCallbackUpdates: () => ensureCallbackUpdates,
+  ensureWebhook: () => ensureWebhook,
   handleTopupCallback: () => handleTopupCallback,
   liveTopupDeps: () => liveTopupDeps,
   parseTopupCallback: () => parseTopupCallback,
-  topupButtons: () => topupButtons
+  topupButtons: () => topupButtons,
+  webhookFix: () => webhookFix
 });
 function parseTopupCallback(data) {
   const m = String(data || "").match(/^tp:([arARb]):([A-Za-z0-9_-]{1,40})$/);
@@ -98384,14 +99560,29 @@ async function handleTopupCallback(cq, deps) {
   });
   return approve ? "approved" : "rejected";
 }
-async function ensureCallbackUpdates(secret2) {
-  if (checked) return;
+function webhookFix(info, url) {
+  const broken = !info?.url || info.url !== url && info.last_error_message && info.pending_update_count > 0;
+  if (broken) return url.startsWith("https://") ? { url, allowed_updates: ["message", "callback_query"] } : null;
+  const allowed = info.allowed_updates;
+  if (!allowed || allowed.includes("callback_query")) return null;
+  return { url: info.url, allowed_updates: [...allowed, "callback_query"] };
+}
+async function ensureWebhook(url, secret2) {
+  if (checked || process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") return;
   checked = true;
   try {
-    const info = (await telegramApi("getWebhookInfo", {}))?.result;
-    const allowed = info?.allowed_updates;
-    if (!info?.url || !allowed || allowed.includes("callback_query")) return;
-    await telegramApi("setWebhook", { url: info.url, secret_token: secret2, allowed_updates: [.../* @__PURE__ */ new Set([...allowed, "callback_query"])], drop_pending_updates: false });
+    const info = await telegramApi("getWebhookInfo", {});
+    if (!info?.ok) {
+      checked = false;
+      return;
+    }
+    const fix = webhookFix(info.result, url);
+    if (!fix) return;
+    const r = await telegramApi("setWebhook", { ...fix, secret_token: secret2, drop_pending_updates: false });
+    if (!r?.ok) {
+      checked = false;
+      console.warn("[telegram-webhook]", r?.description);
+    }
   } catch {
     checked = false;
   }
@@ -98417,10 +99608,85 @@ var init_topupTelegram = __esm({
       editText: (chat_id, message_id, text2, entities) => telegramApi("editMessageText", { chat_id, message_id, text: text2.slice(0, 4096), ...Array.isArray(entities) && { entities }, reply_markup: { inline_keyboard: [] }, link_preview_options: { is_disabled: true } })
     });
     STATUS_TEXT = { approved: "\u2705 \u0110\xC3 DUY\u1EC6T", rejected: "\u274C \u0110\xC3 T\u1EEA CH\u1ED0I", cancelled: "\u{1F6AB} H\u1ECCC VI\xCAN \u0110\xC3 HU\u1EF6" };
-    resultLine = (status, by, at) => `
+    resultLine = (status, by, at2) => `
 
-${STATUS_TEXT[status] || status}${by ? ` \xB7 ${by}` : ""} \xB7 ${vnNow(at ? new Date(at) : /* @__PURE__ */ new Date())}`;
+${STATUS_TEXT[status] || status}${by ? ` \xB7 ${by}` : ""} \xB7 ${vnNow(at2 ? new Date(at2) : /* @__PURE__ */ new Date())}`;
     checked = false;
+  }
+});
+
+// src/server/telegramCommands.ts
+var telegramCommands_exports = {};
+__export(telegramCommands_exports, {
+  COMMANDS: () => COMMANDS,
+  findBy: () => findBy,
+  parseCommand: () => parseCommand,
+  runAdminCommand: () => runAdminCommand
+});
+function parseCommand(text2) {
+  const m = text2.trim().match(/^\/([a-z]+)(?:@\w+)?(?:\s+([\s\S]+))?$/i);
+  return m ? { name: m[1].toLowerCase(), arg: (m[2] || "").trim().slice(0, 254) } : null;
+}
+function findBy(arg) {
+  if (arg.includes("@")) return ["email", arg.toLowerCase()];
+  const digits = arg.replace(/\s/g, "");
+  return /^\d{12}$/.test(digits) ? ["memberCode", digits] : ["username", arg.toLowerCase()];
+}
+async function waiting() {
+  const db2 = firebaseDb();
+  const [t, p] = await Promise.all(["topup_requests", "affiliate_payouts"].map((c) => db2.collection(c).where("status", "==", "pending").get()));
+  const topups3 = byDate(t.docs), payouts2 = byDate(p.docs);
+  if (!topups3.length && !payouts2.length) return [{ text: "\u2705 Kh\xF4ng c\xF3 y\xEAu c\u1EA7u n\xE0o \u0111ang ch\u1EDD." }];
+  const more = topups3.length - LIMIT;
+  return [
+    // Cũ nhất trước, mỗi yêu cầu một tin để bấm Duyệt / Từ chối như tin gốc.
+    ...topups3.slice(0, LIMIT).map((x) => ({
+      text: formatAdminMessage("\u{1F4B8} N\u1EA1p ti\u1EC1n \u0111ang ch\u1EDD duy\u1EC7t", { "S\u1ED1 ti\u1EC1n": vnd3(x.amountVnd), "M\u1EE5c \u0111\xEDch": x.purpose === "vip" ? `N\xE2ng VIP ${x.planLabel || x.plan}` : `G\xF3i \xA5${x.yen}`, "M\xE3 chuy\u1EC3n kho\u1EA3n": x.code, "H\u1ECDc vi\xEAn": x.name, Email: x.email, "G\u1EEDi l\xFAc": at(x.createdAt) }),
+      markup: topupButtons(x.id)
+    })),
+    ...more > 0 ? [{ text: `\u2026 v\xE0 ${more} y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n n\u1EEFa, xem \u1EDF Qu\u1EA3n tr\u1ECB \u2192 N\u1EA1p ti\u1EC1n.` }] : [],
+    ...payouts2.length ? [{ text: formatAdminMessage(`\u{1F4B5} ${payouts2.length} y\xEAu c\u1EA7u r\xFAt hoa h\u1ED3ng \u0111ang ch\u1EDD`, Object.fromEntries(payouts2.slice(0, LIMIT).map((x, i) => [`${i + 1}. ${x.name}`, `${vnd3(x.amountVnd)} \u2192 ${x.bankName} ${x.bankAccount} (${x.accountName})`])), { "X\u1EED l\xFD \u1EDF": "Qu\u1EA3n tr\u1ECB \u2192 Affiliate" }) }] : []
+  ];
+}
+async function find(arg) {
+  if (!arg) return [{ text: "G\xF5 k\xE8m email, t\xEAn \u0111\u0103ng nh\u1EADp ho\u1EB7c UID, v\xED d\u1EE5: <code>/tim lan@gmail.com</code>" }];
+  const [field, value] = findBy(arg);
+  const docs = (await firebaseDb().collection("app_users").where(field, "==", value).limit(3).get()).docs;
+  if (!docs.length) return [{ text: "\u{1F50D} Kh\xF4ng th\u1EA5y h\u1ECDc vi\xEAn n\xE0o kh\u1EDBp ho\xE0n to\xE0n." }];
+  return docs.map((d) => {
+    const u = d.data();
+    return { text: formatAdminMessage("\u{1F50D} H\u1ECDc vi\xEAn", userLines(u), { "M\u1EDF app g\u1EA7n nh\u1EA5t": u.lastSeenAt ? at(u.lastSeenAt) : "ch\u01B0a ghi nh\u1EADn", "Thi\u1EBFt b\u1ECB": u.lastLoginDevice }) };
+  });
+}
+async function runAdminCommand(text2, chatId) {
+  const c = parseCommand(text2);
+  if (c?.name === "homnay") return [{ text: await dailyReportText(vnDate()) }];
+  if (c?.name === "cho") return waiting();
+  if (c?.name === "tim") return find(c.arg);
+  if (c?.name !== "start" && c?.name !== "help") return [];
+  await telegramApi("setMyCommands", { commands: COMMANDS, scope: { type: "chat", chat_id: chatId } }).catch(() => null);
+  return [{ text: `<b>L\u1EC7nh cho admin</b>
+${COMMANDS.map((x) => `/${x.command} \xB7 ${x.description}`).join("\n")}
+
+\u21A9\uFE0F Tr\u1EA3 l\u1EDDi (Reply) tin nh\u1EAFn h\u1ED7 tr\u1EE3 \u0111\u1EC3 nh\u1EAFn l\u1EA1i h\u1ECDc vi\xEAn.` }];
+}
+var COMMANDS, LIMIT, vnd3, byDate, at;
+var init_telegramCommands = __esm({
+  "src/server/telegramCommands.ts"() {
+    init_firebaseStore();
+    init_dailyReport();
+    init_telegram();
+    init_topupTelegram();
+    init_streak();
+    COMMANDS = [
+      { command: "homnay", description: "S\u1ED1 li\u1EC7u h\xF4m nay t\u1EDBi l\xFAc n\xE0y" },
+      { command: "cho", description: "N\u1EA1p ti\u1EC1n v\xE0 r\xFAt hoa h\u1ED3ng \u0111ang ch\u1EDD x\u1EED l\xFD" },
+      { command: "tim", description: "T\xECm h\u1ECDc vi\xEAn: /tim email, t\xEAn \u0111\u0103ng nh\u1EADp ho\u1EB7c UID" }
+    ];
+    LIMIT = 10;
+    vnd3 = (n) => `${(Number(n) || 0).toLocaleString("vi-VN")} \u20AB`;
+    byDate = (docs) => docs.map((d) => d.data()).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    at = (iso) => new Date(String(iso)).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
   }
 });
 
@@ -98448,7 +99714,7 @@ ${lines.join("\n")}
 <blockquote>${esc3(text2)}</blockquote>
 
 ${supportTag(u.uid)} \xB7 \u21A9\uFE0F <i>B\u1EA5m Tr\u1EA3 l\u1EDDi (Reply) tin n\xE0y \u0111\u1EC3 nh\u1EAFn l\u1EA1i h\u1ECDc vi\xEAn</i>
-\u{1F552} ${esc3(vnNow())}`.slice(0, 4e3);
+\u{1F552} ${esc3(vnNow())}`;
 }
 async function listMessages(uid, after) {
   const col3 = chats().doc(uid).collection("messages");
@@ -98458,12 +99724,12 @@ async function listMessages(uid, after) {
 }
 async function saveAdminReply(uid, text2, by) {
   const ref = chats().doc(uid);
-  const doc4 = await ref.get();
-  if (!doc4.exists) return null;
-  const at = Date.now();
-  await ref.collection("messages").add({ from: "admin", text: text2.slice(0, 4e3), at, by });
-  await ref.set({ updatedAt: at, lastFrom: "admin", lastText: text2.slice(0, 200), userUnread: (Number(doc4.data()?.userUnread) || 0) + 1 }, { merge: true });
-  return String(doc4.data()?.name || doc4.data()?.email || uid);
+  const doc5 = await ref.get();
+  if (!doc5.exists) return null;
+  const at2 = Date.now();
+  await ref.collection("messages").add({ from: "admin", text: text2.slice(0, 4e3), at: at2, by });
+  await ref.set({ updatedAt: at2, lastFrom: "admin", lastText: text2.slice(0, 200), userUnread: import_firestore9.FieldValue.increment(1) }, { merge: true });
+  return String(doc5.data()?.name || doc5.data()?.email || uid);
 }
 async function lastWebhookChatId() {
   try {
@@ -98485,6 +99751,15 @@ async function handleTelegramUpdate(update, deps = liveDeps) {
   }
   const replied = m.reply_to_message;
   const uid = replied && String(replied.from?.id || "") === botId() ? uidFromTag(replied.text || replied.caption) : null;
+  if (!uid && typeof m.text === "string" && m.text.startsWith("/") && deps.command) {
+    const out = await deps.command(m.text, chatId).catch((e) => {
+      console.error("[telegram command]", e);
+      return [{ text: "\u26A0\uFE0F Ch\u01B0a \u0111\u1ECDc \u0111\u01B0\u1EE3c d\u1EEF li\u1EC7u, th\u1EED l\u1EA1i sau \xEDt ph\xFAt." }];
+    });
+    for (const o of out) await deps.reply(chatId, o.text, void 0, "markup" in o ? o.markup : void 0).catch(() => {
+    });
+    return out.length ? "command" : "ignored";
+  }
   if (!uid) {
     if (m.chat.type === "private" && typeof m.text === "string" && !m.text.startsWith("/")) await deps.reply(chatId, "\u21A9\uFE0F Mu\u1ED1n nh\u1EAFn h\u1ECDc vi\xEAn: b\u1EA5m <b>Tr\u1EA3 l\u1EDDi (Reply)</b> v\xE0o tin nh\u1EAFn h\u1ED7 tr\u1EE3 c\u1EE7a h\u1ECD r\u1ED3i g\xF5 c\xE2u tr\u1EA3 l\u1EDDi.", m.message_id).catch(() => {
     });
@@ -98537,12 +99812,13 @@ function registerSupportChat(app2) {
     const page = typeof req.body?.page === "string" ? req.body.page.slice(0, 200) : void 0;
     try {
       const ref = chats().doc(u.uid);
-      const at = Date.now();
-      const doc4 = await ref.collection("messages").add({ from: "user", text: text2, at });
-      await ref.set({ uid: u.uid, name: u.name || u.username || "", email: u.email || "", updatedAt: at, lastFrom: "user", lastText: text2.slice(0, 200) }, { merge: true });
-      const sent = await sendTelegram(formatSupportForAdmin(u, text2, page));
+      const at2 = Date.now();
+      const doc5 = await ref.collection("messages").add({ from: "user", text: text2, at: at2 });
+      await ref.set({ uid: u.uid, name: u.name || u.username || "", email: u.email || "", updatedAt: at2, lastFrom: "user", lastText: text2.slice(0, 200) }, { merge: true });
+      await ensureWebhook(webhookUrl(req), webhookSecret());
+      const sent = await sendTelegram(formatSupportForAdmin(u, text2, page), { reply_markup: { force_reply: true } });
       if (!sent) console.warn("[support] Telegram kh\xF4ng nh\u1EADn tin c\u1EE7a", u.uid);
-      res.json({ message: { id: doc4.id, from: "user", text: text2, at }, delivered: sent });
+      res.json({ message: { id: doc5.id, from: "user", text: text2, at: at2 }, delivered: sent });
     } catch (e) {
       console.error("[support]", e);
       res.status(500).json({ error: "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c tin nh\u1EAFn. Vui l\xF2ng th\u1EED l\u1EA1i." });
@@ -98559,26 +99835,28 @@ function registerSupportChat(app2) {
   });
   app2.get("/api/admin/telegram/webhook", requireAuth, requireAdmin, async (req, res) => {
     const j = await telegramApi("getWebhookInfo", {}).catch(() => null);
-    const expected = `${baseUrl(req)}/api/telegram/webhook`;
+    const expected = webhookUrl(req);
     const info = j?.result || {};
     res.set("Cache-Control", "no-store").json({ ok: !!j?.ok, url: info.url || "", expected, active: !!info.url && info.url === expected, pending: info.pending_update_count || 0, lastError: info.last_error_message || "" });
   });
   app2.post("/api/admin/telegram/webhook", requireAuth, requireAdmin, async (req, res) => {
     if (!process.env.TELEGRAM_BOT_TOKEN) return res.json({ success: false, error: "Ch\u01B0a c\xF3 Bot token." });
-    const url = `${baseUrl(req)}/api/telegram/webhook`;
+    const url = webhookUrl(req);
     if (!/^https:\/\//.test(url)) return res.json({ success: false, error: `Telegram ch\u1EC9 nh\u1EADn webhook https (\u0111ang l\xE0 ${url}). M\u1EDF trang admin tr\xEAn t\xEAn mi\u1EC1n th\u1EADt r\u1ED3i b\u1EA5m l\u1EA1i.` });
     const j = await telegramApi("setWebhook", { url, secret_token: webhookSecret(), allowed_updates: ["message", "callback_query"], drop_pending_updates: false }).catch((e) => ({ ok: false, description: String(e?.message || e) }));
     if (!j?.ok) return res.json({ success: false, error: `Telegram b\xE1o l\u1ED7i: ${j?.description || "kh\xF4ng tr\u1EA3 l\u1EDDi"}` });
     res.json({ success: true, url });
   });
 }
-var import_node_crypto9, MAX_SUPPORT_TEXT, chats, lastChatDoc, esc3, supportTag, sameSecret, botId, toMsg, liveDeps, baseUrl;
+var import_node_crypto9, import_firestore9, MAX_SUPPORT_TEXT, chats, lastChatDoc, esc3, supportTag, sameSecret, botId, toMsg, liveDeps, webhookUrl, baseUrl;
 var init_supportChat = __esm({
   "src/server/supportChat.ts"() {
     import_node_crypto9 = __toESM(require("node:crypto"), 1);
+    import_firestore9 = require("firebase-admin/firestore");
     init_firebaseStore();
     init_auth();
     init_rateLimit();
+    init_topupTelegram();
     init_telegram();
     MAX_SUPPORT_TEXT = 1e3;
     chats = () => firebaseDb().collection("support_chats");
@@ -98596,14 +99874,16 @@ var init_supportChat = __esm({
     };
     liveDeps = {
       saveAdminReply,
-      reply: (chat_id, text2, reply_to) => telegramApi("sendMessage", { chat_id, text: text2, parse_mode: "HTML", ...reply_to && { reply_parameters: { message_id: reply_to, allow_sending_without_reply: true } } }),
+      reply: (chat_id, text2, reply_to, reply_markup) => telegramApi("sendMessage", { chat_id, text: text2, parse_mode: "HTML", ...reply_markup && { reply_markup }, ...reply_to && { reply_parameters: { message_id: reply_to, allow_sending_without_reply: true } } }),
       react: (chat_id, message_id) => telegramApi("setMessageReaction", { chat_id, message_id, reaction: [{ type: "emoji", emoji: "\u{1F44D}" }] }),
       rememberChat: (chatId) => lastChatDoc().set({ chatId, at: Date.now() }),
       callback: async (cq) => {
         const [{ handleTopupCallback: handleTopupCallback2, liveTopupDeps: liveTopupDeps2 }, { decideTopup: decideTopup2, topupStatus: topupStatus2 }] = await Promise.all([Promise.resolve().then(() => (init_topupTelegram(), topupTelegram_exports)), Promise.resolve().then(() => (init_billing(), billing_exports))]);
         return handleTopupCallback2(cq, liveTopupDeps2(decideTopup2, topupStatus2));
-      }
+      },
+      command: async (text2, chatId) => (await Promise.resolve().then(() => (init_telegramCommands(), telegramCommands_exports))).runAdminCommand(text2, chatId)
     };
+    webhookUrl = (req) => `${baseUrl(req)}/api/telegram/webhook`;
     baseUrl = (req) => {
       const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
       const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim();
@@ -98627,7 +99907,7 @@ __export(billing_exports, {
   setVipSale: () => setVipSale,
   topupStatus: () => topupStatus,
   untilText: () => untilText,
-  vnd: () => vnd2
+  vnd: () => vnd4
 });
 function bankConfig() {
   const id = process.env.BANK_ID, account = process.env.BANK_ACCOUNT;
@@ -98660,7 +99940,7 @@ function saleMailVars(sale) {
   if (!sale) return {};
   const EN = { month: "1 month", half: "6 months", year: "1 year", lifetime: "Lifetime" };
   const JA = { month: "1\u304B\u6708", half: "6\u304B\u6708", year: "1\u5E74", lifetime: "\u7121\u671F\u9650" };
-  const rows = (name) => VIP_PLANS.map((p) => `- VIP ${name(p)}: ${vnd2(p.priceVnd)} \u2192 **${vnd2(salePlan(p, sale).priceVnd)}**`).join("\n");
+  const rows = (name) => VIP_PLANS.map((p) => `- VIP ${name(p)}: ${vnd4(p.priceVnd)} \u2192 **${vnd4(salePlan(p, sale).priceVnd)}**`).join("\n");
   return { percent: String(sale.percent), sale_until: saleUntilText(sale.until), prices: { vi: rows((p) => p.label), en: rows((p) => EN[p.id]), ja: rows((p) => JA[p.id]) } };
 }
 async function matchTransfer(content, amountVnd) {
@@ -98686,7 +99966,7 @@ async function decideTopup(id, approve, by) {
       tx.update(ref, decided);
       return { t: t2, user: null, vipPlan: null };
     }
-    const uref = users8().doc(t2.uid);
+    const uref = users9().doc(t2.uid);
     const u = (await tx.get(uref)).data();
     if (!u) return { error: "T\xE0i kho\u1EA3n \u0111\xE3 b\u1ECB xo\xE1." };
     const cp = t2.couponCode ? await readCoupon(t2.couponCode, t2.uid, tx) : null;
@@ -98711,10 +99991,10 @@ async function decideTopup(id, approve, by) {
   const { t, user, vipPlan, commission, referrer } = result;
   if (commission && referrer) await notifyCommission(referrer, user, commission, t.amountVnd);
   if (user && vipPlan) await recordActivity({ ...user, uid: t.uid }, { kind: "vip", plan: vipPlan.label });
-  const mailed = !user ? await sendTemplate("topup_rejected", { uid: t.uid, email: t.email, name: t.name }, { amount: vnd2(t.amountVnd), code: t.code }) : vipPlan ? await sendTemplate("vip_activated", user, { plan: vipPlan.label, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) }) : await sendTemplate("topup", user, { amount: vnd2(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) });
+  const mailed = !user ? await sendTemplate("topup_rejected", { uid: t.uid, email: t.email, name: t.name }, { amount: vnd4(t.amountVnd), code: t.code }) : vipPlan ? await sendTemplate("vip_activated", user, { plan: vipPlan.label, until: untilText(user.vipUntil), balance: balanceText(user.coins, rate) }) : await sendTemplate("topup", user, { amount: vnd4(t.amountVnd), code: t.code, balance: balanceText(user.coins, rate) });
   const purpose = t.purpose === "vip" ? `N\xE2ng VIP ${t.planLabel || t.plan}${t.couponCode ? ` (m\xE3 ${t.couponCode})` : ""}` : t.yen ? `G\xF3i \xA5${t.yen}${t.bonusYen ? ` + t\u1EB7ng \xA5${t.bonusYen}` : ""}` : "N\u1EA1p Y\xEAn v\xE0o v\xED";
   await notifyAdmin(user ? "\u2705 \u0110\xE3 duy\u1EC7t n\u1EA1p ti\u1EC1n" : "\u274C \u0110\xE3 t\u1EEB ch\u1ED1i n\u1EA1p ti\u1EC1n", {
-    "S\u1ED1 ti\u1EC1n": vnd2(t.amountVnd),
+    "S\u1ED1 ti\u1EC1n": vnd4(t.amountVnd),
     "M\u1EE5c \u0111\xEDch": purpose,
     "M\xE3 chuy\u1EC3n kho\u1EA3n": t.code,
     "Ng\u01B0\u1EDDi duy\u1EC7t": by,
@@ -98734,12 +100014,12 @@ function registerBilling(app2) {
   });
   app2.get("/api/billing/topups", requireAuth, async (req, res) => {
     try {
-      const [snap, me] = await Promise.all([topups2().where("uid", "==", req.dbUser.uid).limit(50).get(), users8().doc(req.dbUser.uid).get()]);
+      const [snap, me] = await Promise.all([topups2().where("uid", "==", req.dbUser.uid).limit(50).get(), users9().doc(req.dbUser.uid).get()]);
       const list = snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 10);
       const u = me.data();
       res.json({ success: true, topups: list.map((t) => ({ ...t, qr: t.status === "pending" ? qrUrl(t.amountVnd, t.code) : null })), ...u && { user: { coins: u.coins, isVip: u.isVip, vipUntil: u.vipUntil } } });
     } catch {
-      fail8(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED n\u1EA1p ti\u1EC1n.");
+      fail9(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c l\u1ECBch s\u1EED n\u1EA1p ti\u1EC1n.");
     }
   });
   app2.get("/api/billing/qr", async (req, res) => {
@@ -98759,17 +100039,17 @@ function registerBilling(app2) {
     const purpose = req.body?.purpose === "vip" ? "vip" : "yen";
     const base = purpose === "vip" ? VIP_PLANS.find((p) => p.id === req.body?.plan) : void 0;
     const pack = purpose === "yen" ? findYenPack(req.body?.yen) : void 0;
-    if (purpose === "vip" && !base) return fail8(res, 400, "G\xF3i VIP kh\xF4ng h\u1EE3p l\u1EC7.");
-    if (purpose === "yen" && !pack) return fail8(res, 400, "G\xF3i Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
-    if (base && req.dbUser.isVip && req.dbUser.vipUntil === LIFETIME) return fail8(res, 400, "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi.");
-    if (!bankConfig()) return fail8(res, 503, "Ch\u01B0a c\u1EA5u h\xECnh t\xE0i kho\u1EA3n nh\u1EADn ti\u1EC1n. H\xE3y b\xE1o admin.");
+    if (purpose === "vip" && !base) return fail9(res, 400, "G\xF3i VIP kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (purpose === "yen" && !pack) return fail9(res, 400, "G\xF3i Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (base && isLifetimeVip(req.dbUser)) return fail9(res, 400, "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi.");
+    if (!bankConfig()) return fail9(res, 503, "Ch\u01B0a c\u1EA5u h\xECnh t\xE0i kho\u1EA3n nh\u1EADn ti\u1EC1n. H\xE3y b\xE1o admin.");
     try {
       const couponCode = base ? normalizeCode(req.body?.coupon) : "";
       let cp = null;
       if (couponCode) {
         cp = await readCoupon(couponCode, req.dbUser.uid);
         const err = couponError(cp.coupon, { user: req.dbUser, redeemed: cp.redeemed, planId: base.id }) || (cp.coupon.kind !== "discount" ? "\u0110\xE2y l\xE0 m\xE3 qu\xE0 t\u1EB7ng: b\u1EA5m \xC1p d\u1EE5ng \u1EDF \xF4 nh\u1EADp m\xE3 \u0111\u1EC3 nh\u1EADn qu\xE0." : null);
-        if (err) return fail8(res, 400, err);
+        if (err) return fail9(res, 400, err);
       }
       const refPct = base ? refereeDiscount(req.dbUser, await getAffiliateSettings()) : 0;
       const best = base && bestPlan(base, await getVipSale(), cp?.coupon, /* @__PURE__ */ new Date(), refPct);
@@ -98779,36 +100059,42 @@ function registerBilling(app2) {
       let amountVnd;
       if (plan) {
         amountVnd = Math.round(Number(req.body?.amountVnd)) || plan.priceVnd;
-        if (!validVipAmount(amountVnd, plan.priceVnd)) return fail8(res, 400, `S\u1ED1 ti\u1EC1n t\u1EEB ${vnd2(plan.priceVnd)} (gi\xE1 g\xF3i) \u0111\u1EBFn ${vnd2(TOPUP_MAX_VND)}, ch\u1EB5n ngh\xECn.`);
+        if (!validVipAmount(amountVnd, plan.priceVnd)) return fail9(res, 400, `S\u1ED1 ti\u1EC1n t\u1EEB ${vnd4(plan.priceVnd)} (gi\xE1 g\xF3i) \u0111\u1EBFn ${vnd4(TOPUP_MAX_VND)}, ch\u1EB5n ngh\xECn.`);
       } else amountVnd = yenPackPriceVnd(pack.yen, (await jpyToVnd()).rate);
-      const pending = await topups2().where("uid", "==", req.dbUser.uid).where("status", "==", "pending").limit(5).get();
-      const same = pending.docs.map((d) => d.data()).find((t) => (t.purpose || "yen") === purpose && (plan ? t.plan === plan.id && t.amountVnd === amountVnd && (t.couponCode || "") === usedCoupon : t.yen === pack.yen));
-      if (same) return res.json({ success: true, topup: { ...same, qr: qrUrl(same.amountVnd, same.code) } });
-      if (usedCoupon && pending.docs.some((d) => d.data().couponCode === usedCoupon)) return fail8(res, 400, "B\u1EA1n \u0111ang c\xF3 m\u1ED9t m\xE3 chuy\u1EC3n kho\u1EA3n kh\xE1c d\xF9ng m\xE3 gi\u1EA3m gi\xE1 n\xE0y. Hu\u1EF7 m\xE3 \u0111\xF3 tr\u01B0\u1EDBc nh\xE9.");
-      if (pending.size >= 3) return fail8(res, 429, "B\u1EA1n \u0111ang c\xF3 3 y\xEAu c\u1EA7u ch\u1EDD duy\u1EC7t. Hu\u1EF7 b\u1EDBt ho\u1EB7c \u0111\u1EE3i admin duy\u1EC7t r\u1ED3i n\u1EA1p ti\u1EBFp nh\xE9.");
       const ref = topups2().doc();
-      const row = {
-        id: ref.id,
-        uid: req.dbUser.uid,
-        email: req.dbUser.email || "",
-        name: nameOf2(req.dbUser),
-        amountVnd,
-        code: newCode(),
-        status: "pending",
-        purpose,
-        ...plan && { plan: plan.id, planLabel: plan.label, planPriceVnd: plan.priceVnd, listVnd: base.priceVnd },
-        ...usedCoupon && { couponCode: usedCoupon },
-        ...referralPct && { referralPercent: referralPct },
-        ...pack && { yen: pack.yen, bonusYen: pack.bonus },
-        createdAt: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      await ref.set(row);
-      const what = plan ? `N\xE2ng VIP ${plan.label} (gi\xE1 ${vnd2(plan.priceVnd)}${usedCoupon ? `, m\xE3 ${usedCoupon}: ${describeCoupon(cp.coupon)}` : ""}${referralPct ? `, gi\u1EA3m ${referralPct}% ng\u01B0\u1EDDi \u0111\u01B0\u1EE3c gi\u1EDBi thi\u1EC7u` : ""}${amountVnd > plan.priceVnd ? `, d\u01B0 ${vnd2(amountVnd - plan.priceVnd)} v\xE0o v\xED` : ""}, duy\u1EC7t xong t\u1EF1 k\xEDch ho\u1EA1t)` : `G\xF3i \xA5${pack.yen}${pack.bonus ? ` + t\u1EB7ng \xA5${pack.bonus}` : ""}`;
-      await ensureCallbackUpdates(webhookSecret());
-      await sendTelegram(formatAdminMessage("\u{1F4B8} Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n m\u1EDBi (ch\u1EDD duy\u1EC7t)", { "S\u1ED1 ti\u1EC1n": vnd2(amountVnd), "M\u1EE5c \u0111\xEDch": what, "M\xE3 chuy\u1EC3n kho\u1EA3n": row.code, "M\xE3 y\xEAu c\u1EA7u": row.id, "Y\xEAu c\u1EA7u \u0111ang ch\u1EDD c\u1EE7a h\u1ECDc vi\xEAn": pending.size + 1 }, userLines(req.dbUser), { "Vi\u1EC7c c\u1EA7n l\xE0m": "Ki\u1EC3m tra t\xE0i kho\u1EA3n ng\xE2n h\xE0ng c\xF3 kho\u1EA3n \u0111\xFAng s\u1ED1 ti\u1EC1n v\xE0 n\u1ED9i dung, r\u1ED3i b\u1EA5m Duy\u1EC7t ngay d\u01B0\u1EDBi tin n\xE0y (ho\u1EB7c Qu\u1EA3n tr\u1ECB \u2192 N\u1EA1p ti\u1EC1n)" }), { reply_markup: topupButtons(row.id) });
+      const made = await firebaseDb().runTransaction(async (tx) => {
+        const pending = await tx.get(topups2().where("uid", "==", req.dbUser.uid).where("status", "==", "pending").limit(5));
+        const same = pending.docs.map((d) => d.data()).find((t) => (t.purpose || "yen") === purpose && (plan ? t.plan === plan.id && t.amountVnd === amountVnd && (t.couponCode || "") === usedCoupon : t.yen === pack.yen));
+        if (same) return { same };
+        if (usedCoupon && pending.docs.some((d) => d.data().couponCode === usedCoupon)) return { status: 400, error: "B\u1EA1n \u0111ang c\xF3 m\u1ED9t m\xE3 chuy\u1EC3n kho\u1EA3n kh\xE1c d\xF9ng m\xE3 gi\u1EA3m gi\xE1 n\xE0y. Hu\u1EF7 m\xE3 \u0111\xF3 tr\u01B0\u1EDBc nh\xE9." };
+        if (pending.size >= 3) return { status: 429, error: "B\u1EA1n \u0111ang c\xF3 3 y\xEAu c\u1EA7u ch\u1EDD duy\u1EC7t. Hu\u1EF7 b\u1EDBt ho\u1EB7c \u0111\u1EE3i admin duy\u1EC7t r\u1ED3i n\u1EA1p ti\u1EBFp nh\xE9." };
+        const row2 = {
+          id: ref.id,
+          uid: req.dbUser.uid,
+          email: req.dbUser.email || "",
+          name: nameOf2(req.dbUser),
+          amountVnd,
+          code: newCode(),
+          status: "pending",
+          purpose,
+          ...plan && { plan: plan.id, planLabel: plan.label, planPriceVnd: plan.priceVnd, listVnd: base.priceVnd },
+          ...usedCoupon && { couponCode: usedCoupon },
+          ...referralPct && { referralPercent: referralPct },
+          ...pack && { yen: pack.yen, bonusYen: pack.bonus },
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+        tx.set(ref, row2);
+        return { row: row2, waiting: pending.size + 1 };
+      });
+      if ("error" in made) return fail9(res, made.status, made.error);
+      if (made.same) return res.json({ success: true, topup: { ...made.same, qr: qrUrl(made.same.amountVnd, made.same.code) } });
+      const { row, waiting: waiting2 } = made;
+      const what = plan ? `N\xE2ng VIP ${plan.label} (gi\xE1 ${vnd4(plan.priceVnd)}${usedCoupon ? `, m\xE3 ${usedCoupon}: ${describeCoupon(cp.coupon)}` : ""}${referralPct ? `, gi\u1EA3m ${referralPct}% ng\u01B0\u1EDDi \u0111\u01B0\u1EE3c gi\u1EDBi thi\u1EC7u` : ""}${amountVnd > plan.priceVnd ? `, d\u01B0 ${vnd4(amountVnd - plan.priceVnd)} v\xE0o v\xED` : ""}, duy\u1EC7t xong t\u1EF1 k\xEDch ho\u1EA1t)` : `G\xF3i \xA5${pack.yen}${pack.bonus ? ` + t\u1EB7ng \xA5${pack.bonus}` : ""}`;
+      await ensureWebhook(webhookUrl(req), webhookSecret());
+      await sendTelegram(formatAdminMessage("\u{1F4B8} Y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n m\u1EDBi (ch\u1EDD duy\u1EC7t)", { "S\u1ED1 ti\u1EC1n": vnd4(amountVnd), "M\u1EE5c \u0111\xEDch": what, "M\xE3 chuy\u1EC3n kho\u1EA3n": row.code, "M\xE3 y\xEAu c\u1EA7u": row.id, "Y\xEAu c\u1EA7u \u0111ang ch\u1EDD c\u1EE7a h\u1ECDc vi\xEAn": waiting2 }, userLines(req.dbUser), { "Vi\u1EC7c c\u1EA7n l\xE0m": "Ki\u1EC3m tra t\xE0i kho\u1EA3n ng\xE2n h\xE0ng c\xF3 kho\u1EA3n \u0111\xFAng s\u1ED1 ti\u1EC1n v\xE0 n\u1ED9i dung, r\u1ED3i b\u1EA5m Duy\u1EC7t ngay d\u01B0\u1EDBi tin n\xE0y (ho\u1EB7c Qu\u1EA3n tr\u1ECB \u2192 N\u1EA1p ti\u1EC1n)" }), { reply_markup: topupButtons(row.id) });
       res.json({ success: true, topup: { ...row, qr: qrUrl(amountVnd, row.code) } });
     } catch {
-      fail8(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
+      fail9(res, 503, "Kh\xF4ng t\u1EA1o \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
     }
   });
   app2.post("/api/billing/topups/:id/cancel", requireAuth, async (req, res) => {
@@ -98821,19 +100107,19 @@ function registerBilling(app2) {
         tx.update(ref, { status: "cancelled", decidedAt: (/* @__PURE__ */ new Date()).toISOString(), decidedBy: "h\u1ECDc vi\xEAn" });
         return { t };
       });
-      if ("error" in result) return fail8(res, 400, result.error);
+      if ("error" in result) return fail9(res, 400, result.error);
       res.json({ success: true });
     } catch {
-      fail8(res, 503, "Kh\xF4ng hu\u1EF7 \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
+      fail9(res, 503, "Kh\xF4ng hu\u1EF7 \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
   });
   app2.post("/api/billing/buy-vip", requireAuth, async (req, res) => {
     const base = VIP_PLANS.find((p) => p.id === req.body?.plan);
-    if (!base) return fail8(res, 400, "G\xF3i kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (!base) return fail9(res, 400, "G\xF3i kh\xF4ng h\u1EE3p l\u1EC7.");
     const couponCode = normalizeCode(req.body?.coupon);
     try {
       const [sale, { rate }, aff] = await Promise.all([getVipSale(), jpyToVnd(), getAffiliateSettings()]);
-      const ref = users8().doc(req.dbUser.uid);
+      const ref = users9().doc(req.dbUser.uid);
       let plan = salePlan(base, sale), usedCoupon = "", couponDesc = "", referralPct = 0;
       const result = await firebaseDb().runTransaction(async (tx) => {
         const [u, cp] = await Promise.all([tx.get(ref).then((d) => d.data()), couponCode ? readCoupon(couponCode, req.dbUser.uid, tx) : null]);
@@ -98848,10 +100134,10 @@ function registerBilling(app2) {
         usedCoupon = best.source === "coupon" ? couponCode : "";
         couponDesc = usedCoupon ? describeCoupon(cp.coupon) : "";
         referralPct = best.source === "referral" ? refPct : 0;
-        if (u.vipUntil === LIFETIME && u.isVip) return { error: "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi." };
+        if (isLifetimeVip(u)) return { error: "B\u1EA1n \u0111\xE3 c\xF3 VIP tr\u1ECDn \u0111\u1EDDi." };
         const balance = Number(u.coins) || 0;
         const charge = chargeForPlan(balance, plan, rate);
-        if (charge === null) return { error: `C\u1EA7n ${vnd2(plan.priceVnd)}, v\xED \u0111ang c\xF3 ${balanceText(balance, rate)}. H\xE3y n\u1EA1p th\xEAm.` };
+        if (charge === null) return { error: `C\u1EA7n ${vnd4(plan.priceVnd)}, v\xED \u0111ang c\xF3 ${balanceText(balance, rate)}. H\xE3y n\u1EA1p th\xEAm.` };
         const vipUntil = extendVip(u, plan.days);
         const patch = { coins: balance - charge, isVip: true, vipUntil, vipNotified: null };
         tx.update(ref, patch);
@@ -98859,22 +100145,27 @@ function registerBilling(app2) {
         if (usedCoupon) recordRedemption(tx, usedCoupon, u, { kind: "discount", plan: plan.id, priceVnd: plan.priceVnd, listVnd: base.priceVnd, wallet: true });
         return { user: { ...u, ...patch } };
       });
-      if ("error" in result) return fail8(res, 400, result.error);
+      if ("error" in result) return fail9(res, 400, result.error);
       await recordActivity({ ...result.user, uid: req.dbUser.uid }, { kind: "vip", plan: plan.label });
       const mailed = await sendTemplate("vip_activated", result.user, { plan: plan.label, until: untilText(result.user.vipUntil), balance: balanceText(result.user.coins, rate) });
-      await notifyAdmin("\u{1F451} H\u1ECDc vi\xEAn mua VIP", { "G\xF3i": plan.label, "Gi\xE1": vnd2(plan.priceVnd), ...plan.priceVnd !== base.priceVnd && { "Gi\xE1 g\u1ED1c": vnd2(base.priceVnd) }, ...usedCoupon && { "M\xE3 gi\u1EA3m gi\xE1": `${usedCoupon} (${couponDesc})` }, ...referralPct && { "\u01AFu \u0111\xE3i": `gi\u1EA3m ${referralPct}% ng\u01B0\u1EDDi \u0111\u01B0\u1EE3c gi\u1EDBi thi\u1EC7u` }, "S\u1ED1 d\u01B0 c\xF2n": balanceText(result.user.coins, rate), "Mail k\xEDch ho\u1EA1t": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" }, userLines(result.user));
+      await notifyAdmin("\u{1F451} H\u1ECDc vi\xEAn mua VIP", { "G\xF3i": plan.label, "Gi\xE1": vnd4(plan.priceVnd), ...plan.priceVnd !== base.priceVnd && { "Gi\xE1 g\u1ED1c": vnd4(base.priceVnd) }, ...usedCoupon && { "M\xE3 gi\u1EA3m gi\xE1": `${usedCoupon} (${couponDesc})` }, ...referralPct && { "\u01AFu \u0111\xE3i": `gi\u1EA3m ${referralPct}% ng\u01B0\u1EDDi \u0111\u01B0\u1EE3c gi\u1EDBi thi\u1EC7u` }, "S\u1ED1 d\u01B0 c\xF2n": balanceText(result.user.coins, rate), "Mail k\xEDch ho\u1EA1t": mailed ? "\u0111\xE3 g\u1EEDi" : "kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c" }, userLines(result.user));
       res.json({ success: true, user: result.user, priceVnd: plan.priceVnd, coupon: usedCoupon || null });
     } catch {
-      fail8(res, 503, "Kh\xF4ng mua \u0111\u01B0\u1EE3c g\xF3i, th\u1EED l\u1EA1i sau.");
+      fail9(res, 503, "Kh\xF4ng mua \u0111\u01B0\u1EE3c g\xF3i, th\u1EED l\u1EA1i sau.");
     }
   });
-  app2.get("/api/email/unsubscribe", async (req, res) => {
+  const unsubPage = (inner) => `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PokoNihongo</title><div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px;line-height:1.6">${inner}</div></html>`;
+  app2.get("/api/email/unsubscribe", (req, res) => {
+    if (!req.query.u || !validUnsubscribe(String(req.query.u), String(req.query.t || ""))) return res.status(400).send("Link kh\xF4ng h\u1EE3p l\u1EC7.");
+    res.set("Cache-Control", "no-store").type("html").send(unsubPage('<p>B\u1EA1n mu\u1ED1n ng\u1EEBng nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i c\u1EE7a PokoNihongo?</p><form method="post"><button style="font-size:16px;padding:12px 20px;border:0;border-radius:10px;background:#0f766e;color:#fff;cursor:pointer">Hu\u1EF7 nh\u1EADn mail</button></form>'));
+  });
+  app2.post("/api/email/unsubscribe", async (req, res) => {
     const uid = String(req.query.u || ""), token = String(req.query.t || "");
     if (!uid || !validUnsubscribe(uid, token)) return res.status(400).send("Link kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      await users8().doc(uid).update({ emailOptOut: true });
-      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", {}, userLines((await users8().doc(uid).get()).data()));
-      res.type("html").send('<meta charset="utf-8"><p style="font-family:Arial;padding:24px">\u0110\xE3 hu\u1EF7 nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i. B\u1EA1n c\xF3 th\u1EC3 b\u1EADt l\u1EA1i trong C\xE0i \u0111\u1EB7t c\u1EE7a app.</p>');
+      await users9().doc(uid).update({ emailOptOut: true });
+      await notifyAdmin("\u{1F4ED} H\u1ECDc vi\xEAn hu\u1EF7 nh\u1EADn mail (qua link trong mail)", {}, userLines((await users9().doc(uid).get()).data()));
+      res.type("html").send(unsubPage("<p>\u0110\xE3 hu\u1EF7 nh\u1EADn mail nh\u1EAFc h\u1ECDc v\xE0 khuy\u1EBFn m\xE3i. B\u1EA1n c\xF3 th\u1EC3 b\u1EADt l\u1EA1i trong C\xE0i \u0111\u1EB7t c\u1EE7a app.</p>"));
     } catch {
       res.status(503).send("Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c, th\u1EED l\u1EA1i sau.");
     }
@@ -98882,11 +100173,11 @@ function registerBilling(app2) {
   app2.post("/api/user/email-prefs", requireAuth, async (req, res) => {
     try {
       const optOut = req.body?.optOut === true;
-      await users8().doc(req.dbUser.uid).update({ emailOptOut: optOut });
+      await users9().doc(req.dbUser.uid).update({ emailOptOut: optOut });
       if (optOut !== !!req.dbUser.emailOptOut) await notifyAdmin(optOut ? "\u{1F4ED} H\u1ECDc vi\xEAn t\u1EAFt mail nh\u1EAFc h\u1ECDc" : "\u{1F4EC} H\u1ECDc vi\xEAn b\u1EADt l\u1EA1i mail nh\u1EAFc h\u1ECDc", userLines(req.dbUser));
       res.json({ success: true });
     } catch {
-      fail8(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail.");
+      fail9(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t mail.");
     }
   });
   app2.get("/api/admin/topups", requireAuth, requireAdmin, async (req, res) => {
@@ -98895,26 +100186,26 @@ function registerBilling(app2) {
       const snap = await topups2().where("status", "==", status).limit(200).get();
       res.json({ success: true, topups: snap.docs.map((d) => d.data()).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) });
     } catch {
-      fail8(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
+      fail9(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u n\u1EA1p ti\u1EC1n.");
     }
   });
   app2.post("/api/admin/topups/:id/decide", requireAuth, requireAdmin, async (req, res) => {
     try {
       const r = await decideTopup(String(req.params.id), req.body?.approve === true, req.dbUser.email || req.dbUser.uid);
-      if ("error" in r) return fail8(res, 400, r.error);
+      if ("error" in r) return fail9(res, 400, r.error);
       res.json({ success: true, ...r });
     } catch {
-      fail8(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
+      fail9(res, 503, "Kh\xF4ng x\u1EED l\xFD \u0111\u01B0\u1EE3c y\xEAu c\u1EA7u.");
     }
   });
   app2.post("/api/admin/users/vip", requireAuth, requireAdmin, async (req, res) => {
     const uid = String(req.body?.uid || ""), days = Math.round(Number(req.body?.days) || 0);
     const lifetime = req.body?.lifetime === true, off = req.body?.off === true;
     const fromToday = req.body?.fromToday === true;
-    if (fromToday && days <= 0) return fail8(res, 400, "S\u1ED1 ng\xE0y ph\u1EA3i l\u1EDBn h\u01A1n 0.");
-    if (!uid || !off && !lifetime && (!days || Math.abs(days) > 36500)) return fail8(res, 400, "S\u1ED1 ng\xE0y kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (fromToday && days <= 0) return fail9(res, 400, "S\u1ED1 ng\xE0y ph\u1EA3i l\u1EDBn h\u01A1n 0.");
+    if (!uid || !off && !lifetime && (!days || Math.abs(days) > 36500)) return fail9(res, 400, "S\u1ED1 ng\xE0y kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const ref = users8().doc(uid);
+      const ref = users9().doc(uid);
       const user = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(ref)).data();
         if (!u) return null;
@@ -98927,7 +100218,7 @@ function registerBilling(app2) {
         tx.update(ref, patch);
         return { ...u, ...patch };
       });
-      if (!user) return fail8(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      if (!user) return fail9(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
       await notifyAdmin("\u{1F39B}\uFE0F Admin ch\u1EC9nh VIP h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": off ? "h\u1EE7y VIP" : fromToday ? `\u0111\u1ED5i sang ${days} ng\xE0y t\u1EEB h\xF4m nay` : lifetime ? "VIP tr\u1ECDn \u0111\u1EDDi" : `${days > 0 ? "+" : ""}${days} ng\xE0y` }, userLines(user));
       if (!off && user.isVip && (lifetime || days > 0)) {
         const { rate } = await jpyToVnd();
@@ -98935,14 +100226,14 @@ function registerBilling(app2) {
       }
       res.json({ success: true, user: { uid: user.uid, isVip: user.isVip, vipUntil: user.vipUntil } });
     } catch {
-      fail8(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c VIP.");
+      fail9(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c VIP.");
     }
   });
   app2.post("/api/admin/users/coins", requireAuth, requireAdmin, async (req, res) => {
     const uid = String(req.body?.uid || ""), amount = Math.round(Number(req.body?.amount) || 0);
-    if (!uid || !amount || Math.abs(amount) > 1e6) return fail8(res, 400, "S\u1ED1 Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (!uid || !amount || Math.abs(amount) > 1e6) return fail9(res, 400, "S\u1ED1 Y\xEAn kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
-      const ref = users8().doc(uid);
+      const ref = users9().doc(uid);
       const result = await firebaseDb().runTransaction(async (tx) => {
         const u = (await tx.get(ref)).data();
         if (!u) return null;
@@ -98952,24 +100243,24 @@ function registerBilling(app2) {
         tx.set(ledger3().doc(), { uid, type: "admin", amountYen: amount, by: req.dbUser.email || req.dbUser.uid, at: (/* @__PURE__ */ new Date()).toISOString() });
         return { user: { ...u, coins } };
       });
-      if (!result) return fail8(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
-      if ("error" in result) return fail8(res, 400, result.error);
+      if (!result) return fail9(res, 404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      if ("error" in result) return fail9(res, 400, result.error);
       await notifyAdmin("\u{1F4B4} Admin ch\u1EC9nh v\xED Y\xEAn h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "Thao t\xE1c": `${amount > 0 ? "+" : "-"}\xA5${Math.abs(amount)}`, "S\u1ED1 d\u01B0 m\u1EDBi": `\xA5${result.user.coins}` }, userLines(result.user));
       res.json({ success: true, coins: result.user.coins });
     } catch {
-      fail8(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c v\xED.");
+      fail9(res, 503, "Kh\xF4ng c\u1EADp nh\u1EADt \u0111\u01B0\u1EE3c v\xED.");
     }
   });
   app2.get("/api/admin/vip-sale", requireAuth, requireAdmin, async (_req, res) => {
     try {
       res.json({ success: true, sale: (await saleDoc().get()).data() || null });
     } catch {
-      fail8(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
+      fail9(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
     }
   });
   app2.post("/api/admin/vip-sale", requireAuth, requireAdmin, async (req, res) => {
     const percent = Math.round(Number(req.body?.percent) || 0), until = new Date(String(req.body?.until || ""));
-    if (percent && (percent < 1 || percent > 90 || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now())) return fail8(res, 400, "C\u1EA7n % t\u1EEB 1 \u0111\u1EBFn 90 v\xE0 gi\u1EDD k\u1EBFt th\xFAc \u1EDF t\u01B0\u01A1ng lai.");
+    if (percent && (percent < 1 || percent > 90 || !Number.isFinite(until.getTime()) || until.getTime() <= Date.now())) return fail9(res, 400, "C\u1EA7n % t\u1EEB 1 \u0111\u1EBFn 90 v\xE0 gi\u1EDD k\u1EBFt th\xFAc \u1EDF t\u01B0\u01A1ng lai.");
     try {
       const by = req.dbUser.email || req.dbUser.uid;
       const prev = activeSale(await rawVipSale());
@@ -98990,12 +100281,12 @@ function registerBilling(app2) {
       if (percent) await runPromoMail(Date.now() + 4e4).catch((e) => console.error("[vip-sale promo mail]", e?.message || e));
       res.json({ success: true, sale, announced });
     } catch {
-      fail8(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
+      fail9(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c gi\u1EA3m gi\xE1.");
     }
   });
   app2.post("/api/admin/email/promo", requireAuth, requireAdmin, async (req, res) => {
     const subject = String(req.body?.subject || "").trim().slice(0, 150), content = String(req.body?.content || "").trim().slice(0, 5e3);
-    if (!subject || !content) return fail8(res, 400, "C\u1EA7n ti\xEAu \u0111\u1EC1 v\xE0 n\u1ED9i dung.");
+    if (!subject || !content) return fail9(res, 400, "C\u1EA7n ti\xEAu \u0111\u1EC1 v\xE0 n\u1ED9i dung.");
     try {
       const { rate } = await jpyToVnd();
       const vars = (u) => {
@@ -99007,7 +100298,7 @@ function registerBilling(app2) {
         const ok = await sendTemplate("promo", { ...req.dbUser, emailOptOut: false }, vars(req.dbUser));
         return res.json({ success: ok, sent: ok ? 1 : 0, total: 1, ...!ok && { error: 'G\u1EEDi th\u1EED kh\xF4ng \u0111\u01B0\u1EE3c: ki\u1EC3m tra SMTP ho\u1EB7c m\u1EABu "Khuy\u1EBFn m\xE3i" \u0111ang t\u1EAFt.' } });
       }
-      const snap = await users8().select("uid", "email", "name", "emailOptOut", "coins").get();
+      const snap = await users9().select("uid", "email", "name", "emailOptOut", "coins").get();
       const targets = snap.docs.map((d) => d.data()).filter((u) => u.email && !u.emailOptOut).sort((a, b) => String(a.uid).localeCompare(String(b.uid)));
       const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
       const batch = targets.slice(offset, offset + 300);
@@ -99025,11 +100316,11 @@ function registerBilling(app2) {
       await notifyMailBatch("\u{1F4E3} Admin g\u1EEDi mail khuy\u1EBFn m\xE3i", { Admin: req.dbUser.email, "Ti\xEAu \u0111\u1EC1": subject, "Ph\u1EA1m vi": `t\u1EEB v\u1ECB tr\xED ${offset}, ${batch.length}/${targets.length} h\u1ECDc vi\xEAn` }, report);
       res.json({ success: true, sent, total: targets.length, nextOffset: next < targets.length ? next : null, announced });
     } catch {
-      fail8(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
+      fail9(res, 503, "Kh\xF4ng g\u1EEDi \u0111\u01B0\u1EE3c mail khuy\u1EBFn m\xE3i.");
     }
   });
 }
-var import_node_crypto10, users8, topups2, ledger3, nameOf2, vnd2, untilText, untilVi, balanceText, fail8, newCode, saleDoc, saleCache;
+var import_node_crypto10, users9, topups2, ledger3, nameOf2, vnd4, untilText, untilVi, balanceText, fail9, newCode, saleDoc, saleCache;
 var init_billing = __esm({
   "src/server/billing.ts"() {
     import_node_crypto10 = __toESM(require("node:crypto"), 1);
@@ -99050,18 +100341,18 @@ var init_billing = __esm({
     init_affiliate();
     init_coupon();
     init_vip();
-    users8 = () => firebaseDb().collection("app_users");
+    users9 = () => firebaseDb().collection("app_users");
     topups2 = () => firebaseDb().collection("topup_requests");
     ledger3 = () => firebaseDb().collection("wallet_tx");
     nameOf2 = (u) => u?.name || String(u?.email || "").split("@")[0] || "b\u1EA1n";
-    vnd2 = (n) => `${Math.round(n).toLocaleString("vi-VN")} \u20AB`;
+    vnd4 = (n) => `${Math.round(n).toLocaleString("vi-VN")} \u20AB`;
     untilText = (iso) => !iso || iso === LIFETIME ? { vi: "tr\u1ECDn \u0111\u1EDDi", en: "lifetime", ja: "\u7121\u671F\u9650" } : new Date(iso).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
     untilVi = (iso) => {
       const v = untilText(iso);
       return typeof v === "string" ? v : v.vi;
     };
     balanceText = (yen, rate) => `${(Math.round((Number(yen) || 0) * rate / 100) * 100).toLocaleString("vi-VN")} \u20AB`;
-    fail8 = (res, status, error) => res.status(status).json({ success: false, error });
+    fail9 = (res, status, error) => res.status(status).json({ success: false, error });
     newCode = () => "NH" + import_node_crypto10.default.randomBytes(4).toString("hex").toUpperCase().slice(0, 6);
     saleDoc = () => firebaseDb().collection("server_settings").doc("vip-sale");
     saleCache = null;
@@ -99071,13 +100362,13 @@ var init_billing = __esm({
 // src/server/activityFeed.ts
 async function getSettings2() {
   if (!settingsCache3 || Date.now() - settingsCache3.at > 3e4) {
-    const value = { ...DEFAULT_ACTIVITY_SETTINGS, ...(await settingsDoc4().get()).data() || {} };
+    const value = { ...DEFAULT_ACTIVITY_SETTINGS, ...(await settingsDoc5().get()).data() || {} };
     settingsCache3 = { at: Date.now(), value };
   }
   return settingsCache3.value;
 }
 async function realVipCount() {
-  return (await users9().where("isVip", "==", true).count().get()).data().count;
+  return (await users10().where("isVip", "==", true).count().get()).data().count;
 }
 async function recordActivity(user, event) {
   try {
@@ -99130,16 +100421,16 @@ function registerActivityFeed(app2) {
       res.json({ success: true, vipCount, showVipCount: s.showVipCount, promo, events: events.map(({ uid, ...e }) => ({ ...e, ...me && uid === me && { mine: true } })) });
     } catch (e) {
       console.error("[activity feed]", e);
-      fail9(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
+      fail10(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c th\xF4ng b\xE1o.");
     }
   });
   app2.post("/api/user/activity-prefs", requireAuth, async (req, res) => {
     try {
       const hide = req.body?.hide === true;
-      await users9().doc(req.dbUser.uid).update({ hideActivity: hide });
+      await users10().doc(req.dbUser.uid).update({ hideActivity: hide });
       res.json({ success: true, hideActivity: hide });
     } catch {
-      fail9(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+      fail10(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
     }
   });
   app2.get("/api/admin/activity", requireAuth, requireAdmin, async (_req, res) => {
@@ -99147,29 +100438,29 @@ function registerActivityFeed(app2) {
       const [settings, realCount] = await Promise.all([getSettings2(), realVipCount()]);
       res.json({ success: true, settings, realCount, promo: await readPromo(settings).catch(() => ({})) });
     } catch {
-      fail9(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+      fail10(res, 503, "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
     }
   });
   app2.post("/api/admin/activity", requireAuth, requireAdmin, async (req, res) => {
     const b = req.body || {};
     const offset = Math.round(Number(b.vipCountOffset) || 0), levelMin = Math.round(Number(b.levelMin) || 1);
-    if (Math.abs(offset) > 1e6 || levelMin < 1 || levelMin > 1e3) return fail9(res, 400, "S\u1ED1 kh\xF4ng h\u1EE3p l\u1EC7.");
+    if (Math.abs(offset) > 1e6 || levelMin < 1 || levelMin > 1e3) return fail10(res, 400, "S\u1ED1 kh\xF4ng h\u1EE3p l\u1EC7.");
     try {
       const promoCoupon = normalizeCode(b.promoCoupon);
-      if (promoCoupon && !(await coupons().doc(promoCoupon).get()).exists) return fail9(res, 400, `Kh\xF4ng c\xF3 m\xE3 ${promoCoupon}.`);
+      if (promoCoupon && !(await coupons().doc(promoCoupon).get()).exists) return fail10(res, 400, `Kh\xF4ng c\xF3 m\xE3 ${promoCoupon}.`);
       const settings = { vipCountOffset: offset, showVipCount: b.showVipCount !== false, vipToasts: b.vipToasts !== false, levelToasts: b.levelToasts !== false, levelMin, rankToasts: b.rankToasts !== false, overtakeAlerts: b.overtakeAlerts !== false, saleToasts: b.saleToasts !== false, promoCoupon };
       const before = await getSettings2();
-      await settingsDoc4().set(settings);
+      await settingsDoc5().set(settings);
       settingsCache3 = null;
       feedCache = null;
       if (before.vipCountOffset !== offset) await notifyAdmin("\u{1F39B}\uFE0F Admin ch\u1EC9nh s\u1ED1 VIP hi\u1EC3n th\u1ECB", { Admin: req.dbUser.email || req.dbUser.uid, "C\u1ED9ng th\xEAm": `${offset > 0 ? "+" : ""}${offset}` });
       res.json({ success: true, settings, realCount: await realVipCount(), promo: await readPromo(settings).catch(() => ({})) });
     } catch {
-      fail9(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
+      fail10(res, 503, "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t.");
     }
   });
 }
-var users9, feed, settingsDoc4, fail9, FEED_WINDOW_MS, settingsCache3, feedCache;
+var users10, feed, settingsDoc5, fail10, FEED_WINDOW_MS, settingsCache3, feedCache;
 var init_activityFeed = __esm({
   "src/server/activityFeed.ts"() {
     init_firebaseStore();
@@ -99179,10 +100470,10 @@ var init_activityFeed = __esm({
     init_billing();
     init_coupons();
     init_coupon();
-    users9 = () => firebaseDb().collection("app_users");
+    users10 = () => firebaseDb().collection("app_users");
     feed = () => firebaseDb().collection("activity_feed");
-    settingsDoc4 = () => firebaseDb().collection("server_settings").doc("activity");
-    fail9 = (res, status, error) => res.status(status).json({ success: false, error });
+    settingsDoc5 = () => firebaseDb().collection("server_settings").doc("activity");
+    fail10 = (res, status, error) => res.status(status).json({ success: false, error });
     FEED_WINDOW_MS = 24 * 36e5;
     settingsCache3 = null;
     feedCache = null;
@@ -99221,28 +100512,29 @@ function settledLines(settled) {
   }
   return out;
 }
-function boardField(tab, day = vnDate()) {
-  if (tab === "week") return new import_firestore9.FieldPath("wxp", weekKey(day));
-  if (tab === "month") return new import_firestore9.FieldPath("mxp", monthKey(day));
+function boardField(tab, day2 = vnDate()) {
+  if (tab === "week") return new import_firestore10.FieldPath("wxp", weekKey(day2));
+  if (tab === "month") return new import_firestore10.FieldPath("mxp", monthKey(day2));
   return tab === "streak" ? "streak" : "xp";
 }
-function scoreOf(u, tab, day = vnDate()) {
-  if (tab === "week") return Number(u.wxp?.[weekKey(day)]) || 0;
-  if (tab === "month") return Number(u.mxp?.[monthKey(day)]) || 0;
-  if (tab === "streak") return liveStreak(u, day);
+function scoreOf(u, tab, day2 = vnDate()) {
+  if (tab === "week") return Number(u.wxp?.[weekKey(day2)]) || 0;
+  if (tab === "month") return Number(u.mxp?.[monthKey(day2)]) || 0;
+  if (tab === "streak") return liveStreak(u, day2);
   return Number(u.xp) || 0;
 }
-async function topOf(tab, day, limit = TOP) {
-  const snap = await users10().orderBy(boardField(tab, day), "desc").limit(limit + 30).select(...FIELDS).get();
-  return snap.docs.map((d) => ({ ...d.data(), uid: d.data().uid || d.id })).filter((u) => !u.hideFromLeaderboard && scoreOf(u, tab, day) > 0).sort((a, b) => scoreOf(b, tab, day) - scoreOf(a, tab, day)).slice(0, limit);
+async function topOf(tab, day2, limit = TOP) {
+  const query = tab === "streak" ? users11().where("lastStudyDay", ">=", addDays(day2, -1)) : users11().orderBy(boardField(tab, day2), "desc").limit(limit + 30);
+  const snap = await query.select(...FIELDS).get();
+  return snap.docs.map((d) => ({ ...d.data(), uid: d.data().uid || d.id })).filter((u) => !u.hideFromLeaderboard && scoreOf(u, tab, day2) > 0).sort((a, b) => scoreOf(b, tab, day2) - scoreOf(a, tab, day2)).slice(0, limit);
 }
-async function lastChampions(day) {
+async function lastChampions(day2) {
   const out = {};
   const docs = await firebaseDb().getAll(
-    firebaseDb().collection("leaderboard_rewards").doc(`month-${previousMonthKey(day)}`),
-    firebaseDb().collection("leaderboard_rewards").doc(`week-${previousWeekKey(day)}`)
+    firebaseDb().collection("leaderboard_rewards").doc(`month-${previousMonthKey(day2)}`),
+    firebaseDb().collection("leaderboard_rewards").doc(`week-${previousWeekKey(day2)}`)
   ).catch(() => []);
-  for (const doc4 of docs) for (const w of doc4.data()?.winners || []) out[w.uid] = `${RANK_TITLE[w.rank - 1]} ${doc4.id.startsWith("week") ? "tu\u1EA7n tr\u01B0\u1EDBc" : "th\xE1ng tr\u01B0\u1EDBc"}`;
+  for (const doc5 of docs) for (const w of doc5.data()?.winners || []) out[w.uid] = `${RANK_TITLE[w.rank - 1]} ${doc5.id.startsWith("week") ? "tu\u1EA7n tr\u01B0\u1EDBc" : "th\xE1ng tr\u01B0\u1EDBc"}`;
   return out;
 }
 async function cached(key, load) {
@@ -99263,7 +100555,7 @@ async function settleLeaderboardRewards(today = vnDate()) {
     const winners = (await topOf(kind, dayInPeriod, 3)).map((u, i) => ({ uid: u.uid, rank: i + 1, score: scoreOf(u, kind, dayInPeriod), name: publicName(u), email: u.email || "", reward: rewardText(kind, i + 1, period) }));
     const claimed = await firebaseDb().runTransaction(async (tx) => {
       if ((await tx.get(ref)).exists) return false;
-      const snaps = await Promise.all(winners.map((w) => tx.get(users10().doc(w.uid))));
+      const snaps = await Promise.all(winners.map((w) => tx.get(users11().doc(w.uid))));
       tx.create(ref, { kind, period, winners: winners.map(({ email, ...w }) => w), at: (/* @__PURE__ */ new Date()).toISOString() });
       snaps.forEach((s, i) => {
         const u = s.data();
@@ -99272,8 +100564,8 @@ async function settleLeaderboardRewards(today = vnDate()) {
         const frame = RANK_REWARD_FRAMES[kind][w.rank - 1];
         const patch = {
           rankReward: { kind, period, rank: w.rank, frame, at: (/* @__PURE__ */ new Date()).toISOString(), seen: false },
-          ownedItems: import_firestore9.FieldValue.arrayUnion(frame),
-          rankBadges: import_firestore9.FieldValue.arrayUnion({ kind, period, rank: w.rank })
+          ownedItems: import_firestore10.FieldValue.arrayUnion(frame),
+          rankBadges: import_firestore10.FieldValue.arrayUnion({ kind, period, rank: w.rank })
         };
         if (!u.equipped?.frame) patch["equipped.frame"] = frame;
         tx.update(s.ref, patch);
@@ -99286,7 +100578,7 @@ async function settleLeaderboardRewards(today = vnDate()) {
   return done;
 }
 function bulkPatch(set, now = /* @__PURE__ */ new Date()) {
-  const day = vnDate(now);
+  const day2 = vnDate(now);
   const out = {};
   const num = (v) => v === "" || v === null || v === void 0 ? void 0 : Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 1e7 ? Math.round(Number(v)) : NaN;
   for (const key of BULK_FIELDS) {
@@ -99305,8 +100597,8 @@ function bulkPatch(set, now = /* @__PURE__ */ new Date()) {
     }
     const n = num(v);
     if (Number.isNaN(n)) return null;
-    if (key === "weekXp") out[`wxp.${weekKey(day)}`] = n;
-    else if (key === "monthXp") out[`mxp.${monthKey(day)}`] = n;
+    if (key === "weekXp") out[`wxp.${weekKey(day2)}`] = n;
+    else if (key === "monthXp") out[`mxp.${monthKey(day2)}`] = n;
     else out.xp = n;
   }
   return Object.keys(out).length ? out : null;
@@ -99314,33 +100606,33 @@ function bulkPatch(set, now = /* @__PURE__ */ new Date()) {
 function registerLeaderboard(app2) {
   app2.get("/api/leaderboard", async (req, res) => {
     const tab = BOARD_TABS.includes(req.query.tab) ? req.query.tab : "week";
-    const day = vnDate();
+    const day2 = vnDate();
     try {
-      const board = await cached(`${tab}:${day}`, async () => {
-        const [top, champions] = await Promise.all([topOf(tab, day), lastChampions(day)]);
-        return top.map((u, i) => toEntry(u, tab, day, i + 1, champions));
+      const board = await cached(`${tab}:${day2}`, async () => {
+        const [top, champions] = await Promise.all([topOf(tab, day2), lastChampions(day2)]);
+        return top.map((u, i) => toEntry(u, tab, day2, i + 1, champions));
       });
       let me = null;
       const token = await verifiedToken(req).catch(() => null);
       if (token?.uid) {
-        const u = (await users10().doc(token.uid).get()).data();
+        const u = (await users11().doc(token.uid).get()).data();
         if (u) {
-          const score = scoreOf(u, tab, day);
+          const score = scoreOf(u, tab, day2);
           const inTop = board.find((e) => e.id === token.uid);
-          const ahead = inTop || !score || tab === "streak" ? null : (await users10().where(boardField(tab, day), ">", score).count().get()).data().count;
+          const ahead = inTop || !score || tab === "streak" ? null : (await users11().where(boardField(tab, day2), ">", score).count().get()).data().count;
           me = { score, rank: inTop?.rank ?? (ahead === null ? null : ahead + 1), hidden: !!u.hideFromLeaderboard, reward: u.rankReward || null };
         }
       }
-      const period = tab === "week" ? weekKey(day) : tab === "month" ? monthKey(day) : null;
+      const period = tab === "week" ? weekKey(day2) : tab === "month" ? monthKey(day2) : null;
       res.setHeader("Cache-Control", "no-store");
-      res.json({ success: true, tab, period, endsAt: periodEnd(tab, day), rewards: { week: RANK_REWARD_FRAMES.week.map(frameName2), month: RANK_REWARD_FRAMES.month.map(frameName2) }, leaderboard: board, me });
+      res.json({ success: true, tab, period, endsAt: periodEnd(tab, day2), rewards: { week: RANK_REWARD_FRAMES.week.map(frameName2), month: RANK_REWARD_FRAMES.month.map(frameName2) }, leaderboard: board, me });
     } catch (e) {
       console.error("[leaderboard]", String(e?.message || e).slice(0, 200));
       res.status(503).json({ success: false, error: "Ch\u01B0a t\u1EA3i \u0111\u01B0\u1EE3c b\u1EA3ng x\u1EBFp h\u1EA1ng, h\xE3y th\u1EED l\u1EA1i." });
     }
   });
   app2.get("/api/leaderboard/avatar/:uid", async (req, res) => {
-    const u = (await users10().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
+    const u = (await users11().doc(String(req.params.uid).slice(0, 128)).get().catch(() => null))?.data();
     const m = typeof u?.avatar === "string" && !u.hideFromLeaderboard ? /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(u.avatar) : null;
     if (!m) return res.status(404).end();
     res.setHeader("Content-Type", m[1]);
@@ -99350,7 +100642,7 @@ function registerLeaderboard(app2) {
   });
   app2.post("/api/leaderboard/visibility", requireAuth, async (req, res) => {
     if (typeof req.body?.hidden !== "boolean") return res.status(400).json({ success: false });
-    await users10().doc(req.dbUser.uid).update({ hideFromLeaderboard: req.body.hidden });
+    await users11().doc(req.dbUser.uid).update({ hideFromLeaderboard: req.body.hidden });
     clearLeaderboardCache();
     res.json({ success: true, hidden: req.body.hidden });
   });
@@ -99363,16 +100655,16 @@ function registerLeaderboard(app2) {
     }
   });
   app2.post("/api/leaderboard/reward-seen", requireAuth, async (req, res) => {
-    await users10().doc(req.dbUser.uid).update({ "rankReward.seen": true }).catch(() => {
+    await users11().doc(req.dbUser.uid).update({ "rankReward.seen": true }).catch(() => {
     });
     res.json({ success: true });
   });
   app2.get("/api/admin/leaderboard", requireAuth, requireAdmin, async (_req, res) => {
-    const day = vnDate();
-    const snap = await users10().select(...FIELDS).get();
-    res.json({ success: true, week: weekKey(day), month: monthKey(day), users: snap.docs.map((d) => {
+    const day2 = vnDate();
+    const snap = await users11().select(...FIELDS).get();
+    res.json({ success: true, week: weekKey(day2), month: monthKey(day2), users: snap.docs.map((d) => {
       const u = { ...d.data(), uid: d.data().uid || d.id };
-      return { uid: u.uid, name: publicName(u), email: u.email || "", avatar: u.avatar || "", xp: Number(u.xp) || 0, weekXp: scoreOf(u, "week", day), monthXp: scoreOf(u, "month", day), streak: liveStreak(u, day), lastSeenAt: u.lastSeenAt || null, hidden: !!u.hideFromLeaderboard };
+      return { uid: u.uid, name: publicName(u), email: u.email || "", avatar: u.avatar || "", xp: Number(u.xp) || 0, weekXp: scoreOf(u, "week", day2), monthXp: scoreOf(u, "month", day2), streak: liveStreak(u, day2), lastSeenAt: u.lastSeenAt || null, hidden: !!u.hideFromLeaderboard };
     }) });
   });
   app2.post("/api/admin/leaderboard/bulk", requireAuth, requireAdmin, async (req, res) => {
@@ -99381,7 +100673,7 @@ function registerLeaderboard(app2) {
     const patch = bulkPatch(req.body?.set);
     if (!patch) return res.status(400).json({ success: false, error: "Gi\xE1 tr\u1ECB kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c ch\u01B0a nh\u1EADp g\xEC \u0111\u1EC3 s\u1EEDa." });
     const batch = firebaseDb().batch();
-    const refs = await firebaseDb().getAll(...uids.map((uid) => users10().doc(uid)));
+    const refs = await firebaseDb().getAll(...uids.map((uid) => users11().doc(uid)));
     let updated = 0;
     for (const ref of refs) if (ref.exists) {
       batch.update(ref.ref, patch);
@@ -99392,13 +100684,13 @@ function registerLeaderboard(app2) {
     res.json({ success: true, updated });
   });
 }
-function periodEnd(tab, day = vnDate()) {
+function periodEnd(tab, day2 = vnDate()) {
   let next;
   if (tab === "week") {
-    const dow = ((/* @__PURE__ */ new Date(`${day}T00:00:00Z`)).getUTCDay() + 6) % 7;
-    next = addDays(day, 7 - dow);
+    const dow = ((/* @__PURE__ */ new Date(`${day2}T00:00:00Z`)).getUTCDay() + 6) % 7;
+    next = addDays(day2, 7 - dow);
   } else if (tab === "month") {
-    const [y, m] = day.split("-").map(Number);
+    const [y, m] = day2.split("-").map(Number);
     next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01`;
   } else return null;
   return (/* @__PURE__ */ new Date(`${next}T00:00:00+07:00`)).toISOString();
@@ -99408,53 +100700,53 @@ function shouldToastRank(oldRank, newRank, last, now = Date.now()) {
   const recent = last?.at && now - new Date(last.at).getTime() < RANK_TOAST_COOLDOWN_MS;
   return !(recent && Number(last.rank) <= newRank);
 }
-async function onWeekGain(user, before, after, day = vnDate()) {
+async function onWeekGain(user, before, after, day2 = vnDate()) {
   try {
     if (!(after > before) || user?.hideFromLeaderboard) return;
-    const field = boardField("week", day);
+    const field = boardField("week", day2);
     const settings = await getSettings2();
     const [aboveOld, aboveNew] = await Promise.all([
-      users10().where(field, ">", before).count().get(),
-      users10().where(field, ">", after).count().get()
+      users11().where(field, ">", before).count().get(),
+      users11().where(field, ">", after).count().get()
     ]);
     const oldRank = before > 0 ? aboveOld.data().count : Infinity;
     const newRank = aboveNew.data().count + 1;
     if (shouldToastRank(oldRank, newRank, user.lastRankToast)) {
       await recordActivity(user, { kind: "rank", rank: newRank });
-      await users10().doc(user.uid).update({ lastRankToast: { rank: newRank, at: (/* @__PURE__ */ new Date()).toISOString() } });
+      await users11().doc(user.uid).update({ lastRankToast: { rank: newRank, at: (/* @__PURE__ */ new Date()).toISOString() } });
     }
     if (!settings.overtakeAlerts || before <= 0) return;
-    const passed = (await users10().where(field, ">=", before).where(field, "<", after).limit(MAX_OVERTAKEN + 10).select("uid", "hideFromLeaderboard").get()).docs.filter((d) => d.id !== user.uid && !d.data().hideFromLeaderboard).slice(0, MAX_OVERTAKEN);
+    const passed = (await users11().where(field, ">=", before).where(field, "<", after).limit(MAX_OVERTAKEN + 10).select("uid", "hideFromLeaderboard").get()).docs.filter((d) => d.id !== user.uid && !d.data().hideFromLeaderboard).slice(0, MAX_OVERTAKEN);
     if (!passed.length) return;
     const by = user.hideActivity ? "" : maskName(user.name || String(user.email || "").split("@")[0]);
-    const at = (/* @__PURE__ */ new Date()).toISOString();
+    const at2 = (/* @__PURE__ */ new Date()).toISOString();
     await firebaseDb().runTransaction(async (tx) => {
       const refs = passed.map((d) => alerts().doc(d.id));
       const snaps = await tx.getAll(...refs);
       snaps.forEach((snap, i) => {
         const prev = snap.data();
         const count2 = prev && !prev.seen ? (Number(prev.count) || 1) + 1 : 1;
-        tx.set(refs[i], { uid: passed[i].id, at, by, count: count2, rank: null, seen: false });
+        tx.set(refs[i], { uid: passed[i].id, at: at2, by, count: count2, rank: null, seen: false });
       });
     });
   } catch (e) {
     console.error("[leaderboard alerts]", e);
   }
 }
-async function takeOvertakeAlert(uid, day = vnDate()) {
+async function takeOvertakeAlert(uid, day2 = vnDate()) {
   const ref = alerts().doc(uid);
   const a = (await ref.get()).data();
   if (!a || a.seen) return null;
   await ref.update({ seen: true });
-  const me = (await users10().doc(uid).get()).data();
-  const score = me ? scoreOf(me, "week", day) : 0;
-  const rank = score > 0 ? (await users10().where(boardField("week", day), ">", score).count().get()).data().count + 1 : null;
-  return { at: a.at, by: a.by || "", count: Number(a.count) || 1, rank };
+  const me = (await users11().doc(uid).get()).data();
+  const score = me ? scoreOf(me, "week", day2) : 0;
+  const rank2 = score > 0 ? (await users11().where(boardField("week", day2), ">", score).count().get()).data().count + 1 : null;
+  return { at: a.at, by: a.by || "", count: Number(a.count) || 1, rank: rank2 };
 }
-var import_firestore9, users10, FIRST_WEEK, FIRST_MONTH, frameName2, rewardText, TOP, FIELDS, liveStreak, liveTop3, toEntry, listAvatar, cache6, TTL, clearLeaderboardCache, BULK_FIELDS, alerts, RANK_TOAST_COOLDOWN_MS, MAX_OVERTAKEN;
+var import_firestore10, users11, FIRST_WEEK, FIRST_MONTH, frameName2, rewardText, TOP, FIELDS, liveStreak, liveTop3, toEntry, listAvatar, cache6, TTL, clearLeaderboardCache, BULK_FIELDS, alerts, RANK_TOAST_COOLDOWN_MS, MAX_OVERTAKEN;
 var init_leaderboard2 = __esm({
   "src/server/leaderboard.ts"() {
-    import_firestore9 = require("firebase-admin/firestore");
+    import_firestore10 = require("firebase-admin/firestore");
     init_firebaseStore();
     init_auth();
     init_streak();
@@ -99463,24 +100755,24 @@ var init_leaderboard2 = __esm({
     init_activity();
     init_activityFeed();
     init_leaderboard();
-    users10 = () => firebaseDb().collection("app_users");
+    users11 = () => firebaseDb().collection("app_users");
     FIRST_WEEK = "2026-W50";
     FIRST_MONTH = "2026-12";
     frameName2 = (id) => SHOP_ITEMS.find((i) => i.id === id)?.name || id;
-    rewardText = (kind, rank, period) => `khung "${frameName2(RANK_REWARD_FRAMES[kind][rank - 1])}" + huy hi\u1EC7u ${RANK_TITLE[rank - 1]}${period ? ` ${periodLabel(kind, period)}` : ` ${kind === "week" ? "tu\u1EA7n" : "th\xE1ng"}`}`;
+    rewardText = (kind, rank2, period) => `khung "${frameName2(RANK_REWARD_FRAMES[kind][rank2 - 1])}" + huy hi\u1EC7u ${RANK_TITLE[rank2 - 1]}${period ? ` ${periodLabel(kind, period)}` : ` ${kind === "week" ? "tu\u1EA7n" : "th\xE1ng"}`}`;
     TOP = 50;
     FIELDS = ["uid", "email", "name", "avatar", "targetLevel", "xp", "streak", "isVip", "wxp", "mxp", "lastStudyDay", "lastSeenAt", "hideFromLeaderboard", "equipped", "rankBadges"];
-    liveStreak = (u, day = vnDate()) => u.lastStudyDay && u.lastStudyDay >= addDays(day, -1) ? Number(u.streak) || 0 : 0;
-    liveTop3 = async (kind, day = vnDate()) => (await topOf(kind, day, 3)).map((u) => ({ name: publicName(u), score: scoreOf(u, kind, day) }));
-    toEntry = (u, tab, day, rank, champions) => ({
+    liveStreak = (u, day2 = vnDate()) => u.lastStudyDay && u.lastStudyDay >= addDays(day2, -1) ? Number(u.streak) || 0 : 0;
+    liveTop3 = async (kind, day2 = vnDate()) => (await topOf(kind, day2, 3)).map((u) => ({ name: publicName(u), score: scoreOf(u, kind, day2) }));
+    toEntry = (u, tab, day2, rank2, champions) => ({
       id: u.uid,
-      rank,
+      rank: rank2,
       name: publicName(u),
       avatar: listAvatar(u),
       level: u.targetLevel || "N5",
-      score: scoreOf(u, tab, day),
+      score: scoreOf(u, tab, day2),
       xp: Number(u.xp) || 0,
-      streak: liveStreak(u, day),
+      streak: liveStreak(u, day2),
       isVip: !!u.isVip,
       lastSeenAt: u.lastSeenAt || null,
       ...champions[u.uid] && { badge: champions[u.uid] },
@@ -99696,27 +100988,27 @@ async function persistentJsonExists(file) {
   return (await refFor2(file).get()).exists || import_node_fs.default.existsSync(file);
 }
 var equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-function mergeJsonChanges(before, incoming, latest) {
-  if (equal(before, incoming)) return latest;
-  if (incoming && latest && typeof incoming === "object" && !Array.isArray(incoming) && !Array.isArray(latest)) {
-    if (Number(latest.updatedAt) > Number(incoming.updatedAt) && Number(incoming.updatedAt) > 0) return latest;
-    const out = { ...latest };
+function mergeJsonChanges(before, incoming, latest2) {
+  if (equal(before, incoming)) return latest2;
+  if (incoming && latest2 && typeof incoming === "object" && !Array.isArray(incoming) && !Array.isArray(latest2)) {
+    if (Number(latest2.updatedAt) > Number(incoming.updatedAt) && Number(incoming.updatedAt) > 0) return latest2;
+    const out = { ...latest2 };
     for (const key of /* @__PURE__ */ new Set([...Object.keys(before || {}), ...Object.keys(incoming)])) {
       if (["__proto__", "constructor", "prototype"].includes(key)) continue;
       if (!Object.prototype.hasOwnProperty.call(incoming, key)) {
         if (Object.prototype.hasOwnProperty.call(before || {}, key)) delete out[key];
-      } else out[key] = mergeJsonChanges(before?.[key], incoming[key], latest[key]);
+      } else out[key] = mergeJsonChanges(before?.[key], incoming[key], latest2[key]);
     }
     return out;
   }
-  if (Array.isArray(before) && Array.isArray(incoming) && Array.isArray(latest)) {
+  if (Array.isArray(before) && Array.isArray(incoming) && Array.isArray(latest2)) {
     const identity = (v) => v && typeof v === "object" ? v.id || v.attemptId || (v.questionId && v.youtubeVideoId ? `${v.questionId}:${v.youtubeVideoId}` : void 0) : void 0;
-    if ([...before, ...incoming, ...latest].every((v) => identity(v) !== void 0)) {
+    if ([...before, ...incoming, ...latest2].every((v) => identity(v) !== void 0)) {
       const map = (a) => Object.fromEntries(a.map((v) => [String(identity(v)), v]));
-      return Object.values(mergeJsonChanges(map(before), map(incoming), map(latest)));
+      return Object.values(mergeJsonChanges(map(before), map(incoming), map(latest2)));
     }
     if (incoming.length >= before.length && before.every((v, i) => equal(v, incoming[i]))) {
-      const result = [...latest];
+      const result = [...latest2];
       for (const v of incoming.slice(before.length)) if (!result.some((p) => equal(p, v))) result.push(v);
       return result;
     }
@@ -99744,9 +101036,9 @@ async function writePersistentJson(file, value) {
   const before = scope?.get(file);
   await firebaseDb().runTransaction(async (tx) => {
     const stored = await readWithin(tx, ref);
-    const latest = stored?.value;
+    const latest2 = stored?.value;
     const empty = Array.isArray(value) ? [] : {};
-    const merged = before === void 0 && !scope ? value : mergeJsonChanges(before ?? empty, value, latest ?? empty);
+    const merged = before === void 0 && !scope ? value : mergeJsonChanges(before ?? empty, value, latest2 ?? empty);
     writeWithin(tx, ref, merged);
   });
 }
@@ -99770,181 +101062,7 @@ async function readPersistentJson(file) {
 // src/server/aiAnalysis.ts
 var import_node_crypto4 = require("node:crypto");
 init_firebaseStore();
-
-// src/server/llm.ts
-var import_node_async_hooks2 = require("node:async_hooks");
-var import_genai = require("@google/genai");
-var DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
-var perRequest = new import_node_async_hooks2.AsyncLocalStorage();
-function userLlmMiddleware(req, _res, next) {
-  const apiKey = String(req.headers["x-llm-key"] || "").trim();
-  if (!apiKey) return next();
-  perRequest.run({ apiKey, model: String(req.headers["x-llm-model"] || "").trim() }, next);
-}
-var isGroqKey = (k) => !!k && k.startsWith("gsk_");
-function getLlmConfig() {
-  const u = perRequest.getStore();
-  if (isGroqKey(u?.apiKey)) return { apiKey: process.env.GEMINI_API_KEY || "", model: "" };
-  return { apiKey: u?.apiKey || process.env.GEMINI_API_KEY || "", model: u?.model || "" };
-}
-var clients = /* @__PURE__ */ new Map();
-var MAX_GEMINI_CLIENTS = 32;
-function getGeminiClient(apiKey = getLlmConfig().apiKey) {
-  if (!apiKey) throw new Error('Ch\u01B0a c\xF3 Gemini API key. H\xE3y nh\u1EADp key c\u1EE7a b\u1EA1n trong "C\u1EA5u h\xECnh API".');
-  let c = clients.get(apiKey);
-  if (c) {
-    clients.delete(apiKey);
-    clients.set(apiKey, c);
-    return c;
-  }
-  c = new import_genai.GoogleGenAI({ apiKey, httpOptions: { headers: { "User-Agent": "aistudio-build" } } });
-  clients.set(apiKey, c);
-  while (clients.size > MAX_GEMINI_CLIENTS) clients.delete(clients.keys().next().value);
-  return c;
-}
-var GROQ_PRIMARY_MODEL = "openai/gpt-oss-120b";
-var GROQ_BACKUP_MODEL = "openai/gpt-oss-20b";
-var GROQ_TIMEOUT_MS = 9e3;
-var GEMINI_TIMEOUT_MS = 9e3;
-async function withLlmTimeout(promise, ms) {
-  let timer;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error("AI_PROVIDER_TIMEOUT")), ms);
-      })
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-async function generateGemini(options) {
-  const userKey = options.apiKey || perRequest.getStore()?.apiKey;
-  const userGroqKey = isGroqKey(userKey) ? userKey : "";
-  const userModel = options.model || perRequest.getStore()?.model || "";
-  const groqKey = userGroqKey || process.env.GROQ_API_KEY;
-  if (groqKey && (!userKey || userGroqKey)) {
-    const candidates2 = [.../* @__PURE__ */ new Set([
-      ...userGroqKey && userModel && !userModel.startsWith("gemini") ? [userModel] : [],
-      process.env.GROQ_MODEL || GROQ_PRIMARY_MODEL,
-      GROQ_PRIMARY_MODEL,
-      GROQ_BACKUP_MODEL
-    ])];
-    let groqError;
-    for (const model of candidates2) {
-      try {
-        const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model,
-            temperature: 0.1,
-            max_completion_tokens: Math.min(options.config?.maxOutputTokens || 2800, 4e3),
-            // GPT-OSS rejects reasoning_format (Groq 400); include_reasoning is supported.
-            ...model.startsWith("openai/gpt-oss-") ? { reasoning_effort: "low", include_reasoning: false } : {},
-            ...options.config?.responseMimeType === "application/json" ? { response_format: { type: "json_object" } } : {},
-            messages: [
-              ...options.config?.systemInstruction ? [{ role: "system", content: String(options.config.systemInstruction) }] : [],
-              { role: "user", content: typeof options.contents === "string" ? options.contents : JSON.stringify(options.contents) }
-            ]
-          }),
-          signal: AbortSignal.timeout(GROQ_TIMEOUT_MS)
-        });
-        const data = await response.json();
-        if (!response.ok) {
-          const reason = String(data?.error?.message || response.statusText || "Request failed");
-          const err = new Error(`Groq ${response.status}: ${reason.slice(0, 180)}`);
-          err.status = response.status;
-          throw err;
-        }
-        const content = data.choices?.[0]?.message?.content;
-        if (typeof content !== "string" || !content.trim()) throw new Error("Groq returned empty content");
-        return { text: content, provider: "groq", modelUsed: data.model || model };
-      } catch (err) {
-        groqError = err;
-        const status = err?.status || (err?.name === "TimeoutError" ? "timeout" : "connection");
-        console.warn("[LLM] Groq model failed:", model, status);
-        if (status === 401 || status === 429) break;
-      }
-    }
-    if (userGroqKey || !process.env.ANTHROPIC_API_KEY && !process.env.GEMINI_API_KEY) {
-      throw groqError || new Error("GROQ_UNAVAILABLE");
-    }
-  }
-  const claudeKey = process.env.ANTHROPIC_API_KEY || "";
-  if (claudeKey && !userKey) {
-    try {
-      const model = process.env.CLAUDE_MODEL || "claude-sonnet-4-5";
-      const system = String(options.config?.systemInstruction || "");
-      const contents = typeof options.contents === "string" ? options.contents : JSON.stringify(options.contents);
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-api-key": claudeKey, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({
-          model,
-          max_tokens: Math.min(options.config?.maxOutputTokens || 2800, 4e3),
-          ...system ? { system: system + (options.config?.responseMimeType === "application/json" ? "\\nReturn ONLY valid JSON." : "") } : {},
-          messages: [{ role: "user", content: contents }]
-        }),
-        signal: AbortSignal.timeout(12e3)
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error("Claude API: " + response.status);
-      const content = (data.content || []).filter((c) => c.type === "text").map((c) => c.text).join("");
-      if (!content.trim()) throw new Error("Claude returned empty content");
-      return { text: content, provider: "anthropic", modelUsed: data.model || model };
-    } catch (err) {
-      console.warn("[LLM] Anthropic fallback failed:", err?.name || "error");
-      if (!process.env.GEMINI_API_KEY) throw err;
-    }
-  }
-  const client = getGeminiClient(options.apiKey);
-  const primary = getLlmConfig().model || options.model || DEFAULT_GEMINI_MODEL;
-  const candidates = [.../* @__PURE__ */ new Set([primary, "gemini-3.6-flash"])].slice(0, 2);
-  let lastError2;
-  for (const model of candidates) {
-    try {
-      const response = await withLlmTimeout(
-        client.models.generateContent({
-          contents: options.contents,
-          config: {
-            ...options.config,
-            httpOptions: { ...options.config?.httpOptions || {}, timeout: GEMINI_TIMEOUT_MS }
-          },
-          model
-        }),
-        GEMINI_TIMEOUT_MS
-      );
-      if (!response?.text) throw new Error("Gemini returned empty content");
-      return { text: response.text, provider: "gemini", modelUsed: response.modelVersion || model };
-    } catch (err) {
-      lastError2 = err;
-      console.warn("[LLM] Gemini candidate failed:", model, err?.status || err?.name || "error");
-    }
-  }
-  throw lastError2 || new Error("ALL_AI_PROVIDERS_FAILED");
-}
-async function callLLMWithInfo(options) {
-  const res = await generateGemini({
-    contents: options.prompt,
-    apiKey: options.override?.apiKey,
-    model: options.override?.model,
-    config: { systemInstruction: options.systemInstruction, maxOutputTokens: options.maxTokens, ...options.json ? { responseMimeType: "application/json" } : {} }
-  });
-  const text2 = (res.text || "").trim();
-  if (!text2) throw new Error("AI tr\u1EA3 v\u1EC1 n\u1ED9i dung r\u1ED7ng");
-  return {
-    text: text2,
-    provider: res.provider || "gemini",
-    modelUsed: res.modelUsed || res.modelVersion || getLlmConfig().model || DEFAULT_GEMINI_MODEL
-  };
-}
-async function callLLM(options) {
-  return (await callLLMWithInfo(options)).text;
-}
-
-// src/server/aiAnalysis.ts
+init_llm();
 var AI_KINDS = ["vocab", "sentence", "reading", "video", "grammar", "question"];
 var LIMITS = { vocab: 200, sentence: 600, reading: 6e3, video: 1e3, grammar: 600, question: 3e3 };
 function analysisKey(kind, text2) {
@@ -100018,6 +101136,7 @@ async function aiAnalysisCreate(req, res) {
 // src/server/jaSense.ts
 var import_node_crypto5 = require("node:crypto");
 init_firebaseStore();
+init_llm();
 var memory = /* @__PURE__ */ new Map();
 var keyOf = (i) => (0, import_node_crypto5.createHash)("sha256").update([i.word, i.sentence, ...i.options].join("\n")).digest("hex").slice(0, 40);
 var doc2 = (id) => firebaseDb().collection("ja_sense").doc(id);
@@ -100089,8 +101208,254 @@ init_progressGuard();
 init_activityFeed();
 init_announcements2();
 init_announcementSchedules();
+init_dailyPosts2();
 init_maintenance2();
+
+// src/server/appRelease.ts
+var import_express = __toESM(require("express"), 1);
+var import_node_crypto11 = require("node:crypto");
+init_firebaseStore();
+init_rateLimit();
+var PART_BYTES = 9e5;
+var MAX_PARTS = 60;
+var OIDC_AUDIENCE = "nihongo-android-release";
+var ISSUER = "https://token.actions.githubusercontent.com";
+var REPO = "vanxharu/nihongo1";
+var WORKFLOW = `${REPO}/.github/workflows/android-native.yml@refs/heads/main`;
+var doc4 = () => firebaseDb().collection("server_settings").doc("android-app");
+var apk = (code) => firebaseDb().collection("android_apk").doc(String(code));
+var cache7 = null;
+async function latest(force = false) {
+  if (force || !cache7 || Date.now() - cache7.at > 6e4) cache7 = { at: Date.now(), value: (await doc4().get()).data() || null };
+  return cache7.value;
+}
+function cleanRelease(v) {
+  const ok = v && typeof v.versionName === "string" && /^\d{2}\.\d{2}\.\d{2}\.\d{2}$/.test(v.versionName) && v.versionCode === Number(v.versionName.replace(/\./g, "")) && Number.isInteger(v.size) && v.size > 0 && v.count === Math.ceil(v.size / PART_BYTES) && v.count <= MAX_PARTS && typeof v.sha256 === "string" && /^[0-9a-f]{64}$/.test(v.sha256);
+  return ok ? { versionCode: v.versionCode, versionName: v.versionName, size: v.size, sha256: v.sha256, count: v.count } : null;
+}
+function validActionsToken(token, keys, now = Date.now()) {
+  try {
+    const [head, body, sig] = token.split(".");
+    const json = (s) => JSON.parse(Buffer.from(s, "base64url").toString());
+    const { alg, kid } = json(head);
+    const jwk = keys.find((k) => k.kid === kid);
+    if (alg !== "RS256" || !jwk) return false;
+    if (!(0, import_node_crypto11.verify)("RSA-SHA256", Buffer.from(`${head}.${body}`), (0, import_node_crypto11.createPublicKey)({ key: jwk, format: "jwk" }), Buffer.from(sig, "base64url"))) return false;
+    const c = json(body);
+    return c.iss === ISSUER && c.aud === OIDC_AUDIENCE && c.repository === REPO && c.ref === "refs/heads/main" && c.workflow_ref === WORKFLOW && c.exp * 1e3 > now && (c.nbf ?? 0) * 1e3 <= now + 6e4;
+  } catch {
+    return false;
+  }
+}
+async function fromActions(req, res, next) {
+  try {
+    const r = await fetch(`${ISSUER}/.well-known/jwks`, { signal: AbortSignal.timeout(1e4) });
+    if (!r.ok) throw new Error(`jwks ${r.status}`);
+    if (validActionsToken(String(req.headers.authorization || "").replace(/^Bearer /, ""), (await r.json()).keys)) return next();
+    res.status(403).json({ error: "Ch\u1EC9 GitHub Actions c\u1EE7a repo \u0111\u01B0\u1EE3c ph\xE1t h\xE0nh app." });
+  } catch (e) {
+    console.error("[app release]", e);
+    res.status(503).json({ error: "Kh\xF4ng ki\u1EC3m tra \u0111\u01B0\u1EE3c token." });
+  }
+}
+function registerAppRelease(app2) {
+  app2.get("/api/app/latest", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      res.json({ release: await latest() });
+    } catch (e) {
+      console.error("[app release]", e);
+      res.status(503).json({ error: "Kh\xF4ng ki\u1EC3m tra \u0111\u01B0\u1EE3c b\u1EA3n m\u1EDBi." });
+    }
+  });
+  app2.get("/api/app/apk/:code/:index", limited(240, "app-apk", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      const r = await latest(), index = Number(req.params.index);
+      if (!r || Number(req.params.code) !== r.versionCode || !Number.isInteger(index) || index < 0 || index >= r.count) return res.status(404).json({ error: "Kh\xF4ng c\xF3 b\u1EA3n n\xE0y." });
+      const data = (await apk(r.versionCode).collection("parts").doc(String(index)).get()).data()?.data;
+      if (!data) return res.status(404).json({ error: "Kh\xF4ng c\xF3 b\u1EA3n n\xE0y." });
+      res.type("application/octet-stream").send(Buffer.from(data));
+    } catch (e) {
+      console.error("[app release]", e);
+      res.status(503).json({ error: "Kh\xF4ng t\u1EA3i \u0111\u01B0\u1EE3c b\u1EA3n m\u1EDBi." });
+    }
+  }));
+  app2.post("/api/app/apk/:code/:index", fromActions, import_express.default.raw({ type: "application/octet-stream", limit: PART_BYTES }), async (req, res) => {
+    try {
+      const code = Number(req.params.code), index = Number(req.params.index);
+      if (!Number.isInteger(code) || !Number.isInteger(index) || index < 0 || index >= MAX_PARTS || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "Kh\xFAc APK kh\xF4ng h\u1EE3p l\u1EC7." });
+      if (code <= ((await latest(true))?.versionCode ?? 0)) return res.status(409).json({ error: "Phi\xEAn b\u1EA3n n\xE0y \u0111\xE3 ph\xE1t h\xE0nh." });
+      await apk(code).collection("parts").doc(String(index)).set({ data: req.body });
+      res.json({ success: true });
+    } catch (e) {
+      console.error("[app release]", e);
+      res.status(503).json({ error: "Kh\xF4ng l\u01B0u \u0111\u01B0\u1EE3c kh\xFAc APK." });
+    }
+  });
+  app2.post("/api/app/release", fromActions, async (req, res) => {
+    try {
+      const next = cleanRelease(req.body), prev = await latest(true);
+      if (!next) return res.status(400).json({ error: "Th\xF4ng tin phi\xEAn b\u1EA3n kh\xF4ng h\u1EE3p l\u1EC7." });
+      if (next.versionCode <= (prev?.versionCode ?? 0)) return res.status(409).json({ error: "Phi\xEAn b\u1EA3n n\xE0y \u0111\xE3 ph\xE1t h\xE0nh." });
+      const hash = (0, import_node_crypto11.createHash)("sha256");
+      let size = 0;
+      for (let i = 0; i < next.count; i++) {
+        const data = (await apk(next.versionCode).collection("parts").doc(String(i)).get()).data()?.data;
+        if (!data) return res.status(400).json({ error: `Thi\u1EBFu kh\xFAc ${i}.` });
+        hash.update(data);
+        size += data.length;
+      }
+      if (size !== next.size || hash.digest("hex") !== next.sha256) return res.status(400).json({ error: "APK t\u1EA3i l\xEAn kh\xF4ng kh\u1EDBp SHA-256." });
+      await doc4().set(next);
+      cache7 = null;
+      if (prev) await firebaseDb().recursiveDelete(apk(prev.versionCode)).catch((e) => console.warn("[app release] ch\u01B0a xo\xE1 \u0111\u01B0\u1EE3c b\u1EA3n c\u0169", e));
+      res.json({ success: true, release: next });
+    } catch (e) {
+      console.error("[app release]", e);
+      res.status(503).json({ error: "Kh\xF4ng ph\xE1t h\xE0nh \u0111\u01B0\u1EE3c." });
+    }
+  });
+}
+
+// server.ts
 init_challenges2();
+
+// src/server/dailyQuiz.ts
+init_firebaseStore();
+init_auth();
+init_streak();
+
+// src/data/dailyQuiz.ts
+var DAILY_QUIZ = [
+  { level: "N5", prompt: "Ch\u1ECDn tr\u1EE3 t\u1EEB \u0111\xFAng:", ja: "\u6BCE\u671D\u30B3\u30FC\u30D2\u30FC\uFF08\u3000\uFF09\u98F2\u307F\u307E\u3059\u3002", options: ["\u306B", "\u3092", "\u3067", "\u304C"], answer: 1, explain: "\u3092 \u0111\xE1nh d\u1EA5u t\xE2n ng\u1EEF c\u1EE7a \u0111\u1ED9ng t\u1EEB \u98F2\u3080 (u\u1ED1ng c\xE0 ph\xEA)." },
+  { level: "N5", prompt: "Ch\u1ECDn tr\u1EE3 t\u1EEB \u0111\xFAng:", ja: "\u30D0\u30B9\uFF08\u3000\uFF09\u5B66\u6821\u3078\u884C\u304D\u307E\u3059\u3002", options: ["\u3067", "\u306B", "\u3092", "\u3068"], answer: 0, explain: "\u3067 ch\u1EC9 ph\u01B0\u01A1ng ti\u1EC7n: \u0111i \u0111\u1EBFn tr\u01B0\u1EDDng b\u1EB1ng xe bu\xFDt." },
+  { level: "N5", prompt: "Ch\u1ECDn tr\u1EE3 t\u1EEB \u0111\xFAng:", ja: "\u53CB\u3060\u3061\uFF08\u3000\uFF09\u6620\u753B\u3092\u898B\u307E\u3057\u305F\u3002", options: ["\u3092", "\u306B", "\u3068", "\u3067"], answer: 2, explain: '\u3068 ngh\u0129a l\xE0 "c\xF9ng v\u1EDBi": xem phim c\xF9ng b\u1EA1n.' },
+  { level: "N5", prompt: "Ch\u1ECDn tr\u1EE3 t\u1EEB \u0111\xFAng:", ja: "\u673A\u306E\u4E0A\uFF08\u3000\uFF09\u672C\u304C\u3042\u308A\u307E\u3059\u3002", options: ["\u3067", "\u3092", "\u3078", "\u306B"], answer: 3, explain: "\u306B ch\u1EC9 n\u01A1i t\u1ED3n t\u1EA1i v\u1EDBi \u3042\u308A\u307E\u3059 / \u3044\u307E\u3059." },
+  { level: "N5", prompt: "Ch\u1ECDn tr\u1EE3 t\u1EEB \u0111\xFAng:", ja: "\u56F3\u66F8\u9928\uFF08\u3000\uFF09\u52C9\u5F37\u3057\u307E\u3059\u3002", options: ["\u306B", "\u3067", "\u3092", "\u304C"], answer: 1, explain: "\u3067 ch\u1EC9 n\u01A1i di\u1EC5n ra h\xE0nh \u0111\u1ED9ng: h\u1ECDc \u1EDF th\u01B0 vi\u1EC7n." },
+  { level: "N5", prompt: "Ch\u1ECDn tr\u1EE3 t\u1EEB \u0111\xFAng:", ja: "\u79C1\u306F\u732B\uFF08\u3000\uFF09\u597D\u304D\u3067\u3059\u3002", options: ["\u3092", "\u306B", "\u304C", "\u3067"], answer: 2, explain: "\u597D\u304D \u0111i v\u1EDBi \u304C: \u732B\u304C\u597D\u304D\u3067\u3059 (th\xEDch m\xE8o)." },
+  { level: "N5", prompt: "Ch\u1ECDn tr\u1EE3 t\u1EEB \u0111\xFAng:", ja: "\uFF17\u6642\uFF08\u3000\uFF09\u8D77\u304D\u307E\u3059\u3002", options: ["\u306B", "\u3067", "\u3092", "\u3068"], answer: 0, explain: "\u306B \u0111i sau gi\u1EDD c\u1EE5 th\u1EC3: th\u1EE9c d\u1EADy l\xFAc 7 gi\u1EDD." },
+  { level: "N5", prompt: "Ch\u1ECDn tr\u1EE3 t\u1EEB \u0111\xFAng:", ja: "\u65E5\u672C\uFF08\u3000\uFF09\u6765\u307E\u3057\u305F\u3002", options: ["\u3092", "\u3067", "\u304C", "\u3078"], answer: 3, explain: '\u3078 (\u0111\u1ECDc l\xE0 "e") ch\u1EC9 h\u01B0\u1EDBng \u0111i t\u1EDBi: \u0111\xE3 \u0111\u1EBFn Nh\u1EADt.' },
+  { level: "N5", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u96FB\u8ECA", options: ["\u3067\u3093\u3057\u3083", "\u3067\u3093\u304D", "\u3058\u3069\u3046\u3057\u3083", "\u3067\u3093\u308F"], answer: 0, explain: "\u96FB\u8ECA (\u3067\u3093\u3057\u3083) l\xE0 t\xE0u \u0111i\u1EC7n. \u96FB\u6C17 l\xE0 \u0111i\u1EC7n, \u96FB\u8A71 l\xE0 \u0111i\u1EC7n tho\u1EA1i." },
+  { level: "N5", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u5148\u751F", options: ["\u304C\u304F\u305B\u3044", "\u305B\u3093\u305B\u3044", "\u305B\u3093\u3071\u3044", "\u3055\u304D\u305B\u3044"], answer: 1, explain: "\u5148\u751F (\u305B\u3093\u305B\u3044) l\xE0 th\u1EA7y c\xF4 gi\xE1o." },
+  { level: "N5", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u5929\u6C17", options: ["\u3067\u3093\u304D", "\u3052\u3093\u304D", "\u3066\u3093\u304D", "\u3066\u3093\u3061"], answer: 2, explain: "\u5929\u6C17 (\u3066\u3093\u304D) l\xE0 th\u1EDDi ti\u1EBFt. \u5143\u6C17 (\u3052\u3093\u304D) l\xE0 kho\u1EBB." },
+  { level: "N5", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u98DF\u3079\u7269", options: ["\u306E\u307F\u3082\u306E", "\u304B\u3044\u3082\u306E", "\u305F\u3079\u3082\u306E", "\u304D\u3082\u306E"], answer: 2, explain: "\u98DF\u3079\u7269 (\u305F\u3079\u3082\u306E) l\xE0 \u0111\u1ED3 \u0103n. \u98F2\u307F\u7269 l\xE0 \u0111\u1ED3 u\u1ED1ng." },
+  { level: "N5", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u4E00\u65E5", options: ["\u3044\u3061\u306B\u3061", "\u3064\u3044\u305F\u3061", "\u3072\u3068\u3072", "\u3044\u3061\u3073"], answer: 1, explain: 'Ng\xE0y m\xF9ng 1 trong th\xE1ng \u0111\u1ECDc l\xE0 \u3064\u3044\u305F\u3061. \u3044\u3061\u306B\u3061 l\xE0 "m\u1ED9t ng\xE0y".' },
+  { level: "N5", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u4E8C\u5341\u65E5", options: ["\u306B\u3058\u3085\u3046\u306B\u3061", "\u306F\u3064\u304B", "\u3075\u3064\u304B", "\u306F\u305F\u3061"], answer: 1, explain: "Ng\xE0y 20 \u0111\u1ECDc l\xE0 \u306F\u3064\u304B. \u3075\u3064\u304B l\xE0 ng\xE0y 2, \u306F\u305F\u3061 l\xE0 20 tu\u1ED5i." },
+  { level: "N5", prompt: '"C\u1EA3m \u01A1n" (l\u1ECBch s\u1EF1) l\xE0 c\xE2u n\xE0o?', ja: "", options: ["\u3059\u307F\u307E\u305B\u3093", "\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059", "\u304A\u306F\u3088\u3046\u3054\u3056\u3044\u307E\u3059", "\u3044\u305F\u3060\u304D\u307E\u3059"], answer: 1, explain: "\u3042\u308A\u304C\u3068\u3046\u3054\u3056\u3044\u307E\u3059 l\xE0 c\u1EA3m \u01A1n l\u1ECBch s\u1EF1. \u3059\u307F\u307E\u305B\u3093 l\xE0 xin l\u1ED7i ho\u1EB7c g\u1ECDi ng\u01B0\u1EDDi kh\xE1c." },
+  { level: "N5", prompt: "Tr\u01B0\u1EDBc khi \u0103n, ng\u01B0\u1EDDi Nh\u1EADt n\xF3i g\xEC?", ja: "", options: ["\u3054\u3061\u305D\u3046\u3055\u307E\u3067\u3057\u305F", "\u3044\u305F\u3060\u304D\u307E\u3059", "\u304A\u3084\u3059\u307F\u306A\u3055\u3044", "\u3044\u3063\u3066\u304D\u307E\u3059"], answer: 1, explain: "\u3044\u305F\u3060\u304D\u307E\u3059 n\xF3i tr\u01B0\u1EDBc b\u1EEFa \u0103n, \u3054\u3061\u305D\u3046\u3055\u307E\u3067\u3057\u305F n\xF3i sau khi \u0103n xong." },
+  { level: "N5", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u6628\u65E5\u306F\u5BD2\uFF08\u3000\uFF09\u3002", options: ["\u3044\u3067\u3057\u305F", "\u304B\u3063\u305F\u3067\u3059", "\u304F\u306A\u3044\u3067\u3059", "\u3044\u3067\u3059"], answer: 1, explain: "Qu\xE1 kh\u1EE9 c\u1EE7a t\xEDnh t\u1EEB \u0111u\xF4i \u3044: \u5BD2\u3044 \u2192 \u5BD2\u304B\u3063\u305F\u3067\u3059." },
+  { level: "N5", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u3053\u306E\u90E8\u5C4B\u306F\uFF08\u3000\uFF09\u3067\u3059\u3002", options: ["\u9759\u304B", "\u9759\u304B\u306A", "\u9759\u304B\u3044", "\u9759\u304B\u306B"], answer: 0, explain: "T\xEDnh t\u1EEB \u0111u\xF4i \u306A \u0111\u1EE9ng tr\u01B0\u1EDBc \u3067\u3059 th\xEC b\u1ECF \u306A: \u9759\u304B\u3067\u3059." },
+  { level: "N5", prompt: "Ch\u1ECDn t\u1EEB \u0111\xFAng:", ja: "\u3059\u307F\u307E\u305B\u3093\u3001\u30C8\u30A4\u30EC\u306F\uFF08\u3000\uFF09\u3067\u3059\u304B\u3002", options: ["\u3060\u308C", "\u306A\u306B", "\u3069\u3053", "\u3044\u3064"], answer: 2, explain: '\u3069\u3053 l\xE0 "\u1EDF \u0111\xE2u": nh\xE0 v\u1EC7 sinh \u1EDF \u0111\xE2u \u1EA1?' },
+  { level: "N5", prompt: "Ch\u1ECDn t\u1EEB \u0111\xFAng:", ja: "\u3053\u308C\u306F\uFF08\u3000\uFF09\u306E\u5098\u3067\u3059\u304B\u3002", options: ["\u3060\u308C", "\u3069\u3053", "\u3044\u304F\u3089", "\u3069\u3046"], answer: 0, explain: '\u3060\u308C\u306E l\xE0 "c\u1EE7a ai": \u0111\xE2y l\xE0 \xF4 c\u1EE7a ai?' },
+  { level: "N5", prompt: "Ch\u1ECDn t\u1EEB \u0111\xFAng:", ja: "\u3053\u306E\u308A\u3093\u3054\u306F\uFF08\u3000\uFF09\u3067\u3059\u304B\u3002\u2026\uFF11\uFF10\uFF10\u5186\u3067\u3059\u3002", options: ["\u3044\u304F\u3064", "\u3044\u304F\u3089", "\u306A\u3093\u3058", "\u3069\u308C"], answer: 1, explain: "\u3044\u304F\u3089 h\u1ECFi gi\xE1 ti\u1EC1n. \u3044\u304F\u3064 h\u1ECFi s\u1ED1 l\u01B0\u1EE3ng ho\u1EB7c tu\u1ED5i." },
+  { level: "N5", prompt: "T\u1EEB tr\xE1i ngh\u0129a v\u1EDBi \u9AD8\u3044 (cao) l\xE0:", ja: "\u9AD8\u3044 \u21D4\uFF08\u3000\uFF09", options: ["\u5B89\u3044", "\u4F4E\u3044", "\u5C0F\u3055\u3044", "\u77ED\u3044"], answer: 1, explain: "Chi\u1EC1u cao: \u9AD8\u3044 \u21D4 \u4F4E\u3044. C\xF2n v\u1EC1 gi\xE1: \u9AD8\u3044 (\u0111\u1EAFt) \u21D4 \u5B89\u3044 (r\u1EBB)." },
+  { level: "N5", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u7A93\u3092\uFF08\u3000\uFF09\u304F\u3060\u3055\u3044\u3002", options: ["\u3042\u3051\u3066", "\u3042\u3051\u308B", "\u3042\u3051\u305F", "\u3042\u3051"], answer: 0, explain: "Nh\u1EDD ai l\xE0m g\xEC: th\u1EC3 \u3066 + \u304F\u3060\u3055\u3044 \u2192 \u3042\u3051\u3066\u304F\u3060\u3055\u3044." },
+  { level: "N5", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u3053\u3053\u3067\u5199\u771F\u3092\uFF08\u3000\uFF09\u3082\u3044\u3044\u3067\u3059\u304B\u3002", options: ["\u3068\u308B", "\u3068\u3063\u3066", "\u3068\u3063\u305F", "\u3068\u308A"], answer: 1, explain: "Xin ph\xE9p: th\u1EC3 \u3066 + \u3082\u3044\u3044\u3067\u3059\u304B \u2192 \u3068\u3063\u3066\u3082\u3044\u3044\u3067\u3059\u304B." },
+  { level: "N5", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u4E00\u7DD2\u306B\u663C\u3054\u98EF\u3092\uFF08\u3000\uFF09\u304B\u3002", options: ["\u98DF\u3079\u307E\u3059", "\u98DF\u3079\u307E\u305B\u3093", "\u98DF\u3079\u307E\u3057\u305F", "\u98DF\u3079\u306A\u3044"], answer: 1, explain: "R\u1EE7 r\xEA l\u1ECBch s\u1EF1: \uFF5E\u307E\u305B\u3093\u304B (c\xF9ng \u0103n tr\u01B0a kh\xF4ng?)." },
+  { level: "N5", prompt: 'Kanji n\xE0o ngh\u0129a l\xE0 "n\xFAi"?', ja: "", options: ["\u5DDD", "\u5C71", "\u7530", "\u6728"], answer: 1, explain: "\u5C71 (\u3084\u307E) l\xE0 n\xFAi, \u5DDD (\u304B\u308F) l\xE0 s\xF4ng, \u7530 l\xE0 ru\u1ED9ng, \u6728 l\xE0 c\xE2y." },
+  { level: "N5", prompt: 'Kanji n\xE0o ngh\u0129a l\xE0 "n\u01B0\u1EDBc"?', ja: "", options: ["\u706B", "\u6C34", "\u571F", "\u91D1"], answer: 1, explain: "\u6C34 (\u307F\u305A) l\xE0 n\u01B0\u1EDBc. \u0110\xE2y c\u0169ng l\xE0 ch\u1EEF c\u1EE7a \u6C34\u66DC\u65E5 (th\u1EE9 T\u01B0)." },
+  { level: "N5", prompt: '"Th\u1EE9 S\xE1u" trong ti\u1EBFng Nh\u1EADt l\xE0:', ja: "", options: ["\u6728\u66DC\u65E5", "\u91D1\u66DC\u65E5", "\u571F\u66DC\u65E5", "\u706B\u66DC\u65E5"], answer: 1, explain: "\u91D1\u66DC\u65E5 (\u304D\u3093\u3088\u3046\u3073) l\xE0 th\u1EE9 S\xE1u. \u6728\u66DC\u65E5 l\xE0 th\u1EE9 N\u0103m, \u571F\u66DC\u65E5 l\xE0 th\u1EE9 B\u1EA3y." },
+  { level: "N5", prompt: "\u0110\u1EBFm 3 c\xE1i (\u0111\u1ED3 v\u1EADt) l\xE0:", ja: "", options: ["\u307F\u3063\u3064", "\u3055\u3093\u3053", "\u307F\u3063\u304B", "\u3055\u3093\u307E\u3044"], answer: 0, explain: "\u0110\u1EBFm \u0111\u1ED3 v\u1EADt chung: \u3072\u3068\u3064, \u3075\u305F\u3064, \u307F\u3063\u3064. \u307F\u3063\u304B l\xE0 ng\xE0y 3." },
+  { level: "N5", prompt: "\u0110\u1EBFm 2 ng\u01B0\u1EDDi l\xE0:", ja: "", options: ["\u306B\u306B\u3093", "\u3075\u305F\u308A", "\u3075\u305F\u3064", "\u306B\u3072\u3068"], answer: 1, explain: "1 ng\u01B0\u1EDDi: \u3072\u3068\u308A, 2 ng\u01B0\u1EDDi: \u3075\u305F\u308A, t\u1EEB 3 ng\u01B0\u1EDDi: \u3055\u3093\u306B\u3093." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u65E5\u672C\u8A9E\u304C\u5C11\u3057\uFF08\u3000\uFF09\u3088\u3046\u306B\u306A\u308A\u307E\u3057\u305F\u3002", options: ["\u8A71\u3059", "\u8A71\u305B\u308B", "\u8A71\u3057\u305F", "\u8A71\u3057\u3066"], answer: 1, explain: "\uFF5E\u3088\u3046\u306B\u306A\u308B \u0111i v\u1EDBi th\u1EC3 kh\u1EA3 n\u0103ng: \u0111\xE3 c\xF3 th\u1EC3 n\xF3i \u0111\u01B0\u1EE3c m\u1ED9t ch\xFAt." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u7A7A\u304C\u6697\u3044\u3067\u3059\u306D\u3002\u96E8\u304C\uFF08\u3000\uFF09\u305D\u3046\u3067\u3059\u3002", options: ["\u964D\u308A", "\u964D\u3063\u3066", "\u964D\u3063\u305F", "\u964D\u308C"], answer: 0, explain: "C\xF3 v\u1EBB s\u1EAFp (nh\xECn th\u1EA5y): b\u1ECF \u307E\u3059 + \u305D\u3046\u3067\u3059 \u2192 \u964D\u308A\u305D\u3046\u3067\u3059." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u5929\u6C17\u4E88\u5831\u306B\u3088\u308B\u3068\u3001\u660E\u65E5\u306F\u96E8\u304C\uFF08\u3000\uFF09\u305D\u3046\u3067\u3059\u3002", options: ["\u964D\u308A", "\u964D\u308B", "\u964D\u3063\u3066", "\u964D\u3089"], answer: 1, explain: "Nghe n\xF3i (truy\u1EC1n \u0111\u1EA1t): th\u1EC3 th\u01B0\u1EDDng + \u305D\u3046\u3067\u3059 \u2192 \u964D\u308B\u305D\u3046\u3067\u3059." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u5BBF\u984C\u3092\uFF08\u3000\uFF09\u304B\u3089\u3001\u904A\u3073\u306B\u884C\u304D\u307E\u3059\u3002", options: ["\u3057\u3066", "\u3057\u305F", "\u3059\u308B", "\u3057\u306A\u3044"], answer: 0, explain: "L\xE0m xong vi\u1EC7c A r\u1ED3i m\u1EDBi B: th\u1EC3 \u3066 + \u304B\u3089." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u5BDD\u308B\uFF08\u3000\uFF09\u306B\u3001\u6B6F\u3092\u307F\u304C\u304D\u307E\u3059\u3002", options: ["\u3042\u3068", "\u307E\u3048", "\u3068\u304D", "\u306A\u304C\u3089"], answer: 1, explain: "Th\u1EC3 t\u1EEB \u0111i\u1EC3n + \u307E\u3048\u306B: tr\u01B0\u1EDBc khi ng\u1EE7 th\xEC \u0111\xE1nh r\u0103ng." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u97F3\u697D\u3092\u805E\u304D\uFF08\u3000\uFF09\u52C9\u5F37\u3057\u307E\u3059\u3002", options: ["\u306A\u304C\u3089", "\u307E\u3048\u306B", "\u305F\u308A", "\u3066\u304B\u3089"], answer: 0, explain: "B\u1ECF \u307E\u3059 + \u306A\u304C\u3089: v\u1EEBa nghe nh\u1EA1c v\u1EEBa h\u1ECDc." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u304A\u91D1\u304C\u3042\u3063\u305F\u3089\u3001\u65C5\u884C\u306B\uFF08\u3000\uFF09\u305F\u3044\u3067\u3059\u3002", options: ["\u884C\u304F", "\u884C\u304D", "\u884C\u3063\u3066", "\u884C\u304B"], answer: 1, explain: "Mu\u1ED1n l\xE0m g\xEC: b\u1ECF \u307E\u3059 + \u305F\u3044 \u2192 \u884C\u304D\u305F\u3044." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u3053\u3053\u306B\u8ECA\u3092\uFF08\u3000\uFF09\u306F\u3044\u3051\u307E\u305B\u3093\u3002", options: ["\u6B62\u3081\u3066", "\u6B62\u3081\u308B", "\u6B62\u3081\u305F", "\u6B62\u3081"], answer: 0, explain: "C\u1EA5m l\xE0m g\xEC: th\u1EC3 \u3066 + \u306F\u3044\u3051\u307E\u305B\u3093." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u6BCE\u65E5\u85AC\u3092\uFF08\u3000\uFF09\u306A\u3051\u308C\u3070\u306A\u308A\u307E\u305B\u3093\u3002", options: ["\u98F2\u3080", "\u98F2\u307E", "\u98F2\u307F", "\u98F2\u3093\u3067"], answer: 1, explain: "Ph\u1EA3i l\xE0m: th\u1EC3 \u306A\u3044 b\u1ECF \u3044 + \u3051\u308C\u3070\u306A\u308A\u307E\u305B\u3093 \u2192 \u98F2\u307E\u306A\u3051\u308C\u3070\u306A\u308A\u307E\u305B\u3093." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u5BCC\u58EB\u5C71\u306B\uFF08\u3000\uFF09\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u304B\u3002", options: ["\u767B\u308B", "\u767B\u3063\u305F", "\u767B\u3063\u3066", "\u767B\u308A"], answer: 1, explain: "Kinh nghi\u1EC7m \u0111\xE3 t\u1EEBng: th\u1EC3 \u305F + \u3053\u3068\u304C\u3042\u308B." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u5148\u751F\u306B\u8912\u3081\uFF08\u3000\uFF09\u3002", options: ["\u307E\u3057\u305F", "\u3089\u308C\u307E\u3057\u305F", "\u3055\u305B\u307E\u3057\u305F", "\u3066\u3042\u3052\u307E\u3057\u305F"], answer: 1, explain: "B\u1ECB \u0111\u1ED9ng: \u8912\u3081\u308B \u2192 \u8912\u3081\u3089\u308C\u308B (\u0111\u01B0\u1EE3c th\u1EA7y khen)." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u6BCD\u306F\u79C1\u306B\u91CE\u83DC\u3092\u98DF\u3079\uFF08\u3000\uFF09\u3002", options: ["\u3089\u308C\u307E\u3057\u305F", "\u3055\u305B\u307E\u3057\u305F", "\u3066\u304F\u308C\u307E\u3057\u305F", "\u307E\u3057\u305F"], answer: 1, explain: "Sai khi\u1EBFn: \u98DF\u3079\u308B \u2192 \u98DF\u3079\u3055\u305B\u308B (m\u1EB9 b\u1EAFt t\xF4i \u0103n rau)." },
+  { level: "N4", prompt: "Ch\u1ECDn t\u1EEB \u0111\xFAng:", ja: "\u53CB\u3060\u3061\u304C\u672C\u3092\u8CB8\u3057\u3066\uFF08\u3000\uFF09\u3002", options: ["\u3042\u3052\u307E\u3057\u305F", "\u304F\u308C\u307E\u3057\u305F", "\u3082\u3089\u3044\u307E\u3057\u305F", "\u3084\u308A\u307E\u3057\u305F"], answer: 1, explain: "Ng\u01B0\u1EDDi kh\xE1c l\xE0m cho m\xECnh: \uFF5E\u3066\u304F\u308C\u308B." },
+  { level: "N4", prompt: "Ch\u1ECDn t\u1EEB \u0111\xFAng:", ja: "\u79C1\u306F\u5148\u751F\u306B\u4F5C\u6587\u3092\u76F4\u3057\u3066\uFF08\u3000\uFF09\u3002", options: ["\u304F\u308C\u307E\u3057\u305F", "\u3082\u3089\u3044\u307E\u3057\u305F", "\u3042\u3052\u307E\u3057\u305F", "\u3055\u3057\u3042\u3052\u307E\u3057\u305F"], answer: 1, explain: "M\xECnh nh\u1EADn vi\u1EC7c ai \u0111\xF3 l\xE0m cho: A\u306B\uFF5E\u3066\u3082\u3089\u3046." },
+  { level: "N4", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u4F1A\u8B70", options: ["\u304B\u3044\u304E", "\u304B\u3044\u304D", "\u3042\u3044\u304E", "\u3048\u304E"], answer: 0, explain: "\u4F1A\u8B70 (\u304B\u3044\u304E) l\xE0 cu\u1ED9c h\u1ECDp." },
+  { level: "N4", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u7D04\u675F", options: ["\u3084\u304F\u305D\u304F", "\u3084\u304F\u305F\u3070", "\u3088\u304F\u305D\u304F", "\u3084\u304F\u305E\u304F"], answer: 0, explain: "\u7D04\u675F (\u3084\u304F\u305D\u304F) l\xE0 l\u1EDDi h\u1EE9a, cu\u1ED9c h\u1EB9n." },
+  { level: "N4", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u7D4C\u9A13", options: ["\u3051\u3044\u3051\u3093", "\u304D\u3087\u3046\u3051\u3093", "\u3051\u3044\u3052\u3093", "\u304D\u3051\u3093"], answer: 0, explain: "\u7D4C\u9A13 (\u3051\u3044\u3051\u3093) l\xE0 kinh nghi\u1EC7m. \u5371\u967A (\u304D\u3051\u3093) l\xE0 nguy hi\u1EC3m." },
+  { level: "N4", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u4E16\u754C", options: ["\u305B\u304B\u3044", "\u3088\u304B\u3044", "\u305B\u3044\u304B\u3044", "\u3057\u304B\u3044"], answer: 0, explain: "\u4E16\u754C (\u305B\u304B\u3044) l\xE0 th\u1EBF gi\u1EDBi." },
+  { level: "N4", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u7279\u5225", options: ["\u3068\u304F\u3079\u3064", "\u3068\u304F\u3079\u3061", "\u3069\u304F\u3079\u3064", "\u3068\u304F\u3078\u3064"], answer: 0, explain: "\u7279\u5225 (\u3068\u304F\u3079\u3064) l\xE0 \u0111\u1EB7c bi\u1EC7t." },
+  { level: "N4", prompt: "Ch\u1ECDn t\u1EEB \u0111\xFAng:", ja: "\u3053\u306E\u304B\u3070\u3093\u306F\uFF08\u3000\uFF09\u305D\u3046\u3067\u3059\u306D\u3002", options: ["\u3058\u3087\u3046\u3076", "\u3058\u3087\u3046\u3076\u306A", "\u3058\u3087\u3046\u3076\u3060", "\u3058\u3087\u3046\u3076\u306B"], answer: 0, explain: "T\xEDnh t\u1EEB \u306A + \u305D\u3046: b\u1ECF \u306A \u2192 \u3058\u3087\u3046\u3076\u305D\u3046 (tr\xF4ng ch\u1EAFc ch\u1EAFn)." },
+  { level: "N4", prompt: "Ch\u1ECDn t\u1EEB \u0111\xFAng:", ja: "\u90E8\u5C4B\u3092\uFF08\u3000\uFF09\u3057\u3066\u304A\u304D\u307E\u3059\u3002", options: ["\u304D\u308C\u3044", "\u304D\u308C\u3044\u306B", "\u304D\u308C\u3044\u306A", "\u304D\u308C\u3044\u3067"], answer: 1, explain: "T\xEDnh t\u1EEB \u306A + \u3059\u308B: th\xEAm \u306B \u2192 \u304D\u308C\u3044\u306B\u3059\u308B (l\xE0m cho s\u1EA1ch)." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u3082\u3057\u6642\u9593\u304C\uFF08\u3000\uFF09\u3001\u624B\u4F1D\u3063\u3066\u304F\u3060\u3055\u3044\u3002", options: ["\u3042\u308C\u3070", "\u3042\u308B\u3068", "\u3042\u3063\u3066", "\u3042\u308B"], answer: 0, explain: "Th\u1EC3 \u0111i\u1EC1u ki\u1EC7n \u3070: \u3042\u308B \u2192 \u3042\u308C\u3070 (n\u1EBFu c\xF3 th\u1EDDi gian)." },
+  { level: "N4", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u6625\u306B\uFF08\u3000\uFF09\u3068\u3001\u685C\u304C\u54B2\u304D\u307E\u3059\u3002", options: ["\u306A\u308B", "\u306A\u3063\u3066", "\u306A\u3063\u305F", "\u306A\u308C"], answer: 0, explain: "\uFF5E\u3068 ch\u1EC9 k\u1EBFt qu\u1EA3 t\u1EA5t y\u1EBFu, \u0111i v\u1EDBi th\u1EC3 t\u1EEB \u0111i\u1EC3n: \u6625\u306B\u306A\u308B\u3068." },
+  { level: "N4", prompt: "K\xEDnh ng\u1EEF c\u1EE7a \u8A00\u3046 l\xE0:", ja: "", options: ["\u304A\u3063\u3057\u3083\u308B", "\u3044\u3089\u3063\u3057\u3083\u308B", "\u3081\u3057\u3042\u304C\u308B", "\u3054\u3089\u3093\u306B\u306A\u308B"], answer: 0, explain: "\u8A00\u3046 \u2192 \u304A\u3063\u3057\u3083\u308B. \u3044\u3089\u3063\u3057\u3083\u308B l\xE0 \u0111i/\u0111\u1EBFn/\u1EDF, \u53EC\u3057\u4E0A\u304C\u308B l\xE0 \u0103n/u\u1ED1ng." },
+  { level: "N4", prompt: "Khi\xEAm nh\u01B0\u1EDDng ng\u1EEF c\u1EE7a \u884C\u304F l\xE0:", ja: "", options: ["\u307E\u3044\u308A\u307E\u3059", "\u3044\u3089\u3063\u3057\u3083\u3044\u307E\u3059", "\u304A\u3044\u3067\u306B\u306A\u308A\u307E\u3059", "\u306A\u3055\u3044\u307E\u3059"], answer: 0, explain: "\u884C\u304F/\u6765\u308B khi\xEAm nh\u01B0\u1EDDng l\xE0 \u53C2\u308A\u307E\u3059 (\u307E\u3044\u308A\u307E\u3059)." },
+  { level: "N3", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u7D04\u675F\u3057\u305F\uFF08\u3000\uFF09\u3001\u5F7C\u306F\u6765\u307E\u305B\u3093\u3067\u3057\u305F\u3002", options: ["\u306E\u306B", "\u306E\u3067", "\u305F\u3081\u306B", "\u3088\u3046\u306B"], answer: 0, explain: '\uFF5E\u306E\u306B: "v\u1EADy m\xE0". \u0110\xE3 h\u1EB9n r\u1ED3i v\u1EADy m\xE0 anh \u1EA5y kh\xF4ng \u0111\u1EBFn.' },
+  { level: "N3", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u8A66\u9A13\u306B\u5408\u683C\u3059\u308B\uFF08\u3000\uFF09\u3001\u6BCE\u65E5\u52C9\u5F37\u3057\u3066\u3044\u307E\u3059\u3002", options: ["\u3088\u3046\u306B", "\u305F\u3081\u306B", "\u306E\u3067", "\u306E\u306B"], answer: 1, explain: "M\u1EE5c \u0111\xEDch v\u1EDBi h\xE0nh \u0111\u1ED9ng c\xF3 ch\u1EE7 \xFD: th\u1EC3 t\u1EEB \u0111i\u1EC3n + \u305F\u3081\u306B." },
+  { level: "N3", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u98A8\u90AA\u3092\u5F15\u304B\u306A\u3044\uFF08\u3000\uFF09\u3001\u624B\u3092\u6D17\u3044\u307E\u3059\u3002", options: ["\u305F\u3081\u306B", "\u3088\u3046\u306B", "\u3053\u3068\u306B", "\u3068\u3053\u308D"], answer: 1, explain: "M\u1EE5c \u0111\xEDch v\u1EDBi tr\u1EA1ng th\xE1i/kh\xF4ng ch\u1EE7 \xFD (th\u1EC3 \u306A\u3044): \uFF5E\u306A\u3044\u3088\u3046\u306B." },
+  { level: "N3", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\u4ECA\u3001\u3054\u98EF\u3092\u98DF\u3079\u3066\u3044\u308B\uFF08\u3000\uFF09\u3067\u3059\u3002", options: ["\u3068\u3053\u308D", "\u3070\u304B\u308A", "\u306F\u305A", "\u3064\u3082\u308A"], answer: 0, explain: "\uFF5E\u3066\u3044\u308B\u3068\u3053\u308D: \u0111ang \u0111\xFAng l\xFAc l\xE0m vi\u1EC7c \u0111\xF3." },
+  { level: "N3", prompt: "Ch\u1ECDn d\u1EA1ng \u0111\xFAng:", ja: "\uFF13\u6642\u9593\u524D\u306B\u51FA\u305F\u304B\u3089\u3001\u5F7C\u306F\u3082\u3046\u7740\u3044\u3066\u3044\u308B\uFF08\u3000\uFF09\u3067\u3059\u3002", options: ["\u3064\u3082\u308A", "\u306F\u305A", "\u3068\u3053\u308D", "\u3070\u304B\u308A"], answer: 1, explain: "\uFF5E\u306F\u305A: ch\u1EAFc ch\u1EAFn l\xE0 (suy lu\u1EADn c\xF3 c\u0103n c\u1EE9)." },
+  { level: "N3", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u5FC5\u8981", options: ["\u3072\u3064\u3088\u3046", "\u3072\u3063\u3088\u3046", "\u3072\u3064\u304A\u3046", "\u3072\u3088\u3046"], answer: 0, explain: "\u5FC5\u8981 (\u3072\u3064\u3088\u3046) l\xE0 c\u1EA7n thi\u1EBFt. \u8CBB\u7528 (\u3072\u3088\u3046) l\xE0 chi ph\xED." },
+  { level: "N3", prompt: "T\u1EEB n\xE0y \u0111\u1ECDc l\xE0 g\xEC?", ja: "\u74B0\u5883", options: ["\u304B\u3093\u304D\u3087\u3046", "\u304B\u3093\u3051\u3044", "\u304B\u3093\u304D\u3087", "\u3051\u3093\u304D\u3087\u3046"], answer: 0, explain: "\u74B0\u5883 (\u304B\u3093\u304D\u3087\u3046) l\xE0 m\xF4i tr\u01B0\u1EDDng. \u95A2\u4FC2 (\u304B\u3093\u3051\u3044) l\xE0 quan h\u1EC7." }
+];
+var dayNumber2 = (ymd2) => {
+  const [y, m, d] = ymd2.split("-").map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 864e5);
+};
+function quizIndexFor(ymd2) {
+  const n = DAILY_QUIZ.length;
+  return (dayNumber2(ymd2) * 17 % n + n) % n;
+}
+var quizFor = (ymd2) => DAILY_QUIZ[quizIndexFor(ymd2)];
+
+// src/server/dailyQuiz.ts
+var day = (d) => firebaseDb().collection("daily_quiz").doc(d);
+var EMPTY = [0, 0, 0, 0];
+var countsOf = (data) => Array.isArray(data?.counts) && data.counts.length === 4 ? data.counts.map((n) => Number(n) || 0) : EMPTY;
+var cache8 = null;
+async function readCounts(today) {
+  if (!cache8 || cache8.day !== today || Date.now() - cache8.at > 15e3) {
+    cache8 = { day: today, at: Date.now(), counts: countsOf((await day(today).get()).data()) };
+  }
+  return cache8.counts;
+}
+function registerDailyQuiz(app2) {
+  app2.get("/api/daily-quiz", async (req, res) => {
+    const today = vnDate();
+    try {
+      const token = await verifiedToken(req).catch(() => null);
+      const [counts, mine] = await Promise.all([
+        readCounts(today),
+        token?.uid ? day(today).collection("answers").doc(token.uid).get().then((s) => s.exists ? Number(s.data()?.choice) : null) : Promise.resolve(null)
+      ]);
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ success: true, day: today, q: quizIndexFor(today), counts, mine });
+    } catch (e) {
+      console.error("[daily-quiz]", String(e?.message || e).slice(0, 200));
+      res.status(503).json({ success: false, error: "Ch\u01B0a t\u1EA3i \u0111\u01B0\u1EE3c c\xE2u \u0111\u1ED1." });
+    }
+  });
+  app2.post("/api/daily-quiz/answer", requireAuth, async (req, res) => {
+    const today = vnDate();
+    const choice = Number(req.body?.choice);
+    if (![0, 1, 2, 3].includes(choice)) return res.status(400).json({ success: false, error: "\u0110\xE1p \xE1n kh\xF4ng h\u1EE3p l\u1EC7." });
+    if (req.body?.day && req.body.day !== today) return res.status(409).json({ success: false, error: "\u0110\xE3 sang c\xE2u \u0111\u1ED1 m\u1EDBi, h\xE3y t\u1EA3i l\u1EA1i trang." });
+    const uid = String(req.user.uid);
+    try {
+      const ref = day(today), mineRef = ref.collection("answers").doc(uid);
+      const result = await firebaseDb().runTransaction(async (tx) => {
+        const [doc5, prev] = await Promise.all([tx.get(ref), tx.get(mineRef)]);
+        const counts = countsOf(doc5.data());
+        if (prev.exists) return { counts, mine: Number(prev.data()?.choice), first: false };
+        const next = counts.map((n, i) => i === choice ? n + 1 : n);
+        tx.set(ref, { q: quizIndexFor(today), counts: next }, { merge: true });
+        tx.set(mineRef, { choice, at: (/* @__PURE__ */ new Date()).toISOString() });
+        return { counts: next, mine: choice, first: true };
+      });
+      cache8 = { day: today, at: Date.now(), counts: result.counts };
+      res.json({ success: true, day: today, ...result, correct: result.mine === quizFor(today).answer });
+    } catch (e) {
+      console.error("[daily-quiz/answer]", String(e?.message || e).slice(0, 200));
+      res.status(503).json({ success: false, error: "Ch\u01B0a l\u01B0u \u0111\u01B0\u1EE3c c\xE2u tr\u1EA3 l\u1EDDi, h\xE3y th\u1EED l\u1EA1i." });
+    }
+  });
+}
+
+// server.ts
+init_userNotifications();
 init_challenges();
 init_gifts2();
 init_xpSystem();
@@ -100130,6 +101495,87 @@ async function userGrammarProgress(uid) {
 
 // server.ts
 init_billing();
+
+// src/server/adminAccount.ts
+init_firebaseStore();
+init_shadowingStore();
+init_auth();
+init_users();
+init_mailTemplateStore();
+init_telegram();
+init_mailEvents();
+var NAMES = {
+  email: { vi: "email", en: "email", ja: "\u30E1\u30FC\u30EB\u30A2\u30C9\u30EC\u30B9" },
+  username: { vi: "t\xEAn \u0111\u0103ng nh\u1EADp", en: "username", ja: "\u30E6\u30FC\u30B6\u30FC\u540D" },
+  password: { vi: "m\u1EADt kh\u1EA9u", en: "password", ja: "\u30D1\u30B9\u30EF\u30FC\u30C9" }
+};
+var NEW_PASSWORD = { vi: "\u0111\xE3 \u0111\u1EB7t m\u1EADt kh\u1EA9u m\u1EDBi", en: "a new password was set", ja: "\u65B0\u3057\u3044\u30D1\u30B9\u30EF\u30FC\u30C9\u3092\u8A2D\u5B9A\u3057\u307E\u3057\u305F" };
+var maskEmail = (e) => e.replace(/^(.{1,2})[^@]*/, "$1\u2022\u2022\u2022");
+function changeVars(before, after) {
+  const fields = ["email", "username", "password"].filter((f) => after[f]);
+  const value = (f, l) => f === "password" ? NEW_PASSWORD[l] : f === "email" ? `${maskEmail(before.email || "\u2014")} \u2192 ${maskEmail(after.email)}` : `${before.username || "\u2014"} \u2192 ${after.username}`;
+  const per = (fn) => ({ vi: fn("vi"), en: fn("en"), ja: fn("ja") });
+  return {
+    change: per((l) => new Intl.ListFormat(l).format(fields.map((f) => NAMES[f][l]))),
+    details: per((l) => fields.map((f) => `- ${NAMES[f][l][0].toUpperCase()}${NAMES[f][l].slice(1)}: ${value(f, l)}`).join("\n"))
+  };
+}
+var AUTH_ERRORS = {
+  "auth/email-already-exists": [409, "Email n\xE0y \u0111\xE3 thu\u1ED9c v\u1EC1 t\xE0i kho\u1EA3n kh\xE1c."],
+  "auth/invalid-email": [400, "Email kh\xF4ng h\u1EE3p l\u1EC7."],
+  "auth/invalid-password": [400, "M\u1EADt kh\u1EA9u c\u1EA7n \xEDt nh\u1EA5t 6 k\xFD t\u1EF1."],
+  "auth/password-does-not-meet-requirements": [400, "M\u1EADt kh\u1EA9u ch\u01B0a \u0111\u1EE7 m\u1EA1nh theo quy \u0111\u1ECBnh c\u1EE7a Firebase."],
+  "auth/user-not-found": [404, "T\xE0i kho\u1EA3n n\xE0y kh\xF4ng c\xF2n trong Firebase Authentication."],
+  "auth/insufficient-permission": [503, 'Service account ch\u01B0a c\xF3 quy\u1EC1n "Firebase Authentication Admin". C\u1EA5p quy\u1EC1n trong Google Cloud IAM r\u1ED3i th\u1EED l\u1EA1i.']
+};
+async function deleteLogin(uid) {
+  try {
+    await serviceAuth().deleteUser(uid);
+    return "";
+  } catch (e) {
+    if (e?.code === "auth/user-not-found") return "";
+    console.error("[admin delete login]", e?.code || "", String(e?.message || e).slice(0, 160));
+    return AUTH_ERRORS[e?.code]?.[1] ?? "Firebase kh\xF4ng xo\xE1 \u0111\u01B0\u1EE3c t\xE0i kho\u1EA3n \u0111\u0103ng nh\u1EADp.";
+  }
+}
+function registerAdminAccount(app2) {
+  app2.post("/api/admin/users/account", requireAuth, requireAdmin, async (req, res) => {
+    const fail11 = (status, error) => res.status(status).json({ success: false, error });
+    const text2 = (v) => typeof v === "string" ? v : "";
+    const uid = text2(req.body?.uid), password = text2(req.body?.password);
+    if (!uid || uid.includes("/")) return fail11(400, "Thi\u1EBFu m\xE3 h\u1ECDc vi\xEAn.");
+    try {
+      const ref = firebaseDb().collection("app_users").doc(uid);
+      const user = (await ref.get()).data();
+      if (!user) return fail11(404, "Kh\xF4ng t\xECm th\u1EA5y h\u1ECDc vi\xEAn.");
+      const wantEmail = text2(req.body?.email).trim().toLowerCase(), wantName = normalizeUsername(req.body?.username);
+      const email = wantEmail && wantEmail !== user.email ? wantEmail : void 0;
+      const username = req.body?.username !== void 0 && wantName !== (user.username || "") ? wantName : void 0;
+      if (email === void 0 && username === void 0 && !password) return fail11(400, "Ch\u01B0a c\xF3 th\xF4ng tin n\xE0o thay \u0111\u1ED5i.");
+      if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return fail11(400, "Email kh\xF4ng h\u1EE3p l\u1EC7.");
+      if (password && (password.length < 6 || password.length > 128)) return fail11(400, "M\u1EADt kh\u1EA9u c\u1EA7n t\u1EEB 6 \u0111\u1EBFn 128 k\xFD t\u1EF1.");
+      if (username !== void 0 && username.length < 3) return fail11(400, "T\xEAn \u0111\u0103ng nh\u1EADp c\u1EA7n \xEDt nh\u1EA5t 3 k\xFD t\u1EF1 (a-z, 0-9, _).");
+      if (username && await isUsernameTaken(username, uid)) return fail11(409, "T\xEAn \u0111\u0103ng nh\u1EADp n\xE0y \u0111\xE3 c\xF3 ng\u01B0\u1EDDi d\xF9ng.");
+      if (email || password) await serviceAuth().updateUser(uid, { ...email && { email, emailVerified: false }, ...password && { password } });
+      const patch = { ...email && { email }, ...username && { username } };
+      if (email || username) await ref.update(patch);
+      const updated = { ...user, ...patch };
+      const vars = { ...changeVars(user, { ...patch, password: !!password }), time: vnTime2() };
+      const targets = [...new Set([user.email, updated.email].filter(Boolean))];
+      const mails = await Promise.all(targets.map(async (to) => ({ to, ...await sendTemplateResult("account_changed", { ...updated, email: to }, vars) })));
+      await notifyAdmin("\u{1F510} Admin \u0111\u1ED5i th\xF4ng tin \u0111\u0103ng nh\u1EADp h\u1ECDc vi\xEAn", { Admin: req.dbUser.email || req.dbUser.uid, "\u0110\xE3 \u0111\u1ED5i": vars.change.vi, ...email && { "Email c\u0169": user.email }, IP: String(req.ip || "") }, userLines(updated), {
+        "Mail cho h\u1ECDc vi\xEAn": mails.map((m) => `${m.to}: ${m.ok ? "\u0111\xE3 g\u1EEDi" : m.reason}`).join("; ") || "kh\xF4ng c\xF3 email"
+      });
+      res.json({ success: true, user: { uid, email: updated.email, username: updated.username }, mails });
+    } catch (e) {
+      const known = AUTH_ERRORS[e?.code];
+      if (!known) console.error("[admin account]", e?.code || "", String(e?.message || e).slice(0, 160));
+      fail11(known?.[0] ?? 503, known?.[1] ?? "Kh\xF4ng \u0111\u1ED5i \u0111\u01B0\u1EE3c th\xF4ng tin \u0111\u0103ng nh\u1EADp. H\xE3y th\u1EED l\u1EA1i.");
+    }
+  });
+}
+
+// server.ts
 init_supportChat();
 init_mailTemplateStore();
 
@@ -100205,12 +101651,13 @@ init_mailEvents();
 init_telegram();
 init_mailer();
 init_vip();
-var import_express = __toESM(require("express"), 1);
+var import_express2 = __toESM(require("express"), 1);
 var import_dotenv = __toESM(require("dotenv"), 1);
 var import_path = __toESM(require("path"), 1);
 var import_fs = __toESM(require("fs"), 1);
 var import_axios = __toESM(require("axios"), 1);
 var import_genai2 = require("@google/genai");
+init_llm();
 
 // src/server/translateGrade.ts
 var clip = (s, n) => String(s ?? "").trim().slice(0, n);
@@ -100282,18 +101729,18 @@ var SENTENCE_TOPICS = [
   { id: "weather", label: "Th\u1EDDi ti\u1EBFt & m\xF9a", scenes: ["tr\u1EDDi \u0111\u1ED9t nhi\xEAn m\u01B0a", "\u0111i ng\u1EAFm hoa anh \u0111\xE0o", "m\xF9a h\xE8 n\xF3ng \u1EDF Nh\u1EADt"] }
 ];
 var BUSINESS_TOPIC = { id: "business", label: "C\xF4ng s\u1EDF", scenes: ["g\u1ECDi \u0111i\u1EC7n cho kh\xE1ch h\xE0ng b\u1EB1ng k\xEDnh ng\u1EEF", "vi\u1EBFt email xin d\u1EDDi l\u1ECBch h\u1ECDp", "b\xE1o c\xE1o ti\u1EBFn \u0111\u1ED9 d\u1EF1 \xE1n", "ch\xE0o kh\xE1ch \u0111\u1EBFn c\xF4ng ty", "xin l\u1ED7i v\xEC giao h\xE0ng ch\u1EADm"] };
-var pick2 = (xs, rand) => xs[Math.floor(rand() * xs.length) % xs.length];
+var pick3 = (xs, rand) => xs[Math.floor(rand() * xs.length) % xs.length];
 function parseSentenceRequest(body, rand = Math.random) {
   const level = SENTENCE_LEVELS.includes(String(body?.level)) ? String(body.level) : "N4";
   const biz = body?.topic === "business";
   const chosen = biz ? BUSINESS_TOPIC : SENTENCE_TOPICS.find((t) => t.id === body?.topic);
   const grammars = GRAMMAR_BY_LEVEL[level];
-  const grammar = grammars.includes(String(body?.grammar)) ? String(body.grammar) : pick2(grammars, rand);
+  const grammar = grammars.includes(String(body?.grammar)) ? String(body.grammar) : pick3(grammars, rand);
   const rawWord = body?.word && typeof body.word === "object" ? body.word : Array.isArray(body?.words) && body.words.length ? { word: body.words[0] } : null;
   const word = rawWord && clip(rawWord.word, 20) ? { word: clip(rawWord.word, 20), reading: clip(rawWord.reading, 30) || void 0, meaning: clip(rawWord.meaning, 60) || void 0 } : void 0;
   if (!chosen && word) return { level, biz, topic: "", scene: "", grammar, word };
-  const topic = chosen || pick2(SENTENCE_TOPICS, rand);
-  return { level, biz, topic: topic.label, scene: pick2(topic.scenes, rand), grammar, word };
+  const topic = chosen || pick3(SENTENCE_TOPICS, rand);
+  return { level, biz, topic: topic.label, scene: pick3(topic.scenes, rand), grammar, word };
 }
 var LENGTH = {
   N5: "1 m\u1EC7nh \u0111\u1EC1, kho\u1EA3ng 8\u201318 k\xFD t\u1EF1 ti\u1EBFng Nh\u1EADt, ch\u1EC9 d\xF9ng kanji N5",
@@ -100628,15 +102075,16 @@ function ttsParams(text2, voice, rate, pitch) {
 }
 
 // src/server/voiceStore.ts
-var import_node_crypto11 = require("node:crypto");
+var import_node_crypto12 = require("node:crypto");
 init_firebaseStore();
+init_rateLimit();
 var AUDIO = "voice_audio";
 var QUEUE = "voice_queue";
 var MAX_TEXT = 600;
 var MAX_BASE64 = 9e5;
 var memo = /* @__PURE__ */ new Map();
 var MEMO_MAX = 800;
-var voiceKey = (text2, g) => (0, import_node_crypto11.createHash)("sha1").update(`${g}|${text2}`).digest("hex").slice(0, 24);
+var voiceKey = (text2, g) => (0, import_node_crypto12.createHash)("sha1").update(`${g}|${text2}`).digest("hex").slice(0, 24);
 var gender = (v) => v === "m" ? "m" : "f";
 var text = (v) => typeof v === "string" ? v.trim() : "";
 async function voiceGet(req, res) {
@@ -100650,15 +102098,15 @@ async function voiceGet(req, res) {
     return res.end(hit.body);
   }
   try {
-    const db = firebaseDb();
-    const own = await db.collection(AUDIO).doc(voiceKey(t, g)).get();
-    const other = own.exists ? null : await db.collection(AUDIO).doc(voiceKey(t, g === "f" ? "m" : "f")).get();
-    const doc4 = own.exists ? own : other?.exists ? other : null;
-    if (!doc4) {
+    const db2 = firebaseDb();
+    const own = await db2.collection(AUDIO).doc(voiceKey(t, g)).get();
+    const other = own.exists ? null : await db2.collection(AUDIO).doc(voiceKey(t, g === "f" ? "m" : "f")).get();
+    const doc5 = own.exists ? own : other?.exists ? other : null;
+    if (!doc5) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(404).end();
     }
-    const data = doc4.data();
+    const data = doc5.data();
     const body = Buffer.from(data.base64, "base64");
     if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value);
     memo.set(memoKey, { mime: data.mime || "audio/mpeg", body, own: own.exists });
@@ -100674,10 +102122,11 @@ async function voiceGet(req, res) {
 async function voiceMiss(req, res) {
   const t = text(req.body?.text), g = gender(req.body?.g);
   if (!t || t.length > MAX_TEXT) return res.status(400).end();
+  if (tooFast(`voice-miss:${req.dbUser.uid}`, 120)) return res.status(429).end();
   const need = req.body?.both ? ["f", "m"] : [g];
   try {
-    const db = firebaseDb();
-    await Promise.all(need.map((x) => db.collection(QUEUE).doc(voiceKey(t, x)).set({ text: t, g: x, at: Date.now() })));
+    const db2 = firebaseDb();
+    await Promise.all(need.map((x) => db2.collection(QUEUE).doc(voiceKey(t, x)).set({ text: t, g: x, at: Date.now() })));
     res.status(204).end();
   } catch {
     res.status(503).end();
@@ -100692,12 +102141,12 @@ async function voiceQueue(_req, res) {
   }
 }
 async function voiceHave(req, res) {
-  const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 300) : [];
-  if (!items.length) return res.json({ have: [] });
+  const items2 = Array.isArray(req.body?.items) ? req.body.items.slice(0, 300) : [];
+  if (!items2.length) return res.json({ have: [] });
   try {
-    const db = firebaseDb();
-    const refs = items.map((x) => db.collection(AUDIO).doc(voiceKey(text(x?.text), gender(x?.g))));
-    const docs = await db.getAll(...refs, { fieldMask: ["g"] });
+    const db2 = firebaseDb();
+    const refs = items2.map((x) => db2.collection(AUDIO).doc(voiceKey(text(x?.text), gender(x?.g))));
+    const docs = await db2.getAll(...refs, { fieldMask: ["g"] });
     res.json({ have: docs.map((d) => d.exists) });
   } catch {
     res.status(503).json({ error: "Kh\xF4ng ki\u1EC3m tra \u0111\u01B0\u1EE3c." });
@@ -100709,9 +102158,9 @@ async function voiceUpload(req, res) {
   if (!t || t.length > MAX_TEXT || typeof b64 !== "string" || !b64 || b64.length > MAX_BASE64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64))
     return res.status(400).json({ error: "D\u1EEF li\u1EC7u kh\xF4ng h\u1EE3p l\u1EC7." });
   try {
-    const db = firebaseDb(), key = voiceKey(t, g);
-    await db.collection(AUDIO).doc(key).set({ text: t, g, mime, base64: b64, at: Date.now() });
-    await db.collection(QUEUE).doc(key).delete().catch(() => {
+    const db2 = firebaseDb(), key = voiceKey(t, g);
+    await db2.collection(AUDIO).doc(key).set({ text: t, g, mime, base64: b64, at: Date.now() });
+    await db2.collection(QUEUE).doc(key).delete().catch(() => {
     });
     res.json({ success: true });
   } catch {
@@ -100720,9 +102169,9 @@ async function voiceUpload(req, res) {
 }
 async function voiceCreditGet(_req, res) {
   try {
-    const doc4 = await firebaseDb().collection("server_settings").doc("voice-credit").get();
+    const doc5 = await firebaseDb().collection("server_settings").doc("voice-credit").get();
     res.setHeader("Cache-Control", "public, max-age=600");
-    res.json({ credits: doc4.data()?.credits || [] });
+    res.json({ credits: doc5.data()?.credits || [] });
   } catch {
     res.json({ credits: [] });
   }
@@ -100769,243 +102218,15 @@ Gi\xE1o vi\xEAn:`;
 
 // src/server/shadowing.ts
 var import_youtube_transcript = require("youtube-transcript");
+init_llm();
 var import_kuroshiro_analyzer_kuromoji = __toESM(require("kuroshiro-analyzer-kuromoji"), 1);
 var import_node_module = require("node:module");
 var import_node_path3 = __toESM(require("node:path"), 1);
 init_data();
-
-// src/data/kanjiDictionary.ts
-var KANJI_DICTIONARY = {
-  // === N5 KANJI (BASIC & COMMON) ===
-  "\u4E00": { kanji: "\u4E00", han_viet: "NH\u1EA4T", onyomi: "\u30A4\u30C1, \u30A4\u30C4", kunyomi: "\u3072\u3068, \u3072\u3068.\u3064", meaning: "M\u1ED9t, s\u1ED1 m\u1ED9t", radical: "\u4E00 (Nh\u1EA5t)", strokes: 1, level: "N5", mnemonic: "M\u1ED9t n\xE9t ngang \u0111\u01A1n gi\u1EA3n bi\u1EC3u th\u1ECB con s\u1ED1 1." },
-  "\u4E8C": { kanji: "\u4E8C", han_viet: "NH\u1ECA", onyomi: "\u30CB, \u30B8", kunyomi: "\u3075\u305F, \u3075\u305F.\u3064", meaning: "Hai, s\u1ED1 hai", radical: "\u4E8C (Nh\u1ECB)", strokes: 2, level: "N5", mnemonic: "Hai n\xE9t ngang song song bi\u1EC3u th\u1ECB con s\u1ED1 2." },
-  "\u4E09": { kanji: "\u4E09", han_viet: "TAM", onyomi: "\u30B5\u30F3, \u30BE\u30A6", kunyomi: "\u307F, \u307F.\u3064, \u307F\u3063.\u3064", meaning: "Ba, s\u1ED1 ba", radical: "\u4E00 (Nh\u1EA5t)", strokes: 3, level: "N5", mnemonic: "Ba n\xE9t ngang x\u1EBFp t\u1EA7ng bi\u1EC3u th\u1ECB con s\u1ED1 3." },
-  "\u56DB": { kanji: "\u56DB", han_viet: "T\u1EE8", onyomi: "\u30B7", kunyomi: "\u3088, \u3088.\u3064, \u3088\u3063.\u3064, \u3088\u3093", meaning: "B\u1ED1n, s\u1ED1 b\u1ED1n", radical: "\u56D7 (Vi)", strokes: 5, level: "N5", mnemonic: "H\xECnh \xF4 c\u1EEDa s\u1ED5 m\u1EDF ra c\xF3 4 g\xF3c nh\xECn." },
-  "\u4E94": { kanji: "\u4E94", han_viet: "NG\u0168", onyomi: "\u30B4", kunyomi: "\u3044\u3064, \u3044\u3064.\u3064", meaning: "N\u0103m, s\u1ED1 n\u0103m", radical: "\u4E8C (Nh\u1ECB)", strokes: 4, level: "N5", mnemonic: "H\xECnh 5 ng\xF3n tay \u0111an xen v\xE0o nhau." },
-  "\u516D": { kanji: "\u516D", han_viet: "L\u1EE4C", onyomi: "\u30ED\u30AF, \u30EA\u30AF", kunyomi: "\u3080, \u3080.\u3064, \u3080\u3063.\u3064, \u3080\u3044", meaning: "S\xE1u, s\u1ED1 s\xE1u", radical: "\u516B (B\xE1t)", strokes: 4, level: "N5", mnemonic: "H\xECnh ng\u01B0\u1EDDi dang tay v\xE0 ch\xE2n l\xE0m t\u01B0 th\u1EBF s\u1ED1 6." },
-  "\u4E03": { kanji: "\u4E03", han_viet: "TH\u1EA4T", onyomi: "\u30B7\u30C1", kunyomi: "\u306A\u306A, \u306A\u306A.\u3064, \u306A\u306E", meaning: "B\u1EA3y, s\u1ED1 b\u1EA3y", radical: "\u4E00 (Nh\u1EA5t)", strokes: 2, level: "N5", mnemonic: "M\u1ED9t n\xE9t c\u1EAFt ngang s\u1ED1 7 l\u1ED9n ng\u01B0\u1EE3c." },
-  "\u516B": { kanji: "\u516B", han_viet: "B\xC1T", onyomi: "\u30CF\u30C1", kunyomi: "\u3084, \u3084.\u3064, \u3084\u3063.\u3064, \u3088\u3046", meaning: "T\xE1m, s\u1ED1 t\xE1m", radical: "\u516B (B\xE1t)", strokes: 2, level: "N5", mnemonic: "H\xECnh d\xE1ng m\u1EDF r\u1ED9ng ra hai b\xEAn t\u1EF1a nh\u01B0 ng\u1ECDn n\xFAi Ph\xFA S\u0129." },
-  "\u4E5D": { kanji: "\u4E5D", han_viet: "C\u1EECU", onyomi: "\u30AD\u30E5\u30A6, \u30AF", kunyomi: "\u3053\u3053\u306E, \u3053\u3053\u306E.\u3064", meaning: "Ch\xEDn, s\u1ED1 ch\xEDn", radical: "\u4E59 (\u1EA4t)", strokes: 2, level: "N5", mnemonic: "C\xE1nh tay g\u1EADp cong t\u1EA1o th\u1EBF bi\u1EC3u th\u1ECB s\u1ED1 9." },
-  "\u5341": { kanji: "\u5341", han_viet: "TH\u1EACP", onyomi: "\u30B8\u30E5\u30A6, \u30B8\u30C3", kunyomi: "\u3068\u304A, \u3068", meaning: "M\u01B0\u1EDDi, s\u1ED1 m\u01B0\u1EDDi", radical: "\u5341 (Th\u1EADp)", strokes: 2, level: "N5", mnemonic: "D\u1EA5u ch\u1EEF th\u1EADp tr\u1ECDn v\u1EB9n bi\u1EC3u th\u1ECB con s\u1ED1 10 th\u1EADp to\xE0n th\u1EADp m\u1EF9." },
-  "\u767E": { kanji: "\u767E", han_viet: "B\xC1CH", onyomi: "\u30D2\u30E3\u30AF, \u30D3\u30E3\u30AF", kunyomi: "\u3082\u3082", meaning: "Tr\u0103m, s\u1ED1 100", radical: "\u767D (B\u1EA1ch)", strokes: 6, level: "N5", mnemonic: "Th\xEAm m\u1ED9t n\xE9t tr\xEAn ch\u1EEF B\u1EA1ch (tr\u1EAFng) t\u1EA1o th\xE0nh B\xE1ch (tr\u0103m)." },
-  "\u5343": { kanji: "\u5343", han_viet: "THI\xCAN", onyomi: "\u30BB\u30F3", kunyomi: "\u3061", meaning: "Ngh\xECn, s\u1ED1 1000", radical: "\u5341 (Th\u1EADp)", strokes: 3, level: "N5", mnemonic: "Ch\u1EEF Th\u1EADp th\xEAm n\xE9t ph\u1EA9y tr\xEAn \u0111\u1EA7u l\xE0 Thi\xEAn (ngh\xECn)." },
-  "\u4E07": { kanji: "\u4E07", han_viet: "V\u1EA0N", onyomi: "\u30DE\u30F3, \u30D0\u30F3", kunyomi: "\u3088\u308D\u305A", meaning: "V\u1EA1n, 10.000", radical: "\u4E00 (Nh\u1EA5t)", strokes: 3, level: "N5", mnemonic: "Con s\u1ED1 10 ngh\xECn v\u1EDBi m\u1ED9t n\xE9t g\u1EADp uy\u1EC3n chuy\u1EC3n." },
-  "\u5186": { kanji: "\u5186", han_viet: "Y\xCAN", onyomi: "\u30A8\u30F3", kunyomi: "\u307E\u308B.\u3044", meaning: "\u0110\u1ED3ng Y\xEAn, h\xECnh tr\xF2n", radical: "\u5182 (Quynh)", strokes: 4, level: "N5", mnemonic: "H\xECnh \u0111\u1ED3ng ti\u1EC1n xu kim lo\u1EA1i tr\xF2n tr\u1ECBa." },
-  "\u65E5": { kanji: "\u65E5", han_viet: "NH\u1EACT", onyomi: "\u30CB\u30C1, \u30B8\u30C4", kunyomi: "\u3072, -\u3073, -\u304B", meaning: "Ng\xE0y, m\u1EB7t tr\u1EDDi, Nh\u1EADt B\u1EA3n", radical: "\u65E5 (Nh\u1EADt)", strokes: 4, level: "N5", mnemonic: "H\xECnh \u1EA3nh v\u1EA7ng m\u1EB7t tr\u1EDDi chi\u1EBFu s\xE1ng gi\u1EEFa b\u1EA7u tr\u1EDDi." },
-  "\u6708": { kanji: "\u6708", han_viet: "NGUY\u1EC6T", onyomi: "\u30B2\u30C4, \u30AC\u30C4", kunyomi: "\u3064\u304D", meaning: "Th\xE1ng, m\u1EB7t tr\u0103ng", radical: "\u6708 (Nguy\u1EC7t)", strokes: 4, level: "N5", mnemonic: "V\u1EA7ng tr\u0103ng khuy\u1EBFt b\xEAn c\u1EA1nh nh\u1EEFng \u0111\xE1m m\xE2y tr\xF4i." },
-  "\u706B": { kanji: "\u706B", han_viet: "H\u1ECEA", onyomi: "\u30AB", kunyomi: "\u3072, -\u3073, \u307B-", meaning: "L\u1EEDa, h\u1ECFa", radical: "\u706B (H\u1ECFa)", strokes: 4, level: "N5", mnemonic: "Ng\u1ECDn l\u1EEDa \u0111ang b\xF9ng ch\xE1y v\u1EDBi nh\u1EEFng tia t\xE0n l\u1EEDa b\u1ED1c l\xEAn." },
-  "\u6C34": { kanji: "\u6C34", han_viet: "TH\u1EE6Y", onyomi: "\u30B9\u30A4", kunyomi: "\u307F\u305A, \u307F\u305A-", meaning: "N\u01B0\u1EDBc, ch\u1EA5t l\u1ECFng", radical: "\u6C34 (Th\u1EE7y)", strokes: 4, level: "N5", mnemonic: "D\xF2ng n\u01B0\u1EDBc u\u1ED1n l\u01B0\u1EE3n ch\u1EA3y qua c\xE1c khe \u0111\xE1." },
-  "\u6728": { kanji: "\u6728", han_viet: "M\u1ED8C", onyomi: "\u30DC\u30AF, \u30E2\u30AF", kunyomi: "\u304D, \u3053-", meaning: "C\xE2y c\u1ED1i, g\u1ED7", radical: "\u6728 (M\u1ED9c)", strokes: 4, level: "N5", mnemonic: "Th\xE2n c\xE2y th\u1EB3ng \u0111\u1EE9ng v\u01B0\u01A1n c\xE0nh v\xE0 c\u1EAFm r\u1EC5 v\xE0o l\xF2ng \u0111\u1EA5t." },
-  "\u91D1": { kanji: "\u91D1", han_viet: "KIM", onyomi: "\u30AD\u30F3, \u30B3\u30F3", kunyomi: "\u304B\u306D, \u304B\u306A-", meaning: "V\xE0ng, ti\u1EC1n b\u1EA1c, kim lo\u1EA1i", radical: "\u91D1 (Kim)", strokes: 8, level: "N5", mnemonic: "M\u1ECF v\xE0ng ch\xF4n d\u01B0\u1EDBi l\xF2ng \u0111\u1EA5t t\u1ECFa \xE1nh s\xE1ng l\u1EA5p l\xE1nh." },
-  "\u571F": { kanji: "\u571F", han_viet: "TH\u1ED4", onyomi: "\u30C9, \u30C8", kunyomi: "\u3064\u3061", meaning: "\u0110\u1EA5t, th\u1ED5 nh\u01B0\u1EE1ng", radical: "\u571F (Th\u1ED5)", strokes: 3, level: "N5", mnemonic: "Ch\u1ED3i non nh\xFA l\xEAn t\u1EEB \u1EE5 \u0111\u1EA5t m\xE0u m\u1EE1." },
-  "\u5C71": { kanji: "\u5C71", han_viet: "S\u01A0N", onyomi: "\u30B5\u30F3, \u30BB\u30F3", kunyomi: "\u3084\u307E", meaning: "N\xFAi non", radical: "\u5C71 (S\u01A1n)", strokes: 3, level: "N5", mnemonic: "Ba ng\u1ECDn n\xFAi nh\u1EA5p nh\xF4 \u0111\u1EE9ng s\u1EEBng s\u1EEFng." },
-  "\u5DDD": { kanji: "\u5DDD", han_viet: "XUY\xCAN", onyomi: "\u30BB\u30F3", kunyomi: "\u304B\u308F", meaning: "S\xF4ng su\u1ED1i", radical: "\u5DDB (Xuy\xEAn)", strokes: 3, level: "N5", mnemonic: "Ba d\xF2ng n\u01B0\u1EDBc ch\u1EA3y song song tr\xEAn con s\xF4ng." },
-  "\u7530": { kanji: "\u7530", han_viet: "\u0110I\u1EC0N", onyomi: "\u30C7\u30F3", kunyomi: "\u305F", meaning: "Ru\u1ED9ng l\xFAa", radical: "\u7530 (\u0110i\u1EC1n)", strokes: 5, level: "N5", mnemonic: "M\u1EA3nh ru\u1ED9ng \u0111\u01B0\u1EE3c chia th\xE0nh 4 \xF4 b\u1EDD bao quanh." },
-  "\u4EBA": { kanji: "\u4EBA", han_viet: "NH\xC2N", onyomi: "\u30B8\u30F3, \u30CB\u30F3", kunyomi: "\u3072\u3068, -\u308A, -\u3068", meaning: "Ng\u01B0\u1EDDi, con ng\u01B0\u1EDDi", radical: "\u4EBA (Nh\xE2n)", strokes: 2, level: "N5", mnemonic: "H\xECnh ng\u01B0\u1EDDi \u0111ang nghi\xEAng m\xECnh b\u01B0\u1EDBc \u0111i ho\u1EB7c t\u1EF1a v\xE0o nhau." },
-  "\u53E3": { kanji: "\u53E3", han_viet: "KH\u1EA8U", onyomi: "\u30B3\u30A6, \u30AF", kunyomi: "\u304F\u3061", meaning: "Mi\u1EC7ng, c\u1EEDa m\u1EDF", radical: "\u53E3 (Kh\u1EA9u)", strokes: 3, level: "N5", mnemonic: "H\xECnh chi\u1EBFc mi\u1EC7ng \u0111ang h\xE1 m\u1EDF n\xF3i c\u01B0\u1EDDi." },
-  "\u76EE": { kanji: "\u76EE", han_viet: "M\u1EE4C", onyomi: "\u30E2\u30AF, \u30DC\u30AF", kunyomi: "\u3081, -\u3081, \u307E-", meaning: "M\u1EAFt, m\u1EE5c l\u1EE5c", radical: "\u76EE (M\u1EE5c)", strokes: 5, level: "N5", mnemonic: "H\xECnh con m\u1EAFt v\u1EDBi con ng\u01B0\u01A1i b\xEAn trong." },
-  "\u8033": { kanji: "\u8033", han_viet: "NH\u0128", onyomi: "\u30B8", kunyomi: "\u307F\u307F", meaning: "Tai, th\xEDnh gi\xE1c", radical: "\u8033 (Nh\u0129)", strokes: 6, level: "N5", mnemonic: "H\xECnh v\xE0nh tai d\xF9ng \u0111\u1EC3 l\u1EAFng nghe \xE2m thanh." },
-  "\u624B": { kanji: "\u624B", han_viet: "TH\u1EE6", onyomi: "\u30B7\u30E5, \u30BA", kunyomi: "\u3066, \u3066-, -\u3066, \u305F-", meaning: "C\xE1i tay", radical: "\u624B (Th\u1EE7)", components: "\u4E09 \u4E85", strokes: 4, level: "N5", phoneticRule: '\xC2m "TH\u1EE6" chuy\u1EC3n th\xE0nh \xE2m On "\u30B7\u30E5" (nh\u01B0 \u624B\u8853: \u30B7\u30E5\u30B8\u30E5\u30C4, \u6B4C\u624B: \u30AB\u30B7\u30E5)', mnemonic: "3 (\u4E09) th\u1EC3 hi\u1EC7n quy\u1EBFt (\u4E85) t\xE2m b\u1EB1ng tay (\u624B)" },
-  "\u8DB3": { kanji: "\u8DB3", han_viet: "T\xDAC", onyomi: "\u30BD\u30AF", kunyomi: "\u3042\u3057, \u305F.\u308A\u308B, \u305F.\u3059", meaning: "Ch\xE2n, \u0111\u1EA7y \u0111\u1EE7", radical: "\u8DB3 (T\xFAc)", strokes: 7, level: "N5", mnemonic: "C\xE1i ch\xE2n \u0111ang b\u01B0\u1EDBc \u0111i v\u1EEFng v\xE0ng." },
-  "\u529B": { kanji: "\u529B", han_viet: "L\u1EF0C", onyomi: "\u30EA\u30E7\u30AF, \u30EA\u30AD", kunyomi: "\u3061\u304B\u3089", meaning: "S\u1EE9c l\u1EF1c, s\u1EE9c m\u1EA1nh", radical: "\u529B (L\u1EF1c)", strokes: 2, level: "N5", mnemonic: "H\xECnh b\u1EAFp tay cu\u1ED3n cu\u1ED9n bi\u1EC3u th\u1ECB s\u1EE9c m\u1EA1nh." },
-  "\u5927": { kanji: "\u5927", han_viet: "\u0110\u1EA0I", onyomi: "\u30C0\u30A4, \u30BF\u30A4", kunyomi: "\u304A\u304A-, \u304A\u304A.\u304D\u3044, \u304A\u304A.\u3044\u306B", meaning: "L\u1EDBn, to l\u1EDBn", radical: "\u5927 (\u0110\u1EA1i)", strokes: 3, level: "N5", mnemonic: "Ng\u01B0\u1EDDi dang r\u1ED9ng hai tay v\xE0 hai ch\xE2n h\u1EBFt c\u1EE1." },
-  "\u5C0F": { kanji: "\u5C0F", han_viet: "TI\u1EC2U", onyomi: "\u30B7\u30E7\u30A6", kunyomi: "\u3061\u3044.\u3055\u3044, \u3053-, \u304A-", meaning: "Nh\u1ECF, b\xE9 nh\u1ECF", radical: "\u5C0F (Ti\u1EC3u)", strokes: 3, level: "N5", mnemonic: "V\u1EADt th\u1EC3 nh\u1ECF b\u1ECB chia nh\u1ECF ra c\xE1c ph\xEDa." },
-  "\u4E2D": { kanji: "\u4E2D", han_viet: "TRUNG", onyomi: "\u30C1\u30E5\u30A6", kunyomi: "\u306A\u304B", meaning: "\u1EDE gi\u1EEFa, trung t\xE2m, trong", radical: "\u4E28 (C\xF4n)", strokes: 4, level: "N5", mnemonic: "M\u1ED9t \u0111\u01B0\u1EDDng t\xEAn xuy\xEAn th\u1EB3ng ch\xEDnh gi\u1EEFa t\u1EA5m bia." },
-  "\u9577": { kanji: "\u9577", han_viet: "TR\u01AF\u1EDCNG, TR\u01AF\u1EDENG", onyomi: "\u30C1\u30E7\u30A6", kunyomi: "\u306A\u304C.\u3044, \u304A\u3055", meaning: "D\xE0i, ng\u01B0\u1EDDi \u0111\u1EE9ng \u0111\u1EA7u", radical: "\u9577 (Tr\u01B0\u1EDDng)", strokes: 8, level: "N5", mnemonic: "C\u1EE5 gi\xE0 t\xF3c d\xE0i l\xE0 ng\u01B0\u1EDDi tr\u01B0\u1EDFng b\u1ED1i \u0111\u1EE9ng \u0111\u1EA7u." },
-  "\u9AD8": { kanji: "\u9AD8", han_viet: "CAO", onyomi: "\u30B3\u30A6", kunyomi: "\u305F\u304B.\u3044, \u305F\u304B, \u305F\u304B.\u307E\u308B", meaning: "Cao, \u0111\u1EAFt \u0111\u1ECF", radical: "\u9AD8 (Cao)", strokes: 10, level: "N5", mnemonic: "T\xF2a l\xE2u \u0111\xE0i nhi\u1EC1u t\u1EA7ng cao ch\u1ECDc tr\u1EDDi." },
-  "\u5B89": { kanji: "\u5B89", han_viet: "AN", onyomi: "\u30A2\u30F3", kunyomi: "\u3084\u3059.\u3044, \u3084\u3059.\u307E\u308B, \u3084\u3059", meaning: "An to\xE0n, b\xECnh an, r\u1EBB", radical: "\u5973 (N\u1EEF)", strokes: 6, level: "N5", mnemonic: "Ng\u01B0\u1EDDi ph\u1EE5 n\u1EEF (\u5973) \u1EDF d\u01B0\u1EDBi m\xE1i nh\xE0 (\u5B80) th\xEC lu\xF4n an t\xE2m, an to\xE0n." },
-  "\u65B0": { kanji: "\u65B0", han_viet: "T\xC2N", onyomi: "\u30B7\u30F3", kunyomi: "\u3042\u305F\u3089.\u3057\u3044, \u3042\u3089.\u305F, \u306B\u3044-", meaning: "M\u1EDBi m\u1EBB, t\u01B0\u01A1i m\u1EDBi", radical: "\u65A4 (C\xE2n)", strokes: 13, level: "N5", mnemonic: "D\xF9ng r\xECu (\u65A4) ch\u1EB7t c\xE2y (\u6728) \u0111\u1EC3 d\u1EF1ng nh\xE0 m\u1EDBi." },
-  "\u53E4": { kanji: "\u53E4", han_viet: "C\u1ED4", onyomi: "\u30B3", kunyomi: "\u3075\u308B.\u3044, \u3075\u308B-", meaning: "C\u1ED5 k\xEDnh, c\u0169 k\u1EF9", radical: "\u53E3 (Kh\u1EA9u)", strokes: 5, level: "N5", mnemonic: "C\xE2u chuy\u1EC7n truy\u1EC1n qua 10 (\u5341) c\xE1i mi\u1EC7ng (\u53E3) tr\u1EDF th\xE0nh chuy\u1EC7n c\u1ED5 x\u01B0a." },
-  "\u767D": { kanji: "\u767D", han_viet: "B\u1EA0CH", onyomi: "\u30CF\u30AF, \u30D3\u30E3\u30AF", kunyomi: "\u3057\u308D, \u3057\u308D.\u3044, \u3057\u3089-", meaning: "M\xE0u tr\u1EAFng, trong s\u1EA1ch", radical: "\u767D (B\u1EA1ch)", strokes: 5, level: "N5", mnemonic: "\xC1nh n\u1EAFng m\u1EB7t tr\u1EDDi ch\xF3i r\u1ECDi t\u1ECFa ra \xE1nh s\xE1ng tr\u1EAFng tinh khi\u1EBFt." },
-  "\u9ED2": { kanji: "\u9ED2", han_viet: "H\u1EAEC", onyomi: "\u30B3\u30AF", kunyomi: "\u304F\u308D, \u304F\u308D.\u305A\u3080, \u304F\u308D.\u3044", meaning: "M\xE0u \u0111en, b\xF3ng t\u1ED1i", radical: "\u9ED2 (H\u1EAFc)", strokes: 11, level: "N5", mnemonic: "\u0110\u1ED1t \u0111\u1EA5t b\u1EB1ng l\u1EEDa (\u706C) t\u1EA1o ra kh\xF3i b\u1EE5i m\xE0u \u0111en mu\u1ED9i." },
-  "\u8D64": { kanji: "\u8D64", han_viet: "X\xCDCH", onyomi: "\u30BB\u30AD, \u30B7\u30E3\u30AF", kunyomi: "\u3042\u304B, \u3042\u304B.\u3044, \u3042\u304B.\u3089\u3080", meaning: "M\xE0u \u0111\u1ECF", radical: "\u8D64 (X\xEDch)", strokes: 7, level: "N5", mnemonic: "\u0110\u1EA5t (\u571F) nung qua ng\u1ECDn l\u1EEDa (\u706C) bi\u1EBFn th\xE0nh m\xE0u \u0111\u1ECF r\u1EF1c." },
-  "\u9752": { kanji: "\u9752", han_viet: "THANH", onyomi: "\u30BB\u30A4, \u30B7\u30E7\u30A6", kunyomi: "\u3042\u304A, \u3042\u304A.\u3044", meaning: "M\xE0u xanh da tr\u1EDDi, thanh xu\xE2n", radical: "\u9752 (Thanh)", strokes: 8, level: "N5", mnemonic: "C\u1ECF c\xE2y xanh t\u01B0\u01A1i soi b\xF3ng b\xEAn gi\u1EBFng n\u01B0\u1EDBc trong v\u1EAFt." },
-  "\u4E0A": { kanji: "\u4E0A", han_viet: "TH\u01AF\u1EE2NG", onyomi: "\u30B8\u30E7\u30A6, \u30B7\u30E7\u30A6", kunyomi: "\u3046\u3048, \u3042.\u304C\u308B, \u3042.\u3052\u308B, \u306E\u307C.\u308B", meaning: "Tr\xEAn, b\xEAn tr\xEAn, l\xEAn", radical: "\u4E00 (Nh\u1EA5t)", strokes: 3, level: "N5", mnemonic: "N\xE9t ch\u1EA5m ch\u1EC9 \u0111i\u1EC3m n\u1EB1m \u1EDF ph\xEDa tr\xEAn \u0111\u01B0\u1EDDng k\u1EBB ngang." },
-  "\u4E0B": { kanji: "\u4E0B", han_viet: "H\u1EA0", onyomi: "\u30AB, \u30B2", kunyomi: "\u3057\u305F, \u3055.\u304C\u308B, \u3055.\u3052\u308B, \u304F\u3060.\u308B", meaning: "D\u01B0\u1EDBi, b\xEAn d\u01B0\u1EDBi, xu\u1ED1ng", radical: "\u4E00 (Nh\u1EA5t)", strokes: 3, level: "N5", mnemonic: "N\xE9t ch\u1EC9 \u0111i\u1EC3m n\u1EB1m \u1EDF ph\xEDa b\xEAn d\u01B0\u1EDBi \u0111\u01B0\u1EDDng ch\xE2n tr\u1EDDi." },
-  "\u5DE6": { kanji: "\u5DE6", han_viet: "T\u1EA2", onyomi: "\u30B5", kunyomi: "\u3072\u3060\u308A", meaning: "B\xEAn tr\xE1i", radical: "\u5DE5 (C\xF4ng)", strokes: 5, level: "N5", mnemonic: "B\xE0n tay tr\xE1i c\u1EA7m th\u01B0\u1EDBc \u0111o l\xE0m c\xF4ng vi\u1EC7c (\u5DE5)." },
-  "\u53F3": { kanji: "\u53F3", han_viet: "H\u1EEEU", onyomi: "\u30A6, \u30E6\u30A6", kunyomi: "\u307F\u304E", meaning: "B\xEAn ph\u1EA3i", radical: "\u53E3 (Kh\u1EA9u)", strokes: 5, level: "N5", mnemonic: "B\xE0n tay ph\u1EA3i \u0111\u01B0a th\u1EE9c \u0103n v\xE0o mi\u1EC7ng (\u53E3)." },
-  "\u524D": { kanji: "\u524D", han_viet: "TI\u1EC0N", onyomi: "\u30BC\u30F3", kunyomi: "\u307E\u3048", meaning: "Tr\u01B0\u1EDBc, ph\xEDa tr\u01B0\u1EDBc", radical: "\u5200 (\u0110ao)", strokes: 9, level: "N5", mnemonic: "C\u1EAFt c\u1ECF b\u1EB1ng dao \u0111\u1EC3 ti\u1EBFn v\u1EC1 ph\xEDa tr\u01B0\u1EDBc." },
-  "\u5F8C": { kanji: "\u5F8C", han_viet: "H\u1EACU", onyomi: "\u30B4, \u30B3\u30A6", kunyomi: "\u306E\u3061, \u3046\u3057.\u308D, \u3042\u3068, \u304A\u304F.\u308C\u308B", meaning: "Sau, ph\xEDa sau, mu\u1ED9n", radical: "\u5F73 (X\xEDch)", strokes: 9, level: "N5", mnemonic: "B\u01B0\u1EDBc ch\xE2n ch\u1EADm r\xE3i \u0111i theo ph\xEDa sau." },
-  "\u5916": { kanji: "\u5916", han_viet: "NGO\u1EA0I", onyomi: "\u30AC\u30A4, \u30B2", kunyomi: "\u305D\u3068, \u307B\u304B, \u306F\u305A.\u3059, \u306F\u305A.\u308C\u308B", meaning: "Ngo\xE0i, b\xEAn ngo\xE0i, n\u01B0\u1EDBc ngo\xE0i", radical: "\u5915 (T\u1ECBch)", strokes: 5, level: "N5", mnemonic: "Bu\u1ED5i chi\u1EC1u t\u1ED1i (\u5915) b\xF3i qu\u1EBB b\u1EB1ng dao (\u535C) \u1EDF b\xEAn ngo\xE0i tr\u1EDDi." },
-  "\u5317": { kanji: "\u5317", han_viet: "B\u1EAEC", onyomi: "\u30DB\u30AF", kunyomi: "\u304D\u305F", meaning: "H\u01B0\u1EDBng B\u1EAFc", radical: "\u5315 (Ch\u1EE7y)", strokes: 5, level: "N5", mnemonic: "Hai ng\u01B0\u1EDDi quay l\u01B0ng l\u1EA1i nhau ch\u1ECBu c\xE1i r\xE9t ph\u01B0\u01A1ng B\u1EAFc." },
-  "\u5357": { kanji: "\u5357", han_viet: "NAM", onyomi: "\u30CA\u30F3, \u30CA", kunyomi: "\u307F\u306A\u307F", meaning: "H\u01B0\u1EDBng Nam", radical: "\u5341 (Th\u1EADp)", strokes: 9, level: "N5", mnemonic: "Ng\xF4i nh\xE0 \u0111\xF3n \xE1nh n\u1EAFng \u1EA5m \xE1p t\u1EEB ph\u01B0\u01A1ng Nam." },
-  "\u6771": { kanji: "\u6771", han_viet: "\u0110\xD4NG", onyomi: "\u30C8\u30A6", kunyomi: "\u3072\u304C\u3057", meaning: "H\u01B0\u1EDBng \u0110\xF4ng", radical: "\u6728 (M\u1ED9c)", strokes: 8, level: "N5", mnemonic: "M\u1EB7t tr\u1EDDi (\u65E5) m\u1ECDc xuy\xEAn qua t\xE1n c\xE2y (\u6728) \u1EDF h\u01B0\u1EDBng \u0110\xF4ng." },
-  "\u897F": { kanji: "\u897F", han_viet: "T\xC2Y", onyomi: "\u30BB\u30A4, \u30B5\u30A4", kunyomi: "\u306B\u3057", meaning: "H\u01B0\u1EDBng T\xE2y", radical: "\u897F (T\xE2y)", strokes: 6, level: "N5", mnemonic: "T\u1ED5 chim khi chim bay v\u1EC1 t\u1ED5 \u0111\xF3n m\u1EB7t tr\u1EDDi l\u1EB7n ph\xEDa T\xE2y." },
-  "\u7236": { kanji: "\u7236", han_viet: "PH\u1EE4", onyomi: "\u30D5", kunyomi: "\u3061\u3061, \u3068\u3046", meaning: "B\u1ED1, cha, ph\u1EE5 th\xE2n", radical: "\u7236 (Ph\u1EE5)", strokes: 4, level: "N5", mnemonic: "Ng\u01B0\u1EDDi cha c\u1EA7m c\xE2y quy\u1EC1n tr\u01B0\u1EE3ng ch\u1EC9 d\u1EA1y con c\xE1i." },
-  "\u6BCD": { kanji: "\u6BCD", han_viet: "M\u1EAAU", onyomi: "\u30DC", kunyomi: "\u306F\u306F, \u304B\u3042", meaning: "M\u1EB9, m\u1EABu th\xE2n", radical: "\u6BCB (V\xF4)", strokes: 5, level: "N5", mnemonic: "Ng\u01B0\u1EDDi m\u1EB9 \xF4m con v\xE0o l\xF2ng cho con b\xFA d\xF2ng s\u1EEFa ng\u1ECDt." },
-  "\u5B50": { kanji: "\u5B50", han_viet: "T\u1EEC", onyomi: "\u30B7, \u30B9, \u30C4", kunyomi: "\u3053, -\u3053, \u306D", meaning: "Con, tr\u1EBB nh\u1ECF", radical: "\u5B50 (T\u1EED)", strokes: 3, level: "N5", mnemonic: "Em b\xE9 s\u01A1 sinh qu\u1EA5n t\xE3 \u0111ang v\u1EABy hai tay." },
-  "\u5973": { kanji: "\u5973", han_viet: "N\u1EEE", onyomi: "\u30B8\u30E7, \u30CB\u30E7, \u30CB\u30E7\u30A6", kunyomi: "\u304A\u3093\u306A, \u3081", meaning: "N\u1EEF gi\u1EDBi, ph\u1EE5 n\u1EEF, con g\xE1i", radical: "\u5973 (N\u1EEF)", strokes: 3, level: "N5", mnemonic: "H\xECnh ng\u01B0\u1EDDi ph\u1EE5 n\u1EEF ng\u1ED3i khoanh tay th\xF9y m\u1ECB d\u1ECBu d\xE0ng." },
-  "\u7537": { kanji: "\u7537", han_viet: "NAM", onyomi: "\u30C0\u30F3, \u30CA\u30F3", kunyomi: "\u304A\u3068\u3053, \u304A", meaning: "Nam gi\u1EDBi, \u0111\xE0n \xF4ng, con trai", radical: "\u7530 (\u0110i\u1EC1n)", strokes: 7, level: "N5", mnemonic: "D\xF9ng s\u1EE9c l\u1EF1c (\u529B) c\xE0y c\u1EA5y tr\xEAn c\xE1nh \u0111\u1ED3ng (\u7530) l\xE0 ng\u01B0\u1EDDi \u0111\xE0n \xF4ng." },
-  "\u53CB": { kanji: "\u53CB", han_viet: "H\u1EEEU", onyomi: "\u30E6\u30A6", kunyomi: "\u3068\u3082", meaning: "B\u1EA1n b\xE8, b\u1EB1ng h\u1EEFu", radical: "\u53C8 (H\u1EF1u)", strokes: 4, level: "N5", mnemonic: "Hai b\xE0n tay n\u1EAFm l\u1EA5y nhau bi\u1EC3u th\u1ECB t\xECnh b\u1EA1n th\xE2n thi\u1EBFt." },
-  "\u672C": { kanji: "\u672C", han_viet: "B\u1EA2N", onyomi: "\u30DB\u30F3", kunyomi: "\u3082\u3068", meaning: "S\xE1ch, c\u1ED9i ngu\u1ED3n, g\u1ED1c r\u1EC5", radical: "\u6728 (M\u1ED9c)", strokes: 5, level: "N5", mnemonic: "G\u1EA1ch m\u1ED9t n\xE9t ngang d\u01B0\u1EDBi g\u1ED1c c\xE2y (\u6728) ch\u1EC9 c\u1ED9i ngu\u1ED3n g\u1ED1c r\u1EC5." },
-  "\u4F55": { kanji: "\u4F55", han_viet: "H\xC0", onyomi: "\u30AB", kunyomi: "\u306A\u306B, \u306A\u3093", meaning: "C\xE1i g\xEC, h\xE0 c\u1EDB", radical: "\u4EBA (Nh\xE2n)", strokes: 7, level: "N5", mnemonic: 'Ng\u01B0\u1EDDi (\u4EBB) \u0111ang g\xE1nh \u0111\u1ED3 tr\xEAn vai h\u1ECFi "G\xEC th\u1EBF?".' },
-  "\u5B66": { kanji: "\u5B66", han_viet: "H\u1ECCC", onyomi: "\u30AC\u30AF", kunyomi: "\u307E\u306A.\u3076", meaning: "H\u1ECDc t\u1EADp, tr\u01B0\u1EDDng h\u1ECDc", radical: "\u5B50 (T\u1EED)", strokes: 8, level: "N5", mnemonic: "\u0110\u1EE9a tr\u1EBB (\u5B50) \u1EDF d\u01B0\u1EDBi m\xE1i tr\u01B0\u1EDDng ti\u1EBFp thu tri th\u1EE9c." },
-  "\u6821": { kanji: "\u6821", han_viet: "HI\u1EC6U", onyomi: "\u30B3\u30A6, \u30AD\u30E7\u30A6", kunyomi: "\u304B\u305B", meaning: "Tr\u01B0\u1EDDng h\u1ECDc, ki\u1EC3m tra", radical: "\u6728 (M\u1ED9c)", strokes: 10, level: "N5", mnemonic: "Ng\xF4i nh\xE0 g\u1ED7 (\u6728) n\u01A1i m\u1ECDi ng\u01B0\u1EDDi giao l\u01B0u (\u4EA4) h\u1ECDc t\u1EADp l\xE0 tr\u01B0\u1EDDng h\u1ECDc." },
-  "\u5148": { kanji: "\u5148", han_viet: "TI\xCAN", onyomi: "\u30BB\u30F3", kunyomi: "\u3055\u304D, \u307E.\u305A", meaning: "Tr\u01B0\u1EDBc, \u0111i tr\u01B0\u1EDBc, t\u01B0\u01A1ng lai", radical: "\u513F (Nh\xE2n \u0111i)", strokes: 6, level: "N5", mnemonic: "Ng\u01B0\u1EDDi \u0111i tr\u01B0\u1EDBc d\u1EABn \u0111\u01B0\u1EDDng ch\u1EC9 l\u1ED1i cho th\u1EBF h\u1EC7 sau." },
-  "\u751F": { kanji: "\u751F", han_viet: "SINH", onyomi: "\u30BB\u30A4, \u30B7\u30E7\u30A6", kunyomi: "\u3044.\u304D\u308B, \u3046.\u307E\u308C\u308B, \u306F.\u3048\u308B, \u306A\u307E", meaning: "Sinh s\u1ED1ng, sinh ra, h\u1ECDc sinh, s\u1ED1ng (ch\u01B0a n\u1EA5u)", radical: "\u751F (Sinh)", strokes: 5, level: "N5", mnemonic: "Ch\u1ED3i c\xE2y non v\u01B0\u01A1n l\xEAn t\u1EEB l\xF2ng \u0111\u1EA5t bi\u1EC3u th\u1ECB s\u1EF1 s\u1ED1ng." },
-  "\u5E74": { kanji: "\u5E74", han_viet: "NI\xCAN", onyomi: "\u30CD\u30F3", kunyomi: "\u3068\u3057", meaning: "N\u0103m, tu\u1ED5i t\xE1c", radical: "\u5E72 (Can)", strokes: 6, level: "N5", mnemonic: "M\u1ED7i n\u0103m l\xFAa ch\xEDn m\u1ED9t l\u1EA7n g\u1EB7t h\xE1i sau m\xF9a v\u1EE5." },
-  "\u6BCE": { kanji: "\u6BCE", han_viet: "M\u1ED6I", onyomi: "\u30DE\u30A4", kunyomi: "\u3054\u3068, \u3054\u3068.\u306B", meaning: "M\u1ED7i, t\u1EEBng", radical: "\u6BCB (V\xF4)", strokes: 6, level: "N5", mnemonic: "Ng\u01B0\u1EDDi m\u1EB9 (\u6BCD) ng\xE0y n\xE0o c\u0169ng \u0111\u1ED9i n\xF3n ch\u0103m s\xF3c gia \u0111\xECnh." },
-  "\u6642": { kanji: "\u6642", han_viet: "TH\u1EDCI", onyomi: "\u30B8", kunyomi: "\u3068\u304D, -\u3069\u304D", meaning: "Th\u1EDDi gian, gi\u1EDD gi\u1EA5c, khi", radical: "\u65E5 (Nh\u1EADt)", strokes: 10, level: "N5", mnemonic: "M\u1EB7t tr\u1EDDi (\u65E5) qua m\xE1i ch\xF9a (\u5BFA) b\xE1o hi\u1EC7u t\u1EEBng th\u1EDDi kh\u1EAFc tr\xF4i qua." },
-  "\u9593": { kanji: "\u9593", han_viet: "GIAN", onyomi: "\u30AB\u30F3, \u30B1\u30F3", kunyomi: "\u3042\u3044\u3060, \u307E, \u3042\u3044", meaning: "Kho\u1EA3ng c\xE1ch, gian ph\xF2ng, gi\u1EEFa", radical: "\u9580 (M\xF4n)", strokes: 12, level: "N5", mnemonic: "\xC1nh n\u1EAFng m\u1EB7t tr\u1EDDi (\u65E5) l\u1ECDt qua khe c\u1EEDa c\u1ED5ng (\u9580)." },
-  "\u5206": { kanji: "\u5206", han_viet: "PH\xC2N", onyomi: "\u30D6\u30F3, \u30D5\u30F3, \u30D6", kunyomi: "\u308F.\u3051\u308B, \u308F.\u304B\u308C\u308B, \u308F.\u304B\u308B", meaning: "Ph\xFAt, ph\xE2n chia, hi\u1EC3u bi\u1EBFt", radical: "\u5200 (\u0110ao)", strokes: 4, level: "N5", mnemonic: "D\xF9ng con dao (\u5200) chia \u0111\xF4i (\u516B) m\u1ED9t v\u1EADt th\xE0nh nhi\u1EC1u ph\u1EA7n." },
-  "\u4ECA": { kanji: "\u4ECA", han_viet: "KIM", onyomi: "\u30B3\u30F3, \u30AD\u30F3", kunyomi: "\u3044\u307E", meaning: "Hi\u1EC7n nay, b\xE2y gi\u1EDD", radical: "\u4EBA (Nh\xE2n)", strokes: 4, level: "N5", mnemonic: "M\u1ECDi ng\u01B0\u1EDDi t\u1EE5 h\u1ECDp d\u01B0\u1EDBi m\u1ED9t m\xE1i nh\xE0 ngay l\xFAc n\xE0y (b\xE2y gi\u1EDD)." },
-  "\u4F1A": { kanji: "\u4F1A", han_viet: "H\u1ED8I", onyomi: "\u30AB\u30A4, \u30A8", kunyomi: "\u3042.\u3046, \u3042.\u308F\u305B\u308B", meaning: "G\u1EB7p g\u1EE1, h\u1ED9i h\u1ECDp, c\xF4ng ty", radical: "\u4EBA (Nh\xE2n)", strokes: 6, level: "N5", mnemonic: "Nhi\u1EC1u ng\u01B0\u1EDDi t\u1EE5 h\u1ECDp l\u1EA1i c\xF9ng b\xE0n lu\u1EADn c\xF4ng vi\u1EC7c." },
-  "\u793E": { kanji: "\u793E", han_viet: "X\xC3", onyomi: "\u30B7\u30E3", kunyomi: "\u3084\u3057\u308D", meaning: "X\xE3 h\u1ED9i, c\xF4ng ty, \u0111\u1EC1n th\u1EDD", radical: "\u793A (Th\u1ECB)", strokes: 7, level: "N5", mnemonic: "B\xE0n th\u1EDD c\xFAng th\u1EA7n \u0110\u1EA5t l\u1EADp n\xEAn b\u1EDFi c\u1ED9ng \u0111\u1ED3ng x\xE3 h\u1ED9i." },
-  "\u5E97": { kanji: "\u5E97", han_viet: "\u0110I\u1EBEM", onyomi: "\u30C6\u30F3", kunyomi: "\u307F\u305B, \u305F\u306A", meaning: "C\u1EEDa h\xE0ng, ti\u1EC7m", radical: "\u5E7F (Qu\u1EA3ng)", strokes: 8, level: "N5", mnemonic: "C\u1EEDa h\xE0ng d\u01B0\u1EDBi m\xE1i hi\xEAn tr\u01B0ng b\xE0y nhi\u1EC1u \u0111\u1ED3 \u0111\u1EA1c." },
-  "\u99C5": { kanji: "\u99C5", han_viet: "D\u1ECACH", onyomi: "\u30A8\u30AD", kunyomi: "\u3046\u307E\u3084", meaning: "Nh\xE0 ga xe l\u1EEDa", radical: "\u99AC (M\xE3)", strokes: 14, level: "N5", mnemonic: "Tr\u1EA1m d\u1EEBng ch\xE2n n\u01A1i ng\u1EF1a (\u99AC) ng\xE0y x\u01B0a \u0111\u1ED5i tr\u1EA1m." },
-  "\u56FD": { kanji: "\u56FD", han_viet: "QU\u1ED0C", onyomi: "\u30B3\u30AF", kunyomi: "\u304F\u306B", meaning: "\u0110\u1EA5t n\u01B0\u1EDBc, qu\u1ED1c gia", radical: "\u56D7 (Vi)", strokes: 8, level: "N5", mnemonic: "Bi\xEAn gi\u1EDBi (\u56D7) bao b\u1ECDc vi\xEAn ng\u1ECDc qu\xFD (\u7389) b\u1EA3o v\u1EC7 \u0111\u1EA5t n\u01B0\u1EDBc." },
-  "\u8A9E": { kanji: "\u8A9E", han_viet: "NG\u1EEE", onyomi: "\u30B4", kunyomi: "\u304B\u305F.\u308B, \u304B\u305F.\u3089\u3046", meaning: "Ng\xF4n ng\u1EEF, l\u1EDDi n\xF3i", radical: "\u8A00 (Ng\xF4n)", strokes: 14, level: "N5", mnemonic: "L\u1EDDi n\xF3i (\u8A00) c\u1EE7a n\u0103m (\u4E94) c\xE1i mi\u1EC7ng (\u53E3) l\xE0 ng\xF4n ng\u1EEF." },
-  "\u8A71": { kanji: "\u8A71", han_viet: "THO\u1EA0I", onyomi: "\u30EF", kunyomi: "\u306F\u306A.\u3059, \u306F\u306A\u3057", meaning: "N\xF3i chuy\u1EC7n, \u0111\xE0m tho\u1EA1i, c\xE2u chuy\u1EC7n", radical: "\u8A00 (Ng\xF4n)", strokes: 13, level: "N5", mnemonic: "D\xF9ng l\u1EDDi n\xF3i (\u8A00) v\xE0 l\u01B0\u1EE1i (\u820C) \u0111\u1EC3 tr\xF2 chuy\u1EC7n." },
-  "\u805E": { kanji: "\u805E", han_viet: "V\u0102N, V\u1EA4N", onyomi: "\u30D6\u30F3, \u30E2\u30F3", kunyomi: "\u304D.\u304F, \u304D.\u3053\u3048\u308B", meaning: "Nghe, h\u1ECFi th\u0103m, nghe th\u1EA5y", radical: "\u8033 (Nh\u0129)", strokes: 14, level: "N5", mnemonic: "Gh\xE9p tai (\u8033) v\xE0o c\xE1nh c\u1ED5ng (\u9580) \u0111\u1EC3 l\u1EAFng nghe tin t\u1EE9c." },
-  "\u8AAD": { kanji: "\u8AAD", han_viet: "\u0110\u1ED8C", onyomi: "\u30C9\u30AF, \u30C8\u30AF, \u30C8\u30A6", kunyomi: "\u3088.\u3080", meaning: "\u0110\u1ECDc s\xE1ch, \u0111\u1ECDc", radical: "\u8A00 (Ng\xF4n)", strokes: 14, level: "N5", mnemonic: "D\xF9ng l\u1EDDi n\xF3i (\u8A00) \u0111\u1ECDc to cu\u1ED1n s\xE1ch b\xE1n ra (\u58F2)." },
-  "\u66F8": { kanji: "\u66F8", han_viet: "TH\u01AF", onyomi: "\u30B7\u30E7", kunyomi: "\u304B.\u304F, -\u304C.\u304D", meaning: "Vi\u1EBFt, cu\u1ED1n s\xE1ch, th\u01B0 t\u1EEB", radical: "\u66F0 (Vi\u1EBFt)", strokes: 10, level: "N5", mnemonic: "Tay c\u1EA7m b\xFAt l\xF4ng vi\u1EBFt ch\u1EEF l\xEAn trang gi\u1EA5y tr\u1EAFng." },
-  "\u898B": { kanji: "\u898B", han_viet: "KI\u1EBEN", onyomi: "\u30B1\u30F3", kunyomi: "\u307F.\u308B, \u307F.\u3048\u308B, \u307F.\u305B\u308B", meaning: "Nh\xECn, xem, th\u1EA5y", radical: "\u898B (Ki\u1EBFn)", strokes: 7, level: "N5", mnemonic: "Con m\u1EAFt (\u76EE) g\u1EAFn tr\xEAn \u0111\xF4i ch\xE2n (\u513F) \u0111i quan s\xE1t m\u1ECDi v\u1EADt." },
-  "\u884C": { kanji: "\u884C", han_viet: "H\xC0NH, H\xC0NG", onyomi: "\u30B3\u30A6, \u30AE\u30E7\u30A6, \u30A2\u30F3", kunyomi: "\u3044.\u304F, \u3086.\u304F, \u304A\u3053\u306A.\u3046", meaning: "\u0110i, ti\u1EBFn h\xE0nh, th\u1EF1c h\xE0nh", radical: "\u884C (H\xE0nh)", strokes: 6, level: "N5", mnemonic: "H\xECnh ng\xE3 t\u01B0 \u0111\u01B0\u1EDDng ph\u1ED1 n\u01A1i d\xF2ng ng\u01B0\u1EDDi v\xE0 xe c\u1ED9 \u0111i l\u1EA1i." },
-  "\u6765": { kanji: "\u6765", han_viet: "LAI", onyomi: "\u30E9\u30A4, \u30BF\u30A4", kunyomi: "\u304F.\u308B, \u304D\u305F.\u308B, \u304D.\u305F\u308B", meaning: "\u0110\u1EBFn, t\u1EDBi, t\u01B0\u01A1ng lai", radical: "\u6728 (M\u1ED9c)", strokes: 7, level: "N5", mnemonic: "C\xE2y l\xFAa tr\u0129u b\xF4ng mang t\u01B0\u01A1ng lai \u1EA5m no \u0111\u1EBFn." },
-  "\u5E30": { kanji: "\u5E30", han_viet: "QUY", onyomi: "\u30AD", kunyomi: "\u304B\u3048.\u308B, \u304B\u3048.\u3059", meaning: "Tr\u1EDF v\u1EC1, v\u1EC1 nh\xE0", radical: "\u5DFE (C\xE2n)", strokes: 10, level: "N5", mnemonic: "C\u1EA7m ch\u1ED5i qu\xE9t d\u1ECDn \u0111\xF3n ng\u01B0\u1EDDi \u0111i xa tr\u1EDF v\u1EC1 nh\xE0." },
-  "\u98DF": { kanji: "\u98DF", han_viet: "TH\u1EF0C", onyomi: "\u30B7\u30E7\u30AF, \u30B8\u30AD", kunyomi: "\u305F.\u3079\u308B, \u304F.\u3046, \u304F.\u3089\u3046", meaning: "\u0102n u\u1ED1ng, m\xF3n \u0103n", radical: "\u98DF (Th\u1EF1c)", strokes: 9, level: "N5", mnemonic: "M\u1ECDi ng\u01B0\u1EDDi t\u1EE5 h\u1ECDp d\u01B0\u1EDBi m\xE1i nh\xE0 th\u01B0\u1EDFng th\u1EE9c m\xF3n \u0103n ngon." },
-  "\u98F2": { kanji: "\u98F2", han_viet: "\u1EA8M", onyomi: "\u30A4\u30F3, \u30AA\u30F3", kunyomi: "\u306E.\u3080", meaning: "U\u1ED1ng n\u01B0\u1EDBc", radical: "\u98DF (Th\u1EF1c)", strokes: 12, level: "N5", mnemonic: "Ng\u01B0\u1EDDi h\xE1 mi\u1EC7ng \u0111\xF3n th\u1EE9c \u0103n th\u1EE9c u\u1ED1ng gi\u1EA3i kh\xE1t." },
-  "\u8CB7": { kanji: "\u8CB7", han_viet: "M\xC3I", onyomi: "\u30D0\u30A4", kunyomi: "\u304B.\u3046", meaning: "Mua s\u1EAFm", radical: "\u8C9D (B\u1ED1i)", strokes: 12, level: "N5", mnemonic: "D\xF9ng v\u1ECF s\xF2 (\u8C9D - ti\u1EC1n c\u1ED5) \u0111i ch\u1EE3 mua h\xE0ng." },
-  "\u4F11": { kanji: "\u4F11", han_viet: "H\u01AFU", onyomi: "\u30AD\u30E5\u30A6", kunyomi: "\u3084\u3059.\u3080, \u3084\u3059.\u307E\u308B, \u3084\u3059.\u3081\u308B", meaning: "Ngh\u1EC9 ng\u01A1i, ngh\u1EC9 ph\xE9p", radical: "\u4EBA (Nh\xE2n)", strokes: 6, level: "N5", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) t\u1EF1a v\xE0o b\xF3ng c\xE2y (\u6728) \u0111\u1EC3 ngh\u1EC9 ng\u01A1i th\u01B0 gi\xE3n." },
-  "\u8ECA": { kanji: "\u8ECA", han_viet: "XA", onyomi: "\u30B7\u30E3", kunyomi: "\u304F\u308B\u307E", meaning: "Xe c\u1ED9, \xF4 t\xF4, b\xE1nh xe", radical: "\u8ECA (Xa)", strokes: 7, level: "N5", mnemonic: "Chi\u1EBFc xe ng\u1EF1a th\u1EDDi x\u01B0a nh\xECn t\u1EEB tr\xEAn cao xu\u1ED1ng." },
-  "\u96FB": { kanji: "\u96FB", han_viet: "\u0110I\u1EC6N", onyomi: "\u30C7\u30F3", kunyomi: "\u3044\u306A\u305A\u307E", meaning: "\u0110i\u1EC7n l\u1EF1c, tia ch\u1EDBp", radical: "\u96E8 (V\u0169)", strokes: 13, level: "N5", mnemonic: "Tia s\xE9t l\xF3e s\xE1ng x\xE9 to\u1EA1c m\xE0n m\xE2y m\u01B0a (\u96E8)." },
-  "\u9053": { kanji: "\u9053", han_viet: "\u0110\u1EA0O", onyomi: "\u30C9\u30A6, \u30C8\u30A6", kunyomi: "\u307F\u3061", meaning: "Con \u0111\u01B0\u1EDDng, \u0111\u1EA1o l\xFD", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 12, level: "N5", mnemonic: "\u0110\u1EA7u (\u9996) d\u1EABn \u0111\u01B0\u1EDDng cho \u0111\xF4i ch\xE2n b\u01B0\u1EDBc \u0111i tr\xEAn con \u0111\u01B0\u1EDDng \u0111\xFAng \u0111\u1EAFn." },
-  "\u9B5A": { kanji: "\u9B5A", han_viet: "NG\u01AF", onyomi: "\u30AE\u30E7", kunyomi: "\u3046\u304A, \u3055\u304B\u306A, -\u3056\u304B\u306A", meaning: "Con c\xE1", radical: "\u9B5A (Ng\u01B0)", strokes: 11, level: "N5", mnemonic: "H\xECnh con c\xE1 v\u1EDBi \u0111\u1EA7u, v\xE2y v\xE0 \u0111u\xF4i qu\u1EABy d\u01B0\u1EDBi n\u01B0\u1EDBc." },
-  "\u8089": { kanji: "\u8089", han_viet: "NH\u1EE4C", onyomi: "\u30CB\u30AF", kunyomi: "\u3057\u3057", meaning: "Th\u1ECBt", radical: "\u8089 (Nh\u1EE5c)", strokes: 6, level: "N5", mnemonic: "Mi\u1EBFng th\u1ECBt n\u1EA1c v\u1EDBi c\xE1c th\u1EDB v\xE2n th\u1ECBt \u0111an xen." },
-  "\u5929": { kanji: "\u5929", han_viet: "THI\xCAN", onyomi: "\u30C6\u30F3", kunyomi: "\u3042\u307E\u3064, \u3042\u3081, \u3042\u307E-", meaning: "Tr\u1EDDi cao, th\u1EDDi ti\u1EBFt", radical: "\u5927 (\u0110\u1EA1i)", strokes: 4, level: "N5", mnemonic: "B\u1EA7u tr\u1EDDi bao la \u1EDF ph\xEDa tr\xEAn \u0111\u1EA7u con ng\u01B0\u1EDDi to l\u1EDBn (\u5927)." },
-  "\u6C17": { kanji: "\u6C17", han_viet: "KH\xCD", onyomi: "\u30AD, \u30B1", kunyomi: "\u3044\u304D", meaning: "Kh\xED tr\u1EDDi, t\xE2m tr\u1EA1ng, n\u0103ng l\u01B0\u1EE3ng", radical: "\u6C14 (Kh\xED)", strokes: 6, level: "N5", mnemonic: "H\u01A1i n\u01B0\u1EDBc b\u1ED1c l\xEAn nghi ng\xFAt t\u1EEB n\u1ED3i c\u01A1m s\xF4i." },
-  "\u96E8": { kanji: "\u96E8", han_viet: "V\u0168", onyomi: "\u30A6", kunyomi: "\u3042\u3081, \u3042\u307E-, -\u3055\u3081", meaning: "C\u01A1n m\u01B0a", radical: "\u96E8 (V\u0169)", strokes: 8, level: "N5", mnemonic: "Nh\u1EEFng gi\u1ECDt m\u01B0a r\u01A1i xu\u1ED1ng t\u1EEB b\u1EA7u tr\u1EDDi u \xE1m." },
-  "\u540D": { kanji: "\u540D", han_viet: "DANH", onyomi: "\u30E1\u30A4, \u30DF\u30E7\u30A6", kunyomi: "\u306A, -\u306A", meaning: "T\xEAn, danh ti\u1EBFng", radical: "\u53E3 (Kh\u1EA9u)", strokes: 6, level: "N5", mnemonic: "Bu\u1ED5i chi\u1EC1u t\u1ED1i (\u5915) ph\u1EA3i d\xF9ng mi\u1EC7ng (\u53E3) g\u1ECDi t\xEAn nhau \u0111\u1EC3 nh\u1EADn ra." },
-  "\u5348": { kanji: "\u5348", han_viet: "NG\u1ECC", onyomi: "\u30B4", kunyomi: "\u3046\u307E", meaning: "Gi\u1EEFa tr\u01B0a, ng\u1ECD", radical: "\u5341 (Th\u1EADp)", strokes: 4, level: "N5", mnemonic: "C\xE2y kim ch\u1EC9 \u0111\xFAng 12 gi\u1EDD tr\u01B0a (ch\xEDnh ng\u1ECD)." },
-  "\u9580": { kanji: "\u9580", han_viet: "M\xD4N", onyomi: "\u30E2\u30F3", kunyomi: "\u304B\u3069, \u3068", meaning: "C\u1ED5ng, c\u1EEDa", radical: "\u9580 (M\xF4n)", strokes: 8, level: "N5", mnemonic: "Hai c\xE1nh c\u1ED5ng l\u1EDBn m\u1EDF ra ch\xE0o \u0111\xF3n." },
-  // === N4 KANJI ===
-  "\u6700": { kanji: "\u6700", han_viet: "T\u1ED0I", onyomi: "\u30B5\u30A4", kunyomi: "\u3082\u3063\u3068.\u3082, \u3064\u307E", meaning: "Nh\u1EA5t, t\u1ED9t c\xF9ng", radical: "\u65E5 (Nh\u1EADt)", strokes: 12, level: "N4", mnemonic: "M\u1ED7i ng\xE0y (\u65E5) l\u1EAFng nghe b\u1EB1ng tai (\u8033) \u0111i\u1EC1u tuy\u1EC7t v\u1EDDi nh\u1EA5t." },
-  "\u8FD1": { kanji: "\u8FD1", han_viet: "C\u1EACN", onyomi: "\u30AD\u30F3, \u30B3\u30F3", kunyomi: "\u3061\u304B.\u3044", meaning: "G\u1EA7n, l\xE2n c\u1EADn", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 7, level: "N4", mnemonic: "\u0110i b\u1ED9 (\u8FB6) x\xE1ch c\xE2y r\xECu (\u65A4) ch\u1EB7t c\u1EE7i \u1EDF ngay g\u1EA7n nh\xE0." },
-  "\u9060": { kanji: "\u9060", han_viet: "VI\u1EC4N", onyomi: "\u30A8\u30F3, \u30AA\u30F3", kunyomi: "\u3068\u304A.\u3044", meaning: "Xa x\xF4i, xa c\xE1ch", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 13, level: "N4", mnemonic: "Mang qu\u1EA7n \xE1o (\u8881) \u0111i b\u1ED9 (\u8FB6) m\u1ED9t h\xE0nh tr\xECnh r\u1EA5t xa." },
-  "\u65E9": { kanji: "\u65E9", han_viet: "T\u1EA2O", onyomi: "\u30BD\u30A6, \u30B5\u30C3", kunyomi: "\u306F\u3084.\u3044, \u306F\u3084, \u306F\u3084-", meaning: "S\u1EDBm, nhanh ch\xF3ng", radical: "\u65E5 (Nh\u1EADt)", strokes: 6, level: "N4", mnemonic: "M\u1EB7t tr\u1EDDi (\u65E5) v\u1EEBa l\xF3 r\u1EA1ng tr\xEAn ng\u1ECDn c\u1ECF (\u5341) t\u1EEB s\xE1ng s\u1EDBm." },
-  "\u9045": { kanji: "\u9045", han_viet: "TR\xCC", onyomi: "\u30C1", kunyomi: "\u304A\u304F.\u308C\u308B, \u304A\u304F.\u3089\u3059, \u304A\u305D.\u3044", meaning: "Mu\u1ED9n, tr\u1EC5, ch\u1EADm ch\u1EA1p", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 12, level: "N4", mnemonic: "Con c\u1EEBu \u0111i d\u1EA1o thong th\u1EA3 d\u1EABn \u0111\u1EBFn b\u1ECB mu\u1ED9n tr\u1EC5." },
-  "\u591A": { kanji: "\u591A", han_viet: "\u0110A", onyomi: "\u30BF", kunyomi: "\u304A\u304A.\u3044, \u307E\u3055.\u306B", meaning: "Nhi\u1EC1u, \u0111a d\u1EA1ng", radical: "\u5915 (T\u1ECBch)", strokes: 6, level: "N4", mnemonic: "Nhi\u1EC1u bu\u1ED5i t\u1ED1i (\u5915 + \u5915) g\u1ED9p l\u1EA1i th\xE0nh r\u1EA5t nhi\u1EC1u ng\xE0y." },
-  "\u5C11": { kanji: "\u5C11", han_viet: "THI\u1EC2U, THI\u1EBEU", onyomi: "\u30B7\u30E7\u30A6", kunyomi: "\u3059\u304F.\u306A\u3044, \u3059\u3053.\u3057", meaning: "\xCDt, m\u1ED9t ch\xFAt, tu\u1ED5i tr\u1EBB", radical: "\u5C0F (Ti\u1EC3u)", strokes: 4, level: "N4", mnemonic: "V\u1EADt nh\u1ECF (\u5C0F) c\u1EAFt b\u1EDBt th\xEAm m\u1ED9t ch\xFAt n\u1EEFa th\xE0nh ra \xEDt \u1ECFi." },
-  "\u91CD": { kanji: "\u91CD", han_viet: "TR\u1ECCNG, TR\xD9NG", onyomi: "\u30B8\u30E5\u30A6, \u30C1\u30E7\u30A6", kunyomi: "\u304A\u3082.\u3044, \u304B\u3055.\u306D\u308B, \u3048", meaning: "N\u1EB7ng, quan tr\u1ECDng, ch\u1ED3ng ch\u1EA5t", radical: "\u91CC (L\xFD)", strokes: 9, level: "N4", mnemonic: "Ng\xE0n d\u1EB7m (\u5343 + \u91CC) v\xE1c bao t\u1EA3i n\u1EB7ng tr\xEAn vai." },
-  "\u8EFD": { kanji: "\u8EFD", han_viet: "KHINH", onyomi: "\u30B1\u30A4", kunyomi: "\u304B\u308B.\u3044, \u304B\u308D.\u3084\u304B", meaning: "Nh\u1EB9, nh\u1EB9 nh\xE0ng, coi nh\u1EB9", radical: "\u8ECA (Xa)", strokes: 12, level: "N4", mnemonic: "Chi\u1EBFc xe (\u8ECA) ch\u1EA1y l\u01B0\u1EDBt nh\u1EB9 nh\xE0ng tr\xEAn \u0111\u01B0\u1EDDng \u0111\u1EA5t." },
-  "\u5E83": { kanji: "\u5E83", han_viet: "QU\u1EA2NG", onyomi: "\u30B3\u30A6", kunyomi: "\u3072\u308D.\u3044, \u3072\u308D.\u307E\u308B, \u3072\u308D.\u3052\u308B", meaning: "R\u1ED9ng l\u1EDBn, qu\u1EA3ng \u0111\u1EA1i", radical: "\u5E7F (Qu\u1EA3ng)", strokes: 5, level: "N4", mnemonic: "C\u0103n nh\xE0 d\u01B0\u1EDBi m\xE1i hi\xEAn (\u5E7F) r\u1ED9ng th\xEAnh thang." },
-  "\u72ED": { kanji: "\u72ED", han_viet: "HI\u1EC6P", onyomi: "\u30AD\u30E7\u30A6, \u30B3\u30A6", kunyomi: "\u305B\u307E.\u3044, \u305B\u3070.\u3081\u308B", meaning: "H\u1EB9p, ch\u1EADt h\u1EB9p", radical: "\u72AC (Khuy\u1EC3n)", strokes: 9, level: "N4", mnemonic: "Con ch\xF3 chui qua khe h\u1EB9p ch\u1EADt ch\u1ED9i." },
-  "\u660E": { kanji: "\u660E", han_viet: "MINH", onyomi: "\u30E1\u30A4, \u30DF\u30E7\u30A6, \u30DF\u30F3", kunyomi: "\u3042\u304B.\u308B\u3044, \u3042\u304B.\u308B\u3080, \u3042\u304D.\u3089\u304B", meaning: "S\xE1ng s\u1EE7a, th\xF4ng minh, r\xF5 r\xE0ng", radical: "\u65E5 (Nh\u1EADt)", strokes: 8, level: "N4", mnemonic: "M\u1EB7t tr\u1EDDi (\u65E5) c\xF9ng m\u1EB7t tr\u0103ng (\u6708) c\xF9ng t\u1ECFa s\xE1ng r\u1EF1c r\u1EE1." },
-  "\u6697": { kanji: "\u6697", han_viet: "\xC1M", onyomi: "\u30A2\u30F3", kunyomi: "\u304F\u3089.\u3044, \u304F\u3089.\u3080", meaning: "T\u1ED1i t\u0103m, b\xF3ng t\u1ED1i, m\u1EDD \xE1m", radical: "\u65E5 (Nh\u1EADt)", strokes: 13, level: "N4", mnemonic: "M\u1EB7t tr\u1EDDi l\u1EB7n sau ti\u1EBFng \u0111\xE0n (\u97F3) ch\xECm v\xE0o b\xF3ng t\u1ED1i." },
-  "\u597D": { kanji: "\u597D", han_viet: "H\u1EA2O", onyomi: "\u30B3\u30A6", kunyomi: "\u3059.\u304F, \u3059.\u304D, \u3053\u306E.\u3080", meaning: "Th\xEDch, t\u1ED1t \u0111\u1EB9p, y\xEAu th\xEDch", radical: "\u5973 (N\u1EEF)", strokes: 6, level: "N4", mnemonic: "Ng\u01B0\u1EDDi ph\u1EE5 n\u1EEF (\u5973) \xF4m \u0111\u1EE9a con (\u5B50) l\xE0 \u0111i\u1EC1u t\u1ED1t \u0111\u1EB9p nh\u1EA5t." },
-  "\u60AA": { kanji: "\u60AA", han_viet: "\xC1C", onyomi: "\u30A2\u30AF, \u30AA", kunyomi: "\u308F\u308B.\u3044, \u3042.\u3057, \u306B\u304F.\u3080", meaning: "X\u1EA5u, \xE1c, t\u1ED3i t\u1EC7", radical: "\u5FC3 (T\xE2m)", strokes: 11, level: "N4", mnemonic: "Tr\xE1i tim (\u5FC3) b\u1ECB che l\u1EA5p b\u1EDFi s\u1EF1 b\u1EA5t an tr\u1EDF n\xEAn x\u1EA5u xa." },
-  "\u6B63": { kanji: "\u6B63", han_viet: "CH\xCDNH", onyomi: "\u30BB\u30A4, \u30B7\u30E7\u30A6", kunyomi: "\u305F\u3060.\u3057\u3044, \u305F\u3060.\u3059, \u307E\u3055.\u306B", meaning: "\u0110\xFAng \u0111\u1EAFn, ch\xEDnh tr\u1EF1c, ch\xEDnh x\xE1c", radical: "\u6B62 (Ch\u1EC9)", strokes: 5, level: "N4", mnemonic: "D\u1EEBng l\u1EA1i (\u6B62) tr\u01B0\u1EDBc ranh gi\u1EDBi m\u1ED9t c\xE1ch ngay th\u1EB3ng ch\xEDnh tr\u1EF1c." },
-  "\u540C": { kanji: "\u540C", han_viet: "\u0110\u1ED2NG", onyomi: "\u30C9\u30A6", kunyomi: "\u304A\u306A.\u3058", meaning: "Gi\u1ED1ng nhau, c\xF9ng chung", radical: "\u53E3 (Kh\u1EA9u)", strokes: 6, level: "N4", mnemonic: "Nhi\u1EC1u ng\u01B0\u1EDDi c\xF9ng chung m\u1ED9t ti\u1EBFng n\xF3i (\u53E3) d\u01B0\u1EDBi m\xE1i nh\xE0." },
-  "\u9055": { kanji: "\u9055", han_viet: "VI", onyomi: "\u30A4", kunyomi: "\u3061\u304C.\u3046, \u3061\u304C.\u3048\u308B", meaning: "Kh\xE1c bi\u1EC7t, vi ph\u1EA1m, sai l\u1EC7ch", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 13, level: "N4", mnemonic: "B\u01B0\u1EDBc \u0111i (\u8FB6) ng\u01B0\u1EE3c h\u01B0\u1EDBng t\u1EA1o n\xEAn s\u1EF1 kh\xE1c bi\u1EC7t." },
-  "\u601D": { kanji: "\u601D", han_viet: "T\u01AF", onyomi: "\u30B7", kunyomi: "\u304A\u3082.\u3046, \u304A\u3082.\u3048\u3089\u304F", meaning: "Suy ngh\u0129, t\u01B0 duy, nh\u1EDB nhung", radical: "\u5FC3 (T\xE2m)", strokes: 9, level: "N4", mnemonic: "T\xE2m tr\xED (\u5FC3) suy ngh\u0129 v\u1EC1 c\xF4ng vi\u1EC7c ru\u1ED9ng \u0111\u1ED3ng (\u7530)." },
-  "\u8003": { kanji: "\u8003", han_viet: "KH\u1EA2O", onyomi: "\u30B3\u30A6", kunyomi: "\u304B\u3093\u304C.\u3048\u308B, \u304B\u3093\u304C.\u3048", meaning: "Suy ngh\u0129, kh\u1EA3o s\xE1t, c\xE2n nh\u1EAFc", radical: "\u8001 (L\xE3o)", strokes: 6, level: "N4", mnemonic: "C\u1EE5 gi\xE0 ch\u1ED1ng g\u1EADy suy ng\u1EABm vi\u1EC7c \u0111\u1EDDi." },
-  "\u77E5": { kanji: "\u77E5", han_viet: "TRI", onyomi: "\u30C1", kunyomi: "\u3057.\u308B, \u3057.\u3089\u305B\u308B", meaning: "Bi\u1EBFt, tri th\u1EE9c, th\xF4ng b\xE1o", radical: "\u77E2 (Th\u1EC9)", strokes: 8, level: "N4", mnemonic: "L\u1EDDi n\xF3i th\u1ED1t ra t\u1EEB mi\u1EC7ng (\u53E3) s\u1EAFc b\xE9n nh\u01B0 m\u0169i t\xEAn (\u77E2)." },
-  "\u8A00": { kanji: "\u8A00", han_viet: "NG\xD4N", onyomi: "\u30B2\u30F3, \u30B4\u30F3", kunyomi: "\u3044.\u3046, \u3053\u3068", meaning: "N\xF3i, l\u1EDDi n\xF3i, ph\xE1t ng\xF4n", radical: "\u8A00 (Ng\xF4n)", strokes: 7, level: "N4", mnemonic: "L\u1EDDi n\xF3i th\u1ED1t ra t\u1EEB t\u1EADn \u0111\xE1y l\xF2ng." },
-  "\u6559": { kanji: "\u6559", han_viet: "GI\xC1O", onyomi: "\u30AD\u30E7\u30A6", kunyomi: "\u304A\u3057.\u3048\u308B, \u304A\u305D.\u308F\u308B", meaning: "D\u1EA1y h\u1ECDc, t\xF4n gi\xE1o, ch\u1EC9 b\u1EA3o", radical: "\u6534 (Ph\u1ED9c)", strokes: 11, level: "N4", mnemonic: "Ng\u01B0\u1EDDi gi\xE0 c\u1EA7m roi ch\u1EC9 d\u1EA1y \u0111\u1EE9a tr\u1EBB l\xF2ng hi\u1EBFu th\u1EA3o (\u5B5D)." },
-  "\u7FD2": { kanji: "\u7FD2", han_viet: "T\u1EACP", onyomi: "\u30B7\u30E5\u30A6, \u30B8\u30E5", kunyomi: "\u306A\u3089.\u3046, \u306A\u3089.\u3044", meaning: "H\u1ECDc t\u1EADp, luy\u1EC7n t\u1EADp, th\xF3i quen", radical: "\u7FBD (V\u0169)", strokes: 11, level: "N4", mnemonic: "Chim non v\u1ED7 c\xE1nh (\u7FBD) t\u1EADp bay m\u1ED7i ng\xE0y (\u767D)." },
-  "\u52C9": { kanji: "\u52C9", han_viet: "MI\u1EC4N", onyomi: "\u30D9\u30F3", kunyomi: "\u3064\u3068.\u3081\u308B", meaning: "C\u1ED1 g\u1EAFng, ch\u0103m ch\u1EC9, mi\u1EC5n c\u01B0\u1EE1ng", radical: "\u529B (L\u1EF1c)", strokes: 10, level: "N4", mnemonic: "D\xF9ng h\u1EBFt s\u1EE9c l\u1EF1c (\u529B) \u0111\u1EC3 v\u01B0\u1EE3t qua kh\xF3 kh\u0103n." },
-  "\u5F37": { kanji: "\u5F37", han_viet: "C\u01AF\u1EDCNG", onyomi: "\u30AD\u30E7\u30A6, \u30B4\u30A6", kunyomi: "\u3064\u3088.\u3044, \u3064\u3088.\u307E\u308B, \u3057.\u3044\u308B", meaning: "M\u1EA1nh m\u1EBD, c\u01B0\u1EDDng tr\xE1ng, \xE9p bu\u1ED9c", radical: "\u5F13 (Cung)", strokes: 11, level: "N4", mnemonic: "C\xE2y cung (\u5F13) c\u1EE9ng c\xE1p b\u1EAFn g\u1EE5c c\xF4n tr\xF9ng (\u866B)." },
-  "\u8A66": { kanji: "\u8A66", han_viet: "TH\xCD", onyomi: "\u30B7", kunyomi: "\u3053\u3053\u308D.\u307F\u308B, \u305F\u3081.\u3059", meaning: "Th\u1EED nghi\u1EC7m, thi c\u1EED", radical: "\u8A00 (Ng\xF4n)", strokes: 13, level: "N4", mnemonic: "D\xF9ng l\u1EDDi n\xF3i (\u8A00) \u0111\u1EC3 th\u1EED t\xE0i trong k\u1EF3 thi." },
-  "\u9A13": { kanji: "\u9A13", han_viet: "NGHI\u1EC6M", onyomi: "\u30B1\u30F3, \u30B2\u30F3", kunyomi: "\u305F\u3081.\u3059", meaning: "Th\u1EED nghi\u1EC7m, tr\u1EA3i nghi\u1EC7m, linh nghi\u1EC7m", radical: "\u99AC (M\xE3)", strokes: 18, level: "N4", mnemonic: "Ki\u1EC3m tra con ng\u1EF1a (\u99AC) xem c\xF3 \u0111\u1EE7 s\u1EE9c ch\u1EA1y \u0111\u01B0\u1EDDng d\xE0i." },
-  "\u5F85": { kanji: "\u5F85", han_viet: "\u0110\xC3I", onyomi: "\u30BF\u30A4", kunyomi: "\u307E.\u3064, -\u307E.\u3061", meaning: "Ch\u1EDD \u0111\u1EE3i, \u0111\u1ED1i \u0111\xE3i", radical: "\u5F73 (X\xEDch)", strokes: 9, level: "N4", mnemonic: "\u0110\u1EE9ng ch\u1EDD \u1EDF b\u1EADc thang ng\xF4i ch\xF9a (\u5BFA)." },
-  "\u6301": { kanji: "\u6301", han_viet: "TR\xCC", onyomi: "\u30B8", kunyomi: "\u3082.\u3064, -\u3082.\u3061, \u3082.\u3066\u308B", meaning: "C\u1EA7m, n\u1EAFm, duy tr\xEC", radical: "\u624B (Th\u1EE7)", strokes: 9, level: "N4", mnemonic: "B\xE0n tay (\u624C) n\u1EAFm gi\u1EEF \u0111\u1ED3 v\u1EADt c\u1EE7a ch\xF9a (\u5BFA)." },
-  "\u7ACB": { kanji: "\u7ACB", han_viet: "L\u1EACP", onyomi: "\u30EA\u30C4, \u30EA\u30E5\u30A6", kunyomi: "\u305F.\u3064, \u305F.\u3066\u308B", meaning: "\u0110\u1EE9ng d\u1EADy, th\xE0nh l\u1EADp", radical: "\u7ACB (L\u1EADp)", strokes: 5, level: "N4", mnemonic: "H\xECnh ng\u01B0\u1EDDi \u0111\u1EE9ng hi\xEAn ngang v\u1EEFng ch\xE3i tr\xEAn m\u1EB7t \u0111\u1EA5t." },
-  "\u4F7F": { kanji: "\u4F7F", han_viet: "S\u1EEC, S\u1EE8", onyomi: "\u30B7", kunyomi: "\u3064\u304B.\u3046, \u3064\u304B.\u3044", meaning: "S\u1EED d\u1EE5ng, s\u1EE9 gi\u1EA3", radical: "\u4EBA (Nh\xE2n)", strokes: 8, level: "N4", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) sai ph\xE1i s\u1EE9 gi\u1EA3 \u0111i l\xE0m nhi\u1EC7m v\u1EE5." },
-  "\u4F5C": { kanji: "\u4F5C", han_viet: "T\xC1C", onyomi: "\u30B5\u30AF, \u30B5", kunyomi: "\u3064\u304F.\u308B, \u3064\u304F.\u308A", meaning: "L\xE0m ra, s\xE1ng t\xE1c, ch\u1EBF t\xE1c", radical: "\u4EBA (Nh\xE2n)", strokes: 7, level: "N4", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) c\u1EA7m dao (\u4E4D) \u0111\u1EBDo g\u1ECDt l\xE0m ra s\u1EA3n ph\u1EA9m." },
-  "\u58F2": { kanji: "\u58F2", han_viet: "M\u1EA0I", onyomi: "\u30D0\u30A4", kunyomi: "\u3046.\u308B, \u3046.\u308C\u308B", meaning: "B\xE1n h\xE0ng, th\u01B0\u01A1ng m\u1EA1i", radical: "\u58EB (S\u0129)", strokes: 7, level: "N4", mnemonic: "Ng\u01B0\u1EDDi th\u01B0\u01A1ng nh\xE2n mang \u0111\u1ED3 ra ch\u1EE3 b\xE1n." },
-  "\u8CB8": { kanji: "\u8CB8", han_viet: "TH\u1EA2I", onyomi: "\u30BF\u30A4", kunyomi: "\u304B.\u3059, \u304B\u3057-", meaning: "Cho vay, cho m\u01B0\u1EE3n", radical: "\u8C9D (B\u1ED1i)", strokes: 12, level: "N4", mnemonic: "\u0110em ti\u1EC1n b\u1EA1c (\u8C9D) thay th\u1EBF (\u4EE3) cho ng\u01B0\u1EDDi kh\xE1c vay." },
-  "\u501F": { kanji: "\u501F", han_viet: "T\xC1", onyomi: "\u30B7\u30E3\u30AF", kunyomi: "\u304B.\u308A\u308B", meaning: "M\u01B0\u1EE3n, vay", radical: "\u4EBA (Nh\xE2n)", strokes: 10, level: "N4", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) m\u01B0\u1EE3n \u0111\u1ED3 ng\xE0y x\u01B0a (\u6614) \u0111\u1EC3 s\u1EED d\u1EE5ng." },
-  "\u9001": { kanji: "\u9001", han_viet: "T\u1ED0NG", onyomi: "\u30BD\u30A6", kunyomi: "\u304A\u304F.\u308B", meaning: "G\u1EEDi \u0111i, ti\u1EC5n bi\u1EC7t", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 9, level: "N4", mnemonic: "\u0110\u01B0a ti\u1EC5n ng\u01B0\u1EDDi \u0111i xa tr\xEAn con \u0111\u01B0\u1EDDng d\xE0i." },
-  "\u5207": { kanji: "\u5207", han_viet: "THI\u1EBET", onyomi: "\u30BB\u30C4, \u30B5\u30A4", kunyomi: "\u304D.\u308B, \u304D.\u308C\u308B", meaning: "C\u1EAFt, c\u1EA5p thi\u1EBFt", radical: "\u5200 (\u0110ao)", strokes: 4, level: "N4", mnemonic: "D\xF9ng con dao (\u5200) c\u1EAFt s\u1ED1 7 (\u4E03) l\xE0m \u0111\xF4i." },
-  "\u958B": { kanji: "\u958B", han_viet: "KHAI", onyomi: "\u30AB\u30A4", kunyomi: "\u3072\u3089.\u304F, \u3042.\u304F, \u3042.\u3051\u308B", meaning: "M\u1EDF ra, khai tr\u01B0\u01A1ng, b\u1EAFt \u0111\u1EA7u", radical: "\u9580 (M\xF4n)", strokes: 12, level: "N4", mnemonic: "Hai b\xE0n tay \u0111\u1EA9y then c\xE0i m\u1EDF toang c\xE1nh c\u1ED5ng (\u9580)." },
-  "\u9589": { kanji: "\u9589", han_viet: "B\u1EBE", onyomi: "\u30D8\u30A4", kunyomi: "\u3068.\u3058\u308B, \u3068.\u3056\u3059, \u3057.\u3081\u308B", meaning: "\u0110\xF3ng l\u1EA1i, b\u1EBF m\u1EA1c", radical: "\u9580 (M\xF4n)", strokes: 11, level: "N4", mnemonic: "C\xE0i then c\u1EEDa \u0111\xF3ng k\xEDn c\xE1nh c\u1ED5ng (\u9580)." },
-  "\u59CB": { kanji: "\u59CB", han_viet: "TH\u1EE6Y", onyomi: "\u30B7", kunyomi: "\u306F\u3058.\u3081\u308B, \u306F\u3058.\u307E\u308B", meaning: "B\u1EAFt \u0111\u1EA7u, kh\u1EDFi \u0111\u1EA7u", radical: "\u5973 (N\u1EEF)", strokes: 8, level: "N4", mnemonic: "Ng\u01B0\u1EDDi ph\u1EE5 n\u1EEF (\u5973) sinh n\u1EDF b\u1EAFt \u0111\u1EA7u m\u1ED9t sinh linh m\u1EDBi." },
-  "\u7D42": { kanji: "\u7D42", han_viet: "CHUNG", onyomi: "\u30B7\u30E5\u30A6", kunyomi: "\u304A.\u308F\u308B, \u304A.\u3048\u308B", meaning: "K\u1EBFt th\xFAc, ch\u1EA5m d\u1EE9t", radical: "\u7CF8 (M\u1ECBch)", strokes: 11, level: "N4", mnemonic: "Bu\u1ED9c s\u1EE3i ch\u1EC9 (\u7CF8) v\xE0o m\xF9a \u0111\xF4ng (\u51AC) l\xE0 k\u1EBFt th\xFAc m\u1ED9t n\u0103m." },
-  "\u4F4F": { kanji: "\u4F4F", han_viet: "TR\xDA, TR\xDA", onyomi: "\u30B8\u30E5\u30A6", kunyomi: "\u3059.\u3080, \u3059.\u307E\u3046", meaning: "Sinh s\u1ED1ng, c\u01B0 tr\xFA", radical: "\u4EBA (Nh\xE2n)", strokes: 7, level: "N4", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) l\xE0m ch\u1EE7 (\u4E3B) m\u1ED9t ng\xF4i nh\xE0 \u0111\u1EC3 sinh s\u1ED1ng." },
-  "\u6240": { kanji: "\u6240", han_viet: "S\u1EDE", onyomi: "\u30B7\u30E7", kunyomi: "\u3068\u3053\u308D, -\u3068\u3053\u308D, \u3069\u3053\u308D", meaning: "N\u01A1i ch\u1ED1n, \u0111\u1ECBa \u0111i\u1EC3m", radical: "\u6238 (H\u1ED9)", strokes: 8, level: "N4", mnemonic: "C\u1EA7m r\xECu (\u65A4) tr\u01B0\u1EDBc c\u1EEDa nh\xE0 (\u6238) \u0111\xE1nh d\u1EA5u \u0111\u1ECBa \u0111i\u1EC3m." },
-  "\u5C4B": { kanji: "\u5C4B", han_viet: "\u1ED0C", onyomi: "\u30AA\u30AF", kunyomi: "\u3084", meaning: "C\u0103n nh\xE0, m\xE1i nh\xE0, c\u1EEDa h\xE0ng", radical: "\u5C38 (Thi)", strokes: 9, level: "N4", mnemonic: "\u0110\u1EBFn (\u81F3) ch\u1ED7 \u1EDF c\xF3 m\xE1i che (\u5C38) l\xE0 ng\xF4i nh\xE0." },
-  "\u5BA4": { kanji: "\u5BA4", han_viet: "TH\u1EA4T", onyomi: "\u30B7\u30C4", kunyomi: "\u3080\u308D", meaning: "C\u0103n ph\xF2ng", radical: "\u5B80 (Mi\xEAn)", strokes: 9, level: "N4", mnemonic: "\u0110i \u0111\u1EBFn (\u81F3) d\u01B0\u1EDBi m\xE1i nh\xE0 (\u5B80) v\xE0o c\u0103n ph\xF2ng ri\xEAng." },
-  "\u5802": { kanji: "\u5802", han_viet: "\u0110\u01AF\u1EDCNG", onyomi: "\u30C9\u30A6", kunyomi: "\u305F\u304B\u3069\u306E", meaning: "Nh\xE0 l\u1EDBn, h\u1ED9i tr\u01B0\u1EDDng, ph\xF2ng \u0111\u01B0\u1EDDng ho\xE0ng", radical: "\u571F (Th\u1ED5)", strokes: 11, level: "N4", mnemonic: "T\xF2a nh\xE0 cao \u0111\u01B0\u1EDDng b\u1EC7 x\xE2y tr\xEAn n\u1EC1n \u0111\u1EA5t (\u571F) v\u1EEFng ch\u1EAFc." },
-  "\u75C5": { kanji: "\u75C5", han_viet: "B\u1EC6NH", onyomi: "\u30D3\u30E7\u30A6, \u30D8\u30A4", kunyomi: "\u3084.\u3080, \u3084\u307E\u3044", meaning: "B\u1EC7nh t\u1EADt, \u0111au \u1ED1m", radical: "\u7592 (N\u1EA1ch)", strokes: 10, level: "N4", mnemonic: "Ng\u01B0\u1EDDi n\u1EB1m tr\xEAn gi\u01B0\u1EDDng b\u1EC7nh (\u7592) v\xEC nhi\u1EC5m h\u1ECFa kh\xED (\u4E19)." },
-  "\u9662": { kanji: "\u9662", han_viet: "VI\u1EC6N", onyomi: "\u30A4\u30F3", kunyomi: "", meaning: "B\u1EC7nh vi\u1EC7n, h\u1ECDc vi\u1EC7n, vi\u1EC7n", radical: "\u961C (Ph\u1EE5)", strokes: 10, level: "N4", mnemonic: "T\xF2a nh\xE0 ho\xE0n ch\u1EC9nh (\u5B8C) c\xF3 t\u01B0\u1EDDng r\xE0o bao quanh." },
-  "\u533B": { kanji: "\u533B", han_viet: "Y", onyomi: "\u30A4", kunyomi: "\u3044.\u3084\u3059", meaning: "Y h\u1ECDc, b\xE1c s\u0129, th\u1EA7y thu\u1ED1c", radical: "\u531A (Ph\u01B0\u01A1ng)", strokes: 7, level: "N4", mnemonic: "H\u1ED9p \u0111\u1ED3 ngh\u1EC1 (\u531A) ch\u1EE9a m\u0169i t\xEAn (\u77E2) c\u1EE7a th\u1EA7y thu\u1ED1c c\u1EE9u ng\u01B0\u1EDDi." },
-  "\u8005": { kanji: "\u8005", han_viet: "GI\u1EA2", onyomi: "\u30B7\u30E3", kunyomi: "\u3082\u306E", meaning: "Ng\u01B0\u1EDDi, k\u1EBB", radical: "\u8001 (L\xE3o)", strokes: 8, level: "N4", mnemonic: "C\u1EE5 gi\xE0 ch\u1EC9 v\xE0o ng\u01B0\u1EDDi \u0111ang h\u1ECDc t\u1EADp." },
-  "\u4F53": { kanji: "\u4F53", han_viet: "TH\u1EC2", onyomi: "\u30BF\u30A4, \u30C6\u30A4", kunyomi: "\u304B\u3089\u3060, \u304B\u305F\u3061", meaning: "C\u01A1 th\u1EC3, th\u1EC3 x\xE1c", radical: "\u4EBA (Nh\xE2n)", strokes: 7, level: "N4", mnemonic: "Con ng\u01B0\u1EDDi (\u4EBB) c\xF3 c\u1ED9i ngu\u1ED3n g\u1ED1c r\u1EC5 (\u672C) l\xE0 th\xE2n th\u1EC3 kh\u1ECFe m\u1EA1nh." },
-  "\u982D": { kanji: "\u982D", han_viet: "\u0110\u1EA6U", onyomi: "\u30C8\u30A6, \u30BA", kunyomi: "\u3042\u305F\u307E, \u304B\u3057\u3089", meaning: "\u0110\u1EA7u, c\xE1i \u0111\u1EA7u", radical: "\u9801 (Hi\u1EC7t)", strokes: 16, level: "N4", mnemonic: "\u0110\u1EADu (\u8C46) tr\xEAn trang s\xE1ch (\u9801) l\xE0 c\xE1i \u0111\u1EA7u th\xF4ng th\xE1i." },
-  "\u9854": { kanji: "\u9854", han_viet: "NHAN", onyomi: "\u30AC\u30F3", kunyomi: "\u304B\u304A", meaning: "Khu\xF4n m\u1EB7t, dung nhan", radical: "\u9801 (Hi\u1EC7t)", strokes: 18, level: "N4", mnemonic: "Trang gi\u1EA5y (\u9801) t\u1ECFa s\u1EAFc th\xE1i r\u1EF1c r\u1EE1 l\xE0 khu\xF4n m\u1EB7t r\u1EA1ng ng\u1EDDi." },
-  "\u58F0": { kanji: "\u58F0", han_viet: "THANH", onyomi: "\u30BB\u30A4, \u30B7\u30E7\u30A6", kunyomi: "\u3053\u3048, \u3053\u308F-", meaning: "\xC2m thanh, ti\u1EBFng n\xF3i", radical: "\u58EB (S\u0129)", strokes: 7, level: "N4", mnemonic: "K\u1EBB s\u0129 (\u58EB) c\u1EA5t ti\u1EBFng n\xF3i vang d\u1ED9i." },
-  "\u5FC3": { kanji: "\u5FC3", han_viet: "T\xC2M", onyomi: "\u30B7\u30F3", kunyomi: "\u3053\u3053\u308D", meaning: "Tr\xE1i tim, t\u1EA5m l\xF2ng, t\xE2m tr\xED", radical: "\u5FC3 (T\xE2m)", strokes: 4, level: "N4", mnemonic: "H\xECnh tr\xE1i tim v\u1EDBi c\xE1c t\xE2m th\u1EA5t \u0111\u1EADp r\u1ED9n r\xE0ng." },
-  // === N3 KANJI ===
-  "\u653F": { kanji: "\u653F", han_viet: "CH\xCDNH", onyomi: "\u30BB\u30A4, \u30B7\u30E7\u30A6", kunyomi: "\u307E\u3064\u308A\u3054\u3068", meaning: "Ch\xEDnh tr\u1ECB, ch\xEDnh ph\u1EE7", radical: "\u6534 (Ph\u1ED9c)", strokes: 9, level: "N3", mnemonic: "D\xF9ng roi (\u6535) duy tr\xEC s\u1EF1 ngay th\u1EB3ng (\u6B63) l\xE0 vi\u1EC7c l\xE0m ch\xEDnh tr\u1ECB." },
-  "\u6CBB": { kanji: "\u6CBB", han_viet: "TR\u1ECA", onyomi: "\u30B8, \u30C1", kunyomi: "\u304A\u3055.\u3081\u308B, \u304A\u3055.\u307E\u308B, \u306A\u304A.\u308B", meaning: "Tr\u1ECB an, cai tr\u1ECB, ch\u1EEFa b\u1EC7nh", radical: "\u6C34 (Th\u1EE7y)", strokes: 8, level: "N3", mnemonic: "D\u1EABn d\xF2ng n\u01B0\u1EDBc (\u6C35) tr\u1ECB th\u1EE7y cho ng\u01B0\u1EDDi d\xE2n sinh s\u1ED1ng \u1ED5n \u0111\u1ECBnh." },
-  "\u7D4C": { kanji: "\u7D4C", han_viet: "KINH", onyomi: "\u30B1\u30A4, \u30AD\u30E7\u30A6", kunyomi: "\u3078.\u308B, \u305F\u3064", meaning: "Kinh t\u1EBF, tr\u1EA3i qua, kinh th\u01B0", radical: "\u7CF8 (M\u1ECBch)", strokes: 11, level: "N3", mnemonic: "D\u1EC7t s\u1EE3i ch\u1EC9 (\u7CF8) xuy\xEAn su\u1ED1t qua th\u1EDDi gian." },
-  "\u6E08": { kanji: "\u6E08", han_viet: "T\u1EBE", onyomi: "\u30B5\u30A4, \u30BB\u30A4", kunyomi: "\u3059.\u3080, \u3059.\u307E\u3059", meaning: "C\u1EE9u t\u1EBF, kinh t\u1EBF, xong xu\xF4i", radical: "\u6C34 (Th\u1EE7y)", strokes: 11, level: "N3", mnemonic: "\u0110\u01B0a n\u01B0\u1EDBc (\u6C35) c\u1EE9u t\u1EBF ng\u01B0\u1EDDi d\xE2n v\u01B0\u1EE3t qua kh\xF3 kh\u0103n." },
-  "\u969B": { kanji: "\u969B", han_viet: "T\u1EBE", onyomi: "\u30B5\u30A4", kunyomi: "\u304D\u308F", meaning: "Giao t\u1EBF, qu\u1ED1c t\u1EBF, ranh gi\u1EDBi, khi", radical: "\u961C (Ph\u1EE5)", strokes: 14, level: "N3", mnemonic: "\u0110\u1EE9ng b\xEAn s\u01B0\u1EDDn \u0111\u1ED3i (\u961D) t\u1EBF l\u1EC5 k\u1EBFt n\u1ED1i \u0111\u1EA5t tr\u1EDDi." },
-  "\u95A2": { kanji: "\u95A2", han_viet: "QUAN", onyomi: "\u30AB\u30F3", kunyomi: "\u305B\u304D, \u304B\u304B.\u308F\u308B", meaning: "Li\xEAn quan, c\u1EEDa quan, \u0111\xF3ng c\u1EEDa", radical: "\u9580 (M\xF4n)", strokes: 14, level: "N3", mnemonic: "C\xE0i then kh\xF3a c\xE1nh c\u1ED5ng (\u9580) gi\u1EEF m\u1ED1i li\xEAn quan ch\u1EB7t ch\u1EBD." },
-  "\u4FC2": { kanji: "\u4FC2", han_viet: "H\u1EC6", onyomi: "\u30B1\u30A4", kunyomi: "\u304B\u304B.\u308B, \u304B\u304B\u308A", meaning: "Quan h\u1EC7, ph\u1EE5 tr\xE1ch, li\xEAn k\u1EBFt", radical: "\u4EBA (Nh\xE2n)", strokes: 9, level: "N3", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) c\u1EA7m s\u1EE3i d\xE2y g\u1EAFn k\u1EBFt c\xE1c m\u1ED1i quan h\u1EC7." },
-  "\u6DF7": { kanji: "\u6DF7", han_viet: "H\u1ED6N", onyomi: "\u30B3\u30F3", kunyomi: "\u307E.\u3058\u308B, \u307E.\u3056\u308B, \u307E.\u305C\u308B, \u3053.\u3080", meaning: "H\u1ED7n h\u1EE3p, \u0111\xF4ng \u0111\xFAc, l\u1ED9n x\u1ED9n", radical: "\u6C34 (Th\u1EE7y)", strokes: 11, level: "N3", mnemonic: "N\u01B0\u1EDBc (\u6C35) h\xF2a tr\u1ED9n v\u1EDBi b\u1EA7y c\xF4n tr\xF9ng (\u6606) d\u01B0\u1EDBi m\u1EB7t tr\u1EDDi t\u1EA1o c\u1EA3nh h\u1ED7n \u0111\u1ED9n." },
-  "\u96D1": { kanji: "\u96D1", han_viet: "T\u1EA0P", onyomi: "\u30B6\u30C4, \u30BE\u30A6", kunyomi: "\u307E\u3058.\u3048\u308B, \u307E\u3058.\u308B", meaning: "T\u1EA1p ch\u1EA5t, ph\u1EE9c t\u1EA1p, \u0111\xF4ng \u0111\xFAc", radical: "\u96B9 (Chuy)", strokes: 14, level: "N3", mnemonic: "Nhi\u1EC1u lo\xE0i chim (\u96B9) \u0111\u1EADu tr\xEAn c\xE2y t\u1EA1o n\xEAn c\u1EA3nh ph\u1EE9c t\u1EA1p." },
-  "\u5F79": { kanji: "\u5F79", han_viet: "D\u1ECACH", onyomi: "\u30E4\u30AF, \u30A8\u30AD", kunyomi: "\u3064\u3068\u3081", meaning: "Vai tr\xF2, ch\u1EE9c v\u1EE5, ph\u1EE5c v\u1EE5", radical: "\u5F73 (X\xEDch)", strokes: 7, level: "N3", mnemonic: "B\u01B0\u1EDBc ch\xE2n (\u5F73) c\u1EA7m g\u1EADy (\u6BB3) \u0111i l\xE0m nhi\u1EC7m v\u1EE5 ph\u1EE5ng s\u1EF1." },
-  "\u60C5": { kanji: "\u60C5", han_viet: "T\xCCNH", onyomi: "\u30B8\u30E7\u30A6, \u30BB\u30A4", kunyomi: "\u306A\u3055.\u3051", meaning: "T\xECnh c\u1EA3m, th\xF4ng tin, s\u1EF1 t\xECnh", radical: "\u5FC3 (T\xE2m)", strokes: 11, level: "N3", mnemonic: "Tr\xE1i tim (\u5FC4) xanh t\u01B0\u01A1i trong s\xE1ng (\u9752) chan ch\u1EE9a t\xECnh c\u1EA3m." },
-  "\u5831": { kanji: "\u5831", han_viet: "B\xC1O", onyomi: "\u30DB\u30A6", kunyomi: "\u3080\u304F.\u3044\u308B", meaning: "Th\xF4ng b\xE1o, b\xE1o c\xE1o, \u0111\u1EC1n \u0111\xE1p", radical: "\u571F (Th\u1ED5)", strokes: 12, level: "N3", mnemonic: "D\xF9ng tay trao v\u0103n b\u1EA3n b\xE1o c\xE1o s\u1EF1 vi\u1EC7c." },
-  "\u544A": { kanji: "\u544A", han_viet: "C\xC1O", onyomi: "\u30B3\u30AF", kunyomi: "\u3064.\u3052\u308B", meaning: "Th\xF4ng b\xE1o, t\u1ED1 c\xE1o, b\xE1o c\xE1o", radical: "\u53E3 (Kh\u1EA9u)", strokes: 7, level: "N3", mnemonic: "Mi\u1EC7ng (\u53E3) con b\xF2 (\u725B) k\xEAu to th\xF4ng b\xE1o." },
-  "\u9023": { kanji: "\u9023", han_viet: "LI\xCAN", onyomi: "\u30EC\u30F3", kunyomi: "\u3064\u3089.\u306A\u308B, \u3064.\u308C\u308B", meaning: "Li\xEAn l\u1EA1c, li\xEAn ti\u1EBFp, d\u1EABn d\u1EAFt", radical: "\u8FB5 (S\u01B0\u1EDBc)", strokes: 10, level: "N3", mnemonic: "\u0110o\xE0n xe (\u8ECA) n\u1ED1i \u0111u\xF4i nhau ch\u1EA1y li\xEAn ti\u1EBFp tr\xEAn \u0111\u01B0\u1EDDng (\u8FB6)." },
-  "\u7D61": { kanji: "\u7D61", han_viet: "L\u1EA0C", onyomi: "\u30E9\u30AF", kunyomi: "\u304B\u3089.\u3080, \u304B\u3089.\u307E\u308B", meaning: "Li\xEAn l\u1EA1c, qu\u1EA5n qu\xFDt", radical: "\u7CF8 (M\u1ECBch)", strokes: 12, level: "N3", mnemonic: "S\u1EE3i ch\u1EC9 (\u7CF8) k\u1EBFt n\u1ED1i c\xE1c \u0111\u1ECBa \u0111i\u1EC3m (\u5404) t\u1EA1o th\xE0nh m\u1EA1ng l\u01B0\u1EDBi li\xEAn l\u1EA1c." },
-  "\u76F8": { kanji: "\u76F8", han_viet: "T\u01AF\u01A0NG, T\u01AF\u1EDANG", onyomi: "\u30BD\u30A6, \u30B7\u30E7\u30A6", kunyomi: "\u3042\u3044-", meaning: "T\u01B0\u01A1ng h\u1ED7, c\xF9ng nhau, t\u01B0\u1EDBng m\u1EA1o", radical: "\u76EE (M\u1EE5c)", strokes: 9, level: "N3", mnemonic: "M\u1EAFt (\u76EE) nh\xECn ch\u0103m ch\xFA v\xE0o c\xE1i c\xE2y (\u6728) xem x\xE9t t\u01B0\u01A1ng quan." },
-  "\u8AC7": { kanji: "\u8AC7", han_viet: "\u0110\xC0M", onyomi: "\u30C0\u30F3", kunyomi: "\u306F\u306A.\u3059", meaning: "\u0110\xE0m tho\u1EA1i, b\xE0n b\u1EA1c, tr\xF2 chuy\u1EC7n", radical: "\u8A00 (Ng\xF4n)", strokes: 15, level: "N3", mnemonic: "L\u1EDDi n\xF3i (\u8A00) s\xF4i n\u1ED5i \u1EA5m \xE1p nh\u01B0 hai ng\u1ECDn l\u1EEDa (\u708E)." },
-  "\u8B70": { kanji: "\u8B70", han_viet: "NGH\u1ECA", onyomi: "\u30AE", kunyomi: "\u306F\u304B.\u308B", meaning: "H\u1ED9i ngh\u1ECB, th\u1EA3o lu\u1EADn, ngh\u1ECB s\u1EF1", radical: "\u8A00 (Ng\xF4n)", strokes: 20, level: "N3", mnemonic: "L\u1EDDi n\xF3i (\u8A00) \u0111\xFAng \u0111\u1EAFn v\xEC ch\xEDnh ngh\u0129a (\u7FA9) trong cu\u1ED9c h\u1ECDp ngh\u1ECB s\u1EF1." },
-  "\u6C7A": { kanji: "\u6C7A", han_viet: "QUY\u1EBET", onyomi: "\u30B1\u30C4", kunyomi: "\u304D.\u3081\u308B, \u304D.\u307E\u308B", meaning: "Quy\u1EBFt \u0111\u1ECBnh, d\u1EE9t kho\xE1t", radical: "\u6C34 (Th\u1EE7y)", strokes: 7, level: "N3", mnemonic: "D\xF2ng n\u01B0\u1EDBc (\u6C35) ph\xE1 \u0111\xEA ch\u1EA3y d\u1EE9t kho\xE1t kh\xF4ng ng\u1EA7n ng\u1EA1i." },
-  "\u5B9A": { kanji: "\u5B9A", han_viet: "\u0110\u1ECANH", onyomi: "\u30C6\u30A4, \u30B8\u30E7\u30A6", kunyomi: "\u3055\u3060.\u3081\u308B, \u3055\u3060.\u307E\u308B", meaning: "C\u1ED1 \u0111\u1ECBnh, quy \u0111\u1ECBnh, \u1ED5n \u0111\u1ECBnh", radical: "\u5B80 (Mi\xEAn)", strokes: 8, level: "N3", mnemonic: "B\xE0n ch\xE2n \u0111\u1EE9ng v\u1EEFng d\u01B0\u1EDBi m\xE1i nh\xE0 (\u5B80) gi\u1EEF s\u1EF1 \u1ED5n \u0111\u1ECBnh." },
-  "\u89E3": { kanji: "\u89E3", han_viet: "GI\u1EA2I", onyomi: "\u30AB\u30A4, \u30B2", kunyomi: "\u3068.\u304F, \u3068.\u304B\u3059, \u308F\u304B.\u308B", meaning: "Gi\u1EA3i th\xEDch, gi\u1EA3i quy\u1EBFt, c\u1EDFi b\u1ECF", radical: "\u89D2 (Gi\xE1c)", strokes: 13, level: "N3", mnemonic: "D\xF9ng dao (\u5200) x\u1EBB s\u1EEBng (\u89D2) con b\xF2 (\u725B) \u0111\u1EC3 m\u1ED5 x\u1EBB ph\xE2n t\xEDch." },
-  "\u7D04": { kanji: "\u7D04", han_viet: "\u01AF\u1EDAC", onyomi: "\u30E4\u30AF", kunyomi: "\u3064\u3065.\u307E\u308B", meaning: "H\u1EB9n \u01B0\u1EDBc, kho\u1EA3ng ch\u1EEBng", radical: "\u7CF8 (M\u1ECBch)", strokes: 9, level: "N3", mnemonic: "Bu\u1ED9c s\u1EE3i ch\u1EC9 (\u7CF8) v\xE0o ng\xF3n tay \u01B0\u1EDBc h\u1EB9n giao k\xE8o." },
-  "\u675F": { kanji: "\u675F", han_viet: "TH\xDAC", onyomi: "\u30BD\u30AF", kunyomi: "\u305F\u3070, \u305F\u3070.\u306D\u308B", meaning: "B\xF3, bu\u1ED9c, \u01B0\u1EDBc th\xFAc", radical: "\u6728 (M\u1ED9c)", strokes: 7, level: "N3", mnemonic: "D\xF9ng d\xE2y bu\u1ED9c ch\u1EB7t thanh g\u1ED7 (\u6728) th\xE0nh m\u1ED9t b\xF3." },
-  "\u671F": { kanji: "\u671F", han_viet: "K\u1EF2", onyomi: "\u30AD, \u30B4", kunyomi: "\u3068\u304D", meaning: "Th\u1EDDi k\u1EF3, k\u1EF3 h\u1EA1n", radical: "\u6708 (Nguy\u1EC7t)", strokes: 12, level: "N3", mnemonic: "M\u1ED7i chu k\u1EF3 m\u1EB7t tr\u0103ng (\u6708) tr\xF2n khuy\u1EBFt \u0111\xE1nh d\u1EA5u m\u1ED9t k\u1EF3 h\u1EA1n." },
-  "\u9650": { kanji: "\u9650", han_viet: "H\u1EA0N", onyomi: "\u30B2\u30F3", kunyomi: "\u304B\u304E.\u308B, \u304B\u304E.\u308A", meaning: "Gi\u1EDBi h\u1EA1n, c\xF3 h\u1EA1n", radical: "\u961C (Ph\u1EE5)", strokes: 9, level: "N3", mnemonic: "\u0110\u1EE9ng b\xEAn ng\u1ECDn \u0111\u1ED3i (\u961D) m\u1EAFt nh\xECn t\u1EDBi gi\u1EDBi h\u1EA1n t\u1EADn c\xF9ng." },
-  "\u53D7": { kanji: "\u53D7", han_viet: "TH\u1EE4", onyomi: "\u30B8\u30E5", kunyomi: "\u3046.\u3051\u308B, \u3046.\u304B\u308B", meaning: "Nh\u1EADn l\u1EA5y, ch\u1ECBu \u0111\u1EF1ng, d\u1EF1 thi", radical: "\u53C8 (H\u1EF1u)", strokes: 8, level: "N3", mnemonic: "\u0110\u01B0a tay \u0111\xF3n nh\u1EADn m\xF3n qu\xE0 t\u1EEB ng\u01B0\u1EDDi kh\xE1c trao." },
-  "\u4ED8": { kanji: "\u4ED8", han_viet: "PH\xD3", onyomi: "\u30D5", kunyomi: "\u3064.\u3051\u308B, \u3064.\u304F", meaning: "D\xE1n, g\u1EAFn, \u0111\xEDnh k\xE8m", radical: "\u4EBA (Nh\xE2n)", strokes: 5, level: "N3", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) trao t\u1EADn tay t\u1EA5c t\u1EA5c (\u5BF8) g\u1EAFn li\u1EC1n kh\xF4ng r\u1EDDi." },
-  "\u5909": { kanji: "\u5909", han_viet: "BI\u1EBEN", onyomi: "\u30D8\u30F3", kunyomi: "\u304B.\u308F\u308B, \u304B.\u3048\u308B", meaning: "Thay \u0111\u1ED5i, bi\u1EBFn \u0111\u1ED5i, k\u1EF3 l\u1EA1", radical: "\u5902 (Truy)", strokes: 9, level: "N3", mnemonic: "L\u1EDDi n\xF3i v\xE0 b\u01B0\u1EDBc ch\xE2n thay \u0111\u1ED5i li\xEAn t\u1EE5c t\u1EA1o s\u1EF1 bi\u1EBFn chuy\u1EC3n." },
-  "\u5316": { kanji: "\u5316", han_viet: "H\xD3A", onyomi: "\u30AB, \u30B1", kunyomi: "\u3070.\u3051\u308B, \u3070.\u304B\u3059", meaning: "Bi\u1EBFn h\xF3a, h\xF3a h\u1ECDc", radical: "\u5315 (Ch\u1EE7y)", strokes: 4, level: "N3", mnemonic: "M\u1ED9t ng\u01B0\u1EDDi \u0111\u1EE9ng th\u1EB3ng v\xE0 m\u1ED9t ng\u01B0\u1EDDi l\u1ED9n ng\u01B0\u1EE3c bi\u1EC3u th\u1ECB s\u1EF1 bi\u1EBFn h\xF3a." },
-  // === COMMON WORDS / NOUNS / ACTIONS ===
-  "\u6A5F": { kanji: "\u6A5F", han_viet: "C\u01A0", onyomi: "\u30AD", kunyomi: "\u306F\u305F", meaning: "C\u01A1 h\u1ED9i, m\xE1y m\xF3c, c\u01A1 kh\xED", radical: "\u6728 (M\u1ED9c)", strokes: 16, level: "N3", mnemonic: "Chi\u1EBFc m\xE1y d\u1EC7t b\u1EB1ng g\u1ED7 tinh x\u1EA3o t\u1EA1o ra c\u01A1 h\u1ED9i l\u1EDBn." },
-  "\u98DB": { kanji: "\u98DB", han_viet: "PHI", onyomi: "\u30D2", kunyomi: "\u3068.\u3076, \u3068.\u3070\u3059", meaning: "Bay l\u01B0\u1EE3n, phi h\xE0nh", radical: "\u98DB (Phi)", strokes: 9, level: "N3", mnemonic: "C\xE1nh chim x\xF2e r\u1ED9ng bay l\u01B0\u1EE3n tr\xEAn b\u1EA7u tr\u1EDDi." },
-  "\u8F9E": { kanji: "\u8F9E", han_viet: "T\u1EEA", onyomi: "\u30B8", kunyomi: "\u3084.\u3081\u308B", meaning: "T\u1EEB \u0111i\u1EC3n, t\u1EEB ch\u1EE9c, t\u1EEB ng\u1EEF", radical: "\u8F9B (T\xE2n)", strokes: 13, level: "N3", mnemonic: "L\u1EDDi n\xF3i ph\xE2n tr\u1EA7n cay \u0111\u1EAFng khi t\u1EEB ch\u1EE9c." },
-  "\u65CF": { kanji: "\u65CF", han_viet: "T\u1ED8C", onyomi: "\u30BE\u30AF", kunyomi: "\u3084\u304B\u3089", meaning: "Gia t\u1ED9c, th\u1ECB t\u1ED9c, d\xE2n t\u1ED9c", radical: "\u65B9 (Ph\u01B0\u01A1ng)", strokes: 11, level: "N4", mnemonic: "C\xE1c m\u0169i t\xEAn (\u77E2) quy t\u1EE5 d\u01B0\u1EDBi c\u1EDD c\u1EE7a m\u1ED9t b\u1ED9 t\u1ED9c." },
-  "\u5BB6": { kanji: "\u5BB6", han_viet: "GIA", onyomi: "\u30AB, \u30B1", kunyomi: "\u3044\u3048, \u3084, \u3046\u3061", meaning: "Gia \u0111\xECnh, ng\xF4i nh\xE0, gia nh\xE2n", radical: "\u5B80 (Mi\xEAn)", strokes: 10, level: "N4", mnemonic: "D\u01B0\u1EDBi m\xE1i nh\xE0 (\u5B80) c\xF3 nu\xF4i ch\xFA heo (\u8C55) b\xE9o t\u1ED1t t\u1EA1o n\xEAn m\xE1i \u1EA5m gia \u0111\xECnh." },
-  "\u65C5": { kanji: "\u65C5", han_viet: "L\u1EEE", onyomi: "\u30EA\u30E7", kunyomi: "\u305F\u3073", meaning: "Du l\u1ECBch, l\u1EEF kh\xE1ch", radical: "\u65B9 (Ph\u01B0\u01A1ng)", strokes: 10, level: "N4", mnemonic: "C\u1EA7m c\u1EDD d\u1EABn \u0111o\xE0n ng\u01B0\u1EDDi \u0111i du l\u1ECBch xa." },
-  "\u56F3": { kanji: "\u56F3", han_viet: "\u0110\u1ED2", onyomi: "\u30BA, \u30C8", kunyomi: "\u3048, \u306F\u304B.\u308B", meaning: "B\u1EA3n \u0111\u1ED3, h\xECnh v\u1EBD, d\u1EF1 t\xEDnh", radical: "\u56D7 (Vi)", strokes: 7, level: "N4", mnemonic: "B\u1EA3n \u0111\u1ED3 quy ho\u1EA1ch \u0111\u1EA5t \u0111ai n\u1EB1m g\u1ECDn trong khung vi\u1EC1n (\u56D7)." },
-  "\u7523": { kanji: "\u7523", han_viet: "S\u1EA2N", onyomi: "\u30B5\u30F3", kunyomi: "\u3046.\u3080, \u3046.\u307E\u308C\u308B, \u3046\u3076-", meaning: "S\u1EA3n xu\u1EA5t, sinh s\u1EA3n, t\xE0i s\u1EA3n", radical: "\u751F (Sinh)", strokes: 11, level: "N3", mnemonic: "Sinh ra t\xE0i s\u1EA3n qu\xFD gi\xE1 cho x\xE3 h\u1ED9i." },
-  "\u5730": { kanji: "\u5730", han_viet: "\u0110\u1ECAA", onyomi: "\u30C1, \u30B8", kunyomi: "\u3064\u3061", meaning: "\u0110\u1EA5t \u0111ai, \u0111\u1ECBa c\u1EA7u, \u0111\u1ECBa \u0111i\u1EC3m", radical: "\u571F (Th\u1ED5)", strokes: 6, level: "N4", mnemonic: "M\u1EA3nh \u0111\u1EA5t (\u571F) m\xE0u m\u1EE1 n\u01A1i v\u1EA1n v\u1EADt sinh s\xF4i." },
-  "\u5C40": { kanji: "\u5C40", han_viet: "C\u1EE4C", onyomi: "\u30AD\u30E7\u30AF", kunyomi: "\u3064\u307C\u306D", meaning: "C\u01A1 quan, b\u01B0u c\u1EE5c, c\u1EE5c di\u1EC7n", radical: "\u5C38 (Thi)", strokes: 7, level: "N3", mnemonic: "C\u0103n ph\xF2ng l\xE0m vi\u1EC7c trong m\u1ED9t c\u01A1 quan nh\xE0 n\u01B0\u1EDBc." },
-  "\u90F5": { kanji: "\u90F5", han_viet: "B\u01AFU", onyomi: "\u30E6\u30A6", kunyomi: "\u3046\u307E\u3084", meaning: "B\u01B0u \u0111i\u1EC7n, b\u01B0u ph\u1EA9m", radical: "\u9091 (\u1EA4p)", strokes: 11, level: "N3", mnemonic: "Chuy\u1EC3n th\u01B0 t\u1EEB qua c\xE1c v\xF9ng \u0111\u1EA5t th\xF4n \u1EA5p (\u961D)." },
-  "\u4FBF": { kanji: "\u4FBF", han_viet: "TI\u1EC6N, BI\u1EC6N", onyomi: "\u30D9\u30F3, \u30D3\u30F3", kunyomi: "\u305F\u3088.\u308A", meaning: "Ti\u1EC7n l\u1EE3i, b\u01B0u ki\u1EC7n, th\u01B0 t\u1EEB", radical: "\u4EBA (Nh\xE2n)", strokes: 9, level: "N4", mnemonic: "Ng\u01B0\u1EDDi (\u4EBB) l\xE0m vi\u1EC7c thu\u1EADn ti\u1EC7n, nhanh ch\xF3ng h\u01A1n." },
-  "\u5104": { kanji: "\u5104", han_viet: "\u1EE8C", onyomi: "\u30AA\u30AF", kunyomi: "\u2014", meaning: "M\u1ED9t tr\u0103m tri\u1EC7u (100.000.000)", radical: "\u4EBA (Nh\xE2n)", strokes: 15, level: "N4", mnemonic: "M\u1ED9t ng\u01B0\u1EDDi (\u4EBB) c\xF3 \xFD (\u610F) ch\xED l\u1EDBn t\u1EA1o d\u1EF1ng kh\u1ED1i t\xE0i s\u1EA3n h\xE0ng tr\u0103m tri\u1EC7u (\u5104)." },
-  "\u5965": { kanji: "\u5965", han_viet: "\xC1O", onyomi: "\u30AA\u30A6", kunyomi: "\u304A\u304F", meaning: "B\xEAn trong c\xF9ng, ph\xEDa s\xE2u b\xEAn trong, v\u1EE3 ng\u01B0\u1EDDi kh\xE1c", radical: "\u5927 (\u0110\u1EA1i)", strokes: 12, level: "N3", mnemonic: "B\xEAn trong c\xF9ng c\u1EE7a ng\xF4i nh\xE0 s\xE2u th\u1EB3m k\xEDn \u0111\xE1o." },
-  // === N2 KANJI (ADVANCED & PROFESSIONAL) ===
-  "\u6982": { kanji: "\u6982", han_viet: "KH\xC1I", onyomi: "\u30AC\u30A4", kunyomi: "\u304A\u304A\u3080.\u306D", meaning: "Kh\xE1i qu\xE1t, \u0111\u1EA1i th\u1EC3", radical: "\u6728 (M\u1ED9c)", strokes: 14, level: "N2", mnemonic: "M\xF4 t\u1EA3 kh\xE1i qu\xE1t h\xECnh d\xE1ng c\xE2y g\u1ED7 ch\xEDnh." },
-  "\u5BDF": { kanji: "\u5BDF", han_viet: "S\xC1T", onyomi: "\u30B5\u30C4", kunyomi: "\u2014", meaning: "Quan s\xE1t, c\u1EA3m nh\u1EADn, c\u1EA3nh s\xE1t", radical: "\u5B80 (Mi\xEAn)", strokes: 14, level: "N2", mnemonic: "Quan s\xE1t k\u1EF9 l\u01B0\u1EE1ng b\xEAn trong m\xE1i nh\xE0 (\u5B80) c\u1EA9n th\u1EADn." },
-  "\u8B66": { kanji: "\u8B66", han_viet: "C\u1EA2NH", onyomi: "\u30B1\u30A4", kunyomi: "\u3044\u307E\u3057.\u3081\u308B", meaning: "C\u1EA3nh b\xE1o, c\u1EA3nh s\xE1t, c\u1EA3nh gi\xE1c", radical: "\u8A00 (Ng\xF4n)", strokes: 19, level: "N2", mnemonic: "D\xF9ng l\u1EDDi n\xF3i (\u8A00) nh\u1EAFc nh\u1EDF m\u1ECDi ng\u01B0\u1EDDi n\xEAu cao c\u1EA3nh gi\xE1c." },
-  "\u74B0": { kanji: "\u74B0", han_viet: "HO\xC0N", onyomi: "\u30AB\u30F3", kunyomi: "\u308F", meaning: "V\xF2ng quanh, ho\xE0n c\u1EA3nh, m\xF4i tr\u01B0\u1EDDng", radical: "\u7389 (Ng\u1ECDc)", strokes: 17, level: "N2", mnemonic: "Vi\xEAn ng\u1ECDc (\u7389) h\xECnh v\xF2ng tr\xF2n t\u01B0\u1EE3ng tr\u01B0ng cho chu k\u1EF3 m\xF4i tr\u01B0\u1EDDng." },
-  "\u5883": { kanji: "\u5883", han_viet: "C\u1EA2NH", onyomi: "\u30AD\u30E7\u30A6, \u30B1\u30A4", kunyomi: "\u3055\u304B\u3044", meaning: "Bi\xEAn gi\u1EDBi, ranh gi\u1EDBi, ho\xE0n c\u1EA3nh", radical: "\u571F (Th\u1ED5)", strokes: 14, level: "N2", mnemonic: "Ranh gi\u1EDBi \u0111\u1EA5t \u0111ai (\u571F) ph\xE2n chia v\xF9ng c\u1EA3nh gi\u1EDBi." },
-  "\u69CB": { kanji: "\u69CB", han_viet: "C\u1EA4U", onyomi: "\u30B3\u30A6", kunyomi: "\u304B\u307E.\u3048\u308B, \u304B\u307E.\u3046", meaning: "C\u1EA5u t\u1EA1o, thi c\xF4ng, quan t\xE2m", radical: "\u6728 (M\u1ED9c)", strokes: 14, level: "N2", mnemonic: "D\xF9ng g\u1ED7 (\u6728) \u0111\u1EC3 thi c\xF4ng c\u1EA5u t\u1EA1o n\xEAn khung nh\xE0." },
-  "\u898F": { kanji: "\u898F", han_viet: "QUY", onyomi: "\u30AD", kunyomi: "\u2014", meaning: "Quy t\u1EAFc, quy \u0111\u1ECBnh, quy m\xF4", radical: "\u898B (Ki\u1EBFn)", strokes: 11, level: "N2", mnemonic: "Nh\xECn nh\u1EADn (\u898B) v\xE0 tu\xE2n th\u1EE7 \u0111\xFAng c\xE1c quy t\u1EAFc chu\u1EA9n m\u1EF1c." },
-  "\u6A21": { kanji: "\u6A21", han_viet: "M\xD4", onyomi: "\u30E2, \u30DC", kunyomi: "\u2014", meaning: "M\xF4 h\xECnh, quy m\xF4, b\u1EAFt ch\u01B0\u1EDBc", radical: "\u6728 (M\u1ED9c)", strokes: 14, level: "N2", mnemonic: "Khu\xF4n g\u1ED7 (\u6728) \u0111\xFAc ra m\xF4 h\xECnh chu\u1EA9n." },
-  "\u53B3": { kanji: "\u53B3", han_viet: "NGHI\xCAM", onyomi: "\u30B2\u30F3, \u30B4\u30F3", kunyomi: "\u304A\u3054\u305D.\u304B, \u304D\u3073.\u3057\u3044", meaning: "Nghi\xEAm kh\u1EAFc, t\xF4n nghi\xEAm", radical: "\u53E3 (Kh\u1EA9u)", strokes: 17, level: "N2", mnemonic: "Th\u1EA7y gi\xE1o nghi\xEAm kh\u1EAFc d\u1EA1y b\u1EA3o h\u1ECDc tr\xF2." },
-  "\u9632": { kanji: "\u9632", han_viet: "PH\xD2NG", onyomi: "\u30DC\u30A6", kunyomi: "\u3075\u305B.\u3050", meaning: "Ph\xF2ng ng\u1EEBa, ph\xF2ng v\u1EC7", radical: "\u961C (Ph\u1EE5)", strokes: 7, level: "N2", mnemonic: "\u0110\u1EAFp \u0111\xEA b\xEAn ng\u1ECDn \u0111\u1ED3i (\u961D) \u0111\u1EC3 ph\xF2ng ng\u1EEBa l\u0169 l\u1EE5t." },
-  // === N1 KANJI (EXPERT & HIGHER ACADEMIC) ===
-  "\u66D6": { kanji: "\u66D6", han_viet: "\xC1I", onyomi: "\u30A2\u30A4", kunyomi: "\u304F\u3089.\u3044", meaning: "M\u01A1 h\u1ED3, m\u1EDD che", radical: "\u65E5 (Nh\u1EADt)", strokes: 17, level: "N1", mnemonic: "\xC1nh m\u1EB7t tr\u1EDDi (\u65E5) b\u1ECB m\xE2y m\xF9 che m\u1EDD t\u1EA1o c\u1EA3m gi\xE1c m\u01A1 h\u1ED3." },
-  "\u6627": { kanji: "\u6627", han_viet: "MU\u1ED8I", onyomi: "\u30DE\u30A4, \u30D0\u30A4", kunyomi: "\u304F\u3089.\u3044", meaning: "Ngu mu\u1ED9i, t\u0103m t\u1ED1i, ngu ng\u1ED1c", radical: "\u65E5 (Nh\u1EADt)", strokes: 9, level: "N1", mnemonic: "Ch\u01B0a (\u672A) th\u1EA5y \xE1nh m\u1EB7t tr\u1EDDi (\u65E5) n\xEAn c\xF2n ngu mu\u1ED9i." },
-  "\u6B3A": { kanji: "\u6B3A", han_viet: "KHI", onyomi: "\u30AE", kunyomi: "\u3042\u3056\u3080.\u304F", meaning: "L\u1EEBa g\u1EA1t, khi d\u1ED1i", radical: "\u6B20 (Khi\u1EBFm)", strokes: 12, level: "N1", mnemonic: "L\u1EDDi n\xF3i thi\u1EBFu s\xF3t (\u6B20) nh\u1EB1m m\u1EE5c \u0111\xEDch l\u1EEBa g\u1EA1t." },
-  "\u6020": { kanji: "\u6020", han_viet: "\u0110\xC3I", onyomi: "\u30BF\u30A4", kunyomi: "\u304A\u3053\u305F.\u308B, \u306A\u307E.\u3051\u308B", meaning: "L\u01A1 l\xE0, b\u1ECF b\xEA, l\u01B0\u1EDDi bi\u1EBFng", radical: "\u5FC3 (T\xE2m)", strokes: 9, level: "N1", mnemonic: "T\u1EA5m l\xF2ng (\u5FC3) l\u01A1 l\xE0 u\u1EC3 u\u1EA3 d\u1EABn t\u1EDBi l\u01B0\u1EDDi bi\u1EBFng." },
-  "\u9855": { kanji: "\u9855", han_viet: "HI\u1EC2N", onyomi: "\u30B1\u30F3", kunyomi: "\u3042\u304D\u3089.\u304B", meaning: "Hi\u1EC3n nhi\xEAn, n\u1ED5i b\u1EADt, th\u1EC3 hi\u1EC7n", radical: "\u9801 (Hi\u1EC7t)", strokes: 18, level: "N1", mnemonic: "Khu\xF4n m\u1EB7t (\u9801) r\u1EA1ng r\u1EE1 n\u1ED5i b\u1EADt r\xF5 r\xE0ng." },
-  "\u853D": { kanji: "\u853D", han_viet: "T\u1EBE", onyomi: "\u30D8\u30A4", kunyomi: "\u304A\u304A.\u3046", meaning: "Che \u0111\u1EADy, b\u01B0ng b\xEDt", radical: "\u8278 (Th\u1EA3o)", strokes: 15, level: "N1", mnemonic: "C\u1ECF c\xE2y (\u8279) m\u1ECDc um t\xF9m che \u0111\u1EADy s\u1EF1 th\u1EADt." },
-  "\u932F": { kanji: "\u932F", han_viet: "TH\xC1C", onyomi: "\u30B5\u30AF", kunyomi: "\u2014", meaning: "Nh\u1EA7m l\u1EABn, sai l\u1EC7ch, \u1EA3o gi\xE1c", radical: "\u91D1 (Kim)", strokes: 16, level: "N1", mnemonic: "M\xF3n \u0111\u1ED3 kim lo\u1EA1i (\u91D1) b\u1ECB kh\u1EAFc sai l\u1EC7ch nh\u1EA7m l\u1EABn." },
-  "\u5506": { kanji: "\u5506", han_viet: "TOA", onyomi: "\u30B5", kunyomi: "\u305D\u305D\u306E\u304B.\u3059", meaning: "X\xFAi gi\u1EE5c, g\u1EE3i \xFD, x\xFAi gi\u1EE5c", radical: "\u53E3 (Kh\u1EA9u)", strokes: 10, level: "N1", mnemonic: "D\xF9ng c\xE1i mi\u1EC7ng (\u53E3) n\xF3i l\u1EDDi g\u1EE3i \xFD, x\xFAi gi\u1EE5c." },
-  "\u66AB": { kanji: "\u66AB", han_viet: "T\u1EA0M", onyomi: "\u30B6\u30F3", kunyomi: "\u3057\u3070\u3089.\u304F", meaning: "T\u1EA1m th\u1EDDi, ng\u1EAFn h\u1EA1n", radical: "\u65E5 (Nh\u1EADt)", strokes: 15, level: "N1", mnemonic: "S\u1EED d\u1EE5ng xe (\u8ECA) th\u1EDDi gian (\u65E5) ng\u1EAFn t\u1EA1m th\u1EDDi." },
-  "\u6D1E": { kanji: "\u6D1E", han_viet: "\u0110\u1ED4NG", onyomi: "\u30C9\u30A6", kunyomi: "\u307B\u3089", meaning: "Hang \u0111\u1ED9ng, nh\xECn th\u1EA5u, quan s\xE1t", radical: "\u6C34 (Th\u1EE7y)", strokes: 9, level: "N1", mnemonic: "N\u01B0\u1EDBc (\u6C35) ch\u1EA3y trong hang \u0111\u1ED9ng s\xE2u th\u1EB3m nh\xECn th\u1EA5u b\xEAn trong." }
-};
+init_kanjiDictionary();
 
 // src/utils/jaWords.ts
-var KANJI = /[㐀-鿿々]/;
+var KANJI2 = /[㐀-鿿々]/;
 var toHira = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
 var SKIP = /^(助詞|助動詞|記号|フィラー|感動詞)$/;
 function buildLookup(entries) {
@@ -101014,11 +102235,11 @@ function buildLookup(entries) {
     const clean2 = (x) => (x || "").replace(/[（(]する[）)]|[～〜~・\s]/g, "").trim();
     const kana = clean2(e.hiragana), kanji = clean2(e.kanji), meaning = (e.meaning || "").trim();
     if (!meaning || !(kana || kanji)) continue;
-    const written = KANJI.test(kanji) ? kanji : kanji || kana;
-    if (KANJI.test(kanji)) {
+    const written = KANJI2.test(kanji) ? kanji : kanji || kana;
+    if (KANJI2.test(kanji)) {
       if (!byKanji.has(kanji)) byKanji.set(kanji, { word: kanji, reading: kana, meaning });
     }
-    for (const k of new Set([kana, KANJI.test(kanji) ? "" : kanji].filter(Boolean).map(toHira))) {
+    for (const k of new Set([kana, KANJI2.test(kanji) ? "" : kanji].filter(Boolean).map(toHira))) {
       const list = byKana.get(k) || [];
       list.push({ word: written, reading: kana || kanji, meaning, core: e.core });
       byKana.set(k, list);
@@ -101032,7 +102253,7 @@ function buildLookup(entries) {
   return (key, inflected = false) => {
     if (!key || key === "*") return;
     if (byKanji.has(key)) return byKanji.get(key);
-    if (KANJI.test(key)) return;
+    if (KANJI2.test(key)) return;
     let list = (byKana.get(toHira(key)) || []).filter((h2) => !inflected || h2.word.endsWith(key.slice(-1)));
     const clash = (l) => l.some((a) => l.some((b) => !related(a.meaning, b.meaning)));
     if (clash(list)) {
@@ -101040,8 +102261,8 @@ function buildLookup(entries) {
       if (!core.length || clash(core)) return { word: key, reading: toHira(key), meaning: "", alts: [...new Set(list.map((h2) => h2.meaning))] };
       list = core;
     }
-    const h = list.find((h2) => !KANJI.test(h2.word)) ?? (key.length >= 3 ? list[0] : void 0);
-    return h && { word: key, reading: KANJI.test(h.word) ? h.word : h.reading, meaning: h.meaning };
+    const h = list.find((h2) => !KANJI2.test(h2.word)) ?? (key.length >= 3 ? list[0] : void 0);
+    return h && { word: key, reading: KANJI2.test(h.word) ? h.word : h.reading, meaning: h.meaning };
   };
 }
 function wordSpans(tokens, lookup2, context = "") {
@@ -101080,15 +102301,15 @@ function wordSpans(tokens, lookup2, context = "") {
     }
     const inflects = /^(動詞|形容詞)$/.test(tk.p) && tk.b !== tk.s;
     const hit = inflects ? lookup2(tk.b, true) || lookup2(tk.s) : lookup2(tk.s) || (tk.b !== tk.s ? lookup2(tk.b) : void 0);
-    const viaReading = !hit && KANJI.test(tk.s) && tk.r && tk.r !== "*" ? readingHit(tk, lookup2) : void 0;
+    const viaReading = !hit && KANJI2.test(tk.s) && tk.r && tk.r !== "*" ? readingHit(tk, lookup2) : void 0;
     if (hit || viaReading) out.push({ t: tk.s, hit: hit || viaReading });
     else plain(tk.s);
     i++;
   }
-  let at = 0;
+  let at2 = 0;
   for (const o of out) {
-    if (o.hit) o.hit = { ...o.hit, surface: o.t, at };
-    at += o.t.length;
+    if (o.hit) o.hit = { ...o.hit, surface: o.t, at: at2 };
+    at2 += o.t.length;
   }
   for (const o of out) if (o.hit?.alts) {
     const score = (m) => [...syllables(m)].filter((w) => ctx.has(w)).length;
@@ -101287,7 +102508,7 @@ async function shadowingAnalyze(req, res) {
   if (Array.isArray(req.body?.sentences)) {
     const sentences = [...new Set(req.body.sentences.filter((v) => typeof v === "string" && !!v.trim() && v.length <= 1e3))].slice(0, 40);
     if (!sentences.length) return res.status(400).json({ error: "Kh\xF4ng c\xF3 c\xE2u h\u1EE3p l\u1EC7." });
-    const items = {};
+    const items2 = {};
     for (const sentence2 of sentences) {
       const local2 = localShadowingAnalysis(sentence2, await sentenceTokens(sentence2).catch(() => []));
       try {
@@ -101295,9 +102516,9 @@ async function shadowingAnalyze(req, res) {
       } catch {
         local2.readings = local2.vocabulary.map((v) => ({ word: v.word, reading: v.reading }));
       }
-      items[sentence2] = local2;
+      items2[sentence2] = local2;
     }
-    return res.json({ items });
+    return res.json({ items: items2 });
   }
   const sentence = req.body?.sentence;
   if (typeof sentence !== "string" || !sentence.trim() || sentence.length > 1e3) return res.status(400).json({ error: "Nh\u1EADp m\u1ED9t c\xE2u ti\u1EBFng Nh\u1EADt t\u1EEB 1 \u0111\u1EBFn 1000 k\xFD t\u1EF1." });
@@ -101324,6 +102545,7 @@ async function shadowingAnalyze(req, res) {
 init_shadowingStore();
 
 // src/server/shadowingPrepare.ts
+init_llm();
 init_shadowingStore();
 async function shadowingPrepare(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Ch\u1EC9 h\u1ED7 tr\u1EE3 POST." });
@@ -101428,16 +102650,16 @@ var COLLECTION = "shadowing_catalog";
 var MAX_INSPECT = 20;
 var catalog = () => shadowingDatabase().collection(COLLECTION);
 var builtinIds = () => new Set(SHADOWING_VIDEOS.map((v) => v.youtube_video_id));
-var cache7 = null;
+var cache9 = null;
 async function allEntries(fresh = false) {
-  if (!fresh && cache7 && Date.now() - cache7.at < 6e4) return cache7.entries;
+  if (!fresh && cache9 && Date.now() - cache9.at < 6e4) return cache9.entries;
   const snap = await catalog().limit(1e3).get();
   const entries = snap.docs.map((d) => d.data());
-  cache7 = { at: Date.now(), entries };
+  cache9 = { at: Date.now(), entries };
   return entries;
 }
 var invalidate = () => {
-  cache7 = null;
+  cache9 = null;
 };
 async function shadowingCatalogList(_req, res) {
   try {
@@ -101494,8 +102716,8 @@ async function adminCatalogInspect(req, res) {
   if (!videoId) return res.status(400).json({ error: "ID video kh\xF4ng h\u1EE3p l\u1EC7." });
   let existing = false;
   try {
-    const doc4 = await catalog().doc(videoId).get();
-    existing = doc4.exists && !doc4.data()?.builtin;
+    const doc5 = await catalog().doc(videoId).get();
+    existing = doc5.exists && !doc5.data()?.builtin;
   } catch {
   }
   if (builtinIds().has(videoId) || existing) return res.json({ videoId, status: "duplicate", reason: "Video \u0111\xE3 c\xF3 trong th\u01B0 vi\u1EC7n." });
@@ -101528,10 +102750,10 @@ async function adminCatalogCreate(req, res) {
     return res.status(400).json({ error: e instanceof Error && e.message === "INVALID_CUES" ? "Ph\u1EE5 \u0111\u1EC1 ch\u01B0a h\u1EE3p l\u1EC7 (c\u1EA7n m\u1ED1c th\u1EDDi gian t\u0103ng d\u1EA7n, t\u1ED1i \u0111a 500 c\xE2u)." : "Th\xF4ng tin video ch\u01B0a h\u1EE3p l\u1EC7." });
   }
   try {
-    const db = shadowingDatabase();
+    const db2 = shadowingDatabase();
     const ref = catalog().doc(videoId);
     if ((await ref.get()).exists) return res.status(409).json({ error: "Video \u0111\xE3 c\xF3 trong th\u01B0 vi\u1EC7n." });
-    await writeVideo(db.collection("shadowing_videos").doc(videoId), patch.title, cues, void 0, "catalog");
+    await writeVideo(db2.collection("shadowing_videos").doc(videoId), patch.title, cues, void 0, "catalog");
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const entries = await allEntries(true);
     const order = Math.min(0, ...entries.map((e) => e.order ?? 0), ...SHADOWING_VIDEOS.map((v) => v.order ?? 0)) - 1;
@@ -101570,9 +102792,9 @@ async function adminCatalogUpdate(req, res) {
   }
   try {
     const ref = catalog().doc(videoId);
-    const doc4 = await ref.get();
+    const doc5 = await ref.get();
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    if (doc4.exists) await ref.update({ ...patch, updatedAt: now });
+    if (doc5.exists) await ref.update({ ...patch, updatedAt: now });
     else {
       const v = SHADOWING_VIDEOS.find((x) => x.youtube_video_id === videoId);
       if (!v) return res.status(404).json({ error: "Kh\xF4ng t\xECm th\u1EA5y video." });
@@ -101595,9 +102817,9 @@ async function adminCatalogCaptions(req, res) {
   }
   try {
     const ref = catalog().doc(videoId);
-    const doc4 = await ref.get();
-    if (!doc4.exists) return res.status(404).json({ error: "Kh\xF4ng t\xECm th\u1EA5y video." });
-    await writeVideo(shadowingDatabase().collection("shadowing_videos").doc(videoId), doc4.data().title, cues, void 0, "catalog");
+    const doc5 = await ref.get();
+    if (!doc5.exists) return res.status(404).json({ error: "Kh\xF4ng t\xECm th\u1EA5y video." });
+    await writeVideo(shadowingDatabase().collection("shadowing_videos").doc(videoId), doc5.data().title, cues, void 0, "catalog");
     await ref.update({ cueCount: cues.length, durationSeconds: Math.ceil(cues[cues.length - 1].end), updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
     invalidate();
     return res.json({ ok: true, cueCount: cues.length });
@@ -101610,8 +102832,8 @@ async function adminCatalogDelete(req, res) {
   if (!/^[\w-]{11}$/.test(videoId)) return res.status(400).json({ error: "ID video kh\xF4ng h\u1EE3p l\u1EC7." });
   if (builtinIds().has(videoId)) return res.status(400).json({ error: "Video c\xF3 s\u1EB5n trong app ch\u1EC9 c\xF3 th\u1EC3 \u1EA9n, kh\xF4ng xo\xE1." });
   try {
-    const db = shadowingDatabase();
-    await db.recursiveDelete(db.collection("shadowing_videos").doc(videoId));
+    const db2 = shadowingDatabase();
+    await db2.recursiveDelete(db2.collection("shadowing_videos").doc(videoId));
     await catalog().doc(videoId).delete();
     invalidate();
     return res.json({ ok: true });
@@ -101619,6 +102841,9 @@ async function adminCatalogDelete(req, res) {
     return res.status(503).json({ error: "Ch\u01B0a xo\xE1 \u0111\u01B0\u1EE3c video." });
   }
 }
+
+// src/utils/japaneseUtils.ts
+init_kanjiDictionary();
 
 // src/utils/vocabSymbols.ts
 function cleanVocabSymbols(str2) {
@@ -104380,10 +105605,10 @@ function mergeTwoGrammarItems(primary, secondary) {
   };
   return merged;
 }
-function deduplicateGrammars(items) {
-  if (!Array.isArray(items) || items.length === 0) return [];
+function deduplicateGrammars(items2) {
+  if (!Array.isArray(items2) || items2.length === 0) return [];
   const idMap = /* @__PURE__ */ new Map();
-  for (const item of items) {
+  for (const item of items2) {
     if (!item || !item.id) continue;
     if (!idMap.has(item.id)) {
       idMap.set(item.id, item);
@@ -104450,6 +105675,7 @@ function deduplicateGrammars(items) {
 }
 
 // server.ts
+init_kanjiDictionary();
 init_auth();
 
 // src/server/runtimeConfig.ts
@@ -104555,12 +105781,12 @@ function validateRoadmap(value) {
   ) || !Number.isInteger(value.currentDay) || value.currentDay < 1 || value.currentDay > value.durationDays)
     throw new Error("INVALID_ROADMAP");
   const dailyTasks = {};
-  for (const [day, tasks] of Object.entries(value.dailyTasks || {})) {
-    if (!/^\d+$/.test(day) || +day < 1 || +day > value.durationDays || !Array.isArray(tasks) || tasks.length > 5 || tasks.some(
+  for (const [day2, tasks] of Object.entries(value.dailyTasks || {})) {
+    if (!/^\d+$/.test(day2) || +day2 < 1 || +day2 > value.durationDays || !Array.isArray(tasks) || tasks.length > 5 || tasks.some(
       (t) => !["words", "grammar", "reading", "listening", "review"].includes(t)
     ))
       throw new Error("INVALID_ROADMAP");
-    dailyTasks[day] = [...new Set(tasks)];
+    dailyTasks[day2] = [...new Set(tasks)];
   }
   return {
     targetLevel: value.targetLevel,
@@ -104627,9 +105853,9 @@ function getHanVietWord(word) {
   return readings.filter(Boolean).join(" ");
 }
 import_dotenv.default.config();
-var app = (0, import_express.default)();
+var app = (0, import_express2.default)();
 app.disable("x-powered-by");
-app.post("/api/csp-report", import_express.default.json({ limit: "16kb", type: ["application/csp-report", "application/reports+json", "application/json"] }), cspReport);
+app.post("/api/csp-report", import_express2.default.json({ limit: "16kb", type: ["application/csp-report", "application/reports+json", "application/json"] }), cspReport);
 app.use((_req, _res, next) => persistentRequest(next));
 app.use(userLlmMiddleware);
 app.use("/api", async (_req, _res, next) => {
@@ -104642,8 +105868,8 @@ app.use("/api", async (_req, _res, next) => {
 });
 var PORT = 3e3;
 var BIG_BODY_PATH = /ocr|transcribe|handwriting|mascot|upload|import|kaiwa|japanese-chat|live|admin|exam|annotat|image|audio|voice|listening\/(questions|mappings)|user\/profile/i;
-var smallJson = import_express.default.json({ limit: "1mb" });
-var bigJson = import_express.default.json({ limit: "25mb" });
+var smallJson = import_express2.default.json({ limit: "1mb" });
+var bigJson = import_express2.default.json({ limit: "25mb" });
 function internalError(err, message = "\u0110\xE3 x\u1EA3y ra l\u1ED7i m\xE1y ch\u1EE7. Vui l\xF2ng th\u1EED l\u1EA1i.") {
   console.error("[api]", err?.stack || err);
   return message;
@@ -104656,7 +105882,7 @@ app.use(async (req, res, next) => {
   if ((length > SMALL_BODY_BYTES || chunked) && !await verifiedToken(req)) return smallJson(req, res, next);
   return bigJson(req, res, next);
 });
-app.use(import_express.default.urlencoded({ extended: true, limit: "1mb" }));
+app.use(import_express2.default.urlencoded({ extended: true, limit: "1mb" }));
 app.set("trust proxy", 1);
 var COST_BEARING_PATHS = [
   "/api/shadowing/analyze",
@@ -104688,13 +105914,18 @@ var COST_BEARING_PATHS = [
   "/api/ai/analysis",
   "/api/keigo/assist",
   "/api/ai/translate-grade",
-  "/api/ai/translate-sentence"
+  "/api/ai/translate-sentence",
+  "/api/ai/free-test"
 ];
 var RATE_WINDOW_MS = 6e4;
 var RATE_MAX_REQUESTS = 40;
 var rateBuckets = /* @__PURE__ */ new Map();
 var VIP_ONLY_PATHS = /* @__PURE__ */ new Set(["/api/kaiwa/chat", "/api/japanese-chat", "/api/chat-gpt", "/api/shadowing/analyze", "/api/shadowing/prepare", "/api/shadowing/transcript"]);
-var AI_FREE_PATHS = /* @__PURE__ */ new Set(["/api/furigana", "/api/reading/lookup-word", "/api/ja/sense", "/api/listening/extract-frame-ocr", "/api/shadowing/video", "/api/ai/analysis/lookup", "/api/ai/translate-grade", "/api/ai/translate-sentence"]);
+var AI_FREE_PATHS = /* @__PURE__ */ new Set(["/api/furigana", "/api/reading/lookup-word", "/api/ja/sense", "/api/listening/extract-frame-ocr", "/api/shadowing/video", "/api/ai/analysis/lookup", "/api/ai/translate-grade", "/api/ai/translate-sentence", "/api/ai/free-test"]);
+var offline = (res) => {
+  res.locals.aiFailed = true;
+  return res;
+};
 async function aiGate(base, fullPath, uid, res, next) {
   if (VIP_ONLY_PATHS.has(base)) {
     try {
@@ -104710,6 +105941,14 @@ async function aiGate(base, fullPath, uid, res, next) {
   try {
     const quota = await useAiQuota(uid);
     if (!quota.ok) return res.status(429).json({ success: false, code: "AI_QUOTA", error: `B\u1EA1n \u0111\xE3 d\xF9ng h\u1EBFt ${FREE_AI_PER_DAY} l\u01B0\u1EE3t AI mi\u1EC5n ph\xED h\xF4m nay. N\xE2ng c\u1EA5p VIP \u0111\u1EC3 d\xF9ng kh\xF4ng gi\u1EDBi h\u1EA1n.` });
+    if (Number.isFinite(quota.left)) {
+      const json = res.json.bind(res);
+      res.json = (body) => {
+        if (res.statusCode < 400 && !res.locals.aiFailed) return json(body);
+        refundAiQuota(uid).catch((e) => console.error("[ai refund]", e)).finally(() => json(body));
+        return res;
+      };
+    }
   } catch (e) {
     console.error("[ai gate]", e);
   }
@@ -104720,20 +105959,21 @@ app.use(COST_BEARING_PATHS, async (req, res, next) => {
   if (!token) return res.status(401).json({ success: false, error: "Vui l\xF2ng \u0111\u0103ng nh\u1EADp \u0111\u1EC3 d\xF9ng t\xEDnh n\u0103ng AI." });
   const key = `u:${token.uid}`;
   const now = Date.now();
+  const base = req.baseUrl.toLowerCase(), fullPath = (req.baseUrl + req.path).toLowerCase().replace(/\/$/, "");
   if (rateBuckets.size > 5e3) {
     for (const [k, v] of rateBuckets) if (v.resetAt <= now) rateBuckets.delete(k);
   }
   const bucket = rateBuckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     rateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return aiGate(req.baseUrl, (req.baseUrl + req.path).replace(/\/$/, ""), token.uid, res, next);
+    return aiGate(base, fullPath, token.uid, res, next);
   }
   bucket.count += 1;
   if (bucket.count > RATE_MAX_REQUESTS) {
     res.setHeader("Retry-After", String(Math.ceil((bucket.resetAt - now) / 1e3)));
     return res.status(429).json({ success: false, error: "B\u1EA1n thao t\xE1c qu\xE1 nhanh. Vui l\xF2ng th\u1EED l\u1EA1i sau \xEDt ph\xFAt." });
   }
-  return aiGate(req.baseUrl, (req.baseUrl + req.path).replace(/\/$/, ""), token.uid, res, next);
+  return aiGate(base, fullPath, token.uid, res, next);
 });
 app.get("/api/shadowing/transcript", shadowingTranscript);
 app.post("/api/shadowing/analyze", shadowingAnalyze);
@@ -104886,7 +106126,7 @@ app.get("/api/listening/videos", async (req, res) => {
     return res.status(500).json({ error: internalError(e) });
   }
 });
-app.post("/api/listening/videos", requireAuth, requireAdmin, import_express.default.json({ limit: "2mb" }), async (req, res) => {
+app.post("/api/listening/videos", requireAuth, requireAdmin, import_express2.default.json({ limit: "2mb" }), async (req, res) => {
   try {
     const videoData = req.body;
     if (!videoData) {
@@ -104946,7 +106186,9 @@ async function writeJsonAtomic(file, value) {
 }
 var SAFE_LISTENING_ID = /^[\w.@:-]{1,128}$/;
 var UNSAFE_LISTENING_KEYS = /* @__PURE__ */ new Set(["__proto__", "constructor", "prototype"]);
-var LISTENING_USER_PATHS = /^\/(progress|attempts|exam-resume)/;
+var MAX_LISTENING_ENTRY = 2e5;
+var MAX_LISTENING_ATTEMPTS = 50;
+var LISTENING_USER_PATHS = /^\/(progress|attempts|exam-resume)/i;
 app.use("/api/listening", async (req, res, next) => {
   if (!LISTENING_USER_PATHS.test(req.path)) return next();
   let uid = (await verifiedToken(req))?.uid || "default_user";
@@ -105012,7 +106254,7 @@ function upsertListeningProgressRecord(allProgress, payload) {
   allProgress[userId][videoId] = updatedRecord;
   return { record: updatedRecord, updated: true };
 }
-app.post("/api/listening/progress", import_express.default.json(), async (req, res) => {
+app.post("/api/listening/progress", import_express2.default.json(), async (req, res) => {
   try {
     const { videoId } = req.body;
     if (!videoId) {
@@ -105035,7 +106277,7 @@ app.post("/api/listening/progress", import_express.default.json(), async (req, r
     return res.status(500).json({ error: internalError(e) });
   }
 });
-app.post("/api/listening/progress/beacon", import_express.default.text({ type: "*/*" }), async (req, res) => {
+app.post("/api/listening/progress/beacon", import_express2.default.text({ type: "*/*" }), async (req, res) => {
   try {
     let payload = req.body;
     if (typeof payload === "string") {
@@ -105044,9 +106286,10 @@ app.post("/api/listening/progress/beacon", import_express.default.text({ type: "
       } catch {
       }
     }
-    if (!payload || !payload.videoId) {
+    if (!payload || typeof payload.videoId !== "string" || !SAFE_LISTENING_ID.test(payload.videoId) || UNSAFE_LISTENING_KEYS.has(payload.videoId)) {
       return res.status(204).end();
     }
+    payload = { ...payload, userId: req.query.userId };
     let allProgress = {};
     if (await persistentJsonExists(LISTENING_PROGRESS_FILE)) {
       try {
@@ -105061,7 +106304,7 @@ app.post("/api/listening/progress/beacon", import_express.default.text({ type: "
     return res.status(204).end();
   }
 });
-app.post("/api/listening/progress/batch", import_express.default.json(), async (req, res) => {
+app.post("/api/listening/progress/batch", import_express2.default.json(), async (req, res) => {
   try {
     const { userId = "default_user", records = [] } = req.body;
     if (!Array.isArray(records)) {
@@ -105126,12 +106369,13 @@ app.get("/api/listening/attempts", async (req, res) => {
     return res.status(500).json({ error: internalError(e) });
   }
 });
-app.post("/api/listening/attempts", import_express.default.json({ limit: "5mb" }), async (req, res) => {
+app.post("/api/listening/attempts", import_express2.default.json({ limit: "5mb" }), async (req, res) => {
   try {
     const { userId = "default_user", attempt } = req.body;
     if (!attempt || !attempt.attemptId) {
       return res.status(400).json({ error: "Missing attempt data" });
     }
+    if (JSON.stringify(attempt).length > MAX_LISTENING_ENTRY) return res.status(413).json({ error: "B\xE0i l\xE0m qu\xE1 l\u1EDBn." });
     let all = {};
     if (await persistentJsonExists(LISTENING_ATTEMPTS_FILE)) {
       try {
@@ -105140,7 +106384,7 @@ app.post("/api/listening/attempts", import_express.default.json({ limit: "5mb" }
       }
     }
     if (!all[userId]) all[userId] = [];
-    all[userId] = [attempt, ...all[userId].filter((a) => a.attemptId !== attempt.attemptId)];
+    all[userId] = [attempt, ...all[userId].filter((a) => a.attemptId !== attempt.attemptId)].slice(0, MAX_LISTENING_ATTEMPTS);
     await writeJsonAtomic(LISTENING_ATTEMPTS_FILE, all);
     if (await persistentJsonExists(LISTENING_RESUME_FILE)) {
       try {
@@ -105175,12 +106419,13 @@ app.get("/api/listening/exam-resume", async (req, res) => {
     return res.status(500).json({ error: internalError(e) });
   }
 });
-app.post("/api/listening/exam-resume", import_express.default.json({ limit: "2mb" }), async (req, res) => {
+app.post("/api/listening/exam-resume", import_express2.default.json({ limit: "2mb" }), async (req, res) => {
   try {
     const { userId = "default_user", state } = req.body;
     if (!state || !state.youtubeVideoId) {
       return res.status(400).json({ error: "Missing state data" });
     }
+    if (JSON.stringify(state).length > MAX_LISTENING_ENTRY) return res.status(413).json({ error: "B\xE0i l\xE0m qu\xE1 l\u1EDBn." });
     let all = {};
     if (await persistentJsonExists(LISTENING_RESUME_FILE)) {
       try {
@@ -105230,7 +106475,7 @@ app.get("/api/listening/questions", async (req, res) => {
     return res.status(500).json({ error: internalError(e) });
   }
 });
-app.post("/api/listening/questions", requireAuth, requireAdmin, import_express.default.json({ limit: "5mb" }), async (req, res) => {
+app.post("/api/listening/questions", requireAuth, requireAdmin, import_express2.default.json({ limit: "5mb" }), async (req, res) => {
   try {
     const { videoId, examData } = req.body;
     if (!videoId || !examData) {
@@ -105264,7 +106509,7 @@ app.post("/api/listening/questions", requireAuth, requireAdmin, import_express.d
     return res.status(500).json({ error: internalError(e) });
   }
 });
-app.post("/api/listening/questions/update-timestamp", requireAuth, requireAdmin, import_express.default.json(), async (req, res) => {
+app.post("/api/listening/questions/update-timestamp", requireAuth, requireAdmin, import_express2.default.json(), async (req, res) => {
   try {
     const { videoId, questionId, startTime, endTime } = req.body;
     if (!videoId || !questionId) {
@@ -105320,7 +106565,7 @@ app.get("/api/listening/mappings", async (req, res) => {
     return res.status(500).json({ error: internalError(e) });
   }
 });
-app.post("/api/listening/mappings", requireAuth, requireAdmin, import_express.default.json(), async (req, res) => {
+app.post("/api/listening/mappings", requireAuth, requireAdmin, import_express2.default.json(), async (req, res) => {
   try {
     const { mapping } = req.body;
     if (!mapping || !mapping.questionId || !mapping.youtubeVideoId) {
@@ -105357,7 +106602,7 @@ app.post("/api/listening/mappings", requireAuth, requireAdmin, import_express.de
     return res.status(500).json({ error: internalError(e) });
   }
 });
-app.post("/api/listening/mappings/batch", requireAuth, requireAdmin, import_express.default.json({ limit: "2mb" }), async (req, res) => {
+app.post("/api/listening/mappings/batch", requireAuth, requireAdmin, import_express2.default.json({ limit: "2mb" }), async (req, res) => {
   try {
     const { mappings: incoming = [] } = req.body;
     if (!Array.isArray(incoming)) {
@@ -105797,6 +107042,7 @@ app.post("/api/reading/tokenize-pos", async (req, res) => {
     if (!text2) {
       return res.json({ success: true, posMap: {} });
     }
+    if (String(text2).length > 6e3) return res.status(400).json({ error: "V\u0103n b\u1EA3n qu\xE1 d\xE0i." });
     const posMap = await extractPosMapFromText(String(text2));
     res.json({ success: true, posMap });
   } catch (err) {
@@ -105842,7 +107088,7 @@ app.post("/api/exam/review-user-notes", async (req, res) => {
     }
     if (!getLlmConfig().apiKey) {
       const offlineCorrections = notes.map((item) => generateOfflineNoteCorrection(item));
-      return res.json({ success: true, corrections: offlineCorrections });
+      return offline(res).json({ success: true, corrections: offlineCorrections });
     }
     const notesToAnalyze = notes.slice(0, 25);
     const prompt = `B\u1EA1n l\xE0 m\u1ED9t Gi\xE1o vi\xEAn Ti\u1EBFng Nh\u1EADt luy\u1EC7n thi JLPT h\xE0ng \u0111\u1EA7u (\u8D64\u30DA\u30F3\u5148\u751F - Gi\xE1o vi\xEAn ch\u1EA5m m\u1EF1c \u0111\u1ECF).
@@ -105910,7 +107156,7 @@ QUY T\u1EAEC B\u1EAET BU\u1ED8C:
       const { notes } = req.body || {};
       if (Array.isArray(notes)) {
         const offlineCorrections = notes.map((item) => generateOfflineNoteCorrection(item));
-        return res.json({ success: true, corrections: offlineCorrections, fallback: true });
+        return offline(res).json({ success: true, corrections: offlineCorrections, fallback: true });
       }
     } catch {
     }
@@ -106065,7 +107311,7 @@ app.post("/api/grammar/evaluate-translation", async (req, res) => {
     }
     if (!getLlmConfig().apiKey) {
       const fallback2 = evaluateOfflineTranslation(direction, sourceText, expectedText, userTranslation, grammarStructure);
-      return res.json(fallback2);
+      return offline(res).json(fallback2);
     }
     let prompt = "";
     let systemInstruction = "";
@@ -106184,7 +107430,7 @@ H\xE3y ph\xE2n t\xEDch v\xE0 tr\u1EA3 v\u1EC1 JSON \u0111\xE1nh gi\xE1.`;
       console.warn("Gemini translation evaluate fallback activated:", aiErr?.message || aiErr);
     }
     const fallback = evaluateOfflineTranslation(direction, sourceText, expectedText, userTranslation, grammarStructure);
-    res.json(fallback);
+    offline(res).json(fallback);
   } catch (error) {
     const fallback = evaluateOfflineTranslation(
       req.body?.direction || "ja_to_vi",
@@ -106193,7 +107439,7 @@ H\xE3y ph\xE2n t\xEDch v\xE0 tr\u1EA3 v\u1EC1 JSON \u0111\xE1nh gi\xE1.`;
       req.body?.userTranslation || "",
       req.body?.grammarStructure || ""
     );
-    res.json(fallback);
+    offline(res).json(fallback);
   }
 });
 app.post("/api/grammar/grade", async (req, res) => {
@@ -106287,14 +107533,14 @@ B\u1EA1n b\u1EAFt bu\u1ED9c ph\u1EA3i tr\u1EA3 v\u1EC1 c\xE2u tr\u1EA3 l\u1EDDi 
       console.warn("Gemini grading call fallback activated:", aiErr?.message || aiErr);
     }
     const fallback = evaluateOfflineGrade(grammarStructure, vietnamesePrompt, expectedJapanese, userTranslation);
-    res.json({
+    offline(res).json({
       ...fallback,
       aiProvider: "offline",
       openAiError: openAiErrorMsg
     });
   } catch (error) {
     const fallback = evaluateOfflineGrade(req.body?.grammarStructure, req.body?.vietnamesePrompt, req.body?.expectedJapanese, req.body?.userTranslation);
-    res.json(fallback);
+    offline(res).json(fallback);
   }
 });
 app.post("/api/grammar/analyze", async (req, res) => {
@@ -106312,7 +107558,7 @@ app.post("/api/grammar/analyze", async (req, res) => {
       ai = getGeminiClient();
     } catch (err) {
       const fallback2 = analyzeOfflineGrammar(sentence, grammarStructure);
-      return res.json(fallback2);
+      return offline(res).json(fallback2);
     }
     const systemInstruction = `B\u1EA1n l\xE0 m\u1ED9t chuy\xEAn gia ng\xF4n ng\u1EEF h\u1ECDc ti\u1EBFng Nh\u1EADt. Nhi\u1EC7m v\u1EE5 c\u1EE7a b\u1EA1n l\xE0 ph\xE2n t\xEDch c\u1EA5u tr\xFAc c\u1EE7a m\u1ED9t c\xE2u ti\u1EBFng Nh\u1EADt do ng\u01B0\u1EDDi d\xF9ng nh\u1EADp v\xE0o.
 N\u1EBFu c\xF3 cung c\u1EA5p ng\u1EEF ph\xE1p m\u1EE5c ti\xEAu, h\xE3y t\u1EADp trung gi\u1EA3i th\xEDch c\xE1ch ng\u1EEF ph\xE1p \u0111\xF3 \u0111\u01B0\u1EE3c s\u1EED d\u1EE5ng trong c\xE2u.
@@ -106400,11 +107646,10 @@ B\u1EA1n b\u1EAFt bu\u1ED9c ph\u1EA3i tr\u1EA3 v\u1EC1 JSON \u0111\xFAng chu\u1E
     const fallback = analyzeOfflineGrammar(sentence, grammarStructure);
     fallback.aiProvider = "offline";
     if (openAiErrorMsg) fallback.openAiError = openAiErrorMsg;
-    GRAMMAR_ANALYSIS_CACHE.set(cacheKey, fallback);
-    res.json(fallback);
+    offline(res).json(fallback);
   } catch (error) {
     const fallback = analyzeOfflineGrammar(req.body.sentence, req.body.grammarStructure);
-    res.json(fallback);
+    offline(res).json(fallback);
   }
 });
 app.post("/api/sentence/analyze", async (req, res) => {
@@ -106418,7 +107663,7 @@ app.post("/api/sentence/analyze", async (req, res) => {
       ai = getGeminiClient();
     } catch (err) {
       const fallback2 = analyzeOfflineSentence(sentence);
-      return res.json(fallback2);
+      return offline(res).json(fallback2);
     }
     const systemInstruction = `B\u1EA1n l\xE0 m\u1ED9t gi\xE1o vi\xEAn chuy\xEAn s\xE2u gi\u1EA3ng d\u1EA1y c\xFA ph\xE1p ti\u1EBFng Nh\u1EADt b\u1EA3n ng\u1EEF cho ng\u01B0\u1EDDi Vi\u1EC7t.
 Nhi\u1EC7m v\u1EE5 c\u1EE7a b\u1EA1n l\xE0 ph\xE2n t\xEDch chi ti\u1EBFt c\xE2u ti\u1EBFng Nh\u1EADt:
@@ -106549,10 +107794,10 @@ B\u1EA1n b\u1EAFt bu\u1ED9c ph\u1EA3i tr\u1EA3 v\u1EC1 JSON \u0111\xFAng chu\u1E
       console.warn("Gemini sentence analyze fallback activated:", aiErr?.message || aiErr);
     }
     const fallback = analyzeOfflineSentence(sentence);
-    res.json(fallback);
+    offline(res).json(fallback);
   } catch (error) {
     const fallback = analyzeOfflineSentence(req.body?.sentence || "");
-    res.json(fallback);
+    offline(res).json(fallback);
   }
 });
 app.post("/api/reading/lookup-word", async (req, res) => {
@@ -106897,7 +108142,7 @@ C\u1EA5u tr\xFAc JSON \u0111\u1EA7u ra b\u1EAFt bu\u1ED9c:
     } catch (aiErr) {
       console.warn("Gemini exam generate fallback:", aiErr?.message || aiErr);
     }
-    res.json({
+    offline(res).json({
       title: `\u0110\u1EC1 thi th\u1EED JLPT ${level} Ti\xEAu Chu\u1EA9n`,
       level,
       durationMinutes: currentConfig.duration || 60,
@@ -107163,10 +108408,10 @@ ${text2}`,
   } catch (error) {
     const detail = String(error?.message || error);
     console.error("[Japanese Chat] Assist request failed:", detail.slice(0, 240));
-    const limited = /(?:429|rate.limit|resource.exhausted|quota)/i.test(detail);
-    return res.status(limited ? 429 : 502).json({
-      error: limited ? "AI \u0111ang gi\u1EDBi h\u1EA1n l\u01B0\u1EE3t g\u1ECDi. Vui l\xF2ng th\u1EED l\u1EA1i sau." : "Ch\u01B0a th\u1EC3 l\u1EA5y b\u1EA3n d\u1ECBch ho\u1EB7c gi\u1EA3i th\xEDch. Vui l\xF2ng th\u1EED l\u1EA1i.",
-      code: limited ? "AI_RATE_LIMITED" : "AI_ASSIST_UNAVAILABLE"
+    const limited2 = /(?:429|rate.limit|resource.exhausted|quota)/i.test(detail);
+    return res.status(limited2 ? 429 : 502).json({
+      error: limited2 ? "AI \u0111ang gi\u1EDBi h\u1EA1n l\u01B0\u1EE3t g\u1ECDi. Vui l\xF2ng th\u1EED l\u1EA1i sau." : "Ch\u01B0a th\u1EC3 l\u1EA5y b\u1EA3n d\u1ECBch ho\u1EB7c gi\u1EA3i th\xEDch. Vui l\xF2ng th\u1EED l\u1EA1i.",
+      code: limited2 ? "AI_RATE_LIMITED" : "AI_ASSIST_UNAVAILABLE"
     });
   }
 });
@@ -107180,9 +108425,9 @@ app.post("/api/keigo/assist", async (req, res) => {
   } catch (error) {
     const detail = String(error?.message || error);
     console.error("[Keigo] Assist request failed:", detail.slice(0, 240));
-    const limited = /(?:429|rate.limit|resource.exhausted|quota)/i.test(detail);
-    return res.status(limited ? 429 : 502).json({
-      error: limited ? "AI \u0111ang gi\u1EDBi h\u1EA1n l\u01B0\u1EE3t g\u1ECDi. Vui l\xF2ng th\u1EED l\u1EA1i sau." : /API key/i.test(detail) ? "Ch\u01B0a c\xF3 Gemini API key. H\xE3y nh\u1EADp key c\u1EE7a b\u1EA1n \u1EDF m\u1EE5c \u300CC\u1EA5u h\xECnh API\u300D trong menu." : "Tr\u1EE3 l\xFD AI ch\u01B0a tr\u1EA3 l\u1EDDi \u0111\u01B0\u1EE3c. Vui l\xF2ng th\u1EED l\u1EA1i."
+    const limited2 = /(?:429|rate.limit|resource.exhausted|quota)/i.test(detail);
+    return res.status(limited2 ? 429 : 502).json({
+      error: limited2 ? "AI \u0111ang gi\u1EDBi h\u1EA1n l\u01B0\u1EE3t g\u1ECDi. Vui l\xF2ng th\u1EED l\u1EA1i sau." : /API key/i.test(detail) ? "Ch\u01B0a c\xF3 Gemini API key. H\xE3y nh\u1EADp key c\u1EE7a b\u1EA1n \u1EDF m\u1EE5c \u300CC\u1EA5u h\xECnh API\u300D trong menu." : "Tr\u1EE3 l\xFD AI ch\u01B0a tr\u1EA3 l\u1EDDi \u0111\u01B0\u1EE3c. Vui l\xF2ng th\u1EED l\u1EA1i."
     });
   }
 });
@@ -107227,7 +108472,7 @@ app.post("/api/transcribe-audio", async (req, res) => {
       const parsed = JSON.parse(resultText.trim());
       return res.json({ transcript: parsed.transcript || "" });
     } catch {
-      return res.json({ transcript: "" });
+      return offline(res).json({ transcript: "" });
     }
   } catch (err) {
     console.warn("Audio transcription error:", err?.message || err);
@@ -107360,7 +108605,7 @@ app.post("/api/user/sync", requireAuth, async (req, res) => {
     const updatedStreak = computeStreak(studyDays, todayStr);
     const newLastActive = todayStr;
     if (dbUser.mailLog?.hello !== todayStr) await onDailyVisit(dbUser.uid, req);
-    firebaseDb().collection("app_users").doc(dbUser.uid).update({ lastSeenAt: (/* @__PURE__ */ new Date()).toISOString() }).catch(() => {
+    await firebaseDb().collection("app_users").doc(dbUser.uid).update({ lastSeenAt: (/* @__PURE__ */ new Date()).toISOString() }).catch(() => {
     });
     const picture = typeof req.user?.picture === "string" && /^https:\/\//.test(req.user.picture) ? req.user.picture : "";
     const replace = !dbUser.avatar || dbUser.avatar === "\u{1F98A}" || dbUser.avatar === "\u{1F415}" || /^https:\/\/[^/]*googleusercontent\.com\//.test(dbUser.avatar);
@@ -107491,11 +108736,16 @@ app.get("/api/exchange-rate", async (_req, res) => {
   res.json(rate);
 });
 registerBilling(app);
+registerAdminAccount(app);
 registerActivityFeed(app);
 registerAnnouncements(app);
 registerAnnouncementSchedules(app);
+registerDailyPosts(app);
 registerMaintenance(app);
+registerAppRelease(app);
 registerChallenges(app);
+registerDailyQuiz(app);
+registerUserNotifications(app);
 registerGifts(app);
 registerSupportChat(app);
 registerMailTemplates(app);
@@ -107533,29 +108783,29 @@ app.put("/api/admin/runtime-config", requireAuth, requireAdmin, async (req, res)
 });
 app.post("/api/admin/telegram/test", requireAuth, requireAdmin, async (req, res) => {
   const by = req.user?.email || "admin";
-  const fail10 = (error) => res.json({ success: false, error, items: runtimeConfigView() });
+  const fail11 = (error) => res.json({ success: false, error, items: runtimeConfigView() });
   try {
     const draft = Object.fromEntries(["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"].filter((k) => typeof req.body?.[k] === "string" && req.body[k].trim()).map((k) => [k, req.body[k].trim()]));
     if (Object.keys(draft).length) await saveRuntimeConfig(draft, by);
     await refreshRuntimeConfig(true);
-    if (!process.env.TELEGRAM_BOT_TOKEN) return fail10("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
+    if (!process.env.TELEGRAM_BOT_TOKEN) return fail11("Ch\u01B0a c\xF3 Bot token: d\xE1n token r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED.");
     let found = "";
     if (!process.env.TELEGRAM_CHAT_ID) {
       found = await latestChatId() || await lastWebhookChatId() || "";
       if (!found) {
         const err = telegramLastError();
-        return fail10(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
+        return fail11(/unauthorized|not found/i.test(err) ? "Bot token sai (Telegram b\xE1o Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : err ? `Telegram b\xE1o l\u1ED7i: ${err}` : "Bot ch\u01B0a nh\u1EADn tin n\xE0o: m\u1EDF bot tr\xEAn Telegram, b\u1EA5m Start (ho\u1EB7c nh\u1EAFn m\u1ED9t tin trong nh\xF3m c\xF3 bot), r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED l\u1EA1i.");
       }
       await saveRuntimeConfig({ TELEGRAM_CHAT_ID: found }, by);
     }
     const ok = telegramConfigured() && await sendTelegram(formatAdminMessage("\u2705 PokoNihongo: th\xF4ng b\xE1o admin \u0111\xE3 ho\u1EA1t \u0111\u1ED9ng", { Admin: req.user?.email, "Chat id": process.env.TELEGRAM_CHAT_ID }));
     if (!ok) {
       const err = telegramLastError();
-      return fail10(/unauthorized/i.test(err) ? "Bot token sai (Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : /chat not found|blocked|kicked/i.test(err) ? `Chat id kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c tin (${err}). B\u1EA5m Start v\u1EDBi bot, ho\u1EB7c xo\xE1 Chat id r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED \u0111\u1EC3 l\u1EA5y l\u1EA1i.` : `Telegram kh\xF4ng nh\u1EADn tin: ${err || "kh\xF4ng r\xF5 l\u1ED7i"}`);
+      return fail11(/unauthorized/i.test(err) ? "Bot token sai (Unauthorized). Sao ch\xE9p l\u1EA1i token t\u1EEB @BotFather." : /chat not found|blocked|kicked/i.test(err) ? `Chat id kh\xF4ng nh\u1EADn \u0111\u01B0\u1EE3c tin (${err}). B\u1EA5m Start v\u1EDBi bot, ho\u1EB7c xo\xE1 Chat id r\u1ED3i b\u1EA5m G\u1EEDi th\u1EED \u0111\u1EC3 l\u1EA5y l\u1EA1i.` : `Telegram kh\xF4ng nh\u1EADn tin: ${err || "kh\xF4ng r\xF5 l\u1ED7i"}`);
     }
     res.json({ success: true, chatId: found || void 0, items: runtimeConfigView() });
   } catch (e) {
-    fail10(String(e?.message || e).slice(0, 160));
+    fail11(String(e?.message || e).slice(0, 160));
   }
 });
 app.get("/api/admin/system-status", requireAuth, requireAdmin, async (_req, res) => {
@@ -107569,12 +108819,12 @@ app.get("/api/admin/system-status", requireAuth, requireAdmin, async (_req, res)
     }
   };
   const key = (name) => ({ ok: !!process.env[name], detail: process.env[name] ? "\u0110\xE3 c\u1EA5u h\xECnh" : "Ch\u01B0a c\u1EA5u h\xECnh" });
-  const [db, tokenizer] = await Promise.all([
+  const [db2, tokenizer] = await Promise.all([
     timed(() => firebaseDb().collection("ai_analysis").limit(1).get()),
     timed(() => sentenceTokens("\u30C6\u30B9\u30C8"))
   ]);
   res.json({ checks: [
-    { id: "firestore", label: "C\u01A1 s\u1EDF d\u1EEF li\u1EC7u (Firestore)", ...db },
+    { id: "firestore", label: "C\u01A1 s\u1EDF d\u1EEF li\u1EC7u (Firestore)", ...db2 },
     { id: "tokenizer", label: "T\xE1ch t\u1EEB ti\u1EBFng Nh\u1EADt (kuromoji)", ...tokenizer },
     { id: "groq", label: "AI: Groq (GROQ_API_KEY)", ...key("GROQ_API_KEY") },
     { id: "gemini", label: "AI: Gemini (GEMINI_API_KEY)", ...key("GEMINI_API_KEY") },
@@ -107617,9 +108867,12 @@ app.post("/api/admin/users/delete", requireAuth, requireAdmin, async (req, res) 
     if (!uid) {
       return res.status(400).json({ error: "uid is required" });
     }
-    const [deleted] = await deleteUserByUid(uid);
-    await notifyAdmin("\u{1F5D1}\uFE0F Admin xo\xE1 t\xE0i kho\u1EA3n h\u1ECDc vi\xEAn", { Admin: req.user?.email, IP: String(req.ip || "") }, userLines(deleted));
-    res.json({ success: true, message: "User deleted successfully" });
+    if (typeof uid !== "string" || uid.includes("/")) return res.status(400).json({ error: "M\xE3 h\u1ECDc vi\xEAn kh\xF4ng h\u1EE3p l\u1EC7." });
+    if (uid === req.dbUser.uid) return res.status(400).json({ error: "B\u1EA1n kh\xF4ng th\u1EC3 t\u1EF1 xo\xE1 t\xE0i kho\u1EA3n c\u1EE7a ch\xEDnh m\xECnh." });
+    const warn = await deleteLogin(uid);
+    const [deleted] = await deleteUserByUid(uid, !warn);
+    await notifyAdmin("\u{1F5D1}\uFE0F Admin xo\xE1 t\xE0i kho\u1EA3n h\u1ECDc vi\xEAn", { Admin: req.user?.email, IP: String(req.ip || ""), "T\xE0i kho\u1EA3n \u0111\u0103ng nh\u1EADp": warn ? `ch\u01B0a xo\xE1 \u0111\u01B0\u1EE3c: ${warn}` : "\u0111\xE3 xo\xE1" }, userLines(deleted));
+    res.json({ success: true, message: "User deleted successfully", ...warn && { warn } });
   } catch (error) {
     console.error("Error in /api/admin/users/delete:", error);
     res.status(500).json({ error: error.message });
@@ -107634,9 +108887,9 @@ app.get("/api/kanji-master", async (_req, res) => {
 });
 app.post("/api/admin/kanji-master/import", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const items = req.body.items;
-    if (!Array.isArray(items) || items.length > 400) return res.status(400).json({ error: "M\u1ED7i l\u1EA7n nh\u1EADp t\u1ED1i \u0111a 400 ch\u1EEF." });
-    const rows = items.filter((i) => i && String(i.kanji || "").trim() && Number(i.chapter) > 0 && Number(i.lesson) > 0).map((i) => {
+    const items2 = req.body.items;
+    if (!Array.isArray(items2) || items2.length > 400) return res.status(400).json({ error: "M\u1ED7i l\u1EA7n nh\u1EADp t\u1ED1i \u0111a 400 ch\u1EEF." });
+    const rows = items2.filter((i) => i && String(i.kanji || "").trim() && Number(i.chapter) > 0 && Number(i.lesson) > 0).map((i) => {
       const t = (v) => String(v ?? "").trim().slice(0, 500);
       return {
         id: `${Number(i.chapter)}-${Number(i.lesson)}-${t(i.kanji)}-${t(i.word)}`,
@@ -107717,7 +108970,7 @@ app.post("/api/admin/custom-exams/delete", requireAuth, requireAdmin, async (req
   try {
     const id = String(req.body.id || "");
     if (!validExamId(id)) return res.status(400).json({ error: "M\xE3 \u0111\u1EC1 kh\xF4ng h\u1EE3p l\u1EC7." });
-    const media = await firebaseDb().collection("exam_media").where("exam", "==", id).get();
+    const media = await firebaseDb().collection("exam_media").where("exam", "==", id).select().get();
     for (let i = 0; i < media.docs.length; i += 300) {
       const b = firebaseDb().batch();
       media.docs.slice(i, i + 300).forEach((d) => b.delete(d.ref));
@@ -107928,11 +109181,11 @@ app.get("/api/vocab-prompts", async (req, res) => {
     const level = req.query.level === "n3" ? "n3" : "n4";
     const file = import_path.default.join(process.cwd(), `imports/vocab-${level}/prompts.jsonl`);
     const raw = await import_fs.default.promises.readFile(file, "utf8");
-    const items = raw.trim().split(/\r?\n/).filter(Boolean).map((line) => {
+    const items2 = raw.trim().split(/\r?\n/).filter(Boolean).map((line) => {
       const { id, prompt } = JSON.parse(line);
       return { id, number: Number(String(id).split("_").pop()), prompt };
     });
-    return res.json({ count: items.length, items });
+    return res.json({ count: items2.length, items: items2 });
   } catch (error) {
     console.error("Error in /api/vocab-prompts route:", error);
     return res.status(500).json({ error: internalError(error) });
@@ -107954,10 +109207,10 @@ app.post("/api/vocab-flow-done", async (req, res) => {
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   const level = req.body?.level === "n3" ? "n3" : "n4";
-  const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 40) : [];
+  const items2 = Array.isArray(req.body?.items) ? req.body.items.slice(0, 40) : [];
   const saved2 = [];
   const failed = [];
-  for (const item of items) {
+  for (const item of items2) {
     const number = Number(item?.number);
     const src = String(item?.src || "");
     if (!Number.isFinite(number) || number < 1 || number > 1e4 || !/^https:\/\/flow-content\.google\//.test(src)) {
@@ -108309,11 +109562,11 @@ app.post("/api/admin/vocabularies/update", requireAuth, requireAdmin, async (req
 });
 app.post("/api/admin/vocabularies/import", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const items = req.body.items;
-    if (!Array.isArray(items) || items.length > 400) return res.status(400).json({ error: "M\u1ED7i l\u1EA7n nh\u1EADp t\u1ED1i \u0111a 400 m\u1EE5c." });
+    const items2 = req.body.items;
+    if (!Array.isArray(items2) || items2.length > 400) return res.status(400).json({ error: "M\u1ED7i l\u1EA7n nh\u1EADp t\u1ED1i \u0111a 400 m\u1EE5c." });
     const lessonRows = /* @__PURE__ */ new Map();
     const rows = [];
-    for (const item of items) {
+    for (const item of items2) {
       const reading = String(item.reading || "").trim(), meaning = String(item.meaning || "").trim();
       if (!reading || !meaning) continue;
       const number = Number(item.lessonNumber || item.lesson_number) || 1;
@@ -108696,7 +109949,7 @@ app.post("/api/grammar/practice-questions", async (req, res) => {
     try {
       ai = getGeminiClient();
     } catch (err) {
-      return res.json(fallbackQuestions);
+      return offline(res).json(fallbackQuestions);
     }
     const systemInstruction = `B\u1EA1n l\xE0 chuy\xEAn gia bi\xEAn so\u1EA1n gi\xE1o tr\xECnh ti\u1EBFng Nh\u1EADt b\u1EA3n x\u1EE9 chuy\xEAn nghi\u1EC7p.
 Nhi\u1EC7m v\u1EE5 c\u1EE7a b\u1EA1n l\xE0 t\u1EA1o ra m\u1ED9t b\u1ED9 b\xE0i t\u1EADp g\u1ED3m \u0111\xFAng 5 c\xE2u h\u1ECFi cho m\u1ED7i d\u1EA1ng b\xE0i t\u1EADp sau, t\u1EADp trung ho\xE0n to\xE0n v\xE0o c\u1EA5u tr\xFAc ng\u1EEF ph\xE1p ${grammarStructure} (\xDD ngh\u0129a: ${meaning}).
@@ -108797,10 +110050,10 @@ Tr\u1EA3 v\u1EC1 JSON chu\u1EA9n c\xF3 d\u1EA1ng:
           return res.json(data);
         }
       }
-      res.json(fallbackQuestions);
+      offline(res).json(fallbackQuestions);
     } catch (aiErr) {
       console.warn("AI generation failed, using fallback:", aiErr);
-      res.json(fallbackQuestions);
+      offline(res).json(fallbackQuestions);
     }
   } catch (error) {
     console.error("Error in /api/grammar/practice-questions:", error);
@@ -109043,7 +110296,7 @@ Respond strictly in valid JSON schema.`;
           level
         }
       ];
-      return res.json(fallbackExercises);
+      return offline(res).json(fallbackExercises);
     }
   } catch (error) {
     console.error("Error in /api/handwriting/generate-exercise:", error);
@@ -109227,7 +110480,7 @@ H\xE3y tr\u1EA3 v\u1EC1 JSON theo c\u1EA5u tr\xFAc ch\xEDnh x\xE1c sau:
     } catch (aiErr) {
       console.warn("Exam grading AI fallback triggered:", aiErr?.message || aiErr);
       const offlineGrading = generateOfflineExamGradingAndExplanation(questionsToGrade, userAnswers, userNotes);
-      return res.json({ ...offlineGrading, fallback: true, aiProvider: "Offline" });
+      return offline(res).json({ ...offlineGrading, fallback: true, aiProvider: "Offline" });
     }
   } catch (error) {
     console.error("Error in /api/exam/ai-grade-and-explain:", error);
@@ -109235,7 +110488,7 @@ H\xE3y tr\u1EA3 v\u1EC1 JSON theo c\u1EA5u tr\xFAc ch\xEDnh x\xE1c sau:
       const { questions, userAnswers = {}, userNotes = {} } = req.body || {};
       if (Array.isArray(questions)) {
         const offlineGrading = generateOfflineExamGradingAndExplanation(questions, userAnswers, userNotes);
-        return res.json({ ...offlineGrading, fallback: true });
+        return offline(res).json({ ...offlineGrading, fallback: true });
       }
     } catch {
     }
@@ -110071,7 +111324,7 @@ Tr\u1EA3 v\u1EC1 JSON \u0111\xFAng c\u1EA5u tr\xFAc:
       rawResult = geminiResp.text || null;
     }
     if (!rawResult) {
-      return res.json({
+      return offline(res).json({
         success: true,
         question: {
           id: `sim_q_${Date.now()}`,
@@ -110108,7 +111361,7 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = import_path.default.join(process.cwd(), "dist");
-    app.use(import_express.default.static(distPath));
+    app.use(import_express2.default.static(distPath));
     app.get("*", (req, res) => {
       const indexPath = import_path.default.join(distPath, "index.html");
       if (import_fs.default.existsSync(indexPath)) {
@@ -110160,13 +111413,13 @@ var server_default = app;
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- *
- * Grammar Content Generation Prompts and Schemas
- * Used by AI Service to dynamically redesign Grammar Lessons, Examples, Mnemonics, and Exercises
+ * Comprehensive Kanji Dictionary with full Onyomi (âm On), Kunyomi (âm Kun),
+ * Han-Viet, Vietnamese Meaning, Strokes, Radicals, and Mnemonics for JLPT N5 - N1.
  */
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * Comprehensive Kanji Dictionary with full Onyomi (âm On), Kunyomi (âm Kun),
- * Han-Viet, Vietnamese Meaning, Strokes, Radicals, and Mnemonics for JLPT N5 - N1.
+ *
+ * Grammar Content Generation Prompts and Schemas
+ * Used by AI Service to dynamically redesign Grammar Lessons, Examples, Mnemonics, and Exercises
  */

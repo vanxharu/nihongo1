@@ -2,7 +2,7 @@ import os from 'node:os';import path from 'node:path';import { test } from 'node
 const docs=new Map<string,any>();const clone=(v:any)=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
 function ref(path:string):any{return {path,collection:(name:string)=>collection(`${path}/${name}`),get:async()=>snapshot(path),set:async(v:any)=>{docs.set(path,clone(v));},update:async(v:any)=>{docs.set(path,{...docs.get(path),...clone(v)});},delete:async()=>{docs.delete(path);}};}
 function snapshot(path:string):any{return {exists:docs.has(path),ref:ref(path),data:()=>clone(docs.get(path))};}
-function collection(path:string):any{return {doc:(id:string)=>ref(`${path}/${id}`),get:async()=>({docs:[...docs.keys()].filter(k=>k.startsWith(path+'/')&&!k.slice(path.length+1).includes('/')).map(snapshot)}),where:(field:string,_op:string,value:any)=>({limit:()=>({get:async()=>({docs:(await collection(path).get()).docs.filter((d:any)=>d.data()[field]===value).map((d:any)=>({...d,id:d.ref.path.split('/').pop()}))})})})};}
+function collection(path:string):any{return {select:()=>collection(path),doc:(id:string)=>ref(`${path}/${id}`),get:async()=>({docs:[...docs.keys()].filter(k=>k.startsWith(path+'/')&&!k.slice(path.length+1).includes('/')).map(snapshot)}),where:(field:string,_op:string,value:any)=>({limit:()=>({get:async()=>({docs:(await collection(path).get()).docs.filter((d:any)=>d.data()[field]===value).map((d:any)=>({...d,id:d.ref.path.split('/').pop()}))})})})};}
 let queue=Promise.resolve();const db:any={collection,getAll:async(...refs:any[])=>refs.map(r=>snapshot(r.path)),recursiveDelete:async(r:any)=>{for(const key of docs.keys())if(key===r.path||key.startsWith(r.path+'/'))docs.delete(key);},batch:()=>{const writes:any[]=[];return {set:(r:any,v:any)=>writes.push([r.path,clone(v)]),commit:async()=>{for(const [p,v]of writes)docs.set(p,v);}};},runTransaction:(fn:any)=>{
  const run=queue.then(async()=>{const writes:any[]=[];let writing=false;const tx:any={get:async(r:any)=>{assert(!writing,'reads must precede writes');return snapshot(r.path);},getAll:async(...rs:any[])=>{assert(!writing);return rs.map(r=>snapshot(r.path));},set:(r:any,v:any)=>{writing=true;writes.push([r.path,clone(v)]);},create:(r:any,v:any)=>{writing=true;assert(!docs.has(r.path));writes.push([r.path,clone(v)]);},update:(r:any,v:any)=>{writing=true;writes.push([r.path,{...docs.get(r.path),...clone(v)}]);}};const value=await fn(tx);for(const [p,v]of writes)docs.set(p,v);return value;});queue=run.catch(()=>{});return run;
 }};(globalThis as any).__firebaseTestDb=db;
@@ -50,4 +50,15 @@ test('parallel first listening writes preserve both new owners without seed file
  const file=path.join(os.tmpdir(),'no-listening-seed.json');
  await Promise.all([api.persistentRequest(()=>api.writePersistentJson(file,{first:{video:1}})),api.persistentRequest(()=>api.writePersistentJson(file,{second:{video:2}}))]);
  assert.deepEqual(await api.readPersistentJson(file),{first:{video:1},second:{video:2}});
+});
+
+test('deleting a learner wipes their data and a leftover session cannot recreate it',async()=>{
+ await api.getOrCreateUser('gone','gone@example.com',true);docs.set('support_chats/gone/messages/m1',{text:'hi'});docs.set('learning_profiles/gone',{});docs.set('app_users/gone/learning_state/x',{});docs.set('wallet_tx/w1',{uid:'gone'});
+ await api.deleteUserByUid('gone',true);
+ assert(![...docs.keys()].some(k=>/^(app_users|support_chats|learning_profiles)\/gone/.test(k)));assert(docs.has('wallet_tx/w1'));
+ await assert.rejects(api.getOrCreateUser('gone','gone@example.com',true),/ACCOUNT_DELETED/);
+});
+test('admin list sends counts, not whole progress maps or big photos',()=>{
+ const row=api.adminUserRow({uid:'a',vocabStatus:JSON.stringify({w1:{box:1},w2:{box:2}}),studyDays:'["2026-12-01"]',kanjiStatus:'broken',avatar:'data:image/png;base64,'+'A'.repeat(40000)});
+ assert.deepEqual([row.vocabStatus.length,row.studyDays.length,row.kanjiStatus.length,row.completedLessons.length],[2,1,0,0]);assert.equal(row.avatar,'/api/leaderboard/avatar/a');
 });

@@ -22,7 +22,7 @@ import { getPlayerLevelInfo } from './src/utils/xpSystem';
 import { jpyToVnd } from './src/server/exchangeRate';
 import { recordGrammarAttempt, userGrammarProgress } from './src/server/grammarProgress';
 import { registerBilling } from './src/server/billing';
-import { registerAdminAccount } from './src/server/adminAccount';
+import { registerAdminAccount, deleteLogin } from './src/server/adminAccount';
 import { registerSupportChat, lastWebhookChatId } from './src/server/supportChat';
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
 import { teaseWordOfDay } from './src/data/mailWords';
@@ -3316,9 +3316,12 @@ app.post('/api/admin/users/delete', requireAuth, requireAdmin, async (req: any, 
       return res.status(400).json({ error: "uid is required" });
     }
     
-    const [deleted] = await deleteUserByUid(uid);
-    await notifyAdmin('🗑️ Admin xoá tài khoản học viên', { Admin: req.user?.email, IP: String(req.ip || '') }, userLines(deleted));
-    res.json({ success: true, message: "User deleted successfully" });
+    if (typeof uid !== 'string' || uid.includes('/')) return res.status(400).json({ error: 'Mã học viên không hợp lệ.' });
+    if (uid === req.dbUser.uid) return res.status(400).json({ error: 'Bạn không thể tự xoá tài khoản của chính mình.' });
+    const warn = await deleteLogin(uid);
+    const [deleted] = await deleteUserByUid(uid, !warn);
+    await notifyAdmin('🗑️ Admin xoá tài khoản học viên', { Admin: req.user?.email, IP: String(req.ip || ''), 'Tài khoản đăng nhập': warn ? `chưa xoá được: ${warn}` : 'đã xoá' }, userLines(deleted));
+    res.json({ success: true, message: "User deleted successfully", ...(warn && { warn }) });
   } catch (error: any) {
     console.error("Error in /api/admin/users/delete:", error);
     res.status(500).json({ error: error.message });
@@ -3373,7 +3376,7 @@ app.post('/api/admin/custom-exams/delete', requireAuth, requireAdmin, async (req
   try {
     const id = String(req.body.id || '');
     if (!validExamId(id)) return res.status(400).json({ error: 'Mã đề không hợp lệ.' });
-    const media = await firebaseDb().collection('exam_media').where('exam', '==', id).get();
+    const media = await firebaseDb().collection('exam_media').where('exam', '==', id).select().get(); // chỉ cần tham chiếu: đọc cả nội dung là tải hàng chục MB audio
     for (let i = 0; i < media.docs.length; i += 300) { const b = firebaseDb().batch(); media.docs.slice(i, i + 300).forEach((d: any) => b.delete(d.ref)); await b.commit(); }
     await firebaseDb().collection('custom_exams').doc(documentKey(id)).delete();
     res.json({ success: true });
