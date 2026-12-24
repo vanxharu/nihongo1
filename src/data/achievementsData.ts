@@ -178,6 +178,7 @@ export function achievementMetrics(
     [
       ...(p.savedVocab || []).map((w) => w.word),
       ...(p.savedWords || []).map((w) => w.kanji),
+      ...(p.myWords || []).map((w) => w.kanji), // Sổ tay lưu ở myWords
     ].filter(Boolean),
   );
   return {

@@ -24,6 +24,7 @@ export function profilePatch(fields:any,allowRoleChange=false) {
   for(const key of ['xp','streak','coins','streakFreezes','xpPoints','hints'])if(Number.isFinite(fields[key]))out[key]=Math.min(10000000,Math.max(0,fields[key]));
   if(Number.isInteger(fields.yenLevel))out.yenLevel=fields.yenLevel;
   if(fields.walletV2===true)out.walletV2=true;
+  if(Array.isArray(fields.recentSaves))out.recentSaves=fields.recentSaves.filter((x:any)=>typeof x==='string').slice(-60); // mã các lần lưu gần nhất, xem freshSaves
   // EXP tuần/tháng của bảng xếp hạng (chỉ máy chủ tính, xem periodXp) và tuỳ chọn ẩn khỏi bảng.
   for(const key of ['wxp','mxp'])if(fields[key]&&typeof fields[key]==='object'){const m:any={};for(const [k,v] of Object.entries(fields[key]))if(/^\d{4}-(W\d{2}|\d{2})$/.test(k)&&Number.isFinite(v))m[k]=Math.max(0,Number(v));out[key]=m;}
   // EXP học trong lúc thử thách EXP chạy (chỉ máy chủ tính, xem addChallengeXp).

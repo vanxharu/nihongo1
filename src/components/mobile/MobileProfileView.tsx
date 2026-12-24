@@ -74,7 +74,7 @@ export default function MobileProfileView({
   const unlockedSet = calculateUnlockedAchievements(userProfile);
   const unlockedCount = unlockedSet.size;
   const targetLevel = userProfile.targetLevel || 'N4';
-  const savedVocabCount = (userProfile.savedVocab || []).length;
+  const savedVocabCount = (userProfile.myWords || []).length;
 
   const handleToggleSound = () => {
     const nextVal = !soundOn;

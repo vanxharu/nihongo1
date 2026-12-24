@@ -6,7 +6,7 @@ import { aiAnalysisLookup, aiAnalysisCreate } from './src/server/aiAnalysis';
 import { senseLookup, senseCreate } from './src/server/jaSense';
 import { computeStreak, vnDate } from './src/utils/streak';
 import { registerLeaderboard, onWeekGain, scoreOf } from './src/server/leaderboard';
-import { guardProgress, earnedPoints, newRoadmapDay, periodXp } from './src/server/progressGuard';
+import { freshSaves, guardProgress, earnedPoints, newRoadmapDay, periodXp } from './src/server/progressGuard';
 import { registerActivityFeed, recordActivity } from './src/server/activityFeed';
 import { registerAnnouncements } from './src/server/announcements';
 import { registerAnnouncementSchedules } from './src/server/announcementSchedules';
@@ -3010,13 +3010,13 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
     // coins từ client bị bỏ qua: Yên chỉ do máy chủ cộng (earnedYen) hoặc trừ (cửa hàng, mua VIP).
     const {
       name, targetLevel, xp, xpGain, studyDays, streakFreezes,
-      completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack 
+      completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack, sentenceSrs, dailyReviewCount
     } = req.body;
     const avatar = (await inlineGooglePhoto(req.body.avatar)) ?? req.body.avatar;
     // Game counters come from the client: reject non-numeric/absurd values and oversized blobs.
     const badNum = (v: unknown) => v !== undefined && v !== null && (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 10_000_000);
     const tooBig = (v: unknown) => v !== undefined && JSON.stringify(v).length > 1_000_000;
-    if (badNum(xp) || badNum(xpGain) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords].some(tooBig) || (myWords !== undefined && !Array.isArray(myWords))) {
+    if (badNum(xp) || badNum(xpGain) || [studyDays, completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, sentenceSrs].some(tooBig) || (myWords !== undefined && !Array.isArray(myWords))) {
       return res.status(400).json({ success: false, error: 'Invalid profile data' });
     }
     
@@ -3036,10 +3036,12 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
       // Computed from the stored profile inside the save transaction, so two saves at once cannot both claim the same reward.
       const updatedUser = await updateUserProfile(dbUser.uid, (current: any) => {
         // XP / study days are only accepted as believable changes (see progressGuard).
-        const guarded = guardProgress(current, { xp, xpGain, studyDays }, today);
+        const once = freshSaves(current.recentSaves, req.body.saves, xpGain);
+        const guarded = guardProgress(current, { xp, xpGain: once.xpGain, studyDays }, today);
         const cxp = addChallengeXp(current.cxp, Math.max(0, (guarded.xp ?? (Number(current.xp) || 0)) - (Number(current.xp) || 0)), challengeIds.active, challengeIds.keep);
         return {
           ...guarded,
+          ...(once.recentSaves && { recentSaves: once.recentSaves }),
           ...(cxp && { cxp }),
           ...earnedPoints(current, guarded, today, roadmapDone),
           ...periodXp(current, guarded, today),
@@ -3047,7 +3049,7 @@ app.post('/api/user/profile', requireAuth, async (req: any, res) => {
           // Lượt đóng băng chỉ được giảm ở đây (tự dùng khi lỡ 1 ngày); mua thêm phải qua /api/user/shop/buy.
           ...(Number.isFinite(streakFreezes) && streakFreezes >= 0 && streakFreezes < (Number(current.streakFreezes) || 0) && { streakFreezes }),
           name, avatar, targetLevel, username,
-          completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack
+          completedLessons, vocabStatus, grammarStatus, kanjiStatus, dailyTestResults, lastPosition, myWords, studyTrack, sentenceSrs, dailyReviewCount
         };
       });
       // Ngày học đầu tiên hôm nay (chuỗi +1): mail chúc mừng + báo admin Telegram.
