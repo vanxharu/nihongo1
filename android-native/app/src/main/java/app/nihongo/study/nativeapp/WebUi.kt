@@ -29,12 +29,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/** The two faces of a flashcard: both are measured, only the shown one is placed, so the card keeps the taller face's size when it flips. */
+@Composable
+fun FlipFaces(flipped: Boolean, modifier: Modifier = Modifier, align: Alignment = Alignment.Center, front: @Composable () -> Unit, back: @Composable () -> Unit) =
+    Layout({
+        // The card merges its children for TalkBack: without this it would read out the answer on the hidden face.
+        Box(if (flipped) Modifier.clearAndSetSemantics {} else Modifier) { front() }
+        Box(if (flipped) Modifier else Modifier.clearAndSetSemantics {}) { back() }
+    }, modifier) { faces, c ->
+        val sized = faces.map { it.measure(c.copy(minHeight = 0)) }
+        val card = IntSize(sized.maxOf { it.width }.coerceAtLeast(c.minWidth), sized.maxOf { it.height }.coerceAtLeast(c.minHeight))
+        layout(card.width, card.height) { sized[if (flipped) 1 else 0].let { it.place(align.align(IntSize(it.width, it.height), card, layoutDirection)) } }
+    }
 
 /** The site's plain buttons (tp-btn / tp-ghost and their kin): primary fill, or surface with a line border. */
 @Composable

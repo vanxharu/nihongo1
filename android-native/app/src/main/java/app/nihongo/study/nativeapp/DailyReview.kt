@@ -130,15 +130,16 @@ internal fun DailyReview() {
                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Poko.brand).padding(horizontal = 12.dp, vertical = 6.dp))
             }
             word != null -> Column(Modifier.padding(top = 8.dp)) {
-                Column(Modifier.fillMaxWidth().heightIn(min = 110.dp).clip(RoundedCornerShape(14.dp)).background(Poko.soft)
-                    .clickable { flipped = !flipped }.a11y(if (flipped) "Úp thẻ" else "Lật thẻ xem nghĩa").padding(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                @Composable fun face(back: Boolean) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(word.word, fontSize = 28.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(localeList = JaLocale))
-                    if (flipped) {
+                    if (back) {
                         if (word.reading.isNotEmpty() && word.reading != word.word) Text(word.reading, color = Poko.muted, fontSize = 14.sp)
                         Text(word.meaning, color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
                     } else Text("Chạm để lật", color = Poko.muted, fontSize = 11.sp)
                 }
+                FlipFaces(flipped, Modifier.fillMaxWidth().heightIn(min = 110.dp).clip(RoundedCornerShape(14.dp)).background(Poko.soft)
+                    .clickable { flipped = !flipped }.a11y(if (flipped) "Úp thẻ" else "Lật thẻ xem nghĩa").padding(12.dp),
+                    front = { face(false) }, back = { face(true) })
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("🔊", modifier = Modifier.clip(CircleShape).clickable { speech.sayWord(word, false) }.padding(6.dp).a11y("Nghe ${word.word}"))
                     SaveWordHeart(word.word, word.reading, word.meaning, word.level, word.example, word.exampleVi, word.hanViet)

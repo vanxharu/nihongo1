@@ -491,14 +491,13 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
     Column(Modifier.fillMaxSize().padding(12.dp, 4.dp).verticalScroll(rememberScrollState())) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(8.dp))) {
         var drag by remember { mutableStateOf(0f) }
-        Box(Modifier.fillMaxWidth().heightIn(min = 250.dp)
+        Box(Modifier.fillMaxWidth()
             // Vuốt phải = đã thuộc, vuốt trái = chưa thuộc (web: offset > 90px).
             .pointerInput(w.id) { detectHorizontalDragGestures(onDragEnd = { if (drag > 90) mark(true) else if (drag < -90) mark(false); drag = 0f },
                 onDragCancel = { drag = 0f }) { _, d -> drag += d } }
             .clickable { flipped = !flipped }) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = if (flipped) 24.dp else 40.dp).align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                if (!flipped) {
+            FlipFaces(flipped, Modifier.fillMaxWidth().heightIn(min = 250.dp), front = {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (view == "word" && w.image != null) AsyncImage(w.image, null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth(0.6f).aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Poko.cream))
                     when {
@@ -521,8 +520,8 @@ internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Uni
                             if (s.pitch) Box(Modifier.padding(top = 2.dp)) { PitchAccentDisplay(w.word, w.reading, w.meaning) } }
                     }
                     Box(Modifier.padding(top = 16.dp)) { SpeakIcon("Phát âm") { speech.sayWord(w, view == "example" && w.example.isNotEmpty()) } }
-                } else AnswerFace(w, s, speech)
-            }
+                }
+            }, back = { Box(Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 24.dp), contentAlignment = Alignment.Center) { AnswerFace(w, s, speech) } })
             if (!w.id.startsWith("my_")) Text(if (saved != null) "★" else "☆", fontSize = 24.sp, color = if (saved != null) Color(0xFFF59E0B) else Poko.muted,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(40.dp).clip(CircleShape).clickable(role = Role.Button) {
                     if (saved != null) MyWords.delete(profile, saved.str("id"))

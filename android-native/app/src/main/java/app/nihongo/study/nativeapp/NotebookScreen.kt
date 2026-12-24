@@ -272,9 +272,9 @@ private fun NotebookFlashcards(words: List<JsonObject>, modifier: Modifier, leav
                 .border(1.dp, Poko.line, RoundedCornerShape(8.dp)).clickable(role = Role.Button) { furigana = !furigana }.padding(10.dp, 5.dp))
         }
         val ja = TextStyle(localeList = JaLocale)
-        Column(Modifier.fillMaxWidth().heightIn(min = 280.dp).clip(RoundedCornerShape(24.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(24.dp))
-            .clickable(role = Role.Button) { flipped = !flipped }.padding(20.dp).a11y("Lật thẻ từ vựng"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!flipped) {
+        FlipFaces(flipped, Modifier.fillMaxWidth().heightIn(min = 280.dp).clip(RoundedCornerShape(24.dp)).background(Poko.card).border(1.dp, Poko.line, RoundedCornerShape(24.dp))
+            .clickable(role = Role.Button) { flipped = !flipped }.padding(20.dp).a11y("Lật thẻ từ vựng"), Alignment.TopCenter, front = {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth()) {
                     if (w.str("level").isNotEmpty()) Text(w.str("level"), color = Color(0xFF4F46E5), fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.background(Color(0x1A4F46E5), RoundedCornerShape(6.dp)).padding(8.dp, 2.dp))
                     Box(Modifier.weight(1f))
@@ -284,7 +284,9 @@ private fun NotebookFlashcards(words: List<JsonObject>, modifier: Modifier, leav
                 Text(w.str("kanji"), color = Poko.ink, fontSize = 44.sp, fontWeight = FontWeight.Black, style = ja, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 if (w.str("hanViet").isNotEmpty()) Text("Hán Việt: ${w.str("hanViet")}", color = Poko.brand, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("⟳ Chạm vào thẻ để lật xem nghĩa", color = Poko.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
-            } else {
+            }
+        }, back = {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Ý nghĩa & Ví dụ", color = Poko.muted, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                     Text("🔊", fontSize = 16.sp, modifier = Modifier.clickable(role = Role.Button) { speech.say(w.str("example").ifEmpty { w.str("kanji") }) }.padding(4.dp).a11y("Nghe câu ví dụ"))
@@ -297,7 +299,7 @@ private fun NotebookFlashcards(words: List<JsonObject>, modifier: Modifier, leav
                 }
                 Text("⟳ Chạm để quay lại mặt trước", color = Poko.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
             }
-        }
+        })
         val next = { if (idx < deck.size - 1) { flipped = false; i = idx + 1 } }
         // With a status filter on, a card that changes status leaves the deck: the next one takes its place, going on would skip it.
         val mark = { change: Boolean -> if (change) MyWords.toggle(profile, w.str("id")); if (change && leaves) flipped = false else next() }
