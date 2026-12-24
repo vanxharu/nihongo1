@@ -388,6 +388,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
                 when (mode) {
                     "flashcard" -> Flashcard(w, settings, speech, { index = (index - 1).coerceAtLeast(0) }, next, pos = "${index + 1} / ${order.size}", autoState = auto, viewState = view) { known ->
                         profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, known))
+                        Buddy.react(known)
                         profile.earnXp(if (known) 10 else 2)
                         next()
                     }
@@ -395,6 +396,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
                     "dokkai" -> Dokkai(w, order, settings, speech, answer, next)
                     // Web: typing the reading gives 20 EXP and an SM-2 review; Điền từ is practice only.
                     "cram" -> Cram(w, settings, speech, { ok ->
+                        Buddy.react(ok)
                         profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, ok))
                         if (ok) profile.earnXp(20)
                     }, next)

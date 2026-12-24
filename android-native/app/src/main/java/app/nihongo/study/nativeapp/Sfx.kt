@@ -40,7 +40,9 @@ object Sfx {
         return { player?.release() }
     }
 
+    /** The answer sound; Poko reacts too, also with the sound off. */
     fun play(correct: Boolean) {
+        Buddy.react(correct)
         if (!enabled) return
         out(if (correct) right else wrong)
     }

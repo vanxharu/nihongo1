@@ -321,7 +321,7 @@ internal fun ReadingTest(exam: JsonObject, modifier: Modifier, onBack: (() -> Un
                     .padding(12.dp, 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Đã làm ${answers.size}/${all.size}", color = Poko.muted, fontSize = 12.sp)
                     Text("Nộp bài", color = Poko.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(mix(Poko.success, 0.12f))
-                        .clickable(role = Role.Button) { submitted = true; onScore(score) }.padding(12.dp, 6.dp))
+                        .clickable(role = Role.Button) { submitted = true; Buddy.milestone(); onScore(score) }.padding(12.dp, 6.dp))
                 }
             }
 

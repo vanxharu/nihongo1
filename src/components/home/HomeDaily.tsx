@@ -9,6 +9,7 @@ import { callName } from '../../utils/callName';
 import { speakJapanese } from '../../utils/audio';
 import { quizFor } from '../../data/dailyQuiz';
 import { kotowazaFor, plainReading, rubyParts } from '../../data/kotowaza';
+import { showLearningFeedback } from '../../utils/learningMotion';
 
 const card = 'rounded-2xl bg-[#121927] border border-[#1b253b] px-4 py-3';
 const vnHour = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: 'numeric', hour12: false }).format(new Date())) % 24;
@@ -85,6 +86,7 @@ export function DailyQuiz({ uid, onStudyXp }: { uid?: string; onStudyXp?: (activ
       if (!d?.success) { setError(d?.error || 'Chưa gửi được câu trả lời, hãy thử lại.'); return; }
       try { localStorage.setItem(storeKey, String(d.mine)); } catch { /* ignore */ }
       setState({ counts: d.counts, mine: d.mine });
+      showLearningFeedback(d.mine === quiz.answer ? 'correct' : 'incorrect');
       if (d.first && d.mine === quiz.answer) onStudyXp?.(`daily-quiz:${today}`, 10);
     } catch {
       setError('Mất kết nối, hãy thử lại.');

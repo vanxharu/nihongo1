@@ -23,6 +23,7 @@ import { lazyWithRetry, AppErrorBoundary, OptionalChunk, UpdateAvailableBanner }
 // Startup bundle: overlays that are not part of the first screen load in their own chunks.
 const AuthModal = lazyWithRetry(() => import('./components/AuthModal'));
 const StreakCelebration = lazyWithRetry(() => import('./components/StreakCelebration'));
+const PokoBuddy = lazyWithRetry(() => import('./components/mascot/PokoBuddy'));
 const LevelUpCelebration = lazyWithRetry(() => import('./components/LevelUpCelebration'));
 const PwaInstallPrompt = lazyWithRetry(() => import('./components/PwaInstallPrompt'));
 const SaveToNotebookModal = lazyWithRetry(() => import('./components/SaveToNotebookModal'));
@@ -943,6 +944,7 @@ export default function App() {
             </motion.div>
           </AnimatePresence>
         </main>
+        <div className="poko-buddy-anchor"><OptionalChunk><PokoBuddy currentTab={currentTab} /></OptionalChunk></div>
       </div>
 
       {isAuthModalOpen && <OptionalChunk><AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} /></OptionalChunk>}

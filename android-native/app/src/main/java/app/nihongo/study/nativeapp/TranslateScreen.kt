@@ -195,6 +195,7 @@ fun TranslateScreen(modifier: Modifier) {
                 .onSuccess { g ->
                     val score = g.int("score") ?: 0
                     record(s, score, lv)
+                    Buddy.react(score >= PASS_SCORE)
                     if (sentence === s) grade = g // the learner may have moved on while the AI graded
                     sessionN++; sessionSum += score; if (score >= PASS_SCORE) sessionPass++
                     history = (listOf(JsonObject(mapOf("at" to JsonPrimitive(System.currentTimeMillis()), "dir" to JsonPrimitive(dir),
@@ -401,7 +402,7 @@ fun TranslateScreen(modifier: Modifier) {
     }
 }
 
-private const val PASS_SCORE = 70
+internal const val PASS_SCORE = 70
 
 private fun scoreColor(n: Int) = when { n >= 80 -> Poko.success; n >= 50 -> Poko.accent; else -> Poko.error }
 private fun rank(n: Int) = when { n >= 90 -> "Xuất sắc"; n >= 75 -> "Tốt"; n >= 50 -> "Khá"; n >= 25 -> "Cần luyện thêm"; else -> "Chưa đạt" }

@@ -149,6 +149,7 @@ internal fun DailyReview() {
                             modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (ok) Color(0xFF2DD4BF) else Poko.raised)
                                 .clickable {
                                     profile.setStatus("vocabStatus", word.id, Srs.review(status[word.id] as? JsonObject, ok))
+                                    Buddy.react(ok)
                                     queue = queue.drop(1); flipped = false; bump(true)
                                 }.padding(horizontal = 16.dp, vertical = 8.dp))
                     }
@@ -231,7 +232,7 @@ internal fun TranslateDrill(level: String, sentences: List<Sentence>, deck: List
                             runCatching {
                                 call("/api/ai/translate-grade", JsonObject(mapOf("dir" to JsonPrimitive(if (jaToVi) "ja-vi" else "vi-ja"), "level" to JsonPrimitive(level),
                                     "source" to JsonPrimitive(if (jaToVi) s.ja else s.vi), "reference" to JsonPrimitive(if (jaToVi) s.vi else s.ja), "answer" to JsonPrimitive(answer))))
-                            }.onSuccess { grade = it; onGraded(it) }.onFailure { error = it.message.orEmpty() }
+                            }.onSuccess { grade = it; Buddy.react((it.int("score") ?: 0) >= PASS_SCORE); onGraded(it) }.onFailure { error = it.message.orEmpty() }
                             busy = false
                         }
                     }

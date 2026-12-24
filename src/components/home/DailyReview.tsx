@@ -18,6 +18,7 @@ const writeDone = (d: Done) => { try { localStorage.setItem(doneKey(), JSON.stri
 
 type Dir = 'vi-ja' | 'ja-vi';
 import type { GradeResult as Grade } from '../../server/translateGrade';
+import { showLearningFeedback } from '../../utils/learningMotion';
 
 interface Props { userProfile: UserProfile; updateProfile: (p: Partial<UserProfile>) => void; onStudyReward?: (activity: string, amount: number) => boolean }
 
@@ -57,6 +58,7 @@ export default function DailyReview({ userProfile, updateProfile, onStudyReward 
     const old = userProfile.vocabStatus?.[word.id];
     updateProfile({ vocabStatus: { ...userProfile.vocabStatus, [word.id]: reviewSRS(typeof old === 'object' ? old : null, remembered) } });
     onStudyReward?.(`daily-review:${word.id}`, remembered ? 10 : 2); // như lật thẻ ở tab Từ vựng: ôn cũng tính ngày học
+    showLearningFeedback(remembered ? 'correct' : 'incorrect');
     setQueue(q => q.slice(1));
     setFlipped(false);
     bump('words');
@@ -113,7 +115,7 @@ export default function DailyReview({ userProfile, updateProfile, onStudyReward 
           </div>
         </div>
       ) : sentencesLeft > 0 || reading ? (
-        <TranslateDrill level={choice === 'BIZ' ? userProfile.targetLevel : choice} sentences={dailySentences} onNext={() => setReading(false)} onGraded={(s, g) => { setReading(true); bump('sentences'); onStudyReward?.(`translate:${sentenceKey(s)}`, g.score >= PASS_SCORE ? 10 : 3); }} />
+        <TranslateDrill level={choice === 'BIZ' ? userProfile.targetLevel : choice} sentences={dailySentences} onNext={() => setReading(false)} onGraded={(s, g) => { showLearningFeedback(g.score >= PASS_SCORE ? 'correct' : 'incorrect'); setReading(true); bump('sentences'); onStudyReward?.(`translate:${sentenceKey(s)}`, g.score >= PASS_SCORE ? 10 : 3); }} />
       ) : (
         <p className="text-xs text-emerald-400 font-bold">Đã xong bài ôn hôm nay 🎉</p>
       )}

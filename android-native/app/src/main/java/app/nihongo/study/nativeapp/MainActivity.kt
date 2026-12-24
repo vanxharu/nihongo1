@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent)
         val app = applicationContext
-        Money.load(this); Sfx.init(app)
+        Money.load(this); Sfx.init(app); Buddy.init(app)
         Thread { DailyWord.ensureScheduled(app) }.start()
         // Reminders are on by default, but Android 13+ shows none until allowed: ask once, on the first start.
         val ui = getSharedPreferences("ui", MODE_PRIVATE)
@@ -200,6 +200,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     }
     if (maint != null && ((Maint.state(maint, maintNow) == "active" && admin) || (Maint.state(maint, maintNow) == "scheduled" && maint.startsAt - maintNow < 86_400_000L)))
         MaintenanceStrip(maint, maintNow, admin) { section = "admin" }
+    PokoBuddy(section ?: when (tab) { Tab.Theory -> theory; Tab.Shadowing -> "shadowing"; else -> "home" })
     ActivityToasts(hidden = section == "admin")
     SupportChat(hidden = section == "admin", page = section?.let { "/$it" } ?: "/${tab.name.lowercase()}", tucked = chatTucked.value)
     RewardOverlay()

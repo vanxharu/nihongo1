@@ -9,6 +9,7 @@ import { loadPaperExplanations, type PaperExplanation } from '../../data/paperEx
 import { N4RichRuns, N4RichText } from './N4NativeText';
 import { HintNote } from '../shop/HintNote';
 import { canHint, hintEliminate } from '../../utils/hint';
+import { showLearningFeedback } from '../../utils/learningMotion';
 // Nút Gợi ý cần đăng nhập (AuthContext → Firebase): tải sau để trang đề vẫn chạy/test được khi chưa có Firebase.
 const HintButton = React.lazy(() => import('../shop/YenShop').then(m => ({ default: m.HintButton })));
 
@@ -58,6 +59,7 @@ export default function N4PaperPractice({ exam, mode, onExit, reviewRecord }: { 
     if (!attempt.submitted) return;
     setRunning(false); setConfirmSubmit(false); audio.current?.pause();
     if (reviewRecord || attempt.historySaved) return;
+    showLearningFeedback('milestone');
     document.querySelector('.n4-paper-result')?.scrollIntoView({ block: 'center' }); // nộp từ cuối trang vẫn thấy điểm ngay
     if (!getExamHistory().some(record => record.examSnapshot.sourcePaper?.attemptId === attempt.id)) {
       const snapshot = paperHistorySnapshot(exam, attempt);

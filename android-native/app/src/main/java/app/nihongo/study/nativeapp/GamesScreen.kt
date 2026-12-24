@@ -138,6 +138,7 @@ private fun GameFrame(g: Game, level: String, modifier: Modifier, onExit: () -> 
                     record = s > best
                     if (record) prefs.edit().putInt("best_${g.id}_$level", s).apply()
                     profile.earnXp(gameExp(g, s))
+                    if (s > 0) Buddy.milestone()
                     score = s
                 }
             }

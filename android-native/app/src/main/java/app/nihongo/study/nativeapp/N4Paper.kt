@@ -360,6 +360,7 @@ internal fun N4PaperBody(exam: PaperExam, mode: String, review: JsonObject?, con
         if (!attempt.submitted) return@LaunchedEffect
         running = false; confirmSubmit = false
         if (review != null || attempt.historySaved) return@LaunchedEffect
+        Buddy.milestone()
         scroll.animateScrollTo(0)
         if (ExamHistory.read(context).none { it["sourcePaper"].obj()?.str("attemptId") == attempt.id }) {
             val now = System.currentTimeMillis()
