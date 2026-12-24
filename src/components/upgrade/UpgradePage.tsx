@@ -6,7 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ProfilePending } from './VipGate';
 import { useMoney } from '../../utils/money';
 import { toast } from '../ui/Toasts';
-import { VIP_PLANS, LIFETIME, vipActive, planPriceYen, PRICE_TOLERANCE, type VipPlan, type VipPlanId } from '../../data/vip';
+import { VIP_PLANS, isLifetimeVip, vipActive, planPriceYen, PRICE_TOLERANCE, type VipPlan, type VipPlanId } from '../../data/vip';
 import { bestPlan } from '../../data/coupon';
 import { fetchActivityFeed } from '../ActivityToasts';
 import { useBillingConfig, useTopups } from './payment';
@@ -99,7 +99,7 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
           <div className="text-xl font-black">{format(coins)}</div>
         </div>
         <div className="text-sm font-bold" style={{ color: active ? '#d97706' : 'var(--ui-muted)' }}>
-          {active ? <>👑 VIP {dbUser.vipUntil === LIFETIME ? 'trọn đời' : dbUser.vipUntil ? `đến ${day(dbUser.vipUntil)}` : ''}</> : 'Tài khoản thường'}
+          {active ? <>👑 VIP {isLifetimeVip(dbUser) ? 'trọn đời' : dbUser.vipUntil ? `đến ${day(dbUser.vipUntil)}` : ''}</> : 'Tài khoản thường'}
         </div>
         <Link to="/nap-tien" className="px-3 py-1.5 rounded-xl text-sm font-bold" style={{ background: 'var(--ui-soft)' }}>Nạp tiền</Link>
         <Link to="/gioi-thieu" className="px-3 py-1.5 rounded-xl text-sm font-bold" style={{ background: 'var(--ui-soft)' }}>🤝 Giới thiệu bạn bè</Link>
@@ -121,7 +121,7 @@ export default function UpgradePage({ onOpenAuth }: { onOpenAuth?: () => void })
       <section className="space-y-2">
         <h2 className="text-base font-black flex items-center gap-2"><Crown className="w-5 h-5 text-amber-500" /> Gói VIP</h2>
         {vipCount !== null && <p className="text-sm font-bold flex items-center gap-1.5" style={{ color: '#d97706' }}><Users className="w-4 h-4" /> Đã có {vipCount.toLocaleString('vi-VN')} học viên nâng cấp VIP</p>}
-        <VipPricing sale={sale} busy={!!busy} active={active} owned={active && dbUser.vipUntil === LIFETIME} initialPlan={params.get('goi')}
+        <VipPricing sale={sale} busy={!!busy} active={active} owned={active && isLifetimeVip(dbUser)} initialPlan={params.get('goi')}
           prices={coupon || refPct ? Object.fromEntries(VIP_PLANS.map(p => [p.id, priceFor(p)])) : undefined}
           couponNote={coupon ? (couponPlan ? `Mã ${coupon.code}: ${coupon.text}` : `Mã ${coupon.code} không rẻ hơn giá hiện tại nên chưa áp dụng`) : refPct ? `Bạn được bạn bè giới thiệu: giảm ${refPct}% lần mua VIP đầu` : undefined}
           canAfford={p => coins >= Math.floor(planPriceYen({ ...p, priceVnd: priceFor(p) }, rate) * (1 - PRICE_TOLERANCE))}

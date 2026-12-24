@@ -19,7 +19,7 @@ const ActivityAdminPanel = React.lazy(() => import("./admin/ActivityAdminPanel")
 const AnnouncementAdminPanel = React.lazy(() => import("./admin/AnnouncementAdminPanel"));
 const GiftAdminPanel = React.lazy(() => import("./admin/GiftAdminPanel"));
 const MaintenanceChallengeAdminPanel = React.lazy(() => import("./admin/MaintenanceChallengeAdminPanel"));
-import { LIFETIME, vipActive, daysLeft } from "../data/vip";
+import { isLifetimeVip, vipActive, daysLeft } from "../data/vip";
 import ConfirmModal from "./ConfirmModal";
 import UserAvatar from "./UserAvatar";
 import { describeAvatar, inspectImage } from "../utils/blankImage";
@@ -89,7 +89,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
   useEffect(() => installBusyButtons(), []);
   const [addYen, setAddYen] = useState(100);
   // VIP trọn đời: không cộng ngày; chỉ hủy hoặc đổi sang VIP có hạn tính từ hôm nay.
-  const lifetimeVip = !!editingUser && vipActive(editingUser) && editingUser.vipUntil === LIFETIME;
+  const lifetimeVip = !!editingUser && isLifetimeVip(editingUser);
   // Cộng / trừ Yên vào ví: máy chủ kiểm quyền admin, ghi lịch sử ví và báo Telegram.
   const changeCoins = async () => {
     if (!editingUser || !token || !addYen) return;
@@ -498,7 +498,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                             {u.name || 'Học viên JLPT'}
                             {vipActive(u) && (
                               <span className="text-[9px] bg-amber-100 text-amber-700 font-mono px-1.5 py-0.5 rounded-full border border-amber-200 font-black uppercase">
-                                VIP · {u.vipUntil === LIFETIME || !u.vipUntil ? 'Trọn đời' : `còn ${daysLeft(u.vipUntil)} ngày`}
+                                VIP · {isLifetimeVip(u) ? 'Trọn đời' : `còn ${daysLeft(u.vipUntil)} ngày`}
                               </span>
                             )}
                             {u.uid === firebaseUser?.uid && (
@@ -717,7 +717,7 @@ export default function AdminPanel({ userProfile }: AdminPanelProps) {
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Tài khoản VIP</label>
                     <div className="flex flex-col gap-2 h-full px-3 py-2.5 border border-slate-100 bg-slate-50/50 rounded-xl">
                       <div className="text-xs font-bold text-slate-700">
-                        {vipActive(editingUser) ? (editingUser.vipUntil === LIFETIME ? 'VIP trọn đời' : editingUser.vipUntil ? `VIP đến ${new Date(editingUser.vipUntil).toLocaleDateString('vi-VN')} · còn ${daysLeft(editingUser.vipUntil)} ngày` : 'VIP (không hạn)') : 'Chưa có VIP'}
+                        {vipActive(editingUser) ? (isLifetimeVip(editingUser) ? 'VIP trọn đời' : editingUser.vipUntil ? `VIP đến ${new Date(editingUser.vipUntil).toLocaleDateString('vi-VN')} · còn ${daysLeft(editingUser.vipUntil)} ngày` : 'VIP (không hạn)') : 'Chưa có VIP'}
                       </div>
                       <div className="flex gap-1.5">
                         <input type="number" value={vipDays} onChange={e => setVipDays(parseInt(e.target.value) || 0)} className="min-w-0 flex-1 px-2 py-1.5 border border-slate-100 rounded-lg text-sm bg-transparent" aria-label="Số ngày VIP" />

@@ -5,7 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ProfilePending } from './VipGate';
 import { useMoney } from '../../utils/money';
 import { openShop } from '../shop/YenShop';
-import { VIP_PLANS, LIFETIME, TOPUP_MAX_VND, activeSale, salePlan, validVipAmount, type VipPlanId } from '../../data/vip';
+import { VIP_PLANS, isLifetimeVip, TOPUP_MAX_VND, activeSale, salePlan, validVipAmount, type VipPlanId } from '../../data/vip';
 import { useBillingConfig, useTopups, PaymentBox, TopupHistory, vnd, yen, type Topup } from './payment';
 
 const card = { background: 'var(--ui-surface)', border: '1px solid var(--ui-line)', color: 'var(--ui-ink)' };
@@ -77,7 +77,7 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
   };
 
   const sale = activeSale(config?.sale ?? null);
-  const lifetime = dbUser.vipUntil === LIFETIME;
+  const lifetime = isLifetimeVip(dbUser);
   const minVnd = vipTopup?.planPriceVnd ?? 0;
   const amountOk = !!vipTopup && validVipAmount(amount, minVnd);
   const amountChanged = !!vipTopup && vipTopup.status === 'pending' && amount !== vipTopup.amountVnd;
