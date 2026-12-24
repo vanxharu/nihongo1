@@ -27,7 +27,8 @@ export default function DailyReview({ userProfile, updateProfile, onStudyReward 
   const level: JLPTLevel | 'BIZ' = choice;
   const total = userProfile.dailyReviewCount || DEFAULT_DAILY;
   const [deck, setDeck] = useState<VocabularyItem[]>([]);
-  const [done, setDone] = useState<Done>(readDone);
+  const [saved, setDone] = useState(() => ({ day: vnDate(), ...readDone() }));
+  const done: Done = saved.day === vnDate() ? saved : readDone(); // tab mở qua đêm: sang ngày mới là đếm lại từ đầu
   const [showSettings, setShowSettings] = useState(false);
   const [active, setActive] = useState(false);
   const [flipped, setFlipped] = useState(false);
@@ -49,7 +50,7 @@ export default function DailyReview({ userProfile, updateProfile, onStudyReward 
   const [reading, setReading] = useState(false); // đang xem kết quả chấm: chưa chuyển sang màn hình xong
   const dailySentences = useMemo(() => pickSentences(deck, vnDate(), 30), [deck]);
 
-  const bump = (k: keyof Done) => setDone(d => { const n = { ...d, [k]: d[k] + 1 }; writeDone(n); return n; });
+  const bump = (k: keyof Done) => { const n = { ...readDone(), [k]: done[k] + 1 }; writeDone(n); setDone({ day: vnDate(), ...n }); };
 
   const mark = (remembered: boolean) => {
     if (!word) return;
@@ -164,6 +165,7 @@ export function TranslateDrill({ level, sentences, onGraded, onNext }: { onNext?
     setSentence(sentences.length ? sentences[i % sentences.length] : undefined);
   };
   const aiSentence = async () => {
+    onNext?.();
     setBusy(true); setError(''); setGrade(null); setAnswer('');
     try { setSentence(await fetchAiSentence(call, level, pickWord(sentences))); }
     catch (e: any) { setError(e.message); }
@@ -184,7 +186,7 @@ export function TranslateDrill({ level, sentences, onGraded, onNext }: { onNext?
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={flip} className="inline-flex items-center gap-1 rounded-md bg-[#1b253b] px-2 py-0.5 text-[11px] font-bold text-slate-300" aria-label="Đổi chiều dịch">
+        <button type="button" onClick={flip} disabled={busy} className="disabled:opacity-50 inline-flex items-center gap-1 rounded-md bg-[#1b253b] px-2 py-0.5 text-[11px] font-bold text-slate-300" aria-label="Đổi chiều dịch">
           {dir === 'vi-ja' ? 'Việt → Nhật' : 'Nhật → Việt'} <ArrowLeftRight className="w-3 h-3" />
         </button>
         <button type="button" onClick={aiSentence} disabled={busy} className="inline-flex items-center gap-1 text-[11px] font-bold text-[#38bdf8] disabled:opacity-50">

@@ -28,9 +28,9 @@ export default function KanjiWriteMode({ item, onNext }: { item: VocabularyItem;
         <p className="text-sm text-slate-500">{w.meaning}</p>
       </div>
       <input
-        value={text} lang="ja" aria-label="Chữ Hán" placeholder="Gõ chữ Hán…" disabled={res === 'ok'} autoFocus
+        value={text} lang="ja" aria-label="Chữ Hán" placeholder="Gõ chữ Hán…" readOnly={res === 'ok'} autoFocus
         onChange={e => { setText(e.target.value); setRes(null); }}
-        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); res === 'ok' ? advance() : check(); } }}
+        onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); res === 'ok' ? advance() : check(); } }}
         className="w-full min-h-[48px] rounded-xl border border-slate-300 px-3 text-xl text-center"
       />
       {res === 'ok' && <p role="status" className="text-center text-sm font-bold text-emerald-600">Đúng!</p>}

@@ -286,6 +286,7 @@ export default function Kaiwa() {
   const [isListening, setIsListening] = useState(false);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
+  const [sendError, setSendError] = useState('');
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -412,126 +413,53 @@ export default function Kaiwa() {
     setHints(initialMsg?.hints || []);
     setRevealedTranslations({});
     setInputText('');
+    turnRef.current++;
+    recognitionRef.current?.abort();
+    setSendError('');
     setIsLoading(false);
   };
 
+  // Đổi chủ đề, nhân vật hoặc bấm "Trò chuyện lại": câu trả lời của lượt cũ về sau thì bỏ.
+  const turnRef = useRef(0);
+  useEffect(() => () => { turnRef.current++; recognitionRef.current?.abort(); }, []);
+
   const handleSendMessage = async (text: string) => {
-    if (!text.trim() || isLoading) return;
-
     const userText = text.trim();
-    const newUserMsg = { id: Date.now(), sender: 'user', text: userText };
-    const tempBotMsgId = Date.now() + 1;
-
-    // 1. GENERATE DEEP CONVERSATIONAL REPLY INSTANTLY!
-    let instantText = '';
-    let instantRomaji = '';
-    let instantVi = '';
-    
-    const lowerText = userText.toLowerCase();
-    if (lowerText.includes('こんにちは') || lowerText.includes('chào') || lowerText.includes('xin chào') || lowerText.includes('hello')) {
-      instantText = 'こんにちは！お会いできて嬉しいです。調子はどうですか？';
-      instantRomaji = 'Konnichiwa! O-ai dekite ureshii desu. Choushi wa dou desu ka?';
-      instantVi = 'Xin chào! Rất vui được gặp bạn. Mọi thứ thế nào rồi?';
-    } else if (lowerText.includes('ありがとう') || lowerText.includes('cảm ơn') || lowerText.includes('cám ơn') || lowerText.includes('thanks')) {
-      instantText = 'どういたしまして！お役に立ててとても嬉しいです。';
-      instantRomaji = 'Douitashimashite! O-yaku ni tatete totemo ureshii desu.';
-      instantVi = 'Không có gì! Tôi rất vui vì được giúp ích cho bạn.';
-    } else if (lowerText.includes('さようなら') || lowerText.includes('tạm biệt') || lowerText.includes('bye') || lowerText.includes('バイバイ')) {
-      instantText = 'さようなら！また近いうちにお話ししましょうね。';
-      instantRomaji = 'Sayounara! Mata chikai uchi ni o-hanashi shimashou ne.';
-      instantVi = 'Tạm biệt! Hẹn sớm nói chuyện lại với bạn nhé.';
-    } else {
-      const genericReplies: Record<'N5' | 'N4' | 'N3', { jp: string; romaji: string; vi: string }> = {
-        'N5': {
-          jp: 'はい、分かりました！とても面白いですね。続けてください！',
-          romaji: 'Hai, wakarimashita! Totemo omoshiroi desu ne. Tsuzukete kudasai!',
-          vi: 'Vâng, tôi hiểu rồi! Thật thú vị. Xin hãy nói tiếp đi!'
-        },
-        'N4': {
-          jp: 'なるほど、よく分かりました！それからどうしましたか？もっと話しましょう。',
-          romaji: 'Naruhodo, yoku wakarimashita! Sore kara dou shimashita ka? Motto hanashimashou.',
-          vi: 'Ra là vậy, tôi hiểu rồi! Sau đó thì sao thế? Cùng nói tiếp nào.'
-        },
-        'N3': {
-          jp: 'おっしゃる通りですね！非常に興味深いお話です。もう少し詳しくお聞かせいただけますか？',
-          romaji: 'Osharu toori desu ne! Hijou ni kyoumibukai o-hanashi desu. Mou sukoshi kuwashiku o-kikase itadakemasu ka?',
-          vi: 'Đúng như bạn nói đấy! Câu chuyện thật sự rất thú vị. Bạn có thể kể chi tiết hơn một chút được không?'
-        }
-      };
-      const reply = genericReplies[activeDifficulty];
-      instantText = reply.jp;
-      instantRomaji = reply.romaji;
-      instantVi = reply.vi;
-    }
-
-    const instantBotMsg = {
-      id: tempBotMsgId,
-      sender: 'bot' as const,
-      text: instantText,
-      romaji: instantRomaji,
-      vi: instantVi,
-      character: activeCharacter
-    };
-
-    const newMessages = [...messages, newUserMsg, instantBotMsg];
-    setMessages(newMessages);
+    if (!userText || isLoading) return;
+    recognitionRef.current?.abort(); // mic còn mở sẽ điền lại câu vừa gửi vào ô nhập
+    const turn = ++turnRef.current;
+    const history = [...messages, { id: Date.now(), sender: 'user', text: userText }];
+    setMessages(history);
     setInputText('');
-    setIsLoading(false); // NO SKELETON / LOADING DELAY SHOWING!
-    
-    // Speak immediately!
-    handleSpeak(instantText);
-
-    // 2. Fetch the Gemini server silently in the background
+    setSendError('');
+    setIsLoading(true);
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 45000); 
-
       const response = await fetch('/api/kaiwa/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: newMessages.slice(0, -1).map(m => ({ sender: m.sender, text: m.text || '' })),
+          messages: history.map(m => ({ sender: m.sender, text: m.text || '' })),
           situation: activeTopic.title,
           context: activeTopic.context,
           difficulty: activeDifficulty,
           character: activeCharacter,
-          
         }),
-        signal: controller.signal
+        signal: AbortSignal.timeout(45000),
       });
-
-      clearTimeout(timeoutId);
-
-      if (response.ok) {
-        const data = await response.json();
-        
-        // Silently swap the instant message with the high-quality customized response!
-        setMessages(prev => {
-          return prev.map(m => {
-            if (m.id === tempBotMsgId) {
-              return {
-                id: m.id,
-                sender: 'bot' as const,
-                text: data.japanese,
-                romaji: data.romaji,
-                vi: data.vietnamese,
-                correction: data.correction,
-                character: activeCharacter
-              };
-            }
-            return m;
-          });
-        });
-        
-        if (data.hints && Array.isArray(data.hints)) {
-          setHints(data.hints);
-        } else {
-          setHints([]);
-        }
-      }
-    } catch (err) {
-      console.error("Background Kaiwa API call failed, keeping instant reply:", err);
+      const data = await response.json().catch(() => null);
+      if (turn !== turnRef.current) return;
+      if (!response.ok || !data?.japanese) throw new Error(data?.error || 'AI chưa trả lời được, bạn gửi lại nhé.');
+      setMessages([...history, { id: Date.now() + 1, sender: 'bot', text: data.japanese, romaji: data.romaji, vi: data.vietnamese, correction: data.correction, character: activeCharacter }]);
+      setHints(Array.isArray(data.hints) ? data.hints : []);
+      handleSpeak(data.japanese, activeCharacter);
+    } catch (err: any) {
+      if (turn !== turnRef.current) return;
+      // Trả câu lại ô nhập để gửi lại, không để câu không có lời đáp trong cuộc trò chuyện.
+      setMessages(messages);
+      setInputText(userText);
+      setSendError(err?.name === 'Error' ? err.message : 'Không kết nối được AI, bạn gửi lại nhé.');
     }
+    setIsLoading(false);
   };
 
   const toggleRevealTranslation = (msgId: number) => {
@@ -868,6 +796,8 @@ export default function Kaiwa() {
             </div>
           )}
 
+          {sendError && <p role="alert" className="mb-2 px-3 py-2 bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-semibold rounded-xl">{sendError}</p>}
+
           {/* Core Input box */}
           <div className="flex items-center gap-2">
             <div className="relative flex-1 flex items-center">
@@ -876,7 +806,7 @@ export default function Kaiwa() {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSendMessage(inputText);
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) handleSendMessage(inputText); // Enter chốt chữ của bộ gõ Nhật không phải là gửi
                 }}
                 placeholder={isListening ? "🎙️ Đang nghe phát âm tiếng Nhật của bạn..." : "Nhập hoặc nói câu trả lời tiếng Nhật..."} 
                 className={`w-full bg-white border ${isListening ? 'border-red-500 ring-1 ring-red-500/30' : 'border-slate-200/80'} text-slate-950 placeholder:text-slate-500 rounded-xl py-3 pl-4 pr-12 focus:outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-500 text-sm`}
