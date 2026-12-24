@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -170,8 +171,13 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
     val lesson = levelLessons.firstOrNull { it.id == lessonId } ?: levelLessons.firstOrNull()
     val due = remember(all, level, status) { all.filter { it.level == level && Srs.isDue(status[it.id] as? JsonObject) } }
     // The review deck is fixed when it starts: answering removes words from "due", which must not reshuffle the session.
-    val reviewDeck = remember(review, session) { due }
+    val reviewDeck = remember(review, session, all.isEmpty()) { due } // the words load after a restored screen
     val deck = remember(all, lesson, review, reviewDeck) { if (review) reviewDeck else all.filter { it.lessonId == lesson?.id } }
+    // Kept here, not in Practice: finishing a review closes that practice, and its message went with it.
+    var finished by remember { mutableStateOf<String?>(null) }
+    finished?.let { msg ->
+        AlertDialog({ finished = null }, confirmButton = { TextButton({ finished = null }) { Text("Học tiếp") } }, text = { Text(msg, fontSize = 16.sp) })
+    }
     fun savePos(l: String, m: String, id: String?) =
         prefs.edit().putString("${key}_level", l).putString("${key}_mode", m).apply { if (id != null) putString("${key}_lesson_$l", id) }.apply()
 
@@ -222,7 +228,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
                 }) { startAt = it; mode = "flashcard"; session++ }
                 "conjugate" -> ConjugateMode(if (review) emptyList() else parseVerbs(verbs?.get(lesson?.id)), Modifier.weight(1f))
                 else -> Practice(mode, if (mode == "flashcard" || expand.isEmpty()) deck else remember(deck) { deck.flatMap { expand[it.id] ?: listOf(it) } },
-                    startAt, deckName, onFinished, speech, prefs, Modifier.weight(1f))
+                    startAt, deckName, onFinished, { finished = it }, speech, prefs, Modifier.weight(1f))
             }
         }
     }
@@ -320,7 +326,7 @@ private fun WordList(items: List<Word>, status: JsonObject, modifier: Modifier, 
 
 /** One practice run over a deck: the mode's view, a progress line, settings, and the end-of-lesson reward. */
 @Composable
-private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: String, onFinished: () -> String?, speech: Speech,
+private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: String, onFinished: () -> String?, onMessage: (String) -> Unit, speech: Speech,
                      prefs: android.content.SharedPreferences, modifier: Modifier) {
     val profile = LocalProfile.current
     val settings = remember(mode) { ModeSettings(prefs, mode) }
@@ -330,7 +336,9 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
     val order = remember(deck, orderIds) { if (orderIds.isEmpty()) deck else deck.associateBy { it.id }.let { m -> orderIds.mapNotNull { m[it] } } }
     var index by rememberSaveable { mutableIntStateOf(startAt.coerceIn(0, (deck.size - 1).coerceAtLeast(0))) }
     var options by remember { mutableStateOf(false) }
-    var finished by remember { mutableStateOf<String?>(null) }
+    // Tự động lật and the Từ đơn / Ví dụ tab belong to the run, not to one card.
+    val auto = rememberSaveable { mutableStateOf(false) }
+    val view = rememberSaveable { mutableStateOf("word") }
     val w = order.getOrNull(index) ?: return
     val next: () -> Unit = {
         if (index < order.size - 1) index++ else {
@@ -341,7 +349,8 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
             if (first) profile.earnXp(50)
             if (id != null && id != "SRS_REVIEW" && id !in doneList)
                 profile.setField("completedLessons", JsonArray((doneList + id).map(::JsonPrimitive)))
-            finished = "🎉 Hoàn thành bài học: $deckName!" + if (first) " Thêm +50 EXP." else ""
+            onMessage("🎉 Hoàn thành bài học: $deckName!" + if (first) " Thêm +50 EXP." else "")
+            auto.value = false
             index = 0
         }
     }
@@ -350,9 +359,6 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
         Sfx.play(correct)
         profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, correct))
         profile.rewardAnswer(key, correct)
-    }
-    finished?.let { msg ->
-        AlertDialog({ finished = null }, confirmButton = { TextButton({ finished = null }) { Text("Học tiếp") } }, text = { Text(msg, fontSize = 16.sp) })
     }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -369,7 +375,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
         Box(Modifier.weight(1f)) {
             key(w.id, index) {
                 when (mode) {
-                    "flashcard" -> Flashcard(w, settings, speech, { index = (index - 1).coerceAtLeast(0) }, next, pos = "${index + 1} / ${order.size}") { known ->
+                    "flashcard" -> Flashcard(w, settings, speech, { index = (index - 1).coerceAtLeast(0) }, next, pos = "${index + 1} / ${order.size}", autoState = auto, viewState = view) { known ->
                         profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, known))
                         profile.earnXp(if (known) 10 else 2)
                         next()
@@ -457,10 +463,11 @@ private fun SpeakIcon(label: String, onClick: () -> Unit) = Text("🔊", fontSiz
 /** Lật thẻ: tap to flip; tabs Từ / Câu ví dụ; Chưa thuộc / Đã thuộc rate the card (SM-2, 10 or 2 EXP) and move on. */
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Unit, next: () -> Unit, startFlipped: Boolean = false, pos: String = "", startView: String = "word", mark: (Boolean) -> Unit) {
+internal fun Flashcard(w: Word, s: ModeSettings, speech: Speech, prev: () -> Unit, next: () -> Unit, startFlipped: Boolean = false, pos: String = "", startView: String = "word",
+                       autoState: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) }, viewState: MutableState<String> = rememberSaveable { mutableStateOf(startView) }, mark: (Boolean) -> Unit) {
     var flipped by remember { mutableStateOf(startFlipped) }
-    var view by rememberSaveable { mutableStateOf(startView) }
-    var auto by rememberSaveable { mutableStateOf(false) }
+    var view by viewState
+    var auto by autoState
     // Tự động lật: show the front, flip, then go on.
     LaunchedEffect(auto, flipped) {
         if (!auto) return@LaunchedEffect

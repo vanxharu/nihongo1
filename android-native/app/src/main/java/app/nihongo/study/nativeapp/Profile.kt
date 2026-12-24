@@ -106,9 +106,12 @@ class Profile(context: Context, private val api: Api) {
     fun close() = scope.cancel()
 
     fun refresh() = scope.launch {
-        if (dirty.isNotEmpty() || pendingXp > 0) startSave()
-        runCatching { api.post("/api/user/sync", "{}") }.getOrNull()?.let { text ->
-            (runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject)?.get("user")?.obj()?.let { if (dirty.isEmpty()) set(it) }
+        // Under the save lock: an answer read before a save but arriving after it would put the old words back.
+        saveLock.withLock {
+            save()
+            runCatching { api.post("/api/user/sync", "{}") }.getOrNull()?.let { text ->
+                (runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject)?.get("user")?.obj()?.let { if (dirty.isEmpty()) set(it) }
+            }
         }
     }
 
@@ -235,6 +238,14 @@ sealed interface Reward {
 }
 
 val LocalProfile = staticCompositionLocalOf<Profile> { error("Profile not provided") }
+
+/** Evening reminder (from 17:00, VN) for a streak that ends tonight; null when today is studied, there is no streak, or it is early. */
+internal fun streakReminder(userJson: String?, today: String, hour: Int): String? {
+    if (hour < 17 || userJson == null) return null
+    val days = (runCatching { Json.parseToJsonElement(userJson) }.getOrNull().obj()?.get("studyDays")).arr().mapNotNull { (it as? JsonPrimitive)?.content }.toSet()
+    val streak = Profile.computeStreak(days, today)
+    return if (today in days || streak == 0) null else "🔥 Học hôm nay để giữ chuỗi $streak ngày"
+}
 
 /** SM-2 as in the web (src/utils/srs.ts): a wrong answer comes back tomorrow; right answers widen only when due. */
 object Srs {

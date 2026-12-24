@@ -107,13 +107,16 @@ public class DailyWord extends BroadcastReceiver {
             body.append("\n\n").append(w.example);
             if (!TextUtils.isEmpty(w.exampleVi)) body.append("\n").append(w.exampleVi);
         }
+        String streak = ProfileKt.streakReminder(context.getSharedPreferences("profile", Context.MODE_PRIVATE).getString("user", null),
+                Profile.Companion.vnDate(new java.util.Date()),
+                Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY));
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, CHANNEL_ID)
                 : new Notification.Builder(context);
         b.setSmallIcon(R.drawable.ic_notification_word)
                 .setContentTitle(title)
                 .setContentText(w.meaning)
-                .setSubText(w.level + " · Từ vựng mỗi ngày")
+                .setSubText(streak != null ? streak : w.level + " · Từ vựng mỗi ngày")
                 .setShowWhen(true)
                 .setStyle(new Notification.BigTextStyle().bigText(body.toString()))
                 .setColor(0xFFF36A78)

@@ -243,7 +243,9 @@ internal fun JlptN4Resources(mode: String, category: String = "ALL", query: Stri
 internal fun ReadingTest(exam: JsonObject, modifier: Modifier, onBack: (() -> Unit)? = null, onScore: (Int) -> Unit) {
     var furi by rememberSaveable { mutableStateOf(true) }
     var submitted by rememberSaveable { mutableStateOf(false) }
-    val answers = remember { mutableStateMapOf<Int, Int>() }
+    // Saved: rotating or changing tab while reading must not wipe the answers (or show 0 right after submitting).
+    val answers = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<Int, Int>, Int>(
+        { m -> m.entries.flatMap { listOf(it.key, it.value) } }, { l -> mutableStateMapOf(*l.chunked(2).map { it[0] to it[1] }.toTypedArray()) })) { mutableStateMapOf() }
     val vi = remember { mutableStateMapOf<String, Boolean>() }
     val all = questions(exam)
     val score = all.count { answers[it.int("n")] == it.int("answer") }

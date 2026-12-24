@@ -54,6 +54,7 @@ class Session(private val context: Context) {
             else -> WRONG
         })
         save(token, r["refreshToken"]!!.jsonPrimitive.content, r["expiresIn"]?.jsonPrimitive?.content)
+        LocalStudy.restore(context, uidOf(token))
         prefs.edit().putString("name", r["displayName"]?.jsonPrimitive?.content?.ifEmpty { null } ?: email.substringBefore('@')).apply()
         reportLogin(token)
     }
@@ -67,6 +68,7 @@ class Session(private val context: Context) {
             }.toString(), json = true)
         val token = r["idToken"]?.jsonPrimitive?.content ?: throw AuthException("Không đăng nhập được bằng Google. Thử lại hoặc dùng mật khẩu.")
         save(token, r["refreshToken"]!!.jsonPrimitive.content, r["expiresIn"]?.jsonPrimitive?.content)
+        LocalStudy.restore(context, uidOf(token))
         val email = r["email"]?.jsonPrimitive?.content.orEmpty()
         prefs.edit().putString("photo", r["photoUrl"]?.jsonPrimitive?.content).putString("name", r["displayName"]?.jsonPrimitive?.content?.ifEmpty { null } ?: email.substringBefore('@')).apply()
         reportLogin(token)
@@ -96,6 +98,7 @@ class Session(private val context: Context) {
             buildJsonObject { put("idToken", token); put("displayName", name); put("returnSecureToken", true) }.toString(), json = true)
         save(u["idToken"]?.jsonPrimitive?.content ?: token, u["refreshToken"]?.jsonPrimitive?.content ?: r["refreshToken"]!!.jsonPrimitive.content,
             u["expiresIn"]?.jsonPrimitive?.content ?: r["expiresIn"]?.jsonPrimitive?.content)
+        LocalStudy.restore(context, uidOf(token))
         prefs.edit().putString("name", name).apply()
         // Like the web, a taken username does not undo the account: the student still signs in with the email.
         site("/api/user/profile", token, buildJsonObject { put("name", name); put("username", user) }.toString())
@@ -114,10 +117,10 @@ class Session(private val context: Context) {
         } finally { c.disconnect() }
     }
 
-    /** Forgets the account and everything kept for it, so the next account on this phone starts clean. */
+    /** Closes the account: its study data on this phone is set aside for its next sign-in, so another account starts clean. */
     fun signOut() {
+        LocalStudy.park(context, uidOf(prefs.getString("token", null)))
         prefs.edit().clear().apply()
-        context.getSharedPreferences("profile", Context.MODE_PRIVATE).edit().clear().apply()
         java.io.File(context.cacheDir, "api").deleteRecursively()
         onSignedOut?.invoke()
     }
@@ -170,6 +173,10 @@ class Session(private val context: Context) {
         prefs.edit().putString("token", token).putString("refresh", refresh)
             .putLong("expires", System.currentTimeMillis() + ttl * 1000).apply()
     }
+
+    private fun uidOf(token: String?): String = token?.split('.')?.getOrNull(1)?.let {
+        runCatching { Json.parseToJsonElement(String(android.util.Base64.decode(it, android.util.Base64.URL_SAFE))).jsonObject["user_id"]?.jsonPrimitive?.content }.getOrNull()
+    }.orEmpty()
 
     private val WRONG = "Sai thông tin đăng nhập hoặc mật khẩu. Vui lòng kiểm tra lại."
     private val JsonObject.status get() = this["_status"]?.jsonPrimitive?.content?.toIntOrNull()
