@@ -27,6 +27,7 @@ import { registerSupportChat, lastWebhookChatId } from './src/server/supportChat
 import { registerMailTemplates, setWordOfDay } from './src/server/mailTemplateStore';
 import { teaseWordOfDay } from './src/data/mailWords';
 import { registerPromoMail } from './src/server/promoMail';
+import { translationOverlap } from './src/utils/translationOverlap';
 import { registerMailEvents, useAiQuota, refundAiQuota, onDailyVisit, onStudyDay } from './src/server/mailEvents';
 import { notifyAdmin, userLines, sendTelegram, formatAdminMessage, latestChatId, telegramConfigured, telegramLastError } from './src/server/telegram';
 import { mailConfigured } from './src/server/mailer';
@@ -1629,7 +1630,7 @@ function evaluateOfflineTranslation(
     };
   }
 
-  if (cleanUser === cleanExpected || cleanExpected.includes(cleanUser) || cleanUser.includes(cleanExpected)) {
+  if (cleanUser === cleanExpected) {
     return {
       isCorrect: true,
       score: 100,
@@ -1639,13 +1640,9 @@ function evaluateOfflineTranslation(
     };
   }
 
-  // Token-level overlap for Vietnamese / Japanese
-  const userWords = (userTranslation || '').toLowerCase().split(/[\s,.;!?。！？]+/g).filter(Boolean);
-  const expectedWords = (expectedText || '').toLowerCase().split(/[\s,.;!?。！？]+/g).filter(Boolean);
-  const matched = userWords.filter(w => expectedWords.some(ew => ew.includes(w) || w.includes(ew)));
-  const ratio = expectedWords.length > 0 ? matched.length / expectedWords.length : 0;
+  const ratio = translationOverlap(cleanUser, cleanExpected);
 
-  if (ratio >= 0.55 || (userWords.length >= 3 && matched.length >= 2)) {
+  if (ratio >= 0.7) {
     return {
       isCorrect: true,
       score: Math.round(75 + ratio * 25),
