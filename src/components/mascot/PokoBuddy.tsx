@@ -62,7 +62,8 @@ export default function PokoBuddy({ currentTab }: { currentTab: string }) {
 
   return (
     <div className={`poko-buddy is-${act?.r.mood ?? 'idle'}`}>
-      <button type="button" aria-label="Chạm vào Poko" onClick={tap} className="poko-buddy-body">
+      {/* Bấm chuột không lấy tiêu điểm: phím tắt của bài học (Z, X, Space) vẫn dùng được ngay sau đó. */}
+      <button type="button" aria-label="Chạm vào Poko" onMouseDown={e => e.preventDefault()} onClick={tap} className="poko-buddy-body">
         <span key={act?.id ?? 0} className="poko-buddy-strip" style={{ backgroundImage: `url(${strip(act?.r.sprite ?? pokoIdle(currentTab))})` }} />
       </button>
       {/* Kết quả đúng/sai đã được chính bài tập đọc cho trình đọc màn hình; chỉ câu nói khi chạm mới cần đọc. */}
