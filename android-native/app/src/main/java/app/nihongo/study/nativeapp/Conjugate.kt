@@ -296,7 +296,7 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
                     .a11y("Gõ romaji (tự đổi sang kana) hoặc kanji"),
                 decorationBox = { inner -> Box(Modifier.padding(12.dp, 10.dp)) { if (text.isEmpty()) Text("Gõ romaji (tự đổi sang kana) hoặc kanji", color = Poko.muted, fontSize = 18.sp); inner() } })
         }
-        if (res == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (res == null) Row(Modifier.keepAboveKeyboard(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             HintButton(if (typing) "Nửa đáp án" else "50/50", enabled = hinted == null) {
                 if (!typing) hinted = options.filter { it != kanaAns }.shuffled().take(2)
                 else { hinted = emptyList(); text = kanaAns.take((kanaAns.length + 1) / 2) }

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { VocabularyItem } from '../types';
 import { convertRomajiToHiragana } from '../utils/romajiInput';
 import { useRomajiField } from '../hooks/useRomajiField';
+import { useKeepAboveKeyboard } from '../hooks/useKeepAboveKeyboard';
 import { showLearningFeedback } from '../utils/learningMotion';
 
 // Bỏ khoảng trắng và dấu câu để so sánh câu người học gõ với câu mẫu.
@@ -24,6 +25,7 @@ export function findBlank(sentence: string, item: Pick<VocabularyItem, 'kanji' |
 /** Luyện câu: điền từ đang học vào chỗ trống của câu ví dụ (gõ romaji tự đổi sang kana); nếu không tách được thì gõ cả câu. */
 export default function VocabSentenceMode({ item, tools, onNext }: { item: VocabularyItem; tools?: React.ReactNode; onNext: () => void }) {
   const field = useRomajiField();
+  const actionsRef = useKeepAboveKeyboard<HTMLDivElement>();
   const text = field.text;
   const [res, setRes] = useState<'ok' | 'bad' | 'shown' | null>(null);
   const composing = useRef(false);
@@ -106,7 +108,7 @@ export default function VocabSentenceMode({ item, tools, onNext }: { item: Vocab
           {kana && kana !== answer && <div className="text-sm text-slate-600">{kana}</div>}
         </div>
       )}
-      <div className="flex gap-2">
+      <div ref={actionsRef} className="flex gap-2">
         {!done && <button onClick={() => setRes('shown')} className="px-4 py-2.5 rounded-xl border text-sm font-bold text-slate-700 bg-white">Xem đáp án</button>}
         {done
           ? <button ref={nextRef} onClick={onNext} className="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold">Từ tiếp <span className="hidden sm:inline font-normal opacity-70">(Enter)</span></button>
