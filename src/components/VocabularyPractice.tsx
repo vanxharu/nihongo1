@@ -91,7 +91,7 @@ import { answerCard, leaveCard, newRun, runStats, type LessonDone } from '../uti
 // Module-level client cache for Kanji Breakdowns
 const clientKanjiBreakdownCache = new Map<string, any>();
 
-import { convertRomajiToHiragana } from '../utils/romajiInput';
+import { convertRomajiToHiragana, createTelexKeyReader } from '../utils/romajiInput';
 
 // Splits a sentence into 3-4 semantic pieces for shadowing reorder
 function splitJapaneseSentence(sentence: string): string[] {
@@ -1100,6 +1100,11 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
   const [cramHintsUsed, setCramHintsUsed] = useState(0);
   const [cramFeedback, setCramFeedback] = useState<'neutral' | 'correct' | 'wrong'>('neutral');
   const cramInputRef = useRef<HTMLInputElement>(null);
+  // Ô ẩn giữ nguyên chữ thô người học gõ (để bộ gõ Telex xoá/gõ lại đúng chỗ); kana tính từ các phím đã bấm.
+  const [cramRaw, setCramRaw] = useState('');
+  const cramKeys = useRef(createTelexKeyReader());
+  const cramKeyAt = useRef(0);
+  const resetCram = (text: string) => { setCramInput(text); setCramRaw(text); cramKeys.current = createTelexKeyReader(); };
 
   const [dokkaiOptions, setDokkaiOptions] = useState<string[]>([]);
   const [selectedDokkaiIndex, setSelectedDokkaiIndex] = useState<number | null>(null);
@@ -1237,7 +1242,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       setSelectedDokkaiIndex(null);
       setMissedOptions([]);
       setCramHintsUsed(0);
-      setCramInput('');
+      resetCram('');
       return;
     }
 
@@ -2023,7 +2028,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     setShowDokkaiTranslation(true);
 
     // Cram setup
-    setCramInput('');
+    resetCram('');
     setCramHintsUsed(0);
     setCramFeedback('neutral');
 
@@ -2249,7 +2254,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       
       // Reveal exactly 1 next character in input field and underline slots
       const hintText = targetHira.slice(0, nextHints);
-      setCramInput(hintText);
+      resetCram(hintText);
 
       if (cramFeedback !== 'neutral') {
         setCramFeedback('neutral');
@@ -3540,10 +3545,15 @@ if (loading) {
                     ref={cramInputRef}
                     type="text"
                     autoFocus
-                    value={cramInput}
+                    value={cramRaw}
+                    autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
                     onChange={(e) => {
                       const targetIsKatakana = isKatakana(currentItem?.hiragana || '') || isKatakana(currentItem?.kanji || '');
-                      let text = convertRomajiToHiragana(e.target.value);
+                      setCramRaw(e.target.value);
+                      // Giờ của phím (hệ điều hành ghi) cho biết bộ gõ đang xoá rồi gõ lại trong cùng một lần bấm; dán chữ thì không có phím.
+                      const at = e.timeStamp - cramKeyAt.current < 1000 ? cramKeyAt.current : e.timeStamp;
+                      const keys = cramKeys.current(e.target.value, at, e.target.selectionStart);
+                      let text = convertRomajiToHiragana(keys);
                       if (targetIsKatakana) {
                         text = hiraganaToKatakana(text);
                       }
@@ -3553,6 +3563,7 @@ if (loading) {
                       }
                     }}
                     onKeyDown={(e) => {
+                      cramKeyAt.current = e.timeStamp;
                       if (e.nativeEvent.isComposing) return; // Enter chốt chữ của bộ gõ Nhật
                       if (
                         e.key === 'Tab' || 
