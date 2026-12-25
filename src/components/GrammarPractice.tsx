@@ -77,6 +77,14 @@ export default function GrammarPractice({
     }
   }, [initialLessonNumber, initialLevel]);
 
+  // Opening a lesson, a pattern or practice makes grammar the last Lý thuyết part (TheoryHub's Tiếp tục card).
+  // Only theory changes: the vocab fields stay so Từ vựng still reopens its lesson.
+  useEffect(() => {
+    if (viewMode === 'lesson-list' || userProfile.lastPosition?.theory === 'grammar') return;
+    updateProfile({ lastPosition: { tab: 'grammar', ...userProfile.lastPosition, theory: 'grammar', timestamp: new Date().toISOString() } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewMode]);
+
   // Furigana preference
   const [showFurigana, setShowFurigana] = useState<boolean>(() => {
     const saved = localStorage.getItem('jlpt_mindmap_furigana');

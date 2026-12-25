@@ -134,6 +134,8 @@ fun GrammarScreen(modifier: Modifier) {
         } }
     }
     val ui = remember { context.getSharedPreferences("ui", 0) }
+    // A grammar lesson, pattern or practice makes grammar the last Lý thuyết part (the hub's Tiếp tục card).
+    LaunchedEffect(lesson >= 0 || openId != null) { if (lesson >= 0 || openId != null) ui.edit().putString("theory_last", "grammar").apply() }
     var furigana by remember { mutableStateOf(ui.getBoolean("jlpt_mindmap_furigana", true)) }
     val toggleFurigana = { furigana = !furigana; ui.edit().putBoolean("jlpt_mindmap_furigana", furigana).apply() }
     val status = profile.map("grammarStatus")
@@ -180,6 +182,10 @@ internal fun TheoryHub(level: String, all: List<Grammar>, due: List<Grammar>, th
     val current = lessons.firstOrNull { it.second.isNotEmpty() && it.third < it.second.size }
     val nextPoint = current?.second?.firstOrNull { !grammarDone(grammarStatus(status, it)) }
     val name = profile.user.str("name").trim().split(Regex("\\s+")).lastOrNull().orEmpty()
+    val tangoLessons = rememberData(null, "data/tango-lessons.json") { parseLessons(it) }
+    val ui = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("ui", 0)
+    val vocab = vocabResume(ui.getString("theory_last", null), ui.getString("tango_level", null), ui.getString("tango_mode", null),
+        { ui.getString("tango_lesson_$it", null) }, tangoLessons.orEmpty())
     val cats = listOf(Triple("Ngữ pháp", "Mẫu câu theo bài", Color(if (Poko.dark) 0xFF2DD4BF else 0xFF0F9488)) to "/bunpo",
         Triple("Từ vựng", "Tango theo chủ đề", Color(if (Poko.dark) 0xFFFBBF24 else 0xFFD97706)) to "/tango",
         Triple("Kanji", "Âm đọc, từ ghép, viết Hán", Color(if (Poko.dark) 0xFFD8B4FE else 0xFFA855F7)) to "/kanji",
@@ -195,7 +201,21 @@ internal fun TheoryHub(level: String, all: List<Grammar>, due: List<Grammar>, th
                     Text("Lý thuyết", color = Poko.muted, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text(if (name.isNotEmpty()) "Chào $name, hôm nay học tiếp nhé!" else "Hôm nay học tiếp nhé!", color = Poko.ink, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, lineHeight = 26.sp)
                 }
-                if (current != null) Column(Modifier.fillMaxWidth().clip(cardShape).background(Poko.card).border(1.dp, Poko.line, cardShape).padding(14.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (vocab != null) Column(Modifier.fillMaxWidth().clip(cardShape).background(Poko.card).border(1.dp, Poko.line, cardShape).padding(14.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Ico(1, 40.dp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text("Tiếp tục · Từ vựng ${vocab.level} · ${vocab.modeName}", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(vocab.lesson, color = Poko.ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(vertical = 2.dp))
+                        }
+                    }
+                    // TangoDeck reopens its saved level, lesson and mode.
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Poko.brand).clickable(role = Role.Button) { go("/tango") }.padding(10.dp),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (vocab.exercise) "▶  Làm bài tiếp" else "▶  Học tiếp", color = Poko.onBrand, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                } else if (current != null) Column(Modifier.fillMaxWidth().clip(cardShape).background(Poko.card).border(1.dp, Poko.line, cardShape).padding(14.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Ico(0, 40.dp)
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {

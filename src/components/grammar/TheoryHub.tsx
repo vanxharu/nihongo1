@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, CheckCircle2, ChevronRight, Flame, HandHeart, Languages, PenLine, Play, RotateCcw } from 'lucide-react';
 import { GrammarItem, JLPTLevel, UserProfile } from '../../types';
 import { LESSON_THEMES_MAP } from '../grammarData';
 import { deduplicateGrammars, getGrammarStatusWithAliases } from '../../utils/grammarDeduplicator';
+import { vocabResume } from '../../utils/theoryResume';
 import './theoryHub.css';
 
 /** Trang mở đầu của Lý thuyết: học tiếp, 4 phần (Ngữ pháp, Từ vựng, Kanji, Kính ngữ) và lưới bài Ngữ pháp theo cấp. */
@@ -57,6 +58,9 @@ export default function TheoryHub({ level, userProfile, grammars, dueGrammars, o
   const current = lessons.find(l => l.items.length && l.done < l.items.length) || null;
   const nextPoint = current?.items.find(g => !isDone(g));
   const name = (userProfile.name || '').trim().split(/\s+/).pop();
+  // Tiếp tục resumes Từ vựng when that was studied last; /tango reopens its lesson, card and mode.
+  const vocab = vocabResume(userProfile.lastPosition, userProfile.targetLevel);
+  const navigate = useNavigate();
 
   return (
     <div className="theory-hub">
@@ -64,7 +68,16 @@ export default function TheoryHub({ level, userProfile, grammars, dueGrammars, o
         <div className="th-hero-main">
           <div className="th-kicker">Lý thuyết</div>
           <h1 className="th-title">{name ? `Chào ${name}, hôm nay học tiếp nhé!` : 'Hôm nay học tiếp nhé!'}</h1>
-          {current && (
+          {vocab ? (
+            <div className="th-continue">
+              <span className="th-ico v"><Languages size={22} /></span>
+              <div className="th-continue-text">
+                <div className="th-muted-sm">Tiếp tục · Từ vựng {vocab.level} · {vocab.modeName}</div>
+                <div className="th-continue-name" lang="ja">{vocab.lessonName || 'Bài từ vựng'}</div>
+              </div>
+              <button type="button" className="th-btn" onClick={() => navigate('/tango')}><Play size={16} />{vocab.exercise ? 'Làm bài tiếp' : 'Học tiếp'}</button>
+            </div>
+          ) : current && (
             <div className="th-continue">
               <span className="th-ico g"><BookOpen size={22} /></span>
               <div className="th-continue-text">
