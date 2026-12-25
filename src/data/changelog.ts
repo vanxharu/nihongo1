@@ -9,6 +9,8 @@ export const CHANGE_KIND: Record<ChangeKind, { label: string; color: string }> =
 };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-25', kind: 'new', text: 'Chat với admin có ảnh admin, hiện admin đang online hay online mấy phút trước' },
+  { date: '2026-12-25', kind: 'fix', text: 'Bấm Enter gửi được tin cho admin khi đang ở chế độ Luyện gõ của trang Từ vựng', path: '/tango' },
   { date: '2026-12-25', kind: 'new', text: 'Từ vựng: học hết các thẻ của bài thì có màn chúc mừng kèm thống kê số thẻ đúng, chuỗi đúng và thời gian', path: '/tango' },
   { date: '2026-12-25', kind: 'better', text: 'Từ vựng: gõ sai hoặc chọn sai thì ở lại câu đó để làm lại hoặc bấm Gợi ý, chỉ tự chuyển khi đúng', path: '/tango' },
   { date: '2026-12-24', kind: 'new', text: 'Poko học cùng bạn: mừng khi đúng, động viên khi sai, chạm vào để nghe Poko nói tiếng Nhật (tắt được trong Cài đặt)', path: '/tango' },

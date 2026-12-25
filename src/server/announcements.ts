@@ -79,13 +79,13 @@ const commentAvatar = (u: any) => {
   return shortAvatar(a) || (a.length <= 6 ? a : '');
 };
 const users = () => firebaseDb().collection('app_users');
-const profileCache = new Map<string, { at: number; value: { name: string; avatar: string } | null }>();
-/** Tên + ảnh hiện tại của admin (nhớ 5 phút). Không phải admin nữa thì null (giữ tên đã lưu). */
-async function adminProfile(uid: string) {
+const profileCache = new Map<string, { at: number; value: { name: string; avatar: string; frame: string } | null }>();
+/** Tên + ảnh + khung avatar đang đeo hiện tại của admin (nhớ 5 phút). Không phải admin nữa thì null (giữ tên đã lưu). */
+export async function adminProfile(uid: string) {
   const hit = profileCache.get(uid);
   if (hit && Date.now() - hit.at < 300_000) return hit.value;
   const u = (await users().doc(uid).get().catch(() => null))?.data();
-  const value = u && u.role === 'admin' ? { name: displayName(u), avatar: commentAvatar({ ...u, uid }) } : null;
+  const value = u && u.role === 'admin' ? { name: displayName(u), avatar: commentAvatar({ ...u, uid }), frame: String(u.equipped?.frame || '') } : null;
   profileCache.set(uid, { at: Date.now(), value });
   return value;
 }

@@ -2422,6 +2422,9 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
         )
       );
 
+      // Typing in another field (admin chat, search): that field owns every key, Enter included. The cram input is not counted as typing.
+      if (isTyping) return;
+
       // Key normalizations across all browsers & Vietnamese IME modes
       const key = e.key || '';
       const keyLow = key.toLowerCase();
@@ -2478,11 +2481,6 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
           }
           return;
         }
-      }
-
-      // If user is typing in another input (like search, modal), don't trigger global shortcuts
-      if (isTyping) {
-        return;
       }
 
       // Global: Quick Direction Toggle with 'D' (when not modifying)

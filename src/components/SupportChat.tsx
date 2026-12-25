@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { MessageCircle, Send, X, Loader2 } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { lastSeenText } from '../data/leaderboard';
+import UserAvatar from './UserAvatar';
 
 // Cửa sổ chat nhỏ với admin. Tin gửi về Telegram của admin; admin trả lời trên Telegram, tin hiện ở đây.
 // Không có kết nối realtime (Vercel serverless): mở cửa sổ thì hỏi tin mới mỗi 4 giây, đóng thì chỉ hỏi số chưa đọc mỗi phút.
@@ -14,7 +16,8 @@ const time = (at: number) => new Date(at).toLocaleTimeString('vi-VN', { hour: '2
 const day = (at: number) => new Date(at).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
 
 export default function SupportChat() {
-  const { user } = useAuth();
+  const { user, dbUser } = useAuth();
+  const isAdmin = dbUser?.role === 'admin';
   const { pathname } = useLocation();
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -24,6 +27,7 @@ export default function SupportChat() {
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [admin, setAdmin] = useState<{ seenAt: string | null; avatar: string; frame: string } | null>(null);
   const lastAt = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -45,14 +49,15 @@ export default function SupportChat() {
   const poll = useCallback(async (mode: 'peek' | 'full') => {
     try {
       const q = mode === 'peek' ? 'peek=1' : `read=1${lastAt.current ? `&after=${lastAt.current}` : ''}`;
-      const r = await fetch(`/api/support/messages?${q}`, { cache: 'no-store' });
+      const r = await fetch(`/api/support/messages?${q}${isAdmin ? '&admin=1' : ''}`, { cache: 'no-store' });
       if (!r.ok) return;
       const j = await r.json();
       setEnabled(!!j.enabled);
+      if (j.admin) setAdmin(j.admin);
       if (mode === 'peek') setUnread(Number(j.unread) || 0);
       else { merge(Array.isArray(j.messages) ? j.messages : []); setUnread(0); }
     } catch { /* mạng chập chờn: lần sau hỏi lại */ }
-  }, [merge]);
+  }, [merge, isAdmin]);
 
   // Hỏi định kỳ; tạm dừng khi tab bị ẩn.
   useEffect(() => {
@@ -93,6 +98,9 @@ export default function SupportChat() {
     } finally { setSending(false); }
   };
 
+  const seen = admin?.seenAt ? lastSeenText(admin.seenAt) : '';
+  const online = seen === 'Đang online';
+
   if (!enabled || pathname.startsWith('/admin')) return null;
 
   return (
@@ -110,10 +118,18 @@ export default function SupportChat() {
             className="fixed z-[115] right-3 left-3 sm:left-auto sm:right-6 bottom-[8.5rem] xl:bottom-24 sm:w-[360px] h-[min(520px,calc(100dvh-11rem))] flex flex-col rounded-2xl overflow-hidden bg-[#121624] border border-[#E89A3C]/40 shadow-2xl shadow-black/50 text-slate-100"
           >
             <header className="flex items-center gap-3 px-4 py-3 bg-[#1B223C] border-b border-white/5">
-              <span className="w-9 h-9 rounded-full bg-[#E89A3C] text-white flex items-center justify-center shrink-0"><MessageCircle className="w-5 h-5" /></span>
+              {admin?.avatar
+                ? <UserAvatar avatar={admin.avatar} name="Admin" className={`w-9 h-9 rounded-full shrink-0 ${admin.frame ? `lb-frame-${admin.frame}` : ''}`} />
+                : <span className="w-9 h-9 rounded-full bg-[#E89A3C] text-white flex items-center justify-center shrink-0"><MessageCircle className="w-5 h-5" /></span>}
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-bold text-amber-100">Chat với admin</h2>
-                <p className="text-[11px] text-slate-400">Thường trả lời trong vài giờ</p>
+                <p className="text-[11px] text-slate-400">Trả lời ngay lập tức</p>
+                {seen && (
+                  <p className={`flex items-center gap-1.5 text-[11px] ${online ? 'font-bold text-emerald-400' : 'text-slate-400'}`}>
+                    <span aria-hidden className={`w-2 h-2 rounded-full ${online ? 'bg-emerald-400' : 'bg-slate-500'}`} />
+                    {online ? 'Admin đang online' : `Admin online ${seen}`}
+                  </p>
+                )}
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Đóng chat" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"><X className="w-5 h-5" /></button>
             </header>
