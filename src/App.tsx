@@ -72,7 +72,8 @@ import RewardBurst from './components/reward/RewardBurst';
 import CommandPalette from './components/ui/CommandPalette';
 import OrbitLoader from './components/ui/OrbitLoader';
 
-import { computeStreak, vnDate, addDays } from './utils/streak';
+import { computeStreak, vnDate, addDays, comeback } from './utils/streak';
+import { queueWelcome } from './utils/welcome';
 const LOCAL_STORAGE_KEY = 'nhai_kanji_user_profile_v1';
 const GUEST_STORAGE_KEY = 'nhai_kanji_guest_profile_v1';
 
@@ -459,8 +460,11 @@ export default function App() {
     // Study days sync across devices, so this no longer depends on this browser's local flags.
     const days = activeProfile.studyDays || [];
     const before = computeStreak(days, yesterdayStr); // streak as it stood at the end of yesterday's eve
+    const currentFreezes = activeProfile.streakFreezes || 0;
+    const back = comeback(days, todayStr);
+    // Quay lại sau khi nghỉ (trừ khi lượt đóng băng vừa giữ chuỗi): màn "Mừng bạn trở lại".
+    if (back && !(before > 0 && currentFreezes > 0)) setTimeout(() => queueWelcome({ kind: 'back', ...back }), 800);
     if (!days.includes(yesterdayStr) && before > 0) {
-      const currentFreezes = activeProfile.streakFreezes || 0;
       if (currentFreezes > 0) {
         // Streak Freeze: count yesterday as studied so the streak continues
         updateProfile({ streakFreezes: currentFreezes - 1, studyDays: [...days, yesterdayStr], lastActiveDate: todayStr });
@@ -478,6 +482,18 @@ export default function App() {
     // Set today as checked
     localStorage.setItem('nhai_kanji_streak_checked_date_v1', todayStr);
   }, [activeProfile.studyDays, activeProfile.streakFreezes, dbUser]);
+
+  // Nick vừa tạo (đăng ký hoặc Google lần đầu): màn chào mừng một lần, sau lời chào nhỏ của khung đăng nhập.
+  useEffect(() => {
+    const created = Date.parse(user?.metadata?.creationTime || '');
+    if (!user || !(Date.now() - created < 15 * 60_000)) return;
+    const key = `nihongo_welcome_new_v1:${user.uid}`;
+    if (localStorage.getItem(key)) return;
+    try { localStorage.setItem(key, '1'); } catch { /* ignore */ }
+    const name = user.displayName || user.email?.split('@')[0] || '';
+    const t = setTimeout(() => queueWelcome({ kind: 'new', name }), 2200);
+    return () => clearTimeout(t);
+  }, [user]);
 
   const handleTriggerCelebration = () => {
     playMilestoneChime();

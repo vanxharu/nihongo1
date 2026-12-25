@@ -59,7 +59,43 @@
 @keyframes streak-turn { to { transform: rotate(360deg); } }
 @keyframes streak-fall { 0% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(105vh) rotate(620deg); } }
 
+
+/* Mức hoành tráng (data-tier 1-5): chuỗi càng dài, bài càng đúng thì nền, lửa, pháo hoa càng nhiều. */
+.streak-screen[data-tier="4"] { background: radial-gradient(circle at 50% 30%, #fff1c1, #ffe0a3 55%, #ffc971); }
+.streak-screen[data-tier="5"] { background: radial-gradient(circle at 50% 30%, #fff6d8, #ffd6e8 45%, #d9c8ff 80%, #bcd6ff); }
+.streak-screen[data-tier="5"] .streak-rays { background: repeating-conic-gradient(#ff5fa238 0 10deg, #ffb70338 10deg 20deg, #7b6cff30 20deg 30deg, transparent 30deg 40deg); }
+.streak-rays.is-back { animation: streak-show .5s 2.4s both, streak-turn 60s linear infinite reverse; opacity: .7; }
+.streak-halo { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; margin: -130px; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, #ffd16699, transparent 70%); animation: streak-show .6s .8s both, streak-halo 1.8s 1.4s ease-in-out infinite alternate; }
+.streak-screen[data-tier="5"] .streak-halo { background: radial-gradient(circle, #ff8fd0aa, #b49bff55 45%, transparent 72%); }
+.streak-firework { position: absolute; width: 0; height: 0; pointer-events: none; }
+.streak-firework i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; opacity: 0; animation: streak-spark 1.2s ease-out both; }
+/* Lửa đổi màu khi chuỗi dài: cam rực (7+), xanh lam (30+), tím (100+). */
+.streak-screen[data-tier="3"] .streak-ignite .is-lit .streak-flame-out { fill: #ff6b00; }
+.streak-screen[data-tier="4"] .streak-ignite .is-lit .streak-flame-out { fill: #3a86ff; }
+.streak-screen[data-tier="4"] .streak-ignite .is-lit .streak-flame-in { fill: #9be7ff; }
+.streak-screen[data-tier="5"] .streak-ignite .is-lit .streak-flame-out { fill: #9d4edd; }
+.streak-screen[data-tier="5"] .streak-ignite .is-lit .streak-flame-in { fill: #ffb3f0; }
+.streak-screen[data-tier="3"] .streak-ignite, .streak-screen[data-tier="4"] .streak-ignite { width: min(120px, 17vh); }
+.streak-screen[data-tier="5"] .streak-ignite { width: min(140px, 19vh); filter: drop-shadow(0 0 14px #c77dff); }
+.streak-screen[data-tier="4"] .streak-number, .streak-screen[data-tier="4"] .streak-label { color: #1d5fd1; }
+.streak-screen[data-tier="5"] .streak-number span:last-child, .streak-screen[data-tier="5"] .streak-label {
+  background: linear-gradient(90deg, #e5383b, #ff8c00, #c026d3, #4f46e5, #e5383b) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.streak-screen[data-tier="5"] .streak-number span:last-child { animation: streak-new .45s 1.05s both cubic-bezier(.2, 1.6, .4, 1), streak-shine 3s 1.5s linear infinite; }
+.lesson-count { animation: streak-new .45s 1.05s both cubic-bezier(.2, 1.6, .4, 1); }
+.streak-screen[data-tier="5"] .lesson-count { background: linear-gradient(90deg, #e5383b, #ff8c00, #c026d3, #4f46e5, #e5383b) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lesson-stars { display: flex; gap: 6px; margin-top: 4px; font-size: 40px; line-height: 1; }
+.lesson-stars span { color: #d8d2c6; }
+.lesson-stars span.on { color: #ffb703; text-shadow: 0 0 12px #ffb70399; animation: streak-badge .5s both cubic-bezier(.3, 1.9, .5, 1); }
+.welcome-tips { display: grid; gap: 8px; width: 100%; max-width: 330px; margin-top: 16px; text-align: left; font-size: 14px; font-weight: 700; }
+.welcome-tips li { padding: 10px 12px; border-radius: 14px; background: #fff; animation: streak-rise .4s both; }
+.welcome-ja { font-size: 30px; font-weight: 900; color: #e5383b; animation: streak-badge .6s .9s both cubic-bezier(.3, 1.9, .5, 1); }
+
+@keyframes streak-halo { from { transform: scale(.85); opacity: .7; } to { transform: scale(1.15); opacity: 1; } }
+@keyframes streak-shine { to { background-position: -300% 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   .streak-screen, .streak-screen *, .streak-flame path { animation: none !important; }
   .streak-ignite .streak-flame:not(.is-lit) { opacity: 0; }
+  .streak-firework, .streak-confetti, .streak-spark { display: none; }
 }

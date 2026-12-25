@@ -9,6 +9,10 @@ export const CHANGE_KIND: Record<ChangeKind, { label: string; color: string }> =
 };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-25', kind: 'better', text: 'Màn lên cấp hoành tráng hơn: mỗi danh hiệu một màu và hiệu ứng riêng, mỗi level lời chúc khác nhau, cấp càng cao càng nhiều pháo hoa, sao, cực quang' },
+  { date: '2026-12-25', kind: 'better', text: 'Màn streak: chuỗi càng dài hiệu ứng càng lớn, lửa đổi màu cam (7+ ngày), xanh (30+), tím (100+)' },
+  { date: '2026-12-25', kind: 'better', text: 'Màn kết quả bài từ vựng: càng đúng nhiều càng rực rỡ, có sao, số % chạy lên lâu hơn', path: '/tango' },
+  { date: '2026-12-25', kind: 'new', text: 'Màn chào mừng cho tài khoản mới, và màn "Mừng bạn trở lại" khi quay lại học sau khi đứt chuỗi' },
   { date: '2026-12-25', kind: 'new', text: 'Chat với admin có ảnh admin, hiện admin đang online hay online mấy phút trước' },
   { date: '2026-12-25', kind: 'fix', text: 'Bấm Enter gửi được tin cho admin khi đang ở chế độ Luyện gõ của trang Từ vựng', path: '/tango' },
   { date: '2026-12-25', kind: 'new', text: 'Từ vựng: học hết các thẻ của bài thì có màn chúc mừng kèm thống kê số thẻ đúng, chuỗi đúng và thời gian', path: '/tango' },
