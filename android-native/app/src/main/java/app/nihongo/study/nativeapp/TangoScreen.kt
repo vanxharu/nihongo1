@@ -90,8 +90,24 @@ import kotlinx.serialization.json.jsonPrimitive
 /** A Tango lesson ("Sec 1: 時間 (Thời gian)") inside a chapter ("Phần 1: 私たちの毎日"), as on the web. */
 data class TangoLesson(val id: String, val level: String, val chapter: String, val name: String)
 
-internal fun parseLessons(text: String) = kotlinx.serialization.json.Json.parseToJsonElement(text).jsonArray.map { r ->
+internal fun parseLessons(text: String) = parseLessons(kotlinx.serialization.json.Json.parseToJsonElement(text))
+internal fun parseLessons(e: JsonElement) = e.jsonArray.map { r ->
     val a = r.jsonArray.map { it.jsonPrimitive.content }; TangoLesson(a[0], a[1], a[2], a[3])
+}
+
+/** The Lý thuyết hub's Tiếp tục card when Từ vựng was studied last: the deck TangoDeck reopens (level, lesson, mode). */
+internal data class VocabResume(val level: String, val lesson: String, val modeName: String, val exercise: Boolean)
+private val VOCAB_MODE_NAMES = mapOf("flashcard" to "Lật thẻ", "list" to "Danh sách", "quiz" to "Trắc nghiệm", "cram" to "Luyện gõ",
+    "conjugate" to "Chia từ", "sentence" to "Điền từ", "dokkai" to "Đọc hiểu", "build" to "Ghép câu", "write" to "Viết Hán")
+/** [last] is ui "theory_last"; level, mode and lesson are TangoDeck's saved "tango_*" values, with its own fallbacks. */
+internal fun vocabResume(last: String?, level: String?, mode: String?, lessonId: (String) -> String?, lessons: List<TangoLesson>): VocabResume? {
+    if (last != "vocab") return null
+    val l = level?.takeIf { it in TANGO_LEVELS } ?: TANGO_LEVELS.first()
+    val levelLessons = lessons.filter { it.level == l }
+    val lesson = levelLessons.firstOrNull { it.id == lessonId(l) } ?: levelLessons.firstOrNull() ?: return null
+    val m = mode?.takeIf { it in VOCAB_MODE_NAMES } ?: "flashcard"
+    // Lật thẻ and Danh sách are learning the lesson; the other modes are its exercises.
+    return VocabResume(l, lessonTitle(lesson.name), VOCAB_MODE_NAMES.getValue(m), m !in setOf("flashcard", "list"))
 }
 
 /** A kanji word question shares its kanji's SRS entry (web: srsKey strips _wN). */
@@ -162,6 +178,9 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
     var picker by remember { mutableStateOf(initialPicker) }
     var startAt by remember { mutableIntStateOf(0) }
     var session by rememberSaveable { mutableIntStateOf(0) } // a new deck (lesson, mode, review) restarts the practice
+
+    // Opening Từ vựng makes it the last Lý thuyết part: the hub's Tiếp tục card then comes back here.
+    LaunchedEffect(Unit) { if (key == "tango") prefs.edit().putString("theory_last", "vocab").apply() }
 
     fun savePos(l: String, m: String, id: String?) =
         prefs.edit().putString("${key}_level", l).putString("${key}_mode", m).apply { if (id != null) putString("${key}_lesson_$l", id) }.apply()

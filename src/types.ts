@@ -471,6 +471,7 @@ export interface LearningPosition {
   itemIndex?: number; // card/item index (0, 1, 2...)
   subTab?: string; // subtab or view mode
   mode?: string; // 'flashcard' | 'quiz' | 'cram' | 'dokkai' | etc.
+  theory?: 'vocabulary' | 'grammar'; // the Lý thuyết part studied last, for the hub's Tiếp tục card
   timestamp?: string; // ISO date string
 }
 

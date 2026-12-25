@@ -895,7 +895,8 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       return;
     }
 
-    const pos = userProfile?.lastPosition?.tab === 'vocabulary' && (!userProfile.lastPosition.level || userProfile.lastPosition.level === userProfile.targetLevel)
+    // A tab change since (tab = 'grammar'…) keeps the vocab fields: with theory set, the lesson still reopens.
+    const pos = (userProfile?.lastPosition?.tab === 'vocabulary' || (userProfile?.lastPosition?.theory && userProfile.lastPosition.lessonId)) && (!userProfile.lastPosition.level || userProfile.lastPosition.level === userProfile.targetLevel)
       ? userProfile.lastPosition : null;
 
     if (pos) {
@@ -976,6 +977,8 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
           lessonName: currentLesson.name,
           itemIndex: currentIndex,
           mode: selectedMode,
+          // Kanji and Từ của tôi reuse this page; only the Tango deck is Từ vựng on the hub's Tiếp tục card.
+          ...(kanjiMode || myMode ? {} : { theory: 'vocabulary' as const }),
           timestamp: new Date().toISOString()
         }
       });
