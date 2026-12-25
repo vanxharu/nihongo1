@@ -5,6 +5,7 @@ import { BookOpen, Settings2 } from 'lucide-react';
 import { FORMS, RULES, VERBS, conjugate, formApplies, verbsFromItems, type FormId, type Verb } from '../data/verbConjugation';
 import { convertRomajiToHiragana } from '../utils/romajiInput';
 import { useRomajiField } from '../hooks/useRomajiField';
+import { useKeepAboveKeyboard } from '../hooks/useKeepAboveKeyboard';
 export { verbsFromItems };
 import type { VocabularyItem } from '../types';
 
@@ -79,6 +80,7 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
   const [retry, setRetry] = useState<Q[] | null>(null);
   const [i, setI] = useState(0);
   const field = useRomajiField();
+  const actionsRef = useKeepAboveKeyboard<HTMLDivElement>();
   const text = field.text, setText = field.set;
   const [chosen, setChosen] = useState<string | null>(null);
   const [hinted, setHinted] = useState<string[] | null>(null); // gợi ý tốn Yên: đáp án sai đã bỏ (chọn) / [] khi đã điền sẵn (gõ)
@@ -180,7 +182,7 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
           {mode === 'type' && res === null && field.preview && <p lang="ja" className="-mt-2 text-lg text-slate-700">→ {field.preview}</p>}
           {res === 'ok' && <p className="text-sm font-bold text-emerald-700">Chính xác!</p>}
           {res === 'bad' && <div className="space-y-1.5"><p className="text-sm font-bold text-rose-700" lang="ja">Đáp án: {kanjiAns === kanaAns ? kanaAns : `${kanjiAns}（${kanaAns}）`}</p><RuleCard q={q} mark /></div>}
-          <div className="flex gap-2">
+          <div ref={actionsRef} className="flex gap-2">
             {res === null && <HintButton disabled={hinted !== null} onUse={applyHint} label={mode === 'choice' ? '50/50' : 'Nửa đáp án'} className="min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700 disabled:opacity-40" />}
             {res === null && mode === 'type' && <button onClick={() => { setText(kanaAns); grade(false); }} className="min-h-[44px] px-4 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700">Xem đáp án</button>}
             {res === null && mode === 'type' && <button disabled={!text.trim()} onClick={check} className="flex-1 min-h-[44px] rounded-xl bg-pink-500 disabled:opacity-40 text-white text-sm font-bold">Kiểm tra</button>}

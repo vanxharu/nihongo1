@@ -92,6 +92,7 @@ import { answerCard, leaveCard, newRun, runStats, type LessonDone } from '../uti
 const clientKanjiBreakdownCache = new Map<string, any>();
 
 import { convertRomajiToHiragana, createTelexKeyReader } from '../utils/romajiInput';
+import { useKeepAboveKeyboard } from '../hooks/useKeepAboveKeyboard';
 
 // Splits a sentence into 3-4 semantic pieces for shadowing reorder
 function splitJapaneseSentence(sentence: string): string[] {
@@ -1103,6 +1104,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
   const [cramHintsUsed, setCramHintsUsed] = useState(0);
   const [cramFeedback, setCramFeedback] = useState<'neutral' | 'correct' | 'wrong'>('neutral');
   const cramInputRef = useRef<HTMLInputElement>(null);
+  const cramActionsRef = useKeepAboveKeyboard<HTMLDivElement>();
   // Ô ẩn giữ nguyên chữ thô người học gõ (để bộ gõ Telex xoá/gõ lại đúng chỗ); kana tính từ các phím đã bấm.
   const [cramRaw, setCramRaw] = useState('');
   const cramKeys = useRef(createTelexKeyReader());
@@ -3540,7 +3542,7 @@ if (loading) {
                 {/* Unified Interactive Character Slots */}
                 <div 
                   onClick={() => cramInputRef.current?.focus()}
-                  className="relative py-3 px-3 flex flex-wrap justify-center items-center gap-2 sm:gap-2.5 cursor-text select-none min-h-[70px]"
+                  className="relative py-3 px-3 flex flex-col justify-center items-center gap-1.5 cursor-text select-none min-h-[70px]"
                 >
                   {/* Invisible input capturing keystrokes & converting Romaji */}
                   <input 
@@ -3594,60 +3596,39 @@ if (loading) {
                     aria-label="Nhập từ vựng tiếng Nhật"
                   />
 
-                  {/* Character Slot Dashes with Direct Real-time Display */}
+                  {/* Một ô cho cả từ (trước là mỗi kana một ô); dấu ・ còn lại cho biết từ dài mấy chữ. */}
                   {(() => {
                     const targetIsKatakana = isKatakana(currentItem.hiragana || '') || isKatakana(currentItem.kanji || '');
                     let targetStr = normalizeCramStr(currentItem.hiragana);
                     if (targetIsKatakana) {
                       targetStr = hiraganaToKatakana(targetStr);
                     }
-                    const totalSlots = Math.max(targetStr.length, cramInput.length);
-                    const slotIndices = Array.from({ length: totalSlots }, (_, i) => i);
-
-                    return slotIndices.map((idx) => {
-                      const typedChar = cramInput[idx] || '';
-                      const isHinted = idx < cramHintsUsed && !typedChar;
-                      const displayChar = typedChar || (isHinted ? targetStr[idx] : '');
-                      const isActive = idx === cramInput.length && cramFeedback === 'neutral';
-
-                      return (
+                    return (
+                      <>
                         <div
-                          key={idx}
-                          className={`
-                            relative flex items-center justify-center font-jp font-bold transition-all duration-200 transform
-                            w-10 sm:w-12 h-12 sm:h-14 text-xl sm:text-2xl rounded-2xl border-2
-                            ${
-                              cramFeedback === 'correct'
-                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-400 dark:text-emerald-300 font-extrabold ring-2 ring-emerald-400/40 shadow-lg shadow-emerald-500/20 scale-105'
-                                : cramFeedback === 'wrong'
-                                ? 'bg-rose-500/20 border-rose-400 text-rose-500 dark:text-rose-300 font-extrabold ring-2 ring-rose-400/40 shadow-lg shadow-rose-500/20'
-                                : typedChar
-                                ? 'bg-sky-500/15 border-sky-400 dark:border-sky-400 text-slate-900 dark:text-sky-200 font-extrabold shadow-sm shadow-sky-500/10'
-                                : isHinted
-                                ? 'bg-amber-500/15 border-amber-400 text-amber-600 dark:text-amber-300 font-bold shadow-sm shadow-amber-500/10'
-                                : isActive
-                                ? 'bg-indigo-500/20 border-indigo-500 dark:border-indigo-400 text-indigo-500 dark:text-indigo-300 ring-2 ring-indigo-500/40 shadow-md shadow-indigo-500/30 scale-105'
-                                : 'bg-slate-100/90 dark:bg-[#181d30]/90 border-slate-300 dark:border-[#2e3756] text-slate-400 dark:text-slate-500 shadow-inner'
-                            }
-                          `}
+                          lang="ja"
+                          className={`w-full max-w-sm min-h-[60px] px-4 py-2 rounded-2xl border-2 flex items-center justify-center flex-wrap font-jp font-extrabold text-2xl sm:text-3xl tracking-wide break-all transition-colors duration-200 ${
+                            cramFeedback === 'correct'
+                              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-500 dark:text-emerald-300 ring-2 ring-emerald-400/40'
+                              : cramFeedback === 'wrong'
+                              ? 'bg-rose-500/20 border-rose-400 text-rose-500 dark:text-rose-300 ring-2 ring-rose-400/40'
+                              : 'bg-slate-100/90 dark:bg-[#181d30]/90 border-indigo-400 dark:border-indigo-400 text-slate-900 dark:text-sky-200'
+                          }`}
                         >
-                          {displayChar ? (
-                            <span>{displayChar}</span>
-                          ) : isActive ? (
-                            <span className="w-0.5 h-6 bg-indigo-500 dark:bg-indigo-400 animate-pulse rounded-full shadow-sm shadow-indigo-400" />
-                          ) : (
-                            <span className="w-2 h-2 rounded-full bg-slate-400/60 dark:bg-slate-600/60" />
-                          )}
+                          <span>{cramInput}</span>
+                          {cramFeedback === 'neutral' && <span className="inline-block w-0.5 h-7 mx-0.5 bg-indigo-500 dark:bg-indigo-400 animate-pulse rounded-full" aria-hidden="true" />}
+                          <span className="text-slate-400/70 dark:text-slate-600" aria-hidden="true">{'・'.repeat(Math.max(0, targetStr.length - cramInput.length))}</span>
                         </div>
-                      );
-                    });
+                        <span className="w-full text-center text-xs text-slate-500 dark:text-slate-400">{cramInput.length}/{targetStr.length} chữ</span>
+                      </>
+                    );
                   })()}
                 </div>
               </div>
 
               {/* Standard Keyboard Action Buttons & Feedback */}
               <div className="space-y-4">
-                <div className="flex gap-2 sm:gap-3">
+                <div ref={cramActionsRef} className="flex gap-2 sm:gap-3">
                   <button 
                     type="button"
                     onClick={handleProvideHint}
