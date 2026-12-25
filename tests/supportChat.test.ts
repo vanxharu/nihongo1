@@ -69,6 +69,20 @@ test('strangers, non-bot replies and non-text are not delivered', async () => {
   assert.equal(log.remembered.length, 0);
 });
 
+test('only activity from an admin chat marks the admin online', async () => {
+  const { deps: d } = deps();
+  let seen = 0;
+  const withSeen = { ...d, seen: async () => { seen++; } };
+  await handleTelegramUpdate({ message: { message_id: 1, chat: { id: 111, type: 'private' }, text: 'x' } }, withSeen);
+  await handleTelegramUpdate({ callback_query: { id: 'x', data: 'tp:a:T1', message: { chat: { id: 111 } } } }, withSeen);
+  assert.equal(seen, 0);
+  await handleTelegramUpdate({ message: { message_id: 2, chat: { id: 999, type: 'private' }, text: 'x', reply_to_message: botMsg('#hv_uidAAA111') } }, withSeen);
+  await handleTelegramUpdate({ callback_query: { id: 'y', data: 'tp:a:T1', message: { chat: { id: 999 } } } }, withSeen);
+  assert.equal(seen, 2);
+  const failing = { ...d, seen: async () => { throw new Error('db'); } };
+  assert.equal(await handleTelegramUpdate({ message: { message_id: 3, chat: { id: 999, type: 'private' }, text: 'x', reply_to_message: botMsg('#hv_uidAAA111') } }, failing), 'delivered');
+});
+
 test('remembers the chat id when none is configured yet', async () => {
   const saved = process.env.TELEGRAM_CHAT_ID;
   delete process.env.TELEGRAM_CHAT_ID;

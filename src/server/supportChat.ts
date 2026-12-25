@@ -4,6 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { firebaseDb } from './firebaseStore';
 import { requireAuth, requireAdmin, verifiedToken } from '../middleware/auth';
 import { tooFast } from './rateLimit';
+import { adminProfile } from './announcements';
 import { ensureWebhook } from './topupTelegram';
 import { telegramApi, telegramChatIds, telegramConfigured, sendTelegram, userLines, vnNow } from './telegram';
 
@@ -15,6 +16,7 @@ import { telegramApi, telegramChatIds, telegramConfigured, sendTelegram, userLin
 export const MAX_SUPPORT_TEXT = 1000;
 const chats = () => firebaseDb().collection('support_chats');
 const lastChatDoc = () => firebaseDb().collection('server_settings').doc('telegram-last-chat');
+const presenceDoc = () => firebaseDb().collection('server_settings').doc('admin-presence');
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
 
 export const supportTag = (uid: string) => `#hv_${uid}`;
@@ -71,6 +73,28 @@ export async function saveAdminReply(uid: string, text: string, by: string) {
   return String(doc.data()?.name || doc.data()?.email || uid);
 }
 
+type AdminCard = { seenAt: string | null; avatar: string; frame: string };
+let adminCache: { value: AdminCard; readAt: number } = { value: { seenAt: null, avatar: '', frame: '' }, readAt: 0 };
+/** Admin vừa hoạt động (mở web, hoặc thao tác với bot Telegram: không có uid). Ghi nhiều nhất 1 lần / phút. */
+async function touchAdminSeen(uid?: string) {
+  if (tooFast(`admin-seen:${uid || 'telegram'}`, 1)) return;
+  await presenceDoc().set({ at: new Date().toISOString(), ...(uid && { uid }) }, { merge: true });
+  adminCache.readAt = 0;
+}
+/** Lần online gần nhất, ảnh và khung avatar của admin. Nhớ 30 giây vì mỗi cửa sổ chat hỏi 4 giây một lần; lỗi thì dùng bản cũ, không làm hỏng chat. */
+async function adminCard(): Promise<AdminCard> {
+  if (Date.now() - adminCache.readAt > 30_000) {
+    adminCache.readAt = Date.now();
+    try {
+      const p = (await presenceDoc().get()).data();
+      const uid = p?.uid || (await firebaseDb().collection('app_users').where('role', '==', 'admin').limit(1).get()).docs[0]?.id;
+      const who = uid ? await adminProfile(uid) : null;
+      adminCache.value = { seenAt: p?.at || null, avatar: who?.avatar || '', frame: who?.frame || '' };
+    } catch (e) { console.warn('[support] admin card', e); }
+  }
+  return adminCache.value;
+}
+
 /** Chat id gần nhất nhắn bot (webhook ghi lại), vì khi đã bật webhook Telegram không cho dùng getUpdates. */
 export async function lastWebhookChatId(): Promise<string | null> {
   try { return (await lastChatDoc().get()).data()?.chatId || null; } catch { return null; }
@@ -82,6 +106,8 @@ export type TelegramDeps = {
   reply: (chatId: string | number, text: string, replyTo?: number, markup?: object) => Promise<any>;
   react: (chatId: string | number, messageId: number) => Promise<any>;
   rememberChat: (chatId: string) => Promise<unknown>;
+  /** Admin vừa thao tác trên Telegram: tính là đang online. */
+  seen?: () => Promise<unknown>;
   /** Bấm nút trong tin bot (vd Duyệt / Từ chối nạp tiền). */
   callback?: (cq: any) => Promise<string>;
   /** Lệnh /… của admin (xem telegramCommands.ts). */
@@ -92,6 +118,7 @@ const liveDeps: TelegramDeps = {
   reply: (chat_id, text, reply_to, reply_markup) => telegramApi('sendMessage', { chat_id, text, parse_mode: 'HTML', ...(reply_markup && { reply_markup }), ...(reply_to && { reply_parameters: { message_id: reply_to, allow_sending_without_reply: true } }) }),
   react: (chat_id, message_id) => telegramApi('setMessageReaction', { chat_id, message_id, reaction: [{ type: 'emoji', emoji: '👍' }] }),
   rememberChat: chatId => lastChatDoc().set({ chatId, at: Date.now() }),
+  seen: () => touchAdminSeen(),
   callback: async cq => {
     const [{ handleTopupCallback, liveTopupDeps }, { decideTopup, topupStatus }] = await Promise.all([import('./topupTelegram'), import('./billing')]);
     return handleTopupCallback(cq, liveTopupDeps(decideTopup, topupStatus));
@@ -99,6 +126,8 @@ const liveDeps: TelegramDeps = {
   command: async (text, chatId) => (await import('./telegramCommands')).runAdminCommand(text, chatId),
 };
 export async function handleTelegramUpdate(update: any, deps: TelegramDeps = liveDeps) {
+  const from = (update?.message || update?.callback_query?.message)?.chat?.id;
+  if (from && telegramChatIds().includes(String(from))) await deps.seen?.().catch(() => {});
   if (update?.callback_query) return deps.callback ? deps.callback(update.callback_query) : 'ignored';
   const m = update?.message;
   if (!m?.chat?.id) return 'ignored';
@@ -139,18 +168,20 @@ const baseUrl = (req: Request) => {
 
 export function registerSupportChat(app: Express) {
   // Khách vẫn gọi được: biết chat có bật không để hiện nút. Đã đăng nhập: tin nhắn + số chưa đọc.
+  // ?admin=1: máy khách tự nhận là admin (chỉ để khỏi đọc hồ sơ của mọi học viên); vai trò vẫn được kiểm tra ở đây trước khi ghi "online".
   // ?after=<ms> chỉ lấy tin mới; ?peek=1 chỉ lấy số chưa đọc; ?read=1 đánh dấu đã đọc (cửa sổ đang mở).
   app.get('/api/support/messages', async (req: Request, res: Response) => {
     res.set('Cache-Control', 'no-store');
     const enabled = telegramConfigured();
     const tok = await verifiedToken(req);
-    if (!tok) return res.json({ enabled, guest: true, messages: [], unread: 0 });
+    if (!tok) return res.json({ enabled, guest: true, messages: [], unread: 0, admin: await adminCard() });
     try {
+      if (req.query.admin && (await firebaseDb().collection('app_users').doc(tok.uid).get()).data()?.role === 'admin') await touchAdminSeen(tok.uid).catch(e => console.warn('[support] presence', e));
       const ref = chats().doc(tok.uid);
       if (req.query.peek) return res.json({ enabled, unread: Number((await ref.get()).data()?.userUnread) || 0 });
       const messages = await listMessages(tok.uid, Number(req.query.after) || 0);
       if (req.query.read) { const d = await ref.get(); if (d.exists && d.data()?.userUnread) await ref.set({ userUnread: 0 }, { merge: true }); }
-      res.json({ enabled, messages, unread: 0 });
+      res.json({ enabled, messages, unread: 0, admin: await adminCard() });
     } catch (e) { console.error('[support]', e); res.status(500).json({ error: 'Không tải được tin nhắn. Vui lòng thử lại.' }); }
   });
 

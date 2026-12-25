@@ -18,6 +18,7 @@ export function isImageUrl(str?: string | null): boolean {
     s.startsWith('data:image/') ||
     s.startsWith('/avatars/') ||
     s.startsWith('/api/leaderboard/avatar/') ||
+    s.startsWith('/api/announcements/avatar/') ||
     s.startsWith('/uploads/') ||
     s.startsWith('blob:')
   );
