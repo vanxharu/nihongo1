@@ -4,6 +4,7 @@ import { HintButton } from './shop/YenShop';
 import { BookOpen, Settings2 } from 'lucide-react';
 import { FORMS, RULES, VERBS, conjugate, formApplies, verbsFromItems, type FormId, type Verb } from '../data/verbConjugation';
 import { convertRomajiToHiragana } from '../utils/romajiInput';
+import { useRomajiField } from '../hooks/useRomajiField';
 export { verbsFromItems };
 import type { VocabularyItem } from '../types';
 
@@ -77,7 +78,8 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
   const [run, setRun] = useState(0);
   const [retry, setRetry] = useState<Q[] | null>(null);
   const [i, setI] = useState(0);
-  const [text, setText] = useState('');
+  const field = useRomajiField();
+  const text = field.text, setText = field.set;
   const [chosen, setChosen] = useState<string | null>(null);
   const [hinted, setHinted] = useState<string[] | null>(null); // gợi ý tốn Yên: đáp án sai đã bỏ (chọn) / [] khi đã điền sẵn (gõ)
   const [res, setRes] = useState<'ok' | 'bad' | null>(null);
@@ -165,16 +167,17 @@ export default function VocabConjugateMode({ items = [] }: { items?: VocabularyI
             </div>
           ) : (
             <input
-              key={i} value={text} disabled={res !== null} lang="ja" autoFocus
+              key={i} value={field.props.value} disabled={res !== null} lang="ja" autoFocus
               autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
               onCompositionStart={() => { composing.current = true; }}
-              onCompositionEnd={e => { composing.current = false; setText(e.currentTarget.value); }}
-              onChange={e => setText(composing.current ? e.target.value : convertRomajiToHiragana(e.target.value))}
-              onKeyDown={e => { if (e.key === 'Enter' && !composing.current && !e.nativeEvent.isComposing) { e.preventDefault(); if (text.trim()) check(); } }}
+              onCompositionEnd={() => { composing.current = false; }}
+              onChange={field.props.onChange}
+              onKeyDown={e => { field.props.onKeyDown(e); if (e.key === 'Enter' && !composing.current && !e.nativeEvent.isComposing) { e.preventDefault(); if (text.trim()) check(); } }}
               placeholder="Gõ romaji (tự đổi sang kana) hoặc kanji"
               className={`w-full min-h-[48px] rounded-xl border-2 px-3 text-lg text-slate-900 ${res === 'ok' ? 'border-emerald-500 bg-emerald-50' : res === 'bad' ? 'border-rose-400 bg-rose-50' : 'border-slate-300 bg-white'}`}
             />
           )}
+          {mode === 'type' && res === null && field.preview && <p lang="ja" className="-mt-2 text-lg text-slate-700">→ {field.preview}</p>}
           {res === 'ok' && <p className="text-sm font-bold text-emerald-700">Chính xác!</p>}
           {res === 'bad' && <div className="space-y-1.5"><p className="text-sm font-bold text-rose-700" lang="ja">Đáp án: {kanjiAns === kanaAns ? kanaAns : `${kanjiAns}（${kanaAns}）`}</p><RuleCard q={q} mark /></div>}
           <div className="flex gap-2">

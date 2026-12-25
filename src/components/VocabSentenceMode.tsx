@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { VocabularyItem } from '../types';
 import { convertRomajiToHiragana } from '../utils/romajiInput';
+import { useRomajiField } from '../hooks/useRomajiField';
 import { showLearningFeedback } from '../utils/learningMotion';
 
 // Bỏ khoảng trắng và dấu câu để so sánh câu người học gõ với câu mẫu.
@@ -22,11 +23,12 @@ export function findBlank(sentence: string, item: Pick<VocabularyItem, 'kanji' |
 
 /** Luyện câu: điền từ đang học vào chỗ trống của câu ví dụ (gõ romaji tự đổi sang kana); nếu không tách được thì gõ cả câu. */
 export default function VocabSentenceMode({ item, tools, onNext }: { item: VocabularyItem; tools?: React.ReactNode; onNext: () => void }) {
-  const [text, setText] = useState('');
+  const field = useRomajiField();
+  const text = field.text;
   const [res, setRes] = useState<'ok' | 'bad' | 'shown' | null>(null);
   const composing = useRef(false);
   const nextRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { setText(''); setRes(null); }, [item]);
+  useEffect(() => { field.set(''); setRes(null); }, [item]);
   const answer = item.exampleSentence || '';
   const kana = item.exampleReading || '';
   const blank = useMemo(() => findBlank(answer, item), [answer, item]);
@@ -52,18 +54,19 @@ export default function VocabSentenceMode({ item, tools, onNext }: { item: Vocab
     showLearningFeedback(ok ? 'correct' : 'incorrect');
     setRes(ok ? 'ok' : 'bad');
   };
-  const onChange = (v: string) => { setText(composing.current ? v : convertRomajiToHiragana(v)); if (res === 'bad') setRes(null); };
+  const onChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { field.props.onChange(e); if (res === 'bad') setRes(null); };
   const onEnter = (e: React.KeyboardEvent) => {
+    field.props.onKeyDown(e);
     // Enter của bộ gõ tiếng Nhật (đang chọn chữ) không phải là nộp bài.
     if (e.key !== 'Enter' || e.shiftKey || composing.current || e.nativeEvent.isComposing) return;
     e.preventDefault();
     if (done) onNext(); else check();
   };
-  const field = `rounded-xl border-2 text-slate-900 ${res === 'ok' ? 'border-emerald-500 bg-emerald-50' : res === 'bad' ? 'border-rose-400 bg-rose-50' : 'border-slate-300 bg-white'}`;
+  const fieldCls = `rounded-xl border-2 text-slate-900 ${res === 'ok' ? 'border-emerald-500 bg-emerald-50' : res === 'bad' ? 'border-rose-400 bg-rose-50' : 'border-slate-300 bg-white'}`;
   const inputProps = {
-    value: text, disabled: done, lang: 'ja', autoFocus: true, autoCapitalize: 'off', autoCorrect: 'off', autoComplete: 'off', spellCheck: false,
+    value: field.props.value, disabled: done, lang: 'ja', autoFocus: true, autoCapitalize: 'off', autoCorrect: 'off', autoComplete: 'off', spellCheck: false,
     onCompositionStart: () => { composing.current = true; },
-    onCompositionEnd: (e: React.CompositionEvent<HTMLInputElement | HTMLTextAreaElement>) => { composing.current = false; setText(e.currentTarget.value); },
+    onCompositionEnd: () => { composing.current = false; },
     onKeyDown: onEnter,
   };
 
@@ -80,15 +83,16 @@ export default function VocabSentenceMode({ item, tools, onNext }: { item: Vocab
           {blank.before}
           {done
             ? <span className={`mx-1 rounded-md px-1.5 font-bold ${res === 'ok' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>{blank.word}</span>
-            : <input key={item.id} {...inputProps} onChange={e => onChange(e.target.value)} aria-label="Từ còn thiếu"
+            : <input key={item.id} {...inputProps} onChange={onChange} aria-label="Từ còn thiếu"
                 style={{ width: `calc(${Math.max(3, (item.hiragana || blank.word).length)}em + 20px)` }}
-                className={`mx-1 h-10 px-2 text-center align-middle text-lg ${field}`} />}
+                className={`mx-1 h-10 px-2 text-center align-middle text-lg ${fieldCls}`} />}
           {blank.after}
         </p>
       ) : (
-        <textarea key={item.id} {...inputProps} rows={2} onChange={e => onChange(e.target.value)} placeholder="Gõ romaji (tự đổi sang kana) hoặc dùng bàn phím tiếng Nhật"
-          className={`w-full p-3 text-lg ${field}`} />
+        <textarea key={item.id} {...inputProps} rows={2} onChange={onChange} placeholder="Gõ romaji (tự đổi sang kana) hoặc dùng bàn phím tiếng Nhật"
+          className={`w-full p-3 text-lg ${fieldCls}`} />
       )}
+      {!done && field.preview && <p lang="ja" className="-mt-2 text-center text-lg text-slate-700 dark:text-slate-200">→ {field.preview}</p>}
 
       <div className="text-sm text-slate-500 text-center">
         Gợi ý: <b>{item.meaning}</b>{!blank && <> — dùng từ <b lang="ja">{item.kanji || item.hiragana}</b></>}
