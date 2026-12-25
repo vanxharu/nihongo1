@@ -54,6 +54,7 @@ fun BoxScope.RewardOverlay() {
     val profile = LocalProfile.current
     val bursts = remember { mutableStateListOf<Burst>() }
     var streak by remember { mutableStateOf<Int?>(null) }
+    var lesson by remember { mutableStateOf<Reward.LessonDone?>(null) }
     var level by remember { mutableStateOf<Reward.LevelUp?>(null) }
     var confetti by remember { mutableStateOf(0) }
     LaunchedEffect(profile) {
@@ -64,6 +65,7 @@ fun BoxScope.RewardOverlay() {
                 is Reward.Burst -> { val b = Burst(System.nanoTime(), r); if (bursts.size >= 5) bursts.removeAt(0); bursts += b
                     launch { delay(1400); bursts.remove(b) } }
                 is Reward.StreakUp -> streak = r.streak
+                is Reward.LessonDone -> lesson = r // shown after the streak screen
                 is Reward.LevelUp -> launch {
                     afterStreak(); Sfx.milestone(); delay(400)
                     level = r; delay(3800); if (level == r) level = null
@@ -74,6 +76,7 @@ fun BoxScope.RewardOverlay() {
     }
     bursts.forEach { b -> key(b.id) { BurstView(b.r) } }
     if (confetti > 0) key(confetti) { Particles(listOf("🎉", "✨", "⭐", "🌸"), 24, 0.45f) }
+    if (streak == null) lesson?.let { LessonScreen(it) { lesson = null } }
     streak?.let { n ->
         StreakScreen(n, remember(n) { profile.list("studyDays").mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.toSet() }) { streak = null }
     }

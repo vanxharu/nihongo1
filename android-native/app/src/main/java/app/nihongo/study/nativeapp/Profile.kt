@@ -235,6 +235,8 @@ class Profile(context: Context, private val api: Api) {
 }
 
 sealed interface Reward {
+    /** Every card of a lesson done (web 'nihongo:lesson-done'). */
+    data class LessonDone(val name: String, val cards: Int, val right: Int, val wrong: Int, val best: Int, val seconds: Int, val xp: Int) : Reward
     data class Burst(val xp: Int, val combo: Boolean, val note: String? = null) : Reward
     data class StreakUp(val streak: Int) : Reward
     data class LevelUp(val from: Int, val to: Int, val bonus: Int) : Reward

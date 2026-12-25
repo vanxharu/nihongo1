@@ -86,6 +86,8 @@ import { shuffled, pickDistractors } from '../utils/quizShuffle';
 import { clickOnKey } from '../utils/a11y';
 import AiAnalyzeButton from './ai/AiAnalyzeButton';
 import { HintButton } from './shop/YenShop';
+import { canHint, hintEliminate } from '../utils/hint';
+import { answerCard, leaveCard, newRun, runStats, type LessonDone } from '../utils/lessonRun';
 // Module-level client cache for Kanji Breakdowns
 const clientKanjiBreakdownCache = new Map<string, any>();
 
@@ -762,25 +764,6 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     setIsSrsReviewActive(true);
   }, [srsOn, srsDueItems.length]);
 
-  const QUIZ_PRAISES = [
-    '🎉 Đỉnh nóc kịch trần bay phấp phới! Não bộ siêu cấp N1!',
-    '⚡ Quá chuẩn! Người Nhật nghe xong cũng phải gật gù bái phục!',
-    '🌟 10 điểm không có nhưng! Tốc độ phản xạ như chớp giật!',
-    '🔥 Trí nhớ đỉnh cao, xứng danh cao thủ tiếng Nhật số 1!',
-    '👑 Tuyệt cú mèo! Não nhảy số nhanh hơn cả tàu Shinkansen!',
-    '🏆 Chuẩn không cần chỉnh! Một phát ăn ngay, đỉnh của chóp!'
-  ];
-
-  const QUIZ_ROASTS = [
-    '😅 Úi chà, chọn câu này thì người Nhật nghe xong cũng sang chấn tâm lý luôn đấy!',
-    '🥶 Sai rồi đồng chí ơi! Học hành kiểu này qua Tokyo khéo đi lạc tới Bắc Cực!',
-    '🎯 Khai thật đi, tổ tiên mách bảo nhầm địa chỉ đúng không?',
-    '💀 Sai bét nhè! Mau uống hớp nước lọc cho tỉnh táo rồi làm lại nào!',
-    '🍵 Ây da, chọn đáp án này thì thầy cô khóc thét trong góc phòng!',
-    '👀 Khoanh bừa lộ liễu quá nha! Hãy nhìn kỹ lại từ vựng nào!'
-  ];
-
-  const [quizFeedbackMessage, setQuizFeedbackMessage] = useState<string>('');
 
   const baseLessons = useMemo(() => {
     const levelOrder: Record<string, number> = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
@@ -1090,7 +1073,9 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
   const [quizQueryType, setQuizQueryType] = useState<'reading' | 'kanji' | 'meaning'>('reading');
   const [quizOptions, setQuizOptions] = useState<string[]>([]);
   const [hiddenOptions, setHiddenOptions] = useState<number[]>([]); // đáp án sai đã bỏ bằng gợi ý 50/50
-  const hiddenOptionsRef = useRef<number[]>([]); hiddenOptionsRef.current = hiddenOptions; // phím 1–4 dùng closure cũ
+  const [missedOptions, setMissedOptions] = useState<number[]>([]); // đáp án đã chọn sai ở câu này (trắc nghiệm, đọc hiểu): gạch đi, cho chọn lại
+  const goneOptions = [...hiddenOptions, ...missedOptions];
+  const goneOptionsRef = useRef<number[]>([]); goneOptionsRef.current = goneOptions; // phím 1–4 dùng closure cũ
   useEffect(() => setHiddenOptions([]), [quizOptions]);
   const [selectedAnswerIndex, setSelectedAnswerIndex] = useState<number | null>(null);
   const [hasAnswered, setHasAnswered] = useState(false);
@@ -1234,6 +1219,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       setDokkaiHasAnswered(false);
       setSelectedAnswerIndex(null);
       setSelectedDokkaiIndex(null);
+      setMissedOptions([]);
       setCramHintsUsed(0);
       setCramInput('');
       return;
@@ -1921,7 +1907,8 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
 
   // Auto Advance Effect (for Quiz, Cram, Dokkai, Shadowing modes)
   useEffect(() => {
-    if ((reactionState === 'correct' || reactionState === 'wrong' || reactionState === 'surrender') && autoAdvance && selectedMode !== 'flashcard') {
+    // Sai thì ở lại câu để còn gõ / chọn lại hoặc bấm Gợi ý.
+    if ((reactionState === 'correct' || reactionState === 'surrender') && autoAdvance && selectedMode !== 'flashcard') {
       const timer = setTimeout(() => {
         handleNext();
       }, 1500);
@@ -2015,6 +2002,7 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     const correctDokkai = word(currentItem);
     setDokkaiOptions(shuffled([correctDokkai, ...distractorsFor(word, correctDokkai, currentItem.exampleSentence || '')]));
     setSelectedDokkaiIndex(null);
+    setMissedOptions([]);
     setDokkaiHasAnswered(false);
     setShowDokkaiTranslation(true);
 
@@ -2139,6 +2127,19 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     quizQueryType,
   };
 
+  // Thống kê cho màn chúc mừng xong bài: mọi chế độ đều báo đúng/sai qua sự kiện này.
+  const runRef = useRef(newRun());
+  useEffect(() => { runRef.current = newRun(); }, [selectedMode, currentLesson?.id, isShuffle, quizType, studyDirection]);
+  useEffect(() => () => leaveCard(runRef.current), [currentIndex]);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const kind = (e as CustomEvent).detail?.kind;
+      if (kind === 'correct' || kind === 'incorrect') answerCard(runRef.current, stateRef.current.currentIndex, kind === 'correct');
+    };
+    window.addEventListener('nihongo:learning-feedback', on);
+    return () => window.removeEventListener('nihongo:learning-feedback', on);
+  }, []);
+
   const handlePrev = useCallback(() => {
     setCardSlideDirection(-1);
     setCurrentIndex(prev => (prev > 0 ? prev - 1 : 0));
@@ -2153,7 +2154,11 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     } else {
       const review = lesson?.id === 'SRS_REVIEW' || lesson?.id === 'HARD_REVIEW';
       const firstCompletion = lesson?.id !== 'HARD_REVIEW' && (lesson?.id === 'SRS_REVIEW' || !profile.completedLessons.includes(lesson?.id as string));
-      alert(`🎉 Hoàn thành bài học: ${lesson?.name || 'Bài học'}!${firstCompletion ? ' Thêm +50 EXP.' : ''}`);
+      leaveCard(runRef.current);
+      const detail: LessonDone = { name: lesson?.name || 'Bài học', cards: items.length, ...runStats(runRef.current), xp: firstCompletion ? 50 : 0 };
+      window.dispatchEvent(new CustomEvent('nihongo:lesson-done', { detail }));
+      runRef.current = newRun();
+      setIsAutoplay(false);
       if (firstCompletion) onEarnXp(50); // replaying a finished lesson must not farm EXP
       if (review) {
         setSrsActiveSessionItems(null);
@@ -2313,11 +2318,33 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
     ? (quizType === 'reading' ? currentItem.hiragana : (currentItem.kanji || currentItem.hiragana))
     : (quizType === 'reading' ? currentItem.hiragana : quizType === 'kanji' ? currentItem.kanji || currentItem.hiragana : quizMeaning(currentItem.meaning));
 
+  const reviewCurrent = (remembered: boolean) => {
+    const status = { ...userProfile.vocabStatus };
+    const oldStatus = typeof status[srsKey(currentItem)] === 'object' ? (status[srsKey(currentItem)] as any) : null;
+    status[srsKey(currentItem)] = reviewSRS(oldStatus, remembered);
+    updateProfile({ vocabStatus: status });
+  };
+
+  /** Chọn sai: gạch đáp án đó, chưa lộ đáp án đúng. Lịch ôn chỉ ghi lần sai đầu của câu. */
+  const missOption = (idx: number) => {
+    setReactionState('wrong');
+    rewardAnswer('', false);
+    playIncorrectSound();
+    if (!missedOptions.length) reviewCurrent(false);
+    setMissedOptions(prev => [...prev, idx]);
+  };
+
+  /** Chọn đúng. Đúng sau khi đã chọn sai thì không thưởng EXP và không đổi lịch ôn, để đoán mò không có lợi. */
+  const answerRight = (rewardKey: string) => {
+    setReactionState('correct');
+    playCorrectSound();
+    if (missedOptions.length) return;
+    rewardAnswer(rewardKey, true);
+    reviewCurrent(true);
+  };
+
   const handleSelectAnswer = (idx: number) => {
-    if (hasAnswered || !currentItem || hiddenOptionsRef.current.includes(idx)) return;
-    setSelectedAnswerIndex(idx);
-    setHasAnswered(true);
-    
+    if (hasAnswered || !currentItem || goneOptionsRef.current.includes(idx)) return;
     const chosen = quizOptions[idx];
     const correct = studyDirection === 'VI_JP'
       ? (quizType === 'reading' ? currentItem.hiragana : (currentItem.kanji || currentItem.hiragana))
@@ -2327,27 +2354,10 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
         ? currentItem.kanji || currentItem.hiragana 
         : quizMeaning(currentItem.meaning));
 
-    if (chosen === correct) {
-      setReactionState('correct');
-      playCorrectSound();
-      rewardAnswer(`vocab:${quizType}:${studyDirection}:${srsKey(currentItem)}`, true);
-      const randomPraise = QUIZ_PRAISES[Math.floor(Math.random() * QUIZ_PRAISES.length)];
-      setQuizFeedbackMessage(randomPraise);
-      const status = { ...userProfile.vocabStatus };
-      const oldStatus = typeof status[srsKey(currentItem)] === 'object' ? (status[srsKey(currentItem)] as any) : null;
-      status[srsKey(currentItem)] = reviewSRS(oldStatus, true);
-      updateProfile({ vocabStatus: status });
-    } else {
-      setReactionState('wrong');
-      rewardAnswer('', false);
-      playIncorrectSound();
-      const randomRoast = QUIZ_ROASTS[Math.floor(Math.random() * QUIZ_ROASTS.length)];
-      setQuizFeedbackMessage(randomRoast);
-      const status = { ...userProfile.vocabStatus };
-      const oldStatus = typeof status[srsKey(currentItem)] === 'object' ? (status[srsKey(currentItem)] as any) : null;
-      status[srsKey(currentItem)] = reviewSRS(oldStatus, false);
-      updateProfile({ vocabStatus: status });
-    }
+    if (chosen !== correct) { missOption(idx); return; }
+    setSelectedAnswerIndex(idx);
+    setHasAnswered(true);
+    answerRight(`vocab:${quizType}:${studyDirection}:${srsKey(currentItem)}`);
   };
 
   const handleSurrender = () => {
@@ -2367,40 +2377,18 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       playIncorrectSound();
     }
     // Đầu hàng = không nhớ: đưa vào lịch ôn như trả lời sai.
-    const status = { ...userProfile.vocabStatus };
-    const oldStatus = typeof status[srsKey(currentItem)] === 'object' ? (status[srsKey(currentItem)] as any) : null;
-    status[srsKey(currentItem)] = reviewSRS(oldStatus, false);
-    updateProfile({ vocabStatus: status });
+    if (!missedOptions.length) reviewCurrent(false);
   };
 
   const handleSelectDokkai = (idx: number) => {
-    if (dokkaiHasAnswered || !currentItem) return;
-    setSelectedDokkaiIndex(idx);
-    setDokkaiHasAnswered(true);
+    if (dokkaiHasAnswered || !currentItem || goneOptionsRef.current.includes(idx)) return;
     const chosen = dokkaiOptions[idx];
     const correct = currentItem.kanji || currentItem.hiragana;
 
-    if (chosen === correct) {
-      setReactionState('correct');
-      playCorrectSound();
-      rewardAnswer(`dokkai:${srsKey(currentItem)}`, true);
-      const randomPraise = QUIZ_PRAISES[Math.floor(Math.random() * QUIZ_PRAISES.length)];
-      setQuizFeedbackMessage(randomPraise);
-      const status = { ...userProfile.vocabStatus };
-      const oldStatus = typeof status[srsKey(currentItem)] === 'object' ? (status[srsKey(currentItem)] as any) : null;
-      status[srsKey(currentItem)] = reviewSRS(oldStatus, true);
-      updateProfile({ vocabStatus: status });
-    } else {
-      setReactionState('wrong');
-      rewardAnswer('', false);
-      playIncorrectSound();
-      const randomRoast = QUIZ_ROASTS[Math.floor(Math.random() * QUIZ_ROASTS.length)];
-      setQuizFeedbackMessage(randomRoast);
-      const status = { ...userProfile.vocabStatus };
-      const oldStatus = typeof status[srsKey(currentItem)] === 'object' ? (status[srsKey(currentItem)] as any) : null;
-      status[srsKey(currentItem)] = reviewSRS(oldStatus, false);
-      updateProfile({ vocabStatus: status });
-    }
+    if (chosen !== correct) { missOption(idx); return; }
+    setSelectedDokkaiIndex(idx);
+    setDokkaiHasAnswered(true);
+    answerRight(`dokkai:${srsKey(currentItem)}`);
   };
 
   // Keyboard Event Handlers with full compatibility
@@ -2694,12 +2682,14 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
   };
 
   const handleRemoveLastChip = () => {
-    if (shadowingIsCorrect !== null) return;
+    if (shadowingIsCorrect) return;
+    setShadowingIsCorrect(null); // ghép sai: bỏ bớt mảnh rồi ghép lại
     setShadowingSelectedIndices(prev => prev.slice(0, -1));
   };
 
   const handleRemoveChipAtIndex = (sIdx: number) => {
-    if (shadowingIsCorrect !== null) return;
+    if (shadowingIsCorrect) return;
+    setShadowingIsCorrect(null);
     setShadowingSelectedIndices(prev => prev.filter((_, i) => i !== sIdx));
   };
 
@@ -3025,7 +3015,7 @@ if (loading) {
                   </span>
                   <span className="text-slate-400 text-[11px] leading-tight">
                     {selectedMode === 'flashcard' && '💡 Bật Furigana & Dấu nhấn âm điệu để ghi nhớ chữ Nhật và âm đọc chuẩn xác nhất.'}
-                    {selectedMode === 'quiz' && '💡 Tắt Tự chuyển câu để bạn thoải mái xem đáp án, Hán tự và giải thích chi tiết.'}
+                    {selectedMode === 'quiz' && '💡 Chọn sai thì được chọn lại. Tắt Tự chuyển câu để bạn thoải mái xem đáp án, Hán tự và giải thích chi tiết.'}
                     {selectedMode === 'cram' && '💡 Bật Tự chuyển câu khi gõ đúng. Tạm ẩn Furigana từ khi gõ để kiểm tra khả năng nhớ mặt chữ.'}
                     {selectedMode === 'dokkai' && '💡 Bật Furigana câu ví dụ & từ vựng để hỗ trợ việc đọc hiểu ngữ cảnh dễ dàng.'}
                     {selectedMode === 'shadowing' && '💡 Bật Furigana và Biểu đồ cao độ Pitch Accent để luyện ngữ điệu giọng chuẩn.'}
@@ -3369,7 +3359,7 @@ if (loading) {
                   {currentItem && (flashcardView === 'example' && currentItem.exampleSentence
                     ? <AiAnalyzeButton kind="sentence" text={currentItem.exampleSentence} context={currentItem.exampleTranslation} />
                     : <AiAnalyzeButton kind="vocab" text={currentItem.kanji || currentItem.hiragana} context={`${currentItem.hiragana} — ${currentItem.meaning}`} />)}
-                  <button type="button" onClick={() => { setIsAutoplay(false); setCurrentIndex(0); setShowFlashcardAnswer(false); setReactionState('neutral'); }} title="Học lại từ đầu" aria-label="Học lại từ đầu"><RotateCcw className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => { runRef.current = newRun(); setIsAutoplay(false); setCurrentIndex(0); setShowFlashcardAnswer(false); setReactionState('neutral'); }} title="Học lại từ đầu" aria-label="Học lại từ đầu"><RotateCcw className="w-4 h-4" /></button>
                   <button type="button" onClick={() => setIsAutoplay(p => !p)} title={isAutoplay ? 'Dừng tự động lật thẻ' : 'Tự động lật thẻ'} aria-label={isAutoplay ? 'Dừng tự động lật thẻ' : 'Tự động lật thẻ'} aria-pressed={isAutoplay} className={isAutoplay ? 'text-amber-400' : ''}>{isAutoplay ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}</button>
                   <button type="button" onClick={() => setIsShuffle(p => !p)} title="Đổi thứ tự ngẫu nhiên" aria-label="Đổi thứ tự ngẫu nhiên" aria-pressed={isShuffle} className={isShuffle ? 'text-emerald-400' : ''}><Shuffle className="w-4 h-4" /></button>
                   <button type="button" onClick={() => setIsExpanded(p => !p)} title={isExpanded ? 'Thu nhỏ giao diện' : 'Phóng to giao diện'} aria-label={isExpanded ? 'Thu nhỏ giao diện' : 'Phóng to giao diện'} aria-pressed={isExpanded}>{isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}</button>
@@ -3503,7 +3493,9 @@ if (loading) {
                   const isCorrectAnswer = option === correctVal;
                   
                   let btnStyle = hiddenOptions.includes(idx) ? 'bg-[#202742]/40 border-slate-700/40 text-slate-500 opacity-25 line-through' : 'bg-[#2b3353]/70 hover:bg-[#343e65] border-[#3e4873] text-white';
-                  if (hasAnswered) {
+                  if (missedOptions.includes(idx)) {
+                    btnStyle = 'bg-rose-950/70 border-rose-500 text-rose-300 line-through';
+                  } else if (hasAnswered) {
                     if (isCorrectAnswer) {
                       btnStyle = 'bg-emerald-950/70 border-emerald-500 text-emerald-300 ring-1 ring-emerald-500 font-bold';
                     } else if (isSelected) {
@@ -3516,7 +3508,7 @@ if (loading) {
                   return (
                     <button
                       key={idx}
-                      disabled={hasAnswered || hiddenOptions.includes(idx)}
+                      disabled={hasAnswered || goneOptions.includes(idx)}
                       onClick={() => handleSelectAnswer(idx)}
                       className={`px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-md border text-left flex items-center justify-between transition-all group cursor-pointer ${btnStyle}`}
                     >
@@ -3533,6 +3525,8 @@ if (loading) {
                   );
                 })}
               </div>
+
+              {!hasAnswered && missedOptions.length > 0 && <p role="status" className="text-center text-xs font-bold text-rose-300">{canHint(quizOptions.length, goneOptions) ? 'Chưa đúng, chọn lại hoặc bấm Gợi ý nhé!' : 'Chưa đúng, chọn lại nhé!'}</p>}
 
               {/* Feedback & Continue Button when Answered */}
               {hasAnswered && (
@@ -3578,9 +3572,10 @@ if (loading) {
 
               <div className="vocab-quiz-footer flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mt-2">
                 <div className="flex-1 text-center">Nhấn <kbd>1–4</kbd> để chọn · <kbd>Space</kbd> để tiếp tục · <kbd>R</kbd> nghe audio</div>
-                <HintButton label="50/50" disabled={hasAnswered || hiddenOptions.length > 0} onUse={() => {
-                  const correct = quizCorrectValue();
-                  setHiddenOptions(shuffled(quizOptions.map((o, i) => o === correct ? -1 : i).filter(i => i >= 0)).slice(0, 2));
+                <HintButton label="50/50" disabled={hasAnswered || !canHint(quizOptions.length, goneOptions)} onUse={() => {
+                  // Đọc qua ref: học viên có thể chọn thêm một đáp án sai trong lúc chờ máy chủ trừ lượt gợi ý.
+                  const missed = goneOptionsRef.current;
+                  setHiddenOptions(hintEliminate(quizOptions.length, quizOptions.indexOf(quizCorrectValue()), missed).filter(i => !missed.includes(i)));
                 }} />
                 <button type="button" onClick={handleSurrender} disabled={hasAnswered} className="inline-flex items-center gap-1 text-slate-400 hover:text-white disabled:opacity-40"><Heart className="w-3 h-3" /> Câu này bó tay</button>
               </div>
@@ -3795,11 +3790,10 @@ if (loading) {
               <div className="vocab-quiz-choices grid grid-cols-2 gap-2 my-3">
                 {dokkaiOptions.map((option, idx) => {
                   const correct = option === (currentItem.kanji || currentItem.hiragana);
-                  const selected = selectedDokkaiIndex === idx;
-                  const state = dokkaiHasAnswered ? correct ? 'correct' : selected ? 'incorrect' : 'inactive' : '';
-                  return <button type="button" key={idx} disabled={dokkaiHasAnswered} onClick={() => handleSelectDokkai(idx)} className={`vocab-dokkai-choice ${state} flex items-center gap-3 text-left px-4 py-3 rounded-md border`}>
+                  const state = missedOptions.includes(idx) ? 'incorrect line-through' : dokkaiHasAnswered ? correct ? 'correct' : 'inactive' : '';
+                  return <button type="button" key={idx} disabled={dokkaiHasAnswered || missedOptions.includes(idx)} onClick={() => handleSelectDokkai(idx)} className={`vocab-dokkai-choice ${state} flex items-center gap-3 text-left px-4 py-3 rounded-md border`}>
                     <span className="text-xs text-slate-400 shrink-0">{idx + 1}</span><span className="flex-1 text-base sm:text-lg break-words">{option}</span>
-                    {dokkaiHasAnswered && correct && <Check className="w-4 h-4 shrink-0" />}{dokkaiHasAnswered && selected && !correct && <X className="w-4 h-4 shrink-0" />}
+                    {dokkaiHasAnswered && correct && <Check className="w-4 h-4 shrink-0" />}{missedOptions.includes(idx) && <X className="w-4 h-4 shrink-0" />}
                   </button>;
                 })}
               </div>
