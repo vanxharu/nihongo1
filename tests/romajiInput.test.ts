@@ -31,4 +31,5 @@ test('Telex on: rebuilds the keys from what the Vietnamese IME wrote', () => {
   assert.equal(type(['o', 'ot', 'ott', 'otto']), 'おっと', 'Telex off: plain romaji');
   assert.equal(type(['お', 'おっ', 'おっと']), 'おっと', 'Japanese IME kana pass through');
   assert.equal(type(['k', 'ka', 'kas', 'ka']), 'か', 'Backspace removes the last key');
+  assert.equal(type(['ư', 'ưa', 'ưat', 'ưata', 'ưatá', 'ưatáh', 'ưatáhi', 'ưatáhi ', 'ưatáhi h', 'ưatáhi ha']), 'わたし は', 'a sentence with a space (Đặt câu)');
 });
