@@ -9,6 +9,8 @@ export const CHANGE_KIND: Record<ChangeKind, { label: string; color: string }> =
 };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-25', kind: 'new', text: 'Từ vựng: học hết các thẻ của bài thì có màn chúc mừng kèm thống kê số thẻ đúng, chuỗi đúng và thời gian', path: '/tango' },
+  { date: '2026-12-25', kind: 'better', text: 'Từ vựng: gõ sai hoặc chọn sai thì ở lại câu đó để làm lại hoặc bấm Gợi ý, chỉ tự chuyển khi đúng', path: '/tango' },
   { date: '2026-12-24', kind: 'new', text: 'Poko học cùng bạn: mừng khi đúng, động viên khi sai, chạm vào để nghe Poko nói tiếng Nhật (tắt được trong Cài đặt)', path: '/tango' },
   { date: '2026-12-23', kind: 'new', text: 'Màn mừng streak mới: Poko thắp lửa có âm thanh, mốc 7, 14, 30, 50, 100, 200, 365 ngày mừng lớn hơn; ngọn lửa ở trang chủ xám khi hôm nay chưa học' },
   { date: '2026-12-14', kind: 'new', text: 'Trả lời bình luận ở bảng tin, có chuông thông báo khi ai đó trả lời bạn', path: '/' },

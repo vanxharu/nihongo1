@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -100,17 +102,12 @@ private fun keys(p: Float, vararg k: Pair<Float, Float>): Float {
     return k[i].second + (k[i + 1].second - k[i].second) * ((p - k[i].first) / (k[i + 1].first - k[i].first)).coerceIn(0f, 1f)
 }
 
-/**
- * Web StreakCelebration (Duolingo-like, with Poko). One clock in ms drives everything, on the beats of the sound (scripts/make-streak-sound.py):
- * 700 the flame lights, 1050 the number rolls, 1450 the week, 1900 today's dot, 2200 Poko's words, 2500 the button.
- * It stays until "Tiếp tục"; before the button shows, a tap meant for the lesson behind does nothing.
- * With animations turned off on the phone the clock jumps straight to the end. [at] freezes it for screenshots.
- */
+/** What the two celebration screens share: background, jumping Poko, sparks, sound and "Tiếp tục". [big] adds the golden rays. */
 @Composable
-internal fun StreakScreen(streak: Int, studyDays: Set<String>, today: String = Profile.vnDate(), at: Int? = null, onClose: () -> Unit) {
-    val big = streak in STREAK_MILESTONES
+private fun CelebrationFrame(big: Boolean, confetti: Boolean, flame: Boolean, at: Int?, onClose: () -> Unit,
+                             content: @Composable ColumnScope.(Animatable<Float, *>, (Int) -> Modifier) -> Unit) {
     val clock = remember { Animatable(at?.toFloat() ?: 0f) }
-    val end = if (big) 6000 else 3400
+    val end = if (confetti) 6000 else 3400
     if (at == null) {
         LaunchedEffect(Unit) { clock.animateTo(end.toFloat(), tween(end, easing = LinearEasing)) }
         DisposableEffect(Unit) { val stop = Sfx.streak(big); onDispose(stop) }
@@ -135,7 +132,7 @@ internal fun StreakScreen(streak: Int, studyDays: Set<String>, today: String = P
                             translationY = keys(p, 0f to 0f, .2f to 0f, .5f to -34f, .8f to 3f, 1f to 0f).dp.toPx()
                             scaleX = keys(p, 0f to 1f, .2f to 1.08f, .5f to 1f, 1f to 1f); scaleY = keys(p, 0f to 1f, .2f to .88f, .5f to 1f, .8f to .96f, 1f to 1f)
                         })
-                        StreakFlame(true, Modifier.offset(x = (-14).dp).width(poko * .55f).graphicsLayer {
+                        if (flame) StreakFlame(true, Modifier.offset(x = (-14).dp).width(poko * .55f).graphicsLayer {
                             val p = part(clock.value, 700, 700); transformOrigin = TransformOrigin(.5f, 1f)
                             translationY = keys(p, 0f to 0f, .25f to 0f, .6f to -16f, 1f to 0f).dp.toPx()
                             scaleX = keys(p, 0f to 1f, .25f to 1.15f, .6f to 1.12f, 1f to 1f); scaleY = keys(p, 0f to 1f, .25f to .75f, .6f to 1.22f, 1f to 1f)
@@ -149,41 +146,13 @@ internal fun StreakScreen(streak: Int, studyDays: Set<String>, today: String = P
                         }
                     }
                 }
-                Column(Modifier.clearAndSetSemantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Chuỗi $streak ngày liên tiếp" }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
-                        Text("${streak - 1}", fontSize = 88.sp, lineHeight = 104.sp, fontWeight = FontWeight.Black, color = Color(0xFFA9ADBB), modifier = Modifier.graphicsLayer {
-                            val p = part(clock.value, 950, 400); alpha = 1 - p; translationY = -p * p * size.height })
-                        Text("$streak", fontSize = 88.sp, lineHeight = 104.sp, fontWeight = FontWeight.Black, color = RED, modifier = Modifier.graphicsLayer {
-                            val p = part(clock.value, 1050, 450); alpha = (p * 2).coerceAtMost(1f); translationY = (1 - back(p)) * size.height })
-                    }
-                    Text("ngày streak!", fontSize = 22.sp, fontWeight = FontWeight.Black, color = RED)
-                }
-                if (big) Text("🏅 MỐC $streak NGÀY", fontSize = 15.sp, fontWeight = FontWeight.Black, color = NAVY, modifier = Modifier.padding(top = 10.dp).graphicsLayer {
-                    val p = part(clock.value, 2200, 500); val s = .3f + .7f * back(p); alpha = (p * 3).coerceAtMost(1f); scaleX = s; scaleY = s; rotationZ = -8 * (1 - p)
-                }.background(GOLD, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 6.dp))
-                Row(Modifier.padding(top = 18.dp).then(rise(1450)).widthIn(max = 330.dp).fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).padding(horizontal = 8.dp, vertical = 12.dp)) {
-                    val monday = Profile.epochDay(today) - Profile.mondayIndex(today)
-                    WEEK.forEachIndexed { i, label ->
-                        val day = Profile.fromEpochDay(monday + i); val now = day == today; val done = day in studyDays
-                        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "$label: ${if (done) "đã học" else "chưa học"}" }, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (now) RED else NAVY)
-                            Box(Modifier.padding(top = 4.dp).size(32.dp).graphicsLayer {
-                                val s = if (now) .6f + .52f * back(part(clock.value, 1900, 500)) else 1f; scaleX = s; scaleY = s
-                            }.drawBehind { drawCircle(if (!done) OFF else if (now) lerp(OFF, RED, part(clock.value, 1900, 200)) else RED) }, contentAlignment = Alignment.Center) {
-                                if (done) Text("✓", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black,
-                                    modifier = Modifier.graphicsLayer { alpha = if (now) part(clock.value, 1900, 200) else 1f })
-                            }
-                        }
-                    }
-                }
-                Text(if (big) "Poko: Bạn siêu thật đấy! Mình cùng tới mốc tiếp theo nhé 🐧" else "Poko: Giỏi lắm! Mai gặp lại nhé 🐧", fontSize = 14.sp, color = NAVY,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 14.dp).then(rise(2200)))
+                content(clock, rise)
             }
             Text("TIẾP TỤC", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = .6.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.then(rise(2500)).widthIn(max = 380.dp).fillMaxWidth().background(Color(0xFF14172F), RoundedCornerShape(16.dp)).padding(bottom = 4.dp)
                     .background(NAVY, RoundedCornerShape(16.dp)).clickable(enabled = ready, onClick = onClose).padding(vertical = 15.dp))
         }
-        if (big) Canvas(Modifier.fillMaxSize()) {
+        if (confetti) Canvas(Modifier.fillMaxSize()) {
             repeat(36) { i ->
                 val p = part(clock.value, 2200 + i % 9 * 120, 2200 + i % 5 * 200)
                 if (p > 0f && p < 1f) {
@@ -192,5 +161,97 @@ internal fun StreakScreen(streak: Int, studyDays: Set<String>, today: String = P
                 }
             }
         }
+    }
+}
+
+/**
+ * Web StreakCelebration (Duolingo-like, with Poko). One clock in ms drives everything, on the beats of the sound (scripts/make-streak-sound.py):
+ * 700 the flame lights, 1050 the number rolls, 1450 the week, 1900 today's dot, 2200 Poko's words, 2500 the button.
+ * It stays until "Tiếp tục"; before the button shows, a tap meant for the lesson behind does nothing.
+ * With animations turned off on the phone the clock jumps straight to the end. [at] freezes it for screenshots.
+ */
+@Composable
+internal fun StreakScreen(streak: Int, studyDays: Set<String>, today: String = Profile.vnDate(), at: Int? = null, onClose: () -> Unit) {
+    val big = streak in STREAK_MILESTONES
+    CelebrationFrame(big, big, true, at, onClose) { clock, rise ->
+        Column(Modifier.clearAndSetSemantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Chuỗi $streak ngày liên tiếp" }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+                Text("${streak - 1}", fontSize = 88.sp, lineHeight = 104.sp, fontWeight = FontWeight.Black, color = Color(0xFFA9ADBB), modifier = Modifier.graphicsLayer {
+                    val p = part(clock.value, 950, 400); alpha = 1 - p; translationY = -p * p * size.height })
+                Text("$streak", fontSize = 88.sp, lineHeight = 104.sp, fontWeight = FontWeight.Black, color = RED, modifier = Modifier.graphicsLayer {
+                    val p = part(clock.value, 1050, 450); alpha = (p * 2).coerceAtMost(1f); translationY = (1 - back(p)) * size.height })
+            }
+            Text("ngày streak!", fontSize = 22.sp, fontWeight = FontWeight.Black, color = RED)
+        }
+        if (big) Text("🏅 MỐC $streak NGÀY", fontSize = 15.sp, fontWeight = FontWeight.Black, color = NAVY, modifier = Modifier.padding(top = 10.dp).graphicsLayer {
+            val p = part(clock.value, 2200, 500); val s = .3f + .7f * back(p); alpha = (p * 3).coerceAtMost(1f); scaleX = s; scaleY = s; rotationZ = -8 * (1 - p)
+        }.background(GOLD, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 6.dp))
+        Row(Modifier.padding(top = 18.dp).then(rise(1450)).widthIn(max = 330.dp).fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).padding(horizontal = 8.dp, vertical = 12.dp)) {
+            val monday = Profile.epochDay(today) - Profile.mondayIndex(today)
+            WEEK.forEachIndexed { i, label ->
+                val day = Profile.fromEpochDay(monday + i); val now = day == today; val done = day in studyDays
+                Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "$label: ${if (done) "đã học" else "chưa học"}" }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (now) RED else NAVY)
+                    Box(Modifier.padding(top = 4.dp).size(32.dp).graphicsLayer {
+                        val s = if (now) .6f + .52f * back(part(clock.value, 1900, 500)) else 1f; scaleX = s; scaleY = s
+                    }.drawBehind { drawCircle(if (!done) OFF else if (now) lerp(OFF, RED, part(clock.value, 1900, 200)) else RED) }, contentAlignment = Alignment.Center) {
+                        if (done) Text("✓", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black,
+                            modifier = Modifier.graphicsLayer { alpha = if (now) part(clock.value, 1900, 200) else 1f })
+                    }
+                }
+            }
+        }
+        Text(if (big) "Poko: Bạn siêu thật đấy! Mình cùng tới mốc tiếp theo nhé 🐧" else "Poko: Giỏi lắm! Mai gặp lại nhé 🐧", fontSize = 14.sp, color = NAVY,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 14.dp).then(rise(2200)))
+    }
+}
+
+/** Web LessonScreen: every card of a lesson done, with the numbers of this run. Only the first try of a card counts. */
+@Composable
+internal fun LessonScreen(d: Reward.LessonDone, at: Int? = null, onClose: () -> Unit) {
+    val answered = d.right + d.wrong
+    val perfect = answered > 0 && d.wrong == 0
+    val big = if (answered > 0) "${Math.round(d.right * 100f / answered)}%" else "${d.cards}"
+    CelebrationFrame(perfect, true, false, at, onClose) { clock, rise ->
+        val center = androidx.compose.ui.text.style.TextAlign.Center
+        Text(if (perfect) "Hoàn hảo!" else "Xong bài rồi!", fontSize = 22.sp, fontWeight = FontWeight.Black, color = RED, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        Text(d.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = NAVY, textAlign = center, maxLines = 2)
+        Text(big, fontSize = 76.sp, lineHeight = 88.sp, fontWeight = FontWeight.Black, color = RED, maxLines = 1, modifier = Modifier.graphicsLayer {
+            val p = part(clock.value, 1050, 450); val s = .3f + .7f * back(p); alpha = (p * 2).coerceAtMost(1f); scaleX = s; scaleY = s })
+        Text(if (answered > 0) "đúng ngay lần đầu (${d.right}/$answered thẻ)" else "thẻ đã xem hết", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = NAVY, textAlign = center)
+        if (d.xp > 0) Text("+${d.xp} EXP", fontSize = 15.sp, fontWeight = FontWeight.Black, color = NAVY, modifier = Modifier.padding(top = 10.dp).then(rise(2200))
+            .background(GOLD, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 6.dp))
+        val time = Triple("⏱️", "%d:%02d".format(d.seconds / 60, d.seconds % 60), "Thời gian")
+        val stats = if (answered > 0) listOf(Triple("✅", "${d.right}", "Đúng ngay"), Triple("💪", "${d.wrong}", "Cần ôn thêm"), Triple("🔥", "${d.best}", "Đúng liên tiếp"), time) else listOf(time)
+        Column(Modifier.padding(top = 16.dp).then(rise(1450)).widthIn(max = 330.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            stats.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (icon, value, label) ->
+                        Column(Modifier.weight(1f).background(Color.White, RoundedCornerShape(16.dp)).padding(horizontal = 8.dp, vertical = 10.dp)
+                            .clearAndSetSemantics { contentDescription = "$label: $value" }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(value, fontSize = 22.sp, fontWeight = FontWeight.Black, color = RED)
+                            Text("$icon $label", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NAVY, textAlign = center)
+                        }
+                    }
+                }
+            }
+        }
+        Text("Poko: " + when { perfect -> "Không sai thẻ nào luôn! Siêu quá 🐧"; answered > 0 -> "Giỏi lắm! Mấy thẻ sai mình ôn lại sau nhé 🐧"; else -> "Giỏi lắm! Mình học tiếp nhé 🐧" },
+            fontSize = 14.sp, color = NAVY, textAlign = center, modifier = Modifier.padding(top = 14.dp).then(rise(2200)))
+    }
+}
+
+/** Web utils/lessonRun.ts: one run through a lesson; the first answer of a card counts, and a card adds at most one minute. */
+internal class LessonRun(now: Long = System.currentTimeMillis()) {
+    private val first = linkedMapOf<Int, Boolean>()
+    private var ms = 0L
+    private var since = now
+    fun answer(card: Int, ok: Boolean) { first.putIfAbsent(card, ok) }
+    fun leave(now: Long = System.currentTimeMillis()) { ms += (now - since).coerceIn(0, 60_000); since = now }
+    fun done(name: String, cards: Int, xp: Int): Reward.LessonDone {
+        var inRow = 0; var best = 0
+        first.values.forEach { inRow = if (it) inRow + 1 else 0; best = maxOf(best, inRow) }
+        val right = first.values.count { it }
+        return Reward.LessonDone(name, cards, right, first.size - right, best, Math.round(ms / 1000f), xp)
     }
 }
