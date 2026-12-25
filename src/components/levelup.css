@@ -1,0 +1,67 @@
+/* Màn lên cấp. Màu theo danh hiệu (--h là sắc độ, mỗi level lệch một chút), hiệu ứng thêm dần theo danh hiệu (data-band 0-6). */
+.lvup { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+  padding: 24px; text-align: center; cursor: pointer; color: #fff;
+  background: radial-gradient(circle at 50% 40%, hsl(var(--h) 70% 34%), hsl(var(--h) 60% 12%) 55%, #070a16 100%); }
+.lvup[data-band="6"] { background: radial-gradient(circle at 50% 40%, hsl(var(--h) 70% 30%), #12052b 50%, #02030a 100%); }
+
+.lvup-rays { position: absolute; left: 50%; top: 40%; width: 220vmax; height: 220vmax; margin: -110vmax; opacity: 0;
+  background: repeating-conic-gradient(hsl(var(--h) 100% 70% / .22) 0 var(--ray), transparent var(--ray) calc(var(--ray) * 2));
+  animation: lvup-fade .6s .2s forwards, lvup-turn 30s linear infinite var(--dir, normal); }
+.lvup-rays.is-back { --ray: 6deg; animation: lvup-fade .6s .8s forwards, lvup-turn 50s linear infinite reverse; opacity: 0; filter: hue-rotate(40deg); }
+
+.lvup-ring { position: absolute; left: 50%; top: 40%; width: 140px; height: 140px; margin: -70px; border-radius: 50%;
+  border: 4px solid hsl(var(--h) 100% 72%); opacity: 0; animation: lvup-ring 1.6s ease-out both; }
+
+.lvup-aurora { position: absolute; inset: -20%; opacity: .55; filter: blur(40px);
+  background: conic-gradient(from 0deg at 50% 40%, #7b2ff7, #00d4ff, #3cff9e, #ff4ecd, #7b2ff7); animation: lvup-turn 14s linear infinite; mix-blend-mode: screen; }
+
+.lvup-star { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; opacity: 0; animation: lvup-twinkle 2.4s ease-in-out infinite; }
+
+.lvup-burst { position: absolute; left: 50%; top: 40%; font-size: 26px; opacity: 0; animation: lvup-burst 1.8s cubic-bezier(.15, .8, .3, 1) both; }
+
+.lvup-firework { position: absolute; width: 0; height: 0; }
+.lvup-firework i { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; opacity: 0;
+  background: hsl(calc((var(--h) + var(--d, 0)) * 1deg) 100% 65%); box-shadow: 0 0 8px currentColor; animation: lvup-spark 1.3s ease-out both; }
+
+.lvup-badge { position: relative; font-size: clamp(96px, 22vh, 150px); line-height: 1; user-select: none; animation: lvup-pop .9s .15s both cubic-bezier(.3, 1.6, .5, 1); }
+.lvup-badge::before { content: ''; position: absolute; left: 50%; top: 50%; width: 1.6em; height: 1.6em; margin: -.8em; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, hsl(var(--h) 100% 70% / .7), transparent 70%); animation: lvup-glow 1.6s 1s ease-in-out infinite alternate; }
+.lvup-badge span { display: inline-block; animation: lvup-bob 1.4s 1.1s ease-in-out infinite; }
+
+.lvup-kicker { margin-top: 10px; font-size: 18px; font-weight: 900; letter-spacing: .32em; text-transform: uppercase; color: hsl(var(--h) 100% 78%); animation: lvup-rise .5s .45s both; }
+.lvup-level { position: relative; display: flex; align-items: center; gap: 8px; height: 104px; overflow: hidden; font-size: clamp(64px, 14vh, 96px); font-weight: 900; font-variant-numeric: tabular-nums;
+  color: #ffd166; text-shadow: 0 0 24px hsl(var(--h) 100% 60%), 0 4px 0 #0006; }
+.lvup-level small { font-size: .5em; color: #ffe8a8cc; }
+.lvup-level .old { position: absolute; right: 0; animation: lvup-old .5s .7s forwards; }
+.lvup-level .new { animation: lvup-new .55s .75s both cubic-bezier(.2, 1.7, .4, 1); }
+.lvup[data-band="5"] .lvup-level, .lvup[data-band="6"] .lvup-level {
+  background: linear-gradient(100deg, #fff3b0 20%, #ffd166 40%, #fff 50%, #ffb703 60%, #fff3b0 80%) 0 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: lvup-shine 2.6s 1.2s linear infinite; }
+.lvup-title { font-size: 22px; font-weight: 900; animation: lvup-rise .5s .9s both; }
+.lvup-new-title { margin-top: 10px; padding: 6px 16px; border-radius: 99px; background: #ffb703; color: #262a4f; font-size: 14px; font-weight: 900; letter-spacing: .06em;
+  box-shadow: 0 0 0 0 #ffb70388; animation: lvup-stamp .55s 1.5s both cubic-bezier(.3, 1.9, .5, 1), lvup-pulse 1.6s 2.1s infinite; }
+.lvup-cheer { margin-top: 12px; font-size: 15px; color: #e2e8f0; animation: lvup-rise .5s 1.8s both; }
+.lvup-cheer b { color: hsl(var(--h) 100% 80%); }
+.lvup-hint { position: absolute; bottom: max(20px, env(safe-area-inset-bottom)); font-size: 13px; color: #cbd5e1aa; animation: lvup-fade .5s 2.6s backwards; }
+
+@keyframes lvup-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lvup-turn { to { transform: rotate(360deg); } }
+@keyframes lvup-ring { 0% { opacity: .9; transform: scale(.3); } 100% { opacity: 0; transform: scale(5); } }
+@keyframes lvup-twinkle { 0%, 100% { opacity: 0; transform: scale(.5); } 50% { opacity: 1; transform: scale(1.4); } }
+@keyframes lvup-burst { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.3); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1.2) rotate(var(--r)); } }
+@keyframes lvup-spark { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(var(--x), var(--y)); } }
+@keyframes lvup-pop { 0% { transform: scale(0) rotate(-20deg); } 60% { transform: scale(1.3) rotate(8deg); } }
+@keyframes lvup-glow { from { transform: scale(.85); opacity: .7; } to { transform: scale(1.15); opacity: 1; } }
+@keyframes lvup-bob { 50% { transform: translateY(-10px); } }
+@keyframes lvup-rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes lvup-old { to { opacity: 0; transform: translateY(-100%); } }
+@keyframes lvup-new { from { opacity: 0; transform: translateY(100%) scale(.6); } }
+@keyframes lvup-shine { to { background-position: -250% 0; } }
+@keyframes lvup-stamp { from { opacity: 0; transform: scale(2.4) rotate(-10deg); } }
+@keyframes lvup-pulse { 70% { box-shadow: 0 0 0 14px #ffb70300; } 100% { box-shadow: 0 0 0 0 #ffb70300; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lvup, .lvup * { animation: none !important; }
+  .lvup-rays, .lvup-rays.is-back { opacity: 1; }
+  .lvup-level .old, .lvup-burst, .lvup-ring, .lvup-firework, .lvup-star { display: none; }
+}
