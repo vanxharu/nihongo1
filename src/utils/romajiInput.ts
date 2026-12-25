@@ -132,3 +132,64 @@ export function convertRomajiToHiragana(text: string, isFinal = false): string {
   }
   return result;
 }
+
+// Bộ gõ Telex (Unikey, EVKey, bộ gõ tiếng Việt của Windows/macOS) biến phím thành chữ có dấu:
+// "kas" → "ká", "ott" + "o" → "ôtt". Hai hàm dưới đây lấy lại đúng các phím đã bấm để đổi sang kana.
+const TELEX_TONE: Record<string, string> = { '\u0301': 's', '\u0300': 'f', '\u0309': 'r', '\u0303': 'x', '\u0323': 'j' };
+
+/** Chữ có dấu → [chữ gốc, phím dấu Telex]: 'ấ' → ['a', 'as'], 'đ' → ['d', 'd']. Chữ khác giữ nguyên. */
+function telexSplit(ch: string): [string, string] {
+  if (ch === 'đ' || ch === 'Đ') return [ch === 'đ' ? 'd' : 'D', 'd'];
+  const [base, ...marks] = ch.normalize('NFD');
+  if (!marks.length || !/[a-z]/i.test(base)) return [ch, ''];
+  let shape = '', tone = '';
+  for (const m of marks) {
+    if (m === '\u0302') shape = base.toLowerCase();
+    else if (m === '\u0306' || m === '\u031b') shape = 'w';
+    else if (TELEX_TONE[m]) tone = TELEX_TONE[m];
+    else return [ch, ''];
+  }
+  return [base, shape + tone];
+}
+
+/**
+ * Đọc ô nhập liệu như chuỗi phím đã bấm, kể cả khi bộ gõ Telex đang bật.
+ * Gọi mỗi lần ô thay đổi với giá trị thô (không bao giờ ghi kana đè lại vào ô, vì bộ gõ
+ * đếm chữ trong ô để xoá và gõ lại). `at` là thời điểm phím; các thay đổi sát nhau
+ * (bộ gõ xoá rồi gõ lại chữ có dấu) được so với trạng thái trước cả cụm.
+ */
+export function createTelexKeyReader(burstMs = 40) {
+  let raw = '', keys: string[] = [], base = { raw, keys }, last = -Infinity;
+  return (value: string, at: number, caret: number | null = null): string => {
+    if (at - last > burstMs) base = { raw, keys };
+    last = at;
+    raw = value.normalize('NFC');
+    const old = base.raw;
+    let p = 0;
+    while (p < old.length && p < raw.length && old[p] === raw[p]) p++;
+    let s = 0;
+    while (s < old.length - p && s < raw.length - p && old[old.length - 1 - s] === raw[raw.length - 1 - s]) s++;
+    const removed = old.slice(p, old.length - s), added = raw.slice(p, raw.length - s);
+    const r = [...removed].map(telexSplit), a = [...added].map(telexSplit);
+    const rBase = r.map(x => x[0]).join(''), aBase = a.map(x => x[0]).join('');
+    const rewrite = !!removed && aBase.startsWith(rBase);
+    const mid = rewrite
+      // Bộ gõ sửa lại chữ đã có: giữ phím cũ của từng chữ.
+      ? a.map(([b], j) => (j < r.length ? base.keys[p + j] : b))
+      // Chữ mới gõ: 'ư' đứng một mình là phím w, 'ơ' ngay sau 'ư' là bộ gõ tự thêm móc.
+      : a.map(([b, m], j) => {
+          const ch = added[j], prev = added[j - 1] ?? raw[p - 1];
+          if (ch === 'ư' || ch === 'Ư') return ch === 'ư' ? 'w' : 'W';
+          return (ch === 'ơ' || ch === 'Ơ') && (prev === 'ư' || prev === 'Ư') ? b : b + m;
+        });
+    keys = [...base.keys.slice(0, p), ...mid, ...base.keys.slice(old.length - s)];
+    if (rewrite) {
+      // Phím dấu vừa bấm (s, f, aa, w…) thuộc về chỗ con trỏ, tức là sau mọi phím đã gõ trước nó.
+      const before = r.map(x => x[1]).join('');
+      const extra = [...new Set(a.map(x => x[1]).join(''))].filter(k => !before.includes(k)).join('');
+      const i = Math.min(Math.max((caret ?? p + added.length) - 1, 0), keys.length - 1);
+      if (extra) keys[i] += extra;
+    }
+    return keys.join('');
+  };
+}
