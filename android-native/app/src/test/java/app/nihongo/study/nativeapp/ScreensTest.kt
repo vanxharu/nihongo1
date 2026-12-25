@@ -46,6 +46,15 @@ class ScreensTest {
     @Test fun streakIgnite() = streakAt(12, 1150)
     @Test fun streakDone() = streakAt(12, 3400)
     @Test fun streakMilestone() = streakAt(30, 3600)
+    private fun lessonAt(d: Reward.LessonDone) = paparazzi.snapshot { PokoTheme { LessonScreen(d, 3600) {} } }
+    @Test fun lessonDone() = lessonAt(Reward.LessonDone("Sec 1: 時間 (Thời gian) · Phần 1: 私たちの毎日", 34, 28, 6, 11, 272, 50))
+    @Test fun lessonPerfect() = lessonAt(Reward.LessonDone("Ôn tập SRS", 12, 12, 0, 12, 65, 0))
+    @Test fun lessonRunCountsFirstTries() {
+        val run = LessonRun(0)
+        listOf(0 to true, 1 to true, 2 to false, 2 to true, 3 to true).forEach { (card, ok) -> run.answer(card, ok) }
+        run.leave(5_000); run.leave(3_600_000)
+        org.junit.Assert.assertEquals(Reward.LessonDone("a", 4, 3, 1, 2, 65, 0), run.done("a", 4, 0))
+    }
     @Test fun homeBlocks() {
         val h = json("data/home.json") as JsonObject
         val post = Json.parseToJsonElement("""{"id":"a","title":"Ra mắt app Android mới","body":"Chào cả nhà!\n\n- **Nhanh hơn** gấp đôi\n- Học offline\n\nTải tại https://nihongojlpt.vercel.app","kicker":"TÍNH NĂNG MỚI","tone":"red","pinned":true,"createdAt":0,"reactions":{"like":12,"love":3},"myReaction":"love","commentCount":2,"linkUrl":"/tango","linkLabel":"Học ngay"}""").jsonObject

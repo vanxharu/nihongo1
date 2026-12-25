@@ -32,6 +32,12 @@
 .streak-week [data-done=true] span { background: #e5383b; }
 .streak-week [data-today=true] b { color: #e5383b; }
 .streak-week [data-today=true] span { transform: scale(1.12); animation: streak-dot .5s 1.9s both cubic-bezier(.3, 1.9, .5, 1); }
+.lesson-name { margin-top: 2px; max-width: 100%; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.lesson-sub { font-size: 14px; font-weight: 700; }
+.lesson-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; width: 100%; max-width: 330px; margin-top: 16px; animation: streak-rise .4s 1.45s both; }
+.lesson-stats div { display: flex; flex-direction: column-reverse; padding: 10px 8px; border-radius: 16px; background: #fff; }
+.lesson-stats dt { font-size: 12px; font-weight: 700; }
+.lesson-stats dd { font-size: 22px; line-height: 1.2; font-weight: 900; color: #e5383b; font-variant-numeric: tabular-nums; }
 .streak-note { margin-top: 14px; font-size: 14px; animation: streak-rise .4s 2.2s both; }
 .streak-continue { position: relative; width: 100%; max-width: 380px; padding: 15px; border-radius: 16px; background: #262a4f; color: #fff; font-weight: 900; font-size: 16px; letter-spacing: .04em; box-shadow: 0 4px #14172f; cursor: pointer; animation: streak-rise .4s 2.5s both; }
 .streak-continue:active { transform: translateY(3px); box-shadow: 0 1px #14172f; }
