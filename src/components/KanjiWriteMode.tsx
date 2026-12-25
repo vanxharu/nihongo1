@@ -11,7 +11,7 @@ const parseWords = (item: VocabularyItem): W[] => {
 };
 
 /** Viết chữ Hán: hiện từ bằng hiragana + nghĩa, người học gõ lại bằng chữ Hán (kiểu 書きましょう). */
-export default function KanjiWriteMode({ item, onNext }: { item: VocabularyItem; onNext: () => void }) {
+export default function KanjiWriteMode({ item, tools, onNext }: { item: VocabularyItem; tools?: React.ReactNode; onNext: () => void }) {
   const words = useMemo(() => parseWords(item), [item]);
   const [i, setI] = useState(0);
   const [text, setText] = useState('');
@@ -26,6 +26,7 @@ export default function KanjiWriteMode({ item, onNext }: { item: VocabularyItem;
         <span className="text-xs text-slate-500 font-mono font-bold uppercase tracking-wide">Viết chữ Hán ({i + 1}/{words.length}):</span>
         <h3 lang="ja" className="text-3xl font-extrabold text-slate-900 dark:text-white">{w.reading}</h3>
         <p className="text-sm text-slate-500">{w.meaning}</p>
+        {tools}
       </div>
       <input
         value={text} lang="ja" aria-label="Chữ Hán" placeholder="Gõ chữ Hán…" readOnly={res === 'ok'} autoFocus

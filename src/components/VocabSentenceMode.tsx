@@ -21,7 +21,7 @@ export function findBlank(sentence: string, item: Pick<VocabularyItem, 'kanji' |
 }
 
 /** Luyện câu: điền từ đang học vào chỗ trống của câu ví dụ (gõ romaji tự đổi sang kana); nếu không tách được thì gõ cả câu. */
-export default function VocabSentenceMode({ item, onNext }: { item: VocabularyItem; onNext: () => void }) {
+export default function VocabSentenceMode({ item, tools, onNext }: { item: VocabularyItem; tools?: React.ReactNode; onNext: () => void }) {
   const [text, setText] = useState('');
   const [res, setRes] = useState<'ok' | 'bad' | 'shown' | null>(null);
   const composing = useRef(false);
@@ -37,6 +37,7 @@ export default function VocabSentenceMode({ item, onNext }: { item: VocabularyIt
     return (
       <div className="w-full max-w-lg mx-auto text-center space-y-3">
         <p className="text-sm text-slate-500">Từ này chưa có câu ví dụ.</p>
+        {tools}
         <button onClick={onNext} className="px-5 py-2 rounded-xl bg-slate-900 text-white text-sm font-bold">Từ tiếp</button>
       </div>
     );
@@ -71,6 +72,7 @@ export default function VocabSentenceMode({ item, onNext }: { item: VocabularyIt
       <div className="text-center space-y-1">
         <span className="text-xs text-slate-500 font-mono font-bold uppercase tracking-wide">{blank ? 'Điền từ vào chỗ trống:' : 'Viết câu tiếng Nhật:'}</span>
         <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">{item.exampleTranslation}</h3>
+        {tools}
       </div>
 
       {blank ? (

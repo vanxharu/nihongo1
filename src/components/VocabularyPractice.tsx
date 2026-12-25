@@ -54,7 +54,7 @@ import {
   Lightbulb,
   FastForward,
   RotateCcw
-, PenLine } from 'lucide-react';
+, PenLine, ListChecks, Keyboard, FileText } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { VocabularyItem, UserProfile, LearningPosition, JLPTLevel } from '../types';
 import { getStoredWords, getStoredNotebooks, addWordToNotebook, deleteWordFromNotebook } from '../utils/notebookStorage';
@@ -581,6 +581,22 @@ const URL_VOCAB_MODE = () => {
 const quizMeaning = (m: string) => (m || '').replace(/\s*·\s*thể từ điển:.*$/u, '').trim();
 /** The core sense of a meaning ("đi / đến / ở"), to keep two words with the same sense out of one question. */
 const meaningCore = (m: string) => quizMeaning(m).split(/[(（]/)[0].trim().toLowerCase();
+
+const VOCAB_MODES = [
+  { id: 'flashcard', label: 'Lật thẻ', Icon: BookOpen },
+  { id: 'quiz', label: 'Trắc nghiệm', Icon: ListChecks },
+  { id: 'cram', label: 'Luyện gõ', Icon: Keyboard },
+  { id: 'conjugate', label: 'Chia từ', Icon: Shuffle },
+  { id: 'sentence', label: 'Điền từ', Icon: PenLine },
+  { id: 'dokkai', label: 'Đọc hiểu', Icon: FileText },
+  { id: 'shadowing', label: 'Ghép câu', Icon: Music },
+] as const;
+
+// Ref của nút đang chọn: chạy khi mở trang hoặc đổi chế độ, đưa nút vào giữa hàng vuốt ngang.
+const centerModeTab = (el: HTMLButtonElement | null) => {
+  const row = el?.parentElement;
+  if (el && row) row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2 });
+};
 
 export default function VocabularyPractice({ userProfile, updateProfile, onEarnXp, initialLevel, kanjiMode, myMode, keigoMode, onItemChange }: VocabularyPracticeProps) {
   // Mục tiêu "Công sở": tab Từ vựng mở bộ từ công sở thay cho bộ từ JLPT (link theo cấp /jlpt/:level vẫn mở JLPT).
@@ -2839,6 +2855,25 @@ if (loading) {
     );
   }
 
+  const hasOwnToolbar = selectedMode === 'flashcard' || selectedMode === 'quiz' || selectedMode === 'dokkai';
+  const [lessonTitle, lessonPart] = currentLesson.name.split(' · ');
+  // Nút của từ đang học (nghe, AI, lưu): đặt ngay dưới từ trong từng chế độ.
+  const wordTools = currentItem && (
+    <div className="flex items-center justify-center gap-2.5" role="group" aria-label="Công cụ của từ">
+      <button
+        type="button"
+        onClick={() => flashcardView === 'example' ? handleSpeak(currentItem.exampleSentence, true) : handleSpeak(currentItem.kanji || currentItem.hiragana)}
+        className={`w-9 h-9 bg-[#1a1f33]/90 border border-[#343d5f] rounded-xl flex items-center justify-center hover:bg-[#2b3353] text-slate-300 hover:text-white cursor-pointer transition-colors shrink-0${speakCls}`}
+        title={flashcardView === 'example' ? 'Phát âm câu ví dụ' : 'Phát âm từ vựng'}
+        aria-label={flashcardView === 'example' ? 'Phát âm câu ví dụ' : 'Phát âm từ vựng'}
+      >
+        <Volume2 className="w-4 h-4" />
+      </button>
+      <AiAnalyzeButton kind="vocab" text={currentItem.kanji || currentItem.hiragana} context={`${currentItem.hiragana} — ${currentItem.meaning}`} />
+      <HeartLike size={36} className="shrink-0 text-slate-300" pressed={myMode || !!isStarred[currentItem.id]} onToggle={() => toggleStar(currentItem.id, currentItem)} label={isStarred[currentItem.id] ? 'Bỏ lưu' : 'Lưu từ vựng'} />
+    </div>
+  );
+
   return (
     <div className={`vocabulary-practice vp-layout${isExpanded ? ' vp-expanded' : ''} w-full max-w-5xl mx-auto px-2 sm:px-4 pt-1 sm:pt-2 pb-6 space-y-2.5 sm:space-y-3.5 select-none flex flex-col items-center`}>
       <div className="vp-study w-full space-y-2.5 sm:space-y-3 animate-fade-in flex flex-col items-center">
@@ -2848,131 +2883,17 @@ if (loading) {
         <div className="w-full">
           {/* Main Study Card Stage */}
           <div onClick={e => (e.target as HTMLElement).closest('button')?.blur()} /* keep Space/shortcuts on the card, not on the last-clicked button */ data-vocab-mode={selectedMode} className={`vocab-fixed-stage relative flex flex-col justify-between transition-all duration-300 w-full ${(selectedMode === 'flashcard' || selectedMode === 'quiz' || selectedMode === 'dokkai') ? 'vocab-flashcard-stage text-white' : 'bg-[#242b45] text-white border border-[#343d5f] shadow-2xl shadow-slate-950/40 rounded-2xl sm:rounded-3xl p-3 sm:p-5 md:p-6 overflow-hidden min-h-[220px] sm:min-h-[280px] md:min-h-[340px]'}`}>
-        {/* Top Header Inside Card Frame: Integrated Lesson Navigator & Study Controls */}
-        <div className={`${(selectedMode === 'flashcard' || selectedMode === 'quiz' || selectedMode === 'dokkai') ? 'vocab-flashcard-lesson-nav' : 'vocab-study-toolbar'} flex flex-row items-center justify-between gap-1 sm:gap-2 mb-2.5 sm:mb-3.5 pb-2 sm:pb-2.5 border-b border-[#343d5f]/80 relative z-10 w-full flex-nowrap`}>
-          {/* Left Controls */}
-          <div className={`${(selectedMode === 'flashcard' || selectedMode === 'quiz' || selectedMode === 'dokkai') ? 'hidden' : 'flex'} items-center gap-1 sm:gap-1.5 shrink-0`}>
-            {selectedMode === 'dokkai' ? (
-              <button 
-                onClick={() => currentItem && handleSpeak(currentItem.exampleSentence)}
-                className="flex items-center gap-1 text-slate-300 hover:text-white text-xs font-bold bg-[#1a1f33]/90 hover:bg-[#2b3353] border border-[#343d5f] px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl transition-all cursor-pointer shadow-2xs"
-                title="Phát âm câu mẫu"
-              >
-                <Volume2 className="w-3.5 h-3.5 text-indigo-400" />
-                <span className="hidden xs:inline">Nghe câu</span>
-              </button>
-            ) : (
-              <button 
-                onClick={() => {
-                  if (!currentItem) return;
-                  if (flashcardView === 'example') {
-                    handleSpeak(currentItem.exampleSentence, true);
-                  } else {
-                    handleSpeak(currentItem.kanji || currentItem.hiragana);
-                  }
-                }}
-                className={`w-7 h-7 sm:w-8 sm:h-8 bg-[#1a1f33]/90 border border-[#343d5f] rounded-lg sm:rounded-xl flex items-center justify-center hover:bg-[#2b3353] text-slate-300 hover:text-white cursor-pointer transition-colors shadow-2xs shrink-0${speakCls}`}
-                title={flashcardView === 'example' ? 'Phát âm câu ví dụ' : 'Phát âm từ vựng'}
-              >
-                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </button>
-            )}
-            {currentItem && <AiAnalyzeButton kind="vocab" text={currentItem.kanji || currentItem.hiragana} context={`${currentItem.hiragana} — ${currentItem.meaning}`} />}
-            <span className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-xs text-slate-300 font-mono font-bold bg-[#1a1f33]/90 px-1.5 py-1 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl border border-[#343d5f] shadow-2xs shrink-0 whitespace-nowrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              <span>
-                <span className="hidden sm:inline">Từ </span>{currentIndex + 1}/{lessonItems.length}
-                <span className="hidden md:inline">{currentItem?.originalNumber ? ` (No. ${currentItem.originalNumber})` : ''}</span>
-              </span>
-            </span>
-          </div>
-
-          {/* Center: Integrated Lesson Navigator (< Bài 1 ... >) */}
-          <div className="flex items-center justify-center gap-0.5 sm:gap-1.5 flex-1 min-w-0 max-w-sm mx-1">
-            <button 
-              disabled={currentLessonIndex <= 0 || isSrsReviewActive}
-              onClick={() => { 
-                if (currentLessonIndex > 0) {
-                  setCurrentLessonIndex(c => c - 1); 
-                  setCurrentIndex(0); 
-                }
-              }}
-              className="p-1 sm:p-1.5 rounded-lg sm:rounded-xl bg-[#1a1f33]/90 hover:bg-[#2b3353] text-slate-300 hover:text-white disabled:opacity-30 transition-all shrink-0 active:scale-95 cursor-pointer border border-[#343d5f]"
-              title="Bài trước"
-            >
-              <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
-
-            {isSrsReviewActive ? (
-              <div className="flex items-center justify-center gap-1 bg-rose-950/80 border border-rose-500/50 rounded-lg sm:rounded-xl px-2 sm:px-3 h-7 sm:h-8 transition-all flex-1 min-w-0">
-                <span className="text-rose-300 text-[10px] sm:text-xs font-extrabold truncate">{hardSession ? `💪 Từ khó (${lessonItems.length})` : `🚨 SRS (${srsDueItems.length})`}</span>
-                <button
-                  onClick={() => setIsSrsReviewActive(false)}
-                  className="text-[9px] text-white bg-rose-600 hover:bg-rose-500 px-1 py-0.5 rounded font-bold transition-all cursor-pointer shrink-0"
-                >
-                  Dừng
-                </button>
+        {/* Đầu thẻ học: tiến độ + cài đặt. Lật thẻ / Trắc nghiệm / Đọc hiểu có thanh riêng bên trong; Chia từ có tiến độ riêng. */}
+        {!hasOwnToolbar && (
+          <div className="vocab-study-toolbar flex items-center gap-2 mb-2.5 sm:mb-3.5 relative z-10 w-full">
+            {selectedMode === 'conjugate' ? <span className="flex-1" /> : (
+              <div className="flex flex-1 items-center gap-2.5 min-w-0">
+                <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--ui-line)' }} aria-hidden="true">
+                  <div className="h-full rounded-full transition-[width]" style={{ width: `${((currentIndex + 1) / Math.max(lessonItems.length, 1)) * 100}%`, background: 'var(--ui-primary)' }} />
+                </div>
+                <span className="text-xs font-bold tabular-nums whitespace-nowrap text-slate-200">{currentIndex + 1}/{lessonItems.length}</span>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setIsQuickLessonSelectorOpen(true)}
-                className="flex-1 min-w-0 h-7 sm:h-8 inline-flex items-center justify-between bg-[#1a1f33]/90 hover:bg-[#252c48] active:bg-[#2b3353] border border-[#343d5f] hover:border-sky-500/60 rounded-lg sm:rounded-xl px-1.5 sm:px-2.5 transition-all shadow-inner cursor-pointer group"
-                title="Bấm để chọn bài nhanh"
-              >
-                <span className="font-extrabold text-white text-[10px] sm:text-xs md:text-sm tracking-tight truncate flex-1 text-center">
-                  {currentLesson.name}
-                </span>
-                <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 group-hover:text-sky-300 transition-transform shrink-0 ml-0.5" />
-              </button>
             )}
-
-            <button 
-              disabled={currentLessonIndex >= lessons.length - 1 || isSrsReviewActive}
-              onClick={() => { setCurrentLessonIndex(c => c + 1); setCurrentIndex(0); }}
-              className="p-1 sm:p-1.5 rounded-lg sm:rounded-xl bg-[#1a1f33]/90 hover:bg-[#2b3353] text-slate-300 hover:text-white disabled:opacity-30 transition-all shrink-0 active:scale-95 cursor-pointer border border-[#343d5f]"
-              title="Bài tiếp theo"
-            >
-              <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
-          </div>
-
-          {/* Right Controls */}
-          <div className={`fc-toolbar ${(selectedMode === 'flashcard' || selectedMode === 'quiz' || selectedMode === 'dokkai') ? 'hidden' : 'flex'} items-center gap-1 sm:gap-1.5 shrink-0`}>
-            {selectedMode === 'dokkai' && (
-              <>
-                <button
-                  onClick={() => {
-                    toggleSetting('autoAdvance', !autoAdvance);
-                  }}
-                  className={`flex items-center gap-1 px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg sm:rounded-xl border text-[10px] sm:text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
-                    autoAdvance 
-                      ? 'bg-emerald-950/70 border-emerald-500 text-emerald-300 font-bold shadow-3xs' 
-                      : 'bg-[#1a1f33]/80 border-[#343d5f] text-slate-400 hover:text-white'
-                  }`}
-                  title={autoAdvance ? 'Tự chuyển câu: ĐANG BẬT' : 'Tự chuyển câu: ĐANG TẮT'}
-                >
-                  <FastForward className={`w-3 h-3 ${autoAdvance ? 'text-emerald-400' : 'text-slate-400'}`} />
-                  <span className="hidden xs:inline">{autoAdvance ? 'Bật' : 'Tắt'}</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    toggleSetting('showExampleFurigana', !showExampleFurigana);
-                  }}
-                  className={`flex items-center gap-1 px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-lg sm:rounded-xl border text-[10px] sm:text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
-                    showExampleFurigana 
-                      ? 'bg-amber-950/60 border-amber-500 text-amber-300 font-bold' 
-                      : 'bg-[#1a1f33]/80 border-[#343d5f] text-slate-400 hover:text-white'
-                  }`}
-                  title="Bật/Tắt Furigana Ví dụ"
-                >
-                  <span>Furigana</span>
-                </button>
-              </>
-            )}
-
-            <HeartLike size={34} className="shrink-0 text-slate-300" pressed={myMode || !!isStarred[currentItem?.id || '']} onToggle={() => currentItem && toggleStar(currentItem.id, currentItem)} label={isStarred[currentItem?.id || ''] ? 'Bỏ lưu' : 'Lưu từ vựng'} />
             <button
               onClick={() => setShowOptions(prev => !prev)}
               className={`p-1 sm:p-1.5 rounded-lg sm:rounded-xl border transition-all cursor-pointer shrink-0 ${
@@ -2996,7 +2917,7 @@ if (loading) {
               )}
             </button>
           </div>
-        </div>
+        )}
 
         {/* Universal Expandable Options Deck */}
         <AnimatePresence>
@@ -3586,8 +3507,8 @@ if (loading) {
 
           {selectedMode === 'conjugate' && <VocabConjugateMode items={lessonItems} />}
 
-          {selectedMode === 'sentence' && currentItem && <VocabSentenceMode item={currentItem} onNext={handleNext} />}
-          {selectedMode === 'write' && currentItem && <KanjiWriteMode item={currentItem} onNext={handleNext} />}
+          {selectedMode === 'sentence' && currentItem && <VocabSentenceMode item={currentItem} tools={wordTools} onNext={handleNext} />}
+          {selectedMode === 'write' && currentItem && <KanjiWriteMode item={currentItem} tools={wordTools} onNext={handleNext} />}
 
           {selectedMode === 'cram' && currentItem && (
             <div className="vocab-cram-exercise w-full max-w-lg mx-auto space-y-5 relative">
@@ -3606,6 +3527,7 @@ if (loading) {
                 <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight font-display">
                   {currentItem.meaning}
                 </h3>
+                {wordTools}
                 
                 {/* Unified Interactive Character Slots */}
                 <div 
@@ -3816,6 +3738,7 @@ if (loading) {
               <div className="text-center space-y-1.5">
                 <span className="text-xs text-slate-600 font-mono font-bold uppercase block">Nghe đuổi & Sắp xếp câu ghép chuẩn xác</span>
                 <p className="text-xs text-slate-400">Hãy nghe phát âm rồi ráp mảnh ghép thành câu văn mẫu Nhật Bản hoàn chỉnh</p>
+                {wordTools}
               </div>
 
               {/* Audio player simulator wave */}
@@ -3949,7 +3872,56 @@ if (loading) {
       </div>
 
       {/* Responsive Cohesive Mode Selectors Bar */}
-      <div className="vp-modes w-full max-w-[780px] space-y-1.5 -mt-2">
+      <div className="vp-modes w-full max-w-[780px] space-y-2 -mt-2">
+        <div className="flex items-center gap-2 w-full px-3 sm:px-0 sm:max-w-lg">
+            <button 
+              disabled={currentLessonIndex <= 0 || isSrsReviewActive}
+              onClick={() => { 
+                if (currentLessonIndex > 0) {
+                  setCurrentLessonIndex(c => c - 1); 
+                  setCurrentIndex(0); 
+                }
+              }}
+              className="w-11 h-11 flex items-center justify-center rounded-xl bg-[#1a1f33]/90 hover:bg-[#2b3353] text-slate-300 hover:text-white disabled:opacity-30 transition-all shrink-0 active:scale-95 cursor-pointer border border-[#343d5f]"
+              title="Bài trước" aria-label="Bài trước"
+            >
+              <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </button>
+
+            {isSrsReviewActive ? (
+              <div className="flex items-center justify-center gap-1 bg-rose-950/80 border border-rose-500/50 rounded-lg sm:rounded-xl px-2 sm:px-3 h-11 transition-all flex-1 min-w-0">
+                <span className="text-rose-300 text-[10px] sm:text-xs font-extrabold truncate">{hardSession ? `💪 Từ khó (${lessonItems.length})` : `🚨 SRS (${srsDueItems.length})`}</span>
+                <button
+                  onClick={() => setIsSrsReviewActive(false)}
+                  className="text-[9px] text-white bg-rose-600 hover:bg-rose-500 px-1 py-0.5 rounded font-bold transition-all cursor-pointer shrink-0"
+                >
+                  Dừng
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsQuickLessonSelectorOpen(true)}
+                className="flex-1 min-w-0 h-11 inline-flex items-center justify-between bg-[#1a1f33]/90 hover:bg-[#252c48] active:bg-[#2b3353] border border-[#343d5f] hover:border-sky-500/60 rounded-xl px-3 transition-all shadow-inner cursor-pointer group"
+                title="Bấm để chọn bài nhanh"
+              >
+                <span className="flex-1 min-w-0 text-left leading-tight">
+                  {lessonPart && <span className="block truncate text-[11px] font-medium text-slate-400">{lessonPart}</span>}
+                  <span className="block truncate text-sm font-extrabold text-white">{lessonTitle}</span>
+                </span>
+                <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-sky-300 transition-transform shrink-0 ml-0.5" />
+              </button>
+            )}
+
+            <button 
+              disabled={currentLessonIndex >= lessons.length - 1 || isSrsReviewActive}
+              onClick={() => { setCurrentLessonIndex(c => c + 1); setCurrentIndex(0); }}
+              className="w-11 h-11 flex items-center justify-center rounded-xl bg-[#1a1f33]/90 hover:bg-[#2b3353] text-slate-300 hover:text-white disabled:opacity-30 transition-all shrink-0 active:scale-95 cursor-pointer border border-[#343d5f]"
+              title="Bài tiếp theo" aria-label="Bài tiếp theo"
+            >
+              <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </button>
+        </div>
         {kanjiMode ? (() => {
           // Kanji: 8 chế độ gom thành 5 nhóm; nhóm có 2 chế độ thì hiện thêm hàng nút nhỏ để chọn.
           const GROUPS: { label: string; Icon: any; modes: { id: any; label: string }[] }[] = [
@@ -3984,112 +3956,13 @@ if (loading) {
             </div>
           );
         })() : (
-        <div className="vocab-mode-tabs grid grid-cols-7 gap-0.5 p-0.5 bg-[#151a2e] rounded-xl sm:rounded-2xl border border-[#2b3353] shadow-inner">
-          <button 
-            type="button"
-            onClick={() => handleSwitchMode('flashcard')} 
-            className={`py-1.5 px-0.5 rounded-lg sm:rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 transition-all text-[10.5px] sm:text-xs font-bold cursor-pointer ${
-              selectedMode === 'flashcard' 
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30 ring-1 ring-blue-400/50' 
-                : 'text-slate-400 hover:text-slate-200 hover:bg-[#1f2642]'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Lật thẻ</span>
-          </button>
-
-          <button 
-            type="button"
-            onClick={() => handleSwitchMode('quiz')} 
-            className={`py-1.5 px-0.5 rounded-lg sm:rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 transition-all text-[10.5px] sm:text-xs font-bold cursor-pointer ${
-              selectedMode === 'quiz' 
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 ring-1 ring-emerald-400/50' 
-                : 'text-slate-400 hover:text-slate-200 hover:bg-[#1f2642]'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Trắc nghiệm</span>
-          </button>
-
-          <button 
-            type="button"
-            onClick={() => handleSwitchMode('cram')} 
-            className={`py-1.5 px-0.5 rounded-lg sm:rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 transition-all text-[10.5px] sm:text-xs font-bold cursor-pointer ${
-              selectedMode === 'cram' 
-                ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30 ring-1 ring-amber-400/50' 
-                : 'text-slate-400 hover:text-slate-200 hover:bg-[#1f2642]'
-            }`}
-          >
-            <TrendingUp className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Luyện gõ</span>
-          </button>
-
-          <button 
-            type="button"
-            onClick={() => handleSwitchMode('conjugate')}
-            className={`py-1.5 px-0.5 rounded-lg sm:rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 transition-all text-[10.5px] sm:text-xs font-bold cursor-pointer ${
-              selectedMode === 'conjugate' 
-                ? 'bg-violet-600 text-white shadow-md ring-1 ring-violet-400/50' 
-                : 'text-slate-400 hover:text-slate-200 hover:bg-[#1f2642]'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Chia từ</span>
-          </button>
-
-          <button 
-            type="button"
-            onClick={() => handleSwitchMode('sentence')} 
-            className={`py-1.5 px-0.5 rounded-lg sm:rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 transition-all text-[10.5px] sm:text-xs font-bold cursor-pointer ${
-              selectedMode === 'sentence' 
-                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30 ring-1 ring-teal-400/50' 
-                : 'text-slate-400 hover:text-slate-200 hover:bg-[#1f2642]'
-            }`}
-          >
-            <PenLine className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Điền từ</span>
-          </button>
-
-          {kanjiMode && (
-            <button
-              type="button"
-              onClick={() => handleSwitchMode('write')}
-              className={`py-1.5 px-0.5 rounded-lg sm:rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 transition-all text-[10.5px] sm:text-xs font-bold cursor-pointer ${
-                selectedMode === 'write'
-                  ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30 ring-1 ring-amber-400/50'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-[#1f2642]'
-              }`}
-            >
-              <PenLine className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Viết Hán</span>
+        <div className="vocab-mode-tabs flex gap-2 overflow-x-auto" role="group" aria-label="Cách học">
+          {VOCAB_MODES.map(({ id, label, Icon }) => (
+            <button key={id} ref={selectedMode === id ? centerModeTab : undefined} type="button" onClick={() => handleSwitchMode(id)} aria-pressed={selectedMode === id}
+              className={`shrink-0 h-11 px-3.5 rounded-full border flex items-center gap-1.5 text-[13px] font-bold whitespace-nowrap transition-colors cursor-pointer ${selectedMode === id ? 'text-white' : 'bg-[#151a2e] border-[#2b3353] text-slate-400 hover:text-slate-200 hover:bg-[#1f2642]'}`}>
+              <Icon className="w-4 h-4 shrink-0" />{label}
             </button>
-          )}
-
-          <button 
-            type="button"
-            onClick={() => handleSwitchMode('dokkai')} 
-            className={`py-1.5 px-0.5 rounded-lg sm:rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 transition-all text-[10.5px] sm:text-xs font-bold cursor-pointer ${
-              selectedMode === 'dokkai' 
-                ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30 ring-1 ring-purple-400/50' 
-                : 'text-slate-400 hover:text-slate-200 hover:bg-[#1f2642]'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Đọc hiểu</span>
-          </button>
-
-          <button 
-            type="button"
-            onClick={() => handleSwitchMode('shadowing')} 
-            className={`py-1.5 px-0.5 rounded-lg sm:rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 transition-all text-[10.5px] sm:text-xs font-bold cursor-pointer ${
-              selectedMode === 'shadowing' 
-                ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30 ring-1 ring-rose-400/50' 
-                : 'text-slate-400 hover:text-slate-200 hover:bg-[#1f2642]'
-            }`}
-          >
-            <Music className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Ghép câu</span>
-          </button>
+          ))}
         </div>
         )}
       </div>
