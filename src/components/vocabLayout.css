@@ -3,12 +3,18 @@
 .vp-layout>.vp-study{display:contents}
 .vp-layout .vp-modes{order:-1;margin:0 0 10px!important;max-width:780px}
 .vp-layout>.vp-study>*{margin-top:0!important}
+/* 7 chế độ trên một hàng vuốt ngang; mép phải mờ dần để biết còn nút phía sau. */
+.vocab-mode-tabs{position:relative;padding:2px 24px 2px 2px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+.vocab-mode-tabs::-webkit-scrollbar{display:none}
+#app-root-container .vocab-mode-tabs>[aria-pressed=true]{background:var(--ui-tint)!important;border-color:var(--ui-primary)!important;color:var(--ui-ink)!important}
+#app-root-container .vocab-mode-tabs>[aria-pressed=true]>svg{color:var(--ui-primary)}
+@media(max-width:639px){.vocab-mode-tabs{padding-left:12px}}
 @media(min-width:1024px){
   .vp-layout:not(.vp-expanded){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"modes modes" "card list";column-gap:24px;align-items:start;max-width:1400px!important}
   .vp-layout:not(.vp-expanded)>*{margin-top:0!important}
   .vp-layout:not(.vp-expanded) .vp-modes{grid-area:modes;max-width:none}
   .vp-layout:not(.vp-expanded) .vp-card{grid-area:card;position:sticky;top:12px;max-width:none}
-  .vp-layout:not(.vp-expanded)>.vp-list{grid-area:list;width:100%;max-height:calc(100dvh - 140px);overflow-y:auto;padding-right:6px}
+  .vp-layout:not(.vp-expanded)>.vp-list{grid-area:list;width:100%;max-height:calc(100dvh - 192px);overflow-y:auto;padding-right:6px}
   /* Cột phải hẹp hơn: thẻ thuật ngữ xếp dọc như trên điện thoại để chữ dài không bị cắt. */
   .vp-layout:not(.vp-expanded)>.vp-list .md\:flex-row{flex-direction:column}
   .vp-layout:not(.vp-expanded)>.vp-list .md\:w-\[40\%\]{width:100%;border-right-width:0}

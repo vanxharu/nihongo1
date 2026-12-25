@@ -46,10 +46,6 @@
  #app-main-view :where(.overflow-x-auto){max-width:100%;overscroll-behavior-x:contain}
 }
 @media(max-width:639px){
- .vocab-study-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .vocab-study-toolbar>div:nth-child(2){grid-column:1/-1;grid-row:2;max-width:none;margin:0;width:100%}
- .vocab-study-toolbar>div:nth-child(2) button>span:first-child{font-size:.875rem}
- .vocab-study-toolbar>div:last-child{grid-column:2;grid-row:1;justify-content:flex-end;justify-self:end;flex-wrap:wrap;max-width:100%}
  #app-root-container:has(.responsive-flashcard,.classroom-panel,.exam-question-surface,.karaoke-stage) .pwa-install-banner{display:none}
  .pwa-install-banner{padding:10px;left:12px;right:12px}
  .pwa-install-banner>div:first-child>div>div:first-child{display:none}
@@ -91,7 +87,6 @@
  #app-root-container .brand-theme-toggle{width:44px;height:44px}
  #sidebar-nav a{min-height:44px}
  #app-root-container .chat-msg-actions button{min-height:28px!important;min-width:0!important}
- #app-root-container .fc-toolbar button{min-height:32px!important;min-width:0!important}
  #app-root-container .vocab-toast-speak{min-height:0!important;min-width:0!important}
 }
 @media(min-width:640px){#app-main-view{padding:1.25rem 1.25rem var(--app-bottom-space)!important}}
@@ -104,7 +99,6 @@
 
 /* Vocabulary flashcard: compact on phones */
 @media(max-width:639px){
- #app-root-container .vocab-study-toolbar{gap:6px;margin-bottom:8px;padding-bottom:8px}
  #app-root-container .vocab-study-toolbar button,
  #app-root-container .vocab-study-toolbar button:has(>svg:only-child){min-height:36px;min-width:36px}
  #app-root-container .vocab-study-toolbar button:has(>svg:only-child){padding:6px}
@@ -117,7 +111,6 @@
 .vocab-quiz-choices button{min-height:48px}
 .vocab-quiz-footer kbd{font-size:9px;padding:1px 4px;background:var(--ui-soft);border-radius:3px}
 @media(max-width:639px){.vocab-quiz-block>div:first-child{flex-wrap:wrap;gap:8px}.vocab-quiz-choices button{padding:12px 8px}.vocab-quiz-footer{justify-content:center}.vocab-quiz-footer>div{flex-basis:100%}}
-.vocab-flashcard-lesson-nav>div:nth-child(2){margin-inline:auto;max-width:360px;width:100%}
 #app-root-container .vocab-flashcard-block{background:var(--ui-surface)!important;border-color:var(--ui-line)!important;color:var(--ui-ink);box-shadow:var(--ui-shadow)}
 #app-root-container .vocab-reference-flip{min-height:304px;height:auto!important;justify-content:center;padding:44px 48px;background:var(--ui-surface)!important}
 #app-root-container .vocab-reference-flip>.vocab-flashcard-content{min-height:0;height:auto;overflow:visible;padding:0}
@@ -213,7 +206,6 @@
  height:auto;min-height:0;max-height:none;
  overflow:visible;justify-content:flex-start;transition:none;
 }
-#app-root-container .vocab-fixed-stage>.vocab-flashcard-lesson-nav,
 #app-root-container .vocab-fixed-stage>.vocab-study-toolbar{flex-shrink:0}
 #app-root-container .vocab-fixed-stage .vocab-flashcard-block{flex-shrink:0}
 #app-root-container .vocab-fixed-stage .vocab-reference-flip{
@@ -240,7 +232,6 @@
  #app-main-view:has(.vocabulary-practice){padding-inline:0!important}
  #app-main-view .vocabulary-practice{padding-inline:0}
  #app-main-view .vocabulary-practice>:not(:first-child){padding-inline:12px}
- .vocab-mode-tabs>button>span{max-width:100%;white-space:normal;text-overflow:clip;overflow:visible;line-height:1.1;text-align:center;font-size:10px}
  #app-root-container .vocab-fixed-stage :is(.vocab-flashcard-block,.vocab-quiz-block){border-inline:0;border-radius:0;box-shadow:none}
  #app-root-container .vocab-fixed-stage .vocab-reference-flip{min-height:clamp(280px,45dvh,380px);padding:24px 40px}
  #app-root-container .vocab-fixed-stage .vocab-quiz-block{min-height:0;padding:16px}
@@ -252,8 +243,6 @@
 .shiba-feedback-bubble{max-width:min(420px,calc(100vw - 24px));white-space:normal!important;line-height:1.5}
 .feedback-xp .shiba-feedback-bubble{border-color:var(--ui-accent)!important;color:var(--ui-accent)!important;background:var(--ui-surface)!important}
 .feedback-xp .shiba-feedback-bubble [role=status]{font-weight:750}
-/* Thanh chọn bài sát mép trên khung, thanh chế độ sát mép dưới khung */
-#app-root-container .vocab-fixed-stage>.vocab-flashcard-lesson-nav{margin-bottom:-6px;padding-bottom:4px}
 
 /* UI fix #7: vùng bấm >=44px trên cảm ứng, mở rộng bằng vùng ẩn nên không đổi bố cục */
 @media (pointer:coarse){
