@@ -10,6 +10,22 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- Bank apps for "Mở app ngân hàng" on the transfer box (VipScreen.kt BANK_APPS). -->
+        <package android:name="com.VCB" />
+        <package android:name="com.vietinbank.ipay" />
+        <package android:name="com.vnpay.bidv" />
+        <package android:name="com.vnpay.Agribank3g" />
+        <package android:name="vn.com.techcombank.bb.app" />
+        <package android:name="com.mbmobile" />
+        <package android:name="mobile.acb.com.vn" />
+        <package android:name="com.vnpay.vpbankonline" />
+        <package android:name="com.tpb.mb.gprsandroid" />
+        <package android:name="com.sacombank.ewallet" />
+        <package android:name="com.vib.myvib2" />
+        <package android:name="com.vnpay.hdbank" />
+        <package android:name="com.mservice.momotransfer" />
+        <package android:name="vn.com.vng.zalopay" />
+        <package android:name="xyz.be.cake" />
     </queries>
 
     <application

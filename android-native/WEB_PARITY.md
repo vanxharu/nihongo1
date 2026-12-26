@@ -82,7 +82,7 @@ Các màn hình lấy dữ liệu qua `Api.kt` (cache trên máy, có bản dự
 
 - Nâng cấp VIP, "Hoặc thanh toán bằng chuyển khoản": web chuyển sang tab Nạp tiền rồi tạo mã; app tạo mã và hiện QR ngay dưới bảng gói (màn hình app không nhận tham số ?goi=). Mã VIP cũ đang chờ thì app hiện dòng "⏳ … Mở tab Nạp tiền để xem QR →" như web.
 - Mua VIP bằng ví: app hỏi bấm lần nữa ("Bấm lần nữa để mua bằng ví") vì chạm nhầm trên điện thoại trừ tiền ngay; web mua ngay một lần bấm.
-- Khung QR: dòng Ngân hàng chỉ hiện tên (web có logo từ cdn.vietqr.io; app không tải ảnh từ host lạ). Không có nút "Lưu ảnh QR" (web tải file qua /api/billing/qr); người dùng giữ ảnh QR hoặc chép từng dòng.
+- Khung QR: dòng Ngân hàng chỉ hiện tên (web có logo từ cdn.vietqr.io; app không tải ảnh từ host lạ). Nút "⬇ Lưu ảnh QR" lưu ảnh vào Pictures/PokoNihongo (Android 10+; máy cũ mở ảnh để giữ và lưu). Riêng app: nút "Mở <ngân hàng>" cho các app ngân hàng / ví đã cài (danh sách BANK_APPS), chép sẵn nội dung chuyển khoản; chưa điền sẵn số tiền.
 - Thông báo trình duyệt (NotificationSettingsModal, Windows/Chrome): Android dùng nhắc học và widget riêng trong Cài đặt app (SettingsActivity).
 
 - Vòng kỹ năng (Tiến độ): đếm theo danh mục server (?view=progress) như web; khi mất mạng, từ vựng dùng bộ Tango trong app (web dùng bộ Tango trong bundle), kanji chưa có bản dự phòng.
