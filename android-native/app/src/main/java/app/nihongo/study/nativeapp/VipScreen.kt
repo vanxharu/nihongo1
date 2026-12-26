@@ -587,10 +587,12 @@ internal val BANK_APPS = listOf(
     "Techcombank" to "vn.com.techcombank.bb.app", "MB Bank" to "com.mbmobile", "ACB" to "mobile.acb.com.vn", "VPBank" to "com.vnpay.vpbankonline",
     "TPBank" to "com.tpb.mb.gprsandroid", "Sacombank" to "com.sacombank.ewallet", "VIB" to "com.vib.myvib2", "HDBank" to "com.vnpay.hdbank",
     "MoMo" to "com.mservice.momotransfer", "ZaloPay" to "vn.com.vng.zalopay", "Cake" to "xyz.be.cake",
+    "OCB OMNI" to "vn.com.ocb.awe", "OCB OMNI" to "com.ocb.omniextra",
 )
 
-/** Apps that fill in a transfer from a VietQR deeplink (vietqr.io/deeplink/bank-apps, "Autofill"): name to VietQR app id. MoMo and ZaloPay are not in that list. */
-internal val AUTOFILL_APPS = mapOf("VietinBank" to "icb", "BIDV" to "bidv", "MB Bank" to "mb", "ACB" to "acb")
+/** Apps that fill in a transfer from a VietQR deeplink (vietqr.io/deeplink/bank-apps, "Autofill"): name to VietQR app id. */
+// MoMo and ZaloPay have no public link that fills a bank transfer (only their merchant gateways): they open, with the memo copied.
+internal val AUTOFILL_APPS = mapOf("VietinBank" to "icb", "BIDV" to "bidv", "OCB OMNI" to "ocb", "MB Bank" to "mb", "ACB" to "acb")
 
 /** VietQR short bank code, used after the @ in a deeplink's ba (vietqr.io/deeplink: "113366668888@vcb"). */
 private val BANK_CODES = mapOf(

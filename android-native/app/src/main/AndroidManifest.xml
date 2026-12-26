@@ -26,6 +26,8 @@
         <package android:name="com.mservice.momotransfer" />
         <package android:name="vn.com.vng.zalopay" />
         <package android:name="xyz.be.cake" />
+        <package android:name="vn.com.ocb.awe" />
+        <package android:name="com.ocb.omniextra" />
     </queries>
 
     <application
