@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -443,12 +444,30 @@ internal fun PaymentBox(t: JsonObject, bank: JsonObject?, onCancel: () -> Unit) 
         if (t.str("qr").isNotEmpty()) AsyncImage(t.str("qr"), "Mã VietQR chuyển khoản",
             modifier = Modifier.padding(vertical = 8.dp).size(220.dp).background(Color.White, RoundedCornerShape(12.dp)))
         if (t.str("qr").isNotEmpty()) TextButton({ scope.launch { saveQr(context, t.str("qr"), t.str("code")) } }) { Text("⬇ Lưu ảnh QR", fontWeight = FontWeight.Bold) }
-        // Opens the bank app with the memo already copied; there the user scans the saved QR from the gallery or pastes the memo.
-        if (apps.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            apps.forEach { (name, open) ->
-                TextButton({ copy("Nội dung", t.str("code")); context.startActivity(open) }) { Text("Mở $name", fontWeight = FontWeight.Bold) }
-            }
-        }
+        // One button, then a list of the bank apps on this phone with their own icons. Apps that take a VietQR deeplink open with the
+        // account, amount and memo filled in; the others just open, with the memo copied (scan the saved QR or paste it).
+        var picking by remember { mutableStateOf(false) }
+        if (apps.isNotEmpty()) TextButton({ picking = true }) { Text("🏦 Mở app ngân hàng", fontWeight = FontWeight.Bold) }
+        if (picking) androidx.compose.material3.AlertDialog({ picking = false }, confirmButton = { TextButton({ picking = false }) { Text("Đóng") } },
+            title = { Text("Chọn app ngân hàng") }, text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    apps.forEach { app ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                            picking = false
+                            copy("Nội dung", t.str("code"))
+                            val link = app.deeplink?.let { bankDeeplink(it, bank, t.int("amountVnd") ?: 0, t.str("code")) }
+                            runCatching { context.startActivity(link?.let { Intent(Intent.ACTION_VIEW, Uri.parse(it)) } ?: app.open) }
+                                .onFailure { context.startActivity(app.open) }
+                        }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            androidx.compose.foundation.Image(app.icon, null, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
+                            Column(Modifier.weight(1f)) {
+                                Text(app.name, fontWeight = FontWeight.Bold)
+                                Text(if (app.deeplink != null) "Tự điền số tài khoản, số tiền, nội dung" else "Mở app, nội dung đã được chép", color = Poko.muted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            })
         Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Ngân hàng", color = Poko.muted, fontSize = 12.sp)
@@ -563,7 +582,6 @@ private fun Cta(label: String, modifier: Modifier, shape: androidx.compose.ui.gr
         .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).wrapContentHeight().padding(horizontal = 12.dp))
 
 // Common Vietnamese bank / wallet apps (also listed in <queries> in the manifest so Android 11+ lets us see them).
-// shortcut: a fixed list opens the app without prefilled amount, upgrade to VietQR app deeplinks once their app ids are checked.
 internal val BANK_APPS = listOf(
     "Vietcombank" to "com.VCB", "VietinBank" to "com.vietinbank.ipay", "BIDV" to "com.vnpay.bidv", "Agribank" to "com.vnpay.Agribank3g",
     "Techcombank" to "vn.com.techcombank.bb.app", "MB Bank" to "com.mbmobile", "ACB" to "mobile.acb.com.vn", "VPBank" to "com.vnpay.vpbankonline",
@@ -571,8 +589,35 @@ internal val BANK_APPS = listOf(
     "MoMo" to "com.mservice.momotransfer", "ZaloPay" to "vn.com.vng.zalopay", "Cake" to "xyz.be.cake",
 )
 
-private fun installedBankApps(c: Context): List<Pair<String, Intent>> =
-    BANK_APPS.mapNotNull { (name, pkg) -> c.packageManager.getLaunchIntentForPackage(pkg)?.let { name to it } }
+/** Apps that fill in a transfer from a VietQR deeplink (vietqr.io/deeplink/bank-apps, "Autofill"): name to VietQR app id. MoMo and ZaloPay are not in that list. */
+internal val AUTOFILL_APPS = mapOf("VietinBank" to "icb", "BIDV" to "bidv", "MB Bank" to "mb", "ACB" to "acb")
+
+/** VietQR short bank code, used after the @ in a deeplink's ba (vietqr.io/deeplink: "113366668888@vcb"). */
+private val BANK_CODES = mapOf(
+    "970436" to "vcb", "970415" to "icb", "970418" to "bidv", "970405" to "vba", "970407" to "tcb", "970422" to "mb", "970416" to "acb",
+    "970432" to "vpb", "970423" to "tpb", "970403" to "stb", "970437" to "hdb", "970441" to "vib", "970443" to "shb", "970426" to "msb",
+    "970448" to "ocb", "970440" to "seab", "970431" to "eib", "970449" to "lpb", "970429" to "scb", "970428" to "nab", "970425" to "abb",
+    "546034" to "cake", "963388" to "timo",
+)
+
+/** A VietQR deeplink that opens [appId] with the account, amount and memo filled in; null when the receiving bank's code is not known. */
+internal fun bankDeeplink(appId: String, bank: JsonObject, amount: Int, memo: String): String? {
+    val id = bank.str("bankId").trim().lowercase()
+    val code = (if (id.all { it.isDigit() }) BANK_CODES[id] else id)?.takeIf { it.isNotEmpty() } ?: return null
+    val q = { v: String -> java.net.URLEncoder.encode(v, "UTF-8") }
+    return "https://dl.vietqr.io/pay?app=$appId&ba=${q(bank.str("account"))}@${q(code)}&am=$amount&tn=${q(memo)}&bn=${q(bank.str("accountName"))}&url=${q(BuildConfig.SITE)}"
+}
+
+internal class BankApp(val name: String, val open: Intent, val icon: androidx.compose.ui.graphics.painter.Painter, val deeplink: String?)
+
+private fun installedBankApps(c: Context): List<BankApp> = BANK_APPS.mapNotNull { (name, pkg) ->
+    val open = c.packageManager.getLaunchIntentForPackage(pkg) ?: return@mapNotNull null
+    val icon = runCatching {
+        val d = c.packageManager.getApplicationIcon(pkg)
+        android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888).also { d.setBounds(0, 0, 96, 96); d.draw(android.graphics.Canvas(it)) }.asImageBitmap()
+    }.getOrNull()
+    BankApp(name, open, icon?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it) } ?: androidx.compose.ui.graphics.painter.ColorPainter(Poko.soft), AUTOFILL_APPS[name])
+}.sortedBy { it.deeplink == null } // the ones that fill in first
 
 /** Saves the QR to Pictures/PokoNihongo (Android 10+, no permission); older phones open the image to long-press and save. */
 private suspend fun saveQr(c: Context, url: String, code: String) {
