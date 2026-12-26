@@ -3,7 +3,12 @@ package app.nihongo.study.nativeapp
 import android.content.ClipData
 import androidx.compose.foundation.layout.wrapContentHeight
 import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.withStyle
@@ -59,7 +64,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -103,6 +110,9 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
     val config = rememberData("/api/billing/config") { e: JsonElement -> e.obj() }
     var topups by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var shown by remember { mutableStateOf<String?>(null) }
+    // Web TopupPage: tapping a pack only selects it; the code (and the admin's Telegram) waits for "Tạo mã QR".
+    var selVip by remember { mutableStateOf<String?>(null) }
+    var selYen by remember { mutableStateOf<Int?>(null) }
     var couponInput by remember { mutableStateOf("") }
     var coupon by remember { mutableStateOf<JsonObject?>(null) }
     var busy by remember { mutableStateOf("") }
@@ -168,12 +178,16 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
     val pendingVip = topups.firstOrNull { it.str("purpose") == "vip" && it.str("status") == "pending" }
     val vipTopup = topups.firstOrNull { it.str("id") == shown && it.str("purpose") == "vip" } ?: pendingVip
     val yenTopup = topups.firstOrNull { it.str("id") == shown && it.str("purpose") != "vip" } ?: topups.firstOrNull { it.str("purpose") != "vip" && it.str("status") == "pending" }
+    val vipSel = selVip ?: vipTopup?.takeIf { it.str("status") == "pending" }?.str("plan")
+    val yenSel = selYen ?: yenTopup?.takeIf { it.str("status") == "pending" }?.int("yen")
+    val vipNeedsCode = vipSel != null && !(vipTopup?.str("status") == "pending" && vipTopup.str("plan") == vipSel)
+    val yenNeedsCode = yenSel != null && !(yenTopup?.str("status") == "pending" && yenTopup.int("yen") == yenSel)
     var mode by remember { mutableStateOf("yen") }
     // Web: coming back while a VIP code waits opens the VIP part.
     LaunchedEffect(pendingVip?.str("id")) { if (pendingVip != null) mode = "vip" }
     /** Web makeVipCode: a different plan or amount cancels the old VIP code first; the server prices the plan. */
     fun makeVipCode(plan: String, amountVnd: Int?) = scope.launch {
-        busy = "vip"
+        busy = "vip"; selVip = plan
         val p = pendingVip
         if (p != null && (p.str("plan") != plan || p.int("amountVnd") != (amountVnd ?: p.int("planPriceVnd"))))
             runCatching { api.post("/api/billing/topups/${p.str("id")}/cancel", "{}") }
@@ -270,22 +284,23 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
             val noBank = config?.get("bank").obj() == null
             if (mode == "vip") Section("Nạp để nâng VIP") {
                 Text(buildAnnotatedString {
-                    append("Chọn gói, chuyển khoản đúng mã bên dưới. Admin xác nhận xong gói VIP "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("tự kích hoạt") }
+                    append("Chọn gói, bấm Tạo mã QR rồi chuyển khoản đúng mã bên dưới. Admin xác nhận xong gói VIP "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("tự kích hoạt") }
                     append(", không cần bấm mua lại. Chuyển nhiều hơn giá gói thì phần dư vào ví Yên.")
                 }, color = Poko.muted, fontSize = 12.sp)
                 if (lifetime) Text("Bạn đã có VIP trọn đời 👑", color = Color(0xFFD97706), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 else Grid(config?.get("plans").arr().mapNotNull { it.obj() }) { p ->
-                    val on = vipTopup?.str("status") == "pending" && vipTopup.str("plan") == p.str("id")
+                    val on = vipSel == p.str("id"); val coded = on && !vipNeedsCode
                     val list = p.int("priceVnd") ?: 0; val pr = salePrice(list, sale)
-                    PackTile(on, busy.isEmpty() && !noBank, { if (!on) makeVipCode(p.str("id"), null) }) {
+                    PackTile(on, busy.isEmpty() && !noBank, { selVip = p.str("id"); shown = null }) {
                         Text("VIP ${p.str("label")}", fontWeight = FontWeight.Black, fontSize = 14.sp)
                         if (pr < list) Text(vnd(list), color = Poko.muted, fontSize = 11.sp, textDecoration = TextDecoration.LineThrough)
-                        Text(vnd(if (on) vipTopup?.int("planPriceVnd") ?: pr else pr), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(vnd(if (coded) vipTopup?.int("planPriceVnd") ?: pr else pr), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
+                if (vipNeedsCode && !lifetime) CreateCode(pendingVip, busy.isEmpty() && !noBank) { makeVipCode(vipSel!!, null) }
                 if (busy == "vip") Text("Đang tạo mã…", color = Poko.muted, fontSize = 12.sp)
-                if (vipTopup != null && vipTopup.str("status") == "pending") AmountEditor(vipTopup, busy.isEmpty()) { amount -> makeVipCode(vipTopup.str("plan"), amount) }
-                if (vipTopup != null && vipTopup.str("status") in setOf("pending", "approved")) PaymentBox(vipTopup, config?.get("bank").obj(), onCancel = { cancel(vipTopup) })
+                if (vipTopup != null && vipTopup.str("status") == "pending" && !vipNeedsCode) AmountEditor(vipTopup, busy.isEmpty()) { amount -> makeVipCode(vipTopup.str("plan"), amount) }
+                if (vipTopup != null && vipTopup.str("status") in setOf("pending", "approved") && !vipNeedsCode) PaymentBox(vipTopup, config?.get("bank").obj(), onCancel = { cancel(vipTopup) })
             } else Section("Nạp Yên") {
                 Text(buildAnnotatedString {
                     append("Yên trong ví dùng để mua "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("đóng băng chuỗi") }; append(", ")
@@ -295,16 +310,9 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
                 val packs = config?.get("yenPacks").arr().mapNotNull { it.obj() }
                 Grid(packs) { pack ->
                     val y = pack.int("yen") ?: 0; val bonus = pack.int("bonus") ?: 0
-                    val on = yenTopup?.str("status") == "pending" && yenTopup.int("yen") == y
+                    val on = yenSel == y
                     Box {
-                        PackTile(on, busy.isEmpty() && !noBank, {
-                            if (!on) scope.launch {
-                                busy = "yen$y"
-                                if (yenTopup?.str("status") == "pending") post("/api/billing/topups/${yenTopup.str("id")}/cancel", JsonObject(emptyMap()))
-                                createTopup(mapOf("purpose" to JsonPrimitive("yen"), "yen" to JsonPrimitive(y)))
-                                busy = ""
-                            }
-                        }, dim = busy.isNotEmpty() && busy != "yen$y") {
+                        PackTile(on, busy.isEmpty() && !noBank, { selYen = y; shown = null }, dim = busy.isNotEmpty() && busy != "yen$y") {
                             Text(yen(y), fontWeight = FontWeight.Black, fontSize = 18.sp)
                             Text(if (bonus > 0) "Tặng ${yen(bonus)}" else " ", color = Poko.success, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text(vnd(pack.int("priceVnd") ?: 0), fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
@@ -315,8 +323,17 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
                     }
                 }
                 if (config != null && packs.isEmpty()) Text("Chưa tải được bảng giá, thử tải lại trang.", color = Poko.muted, fontSize = 12.sp)
-                Text("Giá tiền Việt theo tỉ giá Yên hôm nay. Bấm một gói là có mã QR ngay bên dưới.", color = Poko.muted, fontSize = 11.sp)
-                if (yenTopup != null && yenTopup.str("status") in setOf("pending", "approved")) PaymentBox(yenTopup, config?.get("bank").obj(), onCancel = { cancel(yenTopup) })
+                Text("Giá tiền Việt theo tỉ giá Yên hôm nay. Chọn gói rồi bấm Tạo mã QR để có mã chuyển khoản.", color = Poko.muted, fontSize = 11.sp)
+                if (yenNeedsCode) CreateCode(yenTopup?.takeIf { it.str("status") == "pending" }, busy.isEmpty() && !noBank) {
+                    val y = yenSel!!
+                    scope.launch {
+                        busy = "yen$y"
+                        if (yenTopup?.str("status") == "pending") post("/api/billing/topups/${yenTopup.str("id")}/cancel", JsonObject(emptyMap()))
+                        createTopup(mapOf("purpose" to JsonPrimitive("yen"), "yen" to JsonPrimitive(y)))
+                        busy = ""
+                    }
+                }
+                if (yenTopup != null && yenTopup.str("status") in setOf("pending", "approved") && !yenNeedsCode) PaymentBox(yenTopup, config?.get("bank").obj(), onCancel = { cancel(yenTopup) })
             }
         } else {
             // VIP tab: a code made here shows its QR here (the web opens the Nạp tiền tab instead); an older pending one links there like the web.
@@ -343,7 +360,7 @@ fun VipScreen(modifier: Modifier, part: String = "all") {
                         "approved" -> (if ((t["vipActivated"] as? JsonPrimitive)?.booleanOrNull == true) "Đã kích hoạt VIP" else "Đã cộng") to Poko.success
                         "rejected" -> "Từ chối" to Color(0xFFE11D48); "cancelled" -> "Đã huỷ" to Poko.muted; else -> "Chờ duyệt" to Color(0xFFD97706)
                     }
-                    Row(Modifier.fillMaxWidth().clickable { shown = t.str("id"); mode = if (t.str("purpose") == "vip") "vip" else "yen" }.padding(vertical = 4.dp),
+                    Row(Modifier.fillMaxWidth().clickable { shown = t.str("id"); selVip = null; selYen = null; mode = if (t.str("purpose") == "vip") "vip" else "yen" }.padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${dmy(t.str("createdAt").take(10))} · ${t.str("code")} · ${purposeText(t)}", fontSize = 12.sp, modifier = Modifier.weight(1f))
                         Text(buildAnnotatedString { append("${vnd(t.int("amountVnd") ?: 0)} · "); withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color)) { append(status) } }, fontSize = 12.sp)
@@ -368,6 +385,14 @@ private fun Grid(items: List<JsonObject>, tile: @Composable (JsonObject) -> Unit
             }
         }
     }
+}
+
+/** Web CreateCode: a pending code of another pack is named before it is cancelled, in case it was already paid. */
+@Composable
+private fun CreateCode(old: JsonObject?, enabled: Boolean, onCreate: () -> Unit) {
+    if (old != null) Text("Bạn đang có mã ${old.str("code")} (${purposeText(old)}) chờ duyệt. Nếu đã chuyển khoản theo mã đó thì đừng tạo mã mới, chỉ cần chờ admin duyệt.",
+        color = Color(0xFFD97706), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+    Cta(if (old != null) "Huỷ mã cũ và tạo mã QR mới" else "Tạo mã QR", Modifier.fillMaxWidth().height(44.dp), RoundedCornerShape(12.dp), Poko.brand, Poko.onBrand, enabled, onCreate)
 }
 
 @Composable
@@ -396,9 +421,12 @@ private fun AmountEditor(t: JsonObject, enabled: Boolean, onUpdate: (Int) -> Uni
 }
 
 /** Transfer details: VietQR image, each line copyable, status that updates by itself. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PaymentBox(t: JsonObject, bank: JsonObject?, onCancel: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val apps = remember { installedBankApps(context) }
     val copy = { label: String, v: String ->
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(label, v))
         Toast.makeText(context, "Đã chép ${label.lowercase()}", Toast.LENGTH_SHORT).show()
@@ -414,6 +442,13 @@ internal fun PaymentBox(t: JsonObject, bank: JsonObject?, onCancel: () -> Unit) 
         Text("⏳ Đang chờ xác nhận chuyển khoản. Trang tự cập nhật, bạn không cần tải lại.", color = Poko.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         if (t.str("qr").isNotEmpty()) AsyncImage(t.str("qr"), "Mã VietQR chuyển khoản",
             modifier = Modifier.padding(vertical = 8.dp).size(220.dp).background(Color.White, RoundedCornerShape(12.dp)))
+        if (t.str("qr").isNotEmpty()) TextButton({ scope.launch { saveQr(context, t.str("qr"), t.str("code")) } }) { Text("⬇ Lưu ảnh QR", fontWeight = FontWeight.Bold) }
+        // Opens the bank app with the memo already copied; there the user scans the saved QR from the gallery or pastes the memo.
+        if (apps.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            apps.forEach { (name, open) ->
+                TextButton({ copy("Nội dung", t.str("code")); context.startActivity(open) }) { Text("Mở $name", fontWeight = FontWeight.Bold) }
+            }
+        }
         Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Ngân hàng", color = Poko.muted, fontSize = 12.sp)
@@ -432,7 +467,7 @@ internal fun PaymentBox(t: JsonObject, bank: JsonObject?, onCancel: () -> Unit) 
                     TextButton({ copy(label, v) }) { Text("Chép", fontSize = 12.sp) }
                 }
             }
-        Text("Quét QR bằng app ngân hàng hoặc chép từng dòng. Ghi đúng nội dung để được cộng nhanh.", color = Poko.muted, fontSize = 11.sp)
+        Text("Lưu ảnh QR rồi mở app ngân hàng, chọn quét QR từ ảnh; hoặc chép từng dòng. Ghi đúng nội dung để được cộng nhanh.", color = Poko.muted, fontSize = 11.sp)
         TextButton(onCancel) { Text("Huỷ mã này", color = Poko.error) }
     }
 }
@@ -526,3 +561,35 @@ internal fun VipPricing(plans: List<JsonObject>, price: (JsonObject) -> Int, bus
 private fun Cta(label: String, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape, bg: Color, fg: Color, enabled: Boolean, onClick: () -> Unit) =
     Text(label, color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = modifier.alpha(if (enabled) 1f else 0.6f).clip(shape).background(bg)
         .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).wrapContentHeight().padding(horizontal = 12.dp))
+
+// Common Vietnamese bank / wallet apps (also listed in <queries> in the manifest so Android 11+ lets us see them).
+// shortcut: a fixed list opens the app without prefilled amount, upgrade to VietQR app deeplinks once their app ids are checked.
+internal val BANK_APPS = listOf(
+    "Vietcombank" to "com.VCB", "VietinBank" to "com.vietinbank.ipay", "BIDV" to "com.vnpay.bidv", "Agribank" to "com.vnpay.Agribank3g",
+    "Techcombank" to "vn.com.techcombank.bb.app", "MB Bank" to "com.mbmobile", "ACB" to "mobile.acb.com.vn", "VPBank" to "com.vnpay.vpbankonline",
+    "TPBank" to "com.tpb.mb.gprsandroid", "Sacombank" to "com.sacombank.ewallet", "VIB" to "com.vib.myvib2", "HDBank" to "com.vnpay.hdbank",
+    "MoMo" to "com.mservice.momotransfer", "ZaloPay" to "vn.com.vng.zalopay", "Cake" to "xyz.be.cake",
+)
+
+private fun installedBankApps(c: Context): List<Pair<String, Intent>> =
+    BANK_APPS.mapNotNull { (name, pkg) -> c.packageManager.getLaunchIntentForPackage(pkg)?.let { name to it } }
+
+/** Saves the QR to Pictures/PokoNihongo (Android 10+, no permission); older phones open the image to long-press and save. */
+private suspend fun saveQr(c: Context, url: String, code: String) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        Toast.makeText(c, "Giữ ngón tay trên ảnh để lưu về máy.", Toast.LENGTH_LONG).show(); return
+    }
+    val ok = withContext(Dispatchers.IO) {
+        runCatching {
+            val bytes = java.net.URL(url).openStream().use { it.readBytes() }
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "QR-$code.png"); put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/PokoNihongo")
+            }
+            val uri = c.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!
+            c.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+        }.isSuccess
+    }
+    Toast.makeText(c, if (ok) "Đã lưu ảnh QR vào thư viện ảnh" else "Không lưu được ảnh QR, thử lại sau.", Toast.LENGTH_SHORT).show()
+}
