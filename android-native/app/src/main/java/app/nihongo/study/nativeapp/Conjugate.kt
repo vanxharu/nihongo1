@@ -180,7 +180,9 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
     var run by remember { mutableIntStateOf(0) }
     var retry by remember { mutableStateOf<List<Pair<Verb, String>>?>(null) }
     var i by remember { mutableIntStateOf(0) }
-    var text by remember { mutableStateOf("") }
+    // Web VocabConjugateMode + useRomajiField: the box keeps what was typed so a Telex keyboard keeps working; text is the keys (romaji).
+    val field = remember { RomajiField() }
+    val text = field.keys
     var chosen by remember { mutableStateOf<String?>(null) }
     var res by remember { mutableStateOf<Boolean?>(null) }
     var hinted by remember { mutableStateOf<List<String>?>(null) } // web: removed options (choice) / [] once half is filled in (typing)
@@ -191,7 +193,7 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
     val qs = remember(pool, picked, run, retry) {
         retry ?: pool.shuffled().take(maxOf(1, 24 / picked.size)).flatMap { v -> FORMS.map { it.first }.filter { it in picked && formApplies(v, it) }.map { v to it } }
     }
-    fun restart(r: List<Pair<Verb, String>>? = null) { retry = r; run++; i = 0; text = ""; chosen = null; res = null; wrong = emptyList(); ok = 0; total = 0 }
+    fun restart(r: List<Pair<Verb, String>>? = null) { retry = r; run++; i = 0; field.set(""); chosen = null; res = null; wrong = emptyList(); ok = 0; total = 0 }
     val q = qs.getOrNull(i)
     val kanaAns = q?.let { conjugate(it.first.kana, it.first.g, it.second) }.orEmpty()
     val kanjiAns = q?.let { conjugate(it.first.kanji, it.first.g, it.second, true) }.orEmpty()
@@ -287,21 +289,22 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
             }
         } else {
             val tone = when (res) { true -> Color(0xFF10B981); false -> androidx.compose.ui.graphics.lerp(Poko.line, Poko.error, 0.45f); null -> Poko.line }
-            androidx.compose.foundation.text.BasicTextField(text, { if (res == null) text = Kana.fromRomaji(it) }, enabled = res == null, singleLine = true,
+            androidx.compose.foundation.text.BasicTextField(field.value, { if (res == null) field.change(it) }, enabled = res == null, singleLine = true,
                 textStyle = ja.copy(fontSize = 18.sp, color = Poko.ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(Poko.ink),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (text.isNotBlank() && res == null) grade(Kana.isCorrect(text, kanjiAns, kanaAns)) }),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                     .background(when (res) { true -> mix(Poko.success, 0.12f); false -> mix(Poko.error, 0.12f); null -> Poko.card }).border(2.dp, tone, RoundedCornerShape(12.dp))
                     .a11y("Gõ romaji (tự đổi sang kana) hoặc kanji"),
-                decorationBox = { inner -> Box(Modifier.padding(12.dp, 10.dp)) { if (text.isEmpty()) Text("Gõ romaji (tự đổi sang kana) hoặc kanji", color = Poko.muted, fontSize = 18.sp); inner() } })
+                decorationBox = { inner -> Box(Modifier.padding(12.dp, 10.dp)) { if (field.value.text.isEmpty()) Text("Gõ romaji (tự đổi sang kana) hoặc kanji", color = Poko.muted, fontSize = 18.sp); inner() } })
+            if (res == null && field.preview.isNotEmpty()) Text("→ ${field.preview}", style = ja, color = Poko.ink, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
         if (res == null) Row(Modifier.keepAboveKeyboard(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             HintButton(if (typing) "Nửa đáp án" else "50/50", enabled = hinted == null) {
                 if (!typing) hinted = options.filter { it != kanaAns }.shuffled().take(2)
-                else { hinted = emptyList(); text = kanaAns.take((kanaAns.length + 1) / 2) }
+                else { hinted = emptyList(); field.set(kanaAns.take((kanaAns.length + 1) / 2)) }
             }
-            if (typing) WebButton("Xem đáp án", ghost = true) { text = kanaAns; chosen = null; grade(false) }
+            if (typing) WebButton("Xem đáp án", ghost = true) { field.set(kanaAns); chosen = null; grade(false) }
             // bg-pink-500 stays pink on the site; text-white → ink.
             if (typing) Text("Kiểm tra", color = Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                 .alpha(if (text.isNotBlank()) 1f else 0.4f).clip(RoundedCornerShape(12.dp)).background(Pink)
@@ -311,7 +314,7 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
             Text(if (right) "Chính xác!" else "Đáp án: ${if (kanjiAns == kanaAns) kanaAns else "$kanjiAns（$kanaAns）"}", style = ja,
                 color = if (right) Poko.success else Poko.error, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text("Tiếp", color = Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                .clip(RoundedCornerShape(12.dp)).background(Poko.soft).clickable(role = Role.Button) { i++; text = ""; chosen = null; res = null; hinted = null }.wrapContentHeight())
+                .clip(RoundedCornerShape(12.dp)).background(Poko.soft).clickable(role = Role.Button) { i++; field.set(""); chosen = null; res = null; hinted = null }.wrapContentHeight())
         }
     }
 }

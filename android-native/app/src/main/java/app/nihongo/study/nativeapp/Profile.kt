@@ -47,6 +47,10 @@ class Profile(context: Context, private val api: Api) {
     var loaded by mutableStateOf(prefs.contains("user"))
         private set
 
+    /** True once the server's copy has been read in this run (the saved copy can be days old). */
+    var synced by mutableStateOf(false)
+        private set
+
     var user by mutableStateOf(prefs.getString("user", null)?.let { runCatching { Json.parseToJsonElement(it) as JsonObject }.getOrNull() } ?: JsonObject(emptyMap()))
         private set
 
@@ -110,7 +114,7 @@ class Profile(context: Context, private val api: Api) {
         saveLock.withLock {
             save(retry = false) // waiting here for a refused save would keep this profile from ever being read
             runCatching { api.post("/api/user/sync", "{}") }.getOrNull()?.let { text ->
-                (runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject)?.get("user")?.obj()?.let { if (dirty.isEmpty()) set(it) }
+                (runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject)?.get("user")?.obj()?.let { if (dirty.isEmpty()) set(it); synced = true }
             }
         }
     }

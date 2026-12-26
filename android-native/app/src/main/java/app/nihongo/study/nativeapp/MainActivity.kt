@@ -203,7 +203,7 @@ fun MainScreen(session: Session, openTab: androidx.compose.runtime.MutableState<
     PokoBuddy(section ?: when (tab) { Tab.Theory -> theory; Tab.Shadowing -> "shadowing"; else -> "home" })
     ActivityToasts(hidden = section == "admin")
     SupportChat(hidden = section == "admin", page = section?.let { "/$it" } ?: "/${tab.name.lowercase()}", tucked = chatTucked.value)
-    RewardOverlay()
+    RewardOverlay(session)
     GiftPopup(hidden = section == "admin")
     AnnouncementPopup(hidden = section == "admin") { id -> tab = Tab.Home; section = null; announcementFocus.value = id to "" }
     }

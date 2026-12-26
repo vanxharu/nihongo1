@@ -20,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.dp
 
 /** Screenshots on the JVM: ./gradlew recordPaparazziDebug (images in app/src/test/snapshots). */
@@ -49,6 +50,13 @@ class ScreensTest {
     private fun lessonAt(d: Reward.LessonDone) = paparazzi.snapshot { PokoTheme { LessonScreen(d, 3600) {} } }
     @Test fun lessonDone() = lessonAt(Reward.LessonDone("Sec 1: 時間 (Thời gian) · Phần 1: 私たちの毎日", 34, 28, 6, 11, 272, 50))
     @Test fun lessonPerfect() = lessonAt(Reward.LessonDone("Ôn tập SRS", 12, 12, 0, 12, 65, 0))
+    @Test fun streakHundred() = streakAt(100, 4000)
+    @Test fun lessonGood() = lessonAt(Reward.LessonDone("Bài 3", 10, 9, 1, 7, 120, 30))
+    private fun levelAt(l: Reward.LevelUp) = paparazzi.snapshot { PokoTheme { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { LevelUpScreen(l, 2600) {} } } }
+    @Test fun levelUp() = levelAt(Reward.LevelUp(5, 6, 120))
+    @Test fun levelUpNewTitle() = levelAt(Reward.LevelUp(35, 36, 720))
+    @Test fun welcomeNew() = paparazzi.snapshot { PokoTheme { WelcomeScreen(Welcome.New("Văn"), 3000) {} } }
+    @Test fun welcomeBack() = paparazzi.snapshot { PokoTheme { WelcomeScreen(Welcome.Back(3, 12), 3000) {} } }
     @Test fun lessonRunCountsFirstTries() {
         val run = LessonRun(0)
         listOf(0 to true, 1 to true, 2 to false, 2 to true, 3 to true).forEach { (card, ok) -> run.answer(card, ok) }
