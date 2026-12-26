@@ -6,7 +6,7 @@ import { ProfilePending } from './VipGate';
 import { useMoney } from '../../utils/money';
 import { openShop } from '../shop/YenShop';
 import { VIP_PLANS, isLifetimeVip, TOPUP_MAX_VND, activeSale, salePlan, validVipAmount, type VipPlanId } from '../../data/vip';
-import { useBillingConfig, useTopups, PaymentBox, TopupHistory, vnd, yen, type Topup } from './payment';
+import { useBillingConfig, useTopups, PaymentBox, TopupHistory, purposeText, vnd, yen, type Topup } from './payment';
 
 const card = { background: 'var(--ui-surface)', border: '1px solid var(--ui-line)', color: 'var(--ui-ink)' };
 const primary = { background: 'var(--ui-primary)', color: 'var(--ui-on-primary)' };
@@ -15,6 +15,8 @@ const field = { background: 'var(--ui-soft)', border: '1px solid var(--ui-line)'
 
 /**
  * Tab Nạp tiền (/nap-tien), hai mục: "Nạp để nâng VIP" và "Nạp Yên" dùng trên web.
+ * Bấm gói chỉ chọn gói; mã chuyển khoản (và tin báo admin) chỉ tạo khi bấm "Tạo mã QR", để bấm thử gói không sinh mã thừa
+ * và không lặng lẽ huỷ mã người dùng có thể đã chuyển khoản theo.
  * Tab Nâng cấp VIP chuyển sang đây bằng ?goi=<gói>[&ma=<mã giảm giá>]: tự tạo mã chuyển khoản đúng giá gói (server tính giá sau sale / mã / giới thiệu),
  * số tiền sửa được (tối thiểu giá gói, phần dư vào ví). Admin duyệt xong server tự kích hoạt VIP / cộng Yên.
  */
@@ -23,11 +25,13 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
   const { format } = useMoney();
   const [params, setParams] = useSearchParams();
   const config = useBillingConfig();
-  const { topups, create, cancel } = useTopups();
+  const { topups, load, create, cancel } = useTopups();
   const [busy, setBusy] = useState<string | number>(0);
   const [shownId, setShownId] = useState<string | null>(null);
   const [mode, setMode] = useState<'vip' | 'yen'>(params.get('goi') ? 'vip' : 'yen');
   const [amount, setAmount] = useState(0);
+  const [selVip, setSelVip] = useState<VipPlanId | null>(null);
+  const [selYen, setSelYen] = useState<number | null>(null);
   // Mã giảm giá áp ở tab VIP chỉ đi kèm gói đã chọn ở đó.
   const [fromVip] = useState(() => ({ plan: params.get('goi'), coupon: params.get('ma') || undefined }));
 
@@ -35,13 +39,20 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
   const vipTopup: Topup | undefined = topups.find(t => t.id === shownId && t.purpose === 'vip') || pendingVip;
   const yenTopups = topups.filter(t => t.purpose !== 'vip');
   const yenTopup: Topup | undefined = topups.find(t => t.id === shownId && t.purpose !== 'vip') || yenTopups.find(t => t.status === 'pending');
+  // Gói đang chọn: mặc định là gói của mã đang chờ. Chọn gói khác mà chưa bấm tạo mã thì chưa có gì gửi lên server.
+  const vipSel = selVip ?? (vipTopup?.status === 'pending' ? vipTopup.plan ?? null : null);
+  const yenSel = selYen ?? (yenTopup?.status === 'pending' ? yenTopup.yen ?? null : null);
+  const vipNeedsCode = !!vipSel && !(vipTopup?.status === 'pending' && vipTopup.plan === vipSel);
+  const yenNeedsCode = yenSel != null && !(yenTopup?.status === 'pending' && yenTopup.yen === yenSel);
 
   /** Tạo (hoặc lấy lại) mã chuyển khoản VIP; không gửi số tiền thì server lấy đúng giá gói. Đổi gói / số tiền thì huỷ mã VIP cũ trước. */
   const makeVipCode = async (plan: VipPlanId, amountVnd?: number) => {
     setBusy('vip');
+    setSelVip(plan);
     if (pendingVip && (pendingVip.plan !== plan || pendingVip.amountVnd !== (amountVnd ?? pendingVip.planPriceVnd))) await cancel(pendingVip, true);
     const coupon = plan === pendingVip?.plan ? pendingVip.couponCode : plan === fromVip.plan ? fromVip.coupon : undefined;
     const t = await create({ purpose: 'vip', plan, amountVnd, coupon });
+    await load();
     setBusy(0);
     if (t) { setShownId(t.id); setAmount(t.amountVnd); }
   };
@@ -67,11 +78,11 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
     </div>
   );
 
-  const pickYen = async (packYen: number) => {
-    if (yenTopup?.status === 'pending' && yenTopup.yen === packYen) return;
+  const makeYenCode = async (packYen: number) => {
     setBusy(packYen);
     if (yenTopup?.status === 'pending') await cancel(yenTopup, true); // đổi gói: bỏ mã cũ để khỏi chuyển nhầm
     const t = await create({ purpose: 'yen', yen: packYen });
+    await load();
     setBusy(0);
     if (t) setShownId(t.id);
   };
@@ -109,26 +120,28 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
       {mode === 'vip' ? (
         <section className="rounded-2xl p-4 space-y-3" style={card}>
           <h2 className="text-base font-black">Nạp để nâng VIP</h2>
-          <p className="text-xs" style={muted}>Chọn gói, chuyển khoản đúng mã bên dưới. Admin xác nhận xong gói VIP <b>tự kích hoạt</b>, không cần bấm mua lại. Chuyển nhiều hơn giá gói thì phần dư vào ví Yên.</p>
+          <p className="text-xs" style={muted}>Chọn gói, bấm <b>Tạo mã QR</b> rồi chuyển khoản đúng mã bên dưới. Admin xác nhận xong gói VIP <b>tự kích hoạt</b>, không cần bấm mua lại. Chuyển nhiều hơn giá gói thì phần dư vào ví Yên.</p>
           {lifetime ? <p className="text-sm font-bold" style={{ color: '#d97706' }}>Bạn đã có VIP trọn đời 👑</p> : (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Gói VIP">
               {VIP_PLANS.map(p => {
-                const on = vipTopup?.status === 'pending' && vipTopup.plan === p.id;
+                const on = vipSel === p.id;
+                const coded = on && !vipNeedsCode;
                 const price = salePlan(p, sale).priceVnd;
                 return (
-                  <button key={p.id} type="button" role="radio" aria-checked={on} disabled={!!busy || !config?.bank} onClick={() => !on && makeVipCode(p.id)}
+                  <button key={p.id} type="button" role="radio" aria-checked={on} disabled={!!busy || !config?.bank} onClick={() => { setSelVip(p.id); setShownId(null); }}
                     className="p-3 rounded-xl text-left cursor-pointer disabled:cursor-wait"
                     style={{ background: 'var(--ui-soft)', border: `2px solid ${on ? 'var(--ui-primary)' : 'transparent'}` }}>
                     <div className="text-sm font-black">VIP {p.label}</div>
                     {price < p.priceVnd && <s className="text-[11px]" style={muted}>{vnd(p.priceVnd)}</s>}
-                    <div className="text-sm font-bold">{vnd(on ? vipTopup!.planPriceVnd ?? price : price)}</div>
+                    <div className="text-sm font-bold">{vnd(coded ? vipTopup!.planPriceVnd ?? price : price)}</div>
                   </button>
                 );
               })}
             </div>
           )}
+          {vipNeedsCode && !lifetime && <CreateCode old={pendingVip} busy={!!busy} disabled={!config?.bank} onCreate={() => makeVipCode(vipSel!)} />}
           {busy === 'vip' && <p className="text-xs" style={muted}>Đang tạo mã…</p>}
-          {vipTopup && vipTopup.status === 'pending' && (
+          {vipTopup && vipTopup.status === 'pending' && !vipNeedsCode && (
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <label htmlFor="vip-amount" className="text-xs font-bold" style={muted}>Số tiền chuyển</label>
@@ -145,7 +158,7 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
               </p>
             </>
           )}
-          {vipTopup && config && (vipTopup.status === 'pending' || vipTopup.status === 'approved') && !amountChanged &&
+          {vipTopup && config && (vipTopup.status === 'pending' || vipTopup.status === 'approved') && !amountChanged && !vipNeedsCode &&
             <PaymentBox topup={vipTopup} bank={config.bank} busy={!!busy} onCancel={vipTopup.status === 'pending' ? () => { void cancel(vipTopup); setShownId(null); } : undefined} />}
         </section>
       ) : (
@@ -154,9 +167,9 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
           <p className="text-xs" style={muted}>Yên trong ví dùng để mua <b>đóng băng chuỗi</b>, <b>gợi ý</b> khi làm bài và <b>đồ trang trí</b> (khung, hiệu ứng) trong cửa hàng, hoặc mua VIP bằng số dư. Gói lớn được tặng thêm Yên.</p>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2" role="radiogroup" aria-label="Gói Yên">
             {(config?.yenPacks || []).map(p => {
-              const on = yenTopup?.status === 'pending' && yenTopup.yen === p.yen;
+              const on = yenSel === p.yen;
               return (
-                <button key={p.yen} type="button" role="radio" aria-checked={on} disabled={!!busy || !config?.bank} onClick={() => pickYen(p.yen)}
+                <button key={p.yen} type="button" role="radio" aria-checked={on} disabled={!!busy || !config?.bank} onClick={() => { setSelYen(p.yen); setShownId(null); }}
                   className="relative p-3 rounded-xl text-left cursor-pointer disabled:cursor-wait"
                   style={{ background: 'var(--ui-soft)', border: `2px solid ${on ? 'var(--ui-primary)' : 'transparent'}`, opacity: busy && busy !== p.yen ? .6 : 1 }}>
                   {p.bonus > 0 && <span className="absolute -top-2 right-2 px-1.5 py-0.5 rounded-full text-[10px] font-black" style={{ background: '#fef3c7', color: '#92400e' }}>+{Math.round(p.bonus / p.yen * 100)}%</span>}
@@ -169,13 +182,26 @@ export default function TopupPage({ onOpenAuth }: { onOpenAuth?: () => void }) {
             })}
           </div>
           {config && !config.yenPacks.length && <p className="text-xs" style={muted}>Chưa tải được bảng giá, thử tải lại trang.</p>}
-          <p className="text-[11px]" style={muted}>Giá tiền Việt theo tỉ giá Yên hôm nay. Bấm một gói là có mã QR ngay bên dưới.</p>
-          {yenTopup && config && (yenTopup.status === 'pending' || yenTopup.status === 'approved') &&
+          <p className="text-[11px]" style={muted}>Giá tiền Việt theo tỉ giá Yên hôm nay. Chọn gói rồi bấm Tạo mã QR để có mã chuyển khoản.</p>
+          {yenNeedsCode && <CreateCode old={yenTopup?.status === 'pending' ? yenTopup : undefined} busy={!!busy} disabled={!config?.bank} onCreate={() => makeYenCode(yenSel!)} />}
+          {yenTopup && config && (yenTopup.status === 'pending' || yenTopup.status === 'approved') && !yenNeedsCode &&
             <PaymentBox topup={yenTopup} bank={config.bank} busy={!!busy} onCancel={yenTopup.status === 'pending' ? () => { void cancel(yenTopup); setShownId(null); } : undefined} />}
         </section>
       )}
 
-      <TopupHistory topups={topups} onPick={t => { setShownId(t.id); setMode(t.purpose === 'vip' ? 'vip' : 'yen'); if (t.purpose === 'vip') setAmount(t.amountVnd); }} />
+      <TopupHistory topups={topups} onPick={t => { setShownId(t.id); setSelVip(null); setSelYen(null); setMode(t.purpose === 'vip' ? 'vip' : 'yen'); if (t.purpose === 'vip') setAmount(t.amountVnd); }} />
+    </div>
+  );
+}
+
+/** Nút tạo mã cho gói đã chọn. Đang có mã chờ khác thì nói rõ mã đó sẽ bị huỷ, kẻo người dùng đã chuyển khoản theo mã cũ. */
+function CreateCode({ old, busy, disabled, onCreate }: { old?: Topup; busy: boolean; disabled: boolean; onCreate: () => void }) {
+  return (
+    <div className="space-y-2">
+      {old && <p className="text-xs font-bold" style={{ color: '#d97706' }}>Bạn đang có mã {old.code} ({purposeText(old)}) chờ duyệt. Nếu đã chuyển khoản theo mã đó thì đừng tạo mã mới, chỉ cần chờ admin duyệt.</p>}
+      <button type="button" disabled={busy || disabled} onClick={onCreate} className="px-4 py-2 rounded-xl text-sm font-bold cursor-pointer disabled:opacity-40" style={primary}>
+        {old ? 'Huỷ mã cũ và tạo mã QR mới' : 'Tạo mã QR'}
+      </button>
     </div>
   );
 }
