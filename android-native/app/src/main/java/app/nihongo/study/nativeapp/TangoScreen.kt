@@ -946,7 +946,9 @@ private fun toKata(s: String) = buildString { s.forEach { append(if (it in 'ぁ'
 private fun Sentence(w: Word, speech: Speech, answer: (Boolean) -> Unit, next: () -> Unit) {
     if (w.example.isEmpty() || w.exampleVi.isEmpty()) { NoExample(next); return }
     val blank = remember(w.id) { findBlank(w.example, w) }
-    var text by remember(w.id) { mutableStateOf("") }
+    // Web VocabSentenceMode + useRomajiField: the box keeps what was typed so a Telex keyboard keeps working; text is the keys (romaji).
+    val field = remember(w.id) { RomajiField() }
+    val text = field.keys
     var res by remember(w.id) { mutableStateOf<String?>(null) }
     val done = res == "ok" || res == "shown"
     val norm = { x: String -> x.replace(Regex("[\\s。、．，,.!！?？「」『』・〜~]"), "") }
@@ -965,22 +967,23 @@ private fun Sentence(w: Word, speech: Speech, answer: (Boolean) -> Unit, next: (
         // Web VocabSentenceMode: the input sits inside the sentence; once done the word shows there, tinted.
         val tone = when (res) { "ok" -> Color(0xFF10B981); "bad" -> androidx.compose.ui.graphics.lerp(Poko.line, Poko.error, 0.45f); else -> Poko.line }
         val fill = when (res) { "ok" -> mix(Poko.success, 0.12f); "bad" -> mix(Poko.error, 0.12f); else -> Poko.card }
-        val onType = { v: String -> text = Kana.fromRomaji(v); if (res == "bad") res = null }
+        val onType = { v: androidx.compose.ui.text.input.TextFieldValue -> field.change(v); if (res == "bad") res = null }
         val keys = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done)
         if (blank != null) {
             val (before, word, after) = blank
             RubyText((before + after).map { Ruby(it.toString(), null) }, size = 20.sp, insertAt = before.length, center = true, insert = {
                 if (done) Text(word, color = if (res == "ok") Poko.success else Poko.accent, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = TextStyle(localeList = JaLocale),
                     modifier = Modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(6.dp)).background(mix(if (res == "ok") Poko.success else Poko.accent, 0.12f)).padding(horizontal = 6.dp))
-                else BasicTextField(text, onType, singleLine = true, keyboardOptions = keys, keyboardActions = KeyboardActions(onDone = { check() }),
+                else BasicTextField(field.value, onType, singleLine = true, keyboardOptions = keys, keyboardActions = KeyboardActions(onDone = { check() }),
                     textStyle = TextStyle(color = Poko.ink, fontSize = 18.sp, textAlign = TextAlign.Center, localeList = JaLocale), cursorBrush = androidx.compose.ui.graphics.SolidColor(Poko.ink),
                     modifier = Modifier.padding(horizontal = 4.dp).width((maxOf(3, w.reading.ifEmpty { word }.length) * 18 + 20).dp).height(40.dp).clip(RoundedCornerShape(12.dp))
                         .background(fill).border(2.dp, tone, RoundedCornerShape(12.dp)).wrapContentHeight().a11y("Từ còn thiếu"))
             })
-        } else if (!done) BasicTextField(text, onType, minLines = 2, keyboardOptions = keys, keyboardActions = KeyboardActions(onDone = { check() }),
+        } else if (!done) BasicTextField(field.value, onType, minLines = 2, keyboardOptions = keys, keyboardActions = KeyboardActions(onDone = { check() }),
             textStyle = TextStyle(color = Poko.ink, fontSize = 18.sp, localeList = JaLocale), cursorBrush = androidx.compose.ui.graphics.SolidColor(Poko.ink),
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(fill).border(2.dp, tone, RoundedCornerShape(12.dp)).padding(12.dp).a11y("Cả câu (romaji hoặc kana)"),
-            decorationBox = { inner -> Box { if (text.isEmpty()) Text("Gõ romaji (tự đổi sang kana) hoặc dùng bàn phím tiếng Nhật", color = Poko.muted, fontSize = 18.sp); inner() } })
+            decorationBox = { inner -> Box { if (field.value.text.isEmpty()) Text("Gõ romaji (tự đổi sang kana) hoặc dùng bàn phím tiếng Nhật", color = Poko.muted, fontSize = 18.sp); inner() } })
+        if (!done && field.preview.isNotEmpty()) Text("→ ${field.preview}", color = Poko.ink, fontSize = 18.sp, style = TextStyle(localeList = JaLocale), modifier = Modifier.padding(top = 8.dp))
         Text(buildAnnotatedString { append("Gợi ý: "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.meaning) }
             if (blank == null) { append(" — dùng từ "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.word) } } },
             color = Poko.muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))

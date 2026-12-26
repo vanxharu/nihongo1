@@ -1,5 +1,7 @@
 package app.nihongo.study.nativeapp
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import java.text.Normalizer
 
 /** Port of the web's romaji → kana typing and answer check (src/utils/dictation.ts). */
@@ -66,4 +68,94 @@ object Kana {
         // Kanji cards list every reading as "a / b": any one of them is right.
         return (reading.split(" / ") + text + alts).any { norm(it) == v }
     }
+}
+
+private val TELEX_TONE = mapOf('\u0301' to "s", '\u0300' to "f", '\u0309' to "r", '\u0303' to "x", '\u0323' to "j")
+
+/** A Vietnamese letter → (base letter, its Telex keys): 'ấ' → ("a", "as"), 'đ' → ("d", "d"). Other characters stay as they are. */
+internal fun telexSplit(ch: String): Pair<String, String> {
+    if (ch == "đ" || ch == "Đ") return (if (ch == "đ") "d" else "D") to "d"
+    val nfd = Normalizer.normalize(ch, Normalizer.Form.NFD)
+    val base = nfd[0]; val marks = nfd.drop(1)
+    if (marks.isEmpty() || !(base.lowercaseChar() in 'a'..'z')) return ch to ""
+    var shape = ""; var tone = ""
+    for (m in marks) when {
+        m == '\u0302' -> shape = base.lowercase()
+        m == '\u0306' || m == '\u031b' -> shape = "w"
+        m in TELEX_TONE -> tone = TELEX_TONE.getValue(m)
+        else -> return ch to ""
+    }
+    return base.toString() to shape + tone
+}
+
+/**
+ * Web createTelexKeyReader: reads a typing box as the keys pressed, also with a Telex keyboard on (Laban Key, Gboard Tiếng Việt).
+ * Call it on every change with the box as typed (kana are never written back into the box: the keyboard counts its letters
+ * to delete and retype them). Changes closer than [burstMs] (the keyboard deleting, then retyping a letter with its mark)
+ * are compared with the box before the whole burst.
+ */
+internal class TelexKeys(private val burstMs: Long = 40) {
+    private var raw = ""
+    private var keys = listOf<String>()
+    private var baseRaw = ""
+    private var baseKeys = listOf<String>()
+    private var last = Long.MIN_VALUE / 2
+
+    fun read(value: String, at: Long, caret: Int? = null): String {
+        if (at - last > burstMs) { baseRaw = raw; baseKeys = keys }
+        last = at
+        raw = Normalizer.normalize(value, Normalizer.Form.NFC)
+        val old = baseRaw
+        var p = 0
+        while (p < old.length && p < raw.length && old[p] == raw[p]) p++
+        var s = 0
+        while (s < old.length - p && s < raw.length - p && old[old.length - 1 - s] == raw[raw.length - 1 - s]) s++
+        val removed = old.substring(p, old.length - s); val added = raw.substring(p, raw.length - s)
+        val r = removed.map { telexSplit(it.toString()) }; val a = added.map { telexSplit(it.toString()) }
+        val rewrite = removed.isNotEmpty() && a.joinToString("") { it.first }.startsWith(r.joinToString("") { it.first })
+        val mid = if (rewrite) a.mapIndexed { j, (b, _) -> if (j < r.size) baseKeys.getOrElse(p + j) { b } else b }
+            // Newly typed: 'ư' on its own is the w key, 'ơ' right after 'ư' is the hook the keyboard added.
+            else a.mapIndexed { j, (b, m) ->
+                val ch = added[j]; val prev = added.getOrNull(j - 1) ?: raw.getOrNull(p - 1)
+                when {
+                    ch == 'ư' -> "w"; ch == 'Ư' -> "W"
+                    (ch == 'ơ' || ch == 'Ơ') && (prev == 'ư' || prev == 'Ư') -> b
+                    else -> b + m
+                }
+            }
+        val next = (baseKeys.take(p) + mid + baseKeys.drop(old.length - s)).toMutableList()
+        if (rewrite && next.isNotEmpty()) {
+            // The mark key just pressed (s, f, aa, w…) belongs where the cursor is, after every key typed before it.
+            val before = r.joinToString("") { it.second }
+            val extra = a.joinToString("") { it.second }.toSet().filter { it !in before }.joinToString("")
+            val i = ((caret ?: (p + added.length)) - 1).coerceIn(0, next.size - 1)
+            if (extra.isNotEmpty()) next[i] += extra
+        }
+        keys = next
+        return keys.joinToString("")
+    }
+}
+
+/**
+ * Web useRomajiField: a romaji box that also works with Telex on. The box keeps what was typed;
+ * [keys] are the keys pressed (romaji) and [preview] the kana to show under the box.
+ */
+internal class RomajiField {
+    var value by androidx.compose.runtime.mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(""))
+        private set
+    var keys by androidx.compose.runtime.mutableStateOf("")
+        private set
+    private var reader = TelexKeys()
+
+    fun change(v: androidx.compose.ui.text.input.TextFieldValue) {
+        if (v.text != value.text) keys = reader.read(v.text, System.currentTimeMillis(), v.selection.end)
+        value = v
+    }
+
+    /** Puts [s] in the box (a hint, the answer, or "" for the next question). */
+    fun set(s: String) { value = androidx.compose.ui.text.input.TextFieldValue(s, androidx.compose.ui.text.TextRange(s.length)); keys = s; reader = TelexKeys() }
+
+    val preview: String get() = if (LATIN.containsMatchIn(value.text)) Kana.fromRomaji(keys) else ""
+
+    private companion object { val LATIN = Regex("[a-zA-Z\u00c0-\u1ef9]") }
 }

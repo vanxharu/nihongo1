@@ -70,7 +70,9 @@ class Session(private val context: Context) {
         save(token, r["refreshToken"]!!.jsonPrimitive.content, r["expiresIn"]?.jsonPrimitive?.content)
         LocalStudy.restore(context, uidOf(token))
         val email = r["email"]?.jsonPrimitive?.content.orEmpty()
-        prefs.edit().putString("photo", r["photoUrl"]?.jsonPrimitive?.content).putString("name", r["displayName"]?.jsonPrimitive?.content?.ifEmpty { null } ?: email.substringBefore('@')).apply()
+        val name = r["displayName"]?.jsonPrimitive?.content?.ifEmpty { null } ?: email.substringBefore('@')
+        prefs.edit().putString("photo", r["photoUrl"]?.jsonPrimitive?.content).putString("name", name)
+            .apply { if (r["isNewUser"]?.jsonPrimitive?.content == "true") putString("welcomeNew", name) }.apply()
         reportLogin(token)
     }
 
@@ -99,11 +101,14 @@ class Session(private val context: Context) {
         save(u["idToken"]?.jsonPrimitive?.content ?: token, u["refreshToken"]?.jsonPrimitive?.content ?: r["refreshToken"]!!.jsonPrimitive.content,
             u["expiresIn"]?.jsonPrimitive?.content ?: r["expiresIn"]?.jsonPrimitive?.content)
         LocalStudy.restore(context, uidOf(token))
-        prefs.edit().putString("name", name).apply()
+        prefs.edit().putString("name", name).putString("welcomeNew", name).apply()
         // Like the web, a taken username does not undo the account: the student still signs in with the email.
         site("/api/user/profile", token, buildJsonObject { put("name", name); put("username", user) }.toString())
         reportLogin(token)
     }
+
+    /** The name of an account created on this phone, once (web: the welcome screen of a new account), else null. */
+    fun takeNewAccount(): String? = prefs.getString("welcomeNew", null)?.also { prefs.edit().remove("welcomeNew").apply() }
 
     // Like the web: welcome mail on the first sign-in, warning on a new device. Never blocks signing in.
     private fun reportLogin(token: String) = site("/api/user/login-event", token, "{}")
