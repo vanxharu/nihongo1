@@ -445,7 +445,7 @@ internal fun PaymentBox(t: JsonObject, bank: JsonObject?, onCancel: () -> Unit) 
             modifier = Modifier.padding(vertical = 8.dp).size(220.dp).background(Color.White, RoundedCornerShape(12.dp)))
         if (t.str("qr").isNotEmpty()) TextButton({ scope.launch { saveQr(context, t.str("qr"), t.str("code")) } }) { Text("⬇ Lưu ảnh QR", fontWeight = FontWeight.Bold) }
         // One button, then a list of the bank apps on this phone with their own icons. Apps that take a VietQR deeplink open with the
-        // account, amount and memo filled in; the others just open, with the memo copied (scan the saved QR or paste it).
+        // account, amount and memo filled in; for the others the QR is saved to the gallery first, to scan from there (memo copied too).
         var picking by remember { mutableStateOf(false) }
         if (apps.isNotEmpty()) TextButton({ picking = true }) { Text("🏦 Mở app ngân hàng", fontWeight = FontWeight.Bold) }
         if (picking) androidx.compose.material3.AlertDialog({ picking = false }, confirmButton = { TextButton({ picking = false }) { Text("Đóng") } },
@@ -456,13 +456,17 @@ internal fun PaymentBox(t: JsonObject, bank: JsonObject?, onCancel: () -> Unit) 
                             picking = false
                             copy("Nội dung", t.str("code"))
                             val link = app.deeplink?.let { bankDeeplink(it, bank, t.int("amountVnd") ?: 0, t.str("code")) }
-                            runCatching { context.startActivity(link?.let { Intent(Intent.ACTION_VIEW, Uri.parse(it)) } ?: app.open) }
-                                .onFailure { context.startActivity(app.open) }
+                            if (link != null) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }.onFailure { context.startActivity(app.open) }
+                            else scope.launch {
+                                val saved = t.str("qr").isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && saveQr(context, t.str("qr"), t.str("code"), quiet = true)
+                                Toast.makeText(context, if (saved) "Đã lưu mã QR. Trong app, chọn Quét QR rồi chọn ảnh từ thư viện." else "Đã chép nội dung chuyển khoản.", Toast.LENGTH_LONG).show()
+                                context.startActivity(app.open)
+                            }
                         }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             androidx.compose.foundation.Image(app.icon, null, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
                             Column(Modifier.weight(1f)) {
                                 Text(app.name, fontWeight = FontWeight.Bold)
-                                Text(if (app.deeplink != null) "Tự điền số tài khoản, số tiền, nội dung" else "Mở app, nội dung đã được chép", color = Poko.muted, fontSize = 12.sp)
+                                Text(if (app.deeplink != null) "Tự điền số tài khoản, số tiền, nội dung" else "Lưu mã QR rồi mở app, quét QR từ ảnh", color = Poko.muted, fontSize = 12.sp)
                             }
                         }
                     }
@@ -622,10 +626,10 @@ private fun installedBankApps(c: Context): List<BankApp> = BANK_APPS.mapNotNull 
 }.sortedBy { it.deeplink == null } // the ones that fill in first
 
 /** Saves the QR to Pictures/PokoNihongo (Android 10+, no permission); older phones open the image to long-press and save. */
-private suspend fun saveQr(c: Context, url: String, code: String) {
+private suspend fun saveQr(c: Context, url: String, code: String, quiet: Boolean = false): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
         c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        Toast.makeText(c, "Giữ ngón tay trên ảnh để lưu về máy.", Toast.LENGTH_LONG).show(); return
+        Toast.makeText(c, "Giữ ngón tay trên ảnh để lưu về máy.", Toast.LENGTH_LONG).show(); return false
     }
     val ok = withContext(Dispatchers.IO) {
         runCatching {
@@ -638,5 +642,6 @@ private suspend fun saveQr(c: Context, url: String, code: String) {
             c.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
         }.isSuccess
     }
-    Toast.makeText(c, if (ok) "Đã lưu ảnh QR vào thư viện ảnh" else "Không lưu được ảnh QR, thử lại sau.", Toast.LENGTH_SHORT).show()
+    if (!quiet || !ok) Toast.makeText(c, if (ok) "Đã lưu ảnh QR vào thư viện ảnh" else "Không lưu được ảnh QR, thử lại sau.", Toast.LENGTH_SHORT).show()
+    return ok
 }
