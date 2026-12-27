@@ -10,7 +10,7 @@ import StreakFlame from './StreakFlame';
 const COLORS = ['#e5383b', '#ffb703', '#262a4f'];
 
 // Màn mừng toàn màn hình khi tăng chuỗi ngày (sự kiện 'nihongo:streak-up'), kiểu Duolingo với Poko: lửa bùng, số nhảy,
-// ô hôm nay sáng lên. Ở lại tới khi bấm Tiếp tục, rồi báo 'nihongo:streak-done' để màn lên cấp hiện tiếp. Nhịp nằm ở streak.css.
+// ô hôm nay sáng lên. Ở lại tới khi bấm Tiếp tục; đóng hết các màn thì báo 'nihongo:streak-done' để màn lên cấp hiện tiếp. Nhịp nằm ở streak.css.
 // Xong một bài từ vựng ('nihongo:lesson-done') thì hiện màn thống kê cùng kiểu; trùng lúc với streak thì hiện sau streak.
 // Nick mới tạo và người học quay lại sau khi đứt chuỗi ('nihongo:welcome') có màn chào mừng cùng kiểu, hiện trước các màn kia.
 export default function StreakCelebration() {
@@ -36,7 +36,7 @@ export default function StreakCelebration() {
   }, []);
 
   return (
-    <AnimatePresence mode="wait" onExitComplete={() => window.dispatchEvent(new Event('nihongo:streak-done'))}>
+    <AnimatePresence mode="wait" onExitComplete={() => { if (!welcome && !info && !lesson) window.dispatchEvent(new Event('nihongo:streak-done')); }}>
       {welcome ? <WelcomeScreen key="welcome" {...welcome} onClose={() => setWelcome(null)} />
         : info ? <StreakScreen key="streak" {...info} onClose={() => setInfo(null)} />
         : lesson && <LessonScreen key="lesson" {...lesson} onClose={() => setLesson(null)} />}

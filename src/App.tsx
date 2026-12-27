@@ -575,7 +575,9 @@ export default function App() {
     latestProfileRef.current = { ...base, xp: newXpTotal, studyDays: updatedStudyDays, streak: updatedStreak };
     await updateProfile(updatedFields);
 
-    if ((isLevelUp || justCompleted) && !streakUp) playMilestoneChime(); // màn streak có âm thanh riêng
+    // Màn streak / xong bài đang hoặc sắp hiện: có âm thanh riêng, và màn lên cấp phải đợi tới khi đóng.
+    const celebrating = streakUp || !!document.querySelector('.streak-screen');
+    if ((isLevelUp || justCompleted) && !celebrating) playMilestoneChime();
     const message = isLevelUp
       ? `Lên cấp ${newLevelInfo.level}! Poko mở tiệc mochi 🍡`
       : justCompleted ? 'Đủ 50 EXP hôm nay! Poko vỗ cánh ăn mừng 🐧'
@@ -590,8 +592,7 @@ export default function App() {
         try { localStorage.setItem(bestKey, String(newLevelInfo.level)); } catch { /* ignore */ }
         const detail = { from: oldLevelInfo.level, to: newLevelInfo.level, bonus: levelBonus };
         const show = () => setTimeout(() => window.dispatchEvent(new CustomEvent('nihongo:level-up', { detail })), 400);
-        // Nếu vừa có màn mừng chuỗi ngày thì đợi người học bấm Tiếp tục rồi mới hiện.
-        if (streakUp) window.addEventListener('nihongo:streak-done', () => { playMilestoneChime(); show(); }, { once: true });
+        if (celebrating) window.addEventListener('nihongo:streak-done', () => { playMilestoneChime(); show(); }, { once: true });
         else show();
       }
     }

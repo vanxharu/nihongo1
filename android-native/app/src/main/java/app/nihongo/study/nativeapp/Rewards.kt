@@ -79,8 +79,8 @@ fun BoxScope.RewardOverlay(session: Session? = null) {
         if (back != null && !(before > 0 && (profile.user.int("streakFreezes") ?: 0) > 0)) { delay(800); welcome = Welcome.Back(back.first, back.second) }
     }
     LaunchedEffect(profile) {
-        // Later celebrations wait for "Tiếp tục" on the welcome and streak screens.
-        suspend fun afterStreak() { snapshotFlow { welcome == null && streak == null }.first { it } }
+        // Later celebrations wait for "Tiếp tục" on the welcome, streak and end-of-lesson screens.
+        suspend fun afterStreak() { snapshotFlow { welcome == null && streak == null && lesson == null }.first { it } }
         profile.rewards.collect { r ->
             when (r) {
                 is Reward.Burst -> { val b = Burst(System.nanoTime(), r); if (bursts.size >= 5) bursts.removeAt(0); bursts += b
