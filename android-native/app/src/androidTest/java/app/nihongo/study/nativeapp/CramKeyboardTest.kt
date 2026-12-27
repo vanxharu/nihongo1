@@ -98,10 +98,11 @@ class CramKeyboardTest {
     @Test fun conjugateKeyboardStaysOpen() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         ctx.getSharedPreferences("ui", 0).edit().putBoolean("conj_type", true).commit()
-        val profile = Profile(ctx, Api(ctx, Session(ctx))) // signed out: no paid Nửa đáp án button, the rest is the same
+        val api = Api(ctx, Session(ctx))
+        val profile = Profile(ctx, api) // signed out: no paid Nửa đáp án button, the rest is the same
         rule.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
         rule.setContent {
-            CompositionLocalProvider(LocalProfile provides profile) { Box(Modifier.fillMaxSize().imePadding()) { ConjugateMode(emptyList(), Modifier) } }
+            CompositionLocalProvider(LocalApi provides api, LocalProfile provides profile) { Box(Modifier.fillMaxSize().imePadding()) { ConjugateMode(emptyList(), Modifier) } }
         }
         val field = rule.onNodeWithContentDescription("Gõ romaji (tự đổi sang kana) hoặc kanji")
         rule.waitUntil(5000) { runCatching { field.assertIsFocused() }.isSuccess }
