@@ -38,6 +38,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -199,8 +201,14 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
     val kanjiAns = q?.let { conjugate(it.first.kanji, it.first.g, it.second, true) }.orEmpty()
     val options = remember(q) { q?.let { (listOf(kanaAns) + conjDistractors(it.first, it.second, kanaAns)).shuffled() }.orEmpty() }
     fun grade(right: Boolean) { Buddy.react(right); res = right; total++; if (right) ok++ else wrong = wrong + q!! }
+    fun nextQ() { i++; field.set(""); chosen = null; res = null; hinted = null }
+    // Tự điền: Enter (✓) checks, then goes on; the field stays focused across questions so the keyboard never closes.
+    fun enter() { if (res != null) nextQ() else if (text.isNotBlank()) grade(Kana.isCorrect(text, kanjiAns, kanaAns)) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(typing, run) { if (typing) runCatching { focus.requestFocus() } }
     val ja = TextStyle(localeList = JaLocale)
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxSize()) {
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Web: a segmented "Chọn đáp án | Tự điền", then 📖 Quy tắc and ⚙ at the right (site theme: slate-100/white → surface, amber-100 → 12% accent).
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.clip(RoundedCornerShape(8.dp)).background(Poko.card).padding(2.dp)) {
@@ -289,33 +297,33 @@ internal fun ConjugateMode(lessonVerbs: List<Verb>, modifier: Modifier) {
             }
         } else {
             val tone = when (res) { true -> Color(0xFF10B981); false -> androidx.compose.ui.graphics.lerp(Poko.line, Poko.error, 0.45f); null -> Poko.line }
-            androidx.compose.foundation.text.BasicTextField(field.value, { if (res == null) field.change(it) }, enabled = res == null, singleLine = true,
+            // Never disabled: a disabled field loses focus and the keyboard closes. Once graded, typing is ignored instead.
+            androidx.compose.foundation.text.BasicTextField(field.value, { if (res == null) field.change(it) }, singleLine = true,
                 textStyle = ja.copy(fontSize = 18.sp, color = Poko.ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(Poko.ink),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (text.isNotBlank() && res == null) grade(Kana.isCorrect(text, kanjiAns, kanaAns)) }),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { enter() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                     .background(when (res) { true -> mix(Poko.success, 0.12f); false -> mix(Poko.error, 0.12f); null -> Poko.card }).border(2.dp, tone, RoundedCornerShape(12.dp))
                     .a11y("Gõ romaji (tự đổi sang kana) hoặc kanji"),
                 decorationBox = { inner -> Box(Modifier.padding(12.dp, 10.dp)) { if (field.value.text.isEmpty()) Text("Gõ romaji (tự đổi sang kana) hoặc kanji", color = Poko.muted, fontSize = 18.sp); inner() } })
             if (res == null && field.preview.isNotEmpty()) Text("→ ${field.preview}", style = ja, color = Poko.ink, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
-        if (res == null) Row(Modifier.keepAboveKeyboard(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            HintButton(if (typing) "Nửa đáp án" else "50/50", enabled = hinted == null) {
-                if (!typing) hinted = options.filter { it != kanaAns }.shuffled().take(2)
-                else { hinted = emptyList(); field.set(kanaAns.take((kanaAns.length + 1) / 2)) }
-            }
-            if (typing) WebButton("Xem đáp án", ghost = true) { field.set(kanaAns); chosen = null; grade(false) }
-            // bg-pink-500 stays pink on the site; text-white → ink.
-            if (typing) Text("Kiểm tra", color = Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                .alpha(if (text.isNotBlank()) 1f else 0.4f).clip(RoundedCornerShape(12.dp)).background(Pink)
-                .clickable(enabled = text.isNotBlank(), role = Role.Button) { grade(Kana.isCorrect(text, kanjiAns, kanaAns)) }.wrapContentHeight())
-        }
+        // Chọn đáp án keeps 50/50 here; Tự điền has its buttons on the bar on top of the keyboard.
+        if (res == null && !typing) HintButton("50/50", enabled = hinted == null) { hinted = options.filter { it != kanaAns }.shuffled().take(2) }
         res?.let { right ->
             Text(if (right) "Chính xác!" else "Đáp án: ${if (kanjiAns == kanaAns) kanaAns else "$kanjiAns（$kanaAns）"}", style = ja,
                 color = if (right) Poko.success else Poko.error, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text("Tiếp", color = Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                .clip(RoundedCornerShape(12.dp)).background(Poko.soft).clickable(role = Role.Button) { i++; field.set(""); chosen = null; res = null; hinted = null }.wrapContentHeight())
+            if (!typing) Text("Tiếp", color = Poko.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                .clip(RoundedCornerShape(12.dp)).background(Poko.soft).clickable(role = Role.Button) { nextQ() }.wrapContentHeight())
         }
+    }
+    if (typing && q != null) KeyboardBar(res != null, ::enter) {
+        if (res == null) {
+            HintButton("Nửa đáp án", enabled = hinted == null) { hinted = emptyList(); field.set(kanaAns.take((kanaAns.length + 1) / 2)) }
+            Text("👁 Đáp án", color = Poko.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { field.set(kanaAns); chosen = null; grade(false) }.padding(10.dp, 8.dp))
+        }
+    }
     }
 }
 
