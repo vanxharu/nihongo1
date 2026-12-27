@@ -4,6 +4,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -409,7 +411,14 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
             color = Poko.brand, trackColor = Poko.line)
         if (options) ModeOptions(mode, settings)
         Box(Modifier.weight(1f)) {
-            key(w.id, index) {
+            // Gõ từ keeps one text field across words, so the keyboard stays open from word to word.
+            if (mode == "cram") Cram(w, { ok ->
+                run.answer(index, ok)
+                Buddy.react(ok)
+                profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, ok))
+                if (ok) profile.earnXp(20)
+            }, next)
+            else key(w.id, index) {
                 when (mode) {
                     "flashcard" -> Flashcard(w, settings, speech, { index = (index - 1).coerceAtLeast(0) }, next, pos = "${index + 1} / ${order.size}", autoState = auto, viewState = view) { known ->
                         profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, known))
@@ -420,13 +429,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
                     }
                     "quiz" -> Quiz(w, order, settings, speech, answer, next)
                     "dokkai" -> Dokkai(w, order, settings, speech, answer, next)
-                    // Web: typing the reading gives 20 EXP and an SM-2 review; Điền từ is practice only.
-                    "cram" -> Cram(w, settings, speech, { ok ->
-                        run.answer(index, ok)
-                        Buddy.react(ok)
-                        profile.setStatus("vocabStatus", srsId(w.id), Srs.review(profile.map("vocabStatus")[srsId(w.id)] as? JsonObject, ok))
-                        if (ok) profile.earnXp(20)
-                    }, next)
+                    // Web: typing the reading gives 20 EXP and an SM-2 review (Gõ từ, above); Điền từ is practice only.
                     // Web: Ghép câu gives 25 EXP when the pieces make the example sentence.
                     "build" -> BuildSentence(w, speech, { run.answer(index, it); if (it) profile.earnXp(25) }, next)
                     "write" -> KanjiWrite(w, next)
@@ -857,10 +860,13 @@ private fun KanjiWrite(w: Word, next: () -> Unit) {
     }
 }
 
+/**
+ * Gõ từ (web cram): the meaning is shown, the reading is typed; the keyboard's Enter (✓) key checks, then goes on.
+ * 💡 Gợi ý sits in a bar on top of the keyboard and never takes focus, so the keyboard stays open and nothing moves.
+ */
 @OptIn(ExperimentalLayoutApi::class)
-/** Gõ từ (web cram): the meaning is shown, the reading is typed into one box per kana; 💡 reveals the next kana; Enter checks, then goes on. */
 @Composable
-private fun Cram(w: Word, s: ModeSettings, speech: Speech, answer: (Boolean) -> Unit, next: () -> Unit) {
+internal fun Cram(w: Word, answer: (Boolean) -> Unit, next: () -> Unit) {
     val target = remember(w.id) { cramTarget(w.reading.ifEmpty { w.word }) }
     val kata = target.any { it in 'ァ'..'ヶ' }
     // TextFieldValue so a hint can put the cursor after the revealed kana (a plain String keeps it where it was).
@@ -871,51 +877,60 @@ private fun Cram(w: Word, s: ModeSettings, speech: Speech, answer: (Boolean) -> 
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(w.id) { runCatching { focus.requestFocus() } }
     fun check() { if (text.isNotBlank()) { ok = Kana.isCorrect(text, w.word, w.reading.ifEmpty { w.word }); answer(ok == true) } }
+    fun enter() { if (ok == true) next() else check() }
     fun hint() {
         if (ok == true) return
         val typed = cramTarget(Kana.fromRomaji(text, true)).let { if (kata) toKata(it) else it }
         val pos = if (typed.isNotEmpty() && target.startsWith(typed)) maxOf(hints, typed.length) else hints
         if (pos < target.length) { hints = pos + 1; input = androidx.compose.ui.text.input.TextFieldValue(target.take(pos + 1), androidx.compose.ui.text.TextRange(pos + 1)); ok = null }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("NHẬP TỪ VỰNG TƯƠNG ỨNG NGHĨA:", color = Poko.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
         Text(w.meaning, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
         // One field for the whole word (it used to be one box per kana); the line under it keeps the kana count.
         val tone = when (ok) { true -> Poko.success; false -> Poko.error; null -> Color(0xFF6366F1) }
+        // Never disabled: a disabled field loses focus and the keyboard closes. Once right, typing is ignored instead.
         BasicTextField(input, { v ->
+                if (ok == true) return@BasicTextField
                 val kana = Kana.fromRomaji(v.text).let { if (kata) toKata(it) else it }
                 input = if (kana == v.text) v else androidx.compose.ui.text.input.TextFieldValue(kana, androidx.compose.ui.text.TextRange(kana.length))
-                if (ok != null && ok != true) ok = null
+                if (ok != null) ok = null
             },
             Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(if (ok == null) Poko.card else mix(tone, 0.12f))
                 .border(2.dp, androidx.compose.ui.graphics.lerp(Poko.line, tone, if (ok == null) 0.7f else 0.45f), RoundedCornerShape(16.dp))
-                .focusRequester(focus).a11y("Nhập từ vựng tiếng Nhật"), enabled = ok != true, singleLine = true,
+                .focusRequester(focus).a11y("Nhập từ vựng tiếng Nhật"), singleLine = true,
             textStyle = TextStyle(color = if (ok == null) Poko.ink else tone, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, localeList = JaLocale),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF6366F1)),
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (ok == true) next() else check() }),
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { enter() }),
             decorationBox = { inner -> Box(Modifier.padding(12.dp), contentAlignment = Alignment.Center) {
                 if (text.isEmpty()) Text("・".repeat(target.length), color = Poko.muted, fontSize = 22.sp, style = TextStyle(localeList = JaLocale))
                 inner()
             } })
         Text("${text.length}/${target.length} chữ", color = Poko.muted, fontSize = 12.sp)
-        Row(Modifier.fillMaxWidth().keepAboveKeyboard(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val canHint = ok != true && hints < target.length
-            Text("💡 Gợi ý ($hints/${target.length})", color = Poko.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f).alpha(if (canHint) 1f else 0.4f).clip(RoundedCornerShape(12.dp)).background(mix(Poko.accent, 0.12f))
-                    .border(1.dp, androidx.compose.ui.graphics.lerp(Poko.line, Poko.accent, 0.45f), RoundedCornerShape(12.dp))
-                    .clickable(enabled = canHint, role = Role.Button) { hint() }.padding(vertical = 12.dp))
-            Text(if (ok == true) "Câu kế tiếp" else "Kiểm tra", color = Poko.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f).shadow(2.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(if (ok == true) mix(Poko.success, 0.12f) else Poko.soft)
-                    .then(if (ok == true) Modifier.border(2.dp, androidx.compose.ui.graphics.lerp(Poko.line, Poko.success, 0.45f), RoundedCornerShape(12.dp)) else Modifier)
-                    .clickable(role = Role.Button) { if (ok == true) next() else check() }.padding(vertical = 12.dp))
-        }
         ok?.let { right ->
             val c = if (right) Poko.success else Poko.error
-            Text(if (right) "🎉 Chính xác! Nhấn Câu kế tiếp để chuyển sang câu kế tiếp." else "😿 Chưa đúng! Gõ lại hoặc nhấn Gợi ý, sau đó nhấn Kiểm tra.",
+            Text(if (right) "🎉 Chính xác! Nhấn Enter (✓) để sang câu kế tiếp." else "😿 Chưa đúng! Gõ lại hoặc nhấn Gợi ý, rồi nhấn Enter (✓) để kiểm tra.",
                 color = c, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(mix(c, 0.12f)).border(1.dp, androidx.compose.ui.graphics.lerp(Poko.line, c, 0.45f), RoundedCornerShape(12.dp)).padding(12.dp))
         }
+    }
+    // The bar on top of the keyboard (the screen already ends at the keyboard). Its buttons can't take focus, so a tap keeps the keyboard open.
+    val keyboard = WindowInsets.isImeVisible
+    Row(Modifier.fillMaxWidth().background(Poko.card).border(1.dp, Poko.line).padding(8.dp, 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val canHint = ok != true && hints < target.length
+        Text("💡 Gợi ý ($hints/${target.length})", color = Poko.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.alpha(if (canHint) 1f else 0.4f).clip(RoundedCornerShape(10.dp)).background(mix(Poko.accent, 0.12f))
+                .focusProperties { canFocus = false }.clickable(enabled = canHint, role = Role.Button) { hint() }.padding(14.dp, 8.dp))
+        Spacer(Modifier.weight(1f))
+        // Keyboard closed (Back): the field still checks with Enter once tapped, but a button saves the tap.
+        if (keyboard) Text(if (ok == true) "Enter ✓ = câu kế tiếp" else "Enter ✓ = kiểm tra", color = Poko.muted, fontSize = 12.sp)
+        else Text(if (ok == true) "Câu kế tiếp" else "Kiểm tra", color = Poko.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (ok == true) mix(Poko.success, 0.12f) else Poko.soft)
+                .focusProperties { canFocus = false }.clickable(role = Role.Button) { enter() }.padding(14.dp, 8.dp))
+    }
     }
 }
 
