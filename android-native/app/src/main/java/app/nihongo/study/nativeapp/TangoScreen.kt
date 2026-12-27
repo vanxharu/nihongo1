@@ -860,7 +860,6 @@ private fun KanjiWrite(w: Word, next: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 /**
  * Gõ từ (web cram): the meaning is shown, the reading is typed; the keyboard's Enter (✓) key checks, then goes on.
  * 💡 Gợi ý sits in a bar on top of the keyboard and never takes focus, so the keyboard stays open and nothing moves.
