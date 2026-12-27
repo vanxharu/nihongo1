@@ -153,7 +153,7 @@ internal fun lessonTitle(name: String) = name.substringBefore(" · ")
 
 /** The Từ vựng tab: level, lesson (chapter → section), practice mode, SRS review — the web's structure. */
 @Composable
-fun VocabScreen(speech: Speech, modifier: Modifier, focus: String? = null, onFocused: () -> Unit = {}) {
+fun VocabScreen(speech: Speech, modifier: Modifier, focus: String? = null, onFocused: () -> Unit = {}, onPart: ((String) -> Unit)? = null) {
     val context = LocalContext.current
     var all by remember { mutableStateOf<List<Word>>(emptyList()) }
     var lessons by remember { mutableStateOf<List<TangoLesson>>(emptyList()) }
@@ -163,14 +163,16 @@ fun VocabScreen(speech: Speech, modifier: Modifier, focus: String? = null, onFoc
             parseLessons(context.assets.open("data/tango-lessons.json").use { it.readBytes().decodeToString() })
         }
     }
-    TangoDeck(all, lessons, speech, modifier, focus, onFocused)
+    TangoDeck(all, lessons, speech, modifier, focus, onFocused, onPart = onPart)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Speech, modifier: Modifier, focus: String? = null,
                        onFocused: () -> Unit = {}, initialMode: String? = null, initialPicker: Boolean = false,
                        key: String = "tango", levels: List<String> = TANGO_LEVELS, expand: Map<String, List<Word>> = emptyMap(),
-                       extra: Pair<String, () -> Unit>? = null, kanjiCards: Map<String, KanjiCard> = emptyMap()) {
+                       extra: Pair<String, () -> Unit>? = null, kanjiCards: Map<String, KanjiCard> = emptyMap(),
+                       onPart: ((String) -> Unit)? = null) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
     val profile = LocalProfile.current
@@ -213,18 +215,22 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
         LessonPicker(levelLessons, all, status, lesson?.id, modifier) { id -> lessonId = id; reviewIds = null; startAt = 0; session++; picker = false; savePos(level, mode, id) }
         return
     }
+    // While typing, only the lesson title and the practice stay above the field (the filter and the mode bar come back with the keyboard closed).
+    val typing = WindowInsets.isImeVisible
+    var filters by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize()) {
-        LazyRow(contentPadding = PaddingValues(12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(levels) { l ->
-                TangoChip(level == l && !review, l) { level = l; reviewIds = null; startAt = 0; session++; savePos(l, mode, null) }
-            }
-            // Tapping the open review again closes it.
-            val toggle = { words: List<Word>, isHard: Boolean ->
-                reviewIds = if (review && hard == isHard) null else ArrayList(words.map { it.id }); hard = isHard; startAt = 0; session++
-            }
-            item { TangoChip(review && !hard, "Ôn tập SRS (${due.size})") { if (due.isNotEmpty() || review && !hard) toggle(due, false) } }
-            if (hardOnes.isNotEmpty() || review && hard) item { TangoChip(review && hard, "💪 Từ khó (${hardOnes.size})") { toggle(hardOnes, true) } }
-            extra?.let { (label, onClick) -> item { TangoChip(false, label, onClick) } }
+        // Tapping the open review again closes it.
+        val toggle = { words: List<Word>, isHard: Boolean ->
+            reviewIds = if (review && hard == isHard) null else ArrayList(words.map { it.id }); hard = isHard; startAt = 0; session++
+        }
+        val partLabel = mapOf("tango" to "Từ vựng", "kanji" to "Kanji")[key]?.takeIf { onPart != null }
+        if (filters) DeckFilters(partLabel, onPart, levels, if (review) null else level, review && !hard, review && hard, due.size, hardOnes.size, { filters = false },
+            onLevel = { l -> level = l; reviewIds = null; startAt = 0; session++; savePos(l, mode, null) },
+            onSrs = { if (due.isNotEmpty() || review && !hard) toggle(due, false) }, onHard = { toggle(hardOnes, true) })
+        if (!typing) Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val now = if (review) (if (hard) "💪 Từ khó" else "Ôn tập SRS") else level
+            WebChip(true, listOfNotNull(partLabel, now).joinToString(" · ") + " ▾") { filters = true }
+            extra?.let { (label, onClick) -> TangoChip(false, label, onClick) }
         }
         if (!review && lesson != null) {
             val i = levelLessons.indexOf(lesson)
@@ -239,7 +245,7 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
             }
         } else if (review) Text(if (hard) "Những từ $level bạn hay trả lời sai nhất · ${reviewDeck.size} từ" else "Ôn tập các từ $level đến hạn theo lịch SRS · ${reviewDeck.size} từ", color = Poko.muted, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 16.dp))
-        TangoModeBar(key == "kanji", mode, Modifier.padding(horizontal = 12.dp)) { id -> mode = id; startAt = 0; session++; savePos(level, id, null) }
+        if (!typing) TangoModeBar(key == "kanji", mode, Modifier.padding(horizontal = 12.dp)) { id -> mode = id; startAt = 0; session++; savePos(level, id, null) }
         if (deck.isEmpty()) {
             Text(if (review && all.isNotEmpty()) "Không còn từ nào đến hạn ôn. Giỏi lắm!" else "Đang tải từ vựng…", color = Poko.muted, modifier = Modifier.padding(24.dp))
             return@Column
@@ -270,6 +276,30 @@ internal fun TangoDeck(all: List<Word>, lessons: List<TangoLesson>, speech: Spee
 @Composable
 private fun TangoChip(selected: Boolean, label: String, onClick: () -> Unit) =
     WebChip(selected, label, onClick)
+
+/** The one filter button's choices: the Lý thuyết part (when the deck is one), the level, and the SRS / Từ khó review. A pick closes it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DeckFilters(part: String?, onPart: ((String) -> Unit)?, levels: List<String>, level: String?, srs: Boolean, hardOn: Boolean, due: Int, hard: Int,
+                        close: () -> Unit, onLevel: (String) -> Unit, onSrs: () -> Unit, onHard: () -> Unit) {
+    @Composable fun Group(title: String, chips: @Composable () -> Unit) {
+        Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Poko.muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+    }
+    androidx.compose.material3.AlertDialog(close, confirmButton = { TextButton(close) { Text("Đóng") } }, containerColor = Poko.card,
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (part != null && onPart != null) Group("Phần học") {
+                listOf("grammar" to "Ngữ pháp", "vocab" to "Từ vựng", "kanji" to "Kanji", "keigo" to "Kính ngữ").forEach { (id, label) ->
+                    WebChip(label == part, label) { close(); if (label != part) onPart(id) }
+                }
+            }
+            Group("Cấp độ") { levels.forEach { l -> WebChip(l == level, l) { close(); onLevel(l) } } }
+            Group("Ôn tập") {
+                WebChip(srs, "Ôn tập SRS ($due)") { close(); onSrs() }
+                if (hard > 0 || hardOn) WebChip(hardOn, "💪 Từ khó ($hard)") { close(); onHard() }
+            }
+        } })
+}
 
 /** Lessons of a level grouped by chapter, with progress, like the web's lesson selector. */
 @Composable

@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -34,7 +36,8 @@ import java.io.File
 
 /**
  * Runs on the CI emulator: in Gõ từ and Chia động từ (Tự điền), the buttons on the bar on top of the keyboard and Enter
- * (Kiểm tra, then Câu kế tiếp) keep the field focused and the keyboard open.
+ * (Kiểm tra, then Câu kế tiếp) keep the field focused and the keyboard open. The practice screen's filter button and
+ * mode bar hide while the keyboard is open and come back when it closes.
  */
 @RunWith(AndroidJUnit4::class)
 class CramKeyboardTest {
@@ -136,6 +139,43 @@ class CramKeyboardTest {
         assertTrue("keyboard closed on the next question", afterNext)
         assertTrue("keyboard closed after Đáp án", afterReveal)
         assertTrue("keyboard closed on the third question", afterNext2)
+    }
+
+    @Test fun deckHeaderHidesWhileTyping() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val api = Api(ctx, Session(ctx))
+        val profile = Profile(ctx, api)
+        val deck = words.map { it.copy(lessonId = "l1") }
+        val lessons = listOf(TangoLesson("l1", "N5", "Phần 1 (thử)", "Sec 1: 自然 (Thiên nhiên)"))
+        rule.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        rule.setContent {
+            val speech = remember { Speech(ctx) }
+            CompositionLocalProvider(LocalApi provides api, LocalProfile provides profile, LocalSpeech provides speech) {
+                Box(Modifier.fillMaxSize().imePadding()) { TangoDeck(deck, lessons, speech, Modifier, initialMode = "cram", onPart = {}) }
+            }
+        }
+        val field = rule.onNodeWithContentDescription("Nhập từ vựng tiếng Nhật")
+        rule.waitUntil(5000) { runCatching { field.assertIsFocused() }.isSuccess }
+        rule.waitUntil(8000) { keyboard() }
+        rule.waitForIdle()
+        shot("deck-1-typing")
+        rule.onNodeWithText("Sec 1: 自然 (Thiên nhiên)").assertExists()
+        assertEquals("filter button shown while typing", 0, rule.onAllNodesWithText("Từ vựng · N5 ▾").fetchSemanticsNodes().size)
+        assertEquals("mode bar shown while typing", 0, rule.onAllNodesWithText("Ghép câu").fetchSemanticsNodes().size)
+
+        rule.activityRule.scenario.onActivity { WindowCompat.getInsetsController(it.window, it.window.decorView).hide(WindowInsetsCompat.Type.ime()) }
+        rule.waitUntil(8000) { !keyboard() }
+        rule.waitUntil(5000) { rule.onAllNodesWithText("Từ vựng · N5 ▾").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Ghép câu").assertExists()
+        shot("deck-2-closed")
+
+        rule.onNodeWithText("Từ vựng · N5 ▾").performClick()
+        rule.onNodeWithText("Cấp độ").assertExists()
+        rule.onNodeWithText("Kính ngữ").assertExists()
+        rule.onNodeWithText("Ôn tập SRS (0)").assertExists()
+        shot("deck-3-filters")
+        rule.onNodeWithText("Đóng").performClick()
+        rule.onNodeWithText("Cấp độ").assertDoesNotExist()
     }
 
     private companion object { const val TAG = "CramKeyboardTest" }

@@ -119,20 +119,22 @@ internal fun kanjiDeck(unsorted: List<KanjiRow>): Triple<List<Word>, List<TangoL
 
 /** Kanji like the web: the Tango practice on the Kanji Master list, plus the chart with each kanji's details. */
 @Composable
-fun KanjiScreen(modifier: Modifier) {
+fun KanjiScreen(modifier: Modifier, onPart: ((String) -> Unit)? = null) {
     val rows = rememberData("/api/kanji-master", null, ::parseKanji)
     var chart by rememberSaveable { mutableStateOf(false) }
     val deck = androidx.compose.runtime.remember(rows) { rows?.let(::kanjiDeck) }
     if (deck != null && deck.first.isNotEmpty() && !chart) {
         Column(modifier.fillMaxSize()) {
             val cards = androidx.compose.runtime.remember(rows) { rows?.let(::kanjiCards).orEmpty() }
-            TangoDeck(deck.first, deck.second, LocalSpeech.current, Modifier.weight(1f), key = "kanji", expand = deck.third, extra = "📋 Bảng chữ Hán" to { chart = true }, kanjiCards = cards,
+            TangoDeck(deck.first, deck.second, LocalSpeech.current, Modifier.weight(1f), key = "kanji", expand = deck.third, extra = "📋 Bảng chữ Hán" to { chart = true }, kanjiCards = cards, onPart = onPart,
                 levels = TANGO_LEVELS.filter { l -> deck.first.any { it.level == l } }.ifEmpty { listOf("N4") })
         }
         return
     }
     if (chart) BackHandler { chart = false }
-    KanjiChart(rows, modifier)
+    // While loading and on the chart there is no filter button, so the parts stay reachable here.
+    if (onPart == null) KanjiChart(rows, modifier)
+    else Column(modifier.fillMaxSize()) { TheoryParts("kanji", onPart); KanjiChart(rows, Modifier.weight(1f)) }
 }
 
 @Composable
