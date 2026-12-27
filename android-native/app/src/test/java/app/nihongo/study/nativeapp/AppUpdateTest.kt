@@ -44,5 +44,6 @@ class AppUpdateTest {
         AppUpdateCard(r, null, "", {}, {})
         AppUpdateCard(r, 0.4f, "", {}, {})
         AppUpdateCard(r, null, "Chưa tải được bản mới. Bạn kiểm tra mạng rồi thử lại nhé.", {}, {})
+        AppUpdateCard(r, null, "", {}, {}, ready = true)
     } } }
 }
