@@ -131,20 +131,26 @@ fun MenuScreen(modifier: Modifier, open: (String) -> Unit, onSignOut: () -> Unit
 fun TheoryScreen(part: String, onPart: (String) -> Unit, speech: Speech, modifier: Modifier, focus: String?, onFocused: () -> Unit) {
     Column(modifier.fillMaxSize()) {
         // Web: the Ngữ pháp page (TheoryHub) carries the four parts as cards, so the chip row shows only on the other parts.
-        if (part != "grammar") androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(listOf("grammar" to "Ngữ pháp", "vocab" to "Từ vựng", "kanji" to "Kanji", "keigo" to "Kính ngữ")) { (id, label) ->
-                WebChip(part == id, label) { onPart(id) }
-            }
-        }
+        // Từ vựng and Kanji put the part in their one filter button with the level, so they have no row here either.
+        if (part == "keigo") TheoryParts(part, onPart)
         val m = Modifier.weight(1f)
         when (part) {
-            "vocab" -> VocabScreen(speech, m, focus, onFocused)
-            "kanji" -> KanjiScreen(m)
+            "vocab" -> VocabScreen(speech, m, focus, onFocused, onPart)
+            "kanji" -> KanjiScreen(m, onPart)
             "keigo" -> KeigoScreen(m)
             else -> GrammarScreen(m)
         }
     }
 }
+
+/** The four Lý thuyết parts as a row of chips. */
+@Composable
+fun TheoryParts(part: String, onPart: (String) -> Unit) =
+    androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(listOf("grammar" to "Ngữ pháp", "vocab" to "Từ vựng", "kanji" to "Kanji", "keigo" to "Kính ngữ")) { (id, label) ->
+            WebChip(part == id, label) { onPart(id) }
+        }
+    }
 
 /** Web's player level (utils/xpSystem.ts getPlayerLevelInfo): level, title, xp of next level, percent. */
 internal data class LevelInfo(val level: Int, val title: String, val next: Int, val percent: Int)
