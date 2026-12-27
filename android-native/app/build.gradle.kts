@@ -18,7 +18,7 @@ android {
         targetSdk = 36
         // Version = date (VN time) + build of the day: yy.MM.dd.NN, shown as v26.12.22.01. Change only versionName;
         // versionCode is the same digits (26122201), so every later version installs over the earlier one.
-        versionName = "26.12.27.01"
+        versionName = "26.12.27.02"
         versionCode = versionName!!.replace(".", "").toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SITE", "\"https://nihongojlpt.vercel.app\"")
@@ -70,4 +70,7 @@ dependencies {
     // Emulator test of the Shadowing YouTube player (run by CI's emulator job).
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
+    // Emulator test of Gõ từ: the keyboard stays open through Gợi ý and Enter.
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }

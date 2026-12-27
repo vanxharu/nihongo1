@@ -1,0 +1,95 @@
+package app.nihongo.study.nativeapp
+
+import android.graphics.Bitmap
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** Runs on the CI emulator: in Gõ từ, Gợi ý (bar on the keyboard) and Enter (Kiểm tra, then Câu kế tiếp) keep the field focused and the keyboard open. */
+@RunWith(AndroidJUnit4::class)
+class CramKeyboardTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun word(id: String, w: String, r: String, m: String) = Word(id, w, r, m, "N5", "", "", emptyList(), emptyList(), null)
+    private val words = listOf(word("t1", "水", "みず", "nước"), word("t2", "山", "やま", "núi"))
+
+    private fun keyboard(): Boolean = ViewCompat.getRootWindowInsets(rule.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+
+    /** Waits for the keyboard to settle (it animates), then reads it. */
+    private fun keyboardAfterSettle(): Boolean { Thread.sleep(1200); rule.waitForIdle(); return keyboard() }
+
+    private fun shot(name: String) {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val dir = File(inst.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        inst.uiAutomation.takeScreenshot()?.let { b -> File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+
+    @Test fun keyboardStaysOpen() {
+        val answers = mutableListOf<Boolean>()
+        rule.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        rule.setContent {
+            var i by remember { mutableIntStateOf(0) }
+            Box(Modifier.fillMaxSize().imePadding()) { Cram(words[i], { answers += it }, { i++ }) }
+        }
+        val field = rule.onNodeWithContentDescription("Nhập từ vựng tiếng Nhật")
+        rule.waitUntil(5000) { runCatching { field.assertIsFocused() }.isSuccess }
+        rule.waitUntil(8000) { keyboard() }
+        shot("cram-1-open")
+
+        rule.onNodeWithText("💡 Gợi ý (0/2)").performClick()
+        field.assertTextContains("み").assertIsFocused()
+        val afterHint = keyboardAfterSettle()
+        shot("cram-2-after-hint")
+
+        field.performImeAction() // み ≠ みず: wrong
+        field.assertIsFocused()
+        val afterWrong = keyboardAfterSettle()
+
+        field.performTextReplacement("mizu")
+        field.performImeAction() // right
+        field.assertIsFocused()
+        val afterRight = keyboardAfterSettle()
+        shot("cram-3-right")
+
+        field.performImeAction() // next word
+        rule.onNodeWithText("núi").assertExists()
+        rule.onNodeWithContentDescription("Nhập từ vựng tiếng Nhật").assertIsFocused()
+        val afterNext = keyboardAfterSettle()
+        shot("cram-4-next")
+
+        Log.i(TAG, "keyboard after hint=$afterHint wrong=$afterWrong right=$afterRight next=$afterNext answers=$answers")
+        assertEquals(listOf(false, true), answers)
+        assertTrue("keyboard closed after Gợi ý", afterHint)
+        assertTrue("keyboard closed after a wrong Enter", afterWrong)
+        assertTrue("keyboard closed after a right Enter", afterRight)
+        assertTrue("keyboard closed on the next word", afterNext)
+    }
+
+    private companion object { const val TAG = "CramKeyboardTest" }
+}

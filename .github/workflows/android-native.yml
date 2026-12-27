@@ -142,6 +142,11 @@ jobs:
             adb shell am instrument -w -e class app.nihongo.study.nativeapp.ShadowingPlayerTest app.nihongo.study.nativeapp.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt
             adb logcat -d -s ShadowingPlayerTest | tee -a instrument.txt
             grep -q "^OK (" instrument.txt
+            # Gõ từ: Gợi ý and Enter keep the keyboard open; screenshots of each step go to the artifact.
+            adb shell am instrument -w -e class app.nihongo.study.nativeapp.CramKeyboardTest app.nihongo.study.nativeapp.test/androidx.test.runner.AndroidJUnitRunner | tee cram.txt
+            adb logcat -d -s CramKeyboardTest | tee -a cram.txt
+            adb pull /sdcard/Android/data/app.nihongo.study.nativeapp/files/shots/. shots/ || true
+            grep -q "^OK (" cram.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
