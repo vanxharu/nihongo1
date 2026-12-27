@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +32,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** Runs on the CI emulator: in Gõ từ, Gợi ý (bar on the keyboard) and Enter (Kiểm tra, then Câu kế tiếp) keep the field focused and the keyboard open. */
+/**
+ * Runs on the CI emulator: in Gõ từ and Chia động từ (Tự điền), the buttons on the bar on top of the keyboard and Enter
+ * (Kiểm tra, then Câu kế tiếp) keep the field focused and the keyboard open.
+ */
 @RunWith(AndroidJUnit4::class)
 class CramKeyboardTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
@@ -89,6 +93,48 @@ class CramKeyboardTest {
         assertTrue("keyboard closed after a wrong Enter", afterWrong)
         assertTrue("keyboard closed after a right Enter", afterRight)
         assertTrue("keyboard closed on the next word", afterNext)
+    }
+
+    @Test fun conjugateKeyboardStaysOpen() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        ctx.getSharedPreferences("ui", 0).edit().putBoolean("conj_type", true).commit()
+        val profile = Profile(ctx, Api(ctx, Session(ctx))) // signed out: no paid Nửa đáp án button, the rest is the same
+        rule.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        rule.setContent {
+            CompositionLocalProvider(LocalProfile provides profile) { Box(Modifier.fillMaxSize().imePadding()) { ConjugateMode(emptyList(), Modifier) } }
+        }
+        val field = rule.onNodeWithContentDescription("Gõ romaji (tự đổi sang kana) hoặc kanji")
+        rule.waitUntil(5000) { runCatching { field.assertIsFocused() }.isSuccess }
+        rule.waitUntil(8000) { keyboard() }
+        shot("conj-1-open")
+
+        field.performTextReplacement("zzz")
+        field.performImeAction() // wrong
+        rule.onNodeWithText("Đáp án:", substring = true).assertExists()
+        field.assertIsFocused()
+        val afterWrong = keyboardAfterSettle()
+        shot("conj-2-wrong")
+
+        field.performImeAction() // next question
+        rule.onNodeWithText("2/", substring = true).assertExists()
+        field.assertIsFocused()
+        val afterNext = keyboardAfterSettle()
+
+        rule.onNodeWithText("👁 Đáp án").performClick() // shows the answer, counts as wrong
+        field.assertIsFocused()
+        val afterReveal = keyboardAfterSettle()
+        shot("conj-3-reveal")
+
+        field.performImeAction()
+        rule.onNodeWithText("3/", substring = true).assertExists()
+        field.assertIsFocused()
+        val afterNext2 = keyboardAfterSettle()
+
+        Log.i(TAG, "conjugate keyboard after wrong=$afterWrong next=$afterNext reveal=$afterReveal next2=$afterNext2")
+        assertTrue("keyboard closed after a wrong Enter", afterWrong)
+        assertTrue("keyboard closed on the next question", afterNext)
+        assertTrue("keyboard closed after Đáp án", afterReveal)
+        assertTrue("keyboard closed on the third question", afterNext2)
     }
 
     private companion object { const val TAG = "CramKeyboardTest" }

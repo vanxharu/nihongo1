@@ -916,21 +916,33 @@ internal fun Cram(w: Word, answer: (Boolean) -> Unit, next: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(mix(c, 0.12f)).border(1.dp, androidx.compose.ui.graphics.lerp(Poko.line, c, 0.45f), RoundedCornerShape(12.dp)).padding(12.dp))
         }
     }
-    // The bar on top of the keyboard (the screen already ends at the keyboard). Its buttons can't take focus, so a tap keeps the keyboard open.
-    val keyboard = WindowInsets.isImeVisible
-    Row(Modifier.fillMaxWidth().background(Poko.card).border(1.dp, Poko.line).padding(8.dp, 6.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    KeyboardBar(ok == true, ::enter) {
         val canHint = ok != true && hints < target.length
         Text("💡 Gợi ý ($hints/${target.length})", color = Poko.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.alpha(if (canHint) 1f else 0.4f).clip(RoundedCornerShape(10.dp)).background(mix(Poko.accent, 0.12f))
-                .focusProperties { canFocus = false }.clickable(enabled = canHint, role = Role.Button) { hint() }.padding(14.dp, 8.dp))
-        Spacer(Modifier.weight(1f))
-        // Keyboard closed (Back): the field still checks with Enter once tapped, but a button saves the tap.
-        if (keyboard) Text(if (ok == true) "Enter ✓ = câu kế tiếp" else "Enter ✓ = kiểm tra", color = Poko.muted, fontSize = 12.sp)
-        else Text(if (ok == true) "Câu kế tiếp" else "Kiểm tra", color = Poko.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (ok == true) mix(Poko.success, 0.12f) else Poko.soft)
-                .focusProperties { canFocus = false }.clickable(role = Role.Button) { enter() }.padding(14.dp, 8.dp))
+                .clickable(enabled = canHint, role = Role.Button) { hint() }.padding(14.dp, 8.dp))
     }
+    }
+}
+
+/**
+ * The bar on top of the keyboard (the screen already ends at the keyboard) for a typed answer: hint buttons at the left,
+ * then what Enter (✓) does, or that button itself while the keyboard is closed. Nothing in it can take focus, so a tap
+ * keeps the field focused and the keyboard open.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun KeyboardBar(done: Boolean, onEnter: () -> Unit, hints: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    val keyboard = WindowInsets.isImeVisible
+    Row(Modifier.fillMaxWidth().background(Poko.card).border(1.dp, Poko.line).padding(8.dp, 6.dp).focusProperties { canFocus = false },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Hints scroll sideways on a narrow phone rather than push the Enter label off.
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp), content = hints)
+        if (keyboard) Text(if (done) "✓ câu kế tiếp" else "✓ kiểm tra", color = Poko.muted, fontSize = 12.sp, maxLines = 1, softWrap = false)
+        else Text(if (done) "Câu kế tiếp" else "Kiểm tra", color = Poko.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (done) mix(Poko.success, 0.12f) else Poko.soft)
+                .clickable(role = Role.Button, onClick = onEnter).padding(14.dp, 8.dp))
     }
 }
 
