@@ -91,6 +91,32 @@
 .welcome-tips li { padding: 10px 12px; border-radius: 14px; background: #fff; animation: streak-rise .4s both; }
 .welcome-ja { font-size: 30px; font-weight: 900; color: #e5383b; animation: streak-badge .6s .9s both cubic-bezier(.3, 1.9, .5, 1); }
 
+/* Lên cấp: Poko nhảy từ bậc cũ (trái) lên bậc mới (giữa), chạm chân lúc 1.05 cùng tiếng số nhảy. */
+.streak-body.is-climb { justify-content: space-between; padding-bottom: 24px; }
+.level-head { padding-top: 1vh; }
+.level-number { font-size: min(100px, 13vh); line-height: 1.1; font-weight: 900; font-variant-numeric: tabular-nums; }
+.level-number small { font-size: .38em; }
+.level-number b { display: inline-block; font-weight: inherit; animation: streak-new .45s 1.05s both cubic-bezier(.2, 1.6, .4, 1); }
+.level-title { font-size: 19px; font-weight: 900; }
+.level-new { margin-top: 2px; font-size: 14px; font-weight: 700; animation: streak-rise .4s 1.45s both; }
+.level-head .streak-badge { display: inline-block; }
+.is-climb .streak-hero { flex: none; margin: auto 0 -10px; z-index: 1; }
+.is-climb .streak-hero img { width: min(185px, 23vh); animation: level-hop .75s .3s both linear; }
+.level-steps { flex: none; display: flex; align-items: flex-end; width: 100vw; height: min(220px, 26vh); font-weight: 900; font-size: 32px; color: #756a52; }
+.level-steps > * { padding-top: 14px; background: #eadfca; border-top: 12px solid #d8c9ab; }
+.level-steps span { flex: 1; }
+.level-steps span:first-child { height: 58%; padding-right: 48px; text-align: right; }
+.level-steps span:last-child { height: calc(100% + min(70px, 9vh)); padding-left: 48px; text-align: left; background: #f3ead8; border-color: #e4d6bb; }
+.level-steps b { width: 145px; height: 100%; font-size: 56px; line-height: 1.2; color: #fff; background: #e5383b; border-color: #ff6b61; animation: level-light .25s 1.05s both; }
+
+@keyframes level-hop {
+  0% { transform: translate(-128px, min(92px, 10.9vh)); }
+  15% { transform: translate(-128px, min(92px, 10.9vh)) scale(1.1, .86); }
+  60% { transform: translate(-50px, -46px) scale(.97, 1.05); }
+  88% { transform: none; }
+  94% { transform: scale(1.1, .88); }
+}
+@keyframes level-light { from { background: #eadfca; border-color: #d8c9ab; color: #756a52; } }
 @keyframes streak-halo { from { transform: scale(.85); opacity: .7; } to { transform: scale(1.15); opacity: 1; } }
 @keyframes streak-shine { to { background-position: -300% 0; } }
 

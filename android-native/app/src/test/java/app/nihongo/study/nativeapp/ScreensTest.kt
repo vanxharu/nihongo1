@@ -52,7 +52,8 @@ class ScreensTest {
     @Test fun lessonPerfect() = lessonAt(Reward.LessonDone("Ôn tập SRS", 12, 12, 0, 12, 65, 0))
     @Test fun streakHundred() = streakAt(100, 4000)
     @Test fun lessonGood() = lessonAt(Reward.LessonDone("Bài 3", 10, 9, 1, 7, 120, 30))
-    private fun levelAt(l: Reward.LevelUp) = paparazzi.snapshot { PokoTheme { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { LevelUpScreen(l, 2600) {} } } }
+    private fun levelAt(l: Reward.LevelUp, ms: Int = 3400) = paparazzi.snapshot { PokoTheme { LevelScreen(l, ms) {} } }
+    @Test fun levelUpJump() = levelAt(Reward.LevelUp(5, 6, 120), 700)
     @Test fun levelUp() = levelAt(Reward.LevelUp(5, 6, 120))
     @Test fun levelUpNewTitle() = levelAt(Reward.LevelUp(35, 36, 720))
     @Test fun welcomeNew() = paparazzi.snapshot { PokoTheme { WelcomeScreen(Welcome.New("Văn"), 3000) {} } }

@@ -16,5 +16,8 @@ export const lessonStars = (right: number, answered: number) => {
   return answered <= 0 ? 0 : t >= 5 ? 3 : t >= 3 ? 2 : t >= 2 ? 1 : 0;
 };
 
+/** Lên cấp: danh hiệu càng cao càng nhiều hiệu ứng, đổi danh hiệu cộng thêm một mức. */
+export const levelTier = (from: number, to: number) => Math.min(5, Math.max(2, levelBand(to)) + (levelBand(from) !== levelBand(to) ? 1 : 0));
+
 /** Danh hiệu theo level, cùng mốc với getPlayerLevelInfo: 0 Tập sự … 6 Huyền thoại. */
 export const levelBand = (level: number) => (level >= 36 ? 6 : level >= 26 ? 5 : level >= 19 ? 4 : level >= 13 ? 3 : level >= 8 ? 2 : level >= 4 ? 1 : 0);
