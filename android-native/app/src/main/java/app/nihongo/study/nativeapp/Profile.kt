@@ -84,7 +84,7 @@ class Profile(context: Context, private val api: Api) {
         else rewards.tryEmit(Reward.Burst(0, false, "Câu này đã tính EXP hôm nay"))
     }
 
-    /** Celebrations the app shows over every screen (web RewardBurst, StreakCelebration, LevelUpCelebration, 50 EXP goal). */
+    /** Celebrations the app shows over every screen (web RewardBurst, StreakCelebration, 50 EXP goal). */
     val rewards = kotlinx.coroutines.flow.MutableSharedFlow<Reward>(extraBufferCapacity = 8)
 
     /** Free users get FREE_PER_DAY AI uses per feature per (VN) day, counted on this device like the web. */

@@ -412,7 +412,7 @@ private fun Practice(mode: String, deck: List<Word>, startAt: Int, deckName: Str
             val id = onFinished()
             val doneList = profile.list("completedLessons").mapNotNull { (it as? JsonPrimitive)?.content }
             val first = id == "SRS_REVIEW" || (id != null && id !in doneList)
-            profile.rewards.tryEmit(run.done(deckName, order.size, if (first) 50 else 0)) // before earnXp, so a level-up waits for it
+            profile.rewards.tryEmit(run.done(deckName, order.size, if (first) 50 else 0)) // before earnXp, so a level-up shows after it
             if (first) profile.earnXp(50)
             if (id != null && id != "SRS_REVIEW" && id !in doneList)
                 profile.setField("completedLessons", JsonArray((doneList + id).map(::JsonPrimitive)))

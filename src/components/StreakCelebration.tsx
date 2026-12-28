@@ -3,20 +3,24 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { playStreakSound } from '../utils/audio';
 import { STREAK_MILESTONES, streakWeek } from '../utils/streak';
 import { clock, type LessonDone } from '../utils/lessonRun';
-import { lessonStars, lessonTier, streakTier } from '../utils/celebrate';
+import { lessonStars, lessonTier, levelBand, levelTier, streakTier } from '../utils/celebrate';
+import { getPlayerLevelInfo, getRequiredXpForLevel } from '../utils/xpSystem';
 import { takeWelcome, type Welcome } from '../utils/welcome';
 import StreakFlame from './StreakFlame';
 
+type LevelUp = { from: number; to: number; bonus: number };
 const COLORS = ['#e5383b', '#ffb703', '#262a4f'];
 
 // Màn mừng toàn màn hình khi tăng chuỗi ngày (sự kiện 'nihongo:streak-up'), kiểu Duolingo với Poko: lửa bùng, số nhảy,
-// ô hôm nay sáng lên. Ở lại tới khi bấm Tiếp tục; đóng hết các màn thì báo 'nihongo:streak-done' để màn lên cấp hiện tiếp. Nhịp nằm ở streak.css.
+// ô hôm nay sáng lên. Ở lại tới khi bấm Tiếp tục. Nhịp nằm ở streak.css.
 // Xong một bài từ vựng ('nihongo:lesson-done') thì hiện màn thống kê cùng kiểu; trùng lúc với streak thì hiện sau streak.
 // Nick mới tạo và người học quay lại sau khi đứt chuỗi ('nihongo:welcome') có màn chào mừng cùng kiểu, hiện trước các màn kia.
+// Lên cấp ('nihongo:level-up'): Poko nhảy lên bậc mới, hiện sau cùng.
 export default function StreakCelebration() {
   const [info, setInfo] = useState<{ streak: number; week: ReturnType<typeof streakWeek> } | null>(null);
 
   const [lesson, setLesson] = useState<LessonDone | null>(null);
+  const [level, setLevel] = useState<LevelUp | null>(null);
   const [welcome, setWelcome] = useState<Welcome | null>(null);
 
   useEffect(() => {
@@ -25,21 +29,25 @@ export default function StreakCelebration() {
       if (Number.isFinite(streak) && streak >= 1) setInfo({ streak, week: streakWeek(studyDays) });
     };
     const onLesson = (e: Event) => setLesson((e as CustomEvent<LessonDone>).detail);
+    const onLevel = (e: Event) => setLevel((e as CustomEvent<LevelUp>).detail);
     const onWelcome = () => { const w = takeWelcome(); if (w) setWelcome(w); };
     onWelcome(); // có thể đã báo trước khi màn này tải xong
     window.addEventListener('nihongo:streak-up', on);
     window.addEventListener('nihongo:lesson-done', onLesson);
+    window.addEventListener('nihongo:level-up', onLevel);
     window.addEventListener('nihongo:welcome', onWelcome);
     return () => {
-      window.removeEventListener('nihongo:streak-up', on); window.removeEventListener('nihongo:lesson-done', onLesson); window.removeEventListener('nihongo:welcome', onWelcome);
+      window.removeEventListener('nihongo:streak-up', on); window.removeEventListener('nihongo:lesson-done', onLesson);
+      window.removeEventListener('nihongo:level-up', onLevel); window.removeEventListener('nihongo:welcome', onWelcome);
     };
   }, []);
 
   return (
-    <AnimatePresence mode="wait" onExitComplete={() => { if (!welcome && !info && !lesson) window.dispatchEvent(new Event('nihongo:streak-done')); }}>
+    <AnimatePresence mode="wait">
       {welcome ? <WelcomeScreen key="welcome" {...welcome} onClose={() => setWelcome(null)} />
         : info ? <StreakScreen key="streak" {...info} onClose={() => setInfo(null)} />
-        : lesson && <LessonScreen key="lesson" {...lesson} onClose={() => setLesson(null)} />}
+        : lesson ? <LessonScreen key="lesson" {...lesson} onClose={() => setLesson(null)} />
+        : level && <LevelScreen key="level" {...level} onClose={() => setLevel(null)} />}
     </AnimatePresence>
   );
 }
@@ -49,9 +57,10 @@ const CONFETTI = [0, 0, 24, 40, 60, 84];
 /**
  * Khung chung của các màn: nền, Poko nhảy, tia sáng, âm thanh, nút Tiếp tục.
  * `tier` 1-5 thêm dần hiệu ứng: pháo giấy (2+), tia sáng và hào quang (3+), pháo hoa và pháo giấy rơi mãi (4+), nền cầu vồng (5).
+ * `above` là phần nằm trên Poko (màn lên cấp: Poko đứng trên bậc thang ở `children`).
  * `big` là bản mừng lớn (âm thanh, Poko anh hùng). `readyAt` (giây) là lúc nút Tiếp tục hiện.
  */
-function Celebration({ label, tier, big = tier >= 4, flame, readyAt = 2.5, children, onClose }: { label: string; tier: number; big?: boolean; flame?: boolean; readyAt?: number; children: React.ReactNode; onClose: () => void }) {
+function Celebration({ label, tier, big = tier >= 4, flame, readyAt = 2.5, above, children, onClose }: { label: string; tier: number; big?: boolean; flame?: boolean; readyAt?: number; above?: React.ReactNode; children: React.ReactNode; onClose: () => void }) {
   const reduced = useReducedMotion();
   const [ready, setReady] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -100,10 +109,11 @@ function Celebration({ label, tier, big = tier >= 4, flame, readyAt = 2.5, child
           })}
         </span>
       ))}
-      <div className="streak-body">
+      <div className={`streak-body ${above ? 'is-climb' : ''}`}>
+        {above}
         <div className="streak-hero" aria-hidden="true">
           {tier >= 3 && <span className="streak-halo" />}
-          <img src={`/mascot/poko/${big ? 'hero' : 'yatta'}.webp`} alt="" width={180} height={180} />
+          <img src={`/mascot/poko/${big && !above ? 'hero' : 'yatta'}.webp`} alt="" width={180} height={180} />
           {flame && <span className="streak-ignite"><StreakFlame lit={false} /><StreakFlame lit /></span>}
           {Array.from({ length: 10 + tier * 4 }, (_, i) => {
             const a = (i / (10 + tier * 4)) * 2 * Math.PI, r = 130 + (i % 3) * 26;
@@ -185,6 +195,25 @@ export function LessonScreen({ name, cards, right, wrong, best, seconds, xp, onC
         {stats.map(([icon, value, label]) => <div key={label}><dt><span aria-hidden="true">{icon}</span> {label}</dt><dd>{value}</dd></div>)}
       </dl>
       <p className="streak-note"><b>Poko:</b> {perfect ? 'Không sai thẻ nào luôn! Siêu quá 🐧' : tier >= 3 ? 'Gần như hoàn hảo! Sắp chạm 100% rồi 🐧' : wrong ? 'Giỏi lắm! Mấy thẻ sai mình ôn lại sau nhé 🐧' : 'Giỏi lắm! Mình học tiếp nhé 🐧'}</p>
+    </Celebration>
+  );
+}
+
+/** Lên cấp: Poko nhảy từ bậc cũ lên bậc mới, bậc mới sáng đỏ lúc chạm chân. Danh hiệu càng cao càng nhiều hiệu ứng. */
+export function LevelScreen({ from, to, bonus, onClose }: LevelUp & { onClose: () => void }) {
+  const newTitle = levelBand(from) !== levelBand(to);
+  const title = getPlayerLevelInfo(getRequiredXpForLevel(to)).title.replace(/^\S+\s/, ''); // bỏ emoji đầu danh hiệu
+  return (
+    <Celebration label={`Lên cấp ${to}, ${title}`} tier={levelTier(from, to)} onClose={onClose} above={
+      <div className="level-head">
+        <p className="streak-label">Lên cấp rồi!</p>
+        <p className="level-number"><small>Lv.</small><b>{to}</b></p>
+        <p className="level-title">{title}</p>
+        {newTitle && <p className="level-new">🏅 Danh hiệu mới</p>}
+        {bonus > 0 && <p className="streak-badge">+{bonus} EXP thưởng</p>}
+      </div>
+    }>
+      <div className="level-steps" aria-hidden="true"><span>{from}</span><b>{to}</b><span>{to + 1}</span></div>
     </Celebration>
   );
 }

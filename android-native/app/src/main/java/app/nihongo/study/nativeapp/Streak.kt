@@ -20,6 +20,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -110,6 +115,9 @@ internal fun lessonStars(right: Int, answered: Int): Int {
 /** Title band by level, same steps as levelInfo: 0 Tập sự … 6 Huyền thoại. */
 internal fun levelBand(level: Int) = when { level >= 36 -> 6; level >= 26 -> 5; level >= 19 -> 4; level >= 13 -> 3; level >= 8 -> 2; level >= 4 -> 1; else -> 0 }
 
+/** Level up: a higher title gets more effects, a new title one step more (web levelTier). */
+internal fun levelTier(from: Int, to: Int) = minOf(5, maxOf(2, levelBand(to)) + if (levelBand(from) != levelBand(to)) 1 else 0)
+
 /** Web comeback: back after a break, the days missed and the streak that ended; null when yesterday was studied or there is no earlier day. */
 internal fun comeback(studyDays: Set<String>, today: String): Pair<Int, Int>? {
     val past = studyDays.filter { it < today }.sorted()
@@ -150,10 +158,11 @@ internal fun tierInk(tier: Int) = when (tier) { 4 -> Color(0xFF1D5FD1); 5 -> Col
 /**
  * What the celebration screens share: background, jumping Poko, sparks, sound and "Tiếp tục".
  * [tier] 1-5 adds effects step by step (web streak.css data-tier): confetti (2+), rays and halo (3+), fireworks and confetti that keeps falling (4+),
- * rainbow background (5). [big] is the big version (sound, hero Poko). [readyAt] (ms) is when "Tiếp tục" shows.
+ * rainbow background (5). [above] goes over Poko, who then hops from the old step to the new one drawn by [content] (level up). [big] is the big version (sound, hero Poko). [readyAt] (ms) is when "Tiếp tục" shows.
  */
 @Composable
 private fun CelebrationFrame(tier: Int, big: Boolean, flame: Boolean, at: Int?, onClose: () -> Unit, readyAt: Int = 2500,
+                             above: (@Composable ColumnScope.(Animatable<Float, *>, (Int) -> Modifier) -> Unit)? = null,
                              content: @Composable ColumnScope.(Animatable<Float, *>, (Int) -> Modifier) -> Unit) {
     val clock = remember { Animatable(at?.toFloat() ?: 0f) }
     // Tier 4+ keeps its confetti and fireworks going until "Tiếp tục".
@@ -182,10 +191,12 @@ private fun CelebrationFrame(tier: Int, big: Boolean, flame: Boolean, at: Int?, 
             }
         } else Modifier), contentAlignment = Alignment.Center) {
         val poko = min(180.dp, maxHeight * .24f)
+        val climb = stepHeight(maxHeight) * .42f
         val flameWidth = poko * when { tier >= 5 -> .75f; tier >= 3 -> .65f; else -> .55f }
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Box(contentAlignment = Alignment.Center) {
+                if (above != null) { above(clock, rise); Spacer(Modifier.weight(1f)) }
+                Box(if (above != null) Modifier.offset(y = 10.dp).zIndex(1f) else Modifier, contentAlignment = Alignment.Center) {
                     if (tier >= 3) Canvas(Modifier.matchParentSize()) {
                         // Halo: fades in at 0.8 s, then breathes.
                         val show = part(clock.value, 800, 600); val breathe = (kotlin.math.sin((clock.value - 1400) / 1800f * PI.toFloat()) + 1) / 2
@@ -193,7 +204,15 @@ private fun CelebrationFrame(tier: Int, big: Boolean, flame: Boolean, at: Int?, 
                         drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = .65f * show), Color.Transparent), center, 130.dp.toPx() * (.85f + .3f * breathe)), 130.dp.toPx() * (.85f + .3f * breathe))
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Image(painterResource(if (big) R.drawable.poko_hero else R.drawable.poko_yatta), null, Modifier.size(poko).graphicsLayer {
+                        Image(painterResource(if (big && above == null) R.drawable.poko_hero else R.drawable.poko_yatta), null, Modifier.size(poko).graphicsLayer {
+                            if (above != null) {
+                                // Crouch on the old step, jump, land on the new one at 1050 with the number's sound.
+                                val q = part(clock.value, 300, 750); val fly = ((q - .15f) / .73f).coerceIn(0f, 1f); transformOrigin = TransformOrigin(.5f, 1f)
+                                translationX = -128.dp.toPx() * (1 - fly)
+                                translationY = climb.toPx() * (1 - fly) - 4 * 80.dp.toPx() * fly * (1 - fly)
+                                scaleX = keys(q, 0f to 1f, .15f to 1.1f, .4f to .97f, .88f to 1f, .94f to 1.1f, 1f to 1f); scaleY = keys(q, 0f to 1f, .15f to .86f, .4f to 1.05f, .88f to 1f, .94f to .88f, 1f to 1f)
+                                return@graphicsLayer
+                            }
                             val p = part(clock.value, 750, 900); transformOrigin = TransformOrigin(.5f, 1f)
                             translationY = keys(p, 0f to 0f, .2f to 0f, .5f to -34f, .8f to 3f, 1f to 0f).dp.toPx()
                             scaleX = keys(p, 0f to 1f, .2f to 1.08f, .5f to 1f, 1f to 1f); scaleY = keys(p, 0f to 1f, .2f to .88f, .5f to 1f, .8f to .96f, 1f to 1f)
@@ -335,6 +354,47 @@ internal fun LessonScreen(d: Reward.LessonDone, at: Int? = null, onClose: () -> 
             perfect -> "Không sai thẻ nào luôn! Siêu quá 🐧"; tier >= 3 -> "Gần như hoàn hảo! Sắp chạm 100% rồi 🐧"
             answered > 0 -> "Giỏi lắm! Mấy thẻ sai mình ôn lại sau nhé 🐧"; else -> "Giỏi lắm! Mình học tiếp nhé 🐧" },
             fontSize = 14.sp, color = NAVY, textAlign = center, modifier = Modifier.padding(top = 14.dp).then(rise(2200)))
+    }
+}
+
+private fun stepHeight(screen: androidx.compose.ui.unit.Dp) = min(220.dp, screen * .26f)
+
+/** Web LevelScreen: Poko hops from the old level's step onto the new one, which turns red under its feet. */
+@Composable
+internal fun LevelScreen(l: Reward.LevelUp, at: Int? = null, onClose: () -> Unit) {
+    val title = levelInfo(50 * (l.to - 1) * l.to).title.substringAfter(' ')
+    val tier = levelTier(l.from, l.to)
+    BoxWithConstraints {
+        val h = stepHeight(maxHeight); val width = maxWidth
+        CelebrationFrame(tier, tier >= 4, false, at, onClose, above = { clock, rise ->
+            Column(Modifier.padding(top = 16.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Lên cấp rồi!", fontSize = 22.sp, fontWeight = FontWeight.Black, color = tierInk(tier))
+                Row {
+                    Text("Lv.", fontSize = 36.sp, fontWeight = FontWeight.Black, color = NAVY, modifier = Modifier.alignByBaseline())
+                    Text("${l.to}", fontSize = 92.sp, lineHeight = 104.sp, fontWeight = FontWeight.Black, color = NAVY, modifier = Modifier.alignByBaseline().graphicsLayer {
+                        val p = part(clock.value, 1050, 450); alpha = (p * 2).coerceAtMost(1f); translationY = (1 - back(p)) * size.height })
+                }
+                Text(title, fontSize = 19.sp, fontWeight = FontWeight.Black, color = NAVY)
+                if (levelBand(l.from) != levelBand(l.to)) Text("🏅 Danh hiệu mới", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = NAVY, modifier = Modifier.padding(top = 2.dp).then(rise(1450)))
+                if (l.bonus > 0) Text("+${l.bonus} EXP thưởng", fontSize = 15.sp, fontWeight = FontWeight.Black, color = NAVY, modifier = Modifier.padding(top = 10.dp).then(rise(2200))
+                    .background(GOLD, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 6.dp))
+            }
+        }) { clock, _ ->
+            Row(Modifier.padding(bottom = 24.dp).requiredWidth(width).height(h).clearAndSetSemantics {}, verticalAlignment = Alignment.Bottom) {
+                val ink = Color(0xFF756A52); val edge = Color(0xFFD8C9AB)
+                @Composable fun Step(text: String, tall: androidx.compose.ui.unit.Dp, modifier: Modifier, align: Alignment, big: Boolean, body: () -> Color, top: () -> Color, color: () -> Color) =
+                    Box(modifier.fillMaxHeight().drawBehind {
+                        val y = size.height - tall.toPx(); drawRect(body(), Offset(0f, y), Size(size.width, tall.toPx())); drawRect(top(), Offset(0f, y), Size(size.width, 12.dp.toPx()))
+                    }, contentAlignment = align) {
+                        Text(text, fontSize = if (big) 56.sp else 32.sp, fontWeight = FontWeight.Black, color = color(), modifier = Modifier.offset(y = h - tall + 18.dp)
+                            .padding(start = if (align == Alignment.TopStart) 48.dp else 0.dp, end = if (align == Alignment.TopEnd) 48.dp else 0.dp), softWrap = false)
+                    }
+                Step("${l.from}", h * .58f, Modifier.weight(1f), Alignment.TopEnd, false, { OFF }, { edge }, { ink })
+                val lit by remember { derivedStateOf { part(clock.value, 1050, 250) } }
+                Step("${l.to}", h, Modifier.width(145.dp), Alignment.TopCenter, true, { lerp(OFF, RED, lit) }, { lerp(edge, Color(0xFFFF6B61), lit) }, { lerp(ink, Color.White, lit) })
+                Step("${l.to + 1}", h + 60.dp, Modifier.weight(1f), Alignment.TopStart, false, { Color(0xFFF3EAD8) }, { Color(0xFFE4D6BB) }, { ink })
+            }
+        }
     }
 }
 
