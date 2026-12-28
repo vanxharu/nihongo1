@@ -1,5 +1,5 @@
 import HeartLike from './ui/HeartLike';
-import React, { useMemo } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { Star, Volume2, CheckSquare, Square, Plus, ArrowLeftRight, Equal, Info } from 'lucide-react';
 import { VocabularyItem } from '../types';
 import {
@@ -17,16 +17,27 @@ import JapaneseFuriganaText from './JapaneseFuriganaText';
 import { clickOnKey } from '../utils/a11y';
 import AiAnalyzeButton from './ai/AiAnalyzeButton';
 import WordLinksBar from './wordLinks/WordLinksBar';
+
+/** Câu/từ đang được đọc. Đi qua context để khi bật tiếng chỉ các nút loa vẽ lại, không phải cả danh sách thẻ. */
+export const SpeakingTextContext = createContext<string | null>(null);
+
+function SpeakButton({ text, title, onSpeak, className = '' }: { text: string; title: string; onSpeak: () => void; className?: string }) {
+  const speaking = useContext(SpeakingTextContext);
+  return (
+    <button type="button" onClick={(e) => { e.stopPropagation(); onSpeak(); }} title={title}
+      className={`text-slate-400 hover:text-white p-1 cursor-pointer ${className}${speaking && speaking === text ? ' vocab-audio-playing' : ''}`}><Volume2 className="w-4 h-4" /></button>
+  );
+}
+
 interface VocabListItemCardProps {
   v: VocabularyItem;
   index: number;
   isWordStarred: boolean;
   isMastered?: boolean;
   showPitchAccent: boolean;
-  onToggleStar: (id: string) => void;
-  onToggleMastered?: (id: string) => void;
-  onSpeak: (text: string, isSentence: boolean) => void;
-  speakingText?: string | null;
+  // Phải là hàm cố định (không tạo mới mỗi lần vẽ), nếu không React.memo ở cuối file mất tác dụng.
+  onToggleStar: (id: string, v: VocabularyItem) => void;
+  onSpeak: (text: string, isSentence: boolean, v: VocabularyItem) => void;
   onSelectKanji?: (kanji: string) => void;
 }
 
@@ -267,9 +278,7 @@ function VocabListItemCardComponent({
   isMastered = false,
   showPitchAccent,
   onToggleStar,
-  onToggleMastered,
   onSpeak,
-  speakingText,
   onSelectKanji,
 }: VocabListItemCardProps) {
   const hanViet = v.hanViet || getHanViet(v.kanji);
@@ -299,8 +308,8 @@ function VocabListItemCardComponent({
             )}
           </div>
           <div className="flex items-center gap-0.5 shrink-0">
-            <span onClick={(e) => e.stopPropagation()}><HeartLike size={28} className="text-slate-400" pressed={!!isWordStarred} onToggle={(e) => { e.stopPropagation(); onToggleStar(v.id); }} label={isWordStarred ? 'Bỏ yêu thích' : 'Yêu thích'} /></span>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onSpeak(v.kanji, false); }} className={`text-slate-400 hover:text-white p-1 rounded cursor-pointer${speakingText === v.kanji ? ' vocab-audio-playing' : ''}`} title="Phát âm chữ Hán"><Volume2 className="w-4 h-4" /></button>
+            <span onClick={(e) => e.stopPropagation()}><HeartLike size={28} className="text-slate-400" pressed={!!isWordStarred} onToggle={(e) => { e.stopPropagation(); onToggleStar(v.id, v); }} label={isWordStarred ? 'Bỏ yêu thích' : 'Yêu thích'} /></span>
+            <SpeakButton text={v.kanji} title="Phát âm chữ Hán" onSpeak={() => onSpeak(v.kanji, false, v)} className="rounded" />
             <AiAnalyzeButton kind="vocab" text={v.kanji} context={`${v.hiragana} — ${v.meaning}`} />
           </div>
         </div>
@@ -314,7 +323,7 @@ function VocabListItemCardComponent({
                   <div className="text-sm sm:text-base text-slate-100 leading-relaxed flex-1 min-w-0">
                     <JapaneseFuriganaText sentence={w.sentence} currentItem={{ kanji: v.kanji, hiragana: v.hiragana }} showFurigana={true} forceDark={true} size="base" onClickKanji={onSelectKanji} className="tracking-wide" />
                   </div>
-                  <button type="button" onClick={(e) => { e.stopPropagation(); onSpeak(w.sentence, true); }} className={`text-slate-400 hover:text-white p-1 shrink-0 cursor-pointer${speakingText === w.sentence ? ' vocab-audio-playing' : ''}`} title="Nghe câu ví dụ"><Volume2 className="w-4 h-4" /></button>
+                  <SpeakButton text={w.sentence} title="Nghe câu ví dụ" onSpeak={() => onSpeak(w.sentence, true, v)} className="shrink-0" />
                   <AiAnalyzeButton kind="sentence" text={w.sentence} context={w.sentenceVi} />
                 </div>
               )}
@@ -357,15 +366,8 @@ function VocabListItemCardComponent({
           </div>
           {/* Action Buttons */}
           <div className="flex flex-row items-center gap-0.5 shrink-0 self-start ml-auto">
-            <span onClick={(e) => e.stopPropagation()}><HeartLike size={28} className="text-slate-400" pressed={!!isWordStarred} onToggle={(e) => { e.stopPropagation(); onToggleStar(v.id); }} label={isWordStarred ? 'Bỏ yêu thích' : 'Yêu thích'} /></span>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onSpeak(v.kanji || v.hiragana, false); }}
-              className={`text-slate-400 hover:text-white p-1 rounded cursor-pointer${speakingText && speakingText === (v.kanji || v.hiragana) ? ' vocab-audio-playing' : ''}`}
-              title="Phát âm từ vựng"
-            >
-              <Volume2 className="w-4 h-4" />
-            </button>
+            <span onClick={(e) => e.stopPropagation()}><HeartLike size={28} className="text-slate-400" pressed={!!isWordStarred} onToggle={(e) => { e.stopPropagation(); onToggleStar(v.id, v); }} label={isWordStarred ? 'Bỏ yêu thích' : 'Yêu thích'} /></span>
+            <SpeakButton text={v.kanji || v.hiragana} title="Phát âm từ vựng" onSpeak={() => onSpeak(v.kanji || v.hiragana, false, v)} className="rounded" />
             <AiAnalyzeButton kind="vocab" text={v.kanji || v.hiragana} context={`${v.hiragana} — ${v.meaning}`} />
           </div>
         </div>
@@ -384,14 +386,7 @@ function VocabListItemCardComponent({
             />
           </div>
           <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onSpeak(ex.exampleSentence, true); }}
-              className={`text-slate-400 hover:text-white transition-colors p-1 shrink-0 cursor-pointer${speakingText && speakingText === ex.exampleSentence ? ' vocab-audio-playing' : ''}`}
-              title="Nghe phát âm câu ví dụ"
-            >
-              <Volume2 className="w-4 h-4" />
-            </button>
+            <SpeakButton text={ex.exampleSentence} title="Nghe phát âm câu ví dụ" onSpeak={() => onSpeak(ex.exampleSentence, true, v)} className="transition-colors shrink-0" />
             {ex.exampleSentence && <AiAnalyzeButton kind="sentence" text={ex.exampleSentence} context={ex.exampleTranslation} />}
           </div>
         </div>

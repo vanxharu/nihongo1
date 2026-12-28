@@ -797,6 +797,22 @@ async function trimCache(cache, maxEntries) {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
+  // One level of the word list (Từ vựng page): the saved copy at once, the new one downloaded for the next visit.
+  // The admin screens ask without ?level and stay on the always-fresh branch below.
+  if (request.method === 'GET' && url.origin === self.location.origin && url.pathname === '/api/vocabularies' && url.searchParams.has('level')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(DATA_CACHE_NAME).catch(() => null);
+      const saved = await cache?.match(url.href).catch(() => undefined);
+      const refresh = fetch(request).then(async response => {
+        if (cache && response.ok) await cache.put(url.href, response.clone()).catch(() => {});
+        return response;
+      });
+      if (!saved) return refresh;
+      event.waitUntil(refresh.catch(() => {}));
+      return saved;
+    })());
+    return;
+  }
   // Public word lists (the same for everyone): always fresh online, the last copy when offline.
   if (request.method === 'GET' && url.origin === self.location.origin && /^\/api\/(?:vocabularies|kanji-master)$/.test(url.pathname)) {
     event.respondWith((async () => {

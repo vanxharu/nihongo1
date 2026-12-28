@@ -8,6 +8,8 @@
 .vocab-mode-tabs::-webkit-scrollbar{display:none}
 #app-root-container .vocab-mode-tabs>[aria-pressed=true]{background:var(--ui-tint)!important;border-color:var(--ui-primary)!important;color:var(--ui-ink)!important}
 #app-root-container .vocab-mode-tabs>[aria-pressed=true]>svg{color:var(--ui-primary)}
+/* Danh sách thuật ngữ: trình duyệt chỉ dựng các thẻ đang (sắp) nhìn thấy; 260px là chiều cao ước lượng trước khi dựng. */
+.vp-list>.grid>*{content-visibility:auto;contain-intrinsic-size:auto 260px}
 @media(max-width:639px){.vocab-mode-tabs{padding-left:12px}}
 @media(min-width:1024px){
   .vp-layout:not(.vp-expanded){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"modes modes" "card list";column-gap:24px;align-items:start;max-width:1400px!important}

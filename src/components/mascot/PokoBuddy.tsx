@@ -8,6 +8,7 @@ import './pokoBuddy.css';
 const STUDY_TABS = new Set(['grammar', 'kanji', 'myvocab', 'vocabulary', 'shadowing', 'dictation', 'translate', 'keigo', 'dictionary', 'handwriting', 'notebook']);
 const NO_POKO = new Set(['japanese-chat', 'admin']);
 const SHOW_MS = 2600;
+const IDLE_EVERY_MS = 9000;
 const strip = (name: string) => `/mascot/poko/strip/${name}.webp`;
 
 /** Poko phản ứng theo việc học: đúng thì mừng, sai thì động viên, chạm vào thì nhảy và nói một câu tiếng Nhật. */
@@ -52,6 +53,14 @@ export default function PokoBuddy({ currentTab }: { currentTab: string }) {
     return () => clearTimeout(t);
   }, [enabled, resident]);
 
+  // Lúc ngồi chờ: cứ 9 giây cử động một lượt rồi đứng yên. Hiệu ứng CSS lặp mãi bắt máy vẽ liên tục dù hình không đổi.
+  const [idleRun, setIdleRun] = useState(0);
+  useEffect(() => {
+    if (!enabled || !resident || act) return;
+    const t = setInterval(() => { if (!document.hidden) setIdleRun(n => n + 1); }, IDLE_EVERY_MS);
+    return () => clearInterval(t);
+  }, [enabled, resident, act]);
+
   if (!enabled || NO_POKO.has(currentTab) || (!resident && !act)) return null;
 
   const tap = () => {
@@ -64,7 +73,7 @@ export default function PokoBuddy({ currentTab }: { currentTab: string }) {
     <div className={`poko-buddy is-${act?.r.mood ?? 'idle'}`}>
       {/* Bấm chuột không lấy tiêu điểm: phím tắt của bài học (Z, X, Space) vẫn dùng được ngay sau đó. */}
       <button type="button" aria-label="Chạm vào Poko" onMouseDown={e => e.preventDefault()} onClick={tap} className="poko-buddy-body">
-        <span key={act?.id ?? 0} className="poko-buddy-strip" style={{ backgroundImage: `url(${strip(act?.r.sprite ?? pokoIdle(currentTab))})` }} />
+        <span key={act ? `a${act.id}` : `i${idleRun}`} className="poko-buddy-strip" style={{ backgroundImage: `url(${strip(act?.r.sprite ?? pokoIdle(currentTab))})` }} />
       </button>
       {/* Kết quả đúng/sai đã được chính bài tập đọc cho trình đọc màn hình; chỉ câu nói khi chạm mới cần đọc. */}
       <p className={act ? 'poko-buddy-bubble' : 'sr-only'} role="status" aria-hidden={act ? act.r.mood !== 'tap' : undefined}>
