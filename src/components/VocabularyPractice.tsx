@@ -76,7 +76,7 @@ import { getKanjiAssociativeColor, getWordAssociativeColor } from '../utils/asso
 import KanjiDetailModal from './KanjiDetailModal';
 import PitchAccentDisplay from './PitchAccentDisplay';
 import { SelectiveFuriganaWord } from './JapaneseFuriganaText';
-import VocabListItemCard from './VocabListItemCard';
+import VocabListItemCard, { SpeakingTextContext } from './VocabListItemCard';
 import { playCorrectSound, playIncorrectSound, speakJapanese, playTangoClip, preloadTangoClips } from '../utils/audio';
 import { TANGO_SPLIT_CLIPS, TANGO_CLIP_NUMBERS } from '../data/tangoN4AudioClips';
 import { useAuth } from '../contexts/AuthContext';
@@ -2101,6 +2101,10 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       setTimeout(() => setIsPlayingWave(false), 2000);
     }
   }, [selectedMode, currentItem]);
+  // Hàm cố định cho danh sách thuật ngữ: handleSpeak đổi theo từng thẻ, đưa thẳng xuống thì cả danh sách vẽ lại.
+  const handleSpeakRef = useRef(handleSpeak);
+  handleSpeakRef.current = handleSpeak;
+  const speakFromList = useCallback((text: string, isSentence: boolean, item: VocabularyItem) => handleSpeakRef.current(text, isSentence, item), []);
 
   const stateRef = useRef({
     selectedMode,
@@ -2735,19 +2739,6 @@ export default function VocabularyPractice({ userProfile, updateProfile, onEarnX
       return next;
     });
   }, [myMode]);
-
-  const toggleMastered = useCallback((vocabId: string) => {
-    const status = { ...(userProfile.vocabStatus || {}) };
-    const curr = status[vocabId];
-    const isMastered = typeof curr === 'object' ? (curr as any)?.status === 'mastered' : curr === 'mastered';
-    // Giữ lịch SRS khi đánh dấu/bỏ đánh dấu "đã thuộc" (trước đây chuỗi 'mastered' ghi đè làm từ rơi khỏi lịch ôn).
-    if (isMastered) {
-      if (typeof curr === 'object') { const { status: _m, ...rest } = curr as any; status[vocabId] = rest; } else delete status[vocabId];
-    } else {
-      status[vocabId] = { ...(typeof curr === 'object' ? curr : reviewSRS(null, true)), status: 'mastered' } as any;
-    }
-    updateProfile({ vocabStatus: status });
-  }, [userProfile.vocabStatus, updateProfile]);
 
   const handleSelectKanji = useCallback((char: string) => {
     setSelectedKanji(char);
@@ -4023,7 +4014,7 @@ if (loading) {
           <h3 className="text-lg font-bold text-slate-950 tracking-tight">Thuật ngữ trong bài này ({baseLessonItems.length})</h3>
         </div>
 
-        <div className="grid grid-cols-1 gap-3">
+        <SpeakingTextContext.Provider value={speakingText}><div className="grid grid-cols-1 gap-3">
           {baseLessonItems.map((v, index) => {
             const isWordStarred = myMode || isStarred[v.id] || false;
             const statusVal = userProfile.vocabStatus?.[v.id];
@@ -4036,15 +4027,13 @@ if (loading) {
                 isWordStarred={isWordStarred}
                 isMastered={isMastered}
                 showPitchAccent={showPitchAccent}
-                onToggleStar={(id: string) => toggleStar(id, v)}
-                onToggleMastered={toggleMastered}
-                onSpeak={(text, isSentence) => handleSpeak(text, isSentence, v)}
-                speakingText={speakingText}
+                onToggleStar={toggleStar}
+                onSpeak={speakFromList}
                 onSelectKanji={handleSelectKanji}
               />
             );
           })}
-        </div>
+        </div></SpeakingTextContext.Provider>
       </div>
 
       {/* Quick Lesson Selector Modal */}

@@ -29,7 +29,8 @@
 .u021-clouds i:nth-child(2){right:20px;bottom:-30px;width:96px;height:52px;background:#E3F1FF;box-shadow:-44px 6px 0 -8px #E3F1FF;z-index:-1}
 .u021.is-night .u021-clouds{transform:translateY(80px);opacity:0}
 .u021-stars{position:absolute;z-index:1;inset:0;opacity:0;transform:translateY(-30px);transition:transform .8s var(--ux-ease),opacity .6s var(--ux-ease)}
-.u021-stars i{position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff;animation:u021-tw 2.4s ease-in-out infinite}
+.u021-stars i{position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff}
 .u021.is-night .u021-stars{opacity:1;transform:none}
+.u021.is-night .u021-stars i{animation:u021-tw 2.4s ease-in-out 3}
 @keyframes u021-tw{50%{opacity:.3;transform:scale(.6)}}
 @media (prefers-reduced-motion:reduce){.u021,.u021 *,.u021 *::before,.u021 *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}

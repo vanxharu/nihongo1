@@ -5,7 +5,7 @@
 .poko-buddy-body:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: 2px; border-radius: 16px; }
 /* Dải 16 khung, 70 ms mỗi khung. */
 .poko-buddy-strip { --play: poko-play 1.12s steps(16, jump-none) infinite; display: block; width: 100%; height: 100%; background-size: 1600% 100%; transform-origin: 50% 92%; animation: var(--play); }
-.poko-buddy.is-idle .poko-buddy-strip { animation: poko-idle 9s infinite; }
+.poko-buddy.is-idle .poko-buddy-strip { animation: poko-play 1.12s steps(16, jump-none); }
 .poko-buddy:is(.is-correct, .is-combo, .is-milestone) .poko-buddy-strip { animation: var(--play), poko-hop 0.55s cubic-bezier(0.3, 0.7, 0.3, 1) 2; }
 .poko-buddy.is-tap .poko-buddy-strip { animation: var(--play), poko-hop 0.55s cubic-bezier(0.3, 0.7, 0.3, 1); }
 .poko-buddy.is-incorrect .poko-buddy-strip { animation: var(--play), poko-shake 0.45s ease; }
@@ -16,7 +16,6 @@
 .poko-buddy-bubble span { display: block; font-size: 12px; color: #5a5f7d; }
 @media (min-width: 1280px) { .poko-buddy { --poko: 96px; left: 14px; bottom: 14px; } .poko-buddy:is(.is-combo, .is-milestone) { --poko: 116px; } }
 @keyframes poko-play { from { background-position-x: 0; } to { background-position-x: 100%; } }
-@keyframes poko-idle { 0% { background-position-x: 0; animation-timing-function: steps(16, jump-none); } 12.4% { background-position-x: 100%; animation-timing-function: step-end; } 12.5%, 100% { background-position-x: 0; } }
 @keyframes poko-hop { 0%, 100% { transform: none; } 15% { transform: scale(1.1, 0.86); } 50% { transform: translateY(-26px) scale(0.95, 1.06); } 85% { transform: scale(1.08, 0.9); } }
 @keyframes poko-shake { 0%, 100% { transform: none; } 20%, 60% { transform: rotate(-7deg); } 40%, 80% { transform: rotate(7deg); } }
 @keyframes poko-nod { 0%, 100% { transform: none; } 50% { transform: scale(1.08) rotate(-4deg); } }

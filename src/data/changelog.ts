@@ -9,6 +9,7 @@ export const CHANGE_KIND: Record<ChangeKind, { label: string; color: string }> =
 };
 
 export const CHANGELOG: ChangeEntry[] = [
+  { date: '2026-12-28', kind: 'better', text: 'Web mượt hơn: trang Từ vựng mở lại nhanh, bấm Đã thuộc / Chưa thuộc phản hồi nhanh hơn, bớt hiệu ứng chạy ngầm', path: '/tango' },
   { date: '2026-12-25', kind: 'better', text: 'Màn lên cấp hoành tráng hơn: mỗi danh hiệu một màu và hiệu ứng riêng, mỗi level lời chúc khác nhau, cấp càng cao càng nhiều pháo hoa, sao, cực quang' },
   { date: '2026-12-25', kind: 'better', text: 'Màn streak: chuỗi càng dài hiệu ứng càng lớn, lửa đổi màu cam (7+ ngày), xanh (30+), tím (100+)' },
   { date: '2026-12-25', kind: 'better', text: 'Màn kết quả bài từ vựng: càng đúng nhiều càng rực rỡ, có sao, số % chạy lên lâu hơn', path: '/tango' },
